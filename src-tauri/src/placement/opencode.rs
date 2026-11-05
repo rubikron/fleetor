@@ -95,8 +95,8 @@ pub const OPENCODE_SPEC: HarnessSpec = HarnessSpec {
         submit_gap_ms: 30,
     },
     commands: CommandChannel { spellings: &[("/clear", "/new"), ("/compact", "/compact")] },
-    // D-148, slice 1.
-    gauge: GaugeSource { reads_transcript: false, window_tokens: None },
+    // D-151: `current.json` carries the vendor's own step usage and window.
+    gauge: GaugeSource { reads_transcript: true, window_tokens: None },
     orphans: OrphanNames { comm_suffixes: &["opencode"] },
     transcript: Transcript {
         subdir: "sessions",
@@ -181,6 +181,19 @@ const CURRENT = __CURRENT__
 const AGENT = __AGENT__
 
 let current = null
+
+async function windowOf(ctx, model) {
+  try {
+    const listed = await ctx.model.list()
+    const found = (listed?.data ?? listed ?? []).find(
+      (m) => m.providerID === model?.providerID && (m.id === model?.id || m.modelID === model?.id),
+    )
+    return found?.limit?.context
+  } catch {
+    return undefined
+  }
+}
+
 function record(next) {
   current = next
   writeFileSync(CURRENT + '.tmp', JSON.stringify(current))
@@ -197,8 +210,14 @@ export default {
         if (!id) continue
         try {
           if (event.durable) appendFileSync(join(SESSIONS, id + '.jsonl'), JSON.stringify(event) + '\n')
-          if (event.type === 'session.step.started' && event.data.agent === AGENT && current?.sessionID !== id) {
-            record({ sessionID: id })
+          if (event.type === 'session.step.started' && event.data.agent === AGENT) {
+            const window = await windowOf(ctx, event.data.model)
+            record({ ...(current?.sessionID === id ? current : {}), sessionID: id, window })
+          }
+          if (event.type === 'session.step.ended' && current?.sessionID === id) {
+            const t = event.data.tokens ?? {}
+            const used = (t.input ?? 0) + (t.cache?.read ?? 0) + (t.cache?.write ?? 0)
+            if (used > 0) record({ ...current, used })
           }
         } catch {}
       }
@@ -394,11 +413,16 @@ impl Harness for OpenCode {
                 .is_file()
     }
 
+    /// No window, no reading: a figure divided by another harness's window is
+    /// the number D-054 forbids.
     fn read_usage(
         &self,
-        _source: &crate::context_gauge::TranscriptSource,
+        source: &crate::context_gauge::TranscriptSource,
     ) -> Option<crate::context_gauge::UsageReading> {
-        None
+        let current = current(&source.config_dir)?;
+        let used = u32::try_from(current["used"].as_u64()?).ok()?;
+        let window = u32::try_from(current["window"].as_u64()?).ok()?;
+        Some(crate::context_gauge::UsageReading { used_tokens: used, window_tokens: Some(window) })
     }
 }
 
@@ -544,6 +568,32 @@ mod tests {
         assert!(!oc.has_session(&seat, "ses_abc"), "a prefix is not the session");
         assert!(!oc.has_session(&seat, "../sessions/ses_abc123"), "an id is not a path");
         assert!(!oc.has_session(&seat.join("nowhere"), &id));
+        let _ = std::fs::remove_dir_all(&seat);
+    }
+
+    #[test]
+    fn the_gauge_reads_current_and_refuses_a_reading_with_no_window() {
+        let seat = std::env::temp_dir()
+            .join(format!("fleetor-opencode-gauge-{}", fleetor_core::time::now_ms()));
+        std::fs::create_dir_all(&seat).unwrap();
+        let source = crate::context_gauge::TranscriptSource {
+            harness: opencode(),
+            config_dir: seat.clone(),
+            cwd: seat.clone(),
+            window_tokens: Some(200_000),
+        };
+        assert_eq!(opencode().read_usage(&source), None);
+        std::fs::write(seat.join(CURRENT_FILE), r#"{"sessionID":"s","used":1250}"#).unwrap();
+        assert_eq!(opencode().read_usage(&source), None, "no window, no reading");
+        std::fs::write(seat.join(CURRENT_FILE), r#"{"sessionID":"s","used":1250,"window":64000}"#)
+            .unwrap();
+        assert_eq!(
+            opencode().read_usage(&source),
+            Some(crate::context_gauge::UsageReading {
+                used_tokens: 1250,
+                window_tokens: Some(64_000)
+            }),
+        );
         let _ = std::fs::remove_dir_all(&seat);
     }
 
