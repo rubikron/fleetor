@@ -40,7 +40,9 @@ use serde::{Deserialize, Serialize};
 /// Tier 2: widen it in a `decisions.md` entry, not in passing. The boundary is
 /// the whole safety argument — `/model` would silently change what a pane costs,
 /// and `/exit` would kill it while every `fleet send` still reported success.
-pub const ALLOWED_COMMANDS: [&str; 2] = ["/clear", "/compact"];
+pub const ALLOWED_COMMANDS: [&str; 2] = ["/clear", COMPACT];
+
+const COMPACT: &str = "/compact";
 
 /// One command sent to a pane's terminal. The sibling of
 /// [`Message`](crate::message::Message), deliberately not a variant of it.
@@ -94,7 +96,22 @@ impl Command {
     /// product where a delivery is deliberately not attributed to its sender —
     /// the attribution lives in the log instead.
     pub fn keystrokes(&self) -> &str {
-        &self.command
+        match self.carry_forward() {
+            Some(_) => command_word(&self.command),
+            None => &self.command,
+        }
+    }
+
+    /// What `/compact <what to keep>` names, delivered as a message after a bare
+    /// `/compact` so every harness compacts once and then reads it (D-152).
+    pub fn carry_forward(&self) -> Option<&str> {
+        let rest = self.command.strip_prefix(COMPACT)?;
+        (rest.starts_with(char::is_whitespace) && !rest.trim().is_empty()).then(|| rest.trim())
+    }
+
+    /// The message [`carry_forward`](Self::carry_forward) arrives as.
+    pub fn carry_forward_text(keep: &str) -> String {
+        format!("Your context was just compacted. Carry forward: {keep}")
     }
 
     /// Turn the record into its log entry. `accepted` means the target pane was
@@ -182,7 +199,11 @@ mod tests {
     fn an_allowed_command_keeps_its_arguments() {
         let cmd = make("/compact focus on the current task").expect("allowed");
         assert_eq!(cmd.command, "/compact focus on the current task");
-        assert_eq!(cmd.keystrokes(), "/compact focus on the current task");
+        assert_eq!(cmd.keystrokes(), "/compact", "one bare compact is typed (D-152)");
+        assert_eq!(cmd.carry_forward(), Some("focus on the current task"));
+        assert_eq!(make("/compact").unwrap().carry_forward(), None);
+        assert_eq!(make("/compact   ").unwrap().keystrokes(), "/compact");
+        assert_eq!(make("/clear").unwrap().carry_forward(), None);
         assert!(make("/clear").is_ok());
         assert!(make("/compact").is_ok(), "a bare command word is still the command word");
     }
@@ -231,7 +252,9 @@ mod tests {
     fn surrounding_whitespace_is_trimmed_before_the_command_is_accepted() {
         let cmd = make("  /compact keep the parser  ").expect("allowed");
         assert_eq!(cmd.command, "/compact keep the parser");
-        assert_eq!(cmd.keystrokes(), cmd.command, "what is logged is what is typed");
+        assert_eq!(cmd.carry_forward(), Some("keep the parser"));
+        let clear = make("  /clear  ").expect("allowed");
+        assert_eq!(clear.keystrokes(), clear.command, "what is logged is what is typed");
     }
 
     /// The why is the reason the verb exists, so an empty one is a refusal like

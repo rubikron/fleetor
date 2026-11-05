@@ -341,12 +341,29 @@ impl Hub {
 
         let outcome = self.ask_app_command(to, cmd.keystrokes().to_string()).await;
         let msg_id = cmd.id.clone();
-        let accepted = outcome.accepted;
-        let detail = outcome.detail.clone();
+        let mut accepted = outcome.accepted;
+        let mut detail = outcome.detail.clone();
+        let keep = cmd.carry_forward().map(Command::carry_forward_text);
         // Log after the write, like every other outcome (Tier 1.6). A command is
         // never a reply target: `fleet reply` answers whoever *said* something,
         // and nobody said anything here.
         self.emit(cmd.into_event(accepted, detail.clone()));
+        // D-152: what to keep follows one bare `/compact` as an ordinary message
+        // from the sender, so a harness whose `/compact` takes no argument still
+        // compacts, and every harness reads what to keep after it.
+        if let (true, Some(text)) = (accepted, keep) {
+            let msg = Message::direct(from, to, text);
+            let second = self.ask_app(to, msg.framed()).await;
+            if !second.accepted {
+                accepted = false;
+                detail = Some(format!(
+                    "compacted, but what to keep was not delivered: {}",
+                    second.detail.as_deref().unwrap_or("rejected")
+                ));
+            }
+            // Part of the command, so not a reply target (see `log_message`).
+            self.emit(msg.into_event(second.accepted, second.detail.clone()));
+        }
         OpResult::Delivered { msg_id, accepted, detail }
     }
 

@@ -45,7 +45,7 @@ Use the `fleet` command through Bash. It writes straight into the target termina
 
 ## Managing a pane's context
 
-`fleet cmd` runs one of two slash commands in a pane's terminal — `/clear` (start it fresh, losing everything it knows) or `/compact <what to keep>` (summarize its conversation down, keeping what you name). Anything else is refused. `self` targets your own terminal. Example: `fleet cmd 2 "/compact keep the parser design and the decisions we made" --why "worker-2 finished the parser; the exploration before it is dead weight"`.
+`fleet cmd` runs one of two slash commands in a pane's terminal — `/clear` (start it fresh, losing everything it knows) or `/compact <what to keep>` (summarize its conversation down; what you name reaches it as a message right after). Anything else is refused. `self` targets your own terminal. Example: `fleet cmd 2 "/compact keep the parser design and the decisions we made" --why "worker-2 finished the parser; the exploration before it is dead weight"`.
 
 `--why` is required, and it is not paperwork: the log of *when and why* the fleet decided to clear or compact is the record a later self-improvement pass reads. Write the reason you would give a colleague, not the command restated.
 

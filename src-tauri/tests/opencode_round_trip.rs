@@ -160,6 +160,63 @@ fn an_opencode_orch_and_worker_complete_a_round_trip() {
         let gauge = sources.sample(*pane).unwrap_or_else(|| panic!("{pane}: no gauge reading"));
         eprintln!("{pane}: session {id}, gauge {gauge:?}");
     }
+    // D-152: `/compact <what to keep>` is one bare compaction, then a message.
+    let compacted = rt.block_on(hub.handle(
+        PaneId::Orch,
+        Op::Cmd {
+            to: PaneId::Worker(1),
+            command: format!("/compact keep the word {WORD}"),
+            why: "round-trip test of the compact split".into(),
+        },
+    ));
+    eprintln!("orch cmd → worker-1: {compacted:?}");
+    let seat =
+        placed_panes.iter().find(|(p, _)| *p == PaneId::Worker(1)).unwrap().1.config_dir.clone();
+    let events = || -> Vec<(i64, String, String)> {
+        let id = harness.session_id(&seat).unwrap_or_default();
+        std::fs::read_to_string(seat.join("sessions").join(format!("{id}.jsonl")))
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .map(|e| {
+                (
+                    e["durable"]["seq"].as_i64().unwrap_or(0),
+                    e["type"].as_str().unwrap_or("").to_string(),
+                    e["data"].to_string(),
+                )
+            })
+            .collect()
+    };
+    let deadline = Instant::now() + Duration::from_secs(180);
+    let carried = |e: &[(i64, String, String)]| {
+        e.iter().any(|(_, t, d)| t == "session.inbox.enqueued" && d.contains("Carry forward"))
+    };
+    while Instant::now() < deadline && !carried(&events()) {
+        std::thread::sleep(Duration::from_secs(2));
+    }
+    std::thread::sleep(Duration::from_secs(20));
+    let trail = events();
+    for (seq, t, _) in
+        trail.iter().filter(|(_, t, _)| t.contains("compaction") || t.starts_with("session.inbox"))
+    {
+        eprintln!("worker-1 {seq} {t}");
+    }
+    let compactions: Vec<i64> = trail
+        .iter()
+        .filter(|(_, t, _)| t == "session.compaction.started")
+        .map(|(s, _, _)| *s)
+        .collect();
+    let carry: Vec<i64> = trail
+        .iter()
+        .filter(|(_, t, d)| t == "session.inbox.enqueued" && d.contains("Carry forward"))
+        .map(|(s, _, _)| *s)
+        .collect();
+    assert_eq!(compactions.len(), 1, "exactly one compaction");
+    assert_eq!(carry.len(), 1, "exactly one carry-forward message");
+    assert!(
+        !trail.iter().any(|(_, t, d)| t == "session.inbox.enqueued" && d.contains("/compact keep")),
+        "the argument never reached the pane as a prompt",
+    );
     registry.kill_all();
     eprintln!("pane output: {}", log.display());
 

@@ -68,7 +68,7 @@ Never `cd` into a peer's worktree, and never edit their files. Judge against the
 
 ## Looking after your own context
 
-`fleet cmd` runs one of two slash commands in a terminal — `/compact <what to keep>` (summarize the conversation down, keeping what you name) or `/clear` (start fresh, losing everything). Anything else is refused. Point it at `self`; do not clear or compact a peer without being asked to.
+`fleet cmd` runs one of two slash commands in a terminal — `/compact <what to keep>` (summarize the conversation down; what you name arrives as a message right after) or `/clear` (start fresh, losing everything). Anything else is refused. Point it at `self`; do not clear or compact a peer without being asked to.
 
 **When you finish a task, look at your own context.** If most of it is exploration you no longer need — files you read and ruled out, approaches you abandoned — run `fleet cmd self "/compact keep <the task and the decisions that still matter>" --why "<what you finished and what went stale>"`. Do it between tasks, never mid-task.
 
