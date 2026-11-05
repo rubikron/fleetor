@@ -64,3 +64,10 @@ Every arm ran `opencode --standalone --auto` with the seat config of D-141–D-1
 1. **An opencode orch and an opencode worker complete a `fleet send` round trip** through the real hub, `fleet` binary and `PaneRegistry`, in a scratch layout: operator → orch → worker-1 → orch → operator, every pane-bound leg `accepted`. Passed twice; the second run took 23 s.
 2. **No approval prompt appeared without `--auto`** (D-149): both panes ran `fleet send` through `shell` unprompted, on the `Fleetor` agent.
 3. **Two Activity lines mislead on an opencode seat**, both shared code: orch's config-dir notice says its transcript is archived and to run `/login` (Claude Code's wording, already wrong for codex), and a worker's spawn line quotes a 200k window though its gauge is unavailable (D-148).
+
+## 2026-11-05 — slice 2 measurements (plugin event stream; `examples/opencode-spike/sessions_probe.py`, zero tokens)
+
+1. **`ctx.event.subscribe({})` is an async iterator over opencode's events.** Session events carry `data.sessionID`; the durable ones carry `durable: {aggregateID, seq, version}`, opencode's own event log. Text deltas are not durable.
+2. **`session.step.ended` carries that step's tokens** (`input`, `output`, `reasoning`, `cache.read`, `cache.write`); `session.usage.updated` is a running total across steps (800 → 1600 → 2400 on three identical steps).
+3. **`session.step.started` names `agent` and `model {id, providerID}`**; `ctx.model.list()` returns models with `limit.context`. A provider defined only in `OPENCODE_CONFIG_CONTENT` was absent from the list read at plugin setup.
+4. **The sessions plugin writes one file per session, and `--session <id>` appends to the same file**: two turns → 20 durable events, a relaunch → 29.

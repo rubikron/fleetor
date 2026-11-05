@@ -100,8 +100,8 @@ pub const OPENCODE_SPEC: HarnessSpec = HarnessSpec {
     orphans: OrphanNames { comm_suffixes: &["opencode"] },
     transcript: Transcript {
         subdir: "sessions",
-        file_ext: "json",
-        format: "opencode-export-json",
+        file_ext: "jsonl",
+        format: "opencode-events-jsonl",
         transport: Transport::Rename,
     },
     // D-150: no first-run dialog, measured.
@@ -133,7 +133,7 @@ const NEEDLES: &[Needle] = &[
         vec![s.guardrail.settings_file]
     }),
     ("cp 7 — guardrail.hook_event", "execute.before", |s| vec![s.guardrail.hook_event]),
-    ("cp 13 — transcript.format", "opencode-export-json", |s| vec![s.transcript.format]),
+    ("cp 13 — transcript.format", "opencode-events-jsonl", |s| vec![s.transcript.format]),
 ];
 
 /// The seat's own config: the brief's agent, made the default, and the posture
@@ -172,6 +172,31 @@ fn write_atomically(file: &Path, text: &str) -> Result<(), String> {
 
 /// The guardrail plugin (D-142): shapes opencode's tool input into what
 /// `write_guardrail.py` reads, runs it, and throws on a refusal.
+/// The sessions plugin (D-151): each session's durable events, appended to
+/// `<transcript subdir>/<sessionID>.jsonl`.
+const SESSIONS_PLUGIN_FILE: &str = "plugins/fleetor-sessions.js";
+const SESSIONS_PLUGIN: &str = r#"import { appendFileSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+
+const SESSIONS = __SESSIONS__
+
+export default {
+  id: 'fleetor-sessions',
+  async setup(ctx) {
+    mkdirSync(SESSIONS, { recursive: true })
+    ;(async () => {
+      for await (const event of ctx.event.subscribe({})) {
+        const id = event.data?.sessionID
+        if (!id) continue
+        try {
+          if (event.durable) appendFileSync(join(SESSIONS, id + '.jsonl'), JSON.stringify(event) + '\n')
+        } catch {}
+      }
+    })()
+  },
+}
+"#;
+
 const PLUGIN: &str = r#"import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
@@ -265,6 +290,15 @@ impl Harness for OpenCode {
         let text =
             serde_json::to_string_pretty(&root).map_err(|e| format!("encode config: {e}"))?;
         write_atomically(&dir.join(OPENCODE_SPEC.config_dir.seed_file), &text)?;
+
+        let sessions = dir.join(OPENCODE_SPEC.transcript.subdir);
+        let plugin = dir.join(SESSIONS_PLUGIN_FILE);
+        if let Some(parent) = plugin.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("create {}: {e}", parent.display()))?;
+        }
+        let source = SESSIONS_PLUGIN.replace("__SESSIONS__", &json!(sessions).to_string());
+        write_atomically(&plugin, &source)?;
         Ok(notices)
     }
 
@@ -463,6 +497,8 @@ mod tests {
         assert_eq!(seeded["default_agent"], AGENT);
         assert!(seeded["agent"][AGENT]["prompt"].as_str().unwrap().starts_with("{file:"));
         assert_eq!(std::fs::read_to_string(config.join(BRIEF_FILE)).unwrap(), "BRIEF");
+        let sessions = std::fs::read_to_string(config.join(SESSIONS_PLUGIN_FILE)).unwrap();
+        assert!(sessions.contains(&json!(config.join("sessions")).to_string()));
         assert_eq!(std::fs::read_to_string(&operator).unwrap(), mine);
         let _ = std::fs::remove_dir_all(&scratch);
     }
