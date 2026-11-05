@@ -4,7 +4,7 @@ status: in-progress size: M
 depends-on: 25, 30 (the seam and its file layout, both landed) blocks: —
 brief-cost: 0 — the briefs do not change (D-042). Only the carrier varies (D-145).
 
-**The spec lives in [issue #79](https://github.com/rubikron/fleetor/issues/79).** Decisions D-140–D-150.
+**The spec lives in [issue #79](https://github.com/rubikron/fleetor/issues/79).** Decisions D-140–D-151.
 Measurements in [`opencode-spike-notes.md`](../notes/opencode-spike-notes.md).
 
 ## Outcome
@@ -21,7 +21,7 @@ Runs parallel to WP-24 (cursor); both edit `REGISTERED`, a one-line merge.
 - `OPENCODE_CONFIG_DIR` = the seat dir: a snapshot of the operator's `opencode.json` with the seat's keys over it (D-146), `brief.md`, and `plugins/fleetor-guardrail.js` (D-142);
 - `OPENCODE_CONFIG_CONTENT` (D-147) = `model` when picked (D-141), `default_agent: "fleetor"`, `agent.fleetor.prompt` = the brief (D-145), `permission: {"*": "allow", "external_directory": "deny"}` (D-149).
 
-No login check (D-140), no trust record (D-150). Slice 1 has no resume, gauge or archived transcript (D-148).
+No login check (D-140), no trust record (D-150). Slice 2 (D-151): a `fleetor-sessions.js` plugin appends each session's durable events to `sessions/<id>.jsonl` and writes `current.json` (session id, step usage, window), which resume, the gauge and the archive read.
 
 ## Invariant guardrails
 
@@ -37,6 +37,7 @@ No login check (D-140), no trust record (D-150). Slice 1 has no resume, gauge or
 2. Paid spike. **Done** — every arm passed except `external_directory` against `shell`, which D-142 now records.
 3. `opencode.rs`, registered; conformance green. **Done** (slice 1, D-148).
 4. One live opencode worker and one opencode orch complete a `fleet send` round trip. **Done** (`tests/opencode_round_trip.rs`).
+5. Slice 2: archive (#82), resume (#83), gauge (#84), notices (#85). **Done**; the round trip also asserts a session and a gauge reading per seat.
 
 ## Session prompt
 
@@ -45,7 +46,7 @@ Work in the worktree ../fleetor-opencode on feat/wp-32-opencode. Read
 docs/roadmap/32-opencode-tui.md, docs/notes/opencode-spike-notes.md and decisions D-140–D-145,
 then placement/harness.rs (the interface) and placement/codex.rs (the closest template).
 Continue from the first phase not marked done. Phase 2 spends the operator's Go plan: ask first.
-Number new decisions from D-151 (WP-24 owns D-128 onward).
+Number new decisions from D-152 (WP-24 owns D-128 onward).
 ```
 
 ## Session exit checklist

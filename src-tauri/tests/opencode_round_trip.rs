@@ -110,6 +110,7 @@ fn an_opencode_orch_and_worker_complete_a_round_trip() {
     let transport = Arc::new(fleetor_ipc::UnixTransport::new(&sock));
     rt.spawn(hub.clone().run(transport));
 
+    let mut placed_panes = Vec::new();
     for spec in [
         PaneSpec::orch(harness).with_model(model.clone()),
         PaneSpec::worker(1, harness).with_model(model.clone()),
@@ -120,6 +121,7 @@ fn an_opencode_orch_and_worker_complete_a_round_trip() {
         for (level, text) in &placed.notices {
             eprintln!("{pane} {level:?}: {text}");
         }
+        placed_panes.push((pane, placed.gauge.clone().expect("a gauge source")));
         registry.spawn(pane, placed.command, placed.harness, 40, 120).unwrap();
     }
     std::thread::sleep(Duration::from_secs(15));
@@ -146,6 +148,17 @@ fn an_opencode_orch_and_worker_complete_a_round_trip() {
             "message {f} → {t} accepted={ok}: {}",
             body.chars().take(160).collect::<String>()
         );
+    }
+    // Slice 2 (D-151): each seat's plugin left a session file, a current session and
+    // a gauge reading the rail can sample.
+    for (pane, source) in &placed_panes {
+        let seat = source.config_dir.clone();
+        let id = harness.session_id(&seat).unwrap_or_else(|| panic!("{pane}: no current session"));
+        assert!(harness.has_session(&seat, &id), "{pane}: no event file for {id}");
+        let sources = GaugeSources::default();
+        sources.record(*pane, source.clone());
+        let gauge = sources.sample(*pane).unwrap_or_else(|| panic!("{pane}: no gauge reading"));
+        eprintln!("{pane}: session {id}, gauge {gauge:?}");
     }
     registry.kill_all();
     eprintln!("pane output: {}", log.display());
