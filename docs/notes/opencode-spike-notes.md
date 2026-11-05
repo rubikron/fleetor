@@ -71,3 +71,4 @@ Every arm ran `opencode --standalone --auto` with the seat config of D-141–D-1
 2. **`session.step.ended` carries that step's tokens** (`input`, `output`, `reasoning`, `cache.read`, `cache.write`); `session.usage.updated` is a running total across steps (800 → 1600 → 2400 on three identical steps).
 3. **`session.step.started` names `agent` and `model {id, providerID}`**; `ctx.model.list()` returns models with `limit.context`. A provider defined only in `OPENCODE_CONFIG_CONTENT` was absent from the list read at plugin setup.
 4. **The sessions plugin writes one file per session, and `--session <id>` appends to the same file**: two turns → 20 durable events, a relaunch → 29.
+5. **`current.json` names the `fleetor` agent's session**, written on its `session.step.started`; a `--session <id>` relaunch keeps the same id and appends to the same event file (`sessions_probe.py`).
