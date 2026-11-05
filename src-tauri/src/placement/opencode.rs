@@ -112,10 +112,8 @@ pub const OPENCODE_SPEC: HarnessSpec = HarnessSpec {
         trust_file: "",
         trust_keys: &[],
     },
-    resume: Resume::NotSupported {
-        why: "opencode keeps a seat's sessions in the operator's own database, and this build \
-              records no pointer to them yet",
-    },
+    // D-151: the sessions plugin records the id; `--session` reopens it.
+    resume: Resume::Supported,
 };
 
 const NEEDLES: &[Needle] = &[
@@ -175,10 +173,19 @@ fn write_atomically(file: &Path, text: &str) -> Result<(), String> {
 /// The sessions plugin (D-151): each session's durable events, appended to
 /// `<transcript subdir>/<sessionID>.jsonl`.
 const SESSIONS_PLUGIN_FILE: &str = "plugins/fleetor-sessions.js";
-const SESSIONS_PLUGIN: &str = r#"import { appendFileSync, mkdirSync } from 'node:fs'
+const SESSIONS_PLUGIN: &str = r#"import { appendFileSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const SESSIONS = __SESSIONS__
+const CURRENT = __CURRENT__
+const AGENT = __AGENT__
+
+let current = null
+function record(next) {
+  current = next
+  writeFileSync(CURRENT + '.tmp', JSON.stringify(current))
+  renameSync(CURRENT + '.tmp', CURRENT)
+}
 
 export default {
   id: 'fleetor-sessions',
@@ -190,12 +197,17 @@ export default {
         if (!id) continue
         try {
           if (event.durable) appendFileSync(join(SESSIONS, id + '.jsonl'), JSON.stringify(event) + '\n')
+          if (event.type === 'session.step.started' && event.data.agent === AGENT && current?.sessionID !== id) {
+            record({ sessionID: id })
+          }
         } catch {}
       }
     })()
   },
 }
 "#;
+/// The seat's current `fleetor` session (D-151), in the config dir.
+const CURRENT_FILE: &str = "current.json";
 
 const PLUGIN: &str = r#"import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
@@ -297,7 +309,10 @@ impl Harness for OpenCode {
             std::fs::create_dir_all(parent)
                 .map_err(|e| format!("create {}: {e}", parent.display()))?;
         }
-        let source = SESSIONS_PLUGIN.replace("__SESSIONS__", &json!(sessions).to_string());
+        let source = SESSIONS_PLUGIN
+            .replace("__SESSIONS__", &json!(sessions).to_string())
+            .replace("__CURRENT__", &json!(dir.join(CURRENT_FILE)).to_string())
+            .replace("__AGENT__", &json!(AGENT).to_string());
         write_atomically(&plugin, &source)?;
         Ok(notices)
     }
@@ -359,16 +374,24 @@ impl Harness for OpenCode {
         vec![(CONTENT_ENV.to_string(), seat_config(seat.brief, seat.model).to_string())]
     }
 
-    fn resume_args(&self, _seat: &Seat<'_>, _session_id: &str) -> Option<Vec<String>> {
-        None
+    /// `--session <id>` continues in place (measured, paid spike); the brief and
+    /// posture still arrive through `pane_env`.
+    fn resume_args(&self, seat: &Seat<'_>, session_id: &str) -> Option<Vec<String>> {
+        let mut args = self.command_args(seat);
+        args.extend(["--session".to_string(), session_id.to_string()]);
+        Some(args)
     }
 
-    fn session_id(&self, _seat_dir: &Path) -> Option<String> {
-        None
+    fn session_id(&self, seat_dir: &Path) -> Option<String> {
+        current(seat_dir)?["sessionID"].as_str().map(str::to_string)
     }
 
-    fn has_session(&self, _seat_dir: &Path, _session_id: &str) -> bool {
-        false
+    fn has_session(&self, seat_dir: &Path, session_id: &str) -> bool {
+        !session_id.contains(['/', '.'])
+            && seat_dir
+                .join(self.spec().transcript.subdir)
+                .join(format!("{session_id}.{}", self.spec().transcript.file_ext))
+                .is_file()
     }
 
     fn read_usage(
@@ -377,6 +400,10 @@ impl Harness for OpenCode {
     ) -> Option<crate::context_gauge::UsageReading> {
         None
     }
+}
+
+fn current(seat_dir: &Path) -> Option<Value> {
+    serde_json::from_str(&std::fs::read_to_string(seat_dir.join(CURRENT_FILE)).ok()?).ok()
 }
 
 /// One probe command, shaped like a seat: the seat's config applied, the
@@ -501,6 +528,32 @@ mod tests {
         assert!(sessions.contains(&json!(config.join("sessions")).to_string()));
         assert_eq!(std::fs::read_to_string(&operator).unwrap(), mine);
         let _ = std::fs::remove_dir_all(&scratch);
+    }
+
+    #[test]
+    fn the_presence_check_finds_the_session_current_names_and_no_other() {
+        let seat = std::env::temp_dir()
+            .join(format!("fleetor-opencode-session-{}", fleetor_core::time::now_ms()));
+        std::fs::create_dir_all(seat.join("sessions")).unwrap();
+        let oc = opencode();
+        assert_eq!(oc.session_id(&seat), None, "no current session before a step");
+        std::fs::write(seat.join(CURRENT_FILE), r#"{"sessionID":"ses_abc123"}"#).unwrap();
+        std::fs::write(seat.join("sessions/ses_abc123.jsonl"), "{}\n").unwrap();
+        let id = oc.session_id(&seat).expect("current.json names the session");
+        assert!(oc.has_session(&seat, &id));
+        assert!(!oc.has_session(&seat, "ses_abc"), "a prefix is not the session");
+        assert!(!oc.has_session(&seat, "../sessions/ses_abc123"), "an id is not a path");
+        assert!(!oc.has_session(&seat.join("nowhere"), &id));
+        let _ = std::fs::remove_dir_all(&seat);
+    }
+
+    #[test]
+    fn a_reopen_is_the_fresh_argv_plus_the_session() {
+        let seat = Seat::new("BRIEF").with_model("p/m");
+        assert_eq!(
+            opencode().resume_args(&seat, "ses_x").unwrap(),
+            vec!["--standalone", "--session", "ses_x"],
+        );
     }
 
     #[test]

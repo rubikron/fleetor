@@ -12,7 +12,8 @@ subprocess.run(["git", "-C", work, "-c", "user.email=p@p", "-c", "user.name=p", 
 
 src = open(os.path.join(repo_root, "src-tauri/src/placement/opencode.rs")).read()
 plugin = re.search(r'const SESSIONS_PLUGIN: &str = r#"(.*?)"#;', src, re.S).group(1)
-open(os.path.join(cfg, "plugins", "fleetor-sessions.js"), "w").write(plugin.replace("__SESSIONS__", json.dumps(sessions)))
+open(os.path.join(cfg, "plugins", "fleetor-sessions.js"), "w").write(plugin.replace("__SESSIONS__", json.dumps(sessions))
+    .replace("__CURRENT__", json.dumps(os.path.join(cfg, "current.json"))).replace("__AGENT__", json.dumps("fleetor")))
 
 turn = {"n": 0}
 class Stub(BaseHTTPRequestHandler):
