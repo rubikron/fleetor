@@ -944,7 +944,11 @@ fn place_worker(
     let seat_window = context_gauge::model_window_tokens(model);
     notices.push((
         NoticeLevel::Info,
-        context_gauge::spawn_estimate_notice_text(pane, &rendered, Some(seat_window)),
+        context_gauge::spawn_estimate_notice_text(
+            pane,
+            &rendered,
+            harness.spec().gauge.window_tokens.map(|_| seat_window),
+        ),
     ));
 
     let cargo_bin = toolchain.as_ref().map(|t| t.cargo_home.join("bin"));
@@ -1329,19 +1333,21 @@ fn no_operator_login(harness: &'static dyn Harness) -> String {
 /// version-stamped at 2.1.224 in `docs/notes/orch-config-dir-notes.md`. If a future
 /// release stops honouring it, `orch` boots into an empty credential namespace,
 /// reaches its input box, and fails on its first turn while every `fleet send`
-/// reports `accepted`. The fix is one `/login` inside the pane, and it sticks — so
+/// reports `accepted`. The fix is the harness's own login (`HarnessSpec::login`), so
 /// the operator needs the sentence more than they need the machinery to detect it.
 fn orch_config_dir_notice(config_dir: &Path, spec: &HarnessSpec) -> String {
     // The binary is named off checkpoint 1 rather than spelled here (#23): this
     // sentence tells the operator their *own* install is untouched, and naming the
     // wrong vendor's binary in it is a sentence that reassures about nothing.
+    let login = match spec.login.then {
+        Some(then) => format!("`{}` then `{then}`", spec.login.command),
+        None => format!("`{}`", spec.login.command),
+    };
     format!(
         "orch is running on the fleet's own config dir at {}, so its transcript is \
-         archived with the run. It keeps your login. If the orch pane says \
-         “Not logged in · Run /login”, run `/login` inside that pane once — it \
-         persists, and it cannot disturb your own `{}`.",
+         archived with the run. It keeps your login. If the orch pane reports it is not \
+         logged in, log in with {login} in a terminal of your own and relaunch the fleet.",
         config_dir.display(),
-        spec.program.bin,
     )
 }
 
@@ -1410,18 +1416,19 @@ mod tests {
     /// changed.
     #[test]
     fn the_orch_config_dir_notice_says_what_to_do_if_the_login_did_not_carry() {
-        let spec = harness::claude_code().spec();
-        let text =
-            orch_config_dir_notice(Path::new("/Users/me/.fleetor/_shell/pane-config/orch"), spec);
-        assert!(text.contains(spec.program.bin), "checkpoint 1 names the binary: {text}");
-        assert!(text.contains("/Users/me/.fleetor/_shell/pane-config/orch"), "{text}");
-        assert!(text.contains("archived with the run"), "why it moved at all: {text}");
-        assert!(text.contains("Not logged in"), "the exact string the pane would show: {text}");
-        assert!(text.contains("/login"), "the move that fixes it: {text}");
-        assert!(
-            text.contains("cannot disturb your own"),
-            "and that the fix is safe to run — this is the operator's own claude: {text}",
-        );
+        for entry in harness::registered() {
+            let spec = entry.spec();
+            let text = orch_config_dir_notice(
+                Path::new("/Users/me/.fleetor/_shell/pane-config/orch"),
+                spec,
+            );
+            assert!(text.contains("/Users/me/.fleetor/_shell/pane-config/orch"), "{text}");
+            assert!(text.contains("archived with the run"), "why it moved at all: {text}");
+            assert!(text.contains(spec.login.command), "{}'s own login: {text}", spec.name);
+            if let Some(then) = spec.login.then {
+                assert!(text.contains(then), "and its second step: {text}");
+            }
+        }
     }
 
     /// Moved here from `fleet` with the function it pins, when the worktree
