@@ -142,6 +142,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-145](D-145.md) | WP-32 | alive | an opencode pane's brief is the prompt of a custom default agent `fleetor` |
 | [D-146](D-146.md) | WP-32 | alive | an opencode seat's config dir is a snapshot of the operator's `opencode.json`; `OPENCODE_CONFIG` dropped (amends D-143) |
 | [D-147](D-147.md) | WP-32 | alive | `Harness::pane_env` carries per-pane env; opencode's is `OPENCODE_CONFIG_CONTENT` with model, agent, deny rule |
-| [D-148](D-148.md) | WP-32 | alive | opencode registers in slices: slice 1 has no resume, gauge or archived transcript |
+| [D-148](D-148.md) | WP-32 | amended by D-151 | opencode registers in slices: slice 1 has no resume, gauge or archived transcript |
 | [D-149](D-149.md) | WP-32 | alive | an opencode seat's posture is `permission` config read back by `debug agents`; `--auto` dropped (amends D-144) |
 | [D-150](D-150.md) | WP-32 | alive | checkpoint 14 gains `first_run_gate`; opencode answers `false` and writes no trust record |
+| [D-151](D-151.md) | WP-32 | alive | opencode slice 2 reads a plugin's own files (`sessions/<id>.jsonl`, `current.json`), never the operator's database (amends D-148) |
