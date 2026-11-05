@@ -495,9 +495,15 @@ async fn a_command_reaches_the_pty_unframed_and_the_why_lands_in_the_log() {
     assert!(accepted);
     assert_eq!(detail, None);
 
+    // D-152: one bare `/compact`, unframed, then what to keep as a message from
+    // the sender.
+    let keep = fleetor_core::message::frame_for_pane(
+        PaneId::Orch,
+        &fleetor_core::command::Command::carry_forward_text("keep the parser design"),
+    );
     assert_eq!(
         writes.lock().unwrap().clone(),
-        vec![(PaneId::Worker(2), "/compact keep the parser design".to_string())],
+        vec![(PaneId::Worker(2), "/compact".to_string()), (PaneId::Worker(2), keep)],
         "the command must arrive with no `[fleet · …]` prefix and nothing else prepended"
     );
 
@@ -512,7 +518,7 @@ async fn a_command_reaches_the_pty_unframed_and_the_why_lands_in_the_log() {
     assert!(why.starts_with("worker-2 finished"), "the reasoning chain is on the record: {why}");
     assert!(*accepted);
     assert_eq!(*detail, None);
-    assert!(messages(&store).is_empty(), "a command is not a message row");
+    assert_eq!(messages(&store).len(), 1, "what to keep is one message row");
 }
 
 /// Self-targeting is allowed **for `cmd` only** — a worker compacting its own
@@ -543,12 +549,16 @@ async fn a_pane_may_command_itself_while_a_self_send_is_still_refused() {
         "the message self-send guard must be byte-identical: {selfsend:?}"
     );
 
+    let keep = fleetor_core::message::frame_for_pane(
+        PaneId::Worker(2),
+        &fleetor_core::command::Command::carry_forward_text("keep T-4 and the decisions"),
+    );
     assert_eq!(
         writes.lock().unwrap().clone(),
-        vec![(PaneId::Worker(2), "/compact keep T-4 and the decisions".to_string())]
+        vec![(PaneId::Worker(2), "/compact".to_string()), (PaneId::Worker(2), keep)]
     );
     assert_eq!(commands(&store).len(), 1);
-    assert!(messages(&store).is_empty(), "the self-send is not even logged");
+    assert_eq!(messages(&store).len(), 1, "what to keep is logged; the self-send is not");
 }
 
 /// Refusal happens **at accept time, against a constant**, and nothing enters the
