@@ -51,6 +51,8 @@ Each is stamped with the Claude Code version it measured; re-measure on a CC upd
 | [`opencode-spike-notes.md`](./notes/opencode-spike-notes.md) | What an opencode seat needs: config-only model and agent, `--standalone`, config-dir layering, the v2 plugin shape (WP-32, D-140–D-145) — re-runnable, zero tokens: `examples/opencode-spike/tui_probe.py` | `opencode v2.2.5` |
 | [`codex-hook-trust-notes.md`](./notes/codex-hook-trust-notes.md) | Whether a hook delivered with `-c hooks.PreToolUse=[…]` fires without a trust record, which decided the codex write-guardrail fix (C46, C48) — **re-runnable**: `examples/codex-spike/hook_probe.py` | `codex-cli 0.153.4` |
 | [`plan-worker-notes.md`](./notes/plan-worker-notes.md) | Why a plan-backed worker cannot authenticate from inside the Fence (WP-25 #49) — **re-runnable**: `examples/plan-worker-spike/` | `2.1.263 (Claude Code)` |
+| [`cursor-spike-notes.md`](./notes/cursor-spike-notes.md) | Where cursor keeps its login (keychain only), that `CURSOR_CONFIG_DIR` relocates config and keeps it, the trust gate and `--trust`, the chat and process layout (D-128) — **re-runnable**: `examples/cursor-spike/tui_probe.py` | `cursor-agent 2026.10.22-27dcf5f` |
+| [`live-baseline.md`](./notes/live-baseline.md) | The checks a new harness must pass in a running fleet — message, commit, guardrail refusals, clean repo, clear/compact/resume — with results per harness | checklist; cursor-agent 2026.10.22-27dcf5f |
 | [`fleetor-working-loop.html`](./notes/fleetor-working-loop.html) | The working-loop design and its UI mockups, which the Tasks screens and the cards follow (D-119–D-121) | mockup, 2026-10 |
 
 ## Roadmap (`docs/roadmap/`)

@@ -343,8 +343,8 @@ fn placing_the_orchestrator_returns_the_notices_the_operator_should_read() {
         PaneId::Orch,
     );
     assert!(placed.notices[1].1.contains(&config_dir.display().to_string()));
-    assert!(placed.notices[1].1.contains("Not logged in"));
-    assert!(placed.notices[1].1.contains("/login"));
+    assert!(placed.notices[1].1.contains("not logged in"));
+    assert!(placed.notices[1].1.contains("`claude` then `/login`"));
 
     // `orch` is on the live gauge, read from the fleet's own config dir for it.
     let gauge = placed.gauge.expect("orch records a transcript source");
