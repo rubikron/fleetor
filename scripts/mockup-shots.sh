@@ -1,6 +1,6 @@
 #!/bin/sh
 # Renders each .mock-block of a mockup page to PNG, light and dark, with headless Chrome.
-# usage: scripts/mockup-shots.sh docs/notes/redesign-mockup.html docs/notes/redesign-shots
+# usage: scripts/mockup-shots.sh docs/notes/redesign-mockup.html .scratch/readable-operations/shots/mock
 set -eu
 page=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 out=$2; mkdir -p "$out"

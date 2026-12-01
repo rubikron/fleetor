@@ -92,6 +92,26 @@ The render tier bundles `tests/gate_probe/render.tsx` with the `esbuild` already
 **skips loudly** if `esbuild` or `node` is missing and **fails** if the probe or the
 component is missing, because that is a deletion rather than an absent toolchain.
 
+## 3a. Screenshots
+
+```bash
+scripts/ui-shots.sh <outdir> [view ...]
+scripts/window-shot.sh <out.png>
+```
+
+`ui-shots.sh` builds the frontend into a temp dir, serves it locally and renders
+`<view>-<theme>.png` in headless Chrome for `home terminals feed tasks integration history
+scoreboard task gate`, light and dark. The page's Tauri bridge is replaced by
+`scripts/ui-shots/shim.js`, injected into the copied `index.html` only, which answers each
+command and event from `scripts/ui-shots/fixtures.json`, fixes the clock and time zone, and
+clicks through to the view. No window, no agents, no Screen Recording. Shots are the
+viewport, 1500×1000; set `SHOT_SIZE=1500,1900` for a taller page. A command the shim
+does not answer fails the run naming it; add it to `answers` in the shim. Regenerate the
+fixtures with `bun scripts/ui-shots/gen-fixtures.ts > scripts/ui-shots/fixtures.json`.
+
+`window-shot.sh` captures the real running app window. When macOS denies Screen Recording it
+prints "screen capture not permitted" and exits 1 without writing a PNG.
+
 ## 4. The vendor tier
 
 ```bash

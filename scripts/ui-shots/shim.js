@@ -1,0 +1,184 @@
+// Stands in for Tauri's bridge: answers every command and event from fixtures.json,
+// then drives the app to the view named in the URL. Runs before the app bundle.
+(function () {
+  const q = new URLSearchParams(location.search);
+  const view = q.get("view") || "home";
+  const theme = q.get("theme") === "light" ? "light" : "dark";
+
+  const xhr = new XMLHttpRequest();
+  xhr.open("GET", "/__fixtures.json", false);
+  xhr.send();
+  const fx = JSON.parse(xhr.responseText);
+
+  const RealDate = Date;
+  class FixedDate extends RealDate {
+    constructor(...a) {
+      if (a.length === 0) super(fx.now);
+      else super(...a);
+    }
+    static now() {
+      return fx.now;
+    }
+  }
+  window.Date = FixedDate;
+
+  try {
+    localStorage.setItem("fleetor:theme", JSON.stringify(theme));
+    localStorage.removeItem("fleetor:window-state");
+  } catch (e) {}
+
+  const unstubbed = new Set();
+  const callbacks = new Map();
+  const listeners = [];
+  let nextId = 1;
+  let launched = false;
+
+  const emit = (event, payload) => {
+    for (const l of listeners.slice()) {
+      if (l.event !== event) continue;
+      const cb = callbacks.get(l.handler);
+      if (cb) cb({ event, id: l.id, payload });
+    }
+  };
+
+  const b64 = (s) => btoa(unescape(encodeURIComponent(s)));
+
+  const answers = {
+    fleet_config: () => fx.config,
+    fleet_next_config: () => fx.config,
+    fleet_gate: () => fx.gate,
+    fleet_set_seats: () => fx.gate,
+    fleet_pick_target: () => null,
+    fleet_set_target: (a) => a.path,
+    fleet_roster: () => fx.roster,
+    fleet_attention: () => fx.attention,
+    fleet_tasks: () => (launched ? fx.tasks : fx.idleTasks),
+    fleet_integration: () => fx.integration,
+    fleet_task: () => "ok",
+    fleet_send: () => ({ outcome: "accepted", id: "x" }),
+    fleet_launch: () => {
+      setTimeout(() => {
+        for (const e of fx.feed) emit("fleet://event", e);
+        for (const e of fx.tasks.events) emit("fleet://task", e);
+      }, 50);
+      launched = true;
+      return { latest_seq: fx.feed.length };
+    },
+    runs_list: () => (launched ? fx.runs : fx.runs.filter((r) => r.state !== "running")),
+    run_events: () => [],
+    run_rename: () => null,
+    run_delete: () => null,
+    run_export: () => null,
+    scoreboard_live: () => fx.scoreboard.live,
+    scoreboard_lineage: (a) => fx.scoreboard[a.id] || fx.scoreboard.live,
+    scoreboard_compare: () => fx.compare,
+    scoreboard_goals: () => fx.goals,
+    startup_tasks_get: () => false,
+    startup_tasks_set: (a) => a.on,
+    pty_spawn: (a) => {
+      const key = a.pane;
+      setTimeout(() => {
+        const slot = /^worker-(\d+)$/.exec(key);
+        emit("pty://output/" + (slot ? slot[1] : key), b64(fx.pty[key] || ""));
+      }, 700);
+      return null;
+    },
+    pty_colors: () => null,
+    pty_write: () => null,
+    pty_resize: () => null,
+    pty_kill: () => null,
+    "plugin:window|available_monitors": () => [],
+    "plugin:window|is_maximized": () => false,
+    "plugin:window|outer_size": () => ({ width: 1500, height: 1000 }),
+    "plugin:window|outer_position": () => ({ x: 0, y: 0 }),
+    "plugin:window|scale_factor": () => 1,
+    "plugin:window|show": () => null,
+    "plugin:window|set_size": () => null,
+    "plugin:window|set_position": () => null,
+    "plugin:window|maximize": () => null,
+    "plugin:window|unmaximize": () => null,
+    "plugin:event|listen": (a) => {
+      const id = nextId++;
+      listeners.push({ event: a.event, handler: a.handler, id });
+      return id;
+    },
+    "plugin:event|unlisten": (a) => {
+      const i = listeners.findIndex((l) => l.id === a.eventId);
+      if (i >= 0) listeners.splice(i, 1);
+      return null;
+    },
+  };
+
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
+  window.__TAURI_INTERNALS__ = {
+    metadata: {
+      currentWindow: { label: "main" },
+      currentWebview: { windowLabel: "main", label: "main" },
+    },
+    transformCallback(cb) {
+      const id = nextId++;
+      callbacks.set(id, cb);
+      return id;
+    },
+    unregisterCallback(id) {
+      callbacks.delete(id);
+    },
+    convertFileSrc: (p) => p,
+    invoke(cmd, args) {
+      const fn = answers[cmd];
+      if (!fn) {
+        unstubbed.add(cmd);
+        console.error("UNSTUBBED " + cmd);
+        return Promise.reject(new Error("UNSTUBBED " + cmd));
+      }
+      try {
+        return Promise.resolve(fn(args || {}));
+      } catch (e) {
+        return Promise.reject(e);
+      }
+    },
+  };
+
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (find, what) => {
+    for (let i = 0; i < 100; i++) {
+      const el = find();
+      if (el) return el;
+      await wait(50);
+    }
+    console.error("SHOT-FAILED waiting for " + what);
+    throw new Error(what);
+  };
+  const byText = (sel, text) => [...document.querySelectorAll(sel)].find((e) => e.textContent.trim() === text);
+  const RAIL = {
+    home: "Home",
+    terminals: "Terminals",
+    feed: "Feed",
+    tasks: "Tasks",
+    integration: "Integration",
+    history: "History",
+    scoreboard: "Scoreboard",
+  };
+
+  async function drive() {
+    await until(() => document.querySelector(".homepage__start"), "the start gate");
+    if (view !== "gate") {
+      document.querySelector(".homepage__start").click();
+      await until(() => document.querySelector(".terminal-host"), "launch");
+      await wait(600);
+      const rail = view === "task" ? "tasks" : view;
+      if (rail !== "terminals") {
+        const tab = await until(() => byText(".nav__label", RAIL[rail])?.closest(".nav"), "rail " + rail);
+        tab.click();
+      }
+      if (view === "task") {
+        const row = await until(() => document.querySelector(".task-row:not(.task-row--goal)"), "a task row");
+        row.click();
+      }
+    }
+    await wait(1500);
+    if (unstubbed.size) console.error("SHOT-FAILED unstubbed " + [...unstubbed].join(","));
+    else console.log("SHOT-READY");
+  }
+  window.addEventListener("DOMContentLoaded", () => drive().catch((e) => console.error("SHOT-FAILED " + e.message)));
+})();
