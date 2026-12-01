@@ -6,7 +6,7 @@ Match **mock 8**.
 
 **Blocked by:** 04.
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] Three variants render correctly (render test for each).
 - [ ] Changing a seat's model changes its hint without reopening the gate.

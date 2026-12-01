@@ -12,7 +12,7 @@ Match **mock 6, middle window**.
 
 **Blocked by:** 04, 07.
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] Each block's numbers are unit-tested; reviewer reliability and survival use the trunk check.
 - [ ] Guardrail log missing or unreadable → "not available", not zero.
