@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import type { TaskRecord } from "../fleet/board";
+import { stageSteps, type StageGit } from "../fleet/stages";
 import type { ChainEvent, PaneId, TaskAction, TaskStatus } from "../fleet/types";
 import type { TaskStoreInfo } from "../fleet/useFleet";
 
@@ -87,6 +88,21 @@ export function carriedFrom(record: TaskRecord, store: TaskStoreInfo | null, sta
 
 export function Status({ status }: { status: TaskStatus }) {
   return <span className={`task__status task__status--${status}`}>{status}</span>;
+}
+
+/// The five-step strip under a task's title (D-201).
+export function StageStrip({ record, git }: { record: TaskRecord; git: StageGit }) {
+  const steps = stageSteps(record, git);
+  return (
+    <span className="stage-strip">
+      {steps.map(({ key, label, state, cur }, i) => (
+        <span key={key} className="stage-strip__item">
+          {i > 0 && <span className="stage-strip__sep">›</span>}
+          <span className={`stage-strip__step is-${state}${cur ? " is-cur" : ""}`}>{label}</span>
+        </span>
+      ))}
+    </span>
+  );
 }
 
 const FIELD: Record<string, string> = {

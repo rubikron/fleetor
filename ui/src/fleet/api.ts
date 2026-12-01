@@ -21,6 +21,7 @@ import {
   type ScoreboardView,
   type TaskAction,
   type IntegrationRead,
+  type StageFact,
   type TaskSnapshot,
 } from "./types";
 
@@ -250,6 +251,11 @@ export function fetchIntegration(
   predict: boolean,
 ): Promise<IntegrationRead | null> {
   return invoke<IntegrationRead | null>("fleet_integration", { receipts, predict });
+}
+
+/// Where each receipt commit stands against the integration branch and trunk (D-201); one read per view.
+export function fetchStageGit(commits: string[]): Promise<StageFact[]> {
+  return invoke<StageFact[]>("fleet_stage_git", { commits });
 }
 
 /// One task change as `operator`. Resolves to the task's number; rejects with
