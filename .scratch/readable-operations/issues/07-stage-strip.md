@@ -6,10 +6,14 @@ Match the strip in **mock 0** and **mock 1**; it replaces the bare status word o
 
 **Blocked by:** 02.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Ancestry checks tested against a scratch repo: not merged, merged to integration, merged to trunk, squash-merged (reads as not landed — note it), missing commit.
-- [ ] Tripwire: the strip's code issues no git write (extend D-180's tripwire).
-- [ ] The strip stays on one line at the mockup's widths.
-- [ ] Matches mocks 0–1 strip, both themes.
-- [ ] Definition of done.
+- [x] Ancestry checks tested against a scratch repo: not merged, merged to integration, merged to trunk, squash-merged (reads as not landed — note it), missing commit.
+- [x] Tripwire: the strip's code issues no git write (extend D-180's tripwire).
+- [x] The strip stays on one line at the mockup's widths.
+- [x] Matches mocks 0–1 strip, both themes.
+- [x] Definition of done.
+
+## How it landed
+
+`fleet_stage_git` (D-209) answers ancestry for every receipt commit in one read-only call; `StageStrip` replaces the status word on By goal rows and sits under the task page title. Scratch-repo tests cover not merged, integration, trunk, squash (reads not landed), missing commit and detached HEAD; D-180's tripwire now bans more write verbs.
