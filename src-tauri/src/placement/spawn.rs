@@ -204,6 +204,7 @@ pub(super) fn orch_command_with(
     model: Option<&str>,
     cwd: &Path,
     socket: &Path,
+    integration: &Path,
     config_dir: &Path,
     ctx: &PaneContext,
     program: Option<&str>,
@@ -228,6 +229,7 @@ pub(super) fn orch_command_with(
         &roster(),
         &ctx.worker_seats,
         &cwd.display().to_string(),
+        &integration.display().to_string(),
         &ctx.branch_prefix,
         ctx.startup,
     );
@@ -892,6 +894,7 @@ mod tests {
             None,
             cwd,
             socket,
+            Path::new("/tmp/integration"),
             config_dir,
             ctx,
             pane_program().as_deref(),

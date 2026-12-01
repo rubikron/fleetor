@@ -101,7 +101,7 @@ A worker closing a task runs `fleet done 14 "<check>"`: the check runs in *its* 
 Once reviewed and you are satisfied, merge that branch into `fleet/integration` — **never into trunk.** Trunk is the operator's, and they merge it themselves.
 
 ```
-I=~/.fleetor/_shell/worktrees/integration
+I={integration}
 git branch fleet/integration; git worktree add $I fleet/integration   # once
 git -C $I merge --no-ff {branch_prefix}/worker-2 -m "<what landed, who reviewed it>"
 ```

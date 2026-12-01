@@ -245,6 +245,11 @@ impl Layout {
             .join(sessions.as_str())
             .join(format!("worker-{slot}"))
     }
+
+    /// orch's integration worktree, named in its brief as `{integration}` (D-223).
+    pub fn integration_worktree(&self) -> PathBuf {
+        self.shell().join("worktrees").join("integration")
+    }
 }
 
 /// The root every pane's `CLAUDE_CONFIG_DIR` lives under — **the one spelling of
@@ -797,11 +802,13 @@ fn place_orch(
     // whose brief carrier is a config key writes it into the configuration
     // directory in the same pass that writes the rest of the seed (#27, C3). A
     // harness that carries it in argv ignores the field.
+    let integration = layout.integration_worktree();
     let rendered = fleetor_core::brief::render_orch_at(
         &context.orch_template,
         &fleetor_core::pane::PaneId::roster(&fleetor_core::pane::WORKER_SLOTS),
         &context.worker_seats,
         &target.display().to_string(),
+        &integration.display().to_string(),
         &worker_branch_prefix(target, &context.sessions),
         context.startup,
     );
@@ -830,6 +837,7 @@ fn place_orch(
         model,
         target,
         &layout.socket(),
+        &integration,
         &config_dir,
         context,
         host.pane_program.as_deref(),
