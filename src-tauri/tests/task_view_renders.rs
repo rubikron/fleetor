@@ -304,6 +304,20 @@ fn an_open_actions_line_lists_each_call() {
     assert!(line.contains("by time window, approximate"), "still approximate when open: {line}");
 }
 
+/// Past six calls the list stops and one row names how many more and their verbs;
+/// opening it shows the rest in place.
+#[test]
+fn a_long_actions_list_shows_six_then_a_row_naming_the_rest() {
+    let Some(all) = rendered() else { return };
+    let cut = markup(&all, "manyOpen");
+    assert_eq!(cut.matches("chain__call-tool").count(), 6, "{cut}");
+    assert!(cut.contains("<span>8 more</span><span>ran, read</span>"), "{cut}");
+    assert!(cut.contains("14 actions"), "the count is still all of them: {cut}");
+    let full = markup(&all, "manyAll");
+    assert_eq!(full.matches("chain__call-tool").count(), 14, "{full}");
+    assert!(!full.contains("chain__more"), "{full}");
+}
+
 /// A harness whose transcript cannot be read says so, in place of a list.
 #[test]
 fn a_harness_with_no_readable_transcript_says_actions_are_not_available() {
