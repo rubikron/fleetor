@@ -1425,23 +1425,25 @@
     "slot": 3,
     "branch": "fleet/s-9f3a1c/worker-3",
     "exists": true,
-    "tip": "c0d8f55000000000000000000000000000000000",
+    "tip": "e5a7310000000000000000000000000000000000",
     "vs_trunk": {
-     "ahead": 4,
+     "ahead": 5,
      "behind": 0
     },
     "vs_integration": {
-     "ahead": 0,
+     "ahead": 1,
      "behind": 0
     },
-    "in_integration": true,
+    "in_integration": false,
     "receipt": {
      "commit": "c0d8f55",
      "known": true,
-     "at_tip": true,
+     "at_tip": false,
      "in_integration": true
     },
-    "prediction": null
+    "prediction": {
+     "state": "clean"
+    }
    },
    {
     "slot": 4,
@@ -1489,6 +1491,180 @@
   }
  ],
  "integrationVariants": {
+  "ready": {
+   "session": "s-9f3a1c",
+   "worktree": "/Users/demo/projects/ledgerline/.fleetor/integration",
+   "git": true,
+   "trunk": {
+    "name": "main",
+    "tip": "3d2f6a1000000000000000000000000000000000"
+   },
+   "detached": false,
+   "trunk_fallback": false,
+   "integration": {
+    "name": "fleet/s-9f3a1c/integration",
+    "tip": "8e51b07000000000000000000000000000000000"
+   },
+   "integration_vs_trunk": {
+    "ahead": 5,
+    "behind": 0
+   },
+   "trunk_merge": {
+    "state": "clean"
+   },
+   "rows": [
+    {
+     "slot": 1,
+     "branch": "fleet/s-9f3a1c/worker-1",
+     "exists": true,
+     "tip": "a41c9e2000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 3,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "in_integration": true,
+     "receipt": {
+      "commit": "a41c9e2",
+      "known": true,
+      "at_tip": true,
+      "in_integration": true
+     },
+     "prediction": null
+    },
+    {
+     "slot": 2,
+     "branch": "fleet/s-9f3a1c/worker-2",
+     "exists": true,
+     "tip": "7be03d1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 2,
+      "behind": 1
+     },
+     "vs_integration": {
+      "ahead": 2,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": {
+      "commit": "7be03d1",
+      "known": true,
+      "at_tip": true,
+      "in_integration": false
+     },
+     "prediction": {
+      "state": "clean"
+     }
+    },
+    {
+     "slot": 3,
+     "branch": "fleet/s-9f3a1c/worker-3",
+     "exists": true,
+     "tip": "c0d8f55000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 5,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 4,
+      "behind": 0
+     },
+     "in_integration": false,
+     "receipt": {
+      "commit": "c0d8f55",
+      "known": true,
+      "at_tip": true,
+      "in_integration": false
+     },
+     "prediction": {
+      "state": "clean"
+     }
+    },
+    {
+     "slot": 4,
+     "branch": "fleet/s-9f3a1c/worker-4",
+     "exists": true,
+     "tip": "3d2f6a1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": null,
+     "prediction": null
+    }
+   ]
+  },
+  "quiet": {
+   "session": "s-9f3a1c",
+   "worktree": "/Users/demo/projects/ledgerline/.fleetor/integration",
+   "git": true,
+   "trunk": {
+    "name": "main",
+    "tip": "3d2f6a1000000000000000000000000000000000"
+   },
+   "detached": false,
+   "trunk_fallback": false,
+   "integration": {
+    "name": "fleet/s-9f3a1c/integration",
+    "tip": "8e51b07000000000000000000000000000000000"
+   },
+   "integration_vs_trunk": {
+    "ahead": 5,
+    "behind": 0
+   },
+   "trunk_merge": {
+    "state": "clean"
+   },
+   "rows": [
+    {
+     "slot": 1,
+     "branch": "fleet/s-9f3a1c/worker-1",
+     "exists": true,
+     "tip": "a41c9e2000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 3,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "in_integration": true,
+     "receipt": {
+      "commit": "a41c9e2",
+      "known": true,
+      "at_tip": true,
+      "in_integration": true
+     },
+     "prediction": null
+    },
+    {
+     "slot": 4,
+     "branch": "fleet/s-9f3a1c/worker-4",
+     "exists": true,
+     "tip": "3d2f6a1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": null,
+     "prediction": null
+    }
+   ]
+  },
   "conflict": {
    "session": "s-9f3a1c",
    "worktree": "/Users/demo/projects/ledgerline/.fleetor/integration",
@@ -1568,23 +1744,25 @@
      "slot": 3,
      "branch": "fleet/s-9f3a1c/worker-3",
      "exists": true,
-     "tip": "c0d8f55000000000000000000000000000000000",
+     "tip": "e5a7310000000000000000000000000000000000",
      "vs_trunk": {
-      "ahead": 4,
+      "ahead": 5,
       "behind": 0
      },
      "vs_integration": {
-      "ahead": 0,
+      "ahead": 1,
       "behind": 0
      },
-     "in_integration": true,
+     "in_integration": false,
      "receipt": {
       "commit": "c0d8f55",
       "known": true,
-      "at_tip": true,
+      "at_tip": false,
       "in_integration": true
      },
-     "prediction": null
+     "prediction": {
+      "state": "clean"
+     }
     },
     {
      "slot": 4,
@@ -1679,23 +1857,25 @@
      "slot": 3,
      "branch": "fleet/s-9f3a1c/worker-3",
      "exists": true,
-     "tip": "c0d8f55000000000000000000000000000000000",
+     "tip": "e5a7310000000000000000000000000000000000",
      "vs_trunk": {
-      "ahead": 4,
+      "ahead": 5,
       "behind": 0
      },
      "vs_integration": {
-      "ahead": 0,
+      "ahead": 1,
       "behind": 0
      },
-     "in_integration": true,
+     "in_integration": false,
      "receipt": {
       "commit": "c0d8f55",
       "known": true,
-      "at_tip": true,
+      "at_tip": false,
       "in_integration": true
      },
-     "prediction": null
+     "prediction": {
+      "state": "clean"
+     }
     },
     {
      "slot": 4,
@@ -1784,23 +1964,25 @@
      "slot": 3,
      "branch": "fleet/s-9f3a1c/worker-3",
      "exists": true,
-     "tip": "c0d8f55000000000000000000000000000000000",
+     "tip": "e5a7310000000000000000000000000000000000",
      "vs_trunk": {
-      "ahead": 4,
+      "ahead": 5,
       "behind": 0
      },
      "vs_integration": {
-      "ahead": 0,
+      "ahead": 1,
       "behind": 0
      },
-     "in_integration": true,
+     "in_integration": false,
      "receipt": {
       "commit": "c0d8f55",
       "known": true,
-      "at_tip": true,
+      "at_tip": false,
       "in_integration": true
      },
-     "prediction": null
+     "prediction": {
+      "state": "clean"
+     }
     },
     {
      "slot": 4,

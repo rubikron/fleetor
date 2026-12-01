@@ -89,76 +89,174 @@ fn markup(all: &serde_json::Value, key: &str) -> String {
     all.get(key)
         .and_then(|v| v.as_str())
         .unwrap_or_else(|| panic!("{PROBE} printed no `{key}`"))
-        .to_string()
+        .replace("<!-- -->", "")
 }
 
 fn rows(html: &str) -> Vec<String> {
-    html.split("<div class=\"ig-row")
+    html.replace("class=\"ig-br\"", "class=\"ig-br \"")
+        .split("class=\"ig-br ")
         .skip(1)
-        .chain(html.split("<button type=\"button\" class=\"ig-row").skip(1))
         .map(str::to_string)
         .collect()
 }
 
-fn row_of(html: &str, seat: &str) -> String {
-    html.split("class=\"ig-row")
-        .skip(1)
-        .find(|r| r.contains(seat))
-        .unwrap_or_else(|| panic!("no row for {seat}:\n{html}"))
-        .split("class=\"ig-row")
-        .next()
-        .unwrap()
-        .to_string()
+fn row_of(html: &str, title: &str) -> String {
+    let want = format!("<b>{title}</b>");
+    rows(html)
+        .into_iter()
+        .find(|r| r.contains(&want))
+        .unwrap_or_else(|| panic!("no row titled {title}:\n{html}"))
 }
 
-/// One row per worker branch with counts, task, receipt, verdict and landing;
-/// coral marks only a predicted conflict and the merged gaps.
+fn at(html: &str, needle: &str) -> usize {
+    html.find(needle).unwrap_or_else(|| panic!("no {needle}:\n{html}"))
+}
+
+/// Incoming lists one row per worker branch with one state each, and the old
+/// seven-column table, refs block and read-only sentence are gone.
 #[test]
 fn the_populated_view_answers_at_a_glance() {
     let Some(all) = rendered() else { return };
     let html = markup(&all, "populated");
     assert_eq!(rows(&html).len(), 4, "{html}");
+    assert!(html.contains("<b>Incoming</b><span>4 worker branches</span>"), "{html}");
+    for gone in ["ig-head", "ig-refs", "Read-only", "Session", "vs integration", "Landing"] {
+        assert!(!html.contains(gone), "{gone} belongs to the removed table:\n{html}");
+    }
 
-    let w1 = row_of(&html, "worker-1 \u{b7} claude \u{b7} opus");
-    assert!(w1.contains("fleet/parser/s1/worker-1") && w1.contains("#15"), "{w1}");
-    assert!(w1.contains("+4 \u{2212}0") && w1.contains("+0 \u{2212}0"), "{w1}");
+    let w3 = row_of(&html, "worker-3 \u{b7} #16");
     assert!(
-        w1.contains("c3a91b2") && w1.contains("at the tip") && w1.contains("<b>met</b>"),
+        w3.contains("<span class=\"pill pill--bad\">conflict</span>")
+            && w3.contains("rowedge--hot"),
+        "{w3}"
+    );
+    assert!(
+        w3.contains(
+            "conflicts with integration in <span class=\"mono\">src/parser/comments.rs</span> and 1 more \u{b7} not met"
+        ),
+        "{w3}"
+    );
+    assert!(w3.contains("3 ahead") && w3.contains("exit 0 @ 88b20c4"), "{w3}");
+
+    let w2 = row_of(&html, "worker-2 \u{b7} #14");
+    assert!(
+        w2.contains("<span class=\"pill pill--wait\">waiting on review</span>")
+            && w2.contains("rowedge--warm")
+            && w2.contains("no verdict yet \u{b7} clean against integration"),
+        "{w2}"
+    );
+
+    let w1 = row_of(&html, "worker-1 \u{b7} #15");
+    assert!(
+        w1.contains(">merged<") && w1.contains("met by orch") && w1.contains("0 ahead"),
         "{w1}"
     );
     assert!(
-        w1.contains(">merged<") && !w1.contains("ig-flag"),
+        w1.contains("exit 0 @ c3a91b2") && !w1.contains("ig-flag"),
         "a reviewed merge is not flagged: {w1}"
     );
 
-    let w2 = row_of(&html, "worker-2");
-    assert!(w2.contains("predicted clean") && w2.contains("no verdict"), "{w2}");
-
-    let w3 = row_of(&html, "worker-3");
-    assert!(w3.contains("predicted conflict") && w3.contains("2 files"), "{w3}");
-    assert!(
-        w3.contains("moved since: tip is <span class=\"mono\">1d6e9a0</span>")
-            && w3.contains(">not met<"),
-        "{w3}"
-    );
-
-    let w4 = row_of(&html, "worker-4");
+    let w4 = row_of(&html, "worker-4 \u{b7} #17");
     assert!(w4.contains("<span class=\"ig-flag\">merged, no verdict</span>"), "{w4}");
 
+    assert_eq!(html.matches("<button").count(), 1, "only the conflict row opens: {html}");
     assert!(
-        html.contains("Read-only. This view reads your repository and writes nothing to it."),
+        html.contains("<b class=\"mono\">main</b>") || html.contains("merges into main cleanly"),
         "{html}"
-    );
-    assert!(
-        html.contains("<b class=\"mono\">main</b> @ <span class=\"mono\">4d1e07a</span>")
-            && html.contains("fleet/integration</b> @ <span class=\"mono\">9ac2f10</span>"),
-        "{html}"
-    );
-    assert!(
-        !html.contains("<button type=\"button\" class=\"ig-row\""),
-        "no row is a button without detail"
     );
     assert!(!html.contains("Merge"), "there is no merge control:\n{html}");
+}
+
+/// Every state shows its pill, its row edge and its detail line.
+#[test]
+fn each_state_has_its_pill_and_detail_line() {
+    let Some(all) = rendered() else { return };
+    let html = markup(&all, "states");
+    assert_eq!(rows(&html).len(), 7, "{html}");
+    let cases = [
+        (
+            "worker-1 \u{b7} #21",
+            "pill pill--bad\">conflict<",
+            "conflicts with integration in <span class=\"mono\">src/parser.rs</span> and 1 more \u{b7} not met by worker-4",
+        ),
+        (
+            "worker-2 \u{b7} #22",
+            "pill pill--bad\">receipt stale<",
+            "branch is at <span class=\"mono\">2b2b2b2</span>, after the receipt \u{b7} met by worker-4",
+        ),
+        (
+            "worker-5 \u{b7} #25",
+            "pill pill--wait\">waiting on review<",
+            "no verdict from worker-4 yet \u{b7} clean against integration",
+        ),
+        (
+            "worker-7 \u{b7} #27",
+            "pill pill--wait\">waiting on review<",
+            "verdict by worker-4 predates the receipt \u{b7} clean against integration",
+        ),
+        (
+            "worker-6 \u{b7} #26",
+            "pill pill--ok\">ready<",
+            "met by worker-4 \u{b7} clean against integration",
+        ),
+        (
+            "worker-3 \u{b7} #23",
+            "pill pill--ok ig-pill--muted\">merged<",
+            "in <span class=\"mono\">fleet/integration</span> at <span class=\"mono\">3333333</span> \u{b7} met by worker-4",
+        ),
+        ("worker-4 \u{b7} #24", "pill ig-pill--quiet\">nothing to land<", "0 ahead of integration"),
+    ];
+    for (title, pill, line) in cases {
+        let r = row_of(&html, title);
+        assert!(r.contains(pill), "{title} pill {pill}: {r}");
+        assert!(
+            r.contains(&format!("<span class=\"ig-br__sub\">{line}")),
+            "{title} line {line}: {r}"
+        );
+    }
+    assert!(row_of(&html, "worker-1 \u{b7} #21").contains("rowedge--hot"));
+    assert!(row_of(&html, "worker-2 \u{b7} #22").contains("rowedge--hot"));
+    assert!(row_of(&html, "worker-5 \u{b7} #25").contains("rowedge--warm"));
+    for quiet in ["worker-6 \u{b7} #26", "worker-3 \u{b7} #23", "worker-4 \u{b7} #24"] {
+        assert!(!row_of(&html, quiet).contains("rowedge"), "{quiet} has no edge");
+    }
+}
+
+/// Conflict and receipt stale first, then waiting on review, ready, merged, nothing to
+/// land; seat order breaks ties.
+#[test]
+fn incoming_rows_sort_by_state_then_seat() {
+    let Some(all) = rendered() else { return };
+    let html = markup(&all, "states");
+    let order =
+        [1, 2, 5, 7, 6, 3, 4].map(|w| at(&html, &format!("<b>worker-{w} \u{b7} #2{w}</b>")));
+    assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}\n{html}");
+}
+
+/// The state is one pure function of the facts, first match wins.
+#[test]
+fn the_state_follows_its_precedence() {
+    let Some(all) = rendered() else { return };
+    let words = all.get("stateWords").expect("stateWords");
+    let word = |k: &str| words.get(k).and_then(|v| v.as_str()).unwrap_or_else(|| panic!("no {k}"));
+    for (case, expect) in [
+        ("conflict", "conflict"),
+        ("conflictBeatsStale", "conflict"),
+        ("stale", "receipt stale"),
+        ("staleBeatsMerged", "receipt stale"),
+        ("merged", "merged"),
+        ("mergedBeatsNothing", "merged"),
+        ("nothing", "nothing to land"),
+        ("nothingBeatsWaiting", "nothing to land"),
+        ("nothingWithoutIntegration", "nothing to land"),
+        ("waitingNoVerdict", "waiting on review"),
+        ("waitingNotMet", "waiting on review"),
+        ("waitingOlderVerdict", "waiting on review"),
+        ("waitingUnpredicted", "waiting on review"),
+        ("ready", "ready"),
+    ] {
+        assert_eq!(word(case), expect, "{case}");
+    }
 }
 
 /// A merge with no receipt says so, and takes precedence over no verdict.
@@ -204,9 +302,7 @@ fn an_absent_integration_branch_blanks_its_cells_and_a_missing_run_has_no_table(
     let Some(all) = rendered() else { return };
     let html = markup(&all, "noIntegration");
     assert!(
-        html.contains(
-            "fleet/integration does not exist yet. Orch creates it with its first merge."
-        ),
+        html.contains("no integration branch yet") && html.contains("with its first merge"),
         "{html}"
     );
     assert!(
@@ -215,7 +311,10 @@ fn an_absent_integration_branch_blanks_its_cells_and_a_missing_run_has_no_table(
     );
     let empty = markup(&all, "noBranches");
     assert!(
-        empty.contains("No worker branches in this run yet.") && !empty.contains("ig-head"),
+        empty.contains("<strong>no worker branches</strong>")
+            && empty.contains("no seat has committed since this run started")
+            && empty.contains("<span>0 worker branches</span>")
+            && !empty.contains("ig-br"),
         "{empty}"
     );
 }
@@ -241,8 +340,8 @@ fn an_unreadable_fact_is_blank_or_not_measured() {
     let html = markup(&all, "detached");
     assert!(html.contains("trunk unknown") && html.contains("ig-card--plain"), "{html}");
     assert!(html.contains("not measured") && html.contains("git merge-tree failed"), "{html}");
-    let gone = row_of(&html, "worker-3");
-    assert!(gone.contains("branch not found") && gone.contains("branch gone"), "{gone}");
+    let gone = row_of(&html, "worker-3 \u{b7} #16");
+    assert!(gone.contains("nothing to land") && gone.contains("branch not found"), "{gone}");
     assert!(!html.contains(">in integration<") || html.contains("trunk unknown"), "{html}");
 }
 
@@ -253,20 +352,20 @@ fn error_shared_checkout_and_no_fleet_replace_the_table() {
     let Some(all) = rendered() else { return };
     let err = markup(&all, "error");
     assert!(err.contains("Could not read") && err.contains("git exited with status 128"), "{err}");
-    assert!(err.contains("retrying every 10 s") && !err.contains("ig-head"), "{err}");
+    assert!(err.contains("retrying every 10 s") && !err.contains("ig-br"), "{err}");
     let shared = markup(&all, "shared");
     assert!(
         shared.contains("Review has no meaning here") && shared.contains("/work/repo"),
         "{shared}"
     );
-    assert!(!shared.contains("ig-head"), "{shared}");
+    assert!(!shared.contains("ig-br"), "{shared}");
     let idle = markup(&all, "idle");
-    assert!(idle.contains("No fleet running") && !idle.contains("ig-head"), "{idle}");
+    assert!(idle.contains("No fleet running") && !idle.contains("ig-br"), "{idle}");
 }
 
 fn card(html: &str) -> String {
     let rest = html.split("class=\"ig-card ").nth(1).unwrap_or_else(|| panic!("no card:\n{html}"));
-    rest.split("<div class=\"ig-refs\">").next().unwrap().to_string()
+    rest.split("class=\"ig-sec\"").next().unwrap().to_string()
 }
 
 /// A clean merge is green and counts commits; carried tasks name who met them,
