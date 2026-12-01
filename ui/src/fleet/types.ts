@@ -867,6 +867,8 @@ export interface SetupRow {
   harness: string | null;
   model: string | null;
   n: number;
+  /// Runs the setup was credited a task or goal in.
+  runs: number;
   /// n has reached the small-sample threshold.
   enough: boolean;
   /// Orch rows: goals met over goals opened.

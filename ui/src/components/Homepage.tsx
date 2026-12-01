@@ -9,6 +9,8 @@ import {
 } from "../fleet/types";
 import type { RunsView } from "../fleet/useRuns";
 import { useSeatPickers } from "../ui/useSeatPickers";
+import { useGateSetups } from "../fleet/useScoreboard";
+import type { SetupKey } from "../fleet/setupHint";
 import { SeatRow } from "./StartGate";
 import { HomeCards, type HomeCardsProps } from "./MissionControl";
 
@@ -26,6 +28,8 @@ interface HomepageProps {
   onTargetChanged: () => void;
   /// The live fleet's worker cards; null with no fleet running.
   fleet?: HomeCardsProps | null;
+  /// Open the Scoreboard showing only this setup.
+  onScoreboard?: (key: SetupKey) => void;
 }
 
 export function Homepage({
@@ -37,6 +41,7 @@ export function Homepage({
   onShowFleet,
   onTargetChanged,
   fleet,
+  onScoreboard,
 }: HomepageProps) {
   // The gate's own config: the next fleet's target, not the running fleet's.
   const [config, setConfig] = useState<FleetConfig | null>(null);
@@ -47,6 +52,7 @@ export function Homepage({
   const [draft, setDraft] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pickers = useSeatPickers();
+  const setups = useGateSetups();
 
   const loadConfig = useCallback(() => {
     fetchNextConfig()
@@ -211,6 +217,9 @@ export function Homepage({
                 sentinel={DEFAULT_YOUR_LOGIN}
                 onHarness={(h) => pickers.chooseHarness(ORCH, h)}
                 onModel={(m) => pickers.chooseModel(ORCH, m)}
+                setups={setups}
+                onScoreboard={onScoreboard}
+                role="orch"
               />
               {WORKER_SLOTS.map((slot) => {
                 const seat = workers[slot - 1];
@@ -225,6 +234,8 @@ export function Homepage({
                     onHarness={(h) => pickers.chooseHarness(workerPane(slot), h)}
                     onModel={(m) => pickers.chooseModel(workerPane(slot), m)}
                     showFacts={workers[slot - 2]?.harness !== seat.harness}
+                    setups={setups}
+                    onScoreboard={onScoreboard}
                   />
                 );
               })}

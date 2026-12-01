@@ -791,6 +791,8 @@ pub struct SetupRow {
     pub harness: Option<String>,
     pub model: Option<String>,
     pub n: u32,
+    /// Runs this setup was credited at least one task or goal in.
+    pub runs: u32,
     pub enough: bool,
     pub confirmed: Measure,
     pub rework: Option<Measure>,
@@ -909,6 +911,7 @@ struct Tally {
     durations: Vec<i64>,
     figures: Vec<(SpendKind, Option<f64>)>,
     seen: BTreeSet<(usize, PaneId, String)>,
+    runs: BTreeSet<(usize, String)>,
 }
 
 fn median(mut v: Vec<i64>) -> Option<i64> {
@@ -1004,6 +1007,7 @@ pub fn setups_filtered<'a>(
             g.confirmed += u32::from(t.confirmed);
             g.rework += u32::from(t.rework);
             g.check_gap += u32::from(t.check_gap);
+            g.runs.insert((idx, t.run.clone()));
             g.comments += t.interventions;
             g.touched += u32::from(t.interventions > 0 || seat_messages(t.seat, &t.run) > 0);
             if let Some(met) = t.met_ms {
@@ -1017,6 +1021,7 @@ pub fn setups_filtered<'a>(
             let g = groups.entry(key_of(goal.seat)).or_default();
             g.n += 1;
             g.confirmed += u32::from(goal.met);
+            g.runs.insert((idx, goal.run.clone()));
             g.comments += goal.interventions;
             g.touched +=
                 u32::from(goal.interventions > 0 || seat_messages(goal.seat, &goal.run) > 0);
@@ -1040,6 +1045,7 @@ pub fn setups_filtered<'a>(
                 harness,
                 model,
                 n: g.n,
+                runs: g.runs.len() as u32,
                 enough: g.n >= MIN_N,
                 confirmed: Measure::of(g.confirmed, g.n),
                 rework: worker.then(|| Measure::of(g.rework, g.n)),
@@ -1503,6 +1509,7 @@ mod tests {
         let s = setups([&board]);
         let r = row(&s, Role::Worker, "sonnet");
         assert_eq!(r.n, 6);
+        assert_eq!(r.runs, 1);
         assert_eq!((r.confirmed.k, r.confirmed.n), (3, 6));
         assert_eq!(r.rework.unwrap().k, 2);
         assert_eq!(r.check_gap.unwrap().k, 1);
