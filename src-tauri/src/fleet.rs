@@ -2393,6 +2393,17 @@ pub fn scoreboard_compare() -> crate::scoreboard::CompareView {
     crate::scoreboard::compare_all(&runs::runs_dir(layout().root()))
 }
 
+/// The Scoreboard's rows: setups across every archived lineage and the live run
+/// (WP-38, D-204), read on demand.
+#[tauri::command(async)]
+pub fn scoreboard_setups(
+    state: State<'_, FleetState>,
+) -> Result<crate::scoreboard::SetupsView, String> {
+    let layout = layout();
+    let live = scoreboard_counts(&state, &layout)?;
+    Ok(crate::scoreboard::setups_all(&runs::runs_dir(layout.root()), live.as_ref()))
+}
+
 /// One archived lineage's tasks by goal, with tokens spread over task windows.
 #[tauri::command(async)]
 pub fn scoreboard_goals(id: String) -> Result<crate::scoreboard::GoalView, String> {
@@ -2413,22 +2424,38 @@ fn scoreboard_snapshot(
     state: &FleetState,
     layout: &Layout,
 ) -> Result<crate::scoreboard::ScoreboardView, String> {
+    scoreboard_read(state, layout, true).map(Option::unwrap_or_default)
+}
+
+fn scoreboard_counts(
+    state: &FleetState,
+    layout: &Layout,
+) -> Result<Option<crate::scoreboard::ScoreboardView>, String> {
+    scoreboard_read(state, layout, false)
+}
+
+fn scoreboard_read(
+    state: &FleetState,
+    layout: &Layout,
+    with_spend: bool,
+) -> Result<Option<crate::scoreboard::ScoreboardView>, String> {
     let guard = state.0.lock().map_err(|e| e.to_string())?;
-    let Some(fleet) = guard.as_ref() else { return Ok(Default::default()) };
+    let Some(fleet) = guard.as_ref() else { return Ok(None) };
     let log = fleet.store.events_since(0).map_err(|e| e.to_string())?;
     let chain = match &fleet.tasks {
         Some(tasks) => tasks.events_since(0).map_err(|e| e.to_string())?,
         None => Vec::new(),
     };
     let chain: Vec<FleetEvent> = chain.into_iter().map(|(_, event)| event).collect();
-    Ok(crate::scoreboard::live(
+    let read = if with_spend { crate::scoreboard::live } else { crate::scoreboard::live_counts };
+    Ok(Some(read(
         &runs::runs_dir(layout.root()),
         &layout.shell(),
         &fleet.run_id,
         &fleet.sessions.to_string(),
         &log,
         &chain,
-    ))
+    )))
 }
 
 /// Give a run a name that means something to the operator.

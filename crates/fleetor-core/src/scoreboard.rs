@@ -135,6 +135,21 @@ pub struct TaskFinding {
     /// Not-met reviews of the task.
     pub rework_rounds: u32,
     pub windows: Vec<Window>,
+    /// Met by a peer after a receipt that exited 0, and not dropped (D-205).
+    pub confirmed: bool,
+    /// Needed at least one not-met review or a release.
+    pub rework: bool,
+    /// A receipt that exited 0 was followed by a not-met review.
+    pub check_gap: bool,
+    pub dropped: bool,
+}
+
+/// A goal an orch opened, and whether it ended done.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct GoalFinding {
+    pub task: u64,
+    pub seat: PaneId,
+    pub met: bool,
 }
 
 /// A goal's number and what it says, so a group can be named.
@@ -150,6 +165,7 @@ pub struct Scoreboard {
     pub seats: Vec<SeatRow>,
     pub tasks: Vec<TaskFinding>,
     pub goals: Vec<GoalName>,
+    pub goal_findings: Vec<GoalFinding>,
 }
 
 /// Where one run's slice of a lineage's log ends. A reopen copies its parent's
@@ -233,8 +249,17 @@ pub fn tally(
         }
     }
     let mut tasks = Vec::new();
+    let mut goal_findings = Vec::new();
     for (number, lines) in by_task {
-        replay_task(number, &lines, lineage, &mut credits, &mut seen, &mut tasks);
+        replay_task(
+            number,
+            &lines,
+            lineage,
+            &mut credits,
+            &mut seen,
+            &mut tasks,
+            &mut goal_findings,
+        );
     }
 
     let mut order: Vec<String> = runs.iter().map(|b| b.run.clone()).collect();
@@ -269,7 +294,7 @@ pub fn tally(
         seats.push(SeatRow { pane: *pane, harness, model, total, runs });
     }
 
-    Scoreboard { runs: order, seats, tasks, goals }
+    Scoreboard { runs: order, seats, tasks, goals, goal_findings }
 }
 
 fn replay_task(
@@ -279,6 +304,7 @@ fn replay_task(
     credits: &mut Vec<(PaneId, String, Count)>,
     seen: &mut BTreeSet<PaneId>,
     tasks: &mut Vec<TaskFinding>,
+    goal_findings: &mut Vec<GoalFinding>,
 ) {
     let mut parent = None;
     let mut outcome = String::new();
@@ -292,6 +318,10 @@ fn replay_task(
     let mut last_receipt: Option<(bool, String)> = None;
     let mut last_review: Option<(bool, String)> = None;
     let mut review_after_receipt = false;
+    let mut goal_opener: Option<PaneId> = None;
+    let mut status = TaskStatus::Planned;
+    let mut released = false;
+    let mut check_gap = false;
 
     for line in lines {
         let FleetEvent::Chain { from, at, run, lineage: line_lineage, entry, .. } = line else {
@@ -312,8 +342,15 @@ fn replay_task(
             continue;
         }
         match entry {
-            ChainEntry::Opened { block } => owner = block.owner,
+            ChainEntry::Opened { block } => {
+                owner = block.owner;
+                if block.kind == Kind::Goal && from.is_orch() {
+                    goal_opener = Some(*from);
+                    seen.insert(*from);
+                }
+            }
             ChainEntry::TakenUp { .. } => {
+                status = TaskStatus::InProgress;
                 seen.insert(*from);
                 if let Some(open) = windows.last_mut().filter(|w| w.to_ms.is_none()) {
                     open.to_ms = Some(*at);
@@ -332,9 +369,12 @@ fn replay_task(
                 credits.push((who, run.clone(), Count::Released));
                 close_window(&mut windows, *at);
                 owner = None;
+                released |= !who.is_orch();
+                status = TaskStatus::Planned;
             }
-            ChainEntry::Status { status, .. } => {
-                if matches!(status, TaskStatus::Done | TaskStatus::Dropped) {
+            ChainEntry::Status { status: next, .. } => {
+                status = *next;
+                if matches!(next, TaskStatus::Done | TaskStatus::Dropped) {
                     close_window(&mut windows, *at);
                 }
             }
@@ -361,6 +401,7 @@ fn replay_task(
                 }
                 if !met {
                     rework_rounds += 1;
+                    check_gap |= matches!(last_receipt, Some((true, _)));
                 }
                 last_review = Some((*met, run.clone()));
                 review_after_receipt = true;
@@ -369,6 +410,10 @@ fn replay_task(
         }
     }
 
+    if let Some(seat) = goal_opener {
+        goal_findings.push(GoalFinding { task: number, seat, met: status == TaskStatus::Done });
+        return;
+    }
     let Some(seat) = last_taker else { return };
     let standing = match (&last_receipt, &last_review) {
         (Some(_), Some((true, _))) if review_after_receipt => Standing::Accepted,
@@ -398,6 +443,12 @@ fn replay_task(
         standing,
         rework_rounds,
         windows,
+        confirmed: standing == Standing::Accepted
+            && matches!(last_receipt, Some((true, _)))
+            && status != TaskStatus::Dropped,
+        rework: rework_rounds > 0 || released,
+        check_gap,
+        dropped: status == TaskStatus::Dropped,
     });
 }
 
@@ -638,6 +689,161 @@ pub fn by_goal(board: &Scoreboard, timelines: &BTreeMap<PaneId, Vec<Call>>) -> G
         g.seats.sort();
     }
     GoalComparison { groups, unattributed }
+}
+
+// --- setups across runs (WP-38, D-204, D-205, D-206) ------------------------------
+
+/// Tasks a setup needs before a rate is drawn; under it, counts only (D-205).
+pub const MIN_N: u32 = 5;
+
+const Z: f64 = 1.96;
+
+/// A Wilson 95% score interval, in percent.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Interval {
+    pub pct: f64,
+    pub lo: f64,
+    pub hi: f64,
+}
+
+pub fn wilson(k: u32, n: u32) -> Option<Interval> {
+    if n == 0 {
+        return None;
+    }
+    let (k, n) = (f64::from(k), f64::from(n));
+    let p = k / n;
+    let z2 = Z * Z;
+    let denom = 1.0 + z2 / n;
+    let centre = (p + z2 / (2.0 * n)) / denom;
+    let half = Z * (p * (1.0 - p) / n + z2 / (4.0 * n * n)).sqrt() / denom;
+    Some(Interval {
+        pct: p * 100.0,
+        lo: ((centre - half) * 100.0).max(0.0),
+        hi: ((centre + half) * 100.0).min(100.0),
+    })
+}
+
+/// `k` of `n`, with its interval once `n` reaches [`MIN_N`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Measure {
+    pub k: u32,
+    pub n: u32,
+    pub interval: Option<Interval>,
+}
+
+impl Measure {
+    fn of(k: u32, n: u32) -> Self {
+        Measure { k, n, interval: if n >= MIN_N { wilson(k, n) } else { None } }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    Orch,
+    Worker,
+}
+
+/// One setup: role, harness and model as the runs recorded them. An orch row's
+/// `confirmed` is goals met over goals opened and it has no rework or check gap.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SetupRow {
+    pub role: Role,
+    pub harness: Option<String>,
+    pub model: Option<String>,
+    pub n: u32,
+    pub enough: bool,
+    pub confirmed: Measure,
+    pub rework: Option<Measure>,
+    pub check_gap: Option<Measure>,
+}
+
+/// Where every compared confirmed interval agrees.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Overlap {
+    pub setups: usize,
+    pub lo: f64,
+    pub hi: f64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct Setups {
+    pub rows: Vec<SetupRow>,
+    /// Worker tasks counted across all rows.
+    pub tasks: u32,
+    pub overlap: Option<Overlap>,
+}
+
+#[derive(Default)]
+struct Tally {
+    n: u32,
+    confirmed: u32,
+    rework: u32,
+    check_gap: u32,
+}
+
+/// Regroup lineages' boards by setup. Each board is one lineage, so a reopened run
+/// is counted once (D-162); a task is credited to the seat that took it up last
+/// (D-161). Rows come orch first, then by harness and model, never by result.
+pub fn setups<'a>(boards: impl IntoIterator<Item = &'a Scoreboard>) -> Setups {
+    type Key = (Role, Option<String>, Option<String>);
+    let mut groups: BTreeMap<Key, Tally> = BTreeMap::new();
+    for board in boards {
+        let key_of = |pane: PaneId| -> Key {
+            let seat = board.seats.iter().find(|s| s.pane == pane);
+            let role = if pane.is_orch() { Role::Orch } else { Role::Worker };
+            (role, seat.and_then(|s| s.harness.clone()), seat.and_then(|s| s.model.clone()))
+        };
+        for t in &board.tasks {
+            let g = groups.entry(key_of(t.seat)).or_default();
+            g.n += 1;
+            g.confirmed += u32::from(t.confirmed);
+            g.rework += u32::from(t.rework);
+            g.check_gap += u32::from(t.check_gap);
+        }
+        for goal in &board.goal_findings {
+            let g = groups.entry(key_of(goal.seat)).or_default();
+            g.n += 1;
+            g.confirmed += u32::from(goal.met);
+        }
+    }
+
+    let rows: Vec<SetupRow> = groups
+        .into_iter()
+        .map(|((role, harness, model), g)| {
+            let worker = role == Role::Worker;
+            SetupRow {
+                role,
+                harness,
+                model,
+                n: g.n,
+                enough: g.n >= MIN_N,
+                confirmed: Measure::of(g.confirmed, g.n),
+                rework: worker.then(|| Measure::of(g.rework, g.n)),
+                check_gap: worker.then(|| Measure::of(g.check_gap, g.n)),
+            }
+        })
+        .collect();
+    let tasks = rows.iter().filter(|r| r.role == Role::Worker).map(|r| r.n).sum();
+    let overlap = confirmed_overlap(&rows);
+    Setups { rows, tasks, overlap }
+}
+
+/// The band every worker row's confirmed interval shares, when there are at least
+/// two rows with enough tasks and every pair overlaps; otherwise `None`, and no
+/// comparison is worded.
+fn confirmed_overlap(rows: &[SetupRow]) -> Option<Overlap> {
+    let ivs: Vec<Interval> = rows
+        .iter()
+        .filter(|r| r.role == Role::Worker && r.enough)
+        .filter_map(|r| r.confirmed.interval)
+        .collect();
+    if ivs.len() < 2 {
+        return None;
+    }
+    let lo = ivs.iter().map(|i| i.lo).fold(f64::MIN, f64::max);
+    let hi = ivs.iter().map(|i| i.hi).fold(f64::MAX, f64::min);
+    (lo <= hi).then_some(Overlap { setups: ivs.len(), lo, hi })
 }
 
 #[cfg(test)]
@@ -978,5 +1184,254 @@ mod tests {
     fn a_row_with_no_accepted_task_has_no_per_task_figure() {
         let rows = by_composition(&[summary(1, Some(10.0), 0, "sonnet")]);
         assert_eq!((rows[0].usd, rows[0].per_accepted), (Some(10.0), None));
+    }
+
+    // --- setups (WP-38) ---
+
+    fn status(s: TaskStatus) -> ChainEntry {
+        ChainEntry::Status { status: s, note: None }
+    }
+
+    fn goal_block() -> TaskBlock {
+        TaskBlock { kind: Kind::Goal, parent: None, ..block(None) }
+    }
+
+    fn label(mut board: Scoreboard, who: &[(PaneId, &str, &str)]) -> Scoreboard {
+        for (pane, harness, model) in who {
+            if let Some(seat) = board.seats.iter_mut().find(|s| s.pane == *pane) {
+                seat.harness = Some((*harness).into());
+                seat.model = Some((*model).into());
+            }
+        }
+        board
+    }
+
+    fn row<'a>(s: &'a Setups, role: Role, model: &str) -> &'a SetupRow {
+        s.rows
+            .iter()
+            .find(|r| r.role == role && r.model.as_deref() == Some(model))
+            .unwrap_or_else(|| panic!("no {model} row: {:?}", s.rows))
+    }
+
+    fn rounded(k: u32, n: u32) -> (i64, i64) {
+        let i = wilson(k, n).expect("interval");
+        (i.lo.round() as i64, i.hi.round() as i64)
+    }
+
+    #[test]
+    fn wilson_bounds_match_known_values_in_whole_percent() {
+        assert_eq!(rounded(7, 9), (45, 94));
+        assert_eq!(rounded(4, 7), (25, 84));
+        assert_eq!(rounded(4, 5), (38, 96));
+        assert_eq!(rounded(0, 7), (0, 35));
+        assert_eq!(rounded(1, 9), (2, 44));
+        assert_eq!(rounded(2, 7), (8, 64));
+        assert_eq!(rounded(3, 9), (12, 65));
+        assert!(wilson(0, 0).is_none());
+        assert_eq!(wilson(7, 9).unwrap().pct.round() as i64, 78);
+    }
+
+    /// W1 on sonnet, six tasks, counted by hand:
+    /// #1 take, exit 0, met: confirmed.
+    /// #2 take, exit 0, not met, exit 0, met: confirmed, rework, check gap.
+    /// #3 take, release, retake, exit 0, met: confirmed, rework.
+    /// #4 take, exit 1: nothing yet.
+    /// #5 take, exit 0, met, dropped: a failure, not confirmed.
+    /// #6 take only.
+    #[test]
+    fn each_measure_is_counted_per_task_and_a_dropped_task_is_a_failure() {
+        let chain = vec![
+            opened(1),
+            line(1, W1, 2, "r1", take()),
+            line(1, W1, 3, "r1", receipt("exit 0")),
+            line(1, W2, 4, "r1", review(true)),
+            opened(2),
+            line(2, W1, 2, "r1", take()),
+            line(2, W1, 3, "r1", receipt("exit 0")),
+            line(2, W2, 4, "r1", review(false)),
+            line(2, W1, 5, "r1", receipt("exit 0")),
+            line(2, W2, 6, "r1", review(true)),
+            opened(3),
+            line(3, W1, 2, "r1", take()),
+            line(3, W1, 3, "r1", release()),
+            line(3, W1, 4, "r1", take()),
+            line(3, W1, 5, "r1", receipt("exit 0")),
+            line(3, W2, 6, "r1", review(true)),
+            opened(4),
+            line(4, W1, 2, "r1", take()),
+            line(4, W1, 3, "r1", receipt("exit 1")),
+            opened(5),
+            line(5, W1, 2, "r1", take()),
+            line(5, W1, 3, "r1", receipt("exit 0")),
+            line(5, W2, 4, "r1", review(true)),
+            line(5, W1, 5, "r1", status(TaskStatus::Dropped)),
+            opened(6),
+            line(6, W1, 2, "r1", take()),
+        ];
+        let board = label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let s = setups([&board]);
+        let r = row(&s, Role::Worker, "sonnet");
+        assert_eq!(r.n, 6);
+        assert_eq!((r.confirmed.k, r.confirmed.n), (3, 6));
+        assert_eq!(r.rework.unwrap().k, 2);
+        assert_eq!(r.check_gap.unwrap().k, 1);
+        assert!(r.confirmed.interval.is_some());
+        assert_eq!(s.tasks, 6);
+    }
+
+    #[test]
+    fn an_orch_release_is_a_handoff_not_rework() {
+        let chain = vec![
+            opened(1),
+            line(1, W1, 2, "r1", take()),
+            line(1, PaneId::Orch, 3, "r1", take()),
+            line(1, PaneId::Orch, 4, "r1", release()),
+            line(1, W1, 5, "r1", take()),
+            line(1, W1, 6, "r1", receipt("exit 0")),
+            line(1, W2, 7, "r1", review(true)),
+        ];
+        let board = label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let r = setups([&board]).rows.remove(0);
+        assert_eq!((r.confirmed.k, r.rework.unwrap().k), (1, 0));
+    }
+
+    #[test]
+    fn under_five_tasks_a_row_has_counts_and_no_interval() {
+        let chain: Vec<FleetEvent> =
+            (1..=4).flat_map(|t| vec![opened(t), line(t, W1, 2, "r1", take())]).collect();
+        let four = label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let r = setups([&four]).rows.remove(0);
+        assert!(
+            !r.enough && r.confirmed.interval.is_none() && r.rework.unwrap().interval.is_none()
+        );
+
+        let mut chain = chain;
+        chain.extend([opened(5), line(5, W1, 2, "r1", take())]);
+        let five = label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let r = setups([&five]).rows.remove(0);
+        assert!(
+            r.enough && r.confirmed.interval.is_some() && r.check_gap.unwrap().interval.is_some()
+        );
+    }
+
+    #[test]
+    fn a_task_is_credited_to_the_setup_that_took_it_up_last() {
+        let chain = vec![
+            opened(1),
+            line(1, W1, 2, "r1", take()),
+            line(1, W1, 3, "r1", release()),
+            line(1, W2, 4, "r1", take()),
+            line(1, W2, 5, "r1", receipt("exit 0")),
+            line(1, PaneId::Orch, 6, "r1", review(true)),
+        ];
+        let board = label(
+            tally(&[], &chain, LIN, &one_run()),
+            &[(W1, "claude", "sonnet"), (W2, "codex", "gpt")],
+        );
+        let s = setups([&board]);
+        assert_eq!(s.rows.len(), 1, "{:?}", s.rows);
+        let r = row(&s, Role::Worker, "gpt");
+        assert_eq!((r.n, r.confirmed.k, r.rework.unwrap().k), (1, 1, 1));
+    }
+
+    #[test]
+    fn a_reopened_lineage_counts_a_task_once_and_lineages_add_up() {
+        let two_runs = vec![
+            RunBound { run: "r1".into(), last_seq: 10 },
+            RunBound { run: "r2".into(), last_seq: 20 },
+        ];
+        let chain = vec![
+            opened(1),
+            line(1, W1, 2, "r1", take()),
+            line(1, W1, 3, "r1", receipt("exit 0")),
+            line(1, W1, 12, "r2", take()),
+            line(1, W2, 13, "r2", review(true)),
+        ];
+        let first = label(tally(&[], &chain, LIN, &two_runs), &[(W1, "claude", "sonnet")]);
+        let mut other = vec![opened(1), line(1, W1, 2, "r9", take())];
+        other = other
+            .into_iter()
+            .map(|e| match e {
+                FleetEvent::Chain { task, from, at, run, entry, .. } => {
+                    FleetEvent::Chain { task, from, at, run, lineage: "lin2".into(), entry }
+                }
+                e => e,
+            })
+            .collect();
+        let second = label(
+            tally(&[], &other, "lin2", &[RunBound { run: "r9".into(), last_seq: 5 }]),
+            &[(W1, "claude", "sonnet")],
+        );
+        assert_eq!(row(&setups([&first]), Role::Worker, "sonnet").n, 1);
+        let both = setups([&first, &second]);
+        let r = row(&both, Role::Worker, "sonnet");
+        assert_eq!((r.n, r.confirmed.k), (2, 1));
+    }
+
+    #[test]
+    fn an_orch_row_is_goals_met_over_goals_opened_with_no_rework_or_check_gap() {
+        let goal =
+            |n: u64| line(n, PaneId::Orch, 1, "r1", ChainEntry::Opened { block: goal_block() });
+        let chain = vec![
+            goal(1),
+            line(1, PaneId::Orch, 5, "r1", status(TaskStatus::Done)),
+            goal(2),
+            line(2, PaneId::Orch, 5, "r1", status(TaskStatus::Done)),
+            goal(3),
+            line(3, PaneId::Orch, 5, "r1", take()),
+            opened(4),
+            line(4, W1, 2, "r1", take()),
+        ];
+        let board = label(
+            tally(&[], &chain, LIN, &one_run()),
+            &[(PaneId::Orch, "claude", "opus"), (W1, "claude", "sonnet")],
+        );
+        let s = setups([&board]);
+        let r = row(&s, Role::Orch, "opus");
+        assert_eq!((r.n, r.confirmed.k), (3, 2));
+        assert!(r.rework.is_none() && r.check_gap.is_none() && !r.enough);
+        assert_eq!(s.rows[0].role, Role::Orch, "orch comes first");
+        assert_eq!(s.tasks, 1, "goals are not worker tasks");
+    }
+
+    fn worker_rows(confirmed: &[(u32, u32)]) -> Setups {
+        let mut chain = Vec::new();
+        let mut labels = Vec::new();
+        let mut next = 1;
+        for (i, (k, n)) in confirmed.iter().enumerate() {
+            let pane = PaneId::Worker(i as u8 + 1);
+            labels.push((pane, "claude".to_string(), format!("m{i}")));
+            for j in 0..*n {
+                chain.extend([opened(next), line(next, pane, 2, "r1", take())]);
+                if j < *k {
+                    chain.extend([
+                        line(next, pane, 3, "r1", receipt("exit 0")),
+                        line(next, PaneId::Orch, 4, "r1", review(true)),
+                    ]);
+                }
+                next += 1;
+            }
+        }
+        let who: Vec<(PaneId, &str, &str)> =
+            labels.iter().map(|(p, h, m)| (*p, h.as_str(), m.as_str())).collect();
+        let board = label(tally(&[], &chain, LIN, &one_run()), &who);
+        setups([&board])
+    }
+
+    #[test]
+    fn overlapping_confirmed_intervals_give_a_shared_band_and_a_gap_gives_none() {
+        let same = worker_rows(&[(7, 9), (4, 7), (4, 5)]);
+        let o = same.overlap.expect("all three overlap");
+        assert_eq!(o.setups, 3);
+        assert_eq!((o.lo.round() as i64, o.hi.round() as i64), (45, 84));
+
+        let apart = worker_rows(&[(9, 9), (0, 7), (4, 5)]);
+        assert!(apart.overlap.is_none(), "{:?}", apart.overlap);
+
+        assert!(worker_rows(&[(7, 9)]).overlap.is_none(), "one row compares to nothing");
+        assert!(
+            worker_rows(&[(7, 9), (2, 3)]).overlap.is_none(),
+            "a row under n = 5 is not compared"
+        );
     }
 }

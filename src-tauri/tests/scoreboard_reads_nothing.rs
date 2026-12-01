@@ -77,12 +77,12 @@ fn the_scoreboard_module_writes_nothing_and_starts_nothing() {
 fn the_live_read_uses_only_the_stores_read_path() {
     let text = read("src-tauri/src/fleet.rs");
     let body = text
-        .split("fn scoreboard_snapshot(")
+        .split("fn scoreboard_read(")
         .nth(1)
         .and_then(|rest| rest.split("\n}\n").next())
-        .expect("fleet.rs no longer has scoreboard_snapshot, which this test reads");
+        .expect("fleet.rs no longer has scoreboard_read, which this test reads");
     assert!(body.contains("events_since"), "{body}");
     for needle in [".app.", "hub", "append_event", "AppCommand", "launch(", "spawn"] {
-        assert!(!body.contains(needle), "scoreboard_snapshot spells `{needle}`:\n{body}");
+        assert!(!body.contains(needle), "scoreboard_read spells `{needle}`:\n{body}");
     }
 }
