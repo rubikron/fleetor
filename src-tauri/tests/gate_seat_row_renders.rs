@@ -414,6 +414,36 @@ fn a_harness_with_nothing_to_suggest_renders_no_instruction() {
     );
 }
 
+/// **First run with no harness installed reads as a state, not a broken screen**
+/// (WP-37, D-194): every option on every row is disabled and says "not installed",
+/// the row carries the PATH reason, and no instruction or credential field appears.
+#[test]
+fn a_machine_with_no_harness_installed_renders_every_option_disabled_with_its_reason() {
+    let Some(all) = rendered() else { return };
+    for (key, selected) in
+        [("none_installed_orchestrator", "eta-cli"), ("none_installed_worker", "theta-cli")]
+    {
+        let row = markup(&all, key);
+        for name in ["eta-cli", "theta-cli", "iota-cli", "kappa-cli"] {
+            assert!(
+                row.contains(&format!("<option value=\"{name}\" disabled=\"\"")),
+                "`{key}` lost the disabled option for {name}:\n{row}"
+            );
+            assert!(
+                row.contains(&format!("{name} — not installed</option>")),
+                "`{key}` does not say {name} is not installed:\n{row}"
+            );
+        }
+        assert!(
+            row.contains(&format!(
+                "<p class=\"seat-row__facts\">`{selected}` is not on the PATH this app was launched with.</p>"
+            )),
+            "`{key}` shows no reason for the seat's own harness:\n{row}"
+        );
+        assert!(instruction(&row).is_none(), "`{key}` renders a login instruction:\n{row}");
+    }
+}
+
 /// **Registering a third harness needs no `ui/` change** — asserted rather than
 /// asserted about, the way `pane_head_renders.rs` asserts the same criterion.
 ///

@@ -30,9 +30,9 @@ member, so it has its own `target/`:
 
 `spawn::fleet_bin_path` knows this and checks four places in order:
 `FLEETOR_FLEET_BIN`, then next to the running executable, then `../target/<profile>/fleet`
-and `./target/<profile>/fleet` relative to the current directory. That last pair is why a
-release binary run from the repo root finds its CLI and the same binary run from elsewhere
-does not — see the README's *Run it* for the supported invocation, and set
+and `./target/<profile>/fleet` relative to the current directory. The sibling rung is what
+finds the CLI in the packaged app (§7); the last pair are dev fallbacks, so a bare
+`fleetor-shell` from `target/release` finds its CLI only from the repo root. Set
 `FLEETOR_FLEET_BIN` if you need another.
 
 ## 2. A run that costs nothing
@@ -134,11 +134,26 @@ Keep that property in anything you add here.
 - **A test that encodes retired behaviour gets reshaped, not deleted.** The property
   underneath usually survives the change that broke the assertion; find it and pin that.
 
-## 7. Releasing
 
-There is no packaged build yet — `bundle.active` is `false` in `src-tauri/tauri.conf.json`
-and no `externalBin` ships the `fleet` CLI beside the shell, so a `.app` would launch
-without the binary its panes need. The README's *Run it* describes the supported way to
-hand this to someone today. Wiring a real bundle means turning the bundle on **and**
-shipping `fleet` next to the executable, which `fleet_bin_path`'s first candidate already
-expects.
+## 7. Packaging and releasing
+
+```bash
+npm run package
+```
+
+builds `fleet` in release, bundles it as the `externalBin` sidecar (`Contents/MacOS/fleet`),
+builds `FLEETOR.app` signed ad hoc, then writes `release/FLEETOR-<git sha>-arm64.dmg` with
+`hdiutil` (the Tauri dmg target drives Finder and fails headless, D-195) and prints the
+app path, the dmg path and its sha256. Apple Silicon only (D-190).
+
+```bash
+sh scripts/smoke-bundle.sh
+```
+
+launches the built app in a Finder-like environment (`env -i`, `PATH=/usr/bin:/bin`,
+`cwd=/`, the fake pane) and checks the bundled `fleet` runs and the shell stays up. It
+spends nothing and cannot start a fleet (D-191).
+
+A downloaded ad-hoc app is quarantined: `xattr -dr com.apple.quarantine
+/Applications/FLEETOR.app`. A locally built one is not. Signed and notarized releases are
+a recipe, not a pipeline yet: see `docs/roadmap/37-install.md`.
