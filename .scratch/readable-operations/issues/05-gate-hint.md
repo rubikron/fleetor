@@ -6,10 +6,14 @@ Match **mock 8**.
 
 **Blocked by:** 04.
 
-**Status:** in-progress
+**Status:** done
 
-- [ ] Three variants render correctly (render test for each).
-- [ ] Changing a seat's model changes its hint without reopening the gate.
-- [ ] The gate's existing checks and Start button behave exactly as before.
-- [ ] Matches mock 8, both themes.
-- [ ] Definition of done.
+- [x] Three variants render correctly (render test for each).
+- [x] Changing a seat's model changes its hint without reopening the gate.
+- [x] The gate's existing checks and Start button behave exactly as before.
+- [x] Matches mock 8, both themes.
+- [x] Definition of done.
+
+## How it landed
+
+`SetupHintLine` under each `SeatRow` model picker (the live gate is in `Homepage.tsx`), computed by `ui/src/fleet/setupHint.ts` from one `scoreboard_setups` read at mount; track and pips reuse the Scoreboard's classes. Core `SetupRow` gained `runs`; the Scoreboard gained a `setup:` focus chip. Rules in D-216.
