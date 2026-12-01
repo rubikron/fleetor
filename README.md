@@ -126,7 +126,8 @@ application code only, only on feature branches — never your trunk, never `CLA
 **On a plan seat, your login is copied into that worker's own config directory** so the
 pane can authenticate at all, and it is thrown away with the pane. The start gate says how
 many seats will spend your plan before you click, because FLEETOR applies no per-pane
-budget and an exhausted plan looks like an idle pane rather than an error.
+budget, and what an exhausted plan looks like has not been measured. A Claude Code worker whose
+last turn ended in an API error shows `errored`; any pane that stops painting shows `quiet`.
 
 ### Working on it
 
