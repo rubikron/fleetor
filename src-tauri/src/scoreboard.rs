@@ -11,8 +11,9 @@ use std::path::Path;
 use fleetor_core::event::FleetEvent;
 use fleetor_core::pane::PaneId;
 use fleetor_core::scoreboard::{
-    by_composition, by_goal, setups, tally, Call, CompositionGroup, GoalGroup, LineageSummary,
-    RunBound, Scoreboard, Setups, TokenPair,
+    by_composition, by_goal, setups_filtered, tally, Call, CompositionGroup, Filter, GoalGroup,
+    Lineage, LineageSummary, RunBound, RunFact, Scoreboard, Setups, SpendFigure, SpendKind,
+    TokenPair,
 };
 use fleetor_core::task::TaskRecord;
 use serde::Serialize;
@@ -457,29 +458,196 @@ pub struct SetupsView {
     pub errors: Vec<ReadNote>,
 }
 
-/// Regroup the archives and the live run by setup. The live run, when it is a
-/// reopen, already holds its lineage's archived runs, so that lineage is read once,
-/// from the live stores.
-pub fn setups_all(runs_dir: &Path, live: Option<&ScoreboardView>) -> SetupsView {
-    let mut views: Vec<ScoreboardView> = Vec::new();
+/// How a run's spend reads in the Scoreboard's cost column, by the ledger's own flags:
+/// a vendor price is list price, a bare token count is tokens only, and a count the
+/// vendor caveats (re-sent context) is not comparable.
+fn spend_kind(priced: bool, note: &Option<String>, usd: Option<f64>) -> SpendKind {
+    match (priced, usd, note) {
+        (true, Some(_), _) => SpendKind::Priced,
+        (true, None, _) => SpendKind::NotAvailable,
+        (false, _, Some(_)) => SpendKind::NotComparable,
+        (false, _, None) => SpendKind::TokensOnly,
+    }
+}
+
+/// A seat's spend run by run, in the cost column's terms. A seat with no ledger has
+/// no figure, which the core reads as not available.
+fn figures_of(seat: &SeatSpend) -> Vec<SpendFigure> {
+    let SeatSpendState::Read { priced, note, runs, .. } = &seat.spend else { return Vec::new() };
+    runs.iter()
+        .map(|r| {
+            let usd = r.added.as_ref().and_then(|m| m.usd);
+            let kind = match &r.added {
+                Some(_) => spend_kind(*priced, note, usd),
+                None => SpendKind::NotAvailable,
+            };
+            SpendFigure { pane: seat.pane, run: r.run.clone(), kind, usd }
+        })
+        .collect()
+}
+
+/// The live run's spend per seat. A running seat has tokens and no price (D-164), so a
+/// priced harness is not available until the run is archived.
+fn live_figures(seats_dir: &Path, run: &str, board: &Scoreboard) -> Vec<SpendFigure> {
+    board
+        .seats
+        .iter()
+        .filter_map(|seat| {
+            let harness = seat.harness.clone()?;
+            let live = live_spend(seats_dir, seat.pane, &harness, seat.model.clone());
+            let kind = match live.spend {
+                SeatSpendState::Read { priced, note, .. } => spend_kind(priced, &note, None),
+                SeatSpendState::Gap { .. } => SpendKind::NotAvailable,
+            };
+            Some(SpendFigure { pane: seat.pane, run: run.to_string(), kind, usd: None })
+        })
+        .collect()
+}
+
+/// What the live fleet adds to the read: where its seats live and its own run facts.
+pub struct LiveRun<'a> {
+    pub view: &'a ScoreboardView,
+    pub seats_dir: &'a Path,
+    pub started_ms: Option<i64>,
+    pub repo: Option<String>,
+}
+
+fn facts_of(runs_dir: &Path, runs: &[String]) -> Vec<RunFact> {
+    runs.iter()
+        .map(|run| {
+            let (started_ms, repo) = runs::run_fact(runs_dir, run);
+            RunFact { run: run.clone(), started_ms, repo }
+        })
+        .collect()
+}
+
+/// One archived lineage as the Scoreboard reads it, with the stamp of the files it came
+/// from. Archived runs do not change, so the entry is good until a stamp differs.
+#[derive(Clone)]
+struct CachedLineage {
+    stamp: Vec<Option<std::time::SystemTime>>,
+    lineage: String,
+    board: Scoreboard,
+    facts: Vec<RunFact>,
+    spend: Vec<SpendFigure>,
+    count_errors: Vec<ReadNote>,
+    spend_errors: Vec<ReadNote>,
+}
+
+/// Archived lineages' facts and spend, in memory only and filled on first read. The live
+/// run is never in it. `misses` counts the full reads (spend included) it has done.
+#[derive(Default)]
+pub struct LineageCache {
+    entries: std::sync::Mutex<HashMap<String, CachedLineage>>,
+    misses: std::sync::atomic::AtomicUsize,
+}
+
+impl LineageCache {
+    pub fn misses(&self) -> usize {
+        self.misses.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+static CACHE: std::sync::LazyLock<LineageCache> = std::sync::LazyLock::new(LineageCache::default);
+
+fn stamp_of(runs_dir: &Path, chain: &[String]) -> Vec<Option<std::time::SystemTime>> {
+    let mtime = |p: std::path::PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    chain
+        .iter()
+        .flat_map(|run| {
+            let dir = runs_dir.join(run);
+            [
+                mtime(dir.join("manifest.json")),
+                mtime(dir.join("state.db")),
+                mtime(dir.join("tasks.json")),
+                mtime(dir.join("transcripts")),
+            ]
+        })
+        .collect()
+}
+
+fn lineage_read(cache: &LineageCache, runs_dir: &Path, id: &str) -> Result<CachedLineage, String> {
+    let chain = runs::lineage_runs(runs_dir, id);
+    let stamp = stamp_of(runs_dir, &chain);
+    if let Some(hit) = cache.entries.lock().ok().and_then(|m| m.get(id).cloned()) {
+        if hit.stamp == stamp {
+            return Ok(hit);
+        }
+    }
+    let view = archived_counts(runs_dir, id)?;
+    let mut spend_errors = Vec::new();
+    let seats = spend_for_board(runs_dir, &chain, &view.board, &mut spend_errors);
+    cache.misses.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let entry = CachedLineage {
+        stamp,
+        lineage: view.lineage,
+        facts: facts_of(runs_dir, &chain),
+        spend: seats.iter().flat_map(figures_of).collect(),
+        board: view.board,
+        count_errors: view.errors,
+        spend_errors,
+    };
+    if let Ok(mut m) = cache.entries.lock() {
+        m.insert(id.to_string(), entry.clone());
+    }
+    Ok(entry)
+}
+
+/// Regroup the archives and the live run by setup, kept by `filter`. The live run,
+/// when it is a reopen, already holds its lineage's archived runs, so that lineage is
+/// read once, from the live stores.
+pub fn setups_all(runs_dir: &Path, live: Option<LiveRun<'_>>, filter: &Filter) -> SetupsView {
+    setups_cached(&CACHE, runs_dir, live, filter)
+}
+
+pub fn setups_cached(
+    cache: &LineageCache,
+    runs_dir: &Path,
+    live: Option<LiveRun<'_>>,
+    filter: &Filter,
+) -> SetupsView {
+    struct Read {
+        board: Scoreboard,
+        facts: Vec<RunFact>,
+        spend: Vec<SpendFigure>,
+    }
+    let mut reads: Vec<Read> = Vec::new();
     let mut errors = Vec::new();
     for row in runs::list(runs_dir) {
-        match archived_counts(runs_dir, &row.id) {
-            Ok(view) => {
-                errors.extend(view.errors.iter().cloned());
-                if live.is_none_or(|l| l.lineage != view.lineage) {
-                    views.push(view);
+        match lineage_read(cache, runs_dir, &row.id) {
+            Ok(entry) => {
+                errors.extend(entry.count_errors);
+                if live.as_ref().is_some_and(|l| l.view.lineage == entry.lineage) {
+                    continue;
                 }
+                errors.extend(entry.spend_errors);
+                reads.push(Read { board: entry.board, facts: entry.facts, spend: entry.spend });
             }
             Err(e) => errors.push(ReadNote { run: row.id.clone(), what: e }),
         }
     }
-    let mut lineages = views.len();
+    let mut lineages = reads.len();
     if let Some(live) = live {
         lineages += 1;
-        views.push(live.clone());
+        let ids: Vec<String> = live.view.runs.iter().map(|r| r.id.clone()).collect();
+        let (own, parents) = ids.split_last().map_or((None, &ids[..0]), |(o, p)| (Some(o), p));
+        let mut facts = facts_of(runs_dir, parents);
+        let mut spend: Vec<SpendFigure> =
+            spend_for_board(runs_dir, parents, &live.view.board, &mut errors)
+                .iter()
+                .flat_map(figures_of)
+                .collect();
+        if let Some(own) = own {
+            facts.push(RunFact { run: own.clone(), started_ms: live.started_ms, repo: live.repo });
+            spend.extend(live_figures(live.seats_dir, own, &live.view.board));
+        }
+        reads.push(Read { board: live.view.board.clone(), facts, spend });
     }
-    SetupsView { setups: setups(views.iter().map(|v| &v.board)), lineages, errors }
+    let setups = setups_filtered(
+        reads.iter().map(|r| Lineage { board: &r.board, runs: &r.facts, spend: &r.spend }),
+        filter,
+    );
+    SetupsView { setups, lineages, errors }
 }
 
 /// The comparison across every archived lineage (slice 5, D-166).
@@ -682,6 +850,28 @@ mod tests {
     fn write_tasks(runs: &Path, id: &str, records: &[TaskRecord]) {
         let json = serde_json::json!({ "run": id, "tasks": records });
         std::fs::write(runs.join(id).join("tasks.json"), json.to_string()).unwrap();
+    }
+
+    #[test]
+    fn a_second_read_with_another_filter_reuses_the_cache_and_a_changed_file_rereads() {
+        let runs = scratch("cache");
+        let take = || ChainEntry::TakenUp { note: None };
+        archive_run(&runs, "a", None, "a", 0);
+        write_tasks(&runs, "a", &[task(1, "a", "a", vec![(PaneId::Worker(1), take())])]);
+        let cache = LineageCache::default();
+        let first = setups_cached(&cache, &runs, None, &Filter::default());
+        assert_eq!((first.setups.rows.len(), cache.misses()), (1, 1));
+        let other = Filter { repo: Some("nowhere".into()), since_ms: None };
+        let second = setups_cached(&cache, &runs, None, &other);
+        assert_eq!((second.setups.rows.len(), cache.misses()), (0, 1), "no spend read again");
+        setups_cached(&cache, &runs, None, &Filter::default());
+        assert_eq!(cache.misses(), 1);
+
+        let file = std::fs::File::options().write(true).open(runs.join("a/tasks.json")).unwrap();
+        file.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(60))
+            .unwrap();
+        setups_cached(&cache, &runs, None, &Filter::default());
+        assert_eq!(cache.misses(), 2, "a changed mtime reads again");
     }
 
     /// A reopened run repeats its parent's log, so the lineage counts each
@@ -953,7 +1143,7 @@ mod tests {
         write_tasks(&runs, "b", &[t1]);
         write_tasks(&runs, "c", &[task(1, "c", "c", vec![(w1, take())])]);
 
-        let all = setups_all(&runs, None);
+        let all = setups_all(&runs, None, &Filter::default());
         assert_eq!(all.lineages, 2, "a and b are one lineage");
         let row = &all.setups.rows[0];
         assert_eq!(
@@ -962,8 +1152,52 @@ mod tests {
         );
 
         let live = ScoreboardView { lineage: "c".into(), live: true, ..Default::default() };
-        let with_live = setups_all(&runs, Some(&live));
+        let live_run = LiveRun { view: &live, seats_dir: &runs, started_ms: None, repo: None };
+        let with_live = setups_all(&runs, Some(live_run), &Filter::default());
         assert_eq!(with_live.lineages, 2);
         assert_eq!(with_live.setups.rows[0].n, 1, "c's archive is replaced by the live view");
+    }
+
+    #[test]
+    fn a_ledger_reads_as_the_cost_wording_its_flags_give() {
+        let note = Some("counts re-sent context".to_string());
+        assert_eq!(spend_kind(true, &None, Some(0.3)), SpendKind::Priced);
+        assert_eq!(
+            spend_kind(true, &None, None),
+            SpendKind::NotAvailable,
+            "a priced vendor with no price"
+        );
+        assert_eq!(spend_kind(false, &None, None), SpendKind::TokensOnly);
+        assert_eq!(spend_kind(false, &note, None), SpendKind::NotComparable);
+    }
+
+    #[test]
+    fn a_seat_with_no_ledger_has_no_figure_and_a_run_that_did_not_subtract_is_not_available() {
+        let gap = SeatSpend {
+            pane: PaneId::Worker(1),
+            harness: "cursor".into(),
+            model: None,
+            spend: SeatSpendState::Gap { gap: SpendGap::Unavailable("none".into()) },
+        };
+        assert!(figures_of(&gap).is_empty());
+        let money = |usd| Money { usd, note: None, tokens: Tokens::default() };
+        let read = SeatSpend {
+            pane: PaneId::Worker(2),
+            harness: "claude-code".into(),
+            model: None,
+            spend: SeatSpendState::Read {
+                unit: "list price".into(),
+                priced: true,
+                note: None,
+                total: money(Some(1.0)),
+                runs: vec![
+                    RunMoney { run: "r1".into(), added: Some(money(Some(0.5))) },
+                    RunMoney { run: "r2".into(), added: None },
+                ],
+                compactions: 0,
+            },
+        };
+        let kinds: Vec<_> = figures_of(&read).iter().map(|f| (f.kind, f.usd)).collect();
+        assert_eq!(kinds, [(SpendKind::Priced, Some(0.5)), (SpendKind::NotAvailable, None)]);
     }
 }

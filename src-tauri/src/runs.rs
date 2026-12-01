@@ -399,6 +399,28 @@ pub fn recorded_target(runs: &Path, id: &str) -> Option<PathBuf> {
     Some(PathBuf::from(manifest.get("run")?.get("target")?.as_str()?))
 }
 
+/// A run's start time and the name of the repo it was against, for the Scoreboard's
+/// filters. Either is `None` when the run recorded none.
+pub fn run_fact(runs: &Path, id: &str) -> (Option<i64>, Option<String>) {
+    let repo = recorded_target(runs, id)
+        .and_then(|t| t.file_name().map(|n| n.to_string_lossy().to_string()));
+    let started = read_index(runs).get(id).and_then(|r| r.started_ms).or_else(|| {
+        let dir = run_dir(runs, id).ok()?;
+        archive::digest(&dir.join("state.db")).ok()?.first_ts
+    });
+    (started, repo)
+}
+
+/// The live run's start time and repo name.
+pub fn live_fact(shell: &Path) -> (Option<i64>, Option<String>) {
+    let meta = read_live_meta(shell);
+    let repo = meta
+        .target
+        .as_deref()
+        .and_then(|t| Path::new(t).file_name().map(|n| n.to_string_lossy().to_string()));
+    (meta.started_ms, repo)
+}
+
 /// What each seat of a lineage was placed as (D-095): the harness and model a
 /// reopen brings it back on, whatever the gate is set to now.
 pub fn recorded_panes(runs: &Path, id: &str) -> BTreeMap<String, PaneRecord> {

@@ -2,8 +2,10 @@
 // plots rates with their intervals; it never grades, ranks or sums into a score
 // (D-092, D-160). The numbers come from `fleetor_core::scoreboard`; this renders them.
 
+import { useState, type ReactNode } from "react";
 import type { ScoreboardState } from "../fleet/useScoreboard";
 import type { SetupInterval, SetupMeasure, SetupRow } from "../fleet/types";
+import { nextSort, sortRows, type Sort, type SortKey } from "../fleet/scoreboardSort";
 
 const WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const round = (x: number) => Math.round(x);
@@ -75,6 +77,45 @@ function Cell({
   return <Pips m={m} label={what ? `${what} ${of}` : of} />;
 }
 
+const decimals = (x: number) => String(Number(x.toFixed(2)));
+
+function duration(ms: number): string {
+  const min = Math.round(ms / 60000);
+  if (min < 1) return "<1m";
+  const h = Math.floor(min / 60);
+  return h ? (min % 60 ? `${h}h ${min % 60}m` : `${h}h`) : `${min}m`;
+}
+
+function Interventions({ row }: { row: SetupRow }) {
+  const { k, n, per_task } = row.interventions;
+  const noun = row.role === "orch" ? "goals" : "tasks";
+  if (!row.enough) return <span className="sb-txt sb-mute">{k} across {n} {noun}</span>;
+  return (
+    <span className="sb-txt">
+      <b>{decimals(per_task)}</b>
+      <br />
+      <span className="sb-mute">{k} of {n} {noun}</span>
+    </span>
+  );
+}
+
+function CostCell({ cost }: { cost: SetupRow["cost"] }) {
+  if (cost.state === "priced")
+    return (
+      <span className="sb-txt">
+        ${cost.usd.toFixed(2)}
+        <br />
+        <span className="sb-mute">list price</span>
+      </span>
+    );
+  const words = {
+    "tokens-only": "tokens only",
+    "not-comparable": "not comparable",
+    "not-available": "not available",
+  }[cost.state];
+  return <span className="sb-txt sb-mute">{words}</span>;
+}
+
 function Row({ row, band }: { row: SetupRow; band?: { lo: number; hi: number } }) {
   const orch = row.role === "orch";
   const name = [row.harness ?? "not recorded", row.model ?? "not recorded"].join(" · ");
@@ -94,31 +135,88 @@ function Row({ row, band }: { row: SetupRow; band?: { lo: number; hi: number } }
       />
       <Cell m={row.rework} tone="rw" />
       <Cell m={row.check_gap} tone="gap" />
+      <Interventions row={row} />
+      <CostCell cost={row.cost} />
+      <span className="sb-txt sb-r">
+        {row.median_ms === null ? <span className="sb-mute">—</span> : duration(row.median_ms)}
+      </span>
     </div>
   );
 }
 
-function Header() {
+function Header({ sort, onSort }: { sort: Sort | null; onSort: (key: SortKey) => void }) {
   const range = (
     <small>
       <i>0</i>
       <i>100%</i>
     </small>
   );
+  const head = (key: SortKey, label: string, extra?: ReactNode, cls = "") => {
+    const on = sort?.key === key;
+    return (
+      <span className={cls}>
+        <button
+          type="button"
+          className={`sb-sort ${on ? "is-sorted" : ""}`}
+          aria-pressed={on}
+          onClick={() => onSort(key)}
+        >
+          {label}
+          {on && <span className="sb-caret"> {sort?.dir === "asc" ? "▴" : "▾"}</span>}
+        </button>
+        {extra}
+      </span>
+    );
+  };
   return (
     <div className="sb-row sb-row--head">
       <span>setup</span>
       <span className="r">n</span>
-      <span>confirmed{range}</span>
-      <span>rework{range}</span>
-      <span>check gap{range}</span>
+      {head("confirmed", "confirmed", range)}
+      {head("rework", "rework", range)}
+      {head("check_gap", "check gap", range)}
+      {head("interventions", "interventions", <small>per task</small>)}
+      {head("cost", "cost per accepted")}
+      {head("median", "median time", undefined, "r")}
     </div>
   );
 }
 
-export function Scoreboard({ state }: { state: ScoreboardState }) {
+const TIMES: { label: string; days: number | null }[] = [
+  { label: "all", days: null },
+  { label: "30d", days: 30 },
+  { label: "7d", days: 7 },
+];
+
+function Filters({ state }: { state: ScoreboardState }) {
+  const { filter, setFilter } = state;
+  const chip = (on: boolean, label: string, pick: () => void) => (
+    <button key={label} type="button" className={`sb-chip ${on ? "is-on" : ""}`} aria-pressed={on} onClick={pick}>
+      {label}
+    </button>
+  );
+  return (
+    <div className="sb-filters">
+      <span>Repo</span>
+      {chip(filter.repo === null, "all repos", () => setFilter({ repo: null }))}
+      {(state.setups?.repos ?? []).map((r) => chip(filter.repo === r, r, () => setFilter({ repo: r })))}
+      <span className="sb-filters__gap">Time</span>
+      {TIMES.map((t) => chip(filter.days === t.days, t.label, () => setFilter({ days: t.days })))}
+    </div>
+  );
+}
+
+export function Scoreboard({
+  state,
+  initialSort = null,
+}: {
+  state: ScoreboardState;
+  initialSort?: Sort | null;
+}) {
+  const [sort, setSort] = useState<Sort | null>(initialSort);
   const view = state.setups;
-  const rows = view?.rows ?? [];
+  const rows = sortRows(view?.rows ?? [], sort);
+  const filtered = state.filter.repo !== null || state.filter.days !== null;
   const enough = rows.filter((r) => r.enough);
   const small = rows.filter((r) => !r.enough);
   const early = rows.length > 0 && enough.length === 0;
@@ -152,6 +250,13 @@ export function Scoreboard({ state }: { state: ScoreboardState }) {
             <strong>Reading archives</strong>
           </div>
         )
+      ) : rows.length === 0 && filtered ? (
+        <>
+          <Filters state={state} />
+          <div className="sb-empty">
+            <b>no runs match these filters</b>
+          </div>
+        </>
       ) : rows.length === 0 ? (
         <div className="score-center">
           <strong>No tasks counted yet</strong>
@@ -162,6 +267,7 @@ export function Scoreboard({ state }: { state: ScoreboardState }) {
         </div>
       ) : (
         <>
+          <Filters state={state} />
           {early && (
             <div className="sb-empty">
               <b>not enough data yet: {view.tasks} tasks across all runs</b>
@@ -175,7 +281,7 @@ export function Scoreboard({ state }: { state: ScoreboardState }) {
             </div>
           )}
           <div className="sb-tbl">
-            <Header />
+            <Header sort={sort} onSort={(key) => setSort((cur) => nextSort(cur, key))} />
             {enough.map((r) => (
               <Row key={`${r.role}-${r.harness}-${r.model}`} row={r} band={band} />
             ))}

@@ -6,7 +6,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { Scoreboard } from "../../../ui/src/components/Scoreboard";
 import type { ScoreboardState } from "../../../ui/src/fleet/useScoreboard";
-import type { SetupMeasure, SetupRow, SetupsView } from "../../../ui/src/fleet/types";
+import type { SetupCost, SetupMeasure, SetupRow, SetupsView } from "../../../ui/src/fleet/types";
+import type { Sort, SortKey } from "../../../ui/src/fleet/scoreboardSort";
 
 const wilson = (k: number, n: number) => {
   const z2 = 1.96 * 1.96;
@@ -19,29 +20,45 @@ const wilson = (k: number, n: number) => {
 const measure = (k: number, n: number): SetupMeasure => ({
   k, n, interval: n >= 5 ? wilson(k, n) : null,
 });
+const NA: SetupCost = { state: "not-available" };
 const row = (
   role: "orch" | "worker", harness: string | null, model: string | null, n: number,
   confirmed: number, rework: number | null, gap: number | null,
+  extra: { touched?: number; total?: number; cost?: SetupCost; min?: number | null } = {},
 ): SetupRow => ({
   role, harness, model, n, enough: n >= 5,
   confirmed: measure(confirmed, n),
   rework: rework === null ? null : measure(rework, n),
   check_gap: gap === null ? null : measure(gap, n),
+  interventions: { total: extra.total ?? 0, per_task: (extra.total ?? 0) / n, k: extra.touched ?? 0, n },
+  cost: extra.cost ?? NA,
+  median_ms: extra.min == null ? null : extra.min * 60_000,
 });
 
 const view = (rows: SetupRow[], overlap: SetupsView["overlap"]): SetupsView => ({
   rows,
+  repos: ["dubhacks26", "harness-test"],
   tasks: rows.filter((r) => r.role === "worker").reduce((a, r) => a + r.n, 0),
   overlap, lineages: 3, errors: [],
 });
 
 const ROWS = [
-  row("orch", "claude", "claude-opus-4-7", 3, 2, null, null),
-  row("worker", "claude", "claude-sonnet-4-6", 9, 7, 3, 1),
-  row("worker", "opencode", "beam-free", 7, 4, 2, 0),
-  row("worker", "codex", "gpt-5.6-terra", 5, 4, 1, 1),
-  row("worker", "cursor", "auto", 3, 2, 1, 0),
+  row("orch", "claude", "claude-opus-4-7", 3, 2, null, null, { touched: 2, total: 2, min: null }),
+  row("worker", "claude", "claude-sonnet-4-6", 9, 7, 3, 1, { touched: 4, total: 4, cost: { state: "priced", usd: 0.31 }, min: 11 }),
+  row("worker", "opencode", "beam-free", 7, 4, 2, 0, { touched: 5, total: 5, cost: { state: "tokens-only" }, min: 65 }),
+  row("worker", "codex", "gpt-5.6-terra", 5, 4, 1, 1, { touched: 2, total: 2, cost: { state: "not-comparable" }, min: 9 }),
+  row("worker", "cursor", "auto", 3, 2, 1, 0, { touched: 1, total: 1, min: 14 }),
 ];
+
+// Small rows that would come first under every sort if the divider did not hold.
+const SORTY = [
+  row("orch", "claude", "orch-small", 3, 3, null, null, { touched: 0, total: 0, cost: { state: "priced", usd: 0.01 }, min: null }),
+  row("worker", "claude", "mid-a", 8, 4, 2, 2, { touched: 4, total: 8, cost: { state: "priced", usd: 0.5 }, min: 30 }),
+  row("worker", "opencode", "low-b", 6, 5, 1, 1, { touched: 1, total: 1, cost: { state: "priced", usd: 0.2 }, min: 10 }),
+  row("worker", "codex", "none-c", 5, 3, 3, 3, { touched: 5, total: 20, cost: { state: "tokens-only" }, min: null }),
+  row("worker", "cursor", "tiny-d", 3, 3, 0, 0, { touched: 0, total: 0, cost: { state: "priced", usd: 0.01 }, min: 1 }),
+];
+const KEYS: SortKey[] = ["confirmed", "rework", "check_gap", "interventions", "cost", "median"];
 const OVERLAP = { setups: 3, lo: 45, hi: 84 };
 
 const APART = [
@@ -57,13 +74,23 @@ const EARLY = [
 ];
 
 const state = (setups: SetupsView | null, over: Partial<ScoreboardState> = {}): ScoreboardState => ({
-  setups, error: null, loading: false, ...over,
+  setups, error: null, loading: false, filter: { repo: null, days: null }, setFilter: () => {}, ...over,
 });
-const render = (s: ScoreboardState) => renderToStaticMarkup(<Scoreboard state={s} />);
+const render = (s: ScoreboardState, initialSort: Sort | null = null) =>
+  renderToStaticMarkup(<Scoreboard state={s} initialSort={initialSort} />);
+
+const sorts: Record<string, string> = {};
+for (const key of KEYS)
+  for (const dir of ["asc", "desc"] as const)
+    sorts[`${key}:${dir}`] = render(state(view(SORTY, null)), { key, dir });
 
 process.stdout.write(
   JSON.stringify({
     populated: render(state(view(ROWS, OVERLAP))),
+    sorts,
+    unsorted: render(state(view(SORTY, null))),
+    filtered: render(state(view(ROWS, OVERLAP), { filter: { repo: "harness-test", days: 7 } })),
+    filteredEmpty: render(state(view([], null), { filter: { repo: "harness-test", days: 7 } })),
     apart: render(state(view(APART, null))),
     early: render(state(view(EARLY, null))),
     unrecorded: render(state(view([row("worker", null, null, 6, 3, 1, 0)], null))),

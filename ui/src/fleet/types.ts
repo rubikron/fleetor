@@ -874,10 +874,31 @@ export interface SetupRow {
   /// `null` on an orch row.
   rework: SetupMeasure | null;
   check_gap: SetupMeasure | null;
+  interventions: SetupInterventions;
+  cost: SetupCost;
+  /// Median milliseconds from taken up to met; null when nothing was confirmed.
+  median_ms: number | null;
 }
+
+/// The operator's messages, comments and flags at a setup's seats or tasks; `k` of
+/// `n` tasks (goals for orch) were touched.
+export interface SetupInterventions {
+  total: number;
+  per_task: number;
+  k: number;
+  n: number;
+}
+
+export type SetupCost =
+  | { state: "priced"; usd: number }
+  | { state: "tokens-only" }
+  | { state: "not-comparable" }
+  | { state: "not-available" };
 
 export interface SetupsView {
   rows: SetupRow[];
+  /// Every repo any run was against, whatever the filter.
+  repos: string[];
   /// Worker tasks across all rows.
   tasks: number;
   /// Set only when every worker row with enough tasks overlaps on confirmed.

@@ -219,17 +219,173 @@ fn the_early_state_says_there_is_not_enough_data() {
     );
 }
 
-/// **Nothing is ranked or graded** (D-092, D-160): no rendering says rank, best, winner
-/// or grade.
+/// **Nothing is ranked or graded** (D-092, D-160, D-206): no rendering says rank, best,
+/// winner or grade. The sort control and the carets are allowed; a word that orders
+/// setups by merit is not.
 #[test]
 fn nothing_is_ranked_or_graded() {
     let Some(all) = rendered() else { return };
-    for key in ["populated", "apart", "early", "empty"] {
-        let lower = markup(&all, key).to_ascii_lowercase();
+    let mut pages: Vec<(String, String)> =
+        ["populated", "apart", "early", "empty", "unsorted", "filtered", "filteredEmpty"]
+            .iter()
+            .map(|k| (k.to_string(), markup(&all, k)))
+            .collect();
+    for (key, html) in all["sorts"].as_object().expect("sorts") {
+        pages.push((format!("sorted {key}"), html.as_str().expect("markup").to_string()));
+    }
+    assert!(pages.len() > 12, "the sorted renderings are part of this guard");
+    for (key, html) in pages {
+        let lower = html.to_ascii_lowercase();
         for word in ["rank", "best", "winner", "grade"] {
             assert!(!lower.contains(word), "the Scoreboard ({key}) says `{word}`:\n{lower}");
         }
     }
+}
+
+fn sorted(all: &serde_json::Value, key: &str) -> String {
+    all["sorts"][key].as_str().unwrap_or_else(|| panic!("no sort {key}")).to_string()
+}
+
+fn at(html: &str, name: &str) -> usize {
+    html.find(&format!("· {name}<")).unwrap_or_else(|| panic!("no row {name}:\n{html}"))
+}
+
+/// **Interventions, cost per accepted and median time render, each cost in its own words
+/// and no other** (D-164, D-165, D-205).
+#[test]
+fn the_new_columns_render_each_cost_wording_and_the_time() {
+    let Some(all) = rendered() else { return };
+    let html = markup(&all, "populated");
+    for needle in [
+        "interventions",
+        "per task",
+        "cost per accepted",
+        "median time",
+        "<b>0.44</b>",
+        "4 of 9 tasks",
+        "$0.31<br/><span class=\"sb-mute\">list price</span>",
+        "tokens only",
+        "not comparable",
+        "1 across 3 tasks",
+        "2 across 3 goals",
+        ">11m<",
+        ">1h 5m<",
+        ">9m<",
+        ">14m<",
+    ] {
+        assert!(html.contains(needle), "a new column no longer renders `{needle}`:\n{html}");
+    }
+    assert_eq!(html.matches("list price").count(), 1, "only the priced setup has a price");
+    assert_eq!(html.matches('$').count(), 1, "{html}");
+    assert_eq!(html.matches("tokens only").count(), 1, "{html}");
+    assert!(html.matches("not available").count() >= 3, "cursor and orch say why: {html}");
+    assert!(html.contains("—"), "an orch row has no median time");
+}
+
+/// **The active sort header carries a caret, only it does, and it shows direction** (D-206).
+#[test]
+fn the_sorted_header_has_a_caret_and_the_others_have_none() {
+    let Some(all) = rendered() else { return };
+    let plain = markup(&all, "unsorted");
+    assert!(!plain.contains('▴') && !plain.contains('▾'), "default order has no caret:\n{plain}");
+    assert!(!plain.contains("is-sorted"), "{plain}");
+    let asc = sorted(&all, "cost:asc");
+    assert!(asc.contains("cost per accepted<span class=\"sb-caret\"> ▴</span>"), "{asc}");
+    assert_eq!((asc.matches('▴').count(), asc.matches("is-sorted").count()), (1, 1), "{asc}");
+    let desc = sorted(&all, "cost:desc");
+    assert!(desc.contains("cost per accepted<span class=\"sb-caret\"> ▾</span>"), "{desc}");
+    assert!(sorted(&all, "median:asc").contains("median time<span class=\"sb-caret\">"));
+}
+
+/// **A header sorts by that measure alone, and a cell with no number sorts last whichever
+/// way the column runs** (D-206).
+#[test]
+fn each_column_sorts_alone_and_cells_with_no_number_sort_last() {
+    let Some(all) = rendered() else { return };
+    let order = |key: &str, names: [&str; 3]| {
+        let html = sorted(&all, key);
+        let p: Vec<usize> = names.iter().map(|n| at(&html, n)).collect();
+        assert!(p[0] < p[1] && p[1] < p[2], "{key} orders {names:?} wrongly:\n{html}");
+    };
+    let plain = markup(&all, "unsorted");
+    assert!(
+        at(&plain, "mid-a") < at(&plain, "low-b") && at(&plain, "low-b") < at(&plain, "none-c")
+    );
+    order("cost:asc", ["low-b", "mid-a", "none-c"]);
+    order("cost:desc", ["mid-a", "low-b", "none-c"]);
+    order("median:asc", ["low-b", "mid-a", "none-c"]);
+    order("median:desc", ["mid-a", "low-b", "none-c"]);
+    order("confirmed:asc", ["mid-a", "none-c", "low-b"]);
+    order("confirmed:desc", ["low-b", "none-c", "mid-a"]);
+    order("rework:asc", ["low-b", "mid-a", "none-c"]);
+    order("check_gap:asc", ["low-b", "mid-a", "none-c"]);
+    order("interventions:asc", ["low-b", "mid-a", "none-c"]);
+    order("interventions:desc", ["none-c", "mid-a", "low-b"]);
+}
+
+/// **Rows under n = 5 stay under the divider and above it only rows with enough tasks,
+/// whatever the sort** (D-206).
+#[test]
+fn small_rows_never_rise_above_the_divider_under_any_sort() {
+    let Some(all) = rendered() else { return };
+    let divider = "not enough data (n &lt; 5)";
+    let mut pages: Vec<(String, String)> = vec![("unsorted".into(), markup(&all, "unsorted"))];
+    for (key, html) in all["sorts"].as_object().expect("sorts") {
+        pages.push((key.clone(), html.as_str().expect("markup").to_string()));
+    }
+    assert_eq!(pages.len(), 13);
+    for (key, html) in pages {
+        let (above, below) =
+            html.split_once(divider).unwrap_or_else(|| panic!("{key}: no divider"));
+        for small in ["tiny-d", "orch-small"] {
+            assert!(!above.contains(small) && below.contains(small), "{key}: {small}\n{html}");
+        }
+        for big in ["mid-a", "low-b", "none-c"] {
+            assert!(above.contains(big) && !below.contains(big), "{key}: {big}\n{html}");
+        }
+    }
+}
+
+/// **A filter with no rows says so in a dashed box and keeps the filters to change**, and
+/// the plain empty state does not claim a filter did it.
+#[test]
+fn an_empty_filter_result_says_so_and_keeps_the_chips() {
+    let Some(all) = rendered() else { return };
+    let html = markup(&all, "filteredEmpty");
+    for needle in ["no runs match these filters", "class=\"sb-empty\"", "all repos", "harness-test"]
+    {
+        assert!(
+            html.contains(needle),
+            "the empty filter result no longer renders `{needle}`:\n{html}"
+        );
+    }
+    assert!(!html.contains("No tasks counted yet") && !html.contains("sb-row"), "{html}");
+    assert!(!markup(&all, "empty").contains("no runs match"), "no filter, no such claim");
+}
+
+/// **Repo and time chips list all and each repo seen, and mark the ones in force** (D-204).
+#[test]
+fn the_filters_list_every_repo_and_mark_the_active_ones() {
+    let Some(all) = rendered() else { return };
+    let html = markup(&all, "populated");
+    for needle in [
+        "<span>Repo</span>",
+        ">Time</span>",
+        "<button type=\"button\" class=\"sb-chip is-on\" aria-pressed=\"true\">all repos</button>",
+        "aria-pressed=\"false\">dubhacks26</button>",
+        "aria-pressed=\"false\">harness-test</button>",
+        "aria-pressed=\"true\">all</button>",
+        "aria-pressed=\"false\">30d</button>",
+        "aria-pressed=\"false\">7d</button>",
+    ] {
+        assert!(html.contains(needle), "the filters no longer render `{needle}`:\n{html}");
+    }
+    let on = markup(&all, "filtered");
+    assert!(
+        on.contains("class=\"sb-chip is-on\" aria-pressed=\"true\">harness-test</button>"),
+        "{on}"
+    );
+    assert!(on.contains("class=\"sb-chip is-on\" aria-pressed=\"true\">7d</button>"), "{on}");
 }
 
 /// **Loading, nothing counted and a bad file are each said in words**, and a bad file
