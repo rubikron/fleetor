@@ -41,6 +41,20 @@ use tauri::{Emitter, Manager, WindowEvent};
 /// that failed to launch.
 const WINDOW_REVEAL_FALLBACK_MS: u64 = 2500;
 
+/// A webview data store for this test root, stable across restarts; `None` outside
+/// test mode, which keeps the default store (D-220).
+fn webview_store() -> Option<[u8; 16]> {
+    std::env::var_os(placement::TEST_ROOT_ENV).filter(|r| !r.is_empty())?;
+    let root = placement::Layout::for_operator().root().to_string_lossy().into_owned();
+    let fnv = |seed: u64| {
+        root.bytes().fold(seed, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
+    };
+    let mut id = [0u8; 16];
+    id[..8].copy_from_slice(&fnv(0xcbf2_9ce4_8422_2325).to_be_bytes());
+    id[8..].copy_from_slice(&fnv(0x6c62_272e_07bb_0142).to_be_bytes());
+    Some(id)
+}
+
 pub fn run() {
     let gate = Arc::new(GateHold::default());
     let pending = launch_spec::PendingLaunch::default();
@@ -93,6 +107,17 @@ pub fn run() {
                 }),
                 orphans::registry_path(),
             )));
+
+            // Built here rather than by the runtime, so a test root gets a webview data
+            // store of its own and two instances never share `localStorage` (D-220,
+            // docs/notes/test-mode-notes.md).
+            let config =
+                app.config().app.windows.first().cloned().ok_or("no window in tauri.conf.json")?;
+            let mut window = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?;
+            if let Some(store) = webview_store() {
+                window = window.data_store_identifier(store);
+            }
+            window.build()?;
 
             // The window is created hidden (`visible: false` in tauri.conf.json)
             // so the frontend can apply the saved geometry before it is ever
