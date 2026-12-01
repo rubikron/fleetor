@@ -74,7 +74,7 @@ export function App() {
   useEffect(() => {
     if (view === "history" || view === "scoreboard") refreshRuns();
   }, [view, refreshRuns]);
-  const scoreboard = useScoreboard(runs.runs, view === "scoreboard");
+  const scoreboard = useScoreboard(view === "scoreboard");
   // The WP-04 live gauge: polls only once the fleet is actually running —
   // before `started`, no pane exists to sample and every tick would just be
   // an empty roster.
@@ -301,11 +301,7 @@ export function App() {
             </div>
 
             <div className={`stage-view ${view === "scoreboard" ? "" : "is-hidden"}`}>
-              <Scoreboard
-                rows={runs.runs}
-                state={scoreboard}
-                onOpenHistory={() => setView("history")}
-              />
+              <Scoreboard state={scoreboard} />
             </div>
 
             <div className={`stage-view ${view === "settings" ? "" : "is-hidden"}`}>

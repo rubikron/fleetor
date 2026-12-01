@@ -821,3 +821,44 @@ export interface GoalView {
   unattributed: { pane: PaneId; tokens: TokenPair }[];
   errors: { run: string; what: string }[];
 }
+
+// --- Scoreboard · Setups (WP-38, D-204, D-205) --------------------------------
+//
+// Mirrors `src-tauri::scoreboard::SetupsView`. Intervals are Wilson 95%, in percent,
+// present only from n = 5.
+
+export interface SetupInterval {
+  pct: number;
+  lo: number;
+  hi: number;
+}
+
+export interface SetupMeasure {
+  k: number;
+  n: number;
+  interval: SetupInterval | null;
+}
+
+export interface SetupRow {
+  role: "orch" | "worker";
+  harness: string | null;
+  model: string | null;
+  n: number;
+  /// n has reached the small-sample threshold.
+  enough: boolean;
+  /// Orch rows: goals met over goals opened.
+  confirmed: SetupMeasure;
+  /// `null` on an orch row.
+  rework: SetupMeasure | null;
+  check_gap: SetupMeasure | null;
+}
+
+export interface SetupsView {
+  rows: SetupRow[];
+  /// Worker tasks across all rows.
+  tasks: number;
+  /// Set only when every worker row with enough tasks overlaps on confirmed.
+  overlap: { setups: number; lo: number; hi: number } | null;
+  lineages: number;
+  errors: { run: string; what: string }[];
+}
