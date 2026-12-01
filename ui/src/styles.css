@@ -2248,3 +2248,46 @@ button.homepage__run:disabled { cursor: default; }
    counts beside it are larger than one sitting (R1). */
 .run__chip--gold { color: var(--gold); }
 .run__label:disabled { opacity: 0.55; cursor: default; }
+
+/* the Integration view (WP-36): counts and facts on hairlines; coral only for a
+   predicted conflict and the two "merged" gaps */
+.ig-view { font-family: var(--mono); gap: 0.75rem; }
+.ig-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.9rem; }
+.ig-title h3 { margin: 0; font-size: var(--t-title); font-weight: 600; }
+.ig-title .when { font-size: var(--tk-label); color: var(--fg-mute); }
+.ig-refs { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.2rem 0.75rem; font-size: var(--tk-small); color: var(--fg-dim); }
+.ig-refs .k { color: var(--fg-mute); font-size: var(--tk-label); letter-spacing: 0.06em; text-transform: uppercase; padding-top: 1px; }
+.ig-refs .none, .ig-task.none, .ig-cell.none, .ig-seat .none { color: var(--fg-mute); }
+.ig-ro { margin: 0; font-size: var(--tk-label); color: var(--fg-mute); }
+.ig-head, .ig-row {
+  display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.3fr) 4.8rem 4.8rem 8.2rem 5.2rem minmax(0, 1.5fr);
+  gap: 0.6rem; align-items: baseline; padding: 0.5rem 0.35rem;
+}
+.ig-head { font-size: var(--tk-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-mute); border-bottom: 1px solid var(--border); padding-block: 0.25rem 0.4rem; }
+.ig-row { width: 100%; text-align: left; font: inherit; color: var(--fg); background: transparent; border: 0; border-top: 1px solid var(--border-soft); }
+.ig-head + div > .ig-row { border-top: 0; }
+.ig-row--btn { cursor: pointer; }
+.ig-row--btn:hover, .ig-row.open { background: var(--surface); }
+.ig-seat { font-weight: 600; color: var(--fg); min-width: 0; }
+.ig-seat small { display: block; font-weight: 400; color: var(--fg-mute); font-size: 0.8rem; margin-top: 0.1rem; overflow-wrap: anywhere; }
+.ig-task { color: var(--fg-dim); min-width: 0; }
+.ig-task .id { color: var(--fg-mute); }
+.ig-cell { color: var(--fg-dim); font-size: var(--tk-small); min-width: 0; }
+.ig-cell small { display: block; color: var(--fg-mute); font-size: 0.8rem; margin-top: 0.1rem; }
+.ig-cell small.gold { color: var(--gold); }
+.ig-cell .coral { color: var(--coral); }
+.ig-cell b { color: var(--fg); font-weight: 600; }
+.ig-flag { font-size: var(--tk-label); color: var(--coral); border: 1px solid var(--coral); border-radius: var(--radius-sm); padding: 0 0.3rem; white-space: nowrap; }
+.ig-pend { color: var(--fg-mute); font-style: italic; }
+.ig-sk { display: inline-block; height: 0.7rem; width: 70%; background: var(--bg-2); border-radius: 3px; }
+.ig-detail { margin: 0 0.35rem 0.5rem; border: 1px solid var(--border); border-radius: 0 0 var(--radius) var(--radius); background: var(--surface); padding: 0.6rem 0.8rem; display: flex; flex-direction: column; gap: 0.5rem; font-size: var(--tk-small); color: var(--fg-dim); }
+.ig-detail b { color: var(--fg); }
+.ig-detail .paths { display: flex; flex-direction: column; gap: 0.1rem; color: var(--fg); }
+.ig-detail .why { color: var(--fg-mute); font-size: var(--tk-label); }
+.ig-empty { border: 1px dashed var(--border); border-radius: var(--radius); padding: 1.1rem 1rem; display: flex; flex-direction: column; gap: 0.4rem; color: var(--fg-dim); max-width: 46rem; }
+.ig-empty strong { color: var(--fg); }
+.ig-note { color: var(--fg-mute); font-size: var(--tk-small); }
+.ig-banner { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.8rem; color: var(--fg-dim); display: flex; gap: 0.6rem; align-items: baseline; font-size: var(--tk-body); }
+.ig-banner b { font-size: var(--tk-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-mute); white-space: nowrap; }
+.ig-banner--err { border-color: var(--coral); }
+.ig-banner--err b { color: var(--coral); }

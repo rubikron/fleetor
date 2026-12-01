@@ -92,3 +92,17 @@ export function monitorFlags(
   }
   return flags;
 }
+
+/// The Integration view's flag on a branch that has landed (WP-36, D-184).
+/// Derived on screen and shown only there; nothing is stored or acted on.
+export function mergedFlag(merged: boolean, receipt: boolean, verdict: boolean): string | null {
+  if (!merged) return null;
+  if (!receipt) return "merged, no receipt";
+  return verdict ? null : "merged, no verdict";
+}
+
+/// The verdict a branch's task shows: the named reviewer's, or with none named,
+/// the latest one.
+export function integrationVerdict(record: TaskRecord) {
+  return namedReviewerVerdict(record) ?? (record.block.reviewer ? undefined : evidence(record).verdict);
+}

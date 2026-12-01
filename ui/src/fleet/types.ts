@@ -492,6 +492,52 @@ export interface TaskSnapshot {
   events: ChainEvent[];
 }
 
+/// What `fleet_integration` answers (WP-36): git facts per worker branch.
+export interface IntegrationCounts {
+  ahead: number;
+  behind: number;
+}
+
+export type IntegrationPrediction =
+  | { state: "clean" }
+  | { state: "conflict"; paths: string[] }
+  | { state: "unmeasured"; why: string };
+
+export interface IntegrationReceiptFact {
+  commit: string;
+  known: boolean;
+  at_tip: boolean | null;
+  in_integration: boolean | null;
+}
+
+export interface IntegrationBranch {
+  slot: number;
+  branch: string;
+  exists: boolean;
+  tip: string | null;
+  vs_trunk: IntegrationCounts | null;
+  vs_integration: IntegrationCounts | null;
+  in_integration: boolean | null;
+  receipt: IntegrationReceiptFact | null;
+  prediction: IntegrationPrediction | null;
+}
+
+export interface IntegrationRef {
+  name: string;
+  tip: string;
+}
+
+export interface IntegrationRead {
+  session: string;
+  worktree: string;
+  git: boolean;
+  trunk: IntegrationRef | null;
+  detached: boolean;
+  trunk_fallback: boolean;
+  integration: IntegrationRef | null;
+  rows: IntegrationBranch[];
+}
+
 export function isMessage(event: FleetEvent): event is MessageEvent {
   return event.type === "message";
 }
