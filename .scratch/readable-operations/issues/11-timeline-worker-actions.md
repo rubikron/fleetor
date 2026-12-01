@@ -6,10 +6,14 @@ Match **mock 3** (both windows).
 
 **Blocked by:** 10.
 
-**Status:** in-progress
+**Status:** done
 
-- [ ] Claude Code and opencode transcripts produce action lists (tested on fixtures cut from real archived transcripts, redacted).
-- [ ] "approximate" label always present; "not available" for unreadable harnesses (test).
-- [ ] Collapsed by default; expanding does not reload the page.
-- [ ] Matches mock 3, both themes.
-- [ ] Definition of done.
+- [x] Claude Code and opencode transcripts produce action lists (tested on fixtures cut from real archived transcripts, redacted).
+- [x] "approximate" label always present; "not available" for unreadable harnesses (test).
+- [x] Collapsed by default; expanding does not reload the page.
+- [x] Matches mock 3, both themes.
+- [x] Definition of done.
+
+## How it landed
+
+`fleet_task_timeline` adds `Extra::Actions` per stretch from `Harness::read_actions` (claude-code, opencode; others "not available") — D-214; `TaskActions.tsx` renders the collapsed line and the six-then-more list. The operator folded the mock-2 task page restyle in here: ✓/○/✗ criteria marks (ticks only where a verdict exists, per D-108), boxed entries, sentence-case sidebar, neutral change links.
