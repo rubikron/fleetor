@@ -267,3 +267,65 @@ fn live_with_no_fleet_or_no_events_shows_no_rows() {
     assert!(!fresh.contains("score-row"), "five rows of zeros are not an answer:\n{fresh}");
     assert!(markup(&all, "live_loading").contains("Reading the live run"));
 }
+
+/// **The comparison keeps its order, withholds a partial price and marks no row
+/// best** (D-160, D-166): the first row has the worst ratio and still comes first.
+#[test]
+fn the_comparison_keeps_fixed_order_and_withholds_a_partial_price() {
+    let Some(all) = rendered() else { return };
+    let html = markup(&all, "compare");
+    let at = |needle: &str| {
+        html.find(needle).unwrap_or_else(|| panic!("the comparison lost `{needle}`:\n{html}"))
+    };
+    assert!(
+        at("2 claude-code sonnet") < at("orch claude-code opus + claude-code opus")
+            && at("claude-code opus + claude-code opus") < at("cursor auto"),
+        "rows follow the order they were handed, not the ratio:\n{html}"
+    );
+    for needle in [
+        "$41.20",
+        "$20.60",
+        "3 seats · 3 runs · 2 lineages",
+        "Per accepted task",
+        "5 runs · 3 lineages",
+    ] {
+        assert!(html.contains(needle), "the comparison no longer renders `{needle}`:\n{html}");
+    }
+    let cursor = html.split("cursor auto").nth(1).unwrap();
+    assert!(
+        cursor.matches("class=\"na\">unavailable").count() == 2 && !cursor.contains('$'),
+        "a row with an unpriced seat shows no partial sum:\n{cursor}"
+    );
+    let lower = html.to_ascii_lowercase().replace("no score, no ranking", "");
+    for word in ["rank", "best", "winner", "grade"] {
+        assert!(!lower.contains(&format!(" {word}")), "the comparison says `{word}`:\n{html}");
+    }
+    assert!(markup(&all, "compare_empty").contains("Nothing to compare"));
+    assert!(markup(&all, "compare_loading").contains("Reading archives"));
+}
+
+/// **A goal row is counted tasks and tokens in task windows, unavailable where a seat
+/// has no per-call record, and what no window holds is said** (D-166).
+#[test]
+fn goal_rows_state_tokens_in_windows_and_the_unattributed_remainder() {
+    let Some(all) = rendered() else { return };
+    let html = markup(&all, "goals");
+    for needle in [
+        "#11 Hand-written config files load",
+        "4 tasks · worker-1, worker-2",
+        "1.2M in · 90k out",
+        "400k in · 30k out",
+        "No goal",
+        "Not in any task",
+        "orch 434 in · 103k out",
+    ] {
+        assert!(html.contains(needle), "the goal table no longer renders `{needle}`:\n{html}");
+    }
+    let second = html.split("#21 Errors name the file and line").nth(1).unwrap();
+    let row = second.split("No goal").next().unwrap();
+    assert_eq!(
+        row.matches("class=\"na\">unavailable").count(),
+        2,
+        "tokens and the per-task figure are unavailable, not zero:\n{row}"
+    );
+}

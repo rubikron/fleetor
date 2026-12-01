@@ -11,7 +11,7 @@
 
 use crate::event::FleetEvent;
 use crate::pane::{PaneId, PaneState};
-use crate::task::{ChainEntry, TaskStatus};
+use crate::task::{ChainEntry, Kind, TaskStatus};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -137,11 +137,19 @@ pub struct TaskFinding {
     pub windows: Vec<Window>,
 }
 
+/// A goal's number and what it says, so a group can be named.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct GoalName {
+    pub task: u64,
+    pub outcome: String,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Scoreboard {
     pub runs: Vec<String>,
     pub seats: Vec<SeatRow>,
     pub tasks: Vec<TaskFinding>,
+    pub goals: Vec<GoalName>,
 }
 
 /// Where one run's slice of a lineage's log ends. A reopen copies its parent's
@@ -213,9 +221,15 @@ pub fn tally(
     }
 
     let mut by_task: BTreeMap<u64, Vec<&FleetEvent>> = BTreeMap::new();
+    let mut goals: Vec<GoalName> = Vec::new();
     for event in chain {
-        if let FleetEvent::Chain { task, .. } = event {
+        if let FleetEvent::Chain { task, entry, .. } = event {
             by_task.entry(*task).or_default().push(event);
+            if let ChainEntry::Opened { block } = entry {
+                if block.kind == Kind::Goal && !goals.iter().any(|g| g.task == *task) {
+                    goals.push(GoalName { task: *task, outcome: block.outcome.clone() });
+                }
+            }
         }
     }
     let mut tasks = Vec::new();
@@ -255,7 +269,7 @@ pub fn tally(
         seats.push(SeatRow { pane: *pane, harness, model, total, runs });
     }
 
-    Scoreboard { runs: order, seats, tasks }
+    Scoreboard { runs: order, seats, tasks, goals }
 }
 
 fn replay_task(
@@ -391,6 +405,239 @@ fn close_window(windows: &mut [Window], at: i64) {
     if let Some(open) = windows.last_mut().filter(|w| w.to_ms.is_none()) {
         open.to_ms = Some(at);
     }
+}
+
+// --- the comparison (slice 5, D-166) ----------------------------------------------
+
+/// One seat of a fleet as the comparison names it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FleetSeat {
+    pub orch: bool,
+    pub harness: Option<String>,
+    pub model: Option<String>,
+}
+
+/// What the comparison needs of one lineage, already counted.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct LineageSummary {
+    pub runs: usize,
+    pub fleet: Vec<FleetSeat>,
+    pub tasks: u32,
+    pub accepted: u32,
+    pub rework_rounds: u32,
+    pub receipt_only: u32,
+    /// The vendor's own prices summed; `None` when any seat has none.
+    pub usd: Option<f64>,
+}
+
+impl LineageSummary {
+    pub fn of(board: &Scoreboard, runs: usize, usd: Option<f64>) -> Self {
+        let n = |s: Standing| board.tasks.iter().filter(|t| t.standing == s).count() as u32;
+        LineageSummary {
+            runs,
+            fleet: board
+                .seats
+                .iter()
+                .map(|s| FleetSeat {
+                    orch: s.pane.is_orch(),
+                    harness: s.harness.clone(),
+                    model: s.model.clone(),
+                })
+                .collect(),
+            tasks: board.tasks.len() as u32,
+            accepted: n(Standing::Accepted),
+            rework_rounds: board.tasks.iter().map(|t| t.rework_rounds).sum(),
+            receipt_only: n(Standing::ReceiptOnly),
+            usd,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CompositionGroup {
+    pub label: String,
+    pub seats: usize,
+    pub lineages: usize,
+    pub runs: usize,
+    pub tasks: u32,
+    pub accepted: u32,
+    pub rework_rounds: u32,
+    pub receipt_only: u32,
+    /// `None` when any lineage in the group has a seat without a price: a row
+    /// never shows a partial sum.
+    pub usd: Option<f64>,
+    /// `usd` over accepted tasks; `None` when either is missing.
+    pub per_accepted: Option<f64>,
+}
+
+fn fleet_label(fleet: &[FleetSeat]) -> String {
+    let name = |s: &FleetSeat| {
+        [s.harness.as_deref(), s.model.as_deref()]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let mut parts: Vec<String> =
+        fleet.iter().filter(|s| s.orch).map(|s| format!("orch {}", name(s))).collect();
+    let mut workers: BTreeMap<String, usize> = BTreeMap::new();
+    for s in fleet.iter().filter(|s| !s.orch) {
+        *workers.entry(name(s)).or_default() += 1;
+    }
+    for (name, n) in workers {
+        parts.push(if n > 1 { format!("{n} {name}") } else { name });
+    }
+    parts.join(" + ")
+}
+
+/// Group lineages by the fleet they ran, each under its newest run's fleet.
+/// Groups come most runs first, then by label, never by result (D-160).
+pub fn by_composition(lineages: &[LineageSummary]) -> Vec<CompositionGroup> {
+    let mut groups: BTreeMap<String, CompositionGroup> = BTreeMap::new();
+    for l in lineages.iter().filter(|l| !l.fleet.is_empty()) {
+        let label = fleet_label(&l.fleet);
+        let g = groups.entry(label.clone()).or_insert_with(|| CompositionGroup {
+            label,
+            seats: l.fleet.len(),
+            lineages: 0,
+            runs: 0,
+            tasks: 0,
+            accepted: 0,
+            rework_rounds: 0,
+            receipt_only: 0,
+            usd: Some(0.0),
+            per_accepted: None,
+        });
+        g.lineages += 1;
+        g.runs += l.runs;
+        g.tasks += l.tasks;
+        g.accepted += l.accepted;
+        g.rework_rounds += l.rework_rounds;
+        g.receipt_only += l.receipt_only;
+        g.usd = g.usd.zip(l.usd).map(|(a, b)| a + b);
+    }
+    let mut out: Vec<CompositionGroup> = groups.into_values().collect();
+    for g in &mut out {
+        g.per_accepted = g.usd.filter(|_| g.accepted > 0).map(|usd| usd / f64::from(g.accepted));
+    }
+    out.sort_by(|a, b| b.runs.cmp(&a.runs).then_with(|| a.label.cmp(&b.label)));
+    out
+}
+
+/// Input and output tokens as the vendor counted them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct TokenPair {
+    pub input: u64,
+    pub output: u64,
+}
+
+impl TokenPair {
+    fn add(&mut self, o: TokenPair) {
+        self.input += o.input;
+        self.output += o.output;
+    }
+}
+
+/// One model call: when it happened and what it counted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Call {
+    pub at_ms: i64,
+    pub tokens: TokenPair,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct GoalGroup {
+    pub goal: Option<u64>,
+    pub title: Option<String>,
+    pub tasks: u32,
+    pub accepted: u32,
+    pub rework_rounds: u32,
+    pub receipt_only: u32,
+    pub seats: Vec<PaneId>,
+    /// Tokens in the windows of this goal's tasks; `None` when any seat that
+    /// worked on it has no per-call timeline (codex, cursor): unavailable, not zero.
+    pub tokens: Option<TokenPair>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct GoalComparison {
+    pub groups: Vec<GoalGroup>,
+    /// Per seat, tokens in no task's window (review work, planning, idle turns).
+    pub unattributed: Vec<(PaneId, TokenPair)>,
+}
+
+/// Group a lineage's tasks by their goal and spread each seat's calls over the
+/// windows it held tasks.
+///
+/// **The approximation:** a call belongs to the window of its seat that contains
+/// it, and where windows overlap, to the one that started last. A seat that
+/// reviews a peer mid-task charges that spend to the task it holds. A call in no
+/// window is unattributed and is reported, never dropped. Groups come in goal
+/// order, no-goal last.
+pub fn by_goal(board: &Scoreboard, timelines: &BTreeMap<PaneId, Vec<Call>>) -> GoalComparison {
+    let mut spent: BTreeMap<u64, TokenPair> = BTreeMap::new();
+    let mut unattributed = Vec::new();
+    for (seat, calls) in timelines {
+        let mut windows: Vec<(u64, &Window)> = board
+            .tasks
+            .iter()
+            .flat_map(|t| t.windows.iter().filter(|w| w.seat == *seat).map(move |w| (t.task, w)))
+            .collect();
+        windows.sort_by_key(|(_, w)| std::cmp::Reverse(w.from_ms));
+        let mut loose = TokenPair::default();
+        for call in calls {
+            let hit = windows.iter().find(|(_, w)| {
+                call.at_ms >= w.from_ms && w.to_ms.is_none_or(|end| call.at_ms < end)
+            });
+            match hit {
+                Some((task, _)) => spent.entry(*task).or_default().add(call.tokens),
+                None => loose.add(call.tokens),
+            }
+        }
+        unattributed.push((*seat, loose));
+    }
+
+    let mut groups: BTreeMap<Option<u64>, GoalGroup> = BTreeMap::new();
+    for t in &board.tasks {
+        let g = groups.entry(t.parent).or_insert_with(|| GoalGroup {
+            goal: t.parent,
+            title: t
+                .parent
+                .and_then(|p| board.goals.iter().find(|g| g.task == p).map(|g| g.outcome.clone())),
+            tasks: 0,
+            accepted: 0,
+            rework_rounds: 0,
+            receipt_only: 0,
+            seats: Vec::new(),
+            tokens: Some(TokenPair::default()),
+        });
+        g.tasks += 1;
+        g.rework_rounds += t.rework_rounds;
+        match t.standing {
+            Standing::Accepted => g.accepted += 1,
+            Standing::ReceiptOnly => g.receipt_only += 1,
+            _ => {}
+        }
+        for seat in &t.claimed_by {
+            if !g.seats.contains(seat) {
+                g.seats.push(*seat);
+            }
+        }
+        let measured = t.claimed_by.iter().all(|s| timelines.contains_key(s));
+        g.tokens = match (g.tokens, measured) {
+            (Some(mut sum), true) => {
+                sum.add(spent.get(&t.task).copied().unwrap_or_default());
+                Some(sum)
+            }
+            _ => None,
+        };
+    }
+    let mut groups: Vec<GoalGroup> = groups.into_values().collect();
+    groups.sort_by_key(|g| (g.goal.is_none(), g.goal));
+    for g in &mut groups {
+        g.seats.sort();
+    }
+    GoalComparison { groups, unattributed }
 }
 
 #[cfg(test)]
@@ -624,5 +871,112 @@ mod tests {
     #[test]
     fn a_log_with_nothing_counted_has_no_seats() {
         assert!(tally(&[], &[], LIN, &one_run()).seats.is_empty());
+    }
+
+    fn at(task: u64, from: PaneId, at: i64, entry: ChainEntry) -> FleetEvent {
+        line(task, from, at, "r1", entry)
+    }
+
+    fn goal_nine() -> FleetEvent {
+        let mut b = block(None);
+        b.kind = Kind::Goal;
+        b.outcome = "one grammar".into();
+        at(9, PaneId::Orch, 0, ChainEntry::Opened { block: b })
+    }
+
+    fn pair(input: u64, output: u64) -> TokenPair {
+        TokenPair { input, output }
+    }
+
+    fn call(at_ms: i64, input: u64) -> Call {
+        Call { at_ms, tokens: pair(input, 1) }
+    }
+
+    /// Calls land in the window of the task the seat held; the most recently taken
+    /// task wins an overlap; a call in no window is unattributed, not dropped.
+    #[test]
+    fn spend_is_spread_over_task_windows_and_the_rest_is_unattributed() {
+        let chain = vec![
+            goal_nine(),
+            at(1, PaneId::Orch, 1, ChainEntry::Opened { block: block(Some(9)) }),
+            at(2, PaneId::Orch, 1, ChainEntry::Opened { block: block(Some(9)) }),
+            at(1, W1, 10, take()),
+            at(2, W1, 15, take()),
+            at(2, W1, 30, release()),
+            at(1, W1, 40, release()),
+        ];
+        let board = tally(&[], &chain, LIN, &one_run());
+        let mut timelines = BTreeMap::new();
+        timelines
+            .insert(W1, vec![call(5, 100), call(12, 1), call(20, 10), call(35, 1000), call(50, 7)]);
+        let cmp = by_goal(&board, &timelines);
+        assert_eq!(cmp.groups.len(), 1);
+        let g = &cmp.groups[0];
+        assert_eq!((g.goal, g.title.as_deref(), g.tasks), (Some(9), Some("one grammar"), 2));
+        // Task 1 is held [10, 40) and task 2 [15, 30); where they overlap the later
+        // take-up wins, so call 20 is task 2's and calls 12 and 35 are task 1's.
+        assert_eq!(g.tokens, Some(pair(1 + 10 + 1000, 3)), "calls 12, 20 and 35 are in windows");
+        assert_eq!(cmp.unattributed, vec![(W1, pair(107, 2))], "calls 5 and 50 are in none");
+    }
+
+    /// A task on a seat with no per-call timeline is unavailable, not zero.
+    #[test]
+    fn a_goal_touching_a_seat_with_no_timeline_has_no_token_figure() {
+        let chain = vec![
+            goal_nine(),
+            at(1, PaneId::Orch, 1, ChainEntry::Opened { block: block(Some(9)) }),
+            at(1, W2, 10, take()),
+        ];
+        let board = tally(&[], &chain, LIN, &one_run());
+        let cmp = by_goal(&board, &BTreeMap::new());
+        assert_eq!(cmp.groups[0].tokens, None);
+        assert_eq!(cmp.groups[0].seats, vec![W2]);
+    }
+
+    fn summary(runs: usize, usd: Option<f64>, accepted: u32, model: &str) -> LineageSummary {
+        let seat = |orch, model: &str| FleetSeat {
+            orch,
+            harness: Some("claude-code".into()),
+            model: Some(model.into()),
+        };
+        LineageSummary {
+            runs,
+            fleet: vec![seat(true, "opus"), seat(false, model), seat(false, model)],
+            tasks: accepted + 1,
+            accepted,
+            rework_rounds: 1,
+            receipt_only: 0,
+            usd,
+        }
+    }
+
+    /// Lineages with the same fleet share a row; a row never shows a partial sum;
+    /// order is by runs, never by result.
+    #[test]
+    fn composition_rows_merge_by_fleet_and_never_show_a_partial_price() {
+        let rows = by_composition(&[
+            summary(1, Some(10.0), 2, "sonnet"),
+            summary(2, Some(20.0), 3, "sonnet"),
+            summary(1, Some(99.0), 9, "haiku"),
+            summary(1, None, 1, "haiku"),
+        ]);
+        assert_eq!(rows.len(), 2);
+        let sonnet = &rows[0];
+        assert_eq!(sonnet.label, "orch claude-code opus + 2 claude-code sonnet");
+        assert_eq!((sonnet.lineages, sonnet.runs, sonnet.accepted, sonnet.seats), (2, 3, 5, 3));
+        assert_eq!((sonnet.usd, sonnet.per_accepted), (Some(30.0), Some(6.0)));
+        let haiku = &rows[1];
+        assert_eq!(haiku.accepted, 10, "the counts still add");
+        assert_eq!(
+            (haiku.usd, haiku.per_accepted),
+            (None, None),
+            "one unpriced lineage withholds the sum"
+        );
+    }
+
+    #[test]
+    fn a_row_with_no_accepted_task_has_no_per_task_figure() {
+        let rows = by_composition(&[summary(1, Some(10.0), 0, "sonnet")]);
+        assert_eq!((rows[0].usd, rows[0].per_accepted), (Some(10.0), None));
     }
 }

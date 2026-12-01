@@ -2288,3 +2288,8 @@ button.homepage__run:disabled { cursor: default; }
 .score-live b { color: var(--gold); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; flex: none; }
 .score-card .bad { color: var(--coral); }
 .score-card .ln.in span:first-child { padding-left: 0.9rem; }
+.score-grp { display: grid; grid-template-columns: 17rem repeat(6, minmax(5rem, 1fr)); gap: 0.5rem; padding: 0.45rem 0.65rem; align-items: baseline; border-top: 1px solid var(--border-soft); }
+.score-grp.score-row--head { border-top: 0; }
+.score-grp .n { font-variant-numeric: tabular-nums; color: var(--fg); }
+.score-grp .seat { color: var(--fg); font-weight: 600; min-width: 0; }
+.score-grp .seat small { display: block; font-weight: 400; color: var(--fg-mute); font-size: 0.8em; }

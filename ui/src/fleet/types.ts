@@ -714,3 +714,49 @@ export interface ScoreboardView {
   spend: ScoreSpend[];
   errors: { run: string; what: string }[];
 }
+
+export interface CompositionGroup {
+  label: string;
+  seats: number;
+  lineages: number;
+  runs: number;
+  tasks: number;
+  accepted: number;
+  rework_rounds: number;
+  receipt_only: number;
+  /// The vendors' own prices summed; `null` when any seat has none.
+  usd: number | null;
+  per_accepted: number | null;
+}
+
+export interface CompareView {
+  lineages: number;
+  runs: number;
+  groups: CompositionGroup[];
+  errors: { run: string; what: string }[];
+}
+
+export interface TokenPair {
+  input: number;
+  output: number;
+}
+
+export interface GoalGroup {
+  goal: number | null;
+  title: string | null;
+  tasks: number;
+  accepted: number;
+  rework_rounds: number;
+  receipt_only: number;
+  seats: PaneId[];
+  /// Tokens in this goal's task windows; `null` when a seat that worked on it has no
+  /// per-call record.
+  tokens: TokenPair | null;
+}
+
+export interface GoalView {
+  id: string;
+  groups: GoalGroup[];
+  unattributed: { pane: PaneId; tokens: TokenPair }[];
+  errors: { run: string; what: string }[];
+}

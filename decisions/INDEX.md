@@ -157,4 +157,5 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-163](D-163.md) | WP-34 | alive | the Scoreboard is derived on demand from existing files and persists nothing |
 | [D-164](D-164.md) | WP-34 | alive | Harness::read_spend reads what the vendor wrote; Claude Code spend is cost-state, child minus parent per session, labelled list price at session end |
 | [D-165](D-165.md) | WP-34 | alive | spend columns stay separate per harness: codex shows tokens used, opencode its tokens, cursor unavailable |
+| [D-166](D-166.md) | WP-34 | alive | the comparison groups by fleet composition and by goal; the goal view spreads tokens over task windows and shows no per-task price |
 | [D-167](D-167.md) | WP-34 | alive | Tier 1.4 for the Scoreboard is pinned by a source tripwire and a byte-identical send test |
