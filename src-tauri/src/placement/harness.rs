@@ -1414,6 +1414,16 @@ pub trait Harness: std::fmt::Debug + Send + Sync + 'static {
         &self,
         source: &crate::context_gauge::TranscriptSource,
     ) -> Option<crate::context_gauge::UsageReading>;
+
+    /// How the pane's last turn ended, when the vendor's own transcript says it
+    /// ended in an error (WP-35, D-174). `None` is both "no error" and "this
+    /// harness has no reader": attention then rests on paint and exit.
+    fn read_attention(
+        &self,
+        _source: &crate::context_gauge::TranscriptSource,
+    ) -> Option<crate::attention::TranscriptVerdict> {
+        None
+    }
 }
 
 // --- the registry -------------------------------------------------------------

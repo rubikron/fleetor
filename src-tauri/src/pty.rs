@@ -382,6 +382,8 @@ struct Pane {
     /// process that is not yet a terminal, and the zero tells that apart from
     /// silence.
     painted: Arc<AtomicU64>,
+    /// Wall-clock ms of the last frame this pane painted, 0 for never (WP-35).
+    last_paint: Arc<AtomicU64>,
 }
 
 const SPAWNING: u8 = 0;
@@ -557,6 +559,7 @@ impl PaneRegistry {
 
         let state = Arc::new(AtomicU8::new(SPAWNING));
         let painted = Arc::new(AtomicU64::new(0));
+        let last_paint = Arc::new(AtomicU64::new(0));
         let writer: PaneWriter = Arc::new(Mutex::new(writer));
         // Only a pane that is going to be woken is watched for the gate: the
         // question "is this pane parked on a dialog my keypress would answer" is
@@ -575,11 +578,13 @@ impl PaneRegistry {
             exit_channel(pane),
             state.clone(),
             painted.clone(),
+            last_paint.clone(),
             watch,
             ColorQueries::answering(self.colors.clone(), writer.clone()),
         );
 
-        let entry = Pane { master: pair.master, harness, writer, child, state, painted };
+        let entry =
+            Pane { master: pair.master, harness, writer, child, state, painted, last_paint };
 
         match harness.bring_up {
             BringUp::AtOnce => {
@@ -779,6 +784,23 @@ impl PaneRegistry {
         entries
     }
 
+    /// What each pane's process and output look like right now, for
+    /// [`crate::attention`]. Atomics only, like [`Self::roster`].
+    pub fn observed(&self) -> Vec<(PaneId, crate::attention::Observed)> {
+        let Ok(panes) = self.panes.lock() else { return Vec::new() };
+        panes
+            .iter()
+            .map(|(pane, p)| {
+                let painted = p.last_paint.load(Ordering::Relaxed);
+                let observed = crate::attention::Observed {
+                    last_paint_ms: (painted > 0).then_some(painted),
+                    exited: decode_state(p.state.load(Ordering::Relaxed)) == PaneState::Dead,
+                };
+                (*pane, observed)
+            })
+            .collect()
+    }
+
     /// The writer for a pane that can take input, or the sentence explaining why
     /// not — which becomes the `detail` the sending model reads on stderr.
     ///
@@ -876,6 +898,7 @@ fn spawn_pump(
     exit_channel: String,
     state: Arc<AtomicU8>,
     painted: Arc<AtomicU64>,
+    last_paint: Arc<AtomicU64>,
     mut watch: Option<GateScanner>,
     mut colors: ColorQueries,
 ) {
@@ -929,6 +952,7 @@ fn spawn_pump(
             }
             colors.feed(&batch);
             emit(&out_channel, STANDARD.encode(&batch));
+            last_paint.store(crate::attention::now_ms(), Ordering::Relaxed);
             if disconnected {
                 break;
             }
