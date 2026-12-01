@@ -8,7 +8,7 @@ brief-cost: 0 (no prompt text, no verb)
 
 The three operations screens each answer one question, and answer it at a glance. Tasks: what is the work, who did what, where is each task. Integration: what can I land in trunk right now. Scoreboard: which seat setup should I pick next, from evidence — shown in full on its own screen and as one line beside each model picker at the start gate. This is the moneyball thesis made usable: the operator chooses cheaper seats when the record says they hold up.
 
-Designed in the 2026-12-01 grilling; the spec is the mockup `docs/notes/redesign-mockup.html` (v1 kept beside it), its critique `docs/notes/redesign-mockup-critique.md`, and the measures' research `docs/notes/team-evaluation-research.md`. Decisions D-200–D-208. Rendered screens: `scripts/mockup-shots.sh docs/notes/redesign-mockup.html docs/notes/redesign-shots` (mock index → screen in the PRD).
+Designed in the 2026-12-01 grilling; the spec is the mockup `docs/notes/redesign-mockup.html` (v1 kept beside it), its critique `docs/notes/redesign-mockup-critique.md`, and the measures' research `docs/notes/team-evaluation-research.md`. Decisions D-200–D-208. Rendered screens: `scripts/mockup-shots.sh docs/notes/redesign-mockup.html .scratch/readable-operations/shots/mock` (mock index → screen in the PRD).
 
 ## Performance criteria
 

@@ -12,7 +12,7 @@ Fourteen vertical tickets that build the Tasks, Integration and Scoreboard redes
 
 ## Mock index
 
-`scripts/mockup-shots.sh docs/notes/redesign-mockup.html docs/notes/redesign-shots` renders `mock-N-{dark,light}.png`:
+`scripts/mockup-shots.sh docs/notes/redesign-mockup.html .scratch/readable-operations/shots/mock` renders `mock-N-{dark,light}.png`:
 
 | N | Screen |
 |---|---|

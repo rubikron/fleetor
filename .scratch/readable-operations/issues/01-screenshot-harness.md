@@ -11,11 +11,15 @@ Notes for the implementer:
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] One command writes `<view>-<theme>.png` for every rail view plus the task page and the start gate, both themes, into a directory you pass.
-- [ ] The stub answers from fixtures; a view calling an unstubbed command makes the run fail with the command's name.
-- [ ] The current Scoreboard, Tasks and Integration screens render with data (not empty or error states) — attach those PNGs as the baseline `before` set in `shots/01/`.
-- [ ] A live-window capture script exists; on this machine it reports "screen capture not permitted" (or succeeds), never a blank image.
-- [ ] `docs/developing.md` gains a short section on both scripts; `docs/README.md` indexes nothing new unless you add a doc.
-- [ ] Definition of done (README).
+- [x] One command writes `<view>-<theme>.png` for every rail view plus the task page and the start gate, both themes, into a directory you pass.
+- [x] The stub answers from fixtures; a view calling an unstubbed command makes the run fail with the command's name.
+- [x] The current Scoreboard, Tasks and Integration screens render with data (not empty or error states) — attach those PNGs as the baseline `before` set in `shots/01/`.
+- [x] A live-window capture script exists; on this machine it reports "screen capture not permitted" (or succeeds), never a blank image.
+- [x] `docs/developing.md` gains a short section on both scripts; `docs/README.md` indexes nothing new unless you add a doc.
+- [x] Definition of done (README).
+
+## How it landed
+
+`scripts/ui-shots.sh <outdir> [view ...]` renders the built frontend in headless Chrome with `scripts/ui-shots/shim.js` standing in for `__TAURI_INTERNALS__` (fixtures hand-written via `gen-fixtures.ts`, not captured; no `ui/src` change); an unanswered command fails the run by name. `window-shot.sh` reports "screen capture not permitted" here; mock PNGs now render to the git-ignored `shots/mock/` because PNGs under `docs/` broke `doc_indexes`.
