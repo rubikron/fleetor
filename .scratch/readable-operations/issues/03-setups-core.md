@@ -12,11 +12,15 @@ Notes: the existing scoreboard fold (WP-34) already counts receipts, reviews and
 
 **Blocked by:** 02.
 
-**Status:** in-progress
+**Status:** done
 
-- [ ] Rows are setups across runs; the per-lineage table and pills are gone; seat-level detail is not lost (it moves to the drill-in, ticket 09).
-- [ ] Unit tests: hand-counted fixtures for each measure, dropped-as-failure, Wilson bounds against known values, the n < 5 switch, orch goals.
-- [ ] Checked against at least one real archived lineage by hand; note the numbers in "How it landed".
-- [ ] Matches mock 6 top and early state, both themes (attach shots).
-- [ ] The existing no-rank render test still passes (rank, best, winner, grade never appear).
-- [ ] Definition of done.
+- [x] Rows are setups across runs; the per-lineage table and pills are gone; seat-level detail is not lost (it moves to the drill-in, ticket 09).
+- [x] Unit tests: hand-counted fixtures for each measure, dropped-as-failure, Wilson bounds against known values, the n < 5 switch, orch goals.
+- [x] Checked against at least one real archived lineage by hand; note the numbers in "How it landed".
+- [x] Matches mock 6 top and early state, both themes (attach shots).
+- [x] The existing no-rank render test still passes (rank, best, winner, grade never appear).
+- [x] Definition of done.
+
+## How it landed
+
+`fleetor_core::scoreboard::setups` regroups the per-lineage fold by role · harness · model (Wilson 95%, n < 5 → counts and pips), served by `scoreboard_setups`; the per-lineage table, scope tabs, pills, ScoreSpend and ScoreCompare are gone. Hand-checked lineage `2026-10-18T02-07-11Z`: worker sonnet n 14 / confirmed 13 / rework 3 / check gap 3; worker opus 3 / 2 / 1 / 1; orch opus 2 goals, 0 met — fold agrees on every cell (counting rules D-211).
