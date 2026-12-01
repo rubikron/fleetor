@@ -134,6 +134,8 @@ const cardsOf = (chain: ChainEvent[]) =>
       statuses={{}}
       panes={{}}
       gauges={{}}
+      attention={{}}
+      attentionFailed={false}
       messages={[]}
       chain={chain}
       taskStore={LIVE}
@@ -234,6 +236,8 @@ process.stdout.write(
         statuses={{}}
         panes={{}}
         gauges={{}}
+        attention={{}}
+        attentionFailed={false}
         messages={[]}
         chain={REVIEWED}
         taskStore={LIVE}
@@ -249,6 +253,8 @@ process.stdout.write(
         statuses={{}}
         panes={{}}
         gauges={{}}
+        attention={{}}
+        attentionFailed={false}
         chain={REVIEWED}
         taskStore={LIVE}
         selected="orch"
