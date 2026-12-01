@@ -328,7 +328,7 @@ const BOXED = new Set(["commented", "receipt", "released", "handoff"]);
 
 function Entry({ event, record }: { event: ChainEvent; record: TaskRecord }) {
   const { entry } = event;
-  const who = <span className="mono chain__from">{event.from}</span>;
+  const who = <span className="chain__from">{event.from}</span>;
   const at = <time className="chain__at">{clock(event.at)}</time>;
   const note =
     entry.entry === "taken-up" || entry.entry === "status"
@@ -359,7 +359,7 @@ function Entry({ event, record }: { event: ChainEvent; record: TaskRecord }) {
           {opener && (
             <>
               {" "}
-              and assigned <span className="mono">{opener}</span>
+              and assigned <span className="chain__from">{opener}</span>
             </>
           )}
         </span>{" "}
@@ -380,7 +380,7 @@ function Entry({ event, record }: { event: ChainEvent; record: TaskRecord }) {
           <code className="chain__check">$ {entry.check}</code>
         ))}
       {entry.entry === "receipt" && !entry.accepted && (
-        <p className="chain__text chain__text--mute">the receipt message was not delivered to orch</p>
+        <p className="chain__text chain__text--mute">the receipt message to orch was not accepted</p>
       )}
       {entry.entry === "handoff" && (
         <dl className="chain__release">
@@ -444,7 +444,7 @@ function Extra({ extra }: { extra: TimelineExtra }) {
     return (
       <li className="chain__entry chain__entry--commit">
         <div className="chain__head">
-          <span className="mono chain__from">{extra.by}</span> <span className="chain__what">committed</span>{" "}
+          <span className="chain__from">{extra.by}</span> <span className="chain__what">committed</span>{" "}
           <code className="chain__hash">{extra.hash}</code> {clip(extra.subject)}{" "}
           <span className="mono chain__stat">
             (+{extra.added} −{extra.removed})
@@ -458,7 +458,7 @@ function Extra({ extra }: { extra: TimelineExtra }) {
   return (
     <li className="chain__entry chain__entry--message">
       <div className="chain__head">
-        <span className="mono chain__from">{extra.from}</span> → <span className="mono chain__from">{extra.to}</span>: {clip(extra.body)} {at}{" "}
+        <span className="chain__from">{extra.from}</span> → <span className="chain__from">{extra.to}</span>: {clip(extra.body)} {at}{" "}
         <span className="chain__sent">{refused ? "refused" : extra.accepted ? "sent" : "recorded"}</span>
       </div>
     </li>

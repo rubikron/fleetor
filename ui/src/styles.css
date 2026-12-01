@@ -2413,3 +2413,5 @@ button.homepage__run:disabled { cursor: default; }
 .chain__hash, .chain__stat { font-family: var(--mono); font-size: var(--tk-small); color: var(--fg); }
 .chain__stat { color: var(--fg-dim); }
 .chain__sent { font-size: var(--tk-label); color: var(--fg-mute); }
+.chain { font-family: var(--sans); }
+.chain .chain__from { font-family: var(--sans); font-weight: 700; }
