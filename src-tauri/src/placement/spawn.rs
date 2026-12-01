@@ -455,17 +455,22 @@ fn base_command_with(
     program: Option<&str>,
     args: &[String],
 ) -> CommandBuilder {
-    if let Some(stand_in) = program.map(str::trim).filter(|s| !s.is_empty()) {
-        return CommandBuilder::new(stand_in);
-    }
-    // Checkpoint 1 (WP-25): the program is the harness's, not this module's. The
-    // base arguments are already at the head of `args` — `Harness::command_args`
-    // puts them there, before anything per-seat — so there is one place that
-    // decides argument order rather than one per pane kind.
-    let mut cmd = CommandBuilder::new(harness.spec().program.bin);
-    for arg in args {
-        cmd.arg(arg);
-    }
+    let mut cmd = match program.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(stand_in) => CommandBuilder::new(stand_in),
+        None => {
+            // Checkpoint 1 (WP-25): the program is the harness's, not this module's. The
+            // base arguments are already at the head of `args` — `Harness::command_args`
+            // puts them there, before anything per-seat — so there is one place that
+            // decides argument order rather than one per pane kind.
+            let mut cmd = CommandBuilder::new(harness.spec().program.bin);
+            for arg in args {
+                cmd.arg(arg);
+            }
+            cmd
+        }
+    };
+    // No pane may learn it is under test (D-220).
+    cmd.env_remove(crate::placement::TEST_ROOT_ENV);
     cmd
 }
 

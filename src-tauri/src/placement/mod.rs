@@ -116,20 +116,24 @@ pub use harness::{Harness, HarnessSpec, OperatorLogin, Seed};
 /// **Two real constructors**, so the seam is not hypothetical:
 /// [`Layout::for_operator`] in production and [`Layout::under`] over any directory
 /// a test hands it.
+/// Relocates the whole state root (D-220).
+pub const TEST_ROOT_ENV: &str = "FLEETOR_TEST_ROOT";
+
 #[derive(Clone, Debug)]
 pub struct Layout {
     root: PathBuf,
 }
 
 impl Layout {
-    /// Production: the operator's `~/.fleetor`.
+    /// Production: the operator's `~/.fleetor`, or `$FLEETOR_TEST_ROOT` when set
+    /// (D-220). No pane inherits that variable: `spawn` removes it.
     ///
     /// **The one process-global read in the whole placement story, and it is
-    /// deliberately out here rather than inside [`place`].** A relocatable state
-    /// root is explicitly out of scope for this arc; what the arc needs is the root
-    /// arriving as an argument with one production call site that still computes
-    /// the real one. This is that call site.
+    /// deliberately out here rather than inside [`place`].**
     pub fn for_operator() -> Self {
+        if let Some(root) = std::env::var_os(TEST_ROOT_ENV).filter(|r| !r.is_empty()) {
+            return Self { root: PathBuf::from(root) };
+        }
         let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
         Self { root: PathBuf::from(home).join(".fleetor") }
     }
