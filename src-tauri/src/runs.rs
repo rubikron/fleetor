@@ -1447,6 +1447,11 @@ pub fn export(runs: &Path, id: &str, to: &Path) -> Result<(), String> {
     std::fs::copy(&source, to).map(|_| ()).map_err(|e| format!("writing {}: {e}", to.display()))
 }
 
+/// The run the live fleet was reopened from, if it was.
+pub(crate) fn live_parent(shell: &Path) -> Option<String> {
+    read_live_meta(shell).parent
+}
+
 /// A run's lineage, oldest first and ending at `id`: `id`, its parent, theirs.
 /// Stops at a missing archive and at a cycle.
 pub(crate) fn lineage_runs(runs: &Path, id: &str) -> Vec<String> {
