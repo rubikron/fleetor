@@ -22,6 +22,7 @@ import {
   type TaskAction,
   type IntegrationRead,
   type TaskSnapshot,
+  type TimelineExtra,
 } from "./types";
 
 const FLEET_EVENT = "fleet://event";
@@ -241,6 +242,11 @@ export function onTaskEvent(handler: (event: ChainEvent) => void): Promise<Unlis
 /// The whole task store: the live fleet's, or the gate target's read-only.
 export function fetchTasks(): Promise<TaskSnapshot> {
   return invoke<TaskSnapshot>("fleet_tasks");
+}
+
+/// Messages quoting a task and commits on its owner's branch in its window (WP-38).
+export function fetchTaskTimeline(task: number): Promise<TimelineExtra[]> {
+  return invoke<TimelineExtra[]>("fleet_task_timeline", { task });
 }
 
 /// How the live fleet's worker branches stand (WP-36); `null` with no fleet.

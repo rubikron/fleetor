@@ -188,6 +188,38 @@ fn the_task_page_shows_the_chain_with_edits_and_run_boundaries() {
     assert!(entries[5].contains("cargo test passes"), "a status keeps its note: {}", entries[5]);
 }
 
+/// Messages quoting the task and commits in its window sit in the timeline in
+/// time order: a message reads "sent", never "delivered", and a commit has its
+/// hash and counts in mono.
+#[test]
+fn the_timeline_interleaves_messages_and_commits_by_time() {
+    let Some(all) = rendered() else { return };
+    let page = markup(&all, "timeline");
+    let page = page.split("<ol class=\"chain\"").nth(1).expect("a timeline");
+    let entries: Vec<&str> = page.split("<li class=\"chain__").skip(1).collect();
+    let kinds: Vec<&str> = entries.iter().map(|e| e.split('"').next().unwrap()).collect();
+    assert_eq!(
+        &kinds[..4],
+        [
+            "entry chain__entry--opened",
+            "entry chain__entry--message",
+            "entry chain__entry--taken-up",
+            "entry chain__entry--commit",
+        ],
+        "by time, among the chain entries"
+    );
+
+    let message = entries[1];
+    assert!(message.contains("take #2, reviewer will be worker-3"), "{message}");
+    assert!(message.contains("worker-2") && message.contains("chain__sent\">sent<"), "{message}");
+    assert!(!message.contains("delivered"), "sent, never delivered: {message}");
+
+    let commit = entries[3];
+    assert!(commit.contains("<code class=\"chain__hash\">0ef0436</code>"), "{commit}");
+    assert!(commit.contains("baseline check") && commit.contains("(+1 −0)"), "{commit}");
+    assert!(commit.contains("committed"), "{commit}");
+}
+
 /// With no fleet running no task is shown, and the view says why (D-117).
 #[test]
 fn with_no_fleet_the_view_shows_no_tasks() {
