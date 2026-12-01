@@ -453,7 +453,8 @@ fn a_receipt_shows_the_check_its_exit_and_where_it_ran() {
             && receipt.contains("+ uncommitted changes"),
         "{receipt}"
     );
-    assert!(receipt.contains("was not delivered to orch"), "{receipt}");
+    assert!(receipt.contains("to orch was not accepted"), "{receipt}");
+    assert!(!receipt.contains("delivered"), "never delivered (Tier 1.5): {receipt}");
     assert!(
         !receipt.contains("✓") && !receipt.contains("passed"),
         "a receipt asserts nothing: {receipt}"
