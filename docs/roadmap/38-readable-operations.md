@@ -1,6 +1,6 @@
 # WP-38 — Tasks, Integration and Scoreboard, redesigned for reading
 
-status: not-started size: L
+status: landed size: L
 depends-on: 34, 35, 36 blocks: —
 brief-cost: 0 (no prompt text, no verb)
 
@@ -14,17 +14,17 @@ Designed in the 2026-12-01 grilling; the spec is the mockup `docs/notes/redesign
 
 ### Technical
 
-- [ ] Every new or changed screen has a render test that fails on a mutation (C63), including each empty and small-n state the mockup draws.
-- [ ] The Scoreboard's measures are pure functions in `fleetor_core::scoreboard`, unit-tested against hand-counted fixtures, including Wilson intervals and the n < 5 rule.
-- [ ] `tests/scoreboard_renders.rs` still fails on rank, best, winner or grade wording; it now allows a one-column sort (D-206).
-- [ ] Stage-strip and readiness reads write nothing to any repo (D-180's tripwire extended to them).
-- [ ] Attention transitions are recorded without touching the message path (D-170's tripwire still passes).
-- [ ] fmt, clippy `-D warnings`, both test suites, tsc and vite build green.
+- [x] Every new or changed screen has a render test that fails on a mutation (C63), including each empty and small-n state the mockup draws.
+- [x] The Scoreboard's measures are pure functions in `fleetor_core::scoreboard`, unit-tested against hand-counted fixtures, including Wilson intervals and the n < 5 rule.
+- [x] `tests/scoreboard_renders.rs` still fails on rank, best, winner or grade wording; it now allows a one-column sort (D-206).
+- [x] Stage-strip and readiness reads write nothing to any repo (D-180's tripwire extended to them).
+- [x] Attention transitions are recorded without touching the message path (D-170's tripwire still passes).
+- [x] fmt, clippy `-D warnings`, both test suites, tsc and vite build green.
 
 ### Semantic
 
-- [ ] An operator can say which worker setup to pick next, and how sure the record is, from the gate line alone.
-- [ ] Nothing renders a guessed value: "not enough data", "not comparable", "not available", "collecting" appear where the data is missing.
+- [x] An operator can say which worker setup to pick next, and how sure the record is, from the gate line alone.
+- [x] Nothing renders a guessed value: "not enough data", "not comparable", "not available", "collecting" appear where the data is missing.
 
 ## Invariant guardrails
 
@@ -69,7 +69,11 @@ Open — need the operator before the slice that uses them:
 
 ## Session exit checklist
 
-- [ ] Decisions for any default that moved, in the D-20x range.
-- [ ] Render tests for every state drawn in the mockup.
-- [ ] This doc: status → landed, "How it landed" appended.
-- [ ] `00-index.md` status column updated — the last act of the session.
+- [x] Decisions for any default that moved, in the D-20x range.
+- [x] Render tests for every state drawn in the mockup.
+- [x] This doc: status → landed, "How it landed" appended.
+- [x] `00-index.md` status column updated — the last act of the session.
+
+## How it landed
+
+All 14 tickets in `.scratch/readable-operations/` landed on `feat/production-pass` (2026-12-01), each verified against the mockup with `scripts/ui-shots.sh` (headless, fixtures; ticket 01). Tasks opens on Now with the stage strip (D-201, D-209, D-212); the task page adds messages, commits and worker actions (D-210, D-214) and follows mock 2; Integration leads with the readiness card and one-state incoming rows (D-213); the Scoreboard is Setups and Teams across runs with a drill-in and availability (D-211, D-215, D-217–D-219), and the gate hints each seat's record (D-216). Open: whether D-108 should allow ticks from a receipt (mock 2 draws them; the page follows D-108); per-task cost in the drill-in waits on a per-task spend.

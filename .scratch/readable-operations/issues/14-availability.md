@@ -8,11 +8,15 @@ Match the **Availability** block in **mock 6, middle window**.
 
 **Blocked by:** 09. Storage decided: sidecar `attention.jsonl` (D-207).
 
-**Status:** in-progress
+**Status:** done
 
-- [ ] Transitions recorded with timestamps for a fake-pane run (test drives paint, quiet and exit).
-- [ ] Archived with the run; a run without the record reads "collecting".
-- [ ] Shares computed per setup and unit-tested.
-- [ ] D-207 updated with the storage choice; D-170's tripwire passes.
-- [ ] Matches mock 6 Availability block, both themes.
-- [ ] Definition of done.
+- [x] Transitions recorded with timestamps for a fake-pane run (test drives paint, quiet and exit).
+- [x] Archived with the run; a run without the record reads "collecting".
+- [x] Shares computed per setup and unit-tested.
+- [x] D-207 updated with the storage choice; D-170's tripwire passes.
+- [x] Matches mock 6 Availability block, both themes.
+- [x] Definition of done.
+
+## How it landed
+
+`attention_record.rs` samples the existing fold every 5 s while a run is live and appends changes to `attention.jsonl`, which `runs::stage` archives with the run; core `availability` fills the drill-in's block, and runs without a record read "collecting". D-170's tripwire now covers the recorder; rules in D-207 and D-219.

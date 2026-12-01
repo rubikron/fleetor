@@ -197,3 +197,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-216](D-216.md) | WP-38 | alive | the gate hint keys on the slug a launch would record, reads the setups once when Home mounts, and never prints a cost that is not a price |
 | [D-217](D-217.md) | WP-38 | alive | the drill-in's evidence rules: no per-task cost; survival and contradictions count only checkable commits; guardrail lines go to the newest lineage's seats |
 | [D-218](D-218.md) | WP-38 | alive | a team is a run's recorded seats; its name lists orch then workers by count; Teams counts worker tasks and draws the overlap line between adjacent rows |
+| [D-219](D-219.md) | WP-38 | alive | the attention record closes each pane with its last word; seat time ends at a pane's first exited line; availability's share is rate-limited plus errored over seat time |
