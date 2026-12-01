@@ -1,8 +1,8 @@
 # WP-34 — The Scoreboard: what each seat did, counted
 
-status: in-progress size: L
+status: landed size: L
 depends-on: 11, 27, 30 (History, lineages, the harness interface) blocks: —
-brief-cost: 0 — no verb, no prompt text. Decisions D-160–D-167; the mockup is [`wp-34-mockup.html`](../notes/wp-34-mockup.html).
+brief-cost: 0 — no verb, no prompt text. Decisions D-160–D-167 (D-164–D-166 are the spend and comparison slices); the mockup is [`wp-34-mockup.html`](../notes/wp-34-mockup.html).
 
 ## Outcome
 
@@ -12,16 +12,16 @@ An operator who runs several harnesses can see, per seat, what it did and what i
 
 ### Technical
 
-- [ ] `cargo test -p fleetor-core scoreboard` covers owner-at-time credit, accepted, receipt only, rework, a reopened log counted once.
-- [ ] `tests/scoreboard_reads_nothing.rs` and `crates/fleetor-server/tests/scoreboard_send.rs` pass (Tier 1.4, D-167).
-- [ ] `tests/scoreboard_renders.rs` fails on a mutation that sorts seats by result or drops the accepted denominator.
-- [ ] `read_spend` is answered by every registered harness and the conformance suite checks it.
-- [ ] The cold open over every archive is measured and recorded in [`scoreboard-notes.md`](../notes/scoreboard-notes.md).
+- [x] `cargo test -p fleetor-core scoreboard` covers owner-at-time credit, accepted, receipt only, rework, a reopened log counted once.
+- [x] `tests/scoreboard_reads_nothing.rs` and `crates/fleetor-server/tests/scoreboard_send.rs` pass (Tier 1.4, D-167).
+- [x] `tests/scoreboard_renders.rs` fails on a mutation that sorts seats by result or drops the accepted denominator.
+- [x] `read_spend` is answered by every registered harness and the conformance suite checks it.
+- [x] The cold open over every archive is measured and recorded in [`scoreboard-notes.md`](../notes/scoreboard-notes.md).
 
 ### Semantic
 
-- [ ] Every figure is counted from the log, the task chain or a vendor file; none is estimated (D-054). A missing figure says why, in words that differ per cause, and is never zero.
-- [ ] Nothing in the view can be read as a ranking.
+- [x] Every figure is counted from the log, the task chain or a vendor file; none is estimated (D-054). A missing figure says why, in words that differ per cause, and is never zero.
+- [x] Nothing in the view can be read as a ranking.
 
 ## Invariant guardrails
 
@@ -58,4 +58,14 @@ Slices, each demoable:
 
 ## How it landed
 
-_Filled in as slices land._
+Slices 1 to 5 landed in order; slice 6 (a cache) was not built because the cold open measured 0.5 s against the 2 s gate ([`scoreboard-notes.md`](../notes/scoreboard-notes.md)).
+
+1. **Seat counts for a lineage** (D-160 to D-163, D-167): `fleetor_core::scoreboard::tally` folds the log and chain into per-seat counts with owner-at-time credit and a per-run split; `scoreboard::archived` reads a lineage once however often it was reopened.
+2. **The live run**: `scoreboard_live` reads the live log and the target's task store when the view opens; a reopened fleet's inherited work stays with its parents' runs.
+3. **Claude Code spend** (D-164): `Harness::read_spend`, no default; cost-state child minus parent per (seat, session), "list price at session end", tokens only while live. `tests/harness_conformance_spend.rs` runs every registered harness.
+4. **codex and opencode spend** (D-165): separate per-harness cards; cursor answers unavailable with its reason.
+5. **The comparison** (D-166): lineages grouped by fleet composition, one lineage's tasks by goal with tokens in task windows.
+
+Departures from the mockup, each updated in it: chip and seat labels read the History label and the harness name; the loading screen is one message (counts and spend arrive in one read); the goal view shows tokens in task windows, not a price per goal, because no vendor writes a price per call.
+
+Not verified: a cold disk read of all 874 MB; the app window itself (the Tauri webview was not launched, only the render tier and the commands' tests ran).
