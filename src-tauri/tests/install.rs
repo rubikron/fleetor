@@ -34,3 +34,27 @@ fn the_smoke_check_refuses_a_script_that_would_spend_tokens() {
     assert!(smoke_is_zero_token("exec app\n").is_err());
     assert!(smoke_is_zero_token("FLEETOR_PANE_CMD=x app\nfleet send 2 hi\n").is_err());
 }
+
+/// A doc must not tell the operator to launch from the repo root.
+fn names_no_repo_root_launch(doc: &str) -> Result<(), String> {
+    let lower = doc.to_lowercase();
+    for phrase in ["run it from the repo root", "there is no packaged build yet"] {
+        if lower.contains(phrase) {
+            return Err(format!("doc still says `{phrase}`"));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn the_docs_do_not_send_the_operator_to_the_repo_root() {
+    for rel in ["README.md", "docs/developing.md"] {
+        names_no_repo_root_launch(&read(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+    }
+}
+
+#[test]
+fn the_doc_check_refuses_the_old_instruction() {
+    assert!(names_no_repo_root_launch("**Run it from the repo root**, as above.").is_err());
+    assert!(names_no_repo_root_launch("There is no packaged build yet").is_err());
+}
