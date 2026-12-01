@@ -125,7 +125,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-116](D-116.md) | meta | alive | every codex pane is seeded with `model_context_window = 872000`, a constant; the operator's own value is kept |
 | [D-117](D-117.md) | meta | alive | with no fleet running the Tasks view shows no tasks; the store is kept and returns with the next fleet on that target |
 | [D-118](D-118.md) | meta | alive | the gate offers one credential: every worker seat runs the operator's login; slice 1 of removing the DeepSeek key path |
-| [D-119](D-119.md) | meta | alive | the UI is all SF Mono except agent prose (overriding the mockup's sans); the sidebar keeps its icons |
+| [D-119](D-119.md) | meta | amended by D-208 | the UI is all SF Mono except agent prose (overriding the mockup's sans); the sidebar keeps its icons |
 | [D-120](D-120.md) | meta | alive | orch and worker cards also on Home while a fleet is live; orch pinned atop the column; restyled to the mockup |
 | [D-121](D-121.md) | meta | alive | the Tasks screens follow the mockups: Open/Closed/All tabs, a run filter, and a full task page |
 | [D-122](D-122.md) | meta | alive | a receipt carries `tail`, the last lines of its check's output |
@@ -151,7 +151,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-150](D-150.md) | WP-32 | alive | checkpoint 14 gains `first_run_gate`; opencode answers `false` and writes no trust record |
 | [D-151](D-151.md) | WP-32 | alive | opencode slice 2 reads a plugin's own files (`sessions/<id>.jsonl`, `current.json`), never the operator's database (amends D-148) |
 | [D-152](D-152.md) | WP-32 | alive | `/compact <what to keep>` is one bare `/compact` then a carry-forward message, every harness |
-| [D-160](D-160.md) | WP-34 | alive | the Scoreboard counts and shows ratios; it never grades, ranks or sums into a score |
+| [D-160](D-160.md) | WP-34 | amended by D-206 | the Scoreboard counts and shows ratios; it never grades, ranks or sums into a score |
 | [D-161](D-161.md) | WP-34 | alive | accepted work is a task whose last review is met after its last receipt, credited to the seat that last took it up |
 | [D-162](D-162.md) | WP-34 | alive | a reopened run counts once per lineage, with per-run deltas on expand |
 | [D-163](D-163.md) | WP-34 | alive | the Scoreboard is derived on demand from existing files and persists nothing |
@@ -159,7 +159,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-165](D-165.md) | WP-34 | alive | spend columns stay separate per harness: codex shows tokens used, opencode its tokens, cursor unavailable |
 | [D-166](D-166.md) | WP-34 | alive | the comparison groups by fleet composition and by goal; the goal view spreads tokens over task windows and shows no per-task price |
 | [D-167](D-167.md) | WP-34 | alive | Tier 1.4 for the Scoreboard is pinned by a source tripwire and a byte-identical send test |
-| [D-170](D-170.md) | WP-35 | alive | attention is observation only: a pure fold in the shell, read on demand, UI only |
+| [D-170](D-170.md) | WP-35 | amended by D-207 | attention is observation only: a pure fold in the shell, read on demand, UI only |
 | [D-171](D-171.md) | WP-35 | alive | attention words are working, quiet, rate-limited, errored, exited; no signal renders nothing |
 | [D-172](D-172.md) | WP-35 | alive | attention is polled every 3 s, by the UI and by the shell's dock watcher |
 | [D-173](D-173.md) | WP-35 | alive | quiet means no paint for 30 s; QUIET_AFTER_MS is a named constant |
@@ -178,3 +178,12 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-193](D-193.md) | WP-37 | alive | a worker PATH gains only each harness binary's directory, equal to what a terminal launch gives it |
 | [D-194](D-194.md) | WP-37 | alive | first run is the existing start gate, no welcome screen; the all-not-installed state is render-tested |
 | [D-195](D-195.md) | WP-37 | alive | the DMG is built with `hdiutil`, lands in `release/`, and is named by git short sha |
+| [D-200](D-200.md) | WP-38 | alive | Tasks has two tabs, Now and By goal; Now is open tasks by latest activity, By goal is today's history view |
+| [D-201](D-201.md) | WP-38 | alive | a task's stage strip is claimed › receipt › review › integration › trunk; trunk lights when trunk contains the commit |
+| [D-202](D-202.md) | WP-38 | alive | the task page timeline adds messages quoting the task, commits in its window, and a collapsed, approximate worker-actions line |
+| [D-203](D-203.md) | WP-38 | alive | Integration leads with a readiness card for fleet/integration; incoming worker branches show one state word and a detail line |
+| [D-204](D-204.md) | WP-38 | alive | the Scoreboard exists to choose seat models from evidence: a full screen plus a one-line hint beside each model picker at the gate |
+| [D-205](D-205.md) | WP-38 | alive | the Scoreboard's measures: seven columns, a drill-in, and a small-sample rule |
+| [D-206](D-206.md) | WP-38 | alive | the Scoreboard sorts by one column at a time; rows under n = 5 stay below a divider (amends D-160) |
+| [D-207](D-207.md) | WP-38 | alive | availability is measured: attention transitions are recorded per run (amends D-170); where they are stored is open |
+| [D-208](D-208.md) | WP-38 | alive | the redesign's look: sans for names, labels and prose; tinted status washes; green and gold as Scoreboard measures (amends D-119) |

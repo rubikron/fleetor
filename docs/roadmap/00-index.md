@@ -51,6 +51,7 @@ The Blackboard vision, split into nine session-sized work packages. The vision i
 | 35 | `35-attention.md` | Attention — which pane needs me | — | M | **in progress** — S1 (working, quiet, exited), S4 (errored, rate-limited from a Claude Code transcript) and S5 (dock bounce) built, D-170–D-176; needs-operator (S2, S3) deferred until dialog strings are measured |
 | 36 | `36-integration-view.md` | The Integration view: worker branches against trunk and the integration branch | 31 (soft) | M | **in progress** — read-only (D-180): ahead/behind, receipt, verdict, predicted conflicts and the "merged, no verdict" flag; orch keeps merging. Slice 3 (per-session integration branch and worktree) deferred to WP-31 (D-181). Decisions D-180–D-185 |
 | 37 | `37-install.md` | Install and first run — the bundle, the DMG, a Finder-launched PATH | — | M | **landed, Finder launch unverified** (slices 1-3) — D-190–D-195. Signed release is a recipe in the doc, not built (D-124) |
+| 38 | `38-readable-operations.md` | Tasks, Integration and Scoreboard, redesigned for reading; the gate's seat hint | 34, 35, 36 | L | **not-started** — designed 2026-12-01 (D-200–D-207); spec is `docs/notes/redesign-mockup.html`. Waits on the style sign-off and D-207's storage choice |
 
 **WP-26 is deliberately absent.** The parked branch `wp-26-view-resume-past-runs` carries
 its own `26-resume-past-runs.md` for an earlier design of the same feature. That work is
@@ -92,6 +93,7 @@ WP-27 (reopening a run) ─┬─→ WP-29 (codex parity)
 rewind harness (separate repo, no WP — fully parallel, no dependencies)
 
 WP-37 (install and first run — no dependencies)
+WP-34, WP-35, WP-36 ─→ WP-38 (readable operations — the redesign)
 ```
 
 - **Serial spine** (mirrors the session-cycle phases in the vision): 01 → 02 → 05 → 06 → 09.

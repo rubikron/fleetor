@@ -1,0 +1,729 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0}</style>
+<title>Fleetor Redesign Mockup</title>
+<style>
+:root {
+  --bg: #efe7d8; --page: #f7f2ea; --surface: #efe7d8; --surface-2: #e9dfcd;
+  --fg: #2b2318; --fg-dim: #453c30; --fg-mute: #5a5244;
+  --coral: #a84c2a; --gold: #93691f; --green: #4f7a3d;
+  --border: #d9c9a8; --border-soft: #e3d6b9; --on-accent: #fff8ee;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --t-small: 0.875rem; --t-label: 0.72rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1b1813; --page: #1b1813; --surface: #201d18; --surface-2: #29251e;
+    --fg: #e9e7e2; --fg-dim: #c2baae; --fg-mute: #b6aa96;
+    --coral: #d97757; --gold: #c69a4e; --green: #7fa36a;
+    --border: #383229; --border-soft: #2c2720; --on-accent: #1b1813; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1b1813; --page: #1b1813; --surface: #201d18; --surface-2: #29251e;
+  --fg: #e9e7e2; --fg-dim: #c2baae; --fg-mute: #b6aa96;
+  --coral: #d97757; --gold: #c69a4e; --green: #7fa36a;
+  --border: #383229; --border-soft: #2c2720; --on-accent: #1b1813; color-scheme: dark;
+}
+:root[data-theme="light"] { --page: #f7f2ea; --surface: #efe7d8; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --page: #f7f2ea; --surface: #efe7d8; } }
+:root { --coral-w: color-mix(in srgb, var(--coral) 13%, transparent); --gold-w: color-mix(in srgb, var(--gold) 14%, transparent); --green-w: color-mix(in srgb, var(--green) 14%, transparent); }
+
+body { background: var(--page); color: var(--fg); font-family: var(--sans); font-size: 1rem; line-height: 1.55; }
+.page { max-width: 68rem; margin-inline: auto; padding: 40px 20px 72px; display: flex; flex-direction: column; gap: 44px; }
+section { display: flex; flex-direction: column; gap: 18px; }
+h1,h2,h3,h4,h5,p,ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+h1 { font-size: 2rem; line-height: 1.15; }
+h2 { font-size: 1.25rem; }
+.prose { max-width: 70ch; color: var(--fg-dim); }
+.label { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+.theme { position: fixed; top: 12px; right: 14px; z-index: 5; font-family: var(--mono); font-size: var(--t-label); color: var(--fg); background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 4px 10px; cursor: pointer; }
+.keep { display: flex; flex-direction: column; gap: 8px; font-size: var(--t-small); color: var(--fg-dim); max-width: 74ch; }
+.keep li { display: grid; grid-template-columns: 10px minmax(0,1fr); gap: 10px; align-items: baseline; }
+.mk { display: inline-block; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid var(--gold); border-radius: 50%; }
+
+.mock-block { display: flex; flex-direction: column; gap: 12px; }
+.mock-caption { display: flex; flex-direction: column; gap: 6px; max-width: 74ch; font-size: var(--t-small); color: var(--fg-dim); }
+.mock-caption .slice { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.mock-wrap { overflow-x: auto; padding-bottom: 4px; }
+.mock { min-width: 960px; max-width: 64rem; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--page); font-family: var(--sans); font-size: .82rem; line-height: 1.45; color: var(--fg); }
+.mock + .mock { margin-top: 14px; }
+.n, .mock code, .id, .hash, .tm { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.mock-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border); font: var(--t-label) var(--mono); color: var(--fg-mute); }
+.mock-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--border); display: inline-block; }
+.mock-bar span { margin-left: 8px; }
+.mock-body { display: grid; grid-template-columns: 148px minmax(0,1fr); }
+.mock-side { background: var(--surface); border-right: 1px solid var(--border); padding: 14px 8px; display: flex; flex-direction: column; gap: 2px; }
+.mock-side span { padding: 6px 10px; border-radius: 6px; color: var(--fg-mute); display: flex; gap: 9px; align-items: center; }
+.mock-side span::before { content: ""; width: 10px; height: 10px; border: 1.5px solid currentColor; border-radius: 3px; flex: none; opacity: .7; }
+.mock-side .on { background: var(--surface-2); color: var(--fg); font-weight: 600; }
+.mock-main { padding: 20px 26px 26px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.mock-main.flush { padding: 0; }
+.m-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.m-head h5 { font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; }
+.m-grow { flex: 1 1 auto; }
+.m-tabs { display: flex; gap: 2px; background: var(--surface); border-radius: 7px; padding: 2px; }
+.m-tabs span { padding: 3px 12px; border-radius: 5px; color: var(--fg-mute); }
+.m-tabs .on { background: var(--page); color: var(--fg); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+.m-tabs .n { font-size: .72rem; color: var(--fg-mute); margin-left: 4px; }
+.m-btn { border: 1px solid var(--border); border-radius: 6px; padding: 4px 12px; color: var(--fg); background: var(--surface); white-space: nowrap; }
+.m-btn.primary { background: var(--fg); border-color: var(--fg); color: var(--page); font-weight: 600; }
+.m-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--fg-mute); }
+.m-chips .gap { margin-left: 14px; }
+.m-chip { font-size: var(--t-label); background: var(--surface); border-radius: 999px; padding: 2px 10px; color: var(--fg-dim); white-space: nowrap; }
+.m-chip.on { background: var(--fg); color: var(--page); }
+.m-chip.dash { background: none; box-shadow: inset 0 0 0 1px var(--border); color: var(--fg-mute); }
+.m-note { color: var(--fg-mute); font-size: .74rem; }
+.coral { color: var(--coral); } .gold { color: var(--gold); } .green { color: var(--green); } .mute { color: var(--fg-mute); } .dim { color: var(--fg-dim); }
+
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: .74rem; font-weight: 600; padding: 2px 9px 2px 7px; border-radius: 999px; white-space: nowrap; line-height: 1.4; }
+.pill::before { content: ""; width: 7px; height: 7px; flex: none; background: currentColor; }
+.pill.bad { color: var(--coral); background: var(--coral-w); } .pill.bad::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.pill.wait { color: var(--gold); background: var(--gold-w); } .pill.wait::before { border-radius: 50%; background: none; border: 1.5px solid currentColor; box-sizing: border-box; }
+.pill.ok { color: var(--green); background: var(--green-w); } .pill.ok::before { border-radius: 50%; }
+.pill.quiet { color: var(--fg-mute); background: var(--surface); } .pill.quiet::before { background: none; border: 1.5px solid currentColor; box-sizing: border-box; width: 6px; height: 6px; }
+.pill.plain { font-weight: 500; }
+
+/* stage strip: segmented track */
+.stg { display: flex; flex-wrap: wrap; gap: 0 5px; align-items: flex-end; font-size: .72rem; margin-top: 7px; }
+.stg .s { color: var(--fg-mute); padding-bottom: 3px; border-bottom: 3px solid var(--border); min-width: 3.6rem; }
+.stg .s.reached { color: var(--fg-dim); border-color: var(--fg-mute); }
+.stg .s.cur { color: var(--fg); font-weight: 700; border-color: var(--fg); }
+.stg .s.done { color: var(--green); border-color: var(--green); }
+.stg .s.bad { color: var(--coral); font-weight: 700; border-color: var(--coral); }
+.stg .sep { color: var(--border); padding-bottom: 3px; }
+
+/* task rows */
+.rows { display: flex; flex-direction: column; }
+.m-row { position: relative; display: grid; gap: 14px; align-items: start; padding: 14px 8px 14px 14px; border-top: 1px solid var(--border-soft); }
+.m-row.now { grid-template-columns: 2.4rem minmax(0,1fr) 9rem 11.5rem; }
+.m-row.goal { grid-template-columns: 2.4rem minmax(0,1fr) 9rem 8.5rem; }
+.m-row::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: transparent; }
+.m-row.hot { background: var(--coral-w); } .m-row.hot::before { background: var(--coral); }
+.m-row.warm::before { background: var(--gold); }
+.m-row .id { color: var(--fg-mute); padding-top: 2px; }
+.m-row .title { color: var(--fg); font-weight: 600; font-size: .95rem; line-height: 1.3; display: block; }
+.m-row .last { display: block; color: var(--fg-mute); font-size: .76rem; margin-top: 3px; font-weight: 400; }
+.m-row .sig { display: flex; flex-direction: column; gap: 5px; align-items: flex-start; }
+.owner { color: var(--fg); font-weight: 600; display: flex; flex-direction: column; gap: 1px; }
+.owner small { color: var(--fg-mute); font-weight: 400; font-size: .72rem; }
+.m-foot { border-top: 1px solid var(--border); padding: 12px 14px 0; color: var(--fg-mute); }
+.m-goal { margin-top: 6px; }
+.m-goal-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 6px 14px 8px; }
+.m-goal-head strong { font-size: 1rem; }
+.m-empty { border: 1px dashed var(--border); border-radius: 8px; padding: 30px; text-align: center; color: var(--fg-mute); }
+.m-empty b { display: block; color: var(--fg); font-weight: 600; margin-bottom: 4px; font-size: .95rem; }
+
+/* task page */
+.m-detail { display: grid; grid-template-columns: minmax(0,1fr) 15rem; }
+.m-detail-main { padding: 22px 26px 26px; display: flex; flex-direction: column; gap: 18px; min-width: 0; border-right: 1px solid var(--border); }
+.m-detail-side { padding: 22px 18px; display: flex; flex-direction: column; gap: 14px; background: var(--surface); }
+.m-field { display: flex; flex-direction: column; gap: 1px; }
+.m-field .k { font-size: .72rem; color: var(--fg-mute); }
+.m-field .v { color: var(--fg); }
+.m-crit { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.m-crit div { display: grid; grid-template-columns: 1.1rem 4.8rem minmax(0,1fr) 12rem; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--border-soft); align-items: baseline; }
+.m-crit div:first-child { border-top: 0; }
+.m-crit .kind { color: var(--fg-mute); }
+.m-crit .ev-s { font-size: .74rem; color: var(--fg-mute); }
+.m-crit .bad { background: var(--coral-w); }
+.gl { font-weight: 700; }
+.m-desc { color: var(--fg-dim); font-size: .88rem; max-width: 70ch; }
+.m-tl { position: relative; display: flex; flex-direction: column; gap: 10px; padding-left: 20px; }
+.m-tl::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; border-left: 2px solid var(--border); }
+.ev { position: relative; color: var(--fg-mute); font-size: .78rem; }
+.ev::before { content: ""; position: absolute; left: -20px; top: .35em; width: 8px; height: 8px; border-radius: 50%; background: var(--page); border: 2px solid var(--border); box-sizing: border-box; }
+.ev .who { color: var(--fg-dim); font-weight: 600; }
+.ev .t { font-family: var(--mono); font-size: .7rem; color: var(--fg-mute); margin-left: 4px; }
+.ev.box { background: var(--surface); border-radius: 8px; padding: 11px 14px; display: flex; flex-direction: column; gap: 6px; color: var(--fg); font-size: .82rem; }
+.ev.box::before { top: 15px; left: -21px; width: 10px; height: 10px; border-color: var(--fg-mute); background: var(--fg-mute); }
+.ev.box.verdict-bad { background: var(--coral-w); } .ev.box.verdict-bad::before { background: var(--coral); border-color: var(--coral); }
+.ev.box.verdict-bad .who { color: var(--fg); }
+.ev.box.rcpt::before { background: var(--green); border-color: var(--green); }
+.ev.box p { margin: 0; color: var(--fg-dim); }
+.ev.msg::before { border-style: dashed; }
+.ev.msg q { color: var(--fg-dim); quotes: none; }
+.ev.commit code { color: var(--fg-dim); } .ev.commit .diff { color: var(--fg-mute); font-family: var(--mono); }
+.ev.act::before { width: 6px; height: 6px; left: -19px; top: .5em; border-width: 1.5px; }
+.ev.act .approx { color: var(--fg-mute); font-size: .7rem; font-style: italic; }
+.ev.actopen { border: 1px solid var(--border-soft); border-radius: 8px; padding: 9px 12px; background: var(--surface); }
+.ev.actopen::before { top: 13px; }
+.calls { display: grid; grid-template-columns: 3.4rem 5rem minmax(0,1fr); gap: 3px 10px; margin-top: 8px; font-family: var(--mono); font-size: .72rem; }
+.calls .t { color: var(--fg-mute); } .calls .tool { color: var(--fg-mute); } .calls .what { color: var(--fg-dim); }
+.exit { font: .7rem var(--mono); padding: 1px 7px; border-radius: 999px; }
+.exit.bad { color: var(--coral); background: var(--coral-w); } .exit.ok { color: var(--green); background: var(--green-w); }
+.m-out { font: .72rem var(--mono); background: var(--surface-2); border-radius: 6px; padding: 7px 10px; color: var(--fg-dim); white-space: pre; overflow-x: auto; }
+.m-composer { border: 1px solid var(--border); border-radius: 8px; }
+.m-composer .area { padding: 12px 14px; color: var(--fg-mute); border-bottom: 1px solid var(--border-soft); }
+.m-composer .row { display: flex; gap: 8px; padding: 8px 10px; align-items: center; }
+
+/* integration */
+.card { border-radius: 10px; background: var(--surface); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.card.bad { background: var(--coral-w); }
+.card .top { display: flex; gap: 12px; align-items: center; }
+.card .big { font-size: 1.05rem; font-weight: 700; display: flex; gap: 8px; align-items: center; }
+.card .big::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: currentColor; flex: none; }
+.card.bad .big::before { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.card .meta { color: var(--fg-mute); }
+.card .landed { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 4px 28px; border-top: 1px solid var(--border-soft); padding-top: 10px; }
+.card .landed span { color: var(--fg-dim); } .card .landed b { font-weight: 600; color: var(--fg); }
+.sec-h { font-weight: 700; font-size: .9rem; display: flex; gap: 8px; align-items: baseline; }
+.sec-h .m-note { font-weight: 400; }
+.br { position: relative; display: grid; grid-template-columns: 9.4rem minmax(0,1fr) 5.4rem 5.2rem; gap: 14px; padding: 13px 8px 13px 14px; border-top: 1px solid var(--border-soft); align-items: start; }
+.br::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+.br.hot { background: var(--coral-w); } .br.hot::before { background: var(--coral); }
+.br.warm::before { background: var(--gold); }
+.br .who { font-weight: 600; color: var(--fg); }
+.br .sub { display: block; color: var(--fg-dim); font-size: .78rem; margin-top: 2px; }
+.br .ahead { color: var(--fg-dim); font-family: var(--mono); font-size: .76rem; display: flex; gap: 2px; align-items: center; padding-top: 3px; }
+.br .ahead i { width: 5px; height: 12px; background: var(--fg-mute); border-radius: 1px; display: inline-block; }
+.br .ahead span { margin-left: 5px; }
+.br .hash { color: var(--fg-mute); font-size: .74rem; padding-top: 3px; }
+
+/* scoreboard */
+.sb { display: grid; gap: 16px; align-items: center; padding: 11px 8px; border-top: 1px solid var(--border-soft); grid-template-columns: minmax(0,1.5fr) 2.6rem repeat(3, minmax(0,1.35fr)) 8.6rem 5.2rem 3.4rem; }
+.sb.teams { grid-template-columns: minmax(0,1.7fr) 2.8rem 2.8rem repeat(2, minmax(0,1.5fr)) 8.6rem 5.2rem; }
+.sb.hdr { border-top: 0; border-bottom: 1px solid var(--border); color: var(--fg-mute); font-size: .74rem; padding-top: 0; padding-bottom: 7px; align-items: end; }
+.sb.hdr span { display: flex; flex-direction: column; line-height: 1.25; }
+.sb.hdr small { font-size: .66rem; font-family: var(--mono); font-weight: 400; display: flex; justify-content: space-between; }
+.sb.hdr .sorted { color: var(--fg); font-weight: 700; }
+.sb .setup { display: flex; flex-direction: column; line-height: 1.25; }
+.sb .setup b { font-size: .92rem; font-weight: 700; }
+.sb .setup .role { color: var(--fg-mute); font-size: .72rem; }
+.sb .nn { color: var(--fg-mute); text-align: right; font-family: var(--mono); font-size: .8rem; }
+.sb .txt { color: var(--fg-dim); font-family: var(--mono); font-size: .76rem; }
+.sb .txt.r { text-align: right; }
+.sb .txt b { color: var(--fg); font-size: .95rem; font-weight: 700; }
+.sb .caret { color: var(--fg-mute); margin-right: 5px; }
+.sb.open { border-bottom: 0; }
+
+.wh { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.wh .v { display: flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+.wh .v b { font-family: var(--mono); font-size: .95rem; font-weight: 700; color: var(--fg); }
+.wh .v em { font: normal .7rem var(--mono); color: var(--fg-mute); }
+.wh .v u { text-decoration: none; font-size: .7rem; color: var(--fg-mute); margin-left: auto; font-family: var(--mono); }
+.tr { display: block; position: relative; height: 12px; background: linear-gradient(var(--border-soft), var(--border-soft)) 50% 0 / 1px 100% no-repeat; border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
+.tr::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dotted var(--border); }
+.tr .iv { position: absolute; top: 5px; height: 2px; left: calc(var(--lo) * 1%); width: calc((var(--hi) - var(--lo)) * 1%); background: var(--c); opacity: .65; }
+.tr .iv::before, .tr .iv::after { content: ""; position: absolute; top: -3px; width: 1.5px; height: 8px; background: var(--c); }
+.tr .iv::before { left: 0; } .tr .iv::after { right: 0; }
+.tr .dot { position: absolute; top: 1px; width: 10px; height: 10px; border-radius: 50%; background: var(--c); left: calc(var(--p) * 1% - 5px); box-shadow: 0 0 0 2px var(--page); }
+.tr .band { position: absolute; top: -2px; bottom: -2px; left: calc(var(--b0) * 1%); width: calc((var(--b1) - var(--b0)) * 1%); background: var(--green-w); border-radius: 2px; }
+.c-conf { --c: var(--green); } .c-rw { --c: var(--gold); } .c-gap { --c: var(--fg-dim); }
+.pips { display: flex; flex-direction: column; gap: 4px; }
+.pips .v { color: var(--fg-dim); font-family: var(--mono); font-size: .76rem; white-space: nowrap; }
+.pips .row { display: flex; gap: 4px; }
+.pips .row i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--fg-mute); box-sizing: border-box; }
+.pips .row i.f { background: var(--fg-mute); }
+.divider { display: flex; align-items: center; gap: 10px; color: var(--fg-mute); font-size: .74rem; margin-top: 8px; }
+.divider::before, .divider::after { content: ""; flex: 1; border-top: 1px dashed var(--border); }
+.sb.small .setup b { font-weight: 600; color: var(--fg-dim); }
+.verdict-line { display: flex; gap: 8px; align-items: center; color: var(--fg-dim); background: var(--surface); border-radius: 8px; padding: 8px 12px; }
+.verdict-line::before { content: "\2248"; font-family: var(--mono); color: var(--fg-mute); font-size: 1rem; }
+.nodiff { grid-column: 1 / -1; color: var(--fg-mute); font-size: .74rem; padding-left: 0; }
+.drill { background: var(--surface); border-radius: 8px; padding: 14px 18px; margin: 0 0 8px; display: grid; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); gap: 16px 28px; }
+.drill ul { display: flex; flex-direction: column; }
+.drill li { display: grid; grid-template-columns: 2.6rem minmax(0,1fr) 7rem 3.4rem; gap: 10px; padding: 6px 0; border-top: 1px solid var(--border-soft); align-items: baseline; }
+.drill li:first-child { border-top: 0; }
+.drill a { color: var(--fg); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; font-weight: 600; }
+.drill .full { grid-column: 1 / -1; border-top: 1px solid var(--border-soft); padding-top: 12px; }
+.drill .sec-h { margin-bottom: 6px; }
+.kv { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 5px 14px; }
+.kv span:nth-child(odd) { color: var(--fg-mute); } .kv span:nth-child(even) { font-family: var(--mono); }
+
+/* start gate */
+.gate { max-width: 52rem; border-radius: 10px; background: var(--surface); padding: 16px 18px; display: flex; flex-direction: column; gap: 18px; font-family: var(--sans); font-size: .82rem; }
+.seat { display: grid; grid-template-columns: 6rem 13rem minmax(0,1fr); gap: 6px 12px; align-items: start; }
+.seat .k { color: var(--fg); font-weight: 700; padding-top: 6px; }
+.sel { border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; background: var(--page); color: var(--fg); display: flex; justify-content: space-between; gap: 8px; }
+.sel::after { content: "\25BE"; color: var(--fg-mute); }
+.hint { grid-column: 3; font-size: .76rem; color: var(--fg-mute); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.hint .wh { width: 8rem; }
+.hint a { color: var(--fg); text-underline-offset: 3px; }
+.variant { font-size: var(--t-label); color: var(--fg-mute); font-family: var(--mono); }
+
+/* spacing pass: more air */
+.mock { font-size: .86rem; line-height: 1.6; }
+.mock-main { padding: 28px 34px 34px; gap: 24px; }
+.m-head { gap: 10px 18px; }
+.m-chips { gap: 8px; }
+.m-row { gap: 20px; padding: 20px 12px 20px 18px; }
+.m-row .last { margin-top: 6px; }
+.stg { margin-top: 12px; gap: 0 7px; }
+.m-row .sig { gap: 8px; }
+.owner { gap: 3px; }
+.m-foot { padding: 16px 18px 0; }
+.m-goal { margin-top: 14px; }
+.m-goal-head { padding: 10px 18px 12px; gap: 6px 14px; }
+.m-detail-main { padding: 30px 34px 34px; gap: 26px; }
+.m-detail-side { padding: 30px 24px; gap: 20px; }
+.m-field { gap: 4px; }
+.m-crit div { padding: 13px 16px; gap: 14px; }
+.m-tl { gap: 16px; }
+.ev.box { padding: 14px 18px; gap: 9px; }
+.ev.actopen { padding: 12px 16px; }
+.calls { gap: 6px 14px; margin-top: 12px; }
+.card { padding: 22px 24px; gap: 16px; }
+.card .landed { gap: 8px 32px; padding-top: 14px; }
+.br { gap: 18px; padding: 18px 12px 18px 18px; }
+.br .sub { margin-top: 5px; }
+.sb { gap: 20px; padding: 16px 12px; }
+.sb.hdr { padding-bottom: 10px; }
+.sb .setup { gap: 3px; }
+.wh { gap: 7px; }
+.divider { margin-top: 16px; }
+.drill { padding: 20px 24px; gap: 20px 32px; margin: 4px 0 14px; }
+.drill li { padding: 9px 0; }
+.gate { padding: 22px 24px; gap: 26px; }
+.seat { gap: 10px 16px; }
+.hint { margin-top: 2px; }
+
+/* scoreboard pass: value above, interval and count beneath, wider columns */
+.sb { column-gap: 30px; grid-template-columns: minmax(10rem,1.4fr) 2.6rem repeat(3, minmax(10rem,1.3fr)) 8.6rem 7.6rem 3.6rem; }
+.sb.teams { grid-template-columns: minmax(12rem,1.6fr) 2.8rem 2.8rem repeat(2, minmax(10rem,1.4fr)) 8.6rem 7.6rem; }
+.mock:has(.sb) { min-width: 1080px; max-width: none; }
+.wh { gap: 8px; }
+.wh .v { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "b b" "em u"; column-gap: 10px; row-gap: 2px; }
+.wh .v b { grid-area: b; font-size: 1.05rem; }
+.wh .v em { grid-area: em; }
+.wh .v u { grid-area: u; margin-left: 0; }
+.wh .v em::after { content: " ·"; }
+.sb .txt { line-height: 1.5; }
+.sb.small { padding-block: 14px; }
+.sb.nd { display: block; border-top: 0; padding: 0 12px 12px; }
+.sb.nd .nodiff { color: var(--fg-mute); font-size: .76rem; }
+.divider { margin: 22px 0 6px; }
+
+/* fit pass: room for the full scoreboard; drill-in status never overlaps price */
+.page { max-width: 86rem; }
+.drill li { grid-template-columns: 2.6rem minmax(0,1fr) max-content 4rem; column-gap: 14px; }
+.drill li > :last-child { text-align: right; }
+
+/* fit pass 2: all eight columns inside a window with the rail */
+.sb { column-gap: 24px; grid-template-columns: minmax(9rem,1.4fr) 2.4rem repeat(3, minmax(9rem,1.3fr)) 8rem 7.4rem 3.4rem; }
+
+/* fit pass 3: one-line stage strip; alerts stay inside the row */
+.mock { max-width: none; }
+.stg { flex-wrap: nowrap; }
+.stg .s { min-width: 0; white-space: nowrap; padding-inline-end: 2px; }
+.m-row.now { grid-template-columns: 2.4rem minmax(26rem,1fr) 10rem 15rem; }
+.m-row.goal { grid-template-columns: 2.4rem minmax(26rem,1fr) 10rem 13rem; }
+.m-row .sig { min-width: 0; }
+.m-row .sig .pill { white-space: normal; }
+</style>
+</head>
+<body>
+<button class="theme" id="theme" type="button">theme: auto</button>
+<div class="page">
+<section>
+  <p class="label">Redesign · static, example data</p>
+  <h1>Tasks, Integration, Scoreboard, and the start gate seat row</h1>
+  <p class="prose">Same shell and warm palette as the shipped app, with hierarchy added: a sans for names and prose, SF Mono for ids, hashes and numbers, three text tones, and state shown as shape plus word, not coloured text. Coral is for what needs you, gold for awareness, green for met and done. Nothing here is a score: the Scoreboard plots rates with their intervals and renders "not enough data" where it cannot say more. Messages are only ever "sent" or "accepted".</p>
+</section>
+<section>
+<p class="label">Screens</p>
+
+<div class="mock-block">
+  <div class="mock-caption">
+    <span class="slice">1a · Tasks · Now (default)</span>
+    <p>Open tasks only, most recent activity first. Title first, then goal and last event in muted type, then the stage strip. A coral edge marks a failed review, a gold edge a task waiting on someone. <code>stale</code> appears after 15 minutes without movement. Closed work is one line away.</p>
+  </div>
+  <div class="mock-wrap">
+  <div class="mock" role="img" aria-label="Tasks, Now">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · harness-test · run 14:52</span></div>
+    <div class="mock-body"><div class="mock-side"><span>Home</span><span>Terminals</span><span>Feed</span><span class=on>Tasks</span><span>Integration</span><span>History</span><span>Scoreboard</span></div>
+      <div class="mock-main">
+        <div class="m-head"><h5>Tasks</h5><div class="m-tabs"><span class="on">Now<span class="n">3</span></span><span>By goal<span class="n">11</span></span></div><span class="m-grow"></span><span class="m-btn">New goal</span><span class="m-btn primary">New task</span></div>
+        <div class="m-chips">Owner <span class="m-chip on">anyone</span><span class="m-chip dash">unowned</span><span class="m-chip">orch</span><span class="m-chip">worker-1</span><span class="m-chip">worker-2</span><span class="m-chip">worker-3</span><span class="m-chip">worker-4</span></div>
+        <div class="rows">
+          <div class="m-row now"><span class="id">#9</span>
+            <span><span class="title">Errors name the file and line</span><span class="last">#1 Parser handles real-world configs · worker-3 took this up · 1m ago</span><span class="stg"><span class="s cur">claimed</span><span class="sep">›</span><span class="s ">receipt</span><span class="sep">›</span><span class="s ">review</span><span class="sep">›</span><span class="s ">integration</span><span class="sep">›</span><span class="s ">trunk</span></span></span>
+            <span class="owner">worker-3<small>opencode · beam-free</small></span><span class="sig"></span></div>
+          <div class="m-row now warm"><span class="id">#7</span>
+            <span><span class="title">parser accepts nested groups</span><span class="last">#1 Parser handles real-world configs · worker-2 sent a receipt · 4m ago</span><span class="stg"><span class="s reached">claimed</span><span class="sep">›</span><span class="s cur">receipt</span><span class="sep">›</span><span class="s ">review</span><span class="sep">›</span><span class="s ">integration</span><span class="sep">›</span><span class="s ">trunk</span></span></span>
+            <span class="owner">worker-2<small>claude · sonnet</small></span><span class="sig"><span class="pill wait">receipt, no verdict from worker-4</span><span class="m-note n">exit 0</span></span></div>
+          <div class="m-row now hot"><span class="id">#5</span>
+            <span><span class="title">notes/baseline.txt is committed on the worker branch</span><span class="last">#2 Baseline checks · worker-2 gave a verdict, not met · 25m ago</span><span class="stg"><span class="s reached">claimed</span><span class="sep">›</span><span class="s reached">receipt</span><span class="sep">›</span><span class="s bad">review: not met</span><span class="sep">›</span><span class="s ">integration</span><span class="sep">›</span><span class="s ">trunk</span></span></span>
+            <span class="owner">worker-1<small>claude · opus</small></span><span class="sig"><span class="pill wait">stale 25m</span><span class="m-note n">exit 0</span></span></div>
+          <div class="m-foot">landed this run (4) ›</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="mock" role="img" aria-label="Tasks, Now, empty">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · harness-test · run 14:52 · empty state</span></div>
+    <div class="mock-body"><div class="mock-side"><span>Home</span><span>Terminals</span><span>Feed</span><span class=on>Tasks</span><span>Integration</span><span>History</span><span>Scoreboard</span></div>
+      <div class="mock-main">
+        <div class="m-head"><h5>Tasks</h5><div class="m-tabs"><span class="on">Now<span class="n">0</span></span><span>By goal<span class="n">11</span></span></div><span class="m-grow"></span><span class="m-btn">New goal</span><span class="m-btn primary">New task</span></div>
+        <div class="m-chips">Owner <span class="m-chip on">anyone</span><span class="m-chip dash">unowned</span><span class="m-chip">orch</span><span class="m-chip">worker-1</span><span class="m-chip">worker-2</span><span class="m-chip">worker-3</span><span class="m-chip">worker-4</span></div>
+        <div class="m-empty"><b>nothing in flight</b>every task is closed or not yet taken up</div>
+        <div class="m-foot" style="padding-left:0">landed this run (4) ›</div>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<div class="mock-block">
+  <div class="mock-caption">
+    <span class="slice">1b · Tasks · By goal</span>
+    <p>Today's list: goal headings with rows beneath, owner and run filters, Open/Closed/All, full history. The only change is the stage strip where the bare status word was. See question 1.</p>
+  </div>
+  <div class="mock-wrap">
+  <div class="mock" role="img" aria-label="Tasks, By goal">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · harness-test · run 14:52</span></div>
+    <div class="mock-body"><div class="mock-side"><span>Home</span><span>Terminals</span><span>Feed</span><span class=on>Tasks</span><span>Integration</span><span>History</span><span>Scoreboard</span></div>
+      <div class="mock-main">
+        <div class="m-head"><h5>Tasks</h5><div class="m-tabs"><span>Now<span class="n">3</span></span><span class="on">By goal<span class="n">11</span></span></div><div class="m-tabs"><span class="on">Open<span class="n">3</span></span><span>Closed<span class="n">8</span></span><span>All<span class="n">11</span></span></div><span class="m-grow"></span><span class="m-btn">New goal</span><span class="m-btn primary">New task</span></div>
+        <div class="m-chips">Owner <span class="m-chip on">anyone</span><span class="m-chip dash">unowned</span><span class="m-chip">orch</span><span class="m-chip">worker-1</span><span class="m-chip">worker-2</span><span class="m-chip">worker-3</span><span class="m-chip">worker-4</span><span class="gap">Run</span><span class="m-chip on">any run</span><span class="m-chip">this run</span></div>
+        <div class="m-goal">
+          <div class="m-goal-head"><span class="mute n">#1</span><strong>Goal: Parser handles real-world configs</strong><span class="m-note">4 sub-tasks · 1 done</span></div>
+          <div class="rows">
+          <div class="m-row goal "><span class="id">#6</span><span><span class="title">parser accepts trailing commas</span><span class="last">worker-2 closed this as done · 14:31</span><span class="stg"><span class="s done">claimed</span><span class="sep">›</span><span class="s done">receipt</span><span class="sep">›</span><span class="s done">review</span><span class="sep">›</span><span class="s done">integration</span><span class="sep">›</span><span class="s ">trunk</span></span></span><span class="owner">worker-2<small>claude · sonnet</small></span><span class="sig"><span class="m-note n">exit 0</span><span class="m-note">met by worker-4</span></span></div>
+          <div class="m-row goal warm"><span class="id">#7</span><span><span class="title">parser accepts nested groups</span><span class="last">worker-2 sent a receipt · 4m ago</span><span class="stg"><span class="s reached">claimed</span><span class="sep">›</span><span class="s cur">receipt</span><span class="sep">›</span><span class="s ">review</span><span class="sep">›</span><span class="s ">integration</span><span class="sep">›</span><span class="s ">trunk</span></span></span><span class="owner">worker-2<small>claude · sonnet</small></span><span class="sig"><span class="pill wait">no verdict yet</span></span></div>
+          <div class="m-row goal "><span class="id">#9</span><span><span class="title">Errors name the file and line</span><span class="last">worker-3 took this up · 1m ago</span><span class="stg"><span class="s cur">claimed</span><span class="sep">›</span><span class="s ">receipt</span><span class="sep">›</span><span class="s ">review</span><span class="sep">›</span><span class="s ">integration</span><span class="sep">›</span><span class="s ">trunk</span></span></span><span class="owner">worker-3<small>opencode · beam-free</small></span><span class="sig"></span></div>
+          </div>
+        </div>
+        <div class="m-goal">
+          <div class="m-goal-head"><span class="mute n">#2</span><strong>Goal: Baseline checks</strong><span class="m-note">2 sub-tasks · 1 done</span></div>
+          <div class="rows">
+          <div class="m-row goal "><span class="id">#3</span><span><span class="title">notes/ directory exists on the worker branch</span><span class="last">worker-1 closed this as done · 14:12</span><span class="stg"><span class="s done">claimed</span><span class="sep">›</span><span class="s done">receipt</span><span class="sep">›</span><span class="s done">review</span><span class="sep">›</span><span class="s done">integration</span><span class="sep">›</span><span class="s ">trunk</span></span></span><span class="owner">worker-1<small>claude · opus</small></span><span class="sig"><span class="m-note n">exit 0</span><span class="m-note">met by worker-2</span></span></div>
+          <div class="m-row goal hot"><span class="id">#5</span><span><span class="title">notes/baseline.txt is committed on the worker branch</span><span class="last">worker-2 gave a verdict, not met · 25m ago</span><span class="stg"><span class="s reached">claimed</span><span class="sep">›</span><span class="s reached">receipt</span><span class="sep">›</span><span class="s bad">review: not met</span><span class="sep">›</span><span class="s ">integration</span><span class="sep">›</span><span class="s ">trunk</span></span></span><span class="owner">worker-1<small>claude · opus</small></span><span class="sig"><span class="pill wait">stale 25m</span></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<div class="mock-block">
+  <div class="mock-caption">
+    <span class="slice">2a · Task page</span>
+    <p>Today's page with three additions in the timeline: fleet messages that quote the task id (dashed dot), commits on the owner's branch, and a collapsed actions line per owner turn. Receipts and verdicts stay boxed; messages, commits and actions drop to one muted line. Actions are matched by time window, so the line says approximate.</p>
+  </div>
+  <div class="mock-wrap">
+  <div class="mock" role="img" aria-label="Task page">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · harness-test · run 14:52</span></div>
+    <div class="mock-body"><div class="mock-side"><span>Home</span><span>Terminals</span><span>Feed</span><span class=on>Tasks</span><span>Integration</span><span>History</span><span>Scoreboard</span></div>
+      <div class="mock-main flush">
+        <div class="m-detail">
+          <div class="m-detail-main">
+            <div class="m-chips"><span>Tasks</span> / <span>#2 Goal: Baseline checks</span> / <span style="color:var(--fg)">#5</span></div>
+            <div class="m-head"><h5><span class="mute n" style="font-weight:400;font-size:1rem">#5</span> notes/baseline.txt is committed on the worker branch</h5><span class="m-grow"></span><span class="m-btn">Flag</span><span class="m-btn">Remove</span></div>
+            <div class="m-crit">
+              <div><span class="gl green">✓</span><span class="kind">technical</span><span><code>test -f notes/baseline.txt</code> exits 0 on the worker branch</span><span class="ev-s">exit 0 · worker-1 · 15:06</span></div>
+              <div><span class="gl green">✓</span><span class="kind">evidence</span><span>Receipt names branch and commit</span><span class="ev-s">worker-1's branch @ <code>0ef0436</code></span></div>
+              <div><span class="gl mute">○</span><span class="kind">vision</span><span>Every worker leaves a baseline note</span><span class="ev-s">no review of the vision yet</span></div>
+              <div class="bad"><span class="gl coral">✗</span><span class="kind">review</span><span>Peer verdict from worker-2</span><span class="ev-s coral"><b>not met</b> · 15:21</span></div>
+            </div>
+            <p class="m-desc">Add notes/baseline.txt with the output of the baseline check, commit it on your own branch, and send a receipt.</p>
+            <div class="m-tl">
+              <div class="ev msg"><span class="who">orch</span> → <span class="who">worker-1</span>: <q>take #5, reviewer will be worker-2</q><span class="t">15:03</span></div>
+              <div class="ev"><span class="who">worker-1</span> took this up<span class="t">15:04</span></div>
+              <div class="ev act">▸ <span class="who">worker-1</span> · 14 actions · edited notes/baseline.txt · ran git commit, fleet done <span class="approx">by time window, approximate</span></div>
+              <div class="ev commit"><span class="who">worker-1</span> committed <code>0ef0436</code> baseline check <span class="diff">+1 −0</span><span class="t">15:04</span></div>
+              <div class="ev box"><div><span class="who">worker-1</span> commented<span class="t">15:05</span></div><p>The baseline check prints one line, so the file is one line long.</p></div>
+              <div class="ev box rcpt"><div><span class="who">worker-1</span> sent a receipt <span class="exit ok">exit 0</span><span class="t">15:06</span> · worker-1's branch @ <code>0ef0436</code></div><div class="m-out">$ test -f notes/baseline.txt &amp;&amp; wc -l notes/baseline.txt
+1 notes/baseline.txt</div></div>
+              <div class="ev msg"><span class="who">orch</span> → <span class="who">worker-2</span>: <q>review #5 on worker-1's branch @ 0ef0436</q><span class="t">15:07</span></div>
+              <div class="ev box verdict-bad"><div><span class="who">worker-2</span> gave a verdict <span class="exit bad">not met</span><span class="t">15:21</span></div><p>The file is committed, but the vision asks for the baseline of every worker, and this has only worker-1's.</p></div>
+            </div>
+            <div class="m-composer"><div class="area">Comment as operator…</div><div class="row"><span class="m-grow"></span><span class="m-btn primary">Comment</span></div></div>
+          </div>
+          <div class="m-detail-side">
+            <div class="m-field"><span class="k">Status</span><span class="v"><span class="pill wait">claimed</span> <span class="mute">by worker-1 · 15:04</span></span></div>
+            <div class="m-field"><span class="k">Owner</span><span class="v">worker-1 · claude · opus</span></div>
+            <div class="m-field"><span class="k">Reviewer</span><span class="v">worker-2</span></div>
+            <div class="m-field"><span class="k">Latest code</span><span class="v">worker-1's branch @ <code>0ef0436</code></span></div>
+            <div class="m-field"><span class="k">Goal</span><span class="v">#2 Baseline checks</span></div>
+            <div class="m-field"><span class="k">Converges on</span><span class="v mute">none</span></div>
+            <div class="m-field"><span class="k">Runs</span><span class="v n">14:52</span></div>
+            <div class="m-field"><span class="k">Opened by</span><span class="v">orch · <span class="n">15:03</span></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<div class="mock-block">
+  <div class="mock-caption">
+    <span class="slice">2b · Task page · actions expanded, and the cursor variant</span>
+    <p>Expanding the actions line lists the owner's tool calls with times. Cursor exposes no tool calls, so its line says so instead of showing an empty list.</p>
+  </div>
+  <div class="mock-wrap">
+  <div class="mock" role="img" aria-label="Actions expanded">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · #5 · timeline excerpt · owner on claude</span></div>
+    <div class="mock-main">
+      <div class="m-tl">
+        <div class="ev"><span class="who">worker-1</span> took this up<span class="t">15:04</span></div>
+        <div class="ev act actopen">▾ <span class="who">worker-1</span> · 14 actions <span class="approx">by time window, approximate</span>
+          <div class="calls">
+            <span class="t">15:04</span><span class="tool">read</span><span class="what">notes/</span>
+            <span class="t">15:04</span><span class="tool">ran</span><span class="what">ls notes</span>
+            <span class="t">15:04</span><span class="tool">edited</span><span class="what">notes/baseline.txt</span>
+            <span class="t">15:05</span><span class="tool">ran</span><span class="what">git add notes/baseline.txt</span>
+            <span class="t">15:05</span><span class="tool">ran</span><span class="what">git commit -m "baseline check"</span>
+            <span class="t">15:06</span><span class="tool">ran</span><span class="what">fleet done 5 --check "test -f notes/baseline.txt"</span>
+            <span class="t">…</span><span class="tool">8 more</span><span class="what mute">read, ran</span>
+          </div>
+        </div>
+        <div class="ev commit"><span class="who">worker-1</span> committed <code>0ef0436</code> baseline check <span class="diff">+1 −0</span><span class="t">15:04</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="mock" role="img" aria-label="Actions not available for cursor">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · #13 · timeline excerpt · owner on cursor</span></div>
+    <div class="mock-main">
+      <div class="m-tl">
+        <div class="ev"><span class="who">worker-4</span> took this up<span class="t">15:30</span></div>
+        <div class="ev act">▸ <span class="who">worker-4</span> · actions not available for cursor</div>
+        <div class="ev commit"><span class="who">worker-4</span> committed <code>7d2a9b4</code> accept nested groups <span class="diff">+22 −3</span><span class="t">15:41</span></div>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<div class="mock-block">
+  <div class="mock-caption">
+    <span class="slice">3a · Integration</span>
+    <p>A readiness verdict for <code>fleet/integration</code> on top, then the incoming worker branches. The pill word says what to do. Conflict and receipt stale sort first and carry a coral edge; waiting gets gold; ready and merged stay quiet.</p>
+  </div>
+  <div class="mock-wrap">
+  <div class="mock" role="img" aria-label="Integration">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · dubhacks26 · run 14:52</span></div>
+    <div class="mock-body"><div class="mock-side"><span>Home</span><span>Terminals</span><span>Feed</span><span>Tasks</span><span class=on>Integration</span><span>History</span><span>Scoreboard</span></div>
+      <div class="mock-main">
+        <div class="m-head"><h5>Integration</h5><span class="m-note">trunk: main</span></div>
+        <div class="card">
+          <div class="top"><strong class="big green">merges into main cleanly</strong><span class="meta"><code>fleet/integration</code> · 7 commits ahead of main</span></div>
+          <div class="landed"><span><b>#3</b> notes/ directory exists · met by worker-2</span><span><b>#6</b> parser accepts trailing commas · met by worker-4</span></div>
+        </div>
+        <div class="sec-h">Incoming <span class="m-note">4 worker branches</span></div>
+        <div class="rows">
+          <div class="br hot"><span class="pill bad">conflict</span><span><span class="who">worker-3 · #8</span><span class="sub">conflicts with integration in <code>src/parser.rs</code> · met by worker-1</span></span><span class="ahead"><i></i><i></i><span>2 ahead</span></span><span class="hash">exit 0 @ 41d7abe</span></div>
+          <div class="br hot"><span class="pill bad">receipt stale</span><span><span class="who">worker-1 · #11</span><span class="sub">branch is at <code>5be0f71</code>, after the receipt · met by worker-2</span></span><span class="ahead"><i></i><i></i><span>2 ahead</span></span><span class="hash">exit 0 @ 8a31c0d</span></div>
+          <div class="br warm"><span class="pill wait">waiting on review</span><span><span class="who">worker-2 · #7</span><span class="sub">no verdict from worker-4 yet · clean against integration</span></span><span class="ahead"><i></i><i></i><i></i><span>3 ahead</span></span><span class="hash">exit 0 @ 9c1e2a4</span></div>
+          <div class="br "><span class="pill ok">ready</span><span><span class="who">worker-4 · #10</span><span class="sub">met by worker-2 · clean against integration</span></span><span class="ahead"><i></i><span>1 ahead</span></span><span class="hash">exit 0 @ d20f55a</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<div class="mock-block">
+  <div class="mock-caption">
+    <span class="slice">3b · Integration · other states</span>
+    <p>The card when trunk conflicts, the two quiet branch states, and the two empty states.</p>
+  </div>
+  <div class="mock-wrap">
+  <div class="mock" role="img" aria-label="Integration, other states">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · dubhacks26 · state gallery</span></div>
+    <div class="mock-main">
+      <div class="card bad">
+        <div class="top"><strong class="big coral">conflicts with main in <code>src/parser.rs</code></strong><span class="meta"><code>fleet/integration</code> · 7 commits ahead of main</span></div>
+        <div class="landed"><span><b>#3</b> notes/ directory exists · met by worker-2</span><span><b>#6</b> parser accepts trailing commas · met by worker-4</span></div>
+      </div>
+      <div class="rows">
+        <div class="br "><span class="pill ok">merged</span><span><span class="who">worker-1 · #3</span><span class="sub">in fleet/integration at <code>6b2e9d3</code> · met by worker-2</span></span><span class="ahead"><span>0 ahead</span></span><span></span></div>
+        <div class="br "><span class="pill quiet">nothing to land</span><span><span class="who">worker-4 · </span><span class="sub">0 ahead of integration</span></span><span class="ahead"><span>0 ahead</span></span><span></span></div>
+      </div>
+      <div class="m-empty"><b>no worker branches</b>no seat has committed since this run started</div>
+      <div class="card"><div class="top"><strong class="big mute">trunk unknown</strong><span class="meta"><code>fleet/integration</code></span></div><span class="mute">HEAD is detached in /Users/…/dubhacks26, so there is no trunk to compare against. Check out a branch to see readiness.</span></div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<div class="mock-block">
+  <div class="mock-caption">
+    <span class="slice">4a · Scoreboard · Setups (default)</span>
+    <p>One row per role, harness and model. From n of 5, each rate is a dot with its Wilson 95% interval on a shared 0 to 100% axis, so the eye compares position, not digits. The shaded band marks where all three confirmed intervals overlap. Below n of 5 a row shows counts as pips, under the divider. Headers sort one at a time; the caret is on cost per accepted. Cost appears only where the harness reports it, so some cells say why they are empty. The interventions column counts the operator's messages, comments and flags aimed at that seat or its tasks, per task taken, as a plain number with no colour. Opening a row shows the drill-in blocks: the tasks behind the numbers, context, the seat's record as reviewer, guardrail blocks and availability.</p>
+  </div>
+  <div class="mock-wrap">
+  <div class="mock" role="img" aria-label="Scoreboard, Setups">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · all repos · run 14:52</span></div>
+    <div class="mock-body"><div class="mock-side"><span>Home</span><span>Terminals</span><span>Feed</span><span>Tasks</span><span>Integration</span><span>History</span><span class=on>Scoreboard</span></div>
+      <div class="mock-main">
+        <div class="m-head"><h5>Scoreboard</h5><div class="m-tabs"><span class="on">Setups</span><span>Teams</span></div></div>
+        <div class="m-chips">Repo <span class="m-chip on">all repos</span><span class="m-chip">harness-test</span><span class="m-chip">dubhacks26</span><span class="gap">Time</span><span class="m-chip on">all</span><span class="m-chip">30d</span><span class="m-chip">7d</span></div>
+        <div class="verdict-line">no clear difference on confirmed between these three setups: their intervals overlap</div>
+        <div>
+          <div class="sb hdr"><span>setup</span><span style="text-align:right">n</span><span>confirmed<small><i>0</i><i>100%</i></small></span><span>rework<small><i>0</i><i>100%</i></small></span><span>check gap<small><i>0</i><i>100%</i></small></span><span>interventions<small>per task</small></span><span class="sorted">cost per accepted ▾</span><span style="text-align:right">median time</span></div>
+          <div class="sb"><span class="setup"><span class="role">worker</span><b>claude · sonnet</b></span><span class="nn">9</span><div class="wh c-conf"><div class="v"><b>78%</b><em>45–94</em><u>7 of 9</u></div><div class="tr"><span class="band" style="--b0:45;--b1:84"></span><span class="iv" style="--lo:45;--hi:94"></span><span class="dot" style="--p:78"></span></div></div><div class="wh c-rw"><div class="v"><b>33%</b><em>12–65</em><u>3 of 9</u></div><div class="tr"><span class="iv" style="--lo:12;--hi:65"></span><span class="dot" style="--p:33"></span></div></div><div class="wh c-gap"><div class="v"><b>11%</b><em>2–44</em><u>1 of 9</u></div><div class="tr"><span class="iv" style="--lo:2;--hi:44"></span><span class="dot" style="--p:11"></span></div></div><span class="txt"><b>0.4</b><br><span class="mute">4 of 9 tasks</span></span><span class="txt">$0.31<br><span class='mute'>list price</span></span><span class="txt r">11m</span></div>
+          <div class="sb"><span class="setup"><span class="role">worker</span><b>opencode · beam-free</b></span><span class="nn">7</span><div class="wh c-conf"><div class="v"><b>57%</b><em>25–84</em><u>4 of 7</u></div><div class="tr"><span class="band" style="--b0:45;--b1:84"></span><span class="iv" style="--lo:25;--hi:84"></span><span class="dot" style="--p:57"></span></div></div><div class="wh c-rw"><div class="v"><b>29%</b><em>8–64</em><u>2 of 7</u></div><div class="tr"><span class="iv" style="--lo:8;--hi:64"></span><span class="dot" style="--p:29"></span></div></div><div class="wh c-gap"><div class="v"><b>0%</b><em>0–35</em><u>0 of 7</u></div><div class="tr"><span class="iv" style="--lo:0;--hi:35"></span><span class="dot" style="--p:0"></span></div></div><span class="txt"><b>0.7</b><br><span class="mute">5 of 7 tasks</span></span><span class="txt"><span class='mute'>tokens only</span></span><span class="txt r">16m</span></div>
+          <div class="sb"><span class="setup"><span class="role">worker</span><b>codex · gpt-5.6-terra</b></span><span class="nn">5</span><div class="wh c-conf"><div class="v"><b>80%</b><em>38–96</em><u>4 of 5</u></div><div class="tr"><span class="band" style="--b0:45;--b1:84"></span><span class="iv" style="--lo:38;--hi:96"></span><span class="dot" style="--p:80"></span></div></div><div class="wh c-rw"><div class="v"><b>20%</b><em>4–62</em><u>1 of 5</u></div><div class="tr"><span class="iv" style="--lo:4;--hi:62"></span><span class="dot" style="--p:20"></span></div></div><div class="wh c-gap"><div class="v"><b>20%</b><em>4–62</em><u>1 of 5</u></div><div class="tr"><span class="iv" style="--lo:4;--hi:62"></span><span class="dot" style="--p:20"></span></div></div><span class="txt"><b>0.4</b><br><span class="mute">2 of 5 tasks</span></span><span class="txt"><span class='mute'>not comparable</span></span><span class="txt r">9m</span></div>
+        </div>
+        <div class="divider">not enough data (n &lt; 5)</div>
+        <div>
+          <div class="sb small"><span class="setup"><span class="role">worker</span><b>cursor · auto</b></span><span class="nn">3</span><div class="pips"><span class="v">2 of 3</span><div class="row"><i class="f"></i><i class="f"></i><i class=""></i></div></div><div class="pips"><span class="v">1 of 3</span><div class="row"><i class="f"></i><i class=""></i><i class=""></i></div></div><div class="pips"><span class="v">0 of 3</span><div class="row"><i class=""></i><i class=""></i><i class=""></i></div></div><span class="txt"><span class="mute">1 across 3 tasks</span></span><span class="txt"><span class='mute'>not available</span></span><span class="txt r">14m</span></div>
+          <div class="sb small"><span class="setup"><span class="role">orch</span><b>claude · opus</b></span><span class="nn">3</span><div class="pips"><span class="v">goals met 2 of 3</span><div class="row"><i class="f"></i><i class="f"></i><i class=""></i></div></div><span class="txt mute">not available</span><span class="txt mute">not available</span><span class="txt"><span class="mute">2 across 3 goals</span></span><span class="txt mute">not available</span><span class="txt r mute">–</span></div>
+        </div>
+        <span class="m-note">Intervals treat tasks as independent; tasks in one run aren't.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="mock" role="img" aria-label="Scoreboard, drill-in">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · all repos · drill-in on worker · claude · sonnet</span></div>
+    <div class="mock-main">
+      <div>
+        <div class="sb hdr"><span>setup</span><span style="text-align:right">n</span><span>confirmed<small><i>0</i><i>100%</i></small></span><span>rework<small><i>0</i><i>100%</i></small></span><span>check gap<small><i>0</i><i>100%</i></small></span><span>interventions<small>per task</small></span><span class="sorted">cost per accepted ▾</span><span style="text-align:right">median time</span></div>
+        <div class="sb open"><span class="setup"><span class="role"><span class="caret">▾</span>worker</span><b>claude · sonnet</b></span><span class="nn">9</span><div class="wh c-conf"><div class="v"><b>78%</b><em>45–94</em><u>7 of 9</u></div><div class="tr"><span class="iv" style="--lo:45;--hi:94"></span><span class="dot" style="--p:78"></span></div></div><div class="wh c-rw"><div class="v"><b>33%</b><em>12–65</em><u>3 of 9</u></div><div class="tr"><span class="iv" style="--lo:12;--hi:65"></span><span class="dot" style="--p:33"></span></div></div><div class="wh c-gap"><div class="v"><b>11%</b><em>2–44</em><u>1 of 9</u></div><div class="tr"><span class="iv" style="--lo:2;--hi:44"></span><span class="dot" style="--p:11"></span></div></div><span class="txt"><b>0.4</b><br><span class="mute">4 of 9 tasks</span></span><span class="txt">$0.31<br><span class="mute">list price</span></span><span class="txt r">11m</span></div>
+      </div>
+      <div class="drill">
+        <div>
+          <div class="sec-h">Tasks behind these numbers <span class="m-note">9, newest first</span></div>
+          <ul>
+            <li><span class="id mute">#14</span><a href="#">parser reports unknown keys</a><span><span class="pill ok">confirmed after rework</span></span><span class="txt r">$0.48</span></li>
+            <li><span class="id mute">#12</span><a href="#">parser: lexer keeps line numbers</a><span><span class="pill ok">confirmed</span></span><span class="txt r">$0.27</span></li>
+            <li><span class="id mute">#6</span><a href="#">parser accepts trailing commas</a><span><span class="pill ok">confirmed</span></span><span class="txt r">$0.52</span></li>
+            <li><span class="id mute">#4</span><a href="#">config keys are lowercase</a><span><span class="pill wait">needed rework</span></span><span class="txt r">$0.31</span></li>
+            <li class="mute"><span></span><span>… 5 more</span><span></span><span></span></li>
+          </ul>
+        </div>
+        <div>
+          <div class="sec-h">Context</div>
+          <div class="kv"><span>messages per task</span><span>6</span><span>clears / compacts</span><span>1</span><span>survival after trunk</span><span class="mute">collecting</span></div>
+        </div>
+        <div>
+          <div class="sec-h">As reviewer</div>
+          <span>gave 6 verdicts · 5 met · 1 later contradicted (#9 reopened after met)</span>
+          <span class="m-note" style="display:block">contradicted = reopened, reworked, or never reached trunk after a met verdict</span>
+        </div>
+        <div>
+          <div class="sec-h">Guardrail blocks <span class="m-note">2 across 9 tasks</span></div>
+          <div class="txt"><span class="id mute">#4</span> · write outside worktree refused · 14:02</div>
+        </div>
+        <div class="full">
+          <div class="sec-h">Availability</div>
+          <div class="kv"><span>rate-limited</span><span>12m</span><span>errored</span><span>0</span><span>exited</span><span>1</span><span>across 4 runs</span><span>4% of seat time</span></div>
+          <span class="m-note" style="display:block">older rows without recorded runs show "availability: collecting (recorded from this version on)"</span>
+        </div>
+        <div class="full">
+          <div class="sec-h">Head-to-head</div>
+          <span>#12 parser: sonnet met first review · opus needed 1 rework</span>
+          <span class="m-note" style="display:block">shown because this pair worked the same task; one task is an example, not a comparison</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mock" role="img" aria-label="Scoreboard, early state">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · all repos · early state</span></div>
+    <div class="mock-main">
+      <div class="m-head"><h5>Scoreboard</h5><div class="m-tabs"><span class="on">Setups</span><span>Teams</span></div></div>
+      <div class="m-empty"><b>not enough data yet: 11 tasks across all runs</b>every setup is under n = 5, so rows show counts only</div>
+      <div>
+        <div class="sb hdr"><span>setup</span><span style="text-align:right">n</span><span>confirmed<small><i>0</i><i>100%</i></small></span><span>rework<small><i>0</i><i>100%</i></small></span><span>check gap<small><i>0</i><i>100%</i></small></span><span>interventions<small>per task</small></span><span class="">cost per accepted</span><span style="text-align:right">median time</span></div>
+        <div class="sb small"><span class="setup"><span class="role">worker</span><b>claude · sonnet</b></span><span class="nn">4</span><div class="pips"><span class="v">3 of 4</span><div class="row"><i class="f"></i><i class="f"></i><i class="f"></i><i class=""></i></div></div><div class="pips"><span class="v">1 of 4</span><div class="row"><i class="f"></i><i class=""></i><i class=""></i><i class=""></i></div></div><div class="pips"><span class="v">0 of 4</span><div class="row"><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div></div><span class="txt"><span class="mute">1 across 4 tasks</span></span><span class="txt">$0.31<br><span class='mute'>list price</span></span><span class="txt r">12m</span></div>
+        <div class="sb small"><span class="setup"><span class="role">worker</span><b>opencode · beam-free</b></span><span class="nn">4</span><div class="pips"><span class="v">2 of 4</span><div class="row"><i class="f"></i><i class="f"></i><i class=""></i><i class=""></i></div></div><div class="pips"><span class="v">2 of 4</span><div class="row"><i class="f"></i><i class="f"></i><i class=""></i><i class=""></i></div></div><div class="pips"><span class="v">0 of 4</span><div class="row"><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div></div><span class="txt"><span class="mute">2 across 4 tasks</span></span><span class="txt"><span class='mute'>tokens only</span></span><span class="txt r">17m</span></div>
+        <div class="sb small"><span class="setup"><span class="role">worker</span><b>cursor · auto</b></span><span class="nn">3</span><div class="pips"><span class="v">2 of 3</span><div class="row"><i class="f"></i><i class="f"></i><i class=""></i></div></div><div class="pips"><span class="v">1 of 3</span><div class="row"><i class="f"></i><i class=""></i><i class=""></i></div></div><div class="pips"><span class="v">0 of 3</span><div class="row"><i class=""></i><i class=""></i><i class=""></i></div></div><span class="txt"><span class="mute">0 across 3 tasks</span></span><span class="txt"><span class='mute'>not available</span></span><span class="txt r"><span class='mute'>collecting</span></span></div>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<div class="mock-block">
+  <div class="mock-caption">
+    <span class="slice">4b · Scoreboard · Teams</span>
+    <p>One row per fleet composition, same encoding and small-n rule. When intervals overlap, a shaded band spans the rows and a line between them says "no clear difference", so the dots cannot suggest an order. The interventions column is the same count per task, summed over the team.</p>
+  </div>
+  <div class="mock-wrap">
+  <div class="mock" role="img" aria-label="Scoreboard, Teams">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · all repos · run 14:52</span></div>
+    <div class="mock-body"><div class="mock-side"><span>Home</span><span>Terminals</span><span>Feed</span><span>Tasks</span><span>Integration</span><span>History</span><span class=on>Scoreboard</span></div>
+      <div class="mock-main">
+        <div class="m-head"><h5>Scoreboard</h5><div class="m-tabs"><span>Setups</span><span class="on">Teams</span></div></div>
+        <div class="m-chips">Repo <span class="m-chip on">all repos</span><span class="m-chip">harness-test</span><span class="m-chip">dubhacks26</span><span class="gap">Time</span><span class="m-chip on">all</span><span class="m-chip">30d</span><span class="m-chip">7d</span></div>
+        <div>
+          <div class="sb hdr teams"><span>team</span><span style="text-align:right">runs</span><span style="text-align:right">tasks</span><span>confirmed<small><i>0</i><i>100%</i></small></span><span>rework<small><i>0</i><i>100%</i></small></span><span>interventions<small>per task</small></span><span>cost per accepted</span></div>
+          <div class="sb teams"><span class="setup"><b>opus orch + 4× sonnet</b></span><span class="nn">4</span><span class="nn">22</span><div class="wh c-conf"><div class="v"><b>77%</b><em>57–90</em><u>17 of 22</u></div><div class="tr"><span class="band" style="--b0:57;--b1:85"></span><span class="iv" style="--lo:57;--hi:90"></span><span class="dot" style="--p:77"></span></div></div><div class="wh c-rw"><div class="v"><b>23%</b><em>10–43</em><u>5 of 22</u></div><div class="tr"><span class="iv" style="--lo:10;--hi:43"></span><span class="dot" style="--p:23"></span></div></div><span class="txt"><b>0.4</b><br><span class="mute">9 of 22 tasks</span></span><span class="txt">$0.31<br><span class='mute'>list price</span></span></div>
+          <div class="sb teams nd"><span class="nodiff">≈ no clear difference on confirmed — the two intervals overlap</span></div>
+          <div class="sb teams"><span class="setup"><b>opus orch + 4× beam-free</b></span><span class="nn">2</span><span class="nn">11</span><div class="wh c-conf"><div class="v"><b>64%</b><em>35–85</em><u>7 of 11</u></div><div class="tr"><span class="band" style="--b0:57;--b1:85"></span><span class="iv" style="--lo:35;--hi:85"></span><span class="dot" style="--p:64"></span></div></div><div class="wh c-rw"><div class="v"><b>36%</b><em>15–65</em><u>4 of 11</u></div><div class="tr"><span class="iv" style="--lo:15;--hi:65"></span><span class="dot" style="--p:36"></span></div></div><span class="txt"><b>0.5</b><br><span class="mute">6 of 11 tasks</span></span><span class="txt"><span class='mute'>tokens only</span></span></div>
+        </div>
+        <div class="divider">not enough data (n &lt; 5)</div>
+        <div class="sb teams small"><span class="setup"><b>opus orch + 2× sonnet + 2× codex</b></span><span class="nn">1</span><span class="nn">4</span><div class="pips"><span class="v">3 of 4</span><div class="row"><i class="f"></i><i class="f"></i><i class="f"></i><i class=""></i></div></div><div class="pips"><span class="v">1 of 4</span><div class="row"><i class="f"></i><i class=""></i><i class=""></i><i class=""></i></div></div><span class="txt"><span class="mute">2 across 4 tasks</span></span><span class="txt mute">not comparable</span></div>
+        <span class="m-note">Intervals treat tasks as independent; tasks in one run aren't.</span>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<div class="mock-block">
+  <div class="mock-caption">
+    <span class="slice">5 · Start gate · seat row</span>
+    <p>Today's seat row with one hint line under the model picker, from the same history the Scoreboard reads. Enough data repeats the Scoreboard's whisker in small; small n shows pips; none stays text. The link goes to Scoreboard filtered to that setup.</p>
+  </div>
+  <div class="mock-wrap">
+  <div class="gate" style="min-width:760px">
+    <div><div class="variant" style="margin-bottom:6px">enough data</div>
+      <div class="seat"><span class="k">worker-2</span><span class="sel">claude</span><span class="sel">sonnet</span><span class="hint hl"><span class="wh c-conf"><span class="v"><b style="font-size:.8rem">7 of 9</b><em>45–94%</em></span><span class="tr"><span class="iv" style="--lo:45;--hi:94"></span><span class="dot" style="--p:78"></span></span></span><span>confirmed · ~$0.31 per accepted task · 4 runs</span><a href="#">› Scoreboard</a></span></div></div>
+    <div><div class="variant" style="margin-bottom:6px">small n</div>
+      <div class="seat"><span class="k">worker-3</span><span class="sel">opencode</span><span class="sel">beam-free</span>
+        <span class="hint"><span class="pips"><span class="row"><i></i><i></i><i></i></span></span>3 tasks so far</span></div></div>
+    <div><div class="variant" style="margin-bottom:6px">none</div>
+      <div class="seat"><span class="k">worker-4</span><span class="sel">codex</span><span class="sel">gpt-5.6-terra</span>
+        <span class="hint">no history for this setup</span></div></div>
+  </div>
+  </div>
+</div>
+</section>
+
+<section>
+  <h2>Questions the mockup raises</h2>
+  <ul class="keep">
+    <li><i class="mk"></i><span>Should By goal carry the stage strip, or stay exactly as today? The strip makes both lists read the same; keeping it off keeps By goal a plain history view. I lean towards carrying it.</span></li>
+    <li><i class="mk"></i><span>Is the sans-for-names, mono-for-numbers split acceptable against D-119? It is what gives rows an entry point; the alternative is all mono with hierarchy from weight and tone alone.</span></li>
+    <li><i class="mk"></i><span>Rework is gold and confirmed is green in the Scoreboard. Does gold on rework read as a warning when it only means "needed another pass"? The fallback is neutral ink for all three columns.</span></li>
+    <li><i class="mk"></i><span>Should the stale threshold differ per stage? 15 minutes fits a worker mid-task but may be too short for a task waiting on a peer review, and too long for a failed review nobody has picked back up.</span></li>
+    <li><i class="mk"></i><span>The overlap band marks where every interval in the column agrees. Is one band plus "no clear difference" enough, or should the band only appear when the operator hovers a column?</span></li>
+    <li><i class="mk"></i><span>The orch row sits under the divider until it has five goals. Should orch rows ever show a rate, given how few goals a run has?</span></li>
+    <li><i class="mk"></i><span>Cost per accepted sorts only the rows that report a cost; the rest ("tokens only", "not comparable", "not available") go last in either direction. Is that the right place for them?</span></li>
+    <li><i class="mk"></i><span>Should interventions count only operator messages, or comments and flags too?</span></li>
+    <li><i class="mk"></i><span>Should guardrail blocks count both refused writes and refused shell commands?</span></li>
+    <li><i class="mk"></i><span>Integration lists merged branches as a row each. Should merged rows collapse behind a count once the list passes a few?</span></li>
+  </ul>
+</section>
+</div>
+<script>
+(function () {
+  var b = document.getElementById("theme"), r = document.documentElement, m = ["auto", "light", "dark"], i = 0;
+  b.addEventListener("click", function () {
+    i = (i + 1) % 3;
+    if (m[i] === "auto") r.removeAttribute("data-theme"); else r.setAttribute("data-theme", m[i]);
+    b.textContent = "theme: " + m[i];
+  });
+})();
+</script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  if (q.get("theme")) document.documentElement.setAttribute("data-theme", q.get("theme"));
+  var only = q.get("only");
+  if (only === null) return;
+  var st = document.createElement("style");
+  st.textContent = ".page > *:not(.shot), .theme { display: none !important; } .shot .mock-caption { display: none; } .page { padding: 16px; gap: 0; }";
+  document.head.appendChild(st);
+  var b = document.querySelectorAll(".mock-block")[+only];
+  if (!b) return;
+  var sec = b.closest(".page > *");
+  sec.classList.add("shot");
+  sec.querySelectorAll(":scope > *").forEach(function (el) { if (el !== b && !el.contains(b)) el.style.display = "none"; });
+  sec.querySelectorAll(".mock-block").forEach(function (el) { if (el !== b) el.style.display = "none"; });
+})();
+</script>
+</body>
+</html>
