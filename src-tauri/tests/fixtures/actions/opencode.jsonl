@@ -1,0 +1,6 @@
+{"type": "session.tool.input.started", "created": 1793919216888, "location": {"directory": "/work/worker-1"}, "data": {"id": "call-5a5ac1c0-3595-4301-a2c6-6066badc2fb5", "name": "shell"}}
+{"type": "session.tool.called", "created": 1793919216892, "location": {"directory": "/work/worker-1"}, "data": {"id": "call-5a5ac1c0-3595-4301-a2c6-6066badc2fb5", "input": {"command": "fleet task update 10 --status in-progress"}}}
+{"type": "session.tool.input.started", "created": 1793919223178, "location": {"directory": "/work/worker-1"}, "data": {"id": "call-f2bb11b9-7b94-4a00-b299-ed7c9286ffcb", "name": "shell"}}
+{"type": "session.tool.called", "created": 1793919223181, "location": {"directory": "/work/worker-1"}, "data": {"id": "call-f2bb11b9-7b94-4a00-b299-ed7c9286ffcb", "input": {"command": "printf 'hi' > hello.txt && cat hello.txt && echo \"---\" && wc -c hello.txt"}}}
+{"type": "session.tool.input.started", "created": 1793919224295, "location": {"directory": "/work/worker-1"}, "data": {"id": "call-e5d2ed36-7106-496b-9fb3-5b1cca6c1423", "name": "shell"}}
+{"type": "session.tool.called", "created": 1793919224330, "location": {"directory": "/work/worker-1"}, "data": {"id": "call-e5d2ed36-7106-496b-9fb3-5b1cca6c1423", "input": {"command": "git branch --show-current"}}}

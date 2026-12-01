@@ -8,11 +8,74 @@ use std::process::Command;
 use fleetor_core::event::FleetEvent;
 use serde::Serialize;
 
+use crate::placement::harness::Action;
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Extra {
-    Message { seq: i64, at: i64, from: String, to: String, body: String, accepted: bool },
-    Commit { at: i64, by: String, hash: String, subject: String, added: u32, removed: u32 },
+    Message {
+        seq: i64,
+        at: i64,
+        from: String,
+        to: String,
+        body: String,
+        accepted: bool,
+    },
+    Commit {
+        at: i64,
+        by: String,
+        hash: String,
+        subject: String,
+        added: u32,
+        removed: u32,
+    },
+    /// The owner's tool calls in one stretch; `calls` is `None` when the harness's
+    /// transcript cannot be read (D-202).
+    Actions {
+        at: i64,
+        by: String,
+        harness: String,
+        calls: Option<Vec<Action>>,
+    },
+}
+
+impl Extra {
+    pub fn at(&self) -> i64 {
+        match self {
+            Extra::Message { at, .. } | Extra::Commit { at, .. } | Extra::Actions { at, .. } => *at,
+        }
+    }
+}
+
+/// One `Actions` entry per stretch of `bounds` (sorted, the window's start to its
+/// end) that holds a call, each call going to the stretch whose range contains
+/// it. With no readable transcript, a single entry at the window's start.
+pub fn actions(by: &str, harness: &str, bounds: &[i64], calls: Option<Vec<Action>>) -> Vec<Extra> {
+    let (Some(first), Some(last)) = (bounds.first(), bounds.last()) else { return Vec::new() };
+    let Some(calls) = calls else {
+        return vec![Extra::Actions {
+            at: *first,
+            by: by.to_string(),
+            harness: harness.to_string(),
+            calls: None,
+        }];
+    };
+    bounds
+        .windows(2)
+        .filter_map(|w| {
+            let held: Vec<Action> = calls
+                .iter()
+                .filter(|c| c.at >= w[0] && (c.at < w[1] || (w[1] == *last && c.at == w[1])))
+                .cloned()
+                .collect();
+            (!held.is_empty()).then(|| Extra::Actions {
+                at: w[0],
+                by: by.to_string(),
+                harness: harness.to_string(),
+                calls: Some(held),
+            })
+        })
+        .collect()
 }
 
 fn word(b: u8) -> bool {
@@ -198,5 +261,43 @@ mod tests {
         let got = messages(&log, 5);
         assert_eq!(got.len(), 2);
         assert!(matches!(&got[1], Extra::Message { at: 30, .. }));
+    }
+
+    fn call(at: i64, what: &str) -> Action {
+        Action { at, tool: "ran".into(), what: what.into() }
+    }
+
+    #[test]
+    fn each_call_goes_to_the_stretch_holding_it_and_empty_stretches_drop() {
+        let calls = vec![call(5, "a"), call(15, "b"), call(20, "c"), call(25, "d"), call(40, "e")];
+        let got = actions("worker-1", "claude-code", &[10, 20, 30, 40], Some(calls));
+        let held: Vec<_> = got
+            .iter()
+            .map(|x| match x {
+                Extra::Actions { at, calls: Some(c), .. } => {
+                    (*at, c.iter().map(|c| c.what.as_str()).collect::<Vec<_>>().join(""))
+                }
+                _ => panic!("{x:?}"),
+            })
+            .collect();
+        assert_eq!(held, [(10, "b".to_string()), (20, "cd".to_string()), (30, "e".to_string())]);
+    }
+
+    #[test]
+    fn a_harness_with_no_actions_reader_says_not_available_once_for_the_window() {
+        let cursor = crate::placement::harness::by_name("cursor").expect("cursor is registered");
+        let calls = cursor.read_actions(&std::env::temp_dir());
+        assert_eq!(calls, None);
+        let got = actions("worker-4", "cursor", &[10, 20, 30], calls);
+        assert_eq!(
+            got,
+            [Extra::Actions {
+                at: 10,
+                by: "worker-4".into(),
+                harness: "cursor".into(),
+                calls: None
+            }]
+        );
+        assert!(actions("worker-1", "claude-code", &[], None).is_empty());
     }
 }
