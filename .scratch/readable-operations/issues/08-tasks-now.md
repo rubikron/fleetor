@@ -6,7 +6,7 @@ Match **mock 0** (both windows).
 
 **Blocked by:** 07.
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] Ordering, stale threshold and "landed this run" count are unit-tested with timed fixtures.
 - [ ] By goal is unchanged apart from the tab bar.

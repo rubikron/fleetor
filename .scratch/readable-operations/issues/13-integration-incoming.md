@@ -6,7 +6,7 @@ Match **mock 4, bottom**, and every row state in **mock 5**.
 
 **Blocked by:** 12.
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] The state is a pure function of the facts already read, unit-tested for each of the six states and their precedence.
 - [ ] Sort order tested.

@@ -6,7 +6,7 @@ Match **mock 3** (both windows).
 
 **Blocked by:** 10.
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] Claude Code and opencode transcripts produce action lists (tested on fixtures cut from real archived transcripts, redacted).
 - [ ] "approximate" label always present; "not available" for unreadable harnesses (test).

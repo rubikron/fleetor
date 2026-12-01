@@ -12,7 +12,7 @@ Notes: the existing scoreboard fold (WP-34) already counts receipts, reviews and
 
 **Blocked by:** 02.
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] Rows are setups across runs; the per-lineage table and pills are gone; seat-level detail is not lost (it moves to the drill-in, ticket 09).
 - [ ] Unit tests: hand-counted fixtures for each measure, dropped-as-failure, Wilson bounds against known values, the n < 5 switch, orch goals.
