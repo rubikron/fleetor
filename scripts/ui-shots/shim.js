@@ -43,6 +43,8 @@
 
   const b64 = (s) => btoa(unescape(encodeURIComponent(s)));
 
+  const taskSet = () => (view === "tasks-empty" ? fx.tasksEmpty : fx.tasks);
+
   const answers = {
     fleet_config: () => fx.config,
     fleet_next_config: () => fx.config,
@@ -52,7 +54,7 @@
     fleet_set_target: (a) => a.path,
     fleet_roster: () => fx.roster,
     fleet_attention: () => fx.attention,
-    fleet_tasks: () => (launched ? fx.tasks : fx.idleTasks),
+    fleet_tasks: () => (launched ? taskSet() : fx.idleTasks),
     fleet_integration: () => fx.integrationVariants[q.get("integration")] || fx.integration,
     fleet_stage_git: (a) => fx.stageGit.filter((f) => (a.commits || []).includes(f.commit)),
     fleet_task: () => "ok",
@@ -61,7 +63,7 @@
     fleet_launch: () => {
       setTimeout(() => {
         for (const e of fx.feed) emit("fleet://event", e);
-        for (const e of fx.tasks.events) emit("fleet://task", e);
+        for (const e of taskSet().events) emit("fleet://task", e);
       }, 50);
       launched = true;
       return { latest_seq: fx.feed.length };
@@ -160,6 +162,8 @@
     integration: "Integration",
     history: "History",
     scoreboard: "Scoreboard",
+    "tasks-bygoal": "Tasks",
+    "tasks-empty": "Tasks",
     tasksall: "Tasks",
     taskdone: "Tasks",
   };
@@ -171,11 +175,13 @@
       await until(() => document.querySelector(".terminal-host"), "launch");
       await wait(600);
       const rail = view === "task" ? "tasks" : view;
+      const byGoal = view === "tasks-bygoal" || view === "tasksall" || view === "taskdone" || view === "task";
       const allTab = () => byText(".task-tab", "All 6") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("All"));
       if (rail !== "terminals") {
         const tab = await until(() => byText(".nav__label", RAIL[rail])?.closest(".nav"), "rail " + rail);
         tab.click();
       }
+      if (byGoal) (await until(() => byText(".task-tab", "By goal") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("By goal")), "the By goal tab")).click();
       if (view === "tasksall" || view === "taskdone") (await until(allTab, "the All tab")).click();
       if (view === "taskdone") {
         const row = await until(() => [...document.querySelectorAll(".task-row:not(.task-row--goal)")].find((e) => e.textContent.includes("#2")), "task #2");

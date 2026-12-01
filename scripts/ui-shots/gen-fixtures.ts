@@ -147,7 +147,6 @@ const events = [
     accepted: true,
     tail: "test backoff::capped_at_six_hours ... ok\n\ntest result: ok. 5 passed; 0 failed",
   }),
-  chain(5, "worker-1", ago(8), { entry: "reviewed", met: true, reason: "Backoff schedule matches the spec and is tested.", requested: true }),
   chain(5, "worker-3", ago(7), { entry: "commented", text: "Jitter is seeded per delivery so tests stay deterministic." }),
 
   chain(6, "orch", ago(14), { entry: "status", status: "planned", note: "assigned to worker-4" }),
@@ -164,7 +163,7 @@ const events = [
     }),
   }),
   chain(8, "worker-1", ago(34), { entry: "taken-up", note: null }),
-  chain(8, "worker-1", ago(16), {
+  chain(8, "worker-1", ago(28), {
     entry: "receipt",
     check: "cargo test -p webhooks event_id",
     status: "exit 0",
@@ -173,8 +172,10 @@ const events = [
     accepted: true,
     tail: "test event_id::stable_across_retries ... ok\n\ntest result: ok. 3 passed; 0 failed",
   }),
-  chain(8, "worker-2", ago(13), { entry: "reviewed", met: true, reason: "Retried deliveries keep the same id.", requested: true }),
+  chain(8, "worker-2", ago(25), { entry: "reviewed", met: true, reason: "Retried deliveries keep the same id.", requested: true }),
 ];
+
+const closeNow = [3, 5, 8].map((task, i) => chain(task, "orch", ago(4 - i), { entry: "status", status: "done", note: null }));
 
 const stageGit = [
   { commit: "a41c9e2", known: true, in_integration: true, in_trunk: true },
@@ -644,6 +645,7 @@ console.log(
       attention,
       feed,
       tasks: { live: true, target: TARGET, run: LIVE, lineage: LIVE, events },
+      tasksEmpty: { live: true, target: TARGET, run: LIVE, lineage: LIVE, events: [...events, ...closeNow] },
       idleTasks: { live: false, target: TARGET, run: null, lineage: null, events: [] },
       integration,
       stageGit,

@@ -279,7 +279,7 @@ export function App() {
             </div>
 
             <div className={`stage-view ${view === "tasks" ? "" : "is-hidden"}`}>
-              <TaskBoard chain={fleet.chain} store={fleet.taskStore} ops={TASK_OPS} />
+              <TaskBoard chain={fleet.chain} store={fleet.taskStore} ops={TASK_OPS} panes={fleet.panes} />
             </div>
 
             <div className={`stage-view ${view === "integration" ? "" : "is-hidden"}`}>

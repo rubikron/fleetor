@@ -2448,3 +2448,18 @@ button.homepage__run:disabled { cursor: default; }
 .chain__sent { font-size: var(--tk-label); color: var(--fg-mute); }
 .chain { font-family: var(--sans); }
 .chain .chain__from { font-family: var(--sans); font-weight: 700; }
+
+/* WP-38 ticket 08 */
+.task-tab__n { font-size: 0.72rem; color: var(--fg-mute); margin-left: 0.4rem; }
+.tasks-view--list .task-tabs--view { margin-right: 0.1rem; }
+.tasks__none { border: 1px dashed var(--border); border-radius: 8px; padding: 1.9rem; text-align: center; color: var(--fg-mute); margin-top: 1rem; }
+.tasks__none strong { display: block; color: var(--fg); font-weight: 600; margin-bottom: 0.25rem; font-size: 1.05em; }
+.tasks__now { margin-top: 0.6rem; }
+.tasks__landed {
+  display: block; width: 100%; text-align: left; font: inherit; color: var(--fg-mute); background: transparent; border: 0;
+  border-top: 1px solid var(--border); padding: 0.8rem 0.9rem 0; margin-top: 0.6rem; cursor: pointer;
+}
+.tasks__none + .tasks__landed { padding-left: 0; margin-top: 1.4rem; }
+.tasks__landed:hover { color: var(--fg); }
+.task-row__owner small { display: block; margin-top: 0.15rem; font-weight: 400; font-size: 0.82em; color: var(--fg-mute); }
+.tasks-view--list .task-row.task-row--now { grid-template-columns: 2.4rem minmax(0, 1fr) 10.5rem 17rem; }
