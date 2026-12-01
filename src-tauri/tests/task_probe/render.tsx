@@ -252,6 +252,7 @@ process.stdout.write(
     answeredList: renderToStaticMarkup(
       <TaskBoard chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialFilter="all" />,
     ),
+    metPage: renderToStaticMarkup(<TaskBoard chain={MET} store={LIVE} ops={OPS} now={LATER} initialOpen={2} />),
     verdict: renderToStaticMarkup(
       <TaskBoard chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialOpen={2} />,
     ),

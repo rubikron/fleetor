@@ -270,6 +270,60 @@ fn the_timeline_interleaves_messages_and_commits_by_time() {
     assert!(commit.contains("committed"), "{commit}");
 }
 
+/// The title row's buttons: Edit, Flag, Remove, Release or Restore.
+fn acts_of(page: &str) -> &str {
+    let from = page.find("<span class=\"task__acts\">").expect("the title row's buttons");
+    page[from..].split("</header>").next().unwrap()
+}
+
+fn criteria(page: &str) -> Vec<&str> {
+    let table = page.split("<div class=\"task-crits\">").nth(1).expect("the criteria table");
+    table.split("<div class=\"task-crit").skip(1).collect()
+}
+
+/// Each criterion carries a mark; a verdict row says met or not met in its own colour
+/// and a not-met one takes the coral wash. A receipt is never a tick (D-108).
+#[test]
+fn criteria_rows_carry_a_mark_and_a_not_met_review_takes_the_wash() {
+    let Some(all) = rendered() else { return };
+    let page = markup(&all, "verdict");
+    let rows = criteria(&page);
+    let of = |kind: &str| {
+        *rows
+            .iter()
+            .find(|r| r.contains(&format!("task-crit__kind\">{kind}<")))
+            .unwrap_or_else(|| panic!("no {kind} row: {page}"))
+    };
+    let review = of("review");
+    assert!(
+        review.trim_start().starts_with("task-crit--bad\""),
+        "the not-met row is washed: {review}"
+    );
+    assert!(review.contains("task-crit__mark--bad\" title=\"not met\">✗<"), "{review}");
+    assert!(review.contains("<b>not met</b>"), "{review}");
+    assert!(of("vision").contains("task-crit__mark--open\" title=\"not yet\">○<"), "{page}");
+    assert!(!of("evidence").contains("✓"), "a receipt is not a verdict");
+
+    let met = markup(&all, "metPage");
+    let review = *criteria(&met).iter().find(|r| r.contains("task-crit__kind\">review<")).unwrap();
+    assert!(
+        review.contains("task-crit__mark--met\" title=\"met\">✓<") && !review.contains("--bad"),
+        "{review}"
+    );
+}
+
+/// The sidebar's two change links are neutral and muted, never coral (D-208).
+#[test]
+fn the_sidebar_change_links_are_neutral() {
+    let Some(all) = rendered() else { return };
+    let page = markup(&all, "verdict");
+    assert!(page.contains("<label class=\"task-change\">Change reviewer"), "{page}");
+    assert!(page.contains("<label class=\"task-change\">Move to another goal"), "{page}");
+    let css = std::fs::read_to_string(repo_root().join("ui/src/styles.css")).unwrap();
+    let rules: Vec<&str> = css.lines().filter(|l| l.starts_with(".task-change")).collect();
+    assert!(!rules.is_empty() && rules.iter().all(|r| !r.contains("coral")), "{rules:?}");
+}
+
 fn actions_line(page: &str) -> &str {
     let from =
         page.find("<li class=\"chain__entry chain__entry--actions").expect("an actions line");
@@ -488,7 +542,7 @@ fn a_release_shows_its_four_fields_and_returns_the_task_to_planned() {
     let page = markup(&all, "released");
     let page = page.split("<article class=\"task-page\"").nth(1).expect("an open task page");
     let facts = page.split("<aside class=\"task-facts\">").nth(1).expect("the facts column");
-    assert!(facts.contains("task__status--planned") && facts.contains("unowned"), "{facts}");
+    assert!(facts.contains("pill--quiet\">planned<") && facts.contains("unowned"), "{facts}");
 
     let releases: Vec<&str> =
         page.split("<li class=\"chain__entry chain__entry--released").skip(1).collect();
@@ -534,7 +588,7 @@ fn an_earlier_runs_owner_is_named_counted_and_can_be_released_for() {
     );
 
     let offered = markup(&all, "released");
-    let controls = offered.split("<div class=\"task-controls\">").nth(1).unwrap();
+    let controls = acts_of(&offered);
     assert!(!controls.contains(">Release<"), "an unowned task has nothing to release: {controls}");
 }
 
@@ -663,7 +717,7 @@ fn the_page_shows_the_reviewer_the_evidence_verdicts_and_the_handoff() {
     let page = markup(&all, "verdict");
     let page = page.split("<article class=\"task-page\"").nth(1).expect("an open task page");
     let facts = page.split("<aside class=\"task-facts\">").nth(1).expect("the facts column");
-    assert!(facts.contains("<span class=\"mono\">worker-3</span>, named by"), "{facts}");
+    assert!(facts.contains("worker-3, named by"), "{facts}");
     assert!(
         page.contains(">evidence<") && page.contains("cargo test -p parser — exit 0 @ a1b2c3d"),
         "{page}"
@@ -671,25 +725,29 @@ fn the_page_shows_the_reviewer_the_evidence_verdicts_and_the_handoff() {
     assert!(!page.contains("✓"), "evidence, never a tick");
 
     let verdicts: Vec<&str> = page
-        .split("chain__entry--reviewed\"")
+        .split("chain__entry--reviewed ")
         .skip(1)
         .map(|e| e.split("</li>").next().unwrap())
         .collect();
     assert_eq!(verdicts.len(), 2, "{page}");
     assert!(
-        verdicts[0].contains("worker-4") && verdicts[0].contains("reviewed it (unrequested): met"),
+        verdicts[0].contains("worker-4")
+            && verdicts[0].contains("gave a verdict (unrequested)")
+            && verdicts[0].contains(">met<"),
         "{}",
         verdicts[0]
     );
     assert!(
-        verdicts[1].contains("reviewed it: not met") && verdicts[1].contains("depth 3 still fails"),
+        verdicts[1].contains("gave a verdict")
+            && verdicts[1].contains(">not met<")
+            && verdicts[1].contains("depth 3 still fails"),
         "{}",
         verdicts[1]
     );
 
     // The reviewer control never offers the owner.
     let control = page
-        .split(">reviewer</span>")
+        .split(">Reviewer</span>")
         .nth(1)
         .expect("a reviewer control")
         .split("</select>")
@@ -711,7 +769,7 @@ fn the_page_shows_the_reviewer_the_evidence_verdicts_and_the_handoff() {
         "{handoff}"
     );
     assert!(handoff.contains("tasks still open") && handoff.contains("#3 #5"), "{handoff}");
-    assert!(goal.contains("task__status--done"), "the handoff closed the goal");
+    assert!(goal.contains("pill--ok\">done<"), "the handoff closed the goal");
 
     let form = markup(&all, "reviewerForm");
     assert!(fields(&form).contains(&"Reviewer".to_string()), "{:?}", fields(&form));
@@ -811,7 +869,7 @@ fn a_flagged_task_counts_its_flaggers_and_an_attached_one_joins_its_goal() {
     ] {
         assert!(chain.contains(text), "the chain says {text:?}: {chain}");
     }
-    let controls = page.split("<div class=\"task-controls\">").nth(1).expect("the controls");
+    let controls = acts_of(&page);
     for label in ["Flag", "Remove", "Release"] {
         assert!(controls.contains(&format!(">{label}<")), "a live task offers {label}: {controls}");
     }
@@ -823,7 +881,7 @@ fn a_flagged_task_counts_its_flaggers_and_an_attached_one_joins_its_goal() {
         "{attached}"
     );
     let goal = attached
-        .split("<span class=\"task-fact__k\">goal</span>")
+        .split("<span class=\"task-fact__k\">Goal</span>")
         .nth(1)
         .expect("the goal control");
     assert!(goal.contains("<option value=\"1\" selected=\"\">#1 one grammar"), "{goal}");
