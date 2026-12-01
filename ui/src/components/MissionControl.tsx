@@ -3,6 +3,8 @@ import {
   ORCH,
   WORKER_SLOTS,
   workerPane,
+  type Attention,
+  type AttentionMap,
   type GaugeReading,
   type PaneId,
   type PaneIdentity,
@@ -18,7 +20,8 @@ import { summary, useNow } from "./TaskBoard";
 import { gaugeView } from "../lib/contextGaugeTone";
 import { PaneGauge } from "./PaneGauge";
 import { HarnessMark } from "./PaneHead";
-import { statusTone, STATUS_LABEL } from "../lib/statusTone";
+import { AttentionBanner, AttentionWord } from "./AttentionWord";
+import { quietFor } from "../lib/attention";
 import type { ContextGaugeMap } from "../fleet/useContextGauge";
 
 const ALL_PANES: PaneId[] = [ORCH, ...WORKER_SLOTS.map(workerPane)];
@@ -68,6 +71,7 @@ interface WorkerCardProps {
   status: PaneStatus;
   identity: PaneIdentity | undefined;
   reading: GaugeReading | undefined;
+  attention: Attention | undefined;
   board: TaskRecord[];
   lineage: string | null | undefined;
   now: number;
@@ -83,6 +87,7 @@ function WorkerCard({
   status,
   identity,
   reading,
+  attention,
   board,
   lineage,
   now,
@@ -102,9 +107,23 @@ function WorkerCard({
   const review = current || pane === ORCH ? undefined : reviewedTask(board, pane, lineage);
   const idle = !current && !review && pane !== ORCH;
 
+  const detail =
+    pane === ORCH && attention ? (
+      "paint and exit only"
+    ) : attention?.error !== undefined ? (
+      <>
+        transcript · <code>{attention.error}</code>
+        {attention.text ? ` · "${attention.text}"` : ""}
+      </>
+    ) : attention?.state === "exited" ? (
+      "the process ended on its own · exit code not captured"
+    ) : attention?.state === "quiet" && attention.quiet_ms !== undefined ? (
+      `no paint for ${quietFor(attention.quiet_ms)}. cause not known.`
+    ) : null;
+
   return (
     <button
-      className={`mc-card${pane === ORCH ? " mc-card--orch" : ""}${selected ? " mc-card--selected" : ""}${idle ? " mc-card--idle" : ""}`}
+      className={`mc-card${pane === ORCH ? " mc-card--orch" : ""}${selected ? " mc-card--selected" : ""}${attention?.state === "rate-limited" || attention?.state === "errored" ? " mc-card--attention" : ""}${idle ? " mc-card--idle" : ""}`}
       data-pane={pane}
       onClick={onClick}
       title={title}
@@ -115,9 +134,7 @@ function WorkerCard({
         </span>
         <HarnessMark identity={identity} block="mc-card__mark" />
         {unread && <span className="mc-card__unread" title="new output" aria-label="new output" />}
-        <span className={`mc-card__status mono mc-card__status--${statusTone(status)}`}>
-          {STATUS_LABEL[status]}
-        </span>
+        <AttentionWord status={status} attention={attention} block="mc-card__status" />
       </span>
       {pct === null ? (
         <PaneGauge reading={reading} block="mc-card__gauge" className="mono" />
@@ -138,6 +155,7 @@ function WorkerCard({
         </span>
       )}
       {idle && <span className="mc-card__task mc-card__task--none">No task claimed</span>}
+      {detail && <span className="mc-card__detail">{detail}</span>}
       {(current || flags.length > 0) && (
         <span className="mc-card__chips">
           {current && (
@@ -173,6 +191,8 @@ interface CardsProps {
   statuses: Record<PaneId, PaneStatus>;
   panes: PaneIdentityMap;
   gauges: ContextGaugeMap;
+  attention: AttentionMap;
+  attentionFailed: boolean;
   /// The task store's chain, and which session is reading it.
   chain: ChainEvent[];
   taskStore: TaskStoreInfo | null;
@@ -195,6 +215,8 @@ export function MissionControl({
   statuses,
   panes,
   gauges,
+  attention,
+  attentionFailed,
   messages,
   chain,
   taskStore,
@@ -217,6 +239,7 @@ export function MissionControl({
 
   return (
     <div className="mission-control">
+      {attentionFailed && <AttentionBanner />}
       <div className="mission-control__grid">
         {ALL_PANES.map((pane) => (
           <WorkerCard
@@ -225,6 +248,7 @@ export function MissionControl({
             status={statuses[pane] ?? "idle"}
             identity={panes[pane]}
             reading={gauges[pane]}
+            attention={attention[pane]}
             board={board}
             lineage={taskStore?.lineage}
             now={now}
@@ -284,6 +308,8 @@ export function HomeCards({
   statuses,
   panes,
   gauges,
+  attention,
+  attentionFailed,
   chain,
   taskStore,
   selected,
@@ -295,6 +321,7 @@ export function HomeCards({
   const board = useMemo(() => replayBoard(chain), [chain]);
   return (
     <div className="home-cards">
+      {attentionFailed && <AttentionBanner />}
       {ALL_PANES.map((pane) => (
         <WorkerCard
           key={pane}
@@ -302,6 +329,7 @@ export function HomeCards({
           status={statuses[pane] ?? "idle"}
           identity={panes[pane]}
           reading={gauges[pane]}
+          attention={attention[pane]}
           board={board}
           lineage={taskStore?.lineage}
           now={now}

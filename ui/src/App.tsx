@@ -26,6 +26,7 @@ import { FeedView } from "./components/FeedView";
 import { useFleet } from "./fleet/useFleet";
 import { useRuns } from "./fleet/useRuns";
 import { useContextGauge } from "./fleet/useContextGauge";
+import { useAttention } from "./fleet/useAttention";
 import { useZoom } from "./ui/useZoom";
 import { useSidebarCollapse } from "./ui/useSidebarCollapse";
 import { usePaneJump } from "./ui/usePaneJump";
@@ -75,6 +76,7 @@ export function App() {
   // before `started`, no pane exists to sample and every tick would just be
   // an empty roster.
   const gauges = useContextGauge(fleet.ready && started);
+  const attention = useAttention(fleet.ready && started);
   const zoom = useZoom();
   const sidebar = useSidebarCollapse();
   const themeControls = useTheme();
@@ -205,6 +207,7 @@ export function App() {
           view={view}
           onSelect={setView}
           messageCount={fleet.messages.length}
+          attention={attention.map}
           collapsed={sidebar.collapsed}
           onToggleCollapse={sidebar.toggle}
         />
@@ -227,6 +230,8 @@ export function App() {
                 onStatus={onStatus}
                 onRestart={restart}
                 gauges={gauges}
+                attention={attention.map}
+                attentionFailed={attention.failed}
                 messages={fleet.messages}
                 chain={fleet.chain}
                 taskStore={fleet.taskStore}
@@ -248,6 +253,8 @@ export function App() {
                         statuses,
                         panes: fleet.panes,
                         gauges,
+                        attention: attention.map,
+                        attentionFailed: attention.failed,
                         chain: fleet.chain,
                         taskStore: fleet.taskStore,
                         selected: selectedPane,

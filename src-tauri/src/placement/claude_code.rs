@@ -352,6 +352,19 @@ impl Harness for ClaudeCode {
         jsonl_usage(source)
     }
 
+    fn read_attention(
+        &self,
+        source: &crate::context_gauge::TranscriptSource,
+        spawned: std::time::SystemTime,
+    ) -> Option<crate::attention::TranscriptVerdict> {
+        let path =
+            latest_transcript(&project_dir(source), source.harness.spec().transcript.file_ext)?;
+        if std::fs::metadata(&path).and_then(|m| m.modified()).ok()? < spawned {
+            return None;
+        }
+        last_turn_verdict(&read_tail(&path, ATTENTION_TAIL_BYTES)?)
+    }
+
     fn read_operator_login(&self, _operator_home: Option<&Path>) -> Option<OperatorLogin> {
         let out = std::process::Command::new("security")
             .args(["find-generic-password", "-s", KEYCHAIN_SERVICE, "-w"])
@@ -837,6 +850,48 @@ fn last_turn_usage(transcript: &str) -> Option<u32> {
     })
 }
 
+/// How much of a transcript's end a poll reads (D-174).
+const ATTENTION_TAIL_BYTES: u64 = 128 * 1024;
+
+/// The last `max` bytes of a file as text, starting at a line boundary.
+pub(crate) fn read_tail(path: &Path, max: u64) -> Option<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = std::fs::File::open(path).ok()?;
+    let len = file.metadata().ok()?.len();
+    let cut = len > max;
+    if cut {
+        file.seek(SeekFrom::Start(len - max)).ok()?;
+    }
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes).ok()?;
+    let text = String::from_utf8_lossy(&bytes);
+    if !cut {
+        return Some(text.into_owned());
+    }
+    text.split_once('\n').map(|(_, rest)| rest.to_string())
+}
+
+/// The last `assistant` or `user` line decides: an error line there is the
+/// verdict, anything else clears it (D-174).
+pub(crate) fn last_turn_verdict(tail: &str) -> Option<crate::attention::TranscriptVerdict> {
+    let entry = tail.lines().rev().find_map(|line| {
+        let entry: serde_json::Value = serde_json::from_str(line).ok()?;
+        matches!(entry.get("type")?.as_str()?, "assistant" | "user").then_some(entry)
+    })?;
+    if !entry.get("isApiErrorMessage")?.as_bool()? {
+        return None;
+    }
+    let error = entry.get("error").and_then(|v| v.as_str()).unwrap_or_default();
+    let status = entry.get("apiErrorStatus").and_then(|v| v.as_u64());
+    let text =
+        entry.pointer("/message/content/0/text").and_then(|v| v.as_str()).unwrap_or_default();
+    Some(crate::attention::TranscriptVerdict {
+        rate_limited: status == Some(429) || error == "rate_limit",
+        error: error.to_string(),
+        text: text.to_string(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1156,5 +1211,67 @@ mod tests {
         let transcript = [assistant_line(390, 0, 500_000), assistant_line(0, 0, 0)].join("\n");
         assert_eq!(last_turn_usage(&transcript), Some(500_390));
         assert_eq!(last_turn_usage(&assistant_line(0, 0, 0)), None);
+    }
+
+    /// Shape copied from a line archived under `~/.fleetor/runs` (claude 2.1.302).
+    const AUTH_ERROR: &str = r#"{"type":"assistant","message":{"model":"<synthetic>","role":"assistant","stop_reason":"stop_sequence","usage":{"input_tokens":0,"output_tokens":0},"content":[{"type":"text","text":"OAuth token revoked · Please run /login"}]},"error":"authentication_failed","isApiErrorMessage":true,"apiErrorStatus":401}"#;
+    const END_TURN: &str = r#"{"type":"assistant","message":{"role":"assistant","stop_reason":"end_turn","usage":{"input_tokens":5},"content":[{"type":"text","text":"done"}]}}"#;
+    const TURN_DURATION: &str = r#"{"type":"system","subtype":"turn_duration","durationMs":10}"#;
+
+    #[test]
+    fn an_error_line_as_the_last_turn_is_errored() {
+        let tail = format!("{END_TURN}\n{AUTH_ERROR}\n{TURN_DURATION}\n");
+        let verdict = last_turn_verdict(&tail).expect("verdict");
+        assert!(!verdict.rate_limited);
+        assert_eq!(verdict.error, "authentication_failed");
+        assert_eq!(verdict.text, "OAuth token revoked · Please run /login");
+    }
+
+    #[test]
+    fn an_error_transcript_older_than_the_pane_is_not_read() {
+        let home = std::env::temp_dir().join(format!("wp35-stale-{}", std::process::id()));
+        let source = TranscriptSource {
+            harness: &ClaudeCode,
+            config_dir: home.join("cfg"),
+            cwd: home.join("work"),
+            window_tokens: None,
+        };
+        let dir = project_dir(&source);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("old.jsonl"), format!("{AUTH_ERROR}\n")).unwrap();
+        let before = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+        let after = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
+        assert!(ClaudeCode.read_attention(&source, before).is_some());
+        assert_eq!(ClaudeCode.read_attention(&source, after), None);
+        std::fs::remove_dir_all(&home).ok();
+    }
+
+    #[test]
+    fn a_normal_turn_after_the_error_clears_it() {
+        assert_eq!(last_turn_verdict(&format!("{AUTH_ERROR}\n{END_TURN}\n")), None);
+        assert_eq!(last_turn_verdict(&format!("{END_TURN}\n{TURN_DURATION}\n")), None);
+        assert_eq!(last_turn_verdict(""), None);
+    }
+
+    #[test]
+    fn a_429_or_rate_limit_error_value_is_rate_limited() {
+        let by_status = AUTH_ERROR.replace("401", "429");
+        assert!(last_turn_verdict(&by_status).expect("verdict").rate_limited);
+        let by_value = AUTH_ERROR.replace("authentication_failed", "rate_limit");
+        assert!(last_turn_verdict(&by_value).expect("verdict").rate_limited);
+    }
+
+    #[test]
+    fn the_tail_read_is_bounded_and_starts_on_a_line() {
+        let dir = std::env::temp_dir().join(format!("wp35-tail-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.jsonl");
+        let filler = format!("{END_TURN}\n").repeat(5_000);
+        std::fs::write(&path, format!("{filler}{AUTH_ERROR}\n")).unwrap();
+        let tail = read_tail(&path, 4096).expect("tail");
+        assert!(tail.len() <= 4096 && tail.len() < filler.len());
+        assert!(tail.lines().all(|l| serde_json::from_str::<serde_json::Value>(l).is_ok()));
+        assert!(last_turn_verdict(&tail).is_some());
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

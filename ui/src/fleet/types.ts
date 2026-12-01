@@ -239,6 +239,21 @@ export const DEFAULT_YOUR_LOGIN = "default (your login)";
 /// no name for because an unspawned pane simply is not in its registry.
 export type PaneStatus = "idle" | "live" | "dead";
 
+/// `attention::PaneAttention` (WP-35). A pane with no entry has no signal.
+export type AttentionState = "working" | "quiet" | "rate-limited" | "errored" | "exited";
+
+export interface Attention {
+  pane: PaneId;
+  state: AttentionState;
+  /// Quiet only: ms since the last paint, as of the read.
+  quiet_ms?: number;
+  /// Rate-limited and errored only: the transcript's own error value and text.
+  error?: string;
+  text?: string;
+}
+
+export type AttentionMap = Partial<Record<PaneId, Attention>>;
+
 /// `fleetor_core::task::TaskStatus`. A status is what someone said, never a
 /// verified fact, so nothing renders `done` as a tick.
 /// `removed` is set by a removal only, never typed as a status.

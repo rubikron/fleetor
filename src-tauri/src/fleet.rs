@@ -1956,6 +1956,29 @@ pub fn fleet_roster(state: State<'_, FleetState>) -> Result<Vec<PaneEntry>, Stri
         .map_err(|_| "the fleet app took the roster request but never answered".to_string())
 }
 
+/// Each pane's attention, read on demand (WP-35). UI only: not in `fleet roster`,
+/// and nothing on the message path calls it.
+pub fn attention_snapshot(
+    state: &FleetState,
+    registry: &PaneRegistry,
+) -> Vec<crate::attention::PaneAttention> {
+    let gauges = state
+        .0
+        .lock()
+        .ok()
+        .and_then(|guard| guard.as_ref().map(|fleet| fleet.gauges.clone()))
+        .unwrap_or_default();
+    crate::attention::snapshot(registry, &gauges)
+}
+
+#[tauri::command]
+pub fn fleet_attention(
+    state: State<'_, FleetState>,
+    registry: State<'_, Arc<PaneRegistry>>,
+) -> Vec<crate::attention::PaneAttention> {
+    attention_snapshot(&state, &registry)
+}
+
 // --- the operator's own messages (WP-07) --------------------------------------
 
 /// What the composer's target select can be set to, beyond a pane's own name.

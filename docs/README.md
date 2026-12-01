@@ -55,6 +55,7 @@ Each is stamped with the Claude Code version it measured; re-measure on a CC upd
 | [`live-baseline.md`](./notes/live-baseline.md) | The checks a new harness must pass in a running fleet — message, commit, guardrail refusals, clean repo, clear/compact/resume — with results per harness | checklist; cursor-agent 2026.10.22-27dcf5f |
 | [`fleetor-working-loop.html`](./notes/fleetor-working-loop.html) | The working-loop design and its UI mockups, which the Tasks screens and the cards follow (D-119–D-121) | mockup, 2026-10 |
 | [`wp-36-mockup.html`](./notes/wp-36-mockup.html) | The read-only Integration view: populated, empty, loading, unavailable, error and non-git states (WP-36, slices 1, 2, 4) | mockup, 2026-12 |
+| [`wp-35-mockup.html`](./notes/wp-35-mockup.html) | The WP-35 attention words on cards, heads and the sidebar, every state, and the questions it raises | mockup, 2026-12 |
 
 ## Roadmap (`docs/roadmap/`)
 

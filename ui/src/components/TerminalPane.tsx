@@ -24,7 +24,7 @@ import { THEME_MORPH_MS, easeThemeMorph, mixTheme, warmTheme, warmThemeLight } f
 import { onPaneExit, onPaneOutput, resizePane, spawnPane, writePane } from "../fleet/api";
 import { stopListening } from "../fleet/listeners";
 import { PaneHead } from "./PaneHead";
-import type { GaugeReading, PaneId, PaneIdentity, PaneStatus } from "../fleet/types";
+import type { Attention, GaugeReading, PaneId, PaneIdentity, PaneStatus } from "../fleet/types";
 import type { Theme } from "../ui/useTheme";
 
 // Raw pty bytes arrive base64-encoded so escape sequences and multibyte UTF-8
@@ -68,6 +68,7 @@ interface TerminalPaneProps {
   /// pane has not been asked yet, and only the orchestrator — out of scope by
   /// construction — shows nothing at all. `undefined` means `pending`.
   gauge?: GaugeReading;
+  attention?: Attention;
   /// xterm's fontSize in px, driven by the app-wide zoom factor
   /// (TERMINAL_FONT_SIZE_PX * zoom — see ui/useZoom.ts). Read once as the
   /// initial value at mount; changes afterward are applied by a separate
@@ -96,6 +97,7 @@ export function TerminalPane({
   status,
   identity,
   gauge,
+  attention,
   fontSize,
   theme,
   onStatus,
@@ -408,6 +410,7 @@ export function TerminalPane({
         status={status}
         identity={identity}
         gauge={gauge}
+        attention={attention}
         started={started}
         onRestart={onRestart}
       />
