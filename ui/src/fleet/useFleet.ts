@@ -64,6 +64,8 @@ function mergeChain(have: ChainEvent[], incoming: ChainEvent[]): ChainEvent[] {
 
 export interface FleetView {
   ready: boolean;
+  /// The fleet listeners are attached, so a launch's events will be heard.
+  listening: boolean;
   error: string | null;
   feed: FleetEvent[];
   messages: MessageEvent[];
@@ -111,6 +113,7 @@ export function useFleet(): FleetView {
   const [panes, setPanes] = useState<PaneIdentityMap>({});
   const [configNonce, setConfigNonce] = useState(0);
   const listenerReady = useRef(false);
+  const [listening, setListening] = useState(false);
   // The reset a launch in flight is owed, taken exactly once.
   const owedReset = useRef<(() => void) | null>(null);
 
@@ -226,6 +229,7 @@ export function useFleet(): FleetView {
           return;
         }
         listenerReady.current = true;
+        setListening(true);
       } catch (e) {
         if (!cancelled) setError(String(e));
       }
@@ -280,6 +284,7 @@ export function useFleet(): FleetView {
 
   return {
     ready,
+    listening,
     error,
     feed,
     messages,

@@ -18,6 +18,7 @@ pub mod fleet;
 /// the delivery path can read (Tier 1.4; `tests/write_guardrail.rs` is the
 /// tripwire).
 pub mod guardrail;
+pub mod launch_spec;
 mod orphans;
 /// Where a pane is placed (WP-21) — the one module that owns the order a pane
 /// is brought up in. `placement::spawn`, which shapes the process itself, is its
@@ -41,15 +42,34 @@ use tauri::{Emitter, Manager, WindowEvent};
 const WINDOW_REVEAL_FALLBACK_MS: u64 = 2500;
 
 pub fn run() {
+    let gate = Arc::new(GateHold::default());
+    let pending = launch_spec::PendingLaunch::default();
+    // A spec is applied before the window exists, so a bad one never opens it (D-221).
+    match launch_spec::path_from_args(std::env::args().skip(1)) {
+        Ok(None) => {}
+        Ok(Some(path)) => match launch_spec::apply_file(&path, &gate) {
+            Ok(()) => pending.set(),
+            Err(why) => {
+                eprintln!("fleetor-shell --launch {}: {why}", path.display());
+                std::process::exit(2);
+            }
+        },
+        Err(why) => {
+            eprintln!("fleetor-shell: {why}");
+            std::process::exit(2);
+        }
+    }
+
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(FleetState::default())
+        .manage(pending)
         // **The start gate's own state, managed for the app rather than for a
         // fleet** (WP-25 #36). The gate always describes the *next* fleet, so what
         // it renders from — the harness readings and the operator's seat selection
         // — cannot live on a fleet. A launch copies the seats onto the fleet it
         // builds (D-099).
-        .manage(Arc::new(GateHold::default()))
+        .manage(gate)
         .setup(|app| {
             // Before this session spawns anything of its own: reap whatever a
             // crash or Force Quit left running from the last one. The close
@@ -119,6 +139,7 @@ pub fn run() {
             fleet::run_rename,
             fleet::run_delete,
             fleet::run_export,
+            launch_spec::fleet_take_pending_launch,
         ])
         .on_window_event(|window, event| {
             let WindowEvent::CloseRequested { .. } = event else { return };
