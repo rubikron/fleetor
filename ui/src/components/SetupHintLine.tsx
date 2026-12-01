@@ -1,5 +1,5 @@
 // The start gate's one-line hint under a seat's model (WP-38, D-204): what the record
-// says about that setup. Numbers mono, the rest sans, never a verdict.
+// says about that setup. The block reuses the Scoreboard's track and pips; never a verdict.
 
 import type { SetupRow } from "../fleet/types";
 import type { SetupHint, SetupKey } from "../fleet/setupHint";
@@ -28,24 +28,50 @@ export function SetupHintLine({
     </button>
   );
   if (hint.kind === "few") {
+    const noun = orch ? (row.n === 1 ? "goal" : "goals") : row.n === 1 ? "task" : "tasks";
     return (
-      <p className="seat-row__hint">
-        {mono(String(row.n))} {orch ? (row.n === 1 ? "goal" : "goals") : row.n === 1 ? "task" : "tasks"} so far {link}
+      <p className="seat-row__hint seat-row__hint--rich">
+        <span className="sb-pips seat-row__hint-block" aria-hidden="true">
+          <span className="row">
+            {Array.from({ length: row.n }, (_, i) => (
+              <i key={i} className={i < row.confirmed.k ? "f" : ""} />
+            ))}
+          </span>
+        </span>
+        <span className="seat-row__hint-text">
+          {mono(String(row.n))} {noun} so far {link}
+        </span>
       </p>
     );
   }
   const iv = row.confirmed.interval;
   const cost = orch ? null : price(row.cost);
   return (
-    <p className="seat-row__hint">
-      {mono(`${row.confirmed.k} of ${row.n}`)} {orch ? "goals met" : "confirmed"}
-      {iv && <> ({mono(`${Math.round(iv.lo)}–${Math.round(iv.hi)}%`)})</>}
-      {cost && <> · {mono(cost)} per accepted task</>}
-      {" · "}
-      <span className="seat-row__hint-nb">
-        {mono(String(row.runs))} {row.runs === 1 ? "run" : "runs"}
-      </span>{" "}
-      {link}
+    <p className="seat-row__hint seat-row__hint--rich">
+      {iv && (
+        <span className="sb-wh sb-wh--conf seat-row__hint-block">
+          <span className="v">
+            <b>
+              {row.confirmed.k} of {row.n}
+            </b>
+            <em>
+              {Math.round(iv.lo)}–{Math.round(iv.hi)}%
+            </em>
+          </span>
+          <span className="sb-track" aria-hidden="true">
+            <span className="iv" style={{ ["--lo" as string]: iv.lo, ["--hi" as string]: iv.hi }} />
+            <span className="dot" style={{ ["--p" as string]: iv.pct }} />
+          </span>
+        </span>
+      )}
+      <span className="seat-row__hint-text">
+        {orch ? "goals met" : "confirmed"}
+        {cost && <> · {mono(cost)} per accepted task</>} ·{" "}
+        <span className="seat-row__hint-nb">
+          {mono(String(row.runs))} {row.runs === 1 ? "run" : "runs"}
+        </span>{" "}
+        {link}
+      </span>
     </p>
   );
 }
