@@ -9,7 +9,7 @@ fail() { echo "smoke-bundle: $*" >&2; exit 1; }
 
 tmp=$(mktemp -d)
 pid=
-cleanup() { [ -n "$pid" ] && kill "$pid" 2>/dev/null; rm -rf "$tmp"; }
+cleanup() { [ -z "$pid" ] || { kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; }; rm -rf "$tmp"; }
 trap cleanup EXIT
 mkdir "$tmp/home"
 cp tests/fake-pane/fake-pane.sh "$tmp/fake-pane.sh"
