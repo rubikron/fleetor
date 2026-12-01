@@ -10,6 +10,11 @@ import { HomeCards, MissionControl } from "../../../ui/src/components/MissionCon
 import { TaskBoard, type TaskOps } from "../../../ui/src/components/TaskBoard";
 import type { ChainEntry, ChainEvent, FleetEvent, PaneId, TaskBlock, TimelineExtra } from "../../../ui/src/fleet/types";
 import type { TaskStoreInfo } from "../../../ui/src/fleet/useFleet";
+import { STALE_AFTER_MS, awaitingVerdict, isStale, landedThisRun, nowList } from "../../../ui/src/fleet/now";
+import { replayBoard } from "../../../ui/src/fleet/board";
+import type { ComponentProps } from "react";
+
+const ByGoal = (props: ComponentProps<typeof TaskBoard>) => <TaskBoard initialTab="goal" {...props} />;
 
 let seq = 0;
 const at = (task: number, from: PaneId, entry: ChainEntry, run = "run-1"): ChainEvent => ({
@@ -180,27 +185,90 @@ const OPS: TaskOps = { run: async () => "1", message: async () => {} };
 
 const notice = (seq: number, text: string): FleetEvent => ({ seq, type: "notice", level: "info", text });
 
+// Now: #4 acted 5m before NOW, #3 exactly 15m, #2 30m; #5 is not taken up; #6 landed in run-2, #7 in run-1.
+const N0 = 1_790_000_000_000;
+const NOW_AT = N0 + 60 * 60_000;
+const atN = (task: number, from: PaneId, min: number, entry: ChainEntry, run = "run-2"): ChainEvent => ({
+  seq: ++seq,
+  type: "chain",
+  task,
+  from,
+  at: N0 + min * 60_000,
+  run,
+  lineage: "lin-2",
+  entry,
+});
+const reviewed = (block: TaskBlock): TaskBlock => ({ ...block, reviewer: "worker-4" });
+const NOW_CHAIN: ChainEvent[] = [
+  atN(1, "operator", 0, { entry: "opened", block: goal }),
+  atN(2, "orch", 1, { entry: "opened", block: task("old and quiet", "worker-1", 1) }),
+  atN(3, "orch", 1, { entry: "opened", block: reviewed(task("on the line", "worker-2", 1)) }),
+  atN(4, "orch", 1, { entry: "opened", block: task("fresh", "worker-3", 1) }),
+  atN(5, "orch", 1, { entry: "opened", block: task("not yet taken up", "worker-4", 1) }),
+  atN(6, "orch", 1, { entry: "opened", block: task("landed now", "worker-1", 1) }),
+  atN(7, "orch", 1, { entry: "opened", block: task("landed earlier", "worker-1", 1) }),
+  atN(2, "worker-1", 25, { entry: "taken-up" }),
+  atN(2, "worker-1", 30, { entry: "commented", text: "still reading" }),
+  atN(3, "worker-2", 40, { entry: "taken-up" }),
+  atN(3, "worker-2", 45, {
+    entry: "receipt",
+    check: "cargo test",
+    status: "exit 0",
+    branch: "fleet/x/worker-2",
+    commit: "a1b2c3d",
+    uncommitted: false,
+    accepted: true,
+  }),
+  atN(4, "worker-3", 50, { entry: "taken-up" }),
+  atN(4, "worker-3", 55, { entry: "commented", text: "tokenizer first" }),
+  atN(6, "worker-1", 10, { entry: "taken-up" }),
+  atN(6, "worker-1", 20, { entry: "status", status: "done" }),
+  atN(7, "worker-1", 11, { entry: "taken-up" }, "run-1"),
+  atN(7, "worker-1", 21, { entry: "status", status: "done" }, "run-1"),
+];
+const NOW_BOARD = replayBoard(NOW_CHAIN);
+const rec = (n: number) => NOW_BOARD.find((r) => r.number === n)!;
+const pure = {
+  stale: STALE_AFTER_MS,
+  order: nowList(NOW_BOARD, "any").map((r) => r.number),
+  workerThree: nowList(NOW_BOARD, "worker-3").map((r) => r.number),
+  staleAt: [2, 3, 4].map((n) => isStale(rec(n), NOW_AT)),
+  edge: [
+    isStale(rec(4), N0 + 55 * 60_000 + STALE_AFTER_MS),
+    isStale(rec(4), N0 + 55 * 60_000 + STALE_AFTER_MS + 1),
+  ],
+  landed: [landedThisRun(NOW_BOARD, "run-2"), landedThisRun(NOW_BOARD, "run-1"), landedThisRun(NOW_BOARD, null)],
+  verdict: [awaitingVerdict(rec(3)), awaitingVerdict(rec(2))],
+};
+const NOW_FACTS = [{ commit: "a1b2c3d", known: true, in_integration: false, in_trunk: false }];
+const nowBoard = (chain: ChainEvent[], props: Partial<ComponentProps<typeof TaskBoard>> = {}) =>
+  renderToStaticMarkup(<TaskBoard chain={chain} store={LIVE} ops={OPS} now={NOW_AT} stageFacts={NOW_FACTS} {...props} />);
+
 process.stdout.write(
   JSON.stringify({
-    list: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={LIVE} ops={OPS} initialFilter="all" />),
+    pure,
+    nowList: nowBoard(NOW_CHAIN),
+    nowEmpty: nowBoard(NOW_CHAIN.filter((e) => e.task !== 2 && e.task !== 3 && e.task !== 4)),
+    nowByGoal: nowBoard(NOW_CHAIN, { initialTab: "goal" }),
+    list: renderToStaticMarkup(<ByGoal chain={CHAIN} store={LIVE} ops={OPS} initialFilter="all" />),
     // The default tab is Open.
-    openTab: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={LIVE} ops={OPS} />),
+    openTab: renderToStaticMarkup(<ByGoal chain={CHAIN} store={LIVE} ops={OPS} />),
     thisRun: renderToStaticMarkup(
-      <TaskBoard chain={CHAIN} store={LIVE} ops={OPS} initialFilter="all" initialRun="this" />,
+      <ByGoal chain={CHAIN} store={LIVE} ops={OPS} initialFilter="all" initialRun="this" />,
     ),
-    noRun: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={{ ...LIVE, run: null }} ops={OPS} />),
-    page: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={LIVE} ops={OPS} initialOpen={2} />),
+    noRun: renderToStaticMarkup(<ByGoal chain={CHAIN} store={{ ...LIVE, run: null }} ops={OPS} />),
+    page: renderToStaticMarkup(<ByGoal chain={CHAIN} store={LIVE} ops={OPS} initialOpen={2} />),
     timeline: renderToStaticMarkup(
-      <TaskBoard chain={CHAIN} store={LIVE} ops={OPS} initialOpen={2} initialExtras={EXTRAS} />,
+      <ByGoal chain={CHAIN} store={LIVE} ops={OPS} initialOpen={2} initialExtras={EXTRAS} />,
     ),
-    readonly: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={GATE} ops={OPS} initialOpen={2} />),
-    newGoal: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={LIVE} ops={OPS} initialForm="goal" />),
-    newTask: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={LIVE} ops={OPS} initialForm="task" />),
+    readonly: renderToStaticMarkup(<ByGoal chain={CHAIN} store={GATE} ops={OPS} initialOpen={2} />),
+    newGoal: renderToStaticMarkup(<ByGoal chain={CHAIN} store={LIVE} ops={OPS} initialForm="goal" />),
+    newTask: renderToStaticMarkup(<ByGoal chain={CHAIN} store={LIVE} ops={OPS} initialForm="task" />),
     editing: renderToStaticMarkup(
-      <TaskBoard chain={CHAIN} store={LIVE} ops={OPS} initialOpen={2} initialEdit />,
+      <ByGoal chain={CHAIN} store={LIVE} ops={OPS} initialOpen={2} initialEdit />,
     ),
-    closed: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={LIVE} ops={OPS} initialFilter="closed" />),
-    noMatch: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={LIVE} ops={OPS} initialOwner="worker-1" />),
+    closed: renderToStaticMarkup(<ByGoal chain={CHAIN} store={LIVE} ops={OPS} initialFilter="closed" />),
+    noMatch: renderToStaticMarkup(<ByGoal chain={CHAIN} store={LIVE} ops={OPS} initialOwner="worker-1" />),
     // Newest first: the take-up arrived after run-log seq 1, the done after seq 2.
     activity: renderToStaticMarkup(
       <EventFeed
@@ -211,46 +279,46 @@ process.stdout.write(
         ]}
       />,
     ),
-    dropped: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={LIVE} ops={OPS} initialOpen={3} />),
+    dropped: renderToStaticMarkup(<ByGoal chain={CHAIN} store={LIVE} ops={OPS} initialOpen={3} />),
     released: renderToStaticMarkup(
-      <TaskBoard chain={HANDED_ON} store={LIVE} ops={OPS} initialOpen={5} />,
+      <ByGoal chain={HANDED_ON} store={LIVE} ops={OPS} initialOpen={5} />,
     ),
     releasing: renderToStaticMarkup(
-      <TaskBoard chain={HANDED_ON} store={LIVE} ops={OPS} initialOpen={6} initialRelease />,
+      <ByGoal chain={HANDED_ON} store={LIVE} ops={OPS} initialOpen={6} initialRelease />,
     ),
     released_activity: renderToStaticMarkup(
       <EventFeed feed={[notice(1, "first")]} tasks={[{ event: HANDED_ON[13], after: 1 }, { event: HANDED_ON[14], after: 1 }]} />,
     ),
-    releasingList: renderToStaticMarkup(<TaskBoard chain={HANDED_ON} store={LIVE} ops={OPS} />),
+    releasingList: renderToStaticMarkup(<ByGoal chain={HANDED_ON} store={LIVE} ops={OPS} />),
     monitor: renderToStaticMarkup(
-      <TaskBoard chain={REVIEWED} store={LIVE} ops={OPS} now={LATER} initialFilter="all" />,
+      <ByGoal chain={REVIEWED} store={LIVE} ops={OPS} now={LATER} initialFilter="all" />,
     ),
     early: renderToStaticMarkup(
-      <TaskBoard chain={REVIEWED} store={LIVE} ops={OPS} now={ASSIGNED.at + 4 * 60_000} initialFilter="all" />,
+      <ByGoal chain={REVIEWED} store={LIVE} ops={OPS} now={ASSIGNED.at + 4 * 60_000} initialFilter="all" />,
     ),
     answeredList: renderToStaticMarkup(
-      <TaskBoard chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialFilter="all" />,
+      <ByGoal chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialFilter="all" />,
     ),
     verdict: renderToStaticMarkup(
-      <TaskBoard chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialOpen={2} />,
+      <ByGoal chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialOpen={2} />,
     ),
     stripNotMet: renderToStaticMarkup(
-      <TaskBoard chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialFilter="all" stageFacts={[]} />,
+      <ByGoal chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialFilter="all" stageFacts={[]} />,
     ),
     stripTrunk: renderToStaticMarkup(
-      <TaskBoard chain={MET} store={LIVE} ops={OPS} now={LATER} initialFilter="all" stageFacts={LANDED} />,
+      <ByGoal chain={MET} store={LIVE} ops={OPS} now={LATER} initialFilter="all" stageFacts={LANDED} />,
     ),
     stripUnknown: renderToStaticMarkup(
-      <TaskBoard chain={MET} store={LIVE} ops={OPS} now={LATER} initialFilter="all" stageFacts={MISSING} />,
+      <ByGoal chain={MET} store={LIVE} ops={OPS} now={LATER} initialFilter="all" stageFacts={MISSING} />,
     ),
     stripPage: renderToStaticMarkup(
-      <TaskBoard chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialOpen={2} stageFacts={[]} />,
+      <ByGoal chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialOpen={2} stageFacts={[]} />,
     ),
     handoff: renderToStaticMarkup(
-      <TaskBoard chain={REVIEWED} store={LIVE} ops={OPS} now={LATER} initialOpen={1} />,
+      <ByGoal chain={REVIEWED} store={LIVE} ops={OPS} now={LATER} initialOpen={1} />,
     ),
     reviewerForm: renderToStaticMarkup(
-      <TaskBoard chain={REVIEWED} store={LIVE} ops={OPS} now={LATER} initialForm="task" />,
+      <ByGoal chain={REVIEWED} store={LIVE} ops={OPS} now={LATER} initialForm="task" />,
     ),
     cards: renderToStaticMarkup(
       <MissionControl
@@ -286,40 +354,40 @@ process.stdout.write(
         now={LATER}
       />,
     ),
-    flagged: renderToStaticMarkup(<TaskBoard chain={CURATED} store={LIVE} ops={OPS} initialOpen={2} />),
-    curatedList: renderToStaticMarkup(<TaskBoard chain={CURATED} store={LIVE} ops={OPS} />),
-    attached: renderToStaticMarkup(<TaskBoard chain={CURATED} store={LIVE} ops={OPS} initialOpen={3} />),
-    unowned: renderToStaticMarkup(<TaskBoard chain={CURATED} store={LIVE} ops={OPS} initialOwner="unowned" />),
+    flagged: renderToStaticMarkup(<ByGoal chain={CURATED} store={LIVE} ops={OPS} initialOpen={2} />),
+    curatedList: renderToStaticMarkup(<ByGoal chain={CURATED} store={LIVE} ops={OPS} />),
+    attached: renderToStaticMarkup(<ByGoal chain={CURATED} store={LIVE} ops={OPS} initialOpen={3} />),
+    unowned: renderToStaticMarkup(<ByGoal chain={CURATED} store={LIVE} ops={OPS} initialOwner="unowned" />),
     flagging: renderToStaticMarkup(
-      <TaskBoard chain={CURATED} store={LIVE} ops={OPS} initialOpen={2} initialMode="flag" />,
+      <ByGoal chain={CURATED} store={LIVE} ops={OPS} initialOpen={2} initialMode="flag" />,
     ),
     removing: renderToStaticMarkup(
-      <TaskBoard chain={CURATED} store={LIVE} ops={OPS} initialOpen={2} initialMode="remove" />,
+      <ByGoal chain={CURATED} store={LIVE} ops={OPS} initialOpen={2} initialMode="remove" />,
     ),
-    removed: renderToStaticMarkup(<TaskBoard chain={REMOVED} store={LIVE} ops={OPS} />),
+    removed: renderToStaticMarkup(<ByGoal chain={REMOVED} store={LIVE} ops={OPS} />),
     removedList: renderToStaticMarkup(
-      <TaskBoard chain={REMOVED} store={LIVE} ops={OPS} initialFilter="removed" />,
+      <ByGoal chain={REMOVED} store={LIVE} ops={OPS} initialFilter="removed" />,
     ),
     removedOnly: renderToStaticMarkup(
-      <TaskBoard chain={REMOVED} store={LIVE} ops={OPS} initialFilter="removed" initialOpen={2} />,
+      <ByGoal chain={REMOVED} store={LIVE} ops={OPS} initialFilter="removed" initialOpen={2} />,
     ),
-    restored: renderToStaticMarkup(<TaskBoard chain={RESTORED} store={LIVE} ops={OPS} initialOpen={2} />),
-    restoredList: renderToStaticMarkup(<TaskBoard chain={RESTORED} store={LIVE} ops={OPS} />),
+    restored: renderToStaticMarkup(<ByGoal chain={RESTORED} store={LIVE} ops={OPS} initialOpen={2} />),
+    restoredList: renderToStaticMarkup(<ByGoal chain={RESTORED} store={LIVE} ops={OPS} />),
     curated_activity: renderToStaticMarkup(
       <EventFeed feed={[notice(1, "first")]} tasks={RESTORED.slice(4).map((event) => ({ event, after: 1 }))} />,
     ),
     releasingLive: renderToStaticMarkup(
-      <TaskBoard chain={REVIEWED} store={LIVE} ops={OPS} now={LATER} initialOpen={5} initialRelease />,
+      <ByGoal chain={REVIEWED} store={LIVE} ops={OPS} now={LATER} initialOpen={5} initialRelease />,
     ),
     // Assigned in an earlier session: nobody is being waited on.
     stale: renderToStaticMarkup(
-      <TaskBoard
+      <ByGoal
         chain={[CHAIN[0], at(9, "orch", { entry: "opened", block: task("old work", "worker-1", 1) })]}
         store={LIVE}
         ops={OPS}
         now={LATER}
       />,
     ),
-    empty: renderToStaticMarkup(<TaskBoard chain={[]} store={GATE} />),
+    empty: renderToStaticMarkup(<ByGoal chain={[]} store={GATE} />),
   }),
 );
