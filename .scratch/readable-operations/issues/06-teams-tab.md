@@ -6,7 +6,7 @@ Match **mock 7**.
 
 **Blocked by:** 04.
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] Composition naming is deterministic and tested (same fleet → same name regardless of seat order).
 - [ ] Overlap line appears exactly when intervals overlap (test).

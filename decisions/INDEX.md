@@ -195,3 +195,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-214](D-214.md) | WP-38 | alive | worker actions come from Harness::read_actions over the transcripts the spend reader already finds; one collapsed line per stretch, six calls when open |
 | [D-215](D-215.md) | WP-38 | alive | Setups cost, interventions, time, sort and filters: spend follows the runs a seat was credited in; no-number cells sort last; archived lineages are cached in memory |
 | [D-216](D-216.md) | WP-38 | alive | the gate hint keys on the slug a launch would record, reads the setups once when Home mounts, and never prints a cost that is not a price |
+| [D-217](D-217.md) | WP-38 | alive | the drill-in's evidence rules: no per-task cost; survival and contradictions count only checkable commits; guardrail lines go to the newest lineage's seats |

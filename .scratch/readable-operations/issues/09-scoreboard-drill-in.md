@@ -12,10 +12,14 @@ Match **mock 6, middle window**.
 
 **Blocked by:** 04, 07.
 
-**Status:** in-progress
+**Status:** done
 
-- [ ] Each block's numbers are unit-tested; reviewer reliability and survival use the trunk check.
-- [ ] Guardrail log missing or unreadable → "not available", not zero.
-- [ ] Head-to-head absent when no pair exists (test).
-- [ ] Matches mock 6 middle, both themes.
-- [ ] Definition of done.
+- [x] Each block's numbers are unit-tested; reviewer reliability and survival use the trunk check.
+- [x] Guardrail log missing or unreadable → "not available", not zero.
+- [x] Head-to-head absent when no pair exists (test).
+- [x] Matches mock 6 middle, both themes.
+- [x] Definition of done.
+
+## How it landed
+
+`scoreboard_setup_detail` runs pure core functions (`setup_detail`, `survival`, `reviewer_record`, `guardrail_blocks`, head-to-head) over the D-215 cache plus `stage_facts`; `ScoreboardDrill.tsx` renders the blocks with Availability as a placeholder for ticket 14. No per-task cost (no per-task spend exists). Rules in D-217.
