@@ -1357,6 +1357,46 @@
    "rows": []
   }
  },
+ "timeline": {
+  "3": [
+   {
+    "kind": "message",
+    "seq": 101,
+    "at": 1796118540000,
+    "from": "orch",
+    "to": "worker-2",
+    "body": "take #3, reviewer will be worker-1",
+    "accepted": true
+   },
+   {
+    "kind": "commit",
+    "at": 1796118900000,
+    "by": "worker-2",
+    "hash": "3c91a0e",
+    "subject": "add Export PDF button to InvoiceHeader",
+    "added": 34,
+    "removed": 2
+   },
+   {
+    "kind": "commit",
+    "at": 1796119560000,
+    "by": "worker-2",
+    "hash": "7be03d1",
+    "subject": "disable the button while the request runs",
+    "added": 9,
+    "removed": 1
+   },
+   {
+    "kind": "message",
+    "seq": 102,
+    "at": 1796120040000,
+    "from": "orch",
+    "to": "worker-1",
+    "body": "review #3 on worker-2's branch @ 7be03d1",
+    "accepted": true
+   }
+  ]
+ },
  "scoreboard": {
   "live": {
    "id": "2026-12-01T09-40-00Z",

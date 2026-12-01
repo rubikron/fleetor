@@ -30,6 +30,7 @@ pub mod pty;
 pub mod runs;
 pub mod scoreboard;
 pub mod testbed;
+pub mod timeline;
 
 use std::sync::Arc;
 
@@ -119,6 +120,7 @@ pub fn run() {
             fleet::fleet_tasks,
             fleet::fleet_integration,
             fleet::fleet_stage_git,
+            fleet::fleet_task_timeline,
             fleet::fleet_task,
             fleet::startup_tasks_get,
             fleet::startup_tasks_set,

@@ -123,6 +123,26 @@ pub fn events(path: &Path, after: i64) -> Result<Vec<(i64, FleetEvent)>> {
     Ok(read(path)?.into_iter().filter(|(seq, _)| *seq > after).collect())
 }
 
+/// The log with each row's `ts` (ms), read-only; for a reader that must place an
+/// event in time, which the payload of a message does not say.
+pub fn timed(path: &Path) -> Result<Vec<(i64, i64, FleetEvent)>> {
+    let conn = open_readonly(path)?;
+    let mut stmt = conn
+        .prepare("SELECT seq, ts, payload FROM events ORDER BY seq")
+        .with_context(|| format!("{} does not hold an event log", path.display()))?;
+    let rows = stmt.query_map([], |r| {
+        Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        let (seq, ts, payload) = row?;
+        if let Ok(event) = serde_json::from_str::<FleetEvent>(&payload) {
+            out.push((seq, ts, event));
+        }
+    }
+    Ok(out)
+}
+
 /// The whole log as a JSON array — the form a reader with a shell and `jq` can
 /// use, with no SQLite and no running app.
 ///

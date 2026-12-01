@@ -5,17 +5,38 @@
 // tasks are counted by status as text. The list, a task page and the new task
 // form each take the whole view (D-121).
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { fetchTaskTimeline } from "../fleet/api";
 import { byGoal, flaggers, replayBoard, type TaskRecord } from "../fleet/board";
 import { NEVER_TAKEN_UP_MS, assignedAt, elapsed, evidence, monitorFlags } from "../fleet/flags";
 import { useStageGit, type StageGit } from "../fleet/stages";
-import { WORKER_SLOTS, workerPane, type ChainEvent, type PaneId, type StageFact, type TaskStatus } from "../fleet/types";
+import { WORKER_SLOTS, workerPane, type ChainEvent, type PaneId, type StageFact, type TaskStatus, type TimelineExtra } from "../fleet/types";
 import type { TaskStoreInfo } from "../fleet/useFleet";
 import { NewForm } from "./TaskForm";
 import { TaskPage, type Mode } from "./TaskPage";
 import { Chips, NEEDS_FLEET, StageStrip, Status, carriedFrom, clock, earlier, isOpen, runStarts, summary, useNow, type TaskOps } from "./taskKit";
 
 export { summary, useNow, type TaskOps };
+
+function useTimelineExtras(task: number | null, entries: number, on: boolean, initial: TimelineExtra[]): TimelineExtra[] {
+  const [extras, setExtras] = useState<TimelineExtra[]>(initial);
+  useEffect(() => {
+    if (task === null || !on) return setExtras([]);
+    let stale = false;
+    const load = () =>
+      fetchTaskTimeline(task).then(
+        (found) => !stale && setExtras(found),
+        () => !stale && setExtras([]),
+      );
+    load();
+    const timer = setInterval(load, 5000);
+    return () => {
+      stale = true;
+      clearInterval(timer);
+    };
+  }, [task, entries, on]);
+  return extras;
+}
 
 /// The list's tabs. `all` leaves out removed tasks, which show only under `removed`.
 export type TaskFilter = "open" | "closed" | "all" | "removed";
@@ -206,6 +227,7 @@ export function TaskBoard({
   initialRelease = false,
   initialFilter = "open",
   initialOwner = "any",
+  initialExtras = [],
   initialRun = "any",
   initialMode = null,
   now: fixedNow,
@@ -222,6 +244,7 @@ export function TaskBoard({
   initialFilter?: TaskFilter;
   initialOwner?: OwnerFilter;
   initialRun?: RunFilter;
+  initialExtras?: TimelineExtra[];
   initialMode?: "flag" | "remove" | null;
   /// The clock, fixed; the render probe passes one.
   now?: number;
@@ -238,6 +261,7 @@ export function TaskBoard({
   const git = useStageGit(board, stageFacts);
   const [open, setOpen] = useState<number | null>(initialOpen);
   const shown = board.find((r) => r.number === open);
+  const extras = useTimelineExtras(shown?.number ?? null, shown?.chain.length ?? 0, !!store?.live, initialExtras);
   const [form, setForm] = useState<"goal" | "task" | null>(initialForm);
   const [filter, setFilter] = useState<TaskFilter>(initialFilter);
   const [owner, setOwner] = useState<OwnerFilter>(initialOwner);
@@ -293,6 +317,7 @@ export function TaskBoard({
         <TaskPage
           key={shown.number}
           record={shown}
+          extras={extras}
           store={store}
           board={board}
           now={now}
