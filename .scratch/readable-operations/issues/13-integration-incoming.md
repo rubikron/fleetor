@@ -6,9 +6,13 @@ Match **mock 4, bottom**, and every row state in **mock 5**.
 
 **Blocked by:** 12.
 
-**Status:** in-progress
+**Status:** done
 
-- [ ] The state is a pure function of the facts already read, unit-tested for each of the six states and their precedence.
-- [ ] Sort order tested.
-- [ ] Matches mocks 4–5 rows, both themes.
-- [ ] Definition of done.
+- [x] The state is a pure function of the facts already read, unit-tested for each of the six states and their precedence.
+- [x] Sort order tested.
+- [x] Matches mocks 4–5 rows, both themes.
+- [x] Definition of done.
+
+## How it landed
+
+`incomingState`/`sortIncoming` in `ui/src/fleet/integration.ts` (precedence D-213) replace the 7-column table and the Trunk/Integration/Session block with one-state rows and the "no worker branches" box. Shoot variants with `SHOT_QUERY='&integration=ready|quiet|none'`.
