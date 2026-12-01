@@ -44,6 +44,8 @@ pub const OPENCODE_SPEC: HarnessSpec = HarnessSpec {
         config_key: Some("prompt"),
         replaces_system_prompt: true,
         writes_into_worktree: false,
+        worktree_file: None,
+        worktree_header: "",
     },
     posture: Posture {
         model_env: None,
@@ -60,6 +62,7 @@ pub const OPENCODE_SPEC: HarnessSpec = HarnessSpec {
             },
         ],
         verified_against_schema: Some(AGENTS_SCHEMA),
+        bounded_by_guardrail: false,
     },
     config_dir: ConfigDir {
         env_var: "OPENCODE_CONFIG_DIR",
@@ -84,6 +87,7 @@ pub const OPENCODE_SPEC: HarnessSpec = HarnessSpec {
         hook_event: "execute.before",
         write_tools: &["shell", "write", "edit", "patch", "worktree_remove"],
         hook_file: guardrail::HOOK_FILE,
+        settings_in_worktree: false,
     },
     outbound: Outbound { sandboxed: false, socket_reachable: true, reachability_keys: &[] },
     bring_up: BringUp::AtOnce,
@@ -103,6 +107,7 @@ pub const OPENCODE_SPEC: HarnessSpec = HarnessSpec {
         file_ext: "jsonl",
         format: "opencode-events-jsonl",
         transport: Transport::Rename,
+        depth: 1,
     },
     // D-150: no first-run dialog, measured.
     project_identity: ProjectIdentityAndTrust {
@@ -379,7 +384,7 @@ impl Harness for OpenCode {
         let text = PLUGIN
             .replace("__COMMAND__", &json!(command).to_string())
             .replace("__EVENT__", &json!(spec.hook_event).to_string());
-        guardrail::install_document(spec, at.config_dir, &text)?;
+        guardrail::install_document(spec, at, &text)?;
         Ok(notices)
     }
 
