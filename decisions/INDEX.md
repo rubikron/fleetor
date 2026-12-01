@@ -183,9 +183,10 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-202](D-202.md) | WP-38 | alive | the task page timeline adds messages quoting the task, commits in its window, and a collapsed, approximate worker-actions line |
 | [D-203](D-203.md) | WP-38 | alive | Integration leads with a readiness card for fleet/integration; incoming worker branches show one state word and a detail line |
 | [D-204](D-204.md) | WP-38 | alive | the Scoreboard exists to choose seat models from evidence: a full screen plus a one-line hint beside each model picker at the gate |
-| [D-205](D-205.md) | WP-38 | alive | the Scoreboard's measures: seven columns, a drill-in, and a small-sample rule |
+| [D-205](D-205.md) | WP-38 | amended by D-211 | the Scoreboard's measures: seven columns, a drill-in, and a small-sample rule |
 | [D-206](D-206.md) | WP-38 | alive | the Scoreboard sorts by one column at a time; rows under n = 5 stay below a divider (amends D-160) |
 | [D-207](D-207.md) | WP-38 | alive | availability is measured: attention transitions are recorded per run in a sidecar attention.jsonl (amends D-170) |
 | [D-208](D-208.md) | WP-38 | alive | the redesign's look: sans for names, labels and prose; tinted status washes; green and gold as Scoreboard measures (amends D-119) |
 | [D-209](D-209.md) | WP-38 | alive | the stage strip reads git through one batched fleet_stage_git call, polled every 15 s while Tasks is open; green means a met review on the latest receipt |
 | [D-210](D-210.md) | WP-38 | alive | a message quotes a task when #n is a whole token; a task's commit window runs from its owner's last take-up to done or dropped, or now |
+| [D-211](D-211.md) | WP-38 | alive | Scoreboard counting rules: only a worker's release is rework; an orch goal is met when its last status is done (amends D-205) |
