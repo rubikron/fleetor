@@ -1071,3 +1071,17 @@ fn a_reopened_codex_seat_is_seeded_with_this_launchs_brief() {
         "the reopen left the first launch's brief in codex's config",
     );
 }
+
+/// D-223: orch's brief names the integration worktree under the fleet's own layout.
+#[test]
+fn orchs_brief_names_the_integration_worktree_under_its_layout() {
+    let bench = common::Bench::new("integration");
+    let placed = bench.place(PaneSpec::orch(claude_code()));
+    let argv: Vec<String> =
+        placed.command.get_argv().iter().map(|a| a.to_string_lossy().into_owned()).collect();
+    let brief = &argv[argv.iter().position(|a| a == "--system-prompt").expect("briefed") + 1];
+    let expected = bench.layout.integration_worktree();
+    assert!(expected.starts_with(bench.layout.root()));
+    assert!(brief.contains(&format!("I={}\n", expected.display())), "{brief}");
+    let _ = std::fs::remove_dir_all(&bench.root);
+}
