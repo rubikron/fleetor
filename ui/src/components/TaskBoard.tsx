@@ -79,39 +79,69 @@ function Latest({ record }: { record: TaskRecord }) {
   );
 }
 
-function Signals({ record, board, now, store }: { record: TaskRecord; board: TaskRecord[]; now: number; store: TaskStoreInfo | null }) {
+type Tone = "bad" | "wait" | "ok";
+type Signal = { key: string; text: string; cls: string; tone?: Tone };
+
+const PILL: Record<Tone, string> = { bad: "pill pill--bad", wait: "pill pill--wait", ok: "pill pill--ok" };
+const pill = (tone: Tone | undefined) => (tone ? ` ${PILL[tone]}` : "");
+
+/// What a row says about its task, each with the tone it earns: coral is a problem, gold needs awareness, green is good.
+function signalsOf(record: TaskRecord, board: TaskRecord[], now: number, store: TaskStoreInfo | null): Signal[] {
   const comments = record.chain.filter((e) => e.entry.entry === "commented").length;
   const { receipt, verdict } = evidence(record);
   const flagged = flaggers(record);
   const assigned = assignedAt(record, store?.lineage);
   const waited = assigned === null ? null : now - assigned;
+  const late = waited !== null && waited >= NEVER_TAKEN_UP_MS;
   // The elapsed time on the row is how "never taken up" shows.
   const flags = monitorFlags(record, board, now, store?.lineage).filter((flag) => flag.kind !== "never-taken-up");
+  const out: Signal[] = [];
+  if (comments > 0) out.push({ key: "comments", cls: "task-row__sig", text: `${comments} comment${comments === 1 ? "" : "s"}` });
+  if (waited !== null) {
+    const tone = late ? "wait" : undefined;
+    out.push({
+      key: "waiting",
+      cls: `task-row__sig${pill(tone)} task-row__waiting ${late ? "is-late" : ""}`,
+      text: `assigned ${elapsed(waited)} ago, not taken up`,
+      tone,
+    });
+  }
+  if (receipt) {
+    const tone = receipt.status === "exit 0" ? undefined : "bad";
+    out.push({ key: "receipt", cls: `task-row__sig${pill(tone)} task-row__receipt`, text: receipt.status, tone });
+  } else if (record.block.kind === "task" && record.status === "in-progress") {
+    out.push({ key: "no-receipt", cls: "task-row__sig", text: "no receipt" });
+  }
+  if (verdict) {
+    const tone = verdict.met ? "ok" : "bad";
+    out.push({
+      key: "verdict",
+      cls: `task-row__sig${pill(tone)}`,
+      text: `reviewed${verdict.requested ? "" : " (unrequested)"}: ${verdict.met ? "met" : "not met"}`,
+      tone,
+    });
+  }
+  if (flagged > 0) {
+    out.push({ key: "flagged", cls: `task-row__sig${pill("wait")} task-row__flagged`, text: `flagged by ${flagged}`, tone: "wait" });
+  }
+  for (const flag of flags) out.push({ key: flag.kind, cls: `${PILL.wait} task-flag`, text: flag.text, tone: "wait" });
+  return out;
+}
+
+/// The row's left edge: coral for a problem, gold for awareness.
+const edgeOf = (signals: Signal[]): string =>
+  signals.some((s) => s.tone === "bad")
+    ? "rowedge rowedge--hot"
+    : signals.some((s) => s.tone === "wait")
+      ? "rowedge rowedge--warm"
+      : "";
+
+function Signals({ signals }: { signals: Signal[] }) {
   return (
     <span className="task-row__signals">
-      {comments > 0 && (
-        <span className="task-row__sig">
-          {comments} comment{comments === 1 ? "" : "s"}
-        </span>
-      )}
-      {waited !== null && (
-        <span className={`task-row__sig task-row__waiting ${waited >= NEVER_TAKEN_UP_MS ? "is-late" : ""}`}>
-          assigned {elapsed(waited)} ago, not taken up
-        </span>
-      )}
-      {receipt && <span className="task-row__sig task-row__receipt">{receipt.status}</span>}
-      {!receipt && record.block.kind === "task" && record.status === "in-progress" && (
-        <span className="task-row__sig">no receipt</span>
-      )}
-      {verdict && (
-        <span className="task-row__sig">
-          reviewed{verdict.requested ? "" : " (unrequested)"}: {verdict.met ? "met" : "not met"}
-        </span>
-      )}
-      {flagged > 0 && <span className="task-row__sig task-row__flagged">flagged by {flagged}</span>}
-      {flags.map((flag) => (
-        <span key={flag.kind} className="task-flag">
-          {flag.text}
+      {signals.map(({ key, cls, text }) => (
+        <span key={key} className={cls}>
+          {text}
         </span>
       ))}
     </span>
@@ -129,8 +159,10 @@ type RowProps = {
 
 function Row({ record, store, board, now, starts, onOpen }: RowProps) {
   const carried = carriedFrom(record, store, starts);
+  const signals = signalsOf(record, board, now, store);
+  const edge = edgeOf(signals);
   return (
-    <button type="button" className="task-row" onClick={() => onOpen(record.number)}>
+    <button type="button" className={edge ? `task-row ${edge}` : "task-row"} onClick={() => onOpen(record.number)}>
       <span className="mono task-row__number">#{record.number}</span>
       <span className="task-row__main">
         <span className="task-row__outcome">{record.block.outcome}</span>
@@ -139,9 +171,9 @@ function Row({ record, store, board, now, starts, onOpen }: RowProps) {
       </span>
       <Status status={record.status} />
       <span className="task-row__owner">
-        {record.owner ? <span className="mono">{record.owner.pane}</span> : <span className="task-owner--none">unowned</span>}
+        {record.owner ? <span className="task-row__who">{record.owner.pane}</span> : <span className="task-owner--none">unowned</span>}
       </span>
-      <Signals record={record} board={board} now={now} store={store} />
+      <Signals signals={signals} />
     </button>
   );
 }
@@ -157,7 +189,7 @@ function GoalHead({ record, tasks, ...rest }: RowProps & { tasks: TaskRecord[] }
         <span className="task-row__counts">{counts(tasks, true)}</span>
         {record.status !== "planned" && <Status status={record.status} />}
       </span>
-      <Signals record={record} board={board} now={now} store={store} />
+      <Signals signals={signalsOf(record, board, now, store)} />
     </button>
   );
 }
@@ -269,7 +301,7 @@ export function TaskBoard({
   }
 
   return (
-    <div className="events-view tasks-view">
+    <div className="events-view tasks-view tasks-view--list">
       <div className="tasks__head">
         <h3>Tasks</h3>
         {board.length > 0 && (

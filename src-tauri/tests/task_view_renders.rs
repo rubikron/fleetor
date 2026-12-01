@@ -694,6 +694,47 @@ fn a_flagged_task_counts_its_flaggers_and_an_attached_one_joins_its_goal() {
     assert!(rows[1].contains(">#3<") && unowned.contains("filter tasks by owner"), "{unowned}");
 }
 
+/// A row that needs awareness gets a gold edge and a gold pill, one with a
+/// problem a coral edge and a coral pill (D-208); each pill's shape marker is
+/// drawn by the stylesheet from the variant class.
+#[test]
+fn a_row_shows_its_signal_as_a_pill_and_its_need_as_an_edge() {
+    let Some(all) = rendered() else { return };
+    let curated = markup(&all, "curatedList");
+    let flagged = row(&rows(&curated), "2").to_string();
+    assert!(
+        flagged.starts_with(" rowedge rowedge--warm\""),
+        "gold edge on a flagged row: {flagged}"
+    );
+    assert!(
+        flagged.contains("pill pill--wait task-row__flagged\">flagged by 2<"),
+        "flagged is a gold pill: {flagged}"
+    );
+    assert!(
+        !row(&rows(&curated), "3").contains("rowedge"),
+        "a row with nothing to flag has no edge: {curated}"
+    );
+
+    let answered = markup(&all, "answeredList");
+    let not_met = row(&rows(&answered), "2").to_string();
+    assert!(not_met.starts_with(" rowedge rowedge--hot\""), "coral edge on a problem: {not_met}");
+    assert!(
+        not_met.contains("pill pill--bad\">reviewed: not met<"),
+        "not met is a coral pill: {not_met}"
+    );
+
+    let css = std::fs::read_to_string(repo_root().join("ui/src/styles.css")).expect("styles.css");
+    for marker in [
+        ".pill--bad::before { clip-path: polygon(",
+        ".pill--wait::before { background: none; border: 1.5px solid currentColor;",
+        ".pill--ok::before { border-radius: 50%; }",
+        ".rowedge--hot::before { background: var(--coral); }",
+        ".rowedge--warm::before { background: var(--gold); }",
+    ] {
+        assert!(css.contains(marker), "the stylesheet draws {marker}");
+    }
+}
+
 /// Flag and remove each ask for one reason, and neither can be sent without it.
 #[test]
 fn flagging_and_removing_ask_for_a_reason() {

@@ -180,5 +180,8 @@
     if (unstubbed.size) console.error("SHOT-FAILED unstubbed " + [...unstubbed].join(","));
     else console.log("SHOT-READY");
   }
-  window.addEventListener("DOMContentLoaded", () => drive().catch((e) => console.error("SHOT-FAILED " + e.message)));
+  window.addEventListener("DOMContentLoaded", () => {
+    document.head.insertAdjacentHTML("beforeend", "<style>html, html * { pointer-events: none !important; }</style>");
+    return drive().catch((e) => console.error("SHOT-FAILED " + e.message));
+  });
 })();
