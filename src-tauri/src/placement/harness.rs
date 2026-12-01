@@ -1435,6 +1435,48 @@ pub trait Harness: std::fmt::Debug + Send + Sync + 'static {
     /// tokens (D-054). A harness whose vendor writes no local figure answers
     /// [`SpendGap::Unavailable`] with the reason, which the view prints.
     fn read_spend(&self, dir: &Path, detail: SpendDetail) -> Result<SpendLedger, SpendGap>;
+
+    /// **The tool calls one seat's transcripts record, oldest first** (WP-38, D-202).
+    /// `dir` is as for [`read_spend`](Self::read_spend). `None` is "this harness's
+    /// transcript yields no tool calls", never "no calls".
+    fn read_actions(&self, _dir: &Path) -> Option<Vec<Action>> {
+        None
+    }
+}
+
+/// One tool call as a transcript records it: `tool` is `read`, `ran`, `edited`,
+/// `searched`, or the vendor's own tool name for anything else.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Action {
+    pub at: i64,
+    pub tool: String,
+    pub what: String,
+}
+
+impl Action {
+    /// `name` and `input` as either vendor writes them; paths are made relative to `cwd`.
+    pub fn of(at: i64, name: &str, input: &serde_json::Value, cwd: &str) -> Action {
+        let text = |keys: &[&str]| {
+            keys.iter().find_map(|k| input.get(*k).and_then(|v| v.as_str())).unwrap_or_default()
+        };
+        let path = || {
+            let p = text(&["file_path", "filePath", "notebook_path", "path"]);
+            let rel = p.strip_prefix(cwd).map(|r| r.trim_start_matches('/'));
+            rel.filter(|r| !cwd.is_empty() && !r.is_empty()).unwrap_or(p).to_string()
+        };
+        let (tool, what) = match name.to_ascii_lowercase().as_str() {
+            "read" => ("read", path()),
+            "edit" | "multiedit" | "write" | "notebookedit" | "patch" | "apply_patch" => {
+                ("edited", path())
+            }
+            "bash" | "shell" | "fleet" => {
+                ("ran", text(&["command"]).lines().next().unwrap_or_default().to_string())
+            }
+            "glob" | "grep" | "list" => ("searched", text(&["pattern", "path"]).to_string()),
+            _ => (name, String::new()),
+        };
+        Action { at, tool: tool.to_string(), what }
+    }
 }
 
 // --- spend (WP-34, D-164) ---------------------------------------------------

@@ -2448,3 +2448,16 @@ button.homepage__run:disabled { cursor: default; }
 .chain__sent { font-size: var(--tk-label); color: var(--fg-mute); }
 .chain { font-family: var(--sans); }
 .chain .chain__from { font-family: var(--sans); font-weight: 700; }
+
+/* WP-38 ticket 11 */
+.chain__entry--actions { color: var(--fg-mute); font-size: var(--tk-small); }
+.chain__entry--actions::before { width: 6px; height: 6px; left: calc(-1.25rem + 2px); top: 0.55em; border-width: 1.5px; border-color: var(--border); }
+.chain__entry--actions.is-open { border: 1px solid var(--border-soft); border-radius: 8px; padding: 9px 12px; background: var(--surface); }
+.chain__entry--actions.is-open::before { left: calc(-1.25rem + 1px); top: 14px; }
+.chain__acts-line { display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; line-height: 1.5; }
+.chain__acts-line--mute { cursor: default; }
+.chain__entry--actions .chain__from { color: var(--fg-dim); }
+.chain__approx { font-size: 0.7rem; font-style: italic; color: var(--fg-mute); }
+.chain__calls { display: grid; grid-template-columns: 3.4rem 5rem minmax(0, 1fr); gap: 3px 10px; margin-top: 8px; font-family: var(--mono); font-size: 0.72rem; }
+.chain__call-at, .chain__call-tool { color: var(--fg-mute); }
+.chain__call-what { color: var(--fg-dim); overflow-wrap: anywhere; }

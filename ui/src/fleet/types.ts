@@ -510,7 +510,15 @@ export interface TaskSnapshot {
 /// What `fleet_task_timeline` answers (WP-38): the entries beside a task's chain.
 export type TimelineExtra =
   | { kind: "message"; seq: number; at: number; from: PaneId; to: PaneId; body: string; accepted: boolean }
-  | { kind: "commit"; at: number; by: PaneId; hash: string; subject: string; added: number; removed: number };
+  | { kind: "commit"; at: number; by: PaneId; hash: string; subject: string; added: number; removed: number }
+  | { kind: "actions"; at: number; by: PaneId; harness: string; calls: ActionCall[] | null };
+
+/// One tool call from the owner's transcript; `calls: null` on an entry means the harness's transcript is unreadable.
+export interface ActionCall {
+  at: number;
+  tool: string;
+  what: string;
+}
 
 /// What `fleet_integration` answers (WP-36): git facts per worker branch.
 export interface IntegrationCounts {

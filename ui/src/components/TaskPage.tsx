@@ -7,6 +7,7 @@ import { monitorFlags } from "../fleet/flags";
 import type { StageGit } from "../fleet/stages";
 import { WORKER_SLOTS, workerPane, type ChainEntry, type ChainEvent, type PaneId, type TaskAction, type TimelineExtra } from "../fleet/types";
 import type { TaskStoreInfo } from "../fleet/useFleet";
+import { Actions } from "./TaskActions";
 import {
   Field,
   ListInput,
@@ -436,11 +437,13 @@ const slotOf = (chain: ChainEvent[], x: TimelineExtra) => {
   const i = chain.findIndex((e) => e.at > x.at);
   return i < 0 ? chain.length : i;
 };
-const extraRow = (x: TimelineExtra) => <Extra key={x.kind === "commit" ? `c${x.hash}` : `m${x.seq}`} extra={x} />;
+const extraKey = (x: TimelineExtra) => (x.kind === "commit" ? `c${x.hash}` : x.kind === "actions" ? `a${x.by}${x.at}` : `m${x.seq}`);
+const extraRow = (x: TimelineExtra) => <Extra key={extraKey(x)} extra={x} />;
 
 const clip = (text: string) => (text.length > 200 ? `${text.slice(0, 199)}…` : text);
 
 function Extra({ extra }: { extra: TimelineExtra }) {
+  if (extra.kind === "actions") return <Actions by={extra.by} harness={extra.harness} calls={extra.calls} />;
   const at = <time className="chain__at">{clock(extra.at)}</time>;
   if (extra.kind === "commit") {
     return (

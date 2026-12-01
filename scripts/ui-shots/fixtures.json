@@ -284,7 +284,7 @@
  ],
  "feed": [
   {
-   "seq": 27,
+   "seq": 28,
    "type": "pane-state",
    "pane": "orch",
    "from": "spawning",
@@ -294,7 +294,7 @@
    "model": "claude-opus-4-7"
   },
   {
-   "seq": 28,
+   "seq": 29,
    "type": "pane-state",
    "pane": "worker-1",
    "from": "spawning",
@@ -304,7 +304,7 @@
    "model": "claude-sonnet-4-6"
   },
   {
-   "seq": 29,
+   "seq": 30,
    "type": "pane-state",
    "pane": "worker-2",
    "from": "spawning",
@@ -314,7 +314,7 @@
    "model": "gpt-5.1-codex"
   },
   {
-   "seq": 30,
+   "seq": 31,
    "type": "pane-state",
    "pane": "worker-3",
    "from": "spawning",
@@ -324,7 +324,7 @@
    "model": "deepseek-v3.2"
   },
   {
-   "seq": 31,
+   "seq": 32,
    "type": "pane-state",
    "pane": "worker-4",
    "from": "spawning",
@@ -334,13 +334,13 @@
    "model": "composer-1"
   },
   {
-   "seq": 32,
+   "seq": 33,
    "type": "notice",
    "level": "info",
    "text": "working in /Users/demo/projects/ledgerline on branch main"
   },
   {
-   "seq": 33,
+   "seq": 34,
    "type": "message",
    "id": "m1",
    "from": "operator",
@@ -349,7 +349,7 @@
    "accepted": true
   },
   {
-   "seq": 34,
+   "seq": 35,
    "type": "message",
    "id": "m2",
    "from": "orch",
@@ -358,7 +358,7 @@
    "accepted": true
   },
   {
-   "seq": 35,
+   "seq": 36,
    "type": "message",
    "id": "m3",
    "from": "orch",
@@ -367,7 +367,7 @@
    "accepted": true
   },
   {
-   "seq": 36,
+   "seq": 37,
    "type": "message",
    "id": "m4",
    "from": "worker-1",
@@ -376,7 +376,7 @@
    "accepted": true
   },
   {
-   "seq": 37,
+   "seq": 38,
    "type": "message",
    "id": "m5",
    "from": "worker-3",
@@ -385,7 +385,7 @@
    "accepted": true
   },
   {
-   "seq": 38,
+   "seq": 39,
    "type": "message",
    "id": "m6",
    "from": "orch",
@@ -779,6 +779,19 @@
    {
     "seq": 22,
     "type": "chain",
+    "task": 6,
+    "from": "worker-4",
+    "at": 1796120220000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "taken-up",
+     "note": null
+    }
+   },
+   {
+    "seq": 23,
+    "type": "chain",
     "task": 7,
     "from": "worker-1",
     "at": 1796120700000,
@@ -790,7 +803,7 @@
     }
    },
    {
-    "seq": 23,
+    "seq": 24,
     "type": "chain",
     "task": 8,
     "from": "orch",
@@ -815,7 +828,7 @@
     }
    },
    {
-    "seq": 24,
+    "seq": 25,
     "type": "chain",
     "task": 8,
     "from": "worker-1",
@@ -828,7 +841,7 @@
     }
    },
    {
-    "seq": 25,
+    "seq": 26,
     "type": "chain",
     "task": 8,
     "from": "worker-1",
@@ -846,7 +859,7 @@
     }
    },
    {
-    "seq": 26,
+    "seq": 27,
     "type": "chain",
     "task": 8,
     "from": "worker-2",
@@ -1358,6 +1371,95 @@
   }
  },
  "timeline": {
+  "2": [
+   {
+    "kind": "actions",
+    "at": 1796118540000,
+    "by": "worker-1",
+    "harness": "claude-code",
+    "calls": [
+     {
+      "at": 1796118546000,
+      "tool": "read",
+      "what": "billing/"
+     },
+     {
+      "at": 1796118552000,
+      "tool": "ran",
+      "what": "ls billing"
+     },
+     {
+      "at": 1796118570000,
+      "tool": "read",
+      "what": "billing/render.rs"
+     },
+     {
+      "at": 1796118660000,
+      "tool": "edited",
+      "what": "billing/pdf.rs"
+     },
+     {
+      "at": 1796118720000,
+      "tool": "ran",
+      "what": "cargo check -p billing"
+     },
+     {
+      "at": 1796118780000,
+      "tool": "edited",
+      "what": "billing/pdf.rs"
+     },
+     {
+      "at": 1796118840000,
+      "tool": "edited",
+      "what": "billing/routes.rs"
+     },
+     {
+      "at": 1796118900000,
+      "tool": "ran",
+      "what": "cargo test -p billing pdf"
+     },
+     {
+      "at": 1796118960000,
+      "tool": "read",
+      "what": "billing/tests/pdf.rs"
+     },
+     {
+      "at": 1796119020000,
+      "tool": "edited",
+      "what": "billing/tests/pdf.rs"
+     },
+     {
+      "at": 1796119080000,
+      "tool": "ran",
+      "what": "cargo test -p billing pdf"
+     },
+     {
+      "at": 1796119140000,
+      "tool": "ran",
+      "what": "git add billing"
+     },
+     {
+      "at": 1796119170000,
+      "tool": "ran",
+      "what": "git commit -m \"render the invoice PDF endpoint\""
+     },
+     {
+      "at": 1796119188000,
+      "tool": "ran",
+      "what": "git log --oneline -3"
+     }
+    ]
+   },
+   {
+    "kind": "commit",
+    "at": 1796119200000,
+    "by": "worker-1",
+    "hash": "0ef0436",
+    "subject": "render the invoice PDF endpoint",
+    "added": 61,
+    "removed": 4
+   }
+  ],
   "3": [
    {
     "kind": "message",
@@ -1394,6 +1496,24 @@
     "to": "worker-1",
     "body": "review #3 on worker-2's branch @ 7be03d1",
     "accepted": true
+   }
+  ],
+  "6": [
+   {
+    "kind": "actions",
+    "at": 1796120220000,
+    "by": "worker-4",
+    "harness": "cursor",
+    "calls": null
+   },
+   {
+    "kind": "commit",
+    "at": 1796120520000,
+    "by": "worker-4",
+    "hash": "7d2a9b4",
+    "subject": "add webhook_dead_letters migration",
+    "added": 22,
+    "removed": 3
    }
   ]
  },

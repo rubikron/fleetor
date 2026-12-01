@@ -270,6 +270,49 @@ fn the_timeline_interleaves_messages_and_commits_by_time() {
     assert!(commit.contains("committed"), "{commit}");
 }
 
+fn actions_line(page: &str) -> &str {
+    let from =
+        page.find("<li class=\"chain__entry chain__entry--actions").expect("an actions line");
+    page[from..].split("</li>").next().unwrap()
+}
+
+/// A stretch's tool calls are one collapsed line that names the count, the notable
+/// edit and commands, and says "by time window, approximate" (D-202).
+#[test]
+fn the_actions_line_is_collapsed_by_default_and_always_approximate() {
+    let Some(all) = rendered() else { return };
+    let line = actions_line(&markup(&all, "acted")).to_string();
+    assert!(line.contains("aria-expanded=\"false\""), "{line}");
+    assert!(line.contains("6 actions"), "{line}");
+    assert!(line.contains("edited notes/baseline.txt"), "{line}");
+    assert!(line.contains("ran git commit, fleet done"), "{line}");
+    assert!(
+        line.contains("<em class=\"chain__approx\">by time window, approximate</em>"),
+        "{line}"
+    );
+    assert!(!line.contains("chain__calls"), "no call list until it is opened: {line}");
+}
+
+/// Opened, the line lists each call with its time, what it did and to what.
+#[test]
+fn an_open_actions_line_lists_each_call() {
+    let Some(all) = rendered() else { return };
+    let line = markup(&all, "actedOpen");
+    assert!(line.contains("aria-expanded=\"true\""), "{line}");
+    assert_eq!(line.matches("chain__call-tool").count(), 6, "{line}");
+    assert!(line.contains("<span class=\"chain__call-tool\">edited</span><span class=\"chain__call-what\">notes/baseline.txt</span>"), "{line}");
+    assert!(line.contains("by time window, approximate"), "still approximate when open: {line}");
+}
+
+/// A harness whose transcript cannot be read says so, in place of a list.
+#[test]
+fn a_harness_with_no_readable_transcript_says_actions_are_not_available() {
+    let Some(all) = rendered() else { return };
+    let line = actions_line(&markup(&all, "blind")).to_string();
+    assert!(line.contains("actions not available for cursor"), "{line}");
+    assert!(!line.contains("<button") && !line.contains("approximate"), "{line}");
+}
+
 /// With no fleet running no task is shown, and the view says why (D-117).
 #[test]
 fn with_no_fleet_the_view_shows_no_tasks() {
