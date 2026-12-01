@@ -6,9 +6,13 @@ Match **mock 4, top**, and the conflict card in **mock 5**.
 
 **Blocked by:** 02.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Tested against a scratch repo: clean, conflicting, nothing ahead, no integration branch, detached HEAD.
-- [ ] The target repo's object count is unchanged after a read (existing quarantine assertion extended).
-- [ ] Matches mocks 4–5 card, both themes.
-- [ ] Definition of done.
+- [x] Tested against a scratch repo: clean, conflicting, nothing ahead, no integration branch, detached HEAD.
+- [x] The target repo's object count is unchanged after a read (existing quarantine assertion extended).
+- [x] Matches mocks 4–5 card, both themes.
+- [x] Definition of done.
+
+## How it landed
+
+`fleet_integration` gains `integration_vs_trunk` and `trunk_merge` (the quarantined merge-tree, D-183, trunk tip vs integration tip); the card reads clean, conflict with file, or a plain line for no branch / detached HEAD / nothing ahead. Hashes, branches and paths on this screen are mono; the old table sits below unchanged for ticket 13; shoot variants with `SHOT_QUERY='&integration=conflict|level|detached|none'`.

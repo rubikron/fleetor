@@ -179,7 +179,7 @@ const events = [
 const stageGit = [
   { commit: "a41c9e2", known: true, in_integration: true, in_trunk: true },
   { commit: "7be03d1", known: true, in_integration: false, in_trunk: false },
-  { commit: "c0d8f55", known: true, in_integration: false, in_trunk: false },
+  { commit: "c0d8f55", known: true, in_integration: true, in_trunk: false },
   { commit: "5c2e9b4", known: true, in_integration: true, in_trunk: false },
 ];
 
