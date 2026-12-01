@@ -85,18 +85,20 @@ const PROCESS_READS: [&str; 6] = [
 /// Excusing them by name would be a hole, so
 /// [`the_hosts_own_readers_are_reached_from_nowhere_else`] pins the other half:
 /// each is named exactly once inside `placement`, in `Host::discover`.
-const CONSTRUCTORS: [(&str, &str); 6] = [
+const CONSTRUCTORS: [(&str, &str); 7] = [
     ("pub fn for_operator", "the layout's one production root"),
     ("pub fn discover", "the machine, per spawn (D13)"),
     ("pub fn discover_for_the_gate", "the machine plus each harness's reading (#34, C8)"),
     ("fn pane_program", "`Host::discover`'s stand-in override reader"),
     ("fn fleet_bin_path", "`Host::discover`'s fleet-binary reader"),
     ("fn operator_toolchain", "`Host::discover`'s rustup reader"),
+    ("fn login_shell_path", "`Host::discover`'s login-shell PATH reader (D-192)"),
 ];
 
 /// The three readers [`Host::discover`] is made of, which may be *called* from
 /// there and from nowhere else in `placement`.
-const HOSTS_OWN_READERS: [&str; 3] = ["pane_program(", "fleet_bin_path(", "operator_toolchain("];
+const HOSTS_OWN_READERS: [&str; 4] =
+    ["pane_program(", "fleet_bin_path(", "operator_toolchain(", "login_shell_path("];
 
 /// The vendor diagnostic, by the two names any call to it must spell.
 ///

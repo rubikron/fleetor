@@ -47,6 +47,7 @@ The Blackboard vision, split into nine session-sized work packages. The vision i
 | 31 | `31-per-session-worktrees.md` | Worker worktrees belong to a session, not to a repo | 27 | M | **not-started** — R23 was decided 2026-09-11 and never built; R25 records that it was lost because it had no package, which is what this row exists to prevent repeating. Worktrees are still one set per target repo, so a reopened run lands in whatever a later session left there. Carries R15's lineage-scoped delete with it, because `run_delete` already leaks `pane-config/<lineage>/` today and would leak worktrees and branches too. Decisions R23, R25, R27 |
 | 32 | `32-opencode-tui.md` | opencode as a harness: orch and worker seats | 25, 30 | M | **in progress** — parallel to WP-24. Both spikes done on `opencode v2.2.5` (`opencode-spike-notes.md`): the plugin refuses calls, the agent prompt replaces opencode's base prompt; next is `opencode.rs`. Spec in [issue #79](https://github.com/rubikron/fleetor/issues/79), decisions D-140–D-145 |
 | 33 | (from TEMPLATE) | Skills and agent roles across harnesses | 24 | L | not-started — future feature. Each vendor keeps skills, subagents and role prompts in its own place and format (Claude Code `.claude/skills` and `.claude/agents`, Cursor `.cursor/rules`, codex `AGENTS.md`). FLEETOR should let the operator define a skill or a role once and place it into whichever harness takes the seat, as it already does for the brief (D-130). 32 is taken by the opencode branch |
+| 37 | `37-install.md` | Install and first run — the bundle, the DMG, a Finder-launched PATH | — | M | **landed, Finder launch unverified** (slices 1-3) — D-190–D-195. Signed release is a recipe in the doc, not built (D-124) |
 
 **WP-26 is deliberately absent.** The parked branch `wp-26-view-resume-past-runs` carries
 its own `26-resume-past-runs.md` for an earlier design of the same feature. That work is
@@ -83,6 +84,8 @@ WP-27 (reopening a run) ─┬─→ WP-29 (codex parity)
                          └─→ WP-31 (per-session worktrees — R23, with R15's delete cascade)
 
 rewind harness (separate repo, no WP — fully parallel, no dependencies)
+
+WP-37 (install and first run — no dependencies)
 ```
 
 - **Serial spine** (mirrors the session-cycle phases in the vision): 01 → 02 → 05 → 06 → 09.

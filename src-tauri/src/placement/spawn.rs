@@ -528,7 +528,10 @@ pub(super) fn augmented_path_from(fleet_bin: Option<&Path>, home: &str, existing
         prefix.push_str(&dir.to_string_lossy());
         prefix.push(':');
     }
-    format!("{prefix}{home}/.local/bin:{home}/.bun/bin:/opt/homebrew/bin:/usr/local/bin:{existing}")
+    format!(
+        "{prefix}{home}/.local/bin:{home}/.bun/bin:/opt/homebrew/bin:/usr/local/bin:\
+         {home}/.opencode/bin:{home}/.cargo/bin:{home}/.npm-global/bin:{existing}"
+    )
 }
 
 /// The worker's PATH (WP-08, the Fence): the fleet-bin rung and the system
@@ -563,6 +566,7 @@ pub(super) fn augmented_path_from(fleet_bin: Option<&Path>, home: &str, existing
 pub(super) fn worker_augmented_path_from(
     fleet_bin: Option<&Path>,
     cargo_bin: Option<&Path>,
+    harness_dirs: &[PathBuf],
     existing: &str,
 ) -> String {
     let mut prefix = String::new();
@@ -574,7 +578,12 @@ pub(super) fn worker_augmented_path_from(
         prefix.push_str(&dir.to_string_lossy());
         prefix.push(':');
     }
-    format!("{prefix}/opt/homebrew/bin:/usr/local/bin:{existing}")
+    prefix.push_str("/opt/homebrew/bin:/usr/local/bin:");
+    for dir in harness_dirs {
+        prefix.push_str(&dir.to_string_lossy());
+        prefix.push(':');
+    }
+    format!("{prefix}{existing}")
 }
 
 /// Where the `fleet` binary is, if it exists — an explicit ladder, checked for
@@ -586,24 +595,83 @@ pub(super) fn worker_augmented_path_from(
 /// workspaces with two target directories (L4). So: no symlinks, no guessing, and
 /// a caller that can tell the operator when the answer is "nowhere".
 pub(super) fn fleet_bin_path() -> Option<PathBuf> {
-    if let Some(explicit) = std::env::var_os(ENV_FLEET_BIN).map(PathBuf::from) {
+    fleet_bin_path_from(
+        std::env::var_os(ENV_FLEET_BIN).map(PathBuf::from),
+        std::env::current_exe().ok(),
+        std::env::current_dir().ok(),
+        if cfg!(debug_assertions) { "debug" } else { "release" },
+    )
+}
+
+/// The ladder with its inputs handed in (D-190): the explicit override alone when set,
+/// else the executable's sibling (where a bundle's sidecar lands), then two cwd-relative
+/// target dirs for `tauri dev` and a bare `cargo run`.
+pub(super) fn fleet_bin_path_from(
+    explicit: Option<PathBuf>,
+    exe: Option<PathBuf>,
+    cwd: Option<PathBuf>,
+    profile: &str,
+) -> Option<PathBuf> {
+    if let Some(explicit) = explicit {
         return explicit.is_file().then_some(explicit);
     }
-    let profile = if cfg!(debug_assertions) { "debug" } else { "release" };
     let mut candidates: Vec<PathBuf> = Vec::new();
-    // Bundled: `fleet` ships next to the shell binary.
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            candidates.push(dir.join("fleet"));
-        }
+    if let Some(dir) = exe.as_deref().and_then(Path::parent) {
+        candidates.push(dir.join("fleet"));
     }
-    // `tauri dev` runs with cwd = `src-tauri/`; a bare `cargo run` from the repo
-    // root does not. Both root-workspace target dirs, checked explicitly.
-    if let Ok(cwd) = std::env::current_dir() {
+    if let Some(cwd) = cwd {
         candidates.push(cwd.join("..").join("target").join(profile).join("fleet"));
         candidates.push(cwd.join("target").join(profile).join("fleet"));
     }
     candidates.into_iter().find(|p| p.is_file())
+}
+
+/// The operator's login-shell `PATH`, resolved once per process (D-192). `None` when
+/// the probe cannot answer, and the static rungs of [`augmented_path_from`] carry on.
+/// Called from `Host::discover` and nowhere else.
+pub(super) fn login_shell_path() -> Option<String> {
+    static RESOLVED: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    RESOLVED
+        .get_or_init(|| {
+            let shell = std::env::var_os("SHELL")?;
+            login_shell_path_from(shell.to_str()?, std::time::Duration::from_secs(3))
+        })
+        .clone()
+}
+
+pub(super) fn login_shell_path_from(shell: &str, timeout: std::time::Duration) -> Option<String> {
+    use std::io::Read;
+    use std::process::Stdio;
+    let mut child = std::process::Command::new(shell)
+        .args(["-ilc", r#"printf %s "$PATH""#])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut stdout = child.stdout.take()?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = stdout.read_to_string(&mut text);
+        let _ = tx.send(text);
+    });
+    let deadline = std::time::Instant::now() + timeout;
+    let status = loop {
+        if let Some(status) = child.try_wait().ok()? {
+            break status;
+        }
+        if std::time::Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    let text = rx.recv_timeout(std::time::Duration::from_millis(500)).ok()?;
+    // An interactive shell may print a banner first; PATH is the last line.
+    let path = text.lines().last()?.trim();
+    (status.success() && path.contains('/')).then(|| path.to_string())
 }
 
 // --- the private HOME (WP-08, the Fence) ---------------------------------------
@@ -870,6 +938,7 @@ mod tests {
         worker_augmented_path_from(
             fleet_bin_path().as_deref(),
             cargo_bin,
+            &[],
             &std::env::var("PATH").unwrap_or_default(),
         )
     }
@@ -1236,6 +1305,72 @@ mod tests {
         assert!(text.contains("worker-2@fleetor.local"), "{text}");
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_orch_path_has_the_static_rungs_a_finder_launch_needs() {
+        let path = augmented_path_from(None, "/Users/operator", "/usr/bin:/bin");
+        for rung in [".local/bin", ".opencode/bin", ".cargo/bin", ".npm-global/bin"] {
+            assert!(path.contains(&format!("/Users/operator/{rung}")), "{rung} in {path}");
+        }
+    }
+
+    #[test]
+    fn a_worker_path_takes_only_the_harness_directories_from_the_operator() {
+        let dirs = [PathBuf::from("/Users/operator/.opencode/bin")];
+        let path = worker_augmented_path_from(None, None, &dirs, "/usr/bin:/bin");
+        let rungs: Vec<&str> = path.split(':').collect();
+        assert!(rungs.contains(&"/Users/operator/.opencode/bin"), "{path}");
+        assert!(!rungs.contains(&"/Users/operator/.local/bin"), "{path}");
+        assert!(!rungs.contains(&"/Users/operator/.cargo/bin"), "{path}");
+        assert!(path.ends_with(":/usr/bin:/bin"), "{path}");
+    }
+
+    fn fake_shell(tag: &str, body: &str) -> String {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = temp_dir(tag);
+        let file = dir.join("shell");
+        std::fs::write(&file, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+        file.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn the_login_shell_probe_takes_the_last_line_and_falls_back_on_trouble() {
+        let wait = std::time::Duration::from_millis(400);
+        let banner = fake_shell("shell-banner", "echo motd; printf %s /a/bin:/b/bin");
+        assert_eq!(login_shell_path_from(&banner, wait).as_deref(), Some("/a/bin:/b/bin"));
+
+        let failing = fake_shell("shell-fails", "printf %s /a/bin; exit 1");
+        assert_eq!(login_shell_path_from(&failing, wait), None);
+
+        let hanging = fake_shell("shell-hangs", "exec sleep 5");
+        let started = std::time::Instant::now();
+        assert_eq!(login_shell_path_from(&hanging, wait), None);
+        assert!(started.elapsed() < std::time::Duration::from_secs(3));
+
+        assert_eq!(login_shell_path_from("/nonexistent/shell", wait), None);
+    }
+
+    #[test]
+    fn a_bundled_fleet_is_found_next_to_the_executable_from_any_cwd() {
+        let dir = temp_dir("bundle-macos");
+        std::fs::write(dir.join("fleet"), "").unwrap();
+        let exe = dir.join("fleetor-shell");
+        let root = Some(PathBuf::from("/"));
+
+        let found = fleet_bin_path_from(None, Some(exe.clone()), root.clone(), "release");
+        assert_eq!(found, Some(dir.join("fleet")));
+
+        let nowhere = temp_dir("bundle-empty");
+        let found = fleet_bin_path_from(None, Some(nowhere.join("fleetor-shell")), root, "release");
+        assert_eq!(found, None);
+
+        let explicit = dir.join("elsewhere");
+        assert_eq!(fleet_bin_path_from(Some(explicit), Some(exe), None, "release"), None);
+
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&nowhere);
     }
 
     // --- WP-14: orch's own config dir ------------------------------------------
