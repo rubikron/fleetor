@@ -204,6 +204,10 @@
         row.click();
       }
     }
+    if (q.get("sort") === "cost") {
+      const head = await until(() => byText(".sb-sort", "cost per accepted"), "the cost header");
+      head.click();
+    }
     await wait(1500);
     if (unstubbed.size) console.error("SHOT-FAILED unstubbed " + [...unstubbed].join(","));
     else console.log("SHOT-READY");
