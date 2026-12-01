@@ -177,12 +177,20 @@ fn spend_is_one_card_per_harness_and_absences_are_worded() {
         "7 compactions (vendor) · 3 sent",
         "hasUnknownModelCost",
         "cursor writes no local spend figure",
-        "s1.jsonl: permission denied",
+        "state_5.sqlite: database is locked",
+        "tokens used (vendor)",
+        "8,102,193",
+        "counts re-sent context on every call",
+        "reasoning 756 · cache read 13k",
         "tokens in · out",
     ] {
         assert!(html.contains(needle), "the spend cards no longer render `{needle}`:\n{html}");
     }
-    assert_eq!(html.matches("class=\"score-card\"").count(), 3, "claude-code, cursor, opencode");
+    assert_eq!(
+        html.matches("class=\"score-card\"").count(),
+        4,
+        "one card each for claude-code, cursor, codex and opencode, never merged:\n{html}"
+    );
     let unpriced = html
         .split("worker-3 · sonnet")
         .nth(1)

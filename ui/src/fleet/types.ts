@@ -666,6 +666,8 @@ export interface ScoreSeat {
 }
 
 export interface ScoreTokens {
+  /// The vendor's single total, for one that writes no split (codex); else 0.
+  total: number;
   input: number;
   output: number;
   cache_read: number;
@@ -690,6 +692,10 @@ export type ScoreSpend = {
       state: "read";
       /// The harness's own words for what these figures are.
       unit: string;
+      /// Whether this vendor writes a price; when not, tokens are the figure.
+      priced: boolean;
+      /// What the figure is not, in the harness's words.
+      note?: string | null;
       total: ScoreMoney;
       runs: { run: string; added: ScoreMoney | null }[];
       /// Compactions the vendor wrote down, beside the ones the fleet sent.

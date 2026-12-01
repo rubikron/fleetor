@@ -33,18 +33,18 @@ const worker1: ScoreSeat = {
   ],
 };
 
-const tokens = { input: 2_100_000, output: 200_000, cache_read: 0, cache_write: 0, reasoning: 0 };
+const tokens = { total: 0, input: 2_100_000, output: 200_000, cache_read: 0, cache_write: 0, reasoning: 0 };
 const money = (usd: number | null, note: string | null = null): ScoreMoney => ({ usd, note, tokens });
 
 const SPEND: ScoreSpend[] = [
   {
     pane: "orch", harness: "claude-code", model: "opus", state: "read",
-    unit: "list price at session end", total: money(28.64), compactions: 7,
+    unit: "list price at session end", priced: true, total: money(28.64), compactions: 7,
     runs: [{ run: "2026-10-18T02-07-11Z", added: money(28.64) }, { run: ROW.id, added: money(0) }],
   },
   {
     pane: "worker-1", harness: "claude-code", model: "sonnet", state: "read",
-    unit: "list price at session end", total: money(8.9), compactions: 0,
+    unit: "list price at session end", priced: true, total: money(8.9), compactions: 0,
     runs: [
       { run: "2026-10-18T02-07-11Z", added: money(4.43) },
       { run: ROW.id, added: money(4.47) },
@@ -52,7 +52,7 @@ const SPEND: ScoreSpend[] = [
   },
   {
     pane: "worker-3", harness: "claude-code", model: "sonnet", state: "read",
-    unit: "list price at session end",
+    unit: "list price at session end", priced: true,
     total: money(null, "the vendor flagged this price as unknown (hasUnknownModelCost)"),
     compactions: 0, runs: [],
   },
@@ -61,8 +61,20 @@ const SPEND: ScoreSpend[] = [
     gap: { kind: "unavailable", why: "cursor writes no local spend figure" },
   },
   {
-    pane: "worker-4", harness: "opencode", model: "free", state: "gap",
-    gap: { kind: "unreadable", why: "s1.jsonl: permission denied" },
+    pane: "worker-1", harness: "codex", model: "gpt-5.6-terra", state: "read",
+    unit: "tokens used (vendor)", priced: false, note: "counts re-sent context on every call",
+    total: { usd: null, note: null, tokens: { ...tokens, total: 8_102_193, input: 0, output: 0 } },
+    compactions: 0, runs: [],
+  },
+  {
+    pane: "worker-4", harness: "codex", model: "gpt-5.6-terra", state: "gap",
+    gap: { kind: "unreadable", why: "state_5.sqlite: database is locked" },
+  },
+  {
+    pane: "worker-5", harness: "opencode", model: "beam-free", state: "read",
+    unit: "tokens", priced: false,
+    total: { usd: null, note: null, tokens: { total: 0, input: 13_342, output: 23, cache_read: 13_248, cache_write: 0, reasoning: 756 } },
+    compactions: 0, runs: [],
   },
 ];
 
