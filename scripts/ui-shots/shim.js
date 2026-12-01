@@ -55,6 +55,7 @@
     fleet_tasks: () => (launched ? fx.tasks : fx.idleTasks),
     fleet_integration: () => fx.integration,
     fleet_task: () => "ok",
+    fleet_task_timeline: (a) => (launched ? fx.timeline[a.task] || [] : []),
     fleet_send: () => ({ outcome: "accepted", id: "x" }),
     fleet_launch: () => {
       setTimeout(() => {

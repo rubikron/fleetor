@@ -568,6 +568,15 @@ const attention = [
   { pane: "worker-4", state: "rate-limited", error: "rate_limit", text: "usage limit reached; resets at 14:00" },
 ];
 
+const timeline = {
+  3: [
+    { kind: "message", seq: 101, at: ago(41), from: "orch", to: "worker-2", body: "take #3, reviewer will be worker-1", accepted: true },
+    { kind: "commit", at: ago(35), by: "worker-2", hash: "3c91a0e", subject: "add Export PDF button to InvoiceHeader", added: 34, removed: 2 },
+    { kind: "commit", at: ago(24), by: "worker-2", hash: "7be03d1", subject: "disable the button while the request runs", added: 9, removed: 1 },
+    { kind: "message", seq: 102, at: ago(16), from: "orch", to: "worker-1", body: "review #3 on worker-2's branch @ 7be03d1", accepted: true },
+  ],
+};
+
 const pty = Object.fromEntries(
   PANES.map((p) => [
     p,
@@ -597,6 +606,7 @@ console.log(
       tasks: { live: true, target: TARGET, run: LIVE, lineage: LIVE, events },
       idleTasks: { live: false, target: TARGET, run: null, lineage: null, events: [] },
       integration,
+      timeline,
       scoreboard: { live: scoreboardLive, [A1]: scoreboardA, [A2]: scoreboardA, [B1]: scoreboardB },
       compare,
       goals,

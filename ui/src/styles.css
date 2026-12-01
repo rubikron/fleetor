@@ -2407,3 +2407,9 @@ button.homepage__run:disabled { cursor: default; }
 .score-grp .n { font-variant-numeric: tabular-nums; color: var(--fg); }
 .score-grp .seat { color: var(--fg); font-weight: 600; min-width: 0; }
 .score-grp .seat small { display: block; font-weight: 400; color: var(--fg-mute); font-size: 0.8em; }
+
+/* WP-38 ticket 10 */
+.chain__entry--message::before, .chain__entry--commit::before { width: 8px; height: 8px; left: calc(-1.25rem + 1px); border-width: 1.5px; border-color: var(--border); }
+.chain__hash, .chain__stat { font-family: var(--mono); font-size: var(--tk-small); color: var(--fg); }
+.chain__stat { color: var(--fg-dim); }
+.chain__sent { font-size: var(--tk-label); color: var(--fg-mute); }
