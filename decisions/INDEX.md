@@ -185,5 +185,5 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-204](D-204.md) | WP-38 | alive | the Scoreboard exists to choose seat models from evidence: a full screen plus a one-line hint beside each model picker at the gate |
 | [D-205](D-205.md) | WP-38 | alive | the Scoreboard's measures: seven columns, a drill-in, and a small-sample rule |
 | [D-206](D-206.md) | WP-38 | alive | the Scoreboard sorts by one column at a time; rows under n = 5 stay below a divider (amends D-160) |
-| [D-207](D-207.md) | WP-38 | alive | availability is measured: attention transitions are recorded per run (amends D-170); where they are stored is open |
+| [D-207](D-207.md) | WP-38 | alive | availability is measured: attention transitions are recorded per run in a sidecar attention.jsonl (amends D-170) |
 | [D-208](D-208.md) | WP-38 | alive | the redesign's look: sans for names, labels and prose; tinted status washes; green and gold as Scoreboard measures (amends D-119) |

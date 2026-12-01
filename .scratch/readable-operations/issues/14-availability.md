@@ -6,9 +6,9 @@
 
 Match the **Availability** block in **mock 6, middle window**.
 
-**Blocked by:** 09, and the operator's storage decision.
+**Blocked by:** 09. Storage decided: sidecar `attention.jsonl` (D-207).
 
-**Status:** needs-decision
+**Status:** ready-for-agent
 
 - [ ] Transitions recorded with timestamps for a fake-pane run (test drives paint, quiet and exit).
 - [ ] Archived with the run; a run without the record reads "collecting".
