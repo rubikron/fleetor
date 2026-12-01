@@ -250,6 +250,10 @@ export function App() {
                 onOpen={(id) => void launch({ kind: "reopen", id })}
                 onShowFleet={() => setView("fleet")}
                 onTargetChanged={fleet.refreshConfig}
+                onScoreboard={(key) => {
+                  scoreboard.setFocus?.(key);
+                  setView("scoreboard");
+                }}
                 fleet={
                   started
                     ? {

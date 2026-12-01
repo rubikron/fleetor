@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import type { ScoreboardState } from "../fleet/useScoreboard";
 import type { SetupInterval, SetupMeasure, SetupRow } from "../fleet/types";
 import { nextSort, sortRows, type Sort, type SortKey } from "../fleet/scoreboardSort";
+import { sameSetup } from "../fleet/setupHint";
 
 const WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const round = (x: number) => Math.round(x);
@@ -202,6 +203,16 @@ function Filters({ state }: { state: ScoreboardState }) {
       {(state.setups?.repos ?? []).map((r) => chip(filter.repo === r, r, () => setFilter({ repo: r })))}
       <span className="sb-filters__gap">Time</span>
       {TIMES.map((t) => chip(filter.days === t.days, t.label, () => setFilter({ days: t.days })))}
+      {state.focus && state.setFocus && (
+        <button
+          type="button"
+          className="sb-chip is-on sb-chip--focus"
+          aria-label="clear setup focus"
+          onClick={() => state.setFocus?.(null)}
+        >
+          setup: {state.focus.role} · {state.focus.harness} · {state.focus.model} ×
+        </button>
+      )}
     </div>
   );
 }
@@ -215,12 +226,18 @@ export function Scoreboard({
 }) {
   const [sort, setSort] = useState<Sort | null>(initialSort);
   const view = state.setups;
-  const rows = sortRows(view?.rows ?? [], sort);
-  const filtered = state.filter.repo !== null || state.filter.days !== null;
+  const focus = state.focus ?? null;
+  const rows = sortRows(
+    (view?.rows ?? []).filter(
+      (r) => focus === null || sameSetup({ role: r.role, harness: r.harness ?? "", model: r.model ?? "" }, focus),
+    ),
+    sort,
+  );
+  const filtered = state.filter.repo !== null || state.filter.days !== null || focus !== null;
   const enough = rows.filter((r) => r.enough);
   const small = rows.filter((r) => !r.enough);
   const early = rows.length > 0 && enough.length === 0;
-  const overlap = view?.overlap ?? null;
+  const overlap = focus === null ? (view?.overlap ?? null) : null;
   const band = overlap ? { lo: overlap.lo, hi: overlap.hi } : undefined;
 
   return (

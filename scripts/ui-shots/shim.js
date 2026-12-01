@@ -174,7 +174,7 @@
 
   async function drive() {
     await until(() => document.querySelector(".homepage__start"), "the start gate");
-    if (view !== "gate") {
+    if (view !== "gate" && !q.get("focus")) {
       document.querySelector(".homepage__start").click();
       await until(() => document.querySelector(".terminal-host"), "launch");
       await wait(600);
@@ -203,6 +203,10 @@
         const row = await until(() => document.querySelector(".task-row:not(.task-row--goal)"), "a task row");
         row.click();
       }
+    }
+    if (q.get("focus")) {
+      (await until(() => document.querySelectorAll(".seat-row__hint-link")[1], "the gate hint link")).click();
+      await until(() => document.querySelector(".sb-chip--focus"), "the setup focus chip");
     }
     if (q.get("sort") === "cost") {
       const head = await until(() => byText(".sb-sort", "cost per accepted"), "the cost header");
