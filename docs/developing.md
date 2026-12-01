@@ -54,6 +54,45 @@ export FLEET_SOCKET=~/.fleetor/_shell/fleet.sock FLEETOR_PANE=orch
 ./target/debug/fleet roster
 ```
 
+### Test mode: a second fleet beside your own (WP-39)
+
+**Always set `FLEETOR_TEST_ROOT` when another fleetor is running.** Without it, a second
+instance shares `~/.fleetor`, and its startup orphan sweep reaps the first instance's panes.
+
+```bash
+export FLEETOR_TEST_ROOT=/some/neutral/dir   # don't put "test" in the path: panes see paths under it
+FLEETOR_PANE_CMD=$PWD/tests/fake-pane/fake-pane.sh \
+  src-tauri/target/debug/fleetor-shell --launch spec.json
+```
+
+- `FLEETOR_TEST_ROOT` takes the place of `~/.fleetor` for everything: socket, `state.db`,
+  `config.json`, `prompts/` overrides, runs, worktrees, pane config and the pid registry.
+  orch's integration worktree moves with it (D-223), and the window gets its own webview
+  store, so UI prefs are not shared ([`test-mode-notes.md`](./notes/test-mode-notes.md)).
+  No pane inherits the variable (D-220). Undo a run with
+  `rm -rf $FLEETOR_TEST_ROOT && git -C <target> worktree prune`.
+- `--launch spec.json` starts a fresh fleet with no click, through the Start button's own
+  launch (D-221). It types nothing into any pane (D-110): orch waits for a message sent over
+  the socket as `operator`. A spec that fails to parse or validate exits 2 with the reason
+  before the window opens.
+
+```json
+{
+  "target": "/abs/path/to/repo",
+  "orch": { "harness": "claude-code", "model": null },
+  "workers": [{ "harness": "claude-code", "model": null }, "off", "off", "off"]
+}
+```
+
+  Every field is required, `model: null` is `default (your login)`, there are exactly four
+  `workers`, and orch cannot be `off`. An `off` worker is never spawned, checked by the gate
+  or named in a brief, and a `fleet send` to it is `not delivered` (D-222).
+- A debug binary built with `cargo build` loads the Vite dev server. If 5173 may be in use by
+  another session, build with
+  `TAURI_CONFIG='{"build":{"devUrl":"http://localhost:5199"}}' cargo build` and run
+  `npx vite --port 5199 --strictPort`.
+- `FLEET_SOCKET` for driving it is `$FLEETOR_TEST_ROOT/_shell/fleet.sock`.
+
 ## 3. Tests
 
 ```bash

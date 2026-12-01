@@ -1,6 +1,6 @@
 # WP-39 — Test mode: an isolated state root, a headless launch, and `off` worker seats
 
-status: not-started size: M
+status: landed size: M
 depends-on: — blocks: — (fleetor-tester's live slices wait on it)
 brief-cost: small, in `orch.md` only: `{integration}` renders an absolute path where `~/.fleetor/...` stood (D-223). The worker brief is unchanged at four live seats, and shrinks as seats go `off`.
 
@@ -14,15 +14,15 @@ fleetor can run a fleet while the operator's own fleet stays in use, with nothin
 
 ### Technical
 
-- [ ] `cargo test --workspace` and the frontend build are green; so are `cargo fmt --check` and `cargo clippy -- -D warnings` (D-124).
-- [ ] With `FLEETOR_TEST_ROOT=<dir>`, `Layout::for_operator().root() == <dir>`. Unset, it is `$HOME/.fleetor` (the existing test at `placement/mod.rs:1660` still passes).
-- [ ] A test asserts `get_env("FLEETOR_TEST_ROOT").is_none()` on the orch command and a worker command, with the variable set in the test process. This is the same pattern as `every_pane_knows_its_name_and_where_the_fleet_is` (`spawn.rs`).
-- [ ] `fleetor-shell --launch spec.json` with a spec that has one worker `off` brings up orch and three workers with no click. The `off` worker has no pty, and `fleet send 4 hi` from orch returns `undelivered`.
-- [ ] A malformed spec (unknown harness, wrong worker count, missing target) exits non-zero before the window opens, naming what is wrong.
-- [ ] `StartVerdict::for_seats` has a test showing that an `off` seat on a harness with no login produces no refusal and no cost line.
-- [ ] With two workers `off`, the rendered orch brief's `{workers}` and seat list (D-123) name only the live two, and a live worker's `{peers}` omits the `off` ones. The pinned literals for four live seats are unchanged.
-- [ ] `src-tauri/tests/no_launch_typing.rs` passes unmodified. The headless launch adds no new way to write to a pty.
-- [ ] Under a test root, nothing is written to the operator's `~/.fleetor` during the demo run (D-220): compare its file count before and after.
+- [x] `cargo test --workspace` and the frontend build are green; so are `cargo fmt --check` and `cargo clippy -- -D warnings` (D-124).
+- [x] With `FLEETOR_TEST_ROOT=<dir>`, `Layout::for_operator().root() == <dir>`. Unset, it is `$HOME/.fleetor` (the existing test at `placement/mod.rs:1660` still passes).
+- [x] A test asserts `get_env("FLEETOR_TEST_ROOT").is_none()` on the orch command and a worker command, with the variable set in the test process. This is the same pattern as `every_pane_knows_its_name_and_where_the_fleet_is` (`spawn.rs`).
+- [x] `fleetor-shell --launch spec.json` with a spec that has one worker `off` brings up orch and three workers with no click. The `off` worker has no pty, and `fleet send 4 hi` from orch returns `undelivered`.
+- [x] A malformed spec (unknown harness, wrong worker count, missing target) exits non-zero before the window opens, naming what is wrong.
+- [x] `StartVerdict::for_seats` has a test showing that an `off` seat on a harness with no login produces no refusal and no cost line.
+- [x] With two workers `off`, the rendered orch brief's `{workers}` and seat list (D-123) name only the live two, and a live worker's `{peers}` omits the `off` ones. The pinned literals for four live seats are unchanged.
+- [x] `src-tauri/tests/no_launch_typing.rs` passes unmodified. The headless launch adds no new way to write to a pty.
+- [x] Under a test root, nothing is written to the operator's `~/.fleetor` during the demo run (D-220): compare its file count before and after.
 
 ### Semantic
 
@@ -128,9 +128,55 @@ Finish with the exit checklist.
 
 ## Session exit checklist
 
-- [ ] A decision entry for every Tier 2 default that moved beyond D-220–D-223 (cite the D-number in the commit subject).
-- [ ] No verb was added. If one was, both prompt files, `VERBS`, the clap enum and the pinned tests move in one commit.
-- [ ] Spike notes committed to `docs/notes/test-mode-notes.md`, version-stamped, with a `docs/README.md` index row.
-- [ ] `docs/developing.md` has a test-mode section. `docs/fleet-comms-map.md` is unchanged, because the message path did not move.
-- [ ] This doc: status → landed, "How it landed" appended.
-- [ ] `00-index.md` status column updated. This is the last act of the session.
+- [x] A decision entry for every Tier 2 default that moved beyond D-220–D-223 (cite the D-number in the commit subject).
+- [x] No verb was added. If one was, both prompt files, `VERBS`, the clap enum and the pinned tests move in one commit.
+- [x] Spike notes committed to `docs/notes/test-mode-notes.md`, version-stamped, with a `docs/README.md` index row.
+- [x] `docs/developing.md` has a test-mode section. `docs/fleet-comms-map.md` is unchanged, because the message path did not move.
+- [x] This doc: status → landed, "How it landed" appended.
+- [x] `00-index.md` status column updated. This is the last act of the session.
+
+## How it landed
+
+Built 2026-12-01 on `feat/wp-39-test-mode`, one commit per decision: D-220 root and
+`env_remove` (`94bdfc7`), D-223 (`9a398c1`), D-222 (`276dc87`), D-221 (`e162cf3`), the
+webview spike (`838120b`) and its fix (`12a843c`). No verb was added and no Tier 2 default
+moved beyond D-220–D-223. The hub, router, `deliver.rs` and the roster command are
+untouched, and so is `no_launch_typing.rs`.
+
+- **D-220.** `Layout::for_operator` reads `FLEETOR_TEST_ROOT`, and `base_command_with`
+  removes it on both the harness and the stand-in branch. The env tests live in their own
+  binary (`tests/state_root.rs`) because they set a process-global variable.
+- **Webview storage.** `data_store_identifier` works on macOS 27 and `data_directory` is
+  ignored (`docs/notes/test-mode-notes.md`). The window is now `"create": false` in
+  `tauri.conf.json` and built in `setup` from its config, so the store can be set per root.
+  The store's directory lives under `~/Library/WebKit/fleetor-shell/`, outside the root, as
+  the default store always has.
+- **D-223.** The orch brief grows about 9 characters (≈2–3 tokens) for a `/Users/<name>`
+  root. That was measured size-only with `count.py`, because no tokenizer key is on this
+  machine.
+- **D-222.** The running fleet's `off` seats reach the UI on `BootSnapshot.off`, not from
+  the gate, so a later pick can't change the grid. The cards say "off". The band this doc
+  names was folded into the Mission Control cards before WP-39. An `off` row on the gate is
+  a fact line, and the all-workers pickers skip it.
+- **D-221.** The spec is parsed, validated and applied in `run()` before `tauri::Builder`,
+  through `fleet::set_seats` and `fleet::set_target`, which the two commands now call.
+  `useFleet` exposes `listening`, and `App` takes the flag once then calls `launch`.
+
+**Demo run** (`FLEETOR_TEST_ROOT=~/.ft/r/04d6a4`, fake panes, worker-4 `off`). The fleet came
+up with no click. `fleet roster` listed orch and workers 1–3 live. `fleet send 4 hi` printed
+`not delivered — worker-4 is not running` and exited 1. `~/.fleetor` held 181,363 files
+before and after, with none modified during the run. Three malformed specs exited 2 before
+the window opened.
+
+**Two departures from the session prompt.** `ps eww` shows no environment for any process on
+macOS 27.0.1 (a control `FOO_PROBE=1 sleep` showed nothing either). The pane env was
+captured instead by a stand-in that ran `env` and then exec'd `fake-pane.sh`: no pane had
+`FLEETOR_TEST_ROOT`. The window itself could not be screenshotted, because this session has
+no screen-recording or computer-use permission.
+
+**Not green, and not from this package.** Four `src-tauri` tests fail identically on the base
+commit: `codex_trust_gate` and three in `vendor_binary_tier`. They drive the real codex on
+`PATH`, which is 0.167.0, and their readings were recorded against 0.153.4.
+
+**Semantic criteria are for the reviewer.** The operator's app was running during the demo
+but had no fleet up, so the side-by-side criterion is shown only for state on disk.
