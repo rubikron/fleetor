@@ -350,3 +350,54 @@ fn an_unborn_head_falls_back_to_main_and_says_so() {
     assert_eq!(s.trunk.as_ref().map(|t| t.name.as_str()), Some("main"));
     assert!(s.trunk_fallback && !s.detached);
 }
+
+#[test]
+fn the_readiness_read_says_clean_or_conflict_and_how_far_ahead_without_touching_the_repository() {
+    let r = Repo::new("readiness");
+    r.git(&["branch", INT, "main"]);
+    r.commit_on(INT, "main", "other.txt", "integration 1\n");
+    r.commit_on(INT, "main", "extra.txt", "integration 2\n");
+    let before = r.state();
+
+    let clean = r.snap(true);
+    assert_eq!(clean.integration_vs_trunk.as_ref().map(|c| c.ahead), Some(2));
+    assert_eq!(clean.trunk_merge, Some(Prediction::Clean));
+    assert_eq!(r.state(), before, "the object count is unchanged after a clean readiness read");
+
+    std::fs::write(r.repo.join("shared.txt"), "trunk\n").unwrap();
+    r.git(&["commit", "-qam", "trunk moves"]);
+    r.commit_on(INT, "main", "shared.txt", "integration\n");
+    let before = r.state();
+    let conflict = r.snap(true);
+    assert_eq!(
+        conflict.trunk_merge,
+        Some(Prediction::Conflict { paths: vec!["shared.txt".into()] })
+    );
+    assert_eq!(
+        r.state(),
+        before,
+        "the object count is unchanged after a conflicting readiness read"
+    );
+
+    assert!(r.snap(false).trunk_merge.is_none(), "predict:false runs no merge-tree");
+}
+
+#[test]
+fn nothing_ahead_of_trunk_no_integration_branch_and_a_detached_head_have_no_merge_to_predict() {
+    let r = Repo::new("readiness-plain");
+    let none = r.snap(true);
+    assert!(none.integration.is_none() && none.integration_vs_trunk.is_none());
+    assert!(none.trunk_merge.is_none());
+
+    r.git(&["branch", INT, "main"]);
+    let level = r.snap(true);
+    assert_eq!(level.integration_vs_trunk.as_ref().map(|c| c.ahead), Some(0));
+    assert!(level.trunk_merge.is_none(), "nothing ahead means nothing to merge");
+
+    r.commit_on(INT, "main", "other.txt", "x\n");
+    r.git(&["checkout", "-q", "--detach"]);
+    let detached = r.snap(true);
+    assert!(detached.trunk.is_none() && detached.detached);
+    assert!(detached.integration.is_some());
+    assert!(detached.integration_vs_trunk.is_none() && detached.trunk_merge.is_none());
+}

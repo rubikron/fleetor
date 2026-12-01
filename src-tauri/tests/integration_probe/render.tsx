@@ -89,6 +89,8 @@ const READ: IntegrationRead = {
   detached: false,
   trunk_fallback: false,
   integration: { name: "fleet/integration", tip: "9ac2f10".padEnd(40, "0") },
+  integration_vs_trunk: { ahead: 7, behind: 0 },
+  trunk_merge: { state: "clean" },
   rows: [
     row(1, {
       vs_trunk: { ahead: 4, behind: 0 },
@@ -161,6 +163,20 @@ console.log(
           { ...READ.rows[2], exists: false, tip: null, vs_trunk: null, vs_integration: null, in_integration: null, prediction: null },
         ],
       }),
+    ),
+    readyConflict: screen(
+      ready({
+        ...READ,
+        trunk_merge: { state: "conflict", paths: ["src/parser.rs", "src/lexer.rs"] },
+      }),
+    ),
+    readyChecking: screen(ready({ ...READ, trunk_merge: null }, true)),
+    nothingAhead: screen(ready({ ...READ, integration_vs_trunk: { ahead: 0, behind: 0 }, trunk_merge: null })),
+    noIntegrationCard: screen(
+      ready({ ...READ, integration: null, integration_vs_trunk: null, trunk_merge: null, rows: [] }),
+    ),
+    detachedCard: screen(
+      ready({ ...READ, trunk: null, detached: true, integration_vs_trunk: null, trunk_merge: null, rows: [] }),
     ),
     error: screen({ kind: "error", message: "git exited with status 128", at: NOW - 3000 }),
     shared: screen(ready({ ...READ, git: false, rows: [], trunk: null, integration: null })),

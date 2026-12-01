@@ -550,6 +550,8 @@ export interface IntegrationRead {
   detached: boolean;
   trunk_fallback: boolean;
   integration: IntegrationRef | null;
+  integration_vs_trunk: IntegrationCounts | null;
+  trunk_merge: IntegrationPrediction | null;
   rows: IntegrationBranch[];
 }
 

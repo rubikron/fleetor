@@ -25,6 +25,7 @@ export type ReadState =
   | { kind: "ready"; read: IntegrationRead; at: number; predicting: boolean };
 
 const short = (sha: string) => sha.slice(0, 7);
+const Mono = ({ children }: { children: ReactNode }) => <span className="mono">{children}</span>;
 const counts = (c: { ahead: number; behind: number } | null) => (c ? `+${c.ahead} −${c.behind}` : "");
 
 function ago(now: number, at: number): string {
@@ -105,11 +106,11 @@ function ReceiptCell({ row }: { row: IntegrationRow }) {
   ) : r.at_tip ? (
     <small>at the tip</small>
   ) : row.git.tip ? (
-    <small className="gold">moved since: tip is {short(row.git.tip)}</small>
+    <small className="gold">moved since: tip is <Mono>{short(row.git.tip)}</Mono></small>
   ) : null;
   return (
     <span className="ig-cell">
-      {short(r.commit)}
+      <Mono>{short(r.commit)}</Mono>
       {note}
     </span>
   );
@@ -126,12 +127,14 @@ function detailOf(row: IntegrationRow, read: IntegrationRead) {
         <>
           <div>
             <b>
-              Would conflict with {read.integration.name} @ {short(read.integration.tip)}
+              Would conflict with <Mono>{read.integration.name}</Mono> @ <Mono>{short(read.integration.tip)}</Mono>
             </b>
           </div>
           <div className="paths">
             {landing.paths.map((p) => (
-              <span key={p}>{p}</span>
+              <span key={p} className="mono">
+                {p}
+              </span>
             ))}
           </div>
         </>
@@ -139,7 +142,8 @@ function detailOf(row: IntegrationRow, read: IntegrationRead) {
       {landing.kind === "unmeasured" && <div>No prediction: {landing.why}.</div>}
       {moved && r && git.tip && (
         <div>
-          Receipt {short(r.commit)} is no longer the tip of <code>{git.branch}</code>. The tip is {short(git.tip)}.
+          Receipt <Mono>{short(r.commit)}</Mono> is no longer the tip of <Mono>{git.branch}</Mono>. The tip is{" "}
+          <Mono>{short(git.tip)}</Mono>.
         </div>
       )}
       {(landing.kind === "conflict" || landing.kind === "unmeasured") && (
@@ -162,10 +166,146 @@ function Banner({ tone, title, children }: { tone: "info" | "err"; title: string
   );
 }
 
-function Head({ when }: { when: string }) {
+function Carried({ row }: { row: IntegrationRow }) {
+  const who = workerPane(row.git.slot);
+  const bad = row.verdict !== "met";
+  const verdict =
+    row.verdict === null ? "no verdict" : row.verdictBy ? `${row.verdict} by ${row.verdictBy}` : row.verdict;
+  return (
+    <span>
+      {row.task ? (
+        <>
+          <b className="mono">#{row.task.number}</b> {row.task.block.outcome}
+        </>
+      ) : (
+        <>
+          <b>{who}</b> no task on the chain
+        </>
+      )}
+      {" \u00b7 "}
+      <span className={bad ? "ig-bad" : undefined}>{verdict}</span>
+    </span>
+  );
+}
+
+function Readiness({
+  read,
+  rows,
+  predicting,
+  target,
+}: {
+  read: IntegrationRead;
+  rows: IntegrationRow[];
+  predicting: boolean;
+  target: string | null;
+}) {
+  const { trunk, integration } = read;
+  const branch = integration ? <Mono>{integration.name}</Mono> : <Mono>fleet/integration</Mono>;
+  const plain = (title: string, meta: ReactNode, detail?: ReactNode) => (
+    <div className="ig-card ig-card--plain">
+      <div className="ig-card__top">
+        <strong className="ig-card__big">{title}</strong>
+        <span className="ig-card__meta">{meta}</span>
+      </div>
+      {detail && <span className="ig-card__detail">{detail}</span>}
+    </div>
+  );
+
+  if (!integration) {
+    return plain(
+      "no integration branch yet",
+      branch,
+      <>Orch creates {branch} with its first merge. Readiness shows here once it exists.</>,
+    );
+  }
+  if (!trunk) {
+    return plain(
+      "trunk unknown",
+      branch,
+      read.detached ? (
+        <>
+          HEAD is detached in {target ? <Mono>{target}</Mono> : "the target"}, so there is no trunk to compare against.
+          Check out a branch to see readiness.
+        </>
+      ) : (
+        <>The target has no main or master branch to compare against. Check out a branch to see readiness.</>
+      ),
+    );
+  }
+  const ahead = read.integration_vs_trunk?.ahead ?? 0;
+  if (read.integration_vs_trunk && ahead === 0) {
+    return plain(
+      `nothing ahead of ${trunk.name}`,
+      branch,
+      <>
+        {branch} has no commits that {trunk.name} lacks, so there is nothing to merge.
+      </>,
+    );
+  }
+
+  const meta = (
+    <>
+      {branch} {"\u00b7"} {ahead} commit{ahead === 1 ? "" : "s"} ahead of {trunk.name}
+    </>
+  );
+  const carried = rows.filter((r) => r.landing.kind === "merged");
+  const merge = read.trunk_merge;
+  const list = carried.length > 0 && (
+    <div className="ig-card__landed">
+      {carried.map((r) => (
+        <Carried key={r.git.slot} row={r} />
+      ))}
+    </div>
+  );
+  if (merge?.state === "conflict") {
+    const [first, ...more] = merge.paths;
+    return (
+      <div className="ig-card ig-card--bad">
+        <div className="ig-card__top">
+          <strong className="ig-card__big ig-card__big--bad">
+            conflicts with {trunk.name}
+            {first && (
+              <>
+                {" in "}
+                <Mono>{first}</Mono>
+                {more.length > 0 && ` and ${more.length} more`}
+              </>
+            )}
+          </strong>
+          <span className="ig-card__meta">{meta}</span>
+        </div>
+        {list}
+      </div>
+    );
+  }
+  if (merge?.state === "clean") {
+    return (
+      <div className="ig-card ig-card--ok">
+        <div className="ig-card__top">
+          <strong className="ig-card__big ig-card__big--ok">merges into {trunk.name} cleanly</strong>
+          <span className="ig-card__meta">{meta}</span>
+        </div>
+        {list}
+      </div>
+    );
+  }
+  const note = merge?.state === "unmeasured" ? `not measured: ${merge.why}` : predicting ? "checking\u2026" : "not measured";
+  return (
+    <div className="ig-card ig-card--plain">
+      <div className="ig-card__top">
+        <strong className="ig-card__big">{`merge into ${trunk.name}: ${note}`}</strong>
+        <span className="ig-card__meta">{meta}</span>
+      </div>
+      {list}
+    </div>
+  );
+}
+
+function Head({ when, trunk }: { when: string; trunk?: string }) {
   return (
     <div className="ig-title">
       <h3>Integration</h3>
+      {trunk && <span className="when">{trunk}</span>}
       <span className="when">{when}</span>
     </div>
   );
@@ -278,19 +418,16 @@ export function IntegrationScreen({
     : "(the target's checked-out branch)";
   return wrap(
     <>
-      <Head when={`read ${ago(now, state.at)} · ${state.predicting ? "predicting conflicts…" : `refreshes every ${REFRESH_MS / 1000} s`}`} />
-      {!read.trunk && (
-        <Banner tone="info" title="Trunk unknown">
-          {read.detached
-            ? "The target's HEAD is detached, so there is no trunk to count against. The \"vs trunk\" column is blank."
-            : "The target has no main or master branch to count against. The \"vs trunk\" column is blank."}
-        </Banner>
-      )}
+      <Head
+        trunk={read.trunk ? `trunk: ${read.trunk.name}` : "trunk unknown"}
+        when={`read ${ago(now, state.at)} · ${state.predicting ? "predicting conflicts…" : `refreshes every ${REFRESH_MS / 1000} s`}`}
+      />
+      <Readiness read={read} rows={rows} predicting={state.predicting} target={store?.target ?? null} />
       <div className="ig-refs">
         <span className="k">Trunk</span>
         {read.trunk ? (
           <span>
-            <b>{read.trunk.name}</b> @ {short(read.trunk.tip)} <span className="none">{trunkNote}</span>
+            <b className="mono">{read.trunk.name}</b> @ <Mono>{short(read.trunk.tip)}</Mono> <span className="none">{trunkNote}</span>
           </span>
         ) : (
           <span>
@@ -300,8 +437,10 @@ export function IntegrationScreen({
         <span className="k">Integration</span>
         {read.integration ? (
           <span>
-            <b>{read.integration.name}</b> @ {short(read.integration.tip)}{" "}
-            <span className="none">&middot; worktree {read.worktree}</span>
+            <b className="mono">{read.integration.name}</b> @ <Mono>{short(read.integration.tip)}</Mono>{" "}
+            <span className="none">
+              &middot; worktree <Mono>{read.worktree}</Mono>
+            </span>
           </span>
         ) : (
           <span>
@@ -327,7 +466,7 @@ export function IntegrationScreen({
               <>
                 <span className="ig-seat">
                   {seatLabel(panes, row.git.slot)}
-                  <small>{row.git.exists ? row.git.branch : <span className="none">branch not found</span>}</small>
+                  <small>{row.git.exists ? <Mono>{row.git.branch}</Mono> : <span className="none">branch not found</span>}</small>
                 </span>
                 {row.task ? (
                   <span className="ig-task">
