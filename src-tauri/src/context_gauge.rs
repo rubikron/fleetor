@@ -121,6 +121,10 @@ impl GaugeSources {
         }
     }
 
+    pub fn source(&self, pane: PaneId) -> Option<TranscriptSource> {
+        Some(self.0.lock().ok()?.get(&pane)?.0.clone())
+    }
+
     /// What this pane's own transcript says its last turn ended in, if its
     /// harness reads one (WP-35). Absent for orch, which has no source.
     pub fn attention(&self, pane: PaneId) -> Option<crate::attention::TranscriptVerdict> {

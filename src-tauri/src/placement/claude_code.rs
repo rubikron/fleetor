@@ -369,6 +369,10 @@ impl Harness for ClaudeCode {
         read_spend_under(dir, self.spec().transcript.file_ext, detail)
     }
 
+    fn read_actions(&self, dir: &Path) -> Option<Vec<Action>> {
+        actions_under(dir, self.spec().transcript.file_ext)
+    }
+
     fn read_operator_login(&self, _operator_home: Option<&Path>) -> Option<OperatorLogin> {
         let out = std::process::Command::new("security")
             .args(["find-generic-password", "-s", KEYCHAIN_SERVICE, "-w"])
@@ -1043,6 +1047,39 @@ fn scan(file: &Path, calls: bool) -> std::io::Result<Pass> {
     Ok(pass)
 }
 
+/// Each `tool_use` block once by its id, with its line's timestamp.
+fn actions_under(dir: &Path, ext: &str) -> Option<Vec<Action>> {
+    let mut files = crate::runs::transcript_files_for(dir, ext);
+    files.sort();
+    if files.is_empty() {
+        return None;
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut found = Vec::new();
+    for file in files {
+        let text = std::fs::read_to_string(&file).ok()?;
+        for line in text.lines().filter(|l| l.contains("\"tool_use\"")) {
+            let Ok(entry) = serde_json::from_str::<serde_json::Value>(line) else { continue };
+            if entry["type"] != "assistant" {
+                continue;
+            }
+            let Some(at) = entry["timestamp"].as_str().and_then(iso_ms) else { continue };
+            let cwd = entry["cwd"].as_str().unwrap_or_default();
+            let blocks = entry["message"]["content"].as_array().into_iter().flatten();
+            for block in blocks.filter(|b| b["type"] == "tool_use") {
+                let id = block["id"].as_str().unwrap_or_default();
+                if !id.is_empty() && !seen.insert(id.to_string()) {
+                    continue;
+                }
+                let name = block["name"].as_str().unwrap_or_default();
+                found.push(Action::of(at, name, &block["input"], cwd));
+            }
+        }
+    }
+    found.sort_by_key(|a| a.at);
+    Some(found)
+}
+
 fn contains(hay: &[u8], needle: &[u8]) -> bool {
     hay.windows(needle.len()).any(|w| w == needle)
 }
@@ -1569,5 +1606,47 @@ mod tests {
         assert_eq!(iso_ms("2026-10-18T02:07:11.123Z"), Some(1_792_289_231_123));
         assert_eq!(iso_ms("2024-02-29T23:59:59Z"), Some(1_709_251_199_000));
         assert_eq!(iso_ms("not a time"), None);
+    }
+
+    fn seat_with(fixture: &str, sub: &str, name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "fleetor-actions-{}-{}",
+            std::process::id(),
+            fleetor_core::time::now_ms()
+        ));
+        std::fs::create_dir_all(dir.join(sub)).unwrap();
+        std::fs::write(dir.join(sub).join(name), fixture).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_transcript_yields_each_tool_call_once_in_order() {
+        let seat = seat_with(
+            include_str!("../../tests/fixtures/actions/claude-code.jsonl"),
+            "p",
+            "s.jsonl",
+        );
+        let got = ClaudeCode.read_actions(&seat).expect("a readable transcript");
+        let shown: Vec<_> = got.iter().map(|a| (a.tool.as_str(), a.what.as_str())).collect();
+        assert_eq!(
+            shown,
+            [
+                ("edited", "docs/mockups/chat-ux.html"),
+                ("read", ".shots/ideal.png"),
+                ("edited", "docs/superpowers/specs/2026-10-17-context-system.md"),
+                ("ran", "fleet task show 50; git status | head -5; git log --oneline | head -3; ls packag"),
+                ("ran", "fleet task update 50 --status in-progress; npm install 2>&1 | tail -2; wc -l pac"),
+            ],
+            "the duplicated assistant line counts once"
+        );
+        assert!(got.windows(2).all(|w| w[0].at <= w[1].at));
+        assert_eq!(got[0].at, iso_ms("2026-10-17T23:50:45.326Z").unwrap());
+        let _ = std::fs::remove_dir_all(&seat);
+    }
+
+    #[test]
+    fn a_seat_with_no_transcript_yields_no_actions_rather_than_none_done() {
+        let empty = std::env::temp_dir().join("fleetor-actions-none");
+        assert_eq!(ClaudeCode.read_actions(&empty), None);
     }
 }

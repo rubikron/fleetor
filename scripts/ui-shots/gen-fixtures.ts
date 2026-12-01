@@ -150,6 +150,7 @@ const events = [
   chain(5, "worker-3", ago(7), { entry: "commented", text: "Jitter is seeded per delivery so tests stay deterministic." }),
 
   chain(6, "orch", ago(14), { entry: "status", status: "planned", note: "assigned to worker-4" }),
+  chain(6, "worker-4", ago(13), { entry: "taken-up", note: null }),
   chain(7, "worker-1", ago(5), { entry: "flagged", reason: "Overlaps the PDF button task; the marker needs the export state first." }),
 
   chain(8, "orch", ago(36), {
@@ -613,7 +614,37 @@ const attention = [
   { pane: "worker-4", state: "rate-limited", error: "rate_limit", text: "usage limit reached; resets at 14:00" },
 ];
 
+const call = (min: number, tool: string, what: string) => ({ at: ago(min), tool, what });
 const timeline = {
+  2: [
+    {
+      kind: "actions",
+      at: ago(41),
+      by: "worker-1",
+      harness: "claude-code",
+      calls: [
+        call(40.9, "read", "billing/"),
+        call(40.8, "ran", "ls billing"),
+        call(40.5, "read", "billing/render.rs"),
+        call(39, "edited", "billing/pdf.rs"),
+        call(38, "ran", "cargo check -p billing"),
+        call(37, "edited", "billing/pdf.rs"),
+        call(36, "edited", "billing/routes.rs"),
+        call(35, "ran", "cargo test -p billing pdf"),
+        call(34, "read", "billing/tests/pdf.rs"),
+        call(33, "edited", "billing/tests/pdf.rs"),
+        call(32, "ran", "cargo test -p billing pdf"),
+        call(31, "ran", "git add billing"),
+        call(30.5, "ran", 'git commit -m "render the invoice PDF endpoint"'),
+        call(30.2, "ran", "git log --oneline -3"),
+      ],
+    },
+    { kind: "commit", at: ago(30), by: "worker-1", hash: "0ef0436", subject: "render the invoice PDF endpoint", added: 61, removed: 4 },
+  ],
+  6: [
+    { kind: "actions", at: ago(13), by: "worker-4", harness: "cursor", calls: null },
+    { kind: "commit", at: ago(8), by: "worker-4", hash: "7d2a9b4", subject: "add webhook_dead_letters migration", added: 22, removed: 3 },
+  ],
   3: [
     { kind: "message", seq: 101, at: ago(41), from: "orch", to: "worker-2", body: "take #3, reviewer will be worker-1", accepted: true },
     { kind: "commit", at: ago(35), by: "worker-2", hash: "3c91a0e", subject: "add Export PDF button to InvoiceHeader", added: 34, removed: 2 },

@@ -473,6 +473,44 @@ impl Harness for OpenCode {
         calls.sort_by_key(|c| c.at_ms);
         Ok(SpendLedger { unit: "tokens", priced: false, note: None, sessions, calls })
     }
+
+    /// Each `session.tool.called` event, named by its `session.tool.input.started`.
+    fn read_actions(&self, dir: &Path) -> Option<Vec<Action>> {
+        let mut files = crate::runs::transcript_files_for(dir, self.spec().transcript.file_ext);
+        files.sort();
+        if files.is_empty() {
+            return None;
+        }
+        let mut found = Vec::new();
+        for file in files {
+            let text = std::fs::read_to_string(&file).ok()?;
+            let mut names = std::collections::HashMap::new();
+            for line in text.lines().filter(|l| l.contains("session.tool.")) {
+                let Ok(event) = serde_json::from_str::<Value>(line) else { continue };
+                let data = &event["data"];
+                let id = data["id"].as_str().unwrap_or_default();
+                match event["type"].as_str() {
+                    Some("session.tool.input.started") => {
+                        names.insert(
+                            id.to_string(),
+                            data["name"].as_str().unwrap_or_default().to_string(),
+                        );
+                    }
+                    Some("session.tool.called") => {
+                        let (Some(at), Some(name)) = (event["created"].as_i64(), names.get(id))
+                        else {
+                            continue;
+                        };
+                        let cwd = event["location"]["directory"].as_str().unwrap_or_default();
+                        found.push(Action::of(at, name, &data["input"], cwd));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        found.sort_by_key(|a| a.at);
+        Some(found)
+    }
 }
 
 fn current(seat_dir: &Path) -> Option<Value> {
@@ -710,5 +748,45 @@ mod tests {
             OPENCODE.read_spend(&dir, SpendDetail::Totals),
             Err(SpendGap::Unavailable(_))
         ));
+    }
+
+    #[test]
+    fn a_session_yields_each_called_tool_named_by_its_input_event() {
+        let seat = std::env::temp_dir()
+            .join(format!("fleetor-opencode-actions-{}", fleetor_core::time::now_ms()));
+        std::fs::create_dir_all(seat.join("sessions")).unwrap();
+        std::fs::write(
+            seat.join("sessions/ses_a.jsonl"),
+            include_str!("../../tests/fixtures/actions/opencode.jsonl"),
+        )
+        .unwrap();
+        let got = opencode().read_actions(&seat).expect("a readable session");
+        let shown: Vec<_> = got.iter().map(|a| (a.tool.as_str(), a.what.as_str())).collect();
+        assert_eq!(
+            shown,
+            [
+                ("ran", "fleet task update 10 --status in-progress"),
+                (
+                    "ran",
+                    "printf 'hi' > hello.txt && cat hello.txt && echo \"---\" && wc -c hello.txt"
+                ),
+                ("ran", "git branch --show-current"),
+            ]
+        );
+        assert_eq!(got[0].at, 1_793_919_216_892);
+        assert_eq!(opencode().read_actions(&seat.join("nowhere")), None);
+        let _ = std::fs::remove_dir_all(&seat);
+    }
+
+    #[test]
+    fn file_tools_read_their_path_relative_to_the_seat() {
+        use crate::placement::harness::Action;
+        let at = |name, input| Action::of(1, name, &input, "/work/w1");
+        let got = at("read", json!({ "filePath": "/work/w1/src/a.rs" }));
+        assert_eq!((got.tool.as_str(), got.what.as_str()), ("read", "src/a.rs"));
+        let got = at("edit", json!({ "filePath": "/elsewhere/b.rs" }));
+        assert_eq!((got.tool.as_str(), got.what.as_str()), ("edited", "/elsewhere/b.rs"));
+        let got = at("webfetch", json!({ "url": "x" }));
+        assert_eq!((got.tool.as_str(), got.what.as_str()), ("webfetch", ""));
     }
 }
