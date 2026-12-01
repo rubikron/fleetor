@@ -313,6 +313,12 @@ impl Harness for Cursor {
     ) -> Option<crate::context_gauge::UsageReading> {
         None
     }
+
+    /// The blobs table was searched for token, usage and cost and only prompt text
+    /// matched (`scoreboard-notes.md`), so there is nothing to read (D-165).
+    fn read_spend(&self, _dir: &Path, _detail: SpendDetail) -> Result<SpendLedger, SpendGap> {
+        Err(SpendGap::Unavailable("cursor writes no local spend figure".into()))
+    }
 }
 
 fn chat_stores(seat_dir: &Path) -> Vec<PathBuf> {

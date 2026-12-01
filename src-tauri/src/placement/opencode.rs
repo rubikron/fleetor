@@ -429,6 +429,10 @@ impl Harness for OpenCode {
         let window = u32::try_from(current["window"].as_u64()?).ok()?;
         Some(crate::context_gauge::UsageReading { used_tokens: used, window_tokens: Some(window) })
     }
+
+    fn read_spend(&self, _dir: &Path, _detail: SpendDetail) -> Result<SpendLedger, SpendGap> {
+        Err(SpendGap::Unavailable("opencode spend is not measured yet".into()))
+    }
 }
 
 fn current(seat_dir: &Path) -> Option<Value> {

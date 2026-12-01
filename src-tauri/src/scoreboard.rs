@@ -9,10 +9,12 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use fleetor_core::event::FleetEvent;
+use fleetor_core::pane::PaneId;
 use fleetor_core::scoreboard::{tally, RunBound, Scoreboard};
 use fleetor_core::task::TaskRecord;
 use serde::Serialize;
 
+use crate::placement::harness::{by_name, SessionSpend, SpendDetail, SpendGap, Tokens};
 use crate::runs;
 
 #[derive(Debug, Clone, Serialize)]
@@ -28,6 +30,49 @@ pub struct ReadNote {
     pub what: String,
 }
 
+/// One amount of spend: the vendor's price when it wrote one, and the tokens it
+/// counted. A price that is absent says why.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Money {
+    pub usd: Option<f64>,
+    pub note: Option<String>,
+    pub tokens: Tokens,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RunMoney {
+    pub run: String,
+    /// What this run added; `None` when the vendor's cumulative figures for it do
+    /// not subtract (the view says so).
+    pub added: Option<Money>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "state", rename_all = "kebab-case")]
+pub enum SeatSpendState {
+    Read {
+        /// The harness's own words for what these figures are.
+        unit: String,
+        /// The lineage's total: each session's last cumulative figure, summed.
+        total: Money,
+        runs: Vec<RunMoney>,
+        /// Compactions the vendor wrote down, beside the ones the fleet sent.
+        compactions: u32,
+    },
+    Gap {
+        gap: SpendGap,
+    },
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SeatSpend {
+    pub pane: PaneId,
+    pub harness: String,
+    pub model: Option<String>,
+    #[serde(flatten)]
+    pub spend: SeatSpendState,
+}
+
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct ScoreboardView {
     /// The newest run of the lineage (the History row's id).
@@ -37,6 +82,7 @@ pub struct ScoreboardView {
     pub live: bool,
     pub runs: Vec<RunMeta>,
     pub board: Scoreboard,
+    pub spend: Vec<SeatSpend>,
     pub errors: Vec<ReadNote>,
 }
 
@@ -113,6 +159,143 @@ fn fill_labels(runs_dir: &Path, id: &str, board: &mut Scoreboard) {
     }
 }
 
+/// Add up sessions: a price only if every session has one.
+fn money_of<'a>(sessions: impl IntoIterator<Item = &'a SessionSpend>) -> Money {
+    let mut usd = Some(0.0);
+    let mut note = None;
+    let mut tokens = Tokens::default();
+    for s in sessions {
+        tokens = tokens.plus(s.tokens);
+        match s.usd {
+            Some(v) => usd = usd.map(|u| u + v),
+            None => {
+                usd = None;
+                note = note.or_else(|| s.note.clone());
+            }
+        }
+    }
+    Money { usd, note, tokens }
+}
+
+/// What a session added over `before`, its own earlier cumulative figure.
+fn added(now: &SessionSpend, before: Option<&SessionSpend>) -> Option<SessionSpend> {
+    let Some(before) = before else { return Some(now.clone()) };
+    let usd = match (now.usd, before.usd) {
+        (Some(n), Some(b)) if n >= b - 1e-9 => Some((n - b).max(0.0)),
+        _ => None,
+    };
+    let note = if usd.is_none() { now.note.clone().or(before.note.clone()) } else { None };
+    Some(SessionSpend {
+        id: now.id.clone(),
+        usd,
+        note,
+        tokens: now.tokens.minus(before.tokens)?,
+        compactions: now.compactions.saturating_sub(before.compactions),
+    })
+}
+
+/// One seat's spend across a lineage, oldest run first. Each run's transcripts are
+/// that run's archive of the seat's sessions, whose figures are cumulative across
+/// reopens, so a run adds its figure minus the same session's earlier one, and the
+/// total is each session's last figure: runs always sum to the total.
+fn seat_spend(
+    runs_dir: &Path,
+    chain: &[String],
+    pane: PaneId,
+    harness_name: &str,
+    model: Option<String>,
+    detail: SpendDetail,
+    errors: &mut Vec<ReadNote>,
+) -> SeatSpend {
+    let gap = |gap| SeatSpend {
+        pane,
+        harness: harness_name.to_string(),
+        model: model.clone(),
+        spend: SeatSpendState::Gap { gap },
+    };
+    let Some(harness) = by_name(harness_name) else {
+        return gap(SpendGap::Unavailable(format!("{harness_name} is not a registered harness")));
+    };
+    let mut latest: std::collections::BTreeMap<String, SessionSpend> = Default::default();
+    let mut runs_money = Vec::new();
+    let mut unit = None;
+    let mut last_gap: Option<SpendGap> = None;
+    for run in chain {
+        let Ok(dir) = runs::run_dir(runs_dir, run) else { continue };
+        let seat_dir = dir.join("transcripts").join(pane.to_string());
+        if !seat_dir.is_dir() {
+            runs_money.push(RunMoney { run: run.clone(), added: Some(money_of([])) });
+            continue;
+        }
+        match harness.read_spend(&seat_dir, detail) {
+            Ok(ledger) => {
+                unit = Some(ledger.unit);
+                let mut deltas = Some(Vec::new());
+                for session in ledger.sessions {
+                    match (added(&session, latest.get(&session.id)), deltas.as_mut()) {
+                        (Some(d), Some(all)) => all.push(d),
+                        _ => deltas = None,
+                    }
+                    latest.insert(session.id.clone(), session);
+                }
+                runs_money
+                    .push(RunMoney { run: run.clone(), added: deltas.map(|d| money_of(d.iter())) });
+            }
+            Err(SpendGap::Unreadable(why)) => {
+                errors.push(ReadNote {
+                    run: run.clone(),
+                    what: format!("{pane}: its transcripts could not be read ({why})"),
+                });
+                return gap(SpendGap::Unreadable(why));
+            }
+            Err(g) => {
+                last_gap = Some(g);
+                runs_money.push(RunMoney { run: run.clone(), added: Some(money_of([])) });
+            }
+        }
+    }
+    let Some(unit) = unit else {
+        return gap(
+            last_gap.unwrap_or(SpendGap::Unavailable("this seat wrote no transcript".into()))
+        );
+    };
+    SeatSpend {
+        pane,
+        harness: harness_name.to_string(),
+        model,
+        spend: SeatSpendState::Read {
+            unit: unit.to_string(),
+            total: money_of(latest.values()),
+            runs: runs_money,
+            compactions: latest.values().map(|s| s.compactions).sum(),
+        },
+    }
+}
+
+fn spend_for_board(
+    runs_dir: &Path,
+    chain: &[String],
+    board: &Scoreboard,
+    errors: &mut Vec<ReadNote>,
+) -> Vec<SeatSpend> {
+    board
+        .seats
+        .iter()
+        .filter_map(|seat| {
+            let harness = seat.harness.clone()?;
+            Some(seat_spend(
+                runs_dir,
+                chain,
+                seat.pane,
+                &harness,
+                seat.model.clone(),
+                SpendDetail::Totals,
+                errors,
+            ))
+        })
+        .collect()
+}
+
 /// The scoreboard of the lineage whose newest run is `id`, counted once however
 /// many times it was reopened (D-160).
 pub fn archived(runs_dir: &Path, id: &str) -> Result<ScoreboardView, String> {
@@ -144,7 +327,44 @@ pub fn archived(runs_dir: &Path, id: &str) -> Result<ScoreboardView, String> {
     let events = archived_chain(runs_dir, &chain, &mut errors);
     let mut board = tally(&log, &events, &lineage, &bounds);
     fill_labels(runs_dir, id, &mut board);
-    Ok(ScoreboardView { id: id.to_string(), lineage, live: false, runs: metas, board, errors })
+    let spend = spend_for_board(runs_dir, &chain, &board, &mut errors);
+    Ok(ScoreboardView {
+        id: id.to_string(),
+        lineage,
+        live: false,
+        runs: metas,
+        board,
+        spend,
+        errors,
+    })
+}
+
+/// A running seat's spend from its own directory: the lineage's sessions so far,
+/// in tokens, with no price for a session that has not ended.
+fn live_spend(
+    seats_dir: &Path,
+    pane: PaneId,
+    harness_name: &str,
+    model: Option<String>,
+) -> SeatSpend {
+    let state = match by_name(harness_name) {
+        None => SeatSpendState::Gap {
+            gap: SpendGap::Unavailable(format!("{harness_name} is not a registered harness")),
+        },
+        Some(harness) => {
+            let dir = seats_dir.join(pane.to_string()).join(harness.spec().transcript.subdir);
+            match harness.read_spend(&dir, SpendDetail::Totals) {
+                Ok(ledger) => SeatSpendState::Read {
+                    unit: ledger.unit.to_string(),
+                    total: money_of(&ledger.sessions),
+                    runs: Vec::new(),
+                    compactions: ledger.sessions.iter().map(|s| s.compactions).sum(),
+                },
+                Err(gap) => SeatSpendState::Gap { gap },
+            }
+        }
+    };
+    SeatSpend { pane, harness: harness_name.to_string(), model, spend: state }
 }
 
 /// The live fleet's scoreboard from its two stores. A fleet reopened from an
@@ -173,12 +393,23 @@ pub fn live(
     metas.push(RunMeta { id: run_id.to_string(), started_ms: None });
     let mut board = tally(log, chain, lineage, &bounds);
     fill_labels(runs_dir, run_id, &mut board);
+    let seats_dir =
+        crate::placement::pane_config_run(shell, &crate::placement::SessionsId::new(lineage));
+    let spend = board
+        .seats
+        .iter()
+        .filter_map(|seat| {
+            let harness_name = seat.harness.clone()?;
+            Some(live_spend(&seats_dir, seat.pane, &harness_name, seat.model.clone()))
+        })
+        .collect();
     ScoreboardView {
         id: run_id.to_string(),
         lineage: lineage.to_string(),
         live: true,
         runs: metas,
         board,
+        spend,
         errors: Vec::new(),
     }
 }
@@ -338,5 +569,106 @@ mod tests {
     fn an_unknown_run_is_an_error_not_an_empty_board() {
         let runs = scratch("none");
         assert!(archived(&runs, "nope").is_err());
+    }
+
+    fn cost(usd: f64, unknown: bool, input: u64) -> String {
+        serde_json::json!({
+            "type": "cost-state", "totalCostUSD": usd, "hasUnknownModelCost": unknown,
+            "modelUsage": { "m": { "inputTokens": input, "outputTokens": 1,
+                "cacheReadInputTokens": 0, "cacheCreationInputTokens": 0, "thinkingTokens": 0 } },
+        })
+        .to_string()
+    }
+
+    fn transcript(runs: &Path, run: &str, session: &str, line: &str) {
+        let dir = runs.join(run).join("transcripts/worker-1");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(format!("{session}.jsonl")), format!("{line}\n")).unwrap();
+    }
+
+    fn worker_spend(view: &ScoreboardView) -> &SeatSpend {
+        view.spend.iter().find(|s| s.pane == PaneId::Worker(1)).expect("worker-1 spend")
+    }
+
+    fn read(spend: &SeatSpend) -> (&Money, &Vec<RunMoney>) {
+        match &spend.spend {
+            SeatSpendState::Read { total, runs, .. } => (total, runs),
+            other => panic!("expected a ledger, got {other:?}"),
+        }
+    }
+
+    /// A reopened run's cost-state repeats its parent's, so a run adds its figure
+    /// minus the same session's earlier one, a new session adds whole, and the runs
+    /// always sum to the lineage total (D-164).
+    #[test]
+    fn spend_is_child_minus_parent_per_session_and_never_double_counted() {
+        let runs = scratch("spend");
+        archive_run(&runs, "a", None, "a", 1);
+        archive_run(&runs, "b", Some("a"), "a", 0);
+        archive_run(&runs, "c", Some("b"), "a", 0);
+        transcript(&runs, "a", "s1", &cost(4.43, false, 100));
+        transcript(&runs, "b", "s1", &cost(8.90, false, 250));
+        transcript(&runs, "b", "s2", &cost(1.00, false, 10));
+        transcript(&runs, "c", "s1", &cost(8.90, false, 250));
+        transcript(&runs, "c", "s2", &cost(1.00, false, 10));
+        let view = archived(&runs, "c").unwrap();
+        let (total, per_run) = read(worker_spend(&view));
+        let usd = |m: &Money| m.usd.unwrap();
+        assert!((usd(total) - 9.90).abs() < 1e-9, "{total:?}");
+        let added: Vec<f64> = per_run.iter().map(|r| usd(r.added.as_ref().unwrap())).collect();
+        assert!((added[0] - 4.43).abs() < 1e-9, "{added:?}");
+        assert!((added[1] - 5.47).abs() < 1e-9, "{added:?}");
+        assert!(added[2].abs() < 1e-9, "a reopen with no new work adds nothing: {added:?}");
+        assert!((added.iter().sum::<f64>() - usd(total)).abs() < 1e-9);
+        assert_eq!(total.tokens.input, 260);
+    }
+
+    /// A price the vendor flagged unknown makes the lineage price unavailable, and
+    /// the tokens still count.
+    #[test]
+    fn an_unknown_model_cost_makes_the_lineage_price_unavailable() {
+        let runs = scratch("unknown");
+        archive_run(&runs, "a", None, "a", 1);
+        transcript(&runs, "a", "s1", &cost(3.0, true, 40));
+        let view = archived(&runs, "a").unwrap();
+        let (total, _) = read(worker_spend(&view));
+        assert_eq!(total.usd, None);
+        assert!(total.note.as_deref().unwrap().contains("unknown"));
+        assert_eq!(total.tokens.input, 40);
+    }
+
+    /// A seat that wrote nothing is unavailable, never a zero price.
+    #[test]
+    fn a_seat_with_no_transcripts_has_a_gap_not_a_zero() {
+        let runs = scratch("nogap");
+        archive_run(&runs, "a", None, "a", 1);
+        let view = archived(&runs, "a").unwrap();
+        assert!(matches!(
+            worker_spend(&view).spend,
+            SeatSpendState::Gap { gap: SpendGap::Unavailable(_) }
+        ));
+    }
+
+    /// One unreadable transcript fails that seat's spend, names the run, and leaves
+    /// the counts alone.
+    #[test]
+    fn an_unreadable_transcript_fails_one_seats_spend_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let runs = scratch("bad");
+        archive_run(&runs, "a", None, "a", 1);
+        transcript(&runs, "a", "s1", &cost(3.0, false, 40));
+        let file = runs.join("a/transcripts/worker-1/s1.jsonl");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let view = archived(&runs, "a").unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(matches!(
+            worker_spend(&view).spend,
+            SeatSpendState::Gap { gap: SpendGap::Unreadable(_) }
+        ));
+        assert_eq!(view.errors.len(), 1);
+        assert_eq!(
+            view.board.seats.iter().find(|s| s.pane == PaneId::Worker(1)).unwrap().total.sent_clear,
+            1
+        );
     }
 }
