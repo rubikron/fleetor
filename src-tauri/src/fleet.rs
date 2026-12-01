@@ -988,6 +988,8 @@ struct Fleet {
     /// identical function `Hub::serve_conn` calls after reading a `Hello`, with
     /// the socket the only thing missing.
     hub: Arc<Hub>,
+    /// Records the panes' attention changes until the fleet's panes are torn down.
+    recorder: Option<crate::attention_record::Recorder>,
 }
 
 /// Managed Tauri state: at most one embedded fleet.
@@ -1274,6 +1276,9 @@ fn verdict(
 /// The runtime goes before the hub can unlink its socket, so the socket is
 /// removed here.
 fn teardown(slot: &mut Option<Fleet>, registry: &Arc<PaneRegistry>) {
+    if let Some(fleet) = slot.as_mut() {
+        drop(fleet.recorder.take());
+    }
     crate::pty::kill_all(registry);
     if let Some(fleet) = slot.take() {
         fleet.shutdown.notify_one();
@@ -1433,6 +1438,12 @@ fn build(
         run_id,
         sessions,
         context,
+        recorder: Some(crate::attention_record::Recorder::start(
+            dir.join(crate::attention_record::FILE),
+            registry.clone(),
+            gauges.clone(),
+            std::time::Duration::from_millis(crate::attention_record::ATTENTION_SAMPLE_MS),
+        )),
         gauges,
         app: app_tx,
         layout,
@@ -2486,11 +2497,13 @@ fn with_live_run<R>(
             live.as_ref().map(|v| v.lineage.clone()).unwrap_or_default(),
         ),
     );
+    let attention = shell.join(crate::attention_record::FILE);
     let live_run = live.as_ref().map(|view| crate::scoreboard::LiveRun {
         view,
         seats_dir: &seats_dir,
         started_ms,
         repo,
+        attention: &attention,
     });
     Ok(read(live_run, &runs::runs_dir(layout.root())))
 }
@@ -2549,9 +2562,16 @@ pub fn scoreboard_setup_detail(
             live.as_ref().map(|v| v.lineage.clone()).unwrap_or_default(),
         ),
     );
+    let attention = shell.join(crate::attention_record::FILE);
     let live_run = live.as_ref().zip(target.as_deref()).map(|(view, target)| {
         (
-            crate::scoreboard::LiveRun { view, seats_dir: &seats_dir, started_ms, repo: live_repo },
+            crate::scoreboard::LiveRun {
+                view,
+                seats_dir: &seats_dir,
+                started_ms,
+                repo: live_repo,
+                attention: &attention,
+            },
             target,
         )
     });
@@ -3406,6 +3426,28 @@ mod tests {
             teardown(&mut self.state.0.lock().unwrap_or_else(|e| e.into_inner()), &self.registry);
             let _ = std::fs::remove_dir_all(&self.root);
         }
+    }
+
+    /// The recorder runs with the fleet and its file goes into the run's archive when the
+    /// next launch ends the fleet (D-207).
+    #[test]
+    fn a_fleet_records_its_panes_attention_and_the_archive_keeps_the_record() {
+        let bench = Bench::new("attention-record");
+        bench.fresh();
+        bench.bring_up_orch("claude-recorded");
+        let live = bench.layout.shell().join(crate::attention_record::FILE);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(12);
+        while !std::fs::read_to_string(&live).unwrap_or_default().contains("\"orch\"") {
+            assert!(std::time::Instant::now() < deadline, "the recorder never sampled orch");
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        bench.fresh();
+        let kept = bench.archives();
+        assert_eq!(kept.len(), 1);
+        let record =
+            std::fs::read_to_string(kept[0].join(crate::attention_record::FILE)).expect("archived");
+        assert!(record.contains("\"pane\":\"orch\""), "{record}");
+        assert!(!live.exists(), "the new fleet starts with no record of the old one");
     }
 
     /// **The reported bug** (D-099): New fleet while a reopened run is live starts

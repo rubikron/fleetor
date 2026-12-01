@@ -111,18 +111,31 @@ pub fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
-/// Every pane the registry holds, folded. The orchestrator has no transcript
-/// source, so it gets paint and exit only.
-pub fn snapshot(registry: &PaneRegistry, gauges: &GaugeSources) -> Vec<PaneAttention> {
-    let now = now_ms();
+/// Every pane the registry holds, folded; a pane with no signal is `None`. The
+/// orchestrator has no transcript source, so it gets paint and exit only.
+pub fn sample(registry: &PaneRegistry, gauges: &GaugeSources) -> Vec<(PaneId, Option<Attention>)> {
+    sample_at(registry, gauges, now_ms())
+}
+
+pub fn sample_at(
+    registry: &PaneRegistry,
+    gauges: &GaugeSources,
+    now: u64,
+) -> Vec<(PaneId, Option<Attention>)> {
     registry
         .observed()
         .into_iter()
-        .filter_map(|(pane, observed)| {
+        .map(|(pane, observed)| {
             let transcript = if observed.exited { None } else { gauges.attention(pane) };
-            let attention = fold(&PaneSignals { now_ms: now, observed, transcript })?;
-            Some(PaneAttention { pane, attention })
+            (pane, fold(&PaneSignals { now_ms: now, observed, transcript }))
         })
+        .collect()
+}
+
+pub fn snapshot(registry: &PaneRegistry, gauges: &GaugeSources) -> Vec<PaneAttention> {
+    sample(registry, gauges)
+        .into_iter()
+        .filter_map(|(pane, attention)| Some(PaneAttention { pane, attention: attention? }))
         .collect()
 }
 

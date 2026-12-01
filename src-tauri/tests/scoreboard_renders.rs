@@ -449,7 +449,6 @@ fn an_open_row_renders_the_drill_in_blocks() {
         "2 across 9 tasks",
         "write outside worktree refused · 14:02",
         "Availability",
-        "collecting (recorded from this version on)",
     ] {
         assert!(html.contains(needle), "the drill-in no longer renders `{needle}`:\n{html}");
     }
@@ -484,6 +483,40 @@ fn guardrail_blocks_say_not_available_and_never_zero() {
     assert!(!missing.contains("across 9 tasks"), "{missing}");
     let zero = drill(&all, "zero");
     assert!(zero.contains("0 across 9 tasks") && !zero.contains("not available"), "{zero}");
+}
+
+/// **Availability shows time rate-limited and errored, a count of exits and the share of seat
+/// time across the runs that recorded; a setup with no record says "collecting"** (D-207).
+#[test]
+fn availability_shows_the_record_or_says_collecting() {
+    let Some(all) = rendered() else { return };
+    let full = drill(&all, "full");
+    for needle in [
+        "<div class=\"sb-dr__h\">Availability</div>",
+        "<span>rate-limited</span><span>12m</span>",
+        "<span>errored</span><span>0</span>",
+        "<span>exited</span><span>1</span>",
+        "<span>across 4 runs</span><span>4% of seat time</span>",
+        "older rows without recorded runs show &quot;availability: collecting (recorded from this version on)&quot;",
+    ] {
+        assert!(full.contains(needle), "the Availability block no longer renders `{needle}`:\n{full}");
+    }
+    assert!(!full.contains("<span class=\"sb-mute\">collecting (recorded"), "{full}");
+
+    let none = drill(&all, "collectingAvailability");
+    assert!(
+        none.contains("<span class=\"sb-mute\">collecting (recorded from this version on)</span>"),
+        "{none}"
+    );
+    assert!(!none.contains("seat time") && !none.contains("rate-limited"), "{none}");
+
+    let small = drill(&all, "smallAvailability");
+    assert!(small.contains("<span>1h 5m</span>"), "{small}");
+    assert!(small.contains("<span>across 1 run</span><span>&lt;1% of seat time</span>"), "{small}");
+    assert!(small.contains("<span>&lt;1m</span>"), "{small}");
+
+    let bare = drill(&all, "noSeatTime");
+    assert!(bare.contains("<span>collecting</span>") && !bare.contains("NaN"), "{bare}");
 }
 
 /// **Head-to-head appears only when the view hands over a pair, with its caveat** (D-204).

@@ -1399,6 +1399,111 @@ pub struct Pairing {
     pub other_what: String,
 }
 
+/// One line of a run's `attention.jsonl` (D-207): a pane's attention word from `ts` on.
+/// `word` is `None` when the pane had no signal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AttentionLine {
+    pub ts: i64,
+    pub pane: String,
+    pub word: Option<String>,
+}
+
+pub fn parse_attention_line(line: &str) -> Option<AttentionLine> {
+    let v: serde_json::Value = serde_json::from_str(line).ok()?;
+    let word = v.get("word")?;
+    Some(AttentionLine {
+        ts: v.get("ts")?.as_i64()?,
+        pane: v.get("pane")?.as_str()?.to_string(),
+        word: if word.is_null() { None } else { Some(word.as_str()?.to_string()) },
+    })
+}
+
+/// A run's launch facts and, when it kept one, its attention record.
+pub struct AttendedRun<'a> {
+    pub facts: &'a [RunFact],
+    pub fleet: &'a RunFleet,
+    pub lines: Option<&'a [AttentionLine]>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "state", rename_all = "kebab-case")]
+pub enum Availability {
+    Collecting,
+    Read {
+        rate_limited_ms: i64,
+        errored_ms: i64,
+        /// Panes of this setup that exited before their run ended.
+        exited: u32,
+        runs: u32,
+        /// Rate-limited and errored time over seat time; `None` with no seat time yet.
+        share: Option<f64>,
+    },
+}
+
+/// What the setup's seats spent rate-limited, errored and exited, over the kept runs that
+/// recorded attention. A seat's time runs from its first line to its `exited` line, or to
+/// the run's last line; so exited time is a count, not a duration, and the share is of
+/// time the seat existed.
+pub fn availability<'a>(
+    runs: impl IntoIterator<Item = AttendedRun<'a>>,
+    filter: &Filter,
+    key: &SetupKey,
+) -> Availability {
+    let (mut rate_limited, mut errored, mut seat, mut exited, mut counted) =
+        (0i64, 0i64, 0i64, 0u32, 0u32);
+    for run in runs {
+        let Some(lines) = run.lines else { continue };
+        let kept = run.fleet.run.as_str();
+        if !filter.keeps(run.facts, kept) {
+            continue;
+        }
+        let ours: Vec<String> = run
+            .fleet
+            .seats
+            .iter()
+            .filter(|s| {
+                let role = if s.pane.is_orch() { Role::Orch } else { Role::Worker };
+                (role, s.harness.clone(), s.model.clone()) == *key
+            })
+            .map(|s| s.pane.to_string())
+            .collect();
+        let end = lines.iter().map(|l| l.ts).max().unwrap_or(0);
+        let mut any = false;
+        for pane in &ours {
+            let mut mine: Vec<&AttentionLine> = lines.iter().filter(|l| &l.pane == pane).collect();
+            mine.sort_by_key(|l| l.ts);
+            let Some(first) = mine.first() else { continue };
+            any = true;
+            let stop = mine.iter().find(|l| l.word.as_deref() == Some("exited")).map(|l| l.ts);
+            if stop.is_some() {
+                exited += 1;
+            }
+            let until = stop.unwrap_or(end);
+            seat += (until - first.ts).max(0);
+            for (i, l) in mine.iter().enumerate() {
+                let next = mine.get(i + 1).map_or(until, |n| n.ts).min(until);
+                let span = (next - l.ts).max(0);
+                match l.word.as_deref() {
+                    Some("rate-limited") => rate_limited += span,
+                    Some("errored") => errored += span,
+                    _ => {}
+                }
+            }
+        }
+        counted += u32::from(any);
+    }
+    if counted == 0 {
+        return Availability::Collecting;
+    }
+    Availability::Read {
+        rate_limited_ms: rate_limited,
+        errored_ms: errored,
+        exited,
+        runs: counted,
+        share: (seat > 0).then(|| (rate_limited + errored) as f64 / seat as f64),
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SetupDetail {
     pub n: u32,
@@ -1407,6 +1512,7 @@ pub struct SetupDetail {
     pub context: Context,
     pub reviewer: Reviewer,
     pub guardrail: Guardrail,
+    pub availability: Availability,
     pub head_to_head: Vec<Pairing>,
 }
 
@@ -1628,6 +1734,7 @@ pub fn setup_detail<'a>(
         },
         reviewer: reviewer_record(&verdicts, trunk),
         guardrail: Guardrail::NotAvailable,
+        availability: Availability::Collecting,
         head_to_head,
     }
 }
@@ -2934,5 +3041,124 @@ mod tests {
             names,
             ["opus orch + 1\u{d7} c", "opus orch + 1\u{d7} a", "opus orch + 1\u{d7} b"]
         );
+    }
+
+    fn fleet_seat(pane: PaneId, model: &str) -> FleetSeat {
+        FleetSeat { pane, harness: Some("claude".into()), model: Some(model.into()) }
+    }
+
+    fn att(ts: i64, pane: &str, word: Option<&str>) -> AttentionLine {
+        AttentionLine { ts, pane: pane.into(), word: word.map(str::to_string) }
+    }
+
+    fn attended_fleet(run: &str) -> RunFleet {
+        RunFleet {
+            run: run.into(),
+            seats: vec![
+                fleet_seat(PaneId::Orch, OPUS),
+                fleet_seat(W1, SONNET),
+                fleet_seat(W2, SONNET),
+            ],
+        }
+    }
+
+    fn record() -> Vec<AttentionLine> {
+        vec![
+            att(0, "worker-1", Some("working")),
+            att(0, "worker-2", Some("working")),
+            att(0, "orch", Some("working")),
+            att(60_000, "worker-1", Some("rate-limited")),
+            att(180_000, "worker-1", Some("working")),
+            att(300_000, "worker-2", Some("errored")),
+            att(360_000, "worker-2", Some("exited")),
+            att(600_000, "orch", Some("quiet")),
+            att(600_000, "worker-2", Some("exited")),
+        ]
+    }
+
+    #[test]
+    fn availability_sums_time_in_each_word_and_shares_it_of_seat_time() {
+        let fleet = attended_fleet("r1");
+        let runs = [facts("r1", 0, "repo")];
+        let lines = record();
+        let got = availability(
+            [AttendedRun { facts: &runs, fleet: &fleet, lines: Some(&lines) }],
+            &Filter::default(),
+            &sonnet_key(),
+        );
+        assert_eq!(
+            got,
+            Availability::Read {
+                rate_limited_ms: 120_000,
+                errored_ms: 60_000,
+                exited: 1,
+                runs: 1,
+                share: Some(180_000.0 / 960_000.0),
+            },
+            "worker-1 is a seat for 600s, worker-2 for 360s until it exited; opus is not counted"
+        );
+    }
+
+    #[test]
+    fn availability_skips_runs_without_a_record_and_runs_the_filter_drops() {
+        let fleet = attended_fleet("r1");
+        let bare = attended_fleet("r2");
+        let other = attended_fleet("r3");
+        let runs = [facts("r1", 0, "repo"), facts("r2", 0, "repo"), facts("r3", 0, "elsewhere")];
+        let lines = record();
+        let all = |f: &Filter| {
+            availability(
+                [
+                    AttendedRun { facts: &runs, fleet: &fleet, lines: Some(&lines) },
+                    AttendedRun { facts: &runs, fleet: &bare, lines: None },
+                    AttendedRun { facts: &runs, fleet: &other, lines: Some(&lines) },
+                ],
+                f,
+                &sonnet_key(),
+            )
+        };
+        let Availability::Read { runs: n, rate_limited_ms, .. } =
+            all(&Filter { repo: Some("repo".into()), since_ms: None })
+        else {
+            panic!("a record exists")
+        };
+        assert_eq!((n, rate_limited_ms), (1, 120_000));
+        let Availability::Read { runs: n, rate_limited_ms, .. } = all(&Filter::default()) else {
+            panic!("a record exists")
+        };
+        assert_eq!((n, rate_limited_ms), (2, 240_000));
+        let none = Filter { repo: Some("nowhere".into()), since_ms: None };
+        assert_eq!(all(&none), Availability::Collecting);
+    }
+
+    #[test]
+    fn availability_is_collecting_with_no_record_and_has_no_share_without_seat_time() {
+        let fleet = attended_fleet("r1");
+        let runs = [facts("r1", 0, "repo")];
+        let key = sonnet_key();
+        let none = [AttendedRun { facts: &runs, fleet: &fleet, lines: None }];
+        assert_eq!(availability(none, &Filter::default(), &key), Availability::Collecting);
+        let once = [att(5, "worker-1", Some("working"))];
+        let got = availability(
+            [AttendedRun { facts: &runs, fleet: &fleet, lines: Some(&once) }],
+            &Filter::default(),
+            &key,
+        );
+        let Availability::Read { share, runs, .. } = got else { panic!("{got:?}") };
+        assert_eq!((share, runs), (None, 1));
+    }
+
+    #[test]
+    fn an_attention_line_parses_a_word_and_a_null_and_refuses_the_rest() {
+        assert_eq!(
+            parse_attention_line(r#"{"ts": 7, "pane": "worker-1", "word": "errored"}"#),
+            Some(att(7, "worker-1", Some("errored")))
+        );
+        assert_eq!(
+            parse_attention_line(r#"{"ts": 7, "pane": "orch", "word": null}"#),
+            Some(att(7, "orch", None))
+        );
+        assert!(parse_attention_line(r#"{"ts": 7, "pane": "orch"}"#).is_none());
+        assert!(parse_attention_line("not json").is_none());
     }
 }
