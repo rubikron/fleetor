@@ -586,20 +586,31 @@ pub(super) fn worker_augmented_path_from(
 /// workspaces with two target directories (L4). So: no symlinks, no guessing, and
 /// a caller that can tell the operator when the answer is "nowhere".
 pub(super) fn fleet_bin_path() -> Option<PathBuf> {
-    if let Some(explicit) = std::env::var_os(ENV_FLEET_BIN).map(PathBuf::from) {
+    fleet_bin_path_from(
+        std::env::var_os(ENV_FLEET_BIN).map(PathBuf::from),
+        std::env::current_exe().ok(),
+        std::env::current_dir().ok(),
+        if cfg!(debug_assertions) { "debug" } else { "release" },
+    )
+}
+
+/// The ladder with its inputs handed in (D-190): the explicit override alone when set,
+/// else the executable's sibling (where a bundle's sidecar lands), then two cwd-relative
+/// target dirs for `tauri dev` and a bare `cargo run`.
+pub(super) fn fleet_bin_path_from(
+    explicit: Option<PathBuf>,
+    exe: Option<PathBuf>,
+    cwd: Option<PathBuf>,
+    profile: &str,
+) -> Option<PathBuf> {
+    if let Some(explicit) = explicit {
         return explicit.is_file().then_some(explicit);
     }
-    let profile = if cfg!(debug_assertions) { "debug" } else { "release" };
     let mut candidates: Vec<PathBuf> = Vec::new();
-    // Bundled: `fleet` ships next to the shell binary.
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            candidates.push(dir.join("fleet"));
-        }
+    if let Some(dir) = exe.as_deref().and_then(Path::parent) {
+        candidates.push(dir.join("fleet"));
     }
-    // `tauri dev` runs with cwd = `src-tauri/`; a bare `cargo run` from the repo
-    // root does not. Both root-workspace target dirs, checked explicitly.
-    if let Ok(cwd) = std::env::current_dir() {
+    if let Some(cwd) = cwd {
         candidates.push(cwd.join("..").join("target").join(profile).join("fleet"));
         candidates.push(cwd.join("target").join(profile).join("fleet"));
     }
@@ -1236,6 +1247,27 @@ mod tests {
         assert!(text.contains("worker-2@fleetor.local"), "{text}");
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_bundled_fleet_is_found_next_to_the_executable_from_any_cwd() {
+        let dir = temp_dir("bundle-macos");
+        std::fs::write(dir.join("fleet"), "").unwrap();
+        let exe = dir.join("fleetor-shell");
+        let root = Some(PathBuf::from("/"));
+
+        let found = fleet_bin_path_from(None, Some(exe.clone()), root.clone(), "release");
+        assert_eq!(found, Some(dir.join("fleet")));
+
+        let nowhere = temp_dir("bundle-empty");
+        let found = fleet_bin_path_from(None, Some(nowhere.join("fleetor-shell")), root, "release");
+        assert_eq!(found, None);
+
+        let explicit = dir.join("elsewhere");
+        assert_eq!(fleet_bin_path_from(Some(explicit), Some(exe), None, "release"), None);
+
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&nowhere);
     }
 
     // --- WP-14: orch's own config dir ------------------------------------------
