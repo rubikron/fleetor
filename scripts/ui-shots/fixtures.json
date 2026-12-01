@@ -4148,6 +4148,14 @@
      "at_ms": 1796133720000
     }
    },
+   "availability": {
+    "state": "read",
+    "rate_limited_ms": 720000,
+    "errored_ms": 0,
+    "exited": 1,
+    "runs": 4,
+    "share": 0.04
+   },
    "head_to_head": [
     {
      "task": 12,
@@ -4205,6 +4213,9 @@
    },
    "guardrail": {
     "state": "not-available"
+   },
+   "availability": {
+    "state": "collecting"
    },
    "head_to_head": []
   }

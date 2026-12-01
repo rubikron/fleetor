@@ -1,11 +1,11 @@
 //! **Attention only looks** (WP-35, D-170; D-110, Tier 1.4).
 //!
-//! `attention.rs` may not spell any way to put bytes on a pty or to ask the hub
+//! `attention.rs` and the recorder, `attention_record.rs`, may not spell any way to put bytes on a pty or to ask the hub
 //! to deliver, and nothing on the message path may name it.
 
 use std::path::{Path, PathBuf};
 
-const ATTENTION: &str = "src-tauri/src/attention.rs";
+const ATTENTION: [&str; 2] = ["src-tauri/src/attention.rs", "src-tauri/src/attention_record.rs"];
 const MESSAGE_PATH: [&str; 2] = ["src-tauri/src/deliver.rs", "crates/fleetor-server/src/hub.rs"];
 const WRITE_NEEDLES: [&str; 9] = [
     "write_paste(",
@@ -31,9 +31,11 @@ fn production(src: &str) -> &str {
 
 #[test]
 fn attention_spells_no_write() {
-    let src = production(&read(ATTENTION)).to_string();
-    for needle in WRITE_NEEDLES {
-        assert!(!src.contains(needle), "{ATTENTION} spells `{needle}`: attention may not write");
+    for file in ATTENTION {
+        let src = production(&read(file)).to_string();
+        for needle in WRITE_NEEDLES {
+            assert!(!src.contains(needle), "{file} spells `{needle}`: attention may not write");
+        }
     }
 }
 

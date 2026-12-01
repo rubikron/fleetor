@@ -560,6 +560,10 @@ pub fn stage(
             let _ = std::fs::rename(&from, dir.join(format!("state.db{suffix}")));
         }
     }
+    let attention = shell.join(crate::attention_record::FILE);
+    if attention.is_file() {
+        let _ = std::fs::rename(&attention, dir.join(crate::attention_record::FILE));
+    }
     let _ = std::fs::remove_file(live_meta(shell));
     (Some(id), notices)
 }
@@ -1675,6 +1679,31 @@ mod tests {
         assert_eq!(rebuilt.len(), 1, "the run itself must survive");
         assert_eq!(rebuilt[0].messages, 1);
         assert_eq!(rebuilt[0].label, "take the parser", "only the label is lost");
+    }
+
+    #[test]
+    fn the_attention_record_is_archived_with_its_run_and_leaves_the_live_slot() {
+        let root = scratch("attention-archive");
+        let shell = root.join("_shell");
+        begin(
+            &shell,
+            1_800_000_000_000,
+            Path::new("/tmp/logstat"),
+            &SessionsId::new("run-1"),
+            None,
+        );
+        write_live(&shell, &["take the parser"]);
+        let record = r#"{"ts":1,"pane":"worker-1","word":"working"}"#;
+        std::fs::write(shell.join(crate::attention_record::FILE), record).unwrap();
+        rotate(&shell, &runs_dir(&root), 0);
+
+        let id = list(&runs_dir(&root))[0].id.clone();
+        let dir = run_dir(&runs_dir(&root), &id).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.join(crate::attention_record::FILE)).unwrap(),
+            record
+        );
+        assert!(!shell.join(crate::attention_record::FILE).exists(), "the next run starts clean");
     }
 
     #[test]

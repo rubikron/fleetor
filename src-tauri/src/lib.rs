@@ -11,6 +11,7 @@
 //! nothing tests.
 
 pub mod attention;
+pub mod attention_record;
 pub mod context_gauge;
 pub mod credential_source;
 pub mod deliver;
