@@ -151,6 +151,14 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-150](D-150.md) | WP-32 | alive | checkpoint 14 gains `first_run_gate`; opencode answers `false` and writes no trust record |
 | [D-151](D-151.md) | WP-32 | alive | opencode slice 2 reads a plugin's own files (`sessions/<id>.jsonl`, `current.json`), never the operator's database (amends D-148) |
 | [D-152](D-152.md) | WP-32 | alive | `/compact <what to keep>` is one bare `/compact` then a carry-forward message, every harness |
+| [D-160](D-160.md) | WP-34 | alive | the Scoreboard counts and shows ratios; it never grades, ranks or sums into a score |
+| [D-161](D-161.md) | WP-34 | alive | accepted work is a task whose last review is met after its last receipt, credited to the seat that last took it up |
+| [D-162](D-162.md) | WP-34 | alive | a reopened run counts once per lineage, with per-run deltas on expand |
+| [D-163](D-163.md) | WP-34 | alive | the Scoreboard is derived on demand from existing files and persists nothing |
+| [D-164](D-164.md) | WP-34 | alive | Harness::read_spend reads what the vendor wrote; Claude Code spend is cost-state, child minus parent per session, labelled list price at session end |
+| [D-165](D-165.md) | WP-34 | alive | spend columns stay separate per harness: codex shows tokens used, opencode its tokens, cursor unavailable |
+| [D-166](D-166.md) | WP-34 | alive | the comparison groups by fleet composition and by goal; the goal view spreads tokens over task windows and shows no per-task price |
+| [D-167](D-167.md) | WP-34 | alive | Tier 1.4 for the Scoreboard is pinned by a source tripwire and a byte-identical send test |
 | [D-170](D-170.md) | WP-35 | alive | attention is observation only: a pure fold in the shell, read on demand, UI only |
 | [D-171](D-171.md) | WP-35 | alive | attention words are working, quiet, rate-limited, errored, exited; no signal renders nothing |
 | [D-172](D-172.md) | WP-35 | alive | attention is polled every 3 s, by the UI and by the shell's dock watcher |

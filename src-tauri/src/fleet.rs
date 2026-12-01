@@ -2291,6 +2291,58 @@ pub fn run_events(id: String, after: i64) -> Result<Vec<WireEvent>, String> {
         .collect())
 }
 
+/// The Scoreboard of the lineage whose newest run is `id` (WP-34, D-160):
+/// counted from the archive, read-only, on demand.
+#[tauri::command(async)]
+pub fn scoreboard_lineage(id: String) -> Result<crate::scoreboard::ScoreboardView, String> {
+    crate::scoreboard::archived(&runs::runs_dir(layout().root()), &id)
+}
+
+/// The Scoreboard's comparison of every archived lineage by the fleet it ran
+/// (WP-34, D-166), read on demand.
+#[tauri::command(async)]
+pub fn scoreboard_compare() -> crate::scoreboard::CompareView {
+    crate::scoreboard::compare_all(&runs::runs_dir(layout().root()))
+}
+
+/// One archived lineage's tasks by goal, with tokens spread over task windows.
+#[tauri::command(async)]
+pub fn scoreboard_goals(id: String) -> Result<crate::scoreboard::GoalView, String> {
+    crate::scoreboard::goals(&runs::runs_dir(layout().root()), &id)
+}
+
+/// The Scoreboard of the fleet that is up (WP-34, D-160), read from the live
+/// run log and the target's task store when the view opens. With no fleet it
+/// answers an empty view, as `fleet_tasks` answers no tasks (D-117).
+#[tauri::command(async)]
+pub fn scoreboard_live(
+    state: State<'_, FleetState>,
+) -> Result<crate::scoreboard::ScoreboardView, String> {
+    scoreboard_snapshot(&state, &layout())
+}
+
+fn scoreboard_snapshot(
+    state: &FleetState,
+    layout: &Layout,
+) -> Result<crate::scoreboard::ScoreboardView, String> {
+    let guard = state.0.lock().map_err(|e| e.to_string())?;
+    let Some(fleet) = guard.as_ref() else { return Ok(Default::default()) };
+    let log = fleet.store.events_since(0).map_err(|e| e.to_string())?;
+    let chain = match &fleet.tasks {
+        Some(tasks) => tasks.events_since(0).map_err(|e| e.to_string())?,
+        None => Vec::new(),
+    };
+    let chain: Vec<FleetEvent> = chain.into_iter().map(|(_, event)| event).collect();
+    Ok(crate::scoreboard::live(
+        &runs::runs_dir(layout.root()),
+        &layout.shell(),
+        &fleet.run_id,
+        &fleet.sessions.to_string(),
+        &log,
+        &chain,
+    ))
+}
+
 /// Give a run a name that means something to the operator.
 #[tauri::command]
 pub fn run_rename(id: String, label: String) -> Result<(), String> {
@@ -3252,6 +3304,30 @@ mod tests {
         assert!(task_snapshot(&bench.state, &bench.layout).unwrap().events.is_empty());
         assert!(!bench.layout.target_dir(&repo_c).exists(), "reading never creates a store");
         assert!(bench.layout.task_store(&repo_b).is_file());
+    }
+
+    /// **The live Scoreboard reads the fleet that is up and nothing else** (WP-34):
+    /// no fleet is an empty view rather than an invented run, a fresh fleet has no
+    /// seats yet, and a reopened fleet's own run stays apart from its parent's.
+    #[test]
+    fn the_live_scoreboard_is_empty_without_a_fleet_and_names_its_own_run() {
+        let bench = Bench::new("scoreboard");
+        let none = scoreboard_snapshot(&bench.state, &bench.layout).unwrap();
+        assert!(!none.live && none.id.is_empty() && none.board.seats.is_empty());
+
+        bench.fresh();
+        bench.bring_up_orch("claude-recorded");
+        let (first, _) = bench.ids();
+        let fresh = scoreboard_snapshot(&bench.state, &bench.layout).unwrap();
+        assert!(fresh.live && fresh.id == first);
+        assert!(fresh.board.seats.is_empty(), "nothing counted yet, so no rows");
+
+        bench.fresh();
+        bench.reopen(&first).expect("a reopen of the run just left");
+        let (second, _) = bench.ids();
+        let reopened = scoreboard_snapshot(&bench.state, &bench.layout).unwrap();
+        let runs: Vec<_> = reopened.runs.iter().map(|r| r.id.clone()).collect();
+        assert_eq!(runs, vec![first, second], "the parent's runs, then this one");
     }
 
     /// **One row, three states** (stories 18, 20, 22, 25): the run a launch

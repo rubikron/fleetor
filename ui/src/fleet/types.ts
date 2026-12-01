@@ -696,3 +696,128 @@ export interface PaneEntry {
   state: RosterPaneState;
   context?: ContextGauge;
 }
+
+// --- the Scoreboard (WP-34, D-160) -------------------------------------------
+//
+// Mirrors `src-tauri::scoreboard::ScoreboardView`. Counts only: nothing here is
+// a score, a rank or a verdict (D-092).
+
+export interface ScoreCounts {
+  claimed: number;
+  accepted: number;
+  receipt_only: number;
+  receipts_ok: number;
+  receipts_other: number;
+  reviews_met: number;
+  reviews_rework: number;
+  reviews_given: number;
+  released: number;
+  handoffs: number;
+  sent_clear: number;
+  sent_compact: number;
+}
+
+export interface ScoreSeat {
+  pane: PaneId;
+  harness?: string | null;
+  model?: string | null;
+  total: ScoreCounts;
+  /// One entry per run of the lineage, oldest first.
+  runs: { run: string; counts: ScoreCounts }[];
+}
+
+export interface ScoreTokens {
+  /// The vendor's single total, for one that writes no split (codex); else 0.
+  total: number;
+  input: number;
+  output: number;
+  cache_read: number;
+  cache_write: number;
+  reasoning: number;
+}
+
+/// One amount of spend: the vendor's own price when it wrote one, its token
+/// counts, and why the price is absent when it is (D-054, D-164).
+export interface ScoreMoney {
+  usd: number | null;
+  note: string | null;
+  tokens: ScoreTokens;
+}
+
+export type ScoreSpend = {
+  pane: PaneId;
+  harness: string;
+  model?: string | null;
+} & (
+  | {
+      state: "read";
+      /// The harness's own words for what these figures are.
+      unit: string;
+      /// Whether this vendor writes a price; when not, tokens are the figure.
+      priced: boolean;
+      /// What the figure is not, in the harness's words.
+      note?: string | null;
+      total: ScoreMoney;
+      runs: { run: string; added: ScoreMoney | null }[];
+      /// Compactions the vendor wrote down, beside the ones the fleet sent.
+      compactions: number;
+    }
+  | { state: "gap"; gap: { kind: "unavailable" | "unreadable"; why: string } }
+);
+
+export interface ScoreboardView {
+  /// The newest run of the lineage; empty when there is no fleet.
+  id: string;
+  lineage: string;
+  live: boolean;
+  runs: { id: string; started_ms?: number | null }[];
+  board: { runs: string[]; seats: ScoreSeat[] };
+  spend: ScoreSpend[];
+  errors: { run: string; what: string }[];
+}
+
+export interface CompositionGroup {
+  label: string;
+  seats: number;
+  lineages: number;
+  runs: number;
+  tasks: number;
+  accepted: number;
+  rework_rounds: number;
+  receipt_only: number;
+  /// The vendors' own prices summed; `null` when any seat has none.
+  usd: number | null;
+  per_accepted: number | null;
+}
+
+export interface CompareView {
+  lineages: number;
+  runs: number;
+  groups: CompositionGroup[];
+  errors: { run: string; what: string }[];
+}
+
+export interface TokenPair {
+  input: number;
+  output: number;
+}
+
+export interface GoalGroup {
+  goal: number | null;
+  title: string | null;
+  tasks: number;
+  accepted: number;
+  rework_rounds: number;
+  receipt_only: number;
+  seats: PaneId[];
+  /// Tokens in this goal's task windows; `null` when a seat that worked on it has no
+  /// per-call record.
+  tokens: TokenPair | null;
+}
+
+export interface GoalView {
+  id: string;
+  groups: GoalGroup[];
+  unattributed: { pane: PaneId; tokens: TokenPair }[];
+  errors: { run: string; what: string }[];
+}
