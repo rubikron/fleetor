@@ -147,6 +147,7 @@ const events = [
     accepted: true,
     tail: "test backoff::capped_at_six_hours ... ok\n\ntest result: ok. 5 passed; 0 failed",
   }),
+  chain(5, "worker-1", ago(8), { entry: "reviewed", met: true, reason: "Backoff schedule matches the spec and is tested.", requested: true }),
   chain(5, "worker-3", ago(7), { entry: "commented", text: "Jitter is seeded per delivery so tests stay deterministic." }),
 
   chain(6, "orch", ago(14), { entry: "status", status: "planned", note: "assigned to worker-4" }),
@@ -503,6 +504,8 @@ const integration = {
   detached: false,
   trunk_fallback: false,
   integration: { name: `fleet/${SESSION}/integration`, tip: sha("8e51b07") },
+  integration_vs_trunk: { ahead: 5, behind: 0 },
+  trunk_merge: { state: "clean" },
   rows: [
     {
       slot: 1,
@@ -532,10 +535,10 @@ const integration = {
       exists: true,
       tip: sha("c0d8f55"),
       vs_trunk: { ahead: 4, behind: 0 },
-      vs_integration: { ahead: 4, behind: 0 },
-      in_integration: false,
-      receipt: { commit: "c0d8f55", known: true, at_tip: true, in_integration: false },
-      prediction: { state: "clean" },
+      vs_integration: { ahead: 0, behind: 0 },
+      in_integration: true,
+      receipt: { commit: "c0d8f55", known: true, at_tip: true, in_integration: true },
+      prediction: null,
     },
     {
       slot: 4,
@@ -549,6 +552,14 @@ const integration = {
       prediction: null,
     },
   ],
+};
+
+const noBranch = { ...integration, integration: null, integration_vs_trunk: null, trunk_merge: null };
+const integrationVariants = {
+  conflict: { ...integration, trunk_merge: { state: "conflict", paths: ["billing/render.rs"] } },
+  level: { ...integration, integration_vs_trunk: { ahead: 0, behind: 0 }, trunk_merge: null },
+  detached: { ...integration, trunk: null, detached: true, integration_vs_trunk: null, trunk_merge: null },
+  none: { ...noBranch, rows: [] },
 };
 
 const roster = [
@@ -597,6 +608,7 @@ console.log(
       tasks: { live: true, target: TARGET, run: LIVE, lineage: LIVE, events },
       idleTasks: { live: false, target: TARGET, run: null, lineage: null, events: [] },
       integration,
+      integrationVariants,
       scoreboard: { live: scoreboardLive, [A1]: scoreboardA, [A2]: scoreboardA, [B1]: scoreboardB },
       compare,
       goals,

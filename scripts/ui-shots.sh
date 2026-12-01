@@ -32,7 +32,7 @@ for view in $views; do
     TZ=UTC "$chrome" --headless=new --disable-gpu --hide-scrollbars --window-size="${SHOT_SIZE:-1500,1000}" \
       --user-data-dir="$tmp/profile-$view-$theme" --enable-logging=stderr --v=0 \
       --virtual-time-budget=15000 --screenshot="$png" \
-      "http://127.0.0.1:$port/?view=$view&theme=$theme" >"$tmp/log" 2>&1 || true
+      "http://127.0.0.1:$port/?view=$view&theme=$theme${SHOT_QUERY:-}" >"$tmp/log" 2>&1 || true
     if grep -q 'UNSTUBBED' "$tmp/log"; then
       echo "FAIL $view-$theme: unstubbed command(s): $(grep -o 'UNSTUBBED [A-Za-z0-9_:|-]*' "$tmp/log" | sort -u | tr '\n' ' ')" >&2
       fail=1

@@ -108,6 +108,7 @@ clicks through to the view. No window, no agents, no Screen Recording. Shots are
 viewport, 1500×1000; set `SHOT_SIZE=1500,1900` for a taller page. A command the shim
 does not answer fails the run naming it; add it to `answers` in the shim. Regenerate the
 fixtures with `bun scripts/ui-shots/gen-fixtures.ts > scripts/ui-shots/fixtures.json`.
+`?integration=conflict|level|detached|none` on the page URL swaps the Integration fixture for that readiness state (`SHOT_QUERY='&integration=conflict' scripts/ui-shots.sh out integration`).
 
 `window-shot.sh` captures the real running app window. When macOS denies Screen Recording it
 prints "screen capture not permitted" and exits 1 without writing a PNG.

@@ -284,7 +284,7 @@
  ],
  "feed": [
   {
-   "seq": 22,
+   "seq": 23,
    "type": "pane-state",
    "pane": "orch",
    "from": "spawning",
@@ -294,7 +294,7 @@
    "model": "claude-opus-4-7"
   },
   {
-   "seq": 23,
+   "seq": 24,
    "type": "pane-state",
    "pane": "worker-1",
    "from": "spawning",
@@ -304,7 +304,7 @@
    "model": "claude-sonnet-4-6"
   },
   {
-   "seq": 24,
+   "seq": 25,
    "type": "pane-state",
    "pane": "worker-2",
    "from": "spawning",
@@ -314,7 +314,7 @@
    "model": "gpt-5.1-codex"
   },
   {
-   "seq": 25,
+   "seq": 26,
    "type": "pane-state",
    "pane": "worker-3",
    "from": "spawning",
@@ -324,7 +324,7 @@
    "model": "deepseek-v3.2"
   },
   {
-   "seq": 26,
+   "seq": 27,
    "type": "pane-state",
    "pane": "worker-4",
    "from": "spawning",
@@ -334,13 +334,13 @@
    "model": "composer-1"
   },
   {
-   "seq": 27,
+   "seq": 28,
    "type": "notice",
    "level": "info",
    "text": "working in /Users/demo/projects/ledgerline on branch main"
   },
   {
-   "seq": 28,
+   "seq": 29,
    "type": "message",
    "id": "m1",
    "from": "operator",
@@ -349,7 +349,7 @@
    "accepted": true
   },
   {
-   "seq": 29,
+   "seq": 30,
    "type": "message",
    "id": "m2",
    "from": "orch",
@@ -358,7 +358,7 @@
    "accepted": true
   },
   {
-   "seq": 30,
+   "seq": 31,
    "type": "message",
    "id": "m3",
    "from": "orch",
@@ -367,7 +367,7 @@
    "accepted": true
   },
   {
-   "seq": 31,
+   "seq": 32,
    "type": "message",
    "id": "m4",
    "from": "worker-1",
@@ -376,7 +376,7 @@
    "accepted": true
   },
   {
-   "seq": 32,
+   "seq": 33,
    "type": "message",
    "id": "m5",
    "from": "worker-3",
@@ -385,7 +385,7 @@
    "accepted": true
   },
   {
-   "seq": 33,
+   "seq": 34,
    "type": "message",
    "id": "m6",
    "from": "orch",
@@ -738,6 +738,21 @@
     "seq": 19,
     "type": "chain",
     "task": 5,
+    "from": "worker-1",
+    "at": 1796120520000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "reviewed",
+     "met": true,
+     "reason": "Backoff schedule matches the spec and is tested.",
+     "requested": true
+    }
+   },
+   {
+    "seq": 20,
+    "type": "chain",
+    "task": 5,
     "from": "worker-3",
     "at": 1796120580000,
     "run": "2026-12-01T09-40-00Z",
@@ -748,7 +763,7 @@
     }
    },
    {
-    "seq": 20,
+    "seq": 21,
     "type": "chain",
     "task": 6,
     "from": "orch",
@@ -762,7 +777,7 @@
     }
    },
    {
-    "seq": 21,
+    "seq": 22,
     "type": "chain",
     "task": 7,
     "from": "worker-1",
@@ -796,6 +811,13 @@
   "integration": {
    "name": "fleet/s-9f3a1c/integration",
    "tip": "8e51b07000000000000000000000000000000000"
+  },
+  "integration_vs_trunk": {
+   "ahead": 5,
+   "behind": 0
+  },
+  "trunk_merge": {
+   "state": "clean"
   },
   "rows": [
    {
@@ -858,19 +880,17 @@
      "behind": 0
     },
     "vs_integration": {
-     "ahead": 4,
+     "ahead": 0,
      "behind": 0
     },
-    "in_integration": false,
+    "in_integration": true,
     "receipt": {
      "commit": "c0d8f55",
      "known": true,
      "at_tip": true,
-     "in_integration": false
+     "in_integration": true
     },
-    "prediction": {
-     "state": "clean"
-    }
+    "prediction": null
    },
    {
     "slot": 4,
@@ -890,6 +910,355 @@
     "prediction": null
    }
   ]
+ },
+ "integrationVariants": {
+  "conflict": {
+   "session": "s-9f3a1c",
+   "worktree": "/Users/demo/projects/ledgerline/.fleetor/integration",
+   "git": true,
+   "trunk": {
+    "name": "main",
+    "tip": "3d2f6a1000000000000000000000000000000000"
+   },
+   "detached": false,
+   "trunk_fallback": false,
+   "integration": {
+    "name": "fleet/s-9f3a1c/integration",
+    "tip": "8e51b07000000000000000000000000000000000"
+   },
+   "integration_vs_trunk": {
+    "ahead": 5,
+    "behind": 0
+   },
+   "trunk_merge": {
+    "state": "conflict",
+    "paths": [
+     "billing/render.rs"
+    ]
+   },
+   "rows": [
+    {
+     "slot": 1,
+     "branch": "fleet/s-9f3a1c/worker-1",
+     "exists": true,
+     "tip": "a41c9e2000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 3,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "in_integration": true,
+     "receipt": {
+      "commit": "a41c9e2",
+      "known": true,
+      "at_tip": true,
+      "in_integration": true
+     },
+     "prediction": null
+    },
+    {
+     "slot": 2,
+     "branch": "fleet/s-9f3a1c/worker-2",
+     "exists": true,
+     "tip": "7be03d1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 2,
+      "behind": 1
+     },
+     "vs_integration": {
+      "ahead": 2,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": {
+      "commit": "7be03d1",
+      "known": true,
+      "at_tip": true,
+      "in_integration": false
+     },
+     "prediction": {
+      "state": "conflict",
+      "paths": [
+       "ui/src/InvoiceHeader.tsx",
+       "ui/src/invoice.css"
+      ]
+     }
+    },
+    {
+     "slot": 3,
+     "branch": "fleet/s-9f3a1c/worker-3",
+     "exists": true,
+     "tip": "c0d8f55000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 4,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "in_integration": true,
+     "receipt": {
+      "commit": "c0d8f55",
+      "known": true,
+      "at_tip": true,
+      "in_integration": true
+     },
+     "prediction": null
+    },
+    {
+     "slot": 4,
+     "branch": "fleet/s-9f3a1c/worker-4",
+     "exists": true,
+     "tip": "3d2f6a1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": null,
+     "prediction": null
+    }
+   ]
+  },
+  "level": {
+   "session": "s-9f3a1c",
+   "worktree": "/Users/demo/projects/ledgerline/.fleetor/integration",
+   "git": true,
+   "trunk": {
+    "name": "main",
+    "tip": "3d2f6a1000000000000000000000000000000000"
+   },
+   "detached": false,
+   "trunk_fallback": false,
+   "integration": {
+    "name": "fleet/s-9f3a1c/integration",
+    "tip": "8e51b07000000000000000000000000000000000"
+   },
+   "integration_vs_trunk": {
+    "ahead": 0,
+    "behind": 0
+   },
+   "trunk_merge": null,
+   "rows": [
+    {
+     "slot": 1,
+     "branch": "fleet/s-9f3a1c/worker-1",
+     "exists": true,
+     "tip": "a41c9e2000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 3,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "in_integration": true,
+     "receipt": {
+      "commit": "a41c9e2",
+      "known": true,
+      "at_tip": true,
+      "in_integration": true
+     },
+     "prediction": null
+    },
+    {
+     "slot": 2,
+     "branch": "fleet/s-9f3a1c/worker-2",
+     "exists": true,
+     "tip": "7be03d1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 2,
+      "behind": 1
+     },
+     "vs_integration": {
+      "ahead": 2,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": {
+      "commit": "7be03d1",
+      "known": true,
+      "at_tip": true,
+      "in_integration": false
+     },
+     "prediction": {
+      "state": "conflict",
+      "paths": [
+       "ui/src/InvoiceHeader.tsx",
+       "ui/src/invoice.css"
+      ]
+     }
+    },
+    {
+     "slot": 3,
+     "branch": "fleet/s-9f3a1c/worker-3",
+     "exists": true,
+     "tip": "c0d8f55000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 4,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "in_integration": true,
+     "receipt": {
+      "commit": "c0d8f55",
+      "known": true,
+      "at_tip": true,
+      "in_integration": true
+     },
+     "prediction": null
+    },
+    {
+     "slot": 4,
+     "branch": "fleet/s-9f3a1c/worker-4",
+     "exists": true,
+     "tip": "3d2f6a1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": null,
+     "prediction": null
+    }
+   ]
+  },
+  "detached": {
+   "session": "s-9f3a1c",
+   "worktree": "/Users/demo/projects/ledgerline/.fleetor/integration",
+   "git": true,
+   "trunk": null,
+   "detached": true,
+   "trunk_fallback": false,
+   "integration": {
+    "name": "fleet/s-9f3a1c/integration",
+    "tip": "8e51b07000000000000000000000000000000000"
+   },
+   "integration_vs_trunk": null,
+   "trunk_merge": null,
+   "rows": [
+    {
+     "slot": 1,
+     "branch": "fleet/s-9f3a1c/worker-1",
+     "exists": true,
+     "tip": "a41c9e2000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 3,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "in_integration": true,
+     "receipt": {
+      "commit": "a41c9e2",
+      "known": true,
+      "at_tip": true,
+      "in_integration": true
+     },
+     "prediction": null
+    },
+    {
+     "slot": 2,
+     "branch": "fleet/s-9f3a1c/worker-2",
+     "exists": true,
+     "tip": "7be03d1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 2,
+      "behind": 1
+     },
+     "vs_integration": {
+      "ahead": 2,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": {
+      "commit": "7be03d1",
+      "known": true,
+      "at_tip": true,
+      "in_integration": false
+     },
+     "prediction": {
+      "state": "conflict",
+      "paths": [
+       "ui/src/InvoiceHeader.tsx",
+       "ui/src/invoice.css"
+      ]
+     }
+    },
+    {
+     "slot": 3,
+     "branch": "fleet/s-9f3a1c/worker-3",
+     "exists": true,
+     "tip": "c0d8f55000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 4,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "in_integration": true,
+     "receipt": {
+      "commit": "c0d8f55",
+      "known": true,
+      "at_tip": true,
+      "in_integration": true
+     },
+     "prediction": null
+    },
+    {
+     "slot": 4,
+     "branch": "fleet/s-9f3a1c/worker-4",
+     "exists": true,
+     "tip": "3d2f6a1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": null,
+     "prediction": null
+    }
+   ]
+  },
+  "none": {
+   "session": "s-9f3a1c",
+   "worktree": "/Users/demo/projects/ledgerline/.fleetor/integration",
+   "git": true,
+   "trunk": {
+    "name": "main",
+    "tip": "3d2f6a1000000000000000000000000000000000"
+   },
+   "detached": false,
+   "trunk_fallback": false,
+   "integration": null,
+   "integration_vs_trunk": null,
+   "trunk_merge": null,
+   "rows": []
+  }
  },
  "scoreboard": {
   "live": {

@@ -70,6 +70,8 @@ pub struct IntegrationSnapshot {
     pub detached: bool,
     pub trunk_fallback: bool,
     pub integration: Option<RefFact>,
+    pub integration_vs_trunk: Option<Counts>,
+    pub trunk_merge: Option<Prediction>,
     pub rows: Vec<BranchRow>,
 }
 
@@ -129,7 +131,7 @@ fn hex(s: &str) -> bool {
     (4..=40).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-fn predict(q: &Query, integration_tip: &str, tip: &str) -> Prediction {
+fn predict(q: &Query, base_tip: &str, tip: &str) -> Prediction {
     let unmeasured = |why: &str| Prediction::Unmeasured { why: why.to_string() };
     let Some(common) = out(q.target, &["rev-parse", "--path-format=absolute", "--git-common-dir"])
     else {
@@ -142,7 +144,7 @@ fn predict(q: &Query, integration_tip: &str, tip: &str) -> Prediction {
     }
     let result = run(
         q.target,
-        &["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", integration_tip, tip],
+        &["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", base_tip, tip],
         &[("GIT_OBJECT_DIRECTORY", &dir), ("GIT_ALTERNATE_OBJECT_DIRECTORIES", &objects)],
     );
     let _ = std::fs::remove_dir_all(&dir);
@@ -175,12 +177,22 @@ pub fn snapshot(q: &Query) -> IntegrationSnapshot {
             detached: false,
             trunk_fallback: false,
             integration: None,
+            integration_vs_trunk: None,
+            trunk_merge: None,
             rows: Vec::new(),
         };
     }
     let (trunk, detached, trunk_fallback) = trunk(q.target);
     let integration = branch_tip(q.target, q.integration_branch)
         .map(|tip| RefFact { name: q.integration_branch.to_string(), tip });
+
+    let integration_vs_trunk = integration.as_ref().zip(trunk.as_ref()).and_then(|(i, t)| {
+        counts(q.target, &format!("refs/heads/{}", t.name), &format!("refs/heads/{}", i.name))
+    });
+    let trunk_merge = match (q.predict, &integration, &trunk, &integration_vs_trunk) {
+        (true, Some(i), Some(t), Some(c)) if c.ahead > 0 => Some(predict(q, &t.tip, &i.tip)),
+        _ => None,
+    };
 
     let mut rows = Vec::new();
     for (slot, branch) in &q.seats {
@@ -227,5 +239,14 @@ pub fn snapshot(q: &Query) -> IntegrationSnapshot {
             prediction,
         });
     }
-    IntegrationSnapshot { git: true, trunk, detached, trunk_fallback, integration, rows }
+    IntegrationSnapshot {
+        git: true,
+        trunk,
+        detached,
+        trunk_fallback,
+        integration,
+        integration_vs_trunk,
+        trunk_merge,
+        rows,
+    }
 }
