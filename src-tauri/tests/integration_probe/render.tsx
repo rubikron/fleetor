@@ -3,6 +3,7 @@
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { IntegrationScreen, type ReadState } from "../../../ui/src/components/IntegrationView";
+import { incomingState } from "../../../ui/src/fleet/integration";
 import type {
   ChainEntry,
   ChainEvent,
@@ -140,6 +141,76 @@ const ready = (read: IntegrationRead, predicting = false): ReadState => ({
   predicting,
 });
 
+const LINES = (slot: number, verdict: "met" | "not met" | null, opts: { reviewer?: PaneId; after?: boolean } = {}) => {
+  const n = 20 + slot;
+  const w = `worker-${slot}` as PaneId;
+  const reviewer = opts.reviewer ?? "worker-4";
+  return [
+    at(n, "orch", { entry: "opened", block: { ...block(`Task ${n}`, w), reviewer } }),
+    at(n, w, { entry: "taken-up" }),
+    at(n, w, receipt(br(slot), `c${slot}c${slot}c${slot}c${slot}`.slice(0, 7))),
+    ...(verdict ? [at(n, reviewer, { entry: "reviewed", met: verdict === "met", requested: false })] : []),
+    ...(opts.after ? [at(n, w, receipt(br(slot), `d${slot}d${slot}d${slot}d${slot}`.slice(0, 7)))] : []),
+  ];
+};
+const rc = (slot: number, at_tip: boolean | null, in_integration: boolean | null = false) => ({
+  commit: `c${slot}c${slot}c${slot}c${slot}`.slice(0, 7),
+  known: true,
+  at_tip,
+  in_integration,
+});
+const STATES_CHAIN: ChainEvent[] = [
+  ...LINES(1, "not met"),
+  ...LINES(2, "met"),
+  ...LINES(3, "met"),
+  ...LINES(4, null),
+  ...LINES(5, null),
+  ...LINES(6, "met"),
+  ...LINES(7, "met", { after: true }),
+];
+const STATES_READ: IntegrationRead = {
+  ...READ,
+  rows: [
+    row(7, { receipt: rc(7, true), prediction: { state: "clean" } }),
+    row(4, { vs_integration: { ahead: 0, behind: 2 }, receipt: rc(4, true) }),
+    row(6, { receipt: rc(6, true), prediction: { state: "clean" } }),
+    row(3, { in_integration: true, vs_integration: { ahead: 0, behind: 0 }, receipt: rc(3, true, true) }),
+    row(5, { receipt: rc(5, true), prediction: { state: "clean" } }),
+    row(2, { tip: "2b2b2b2".padEnd(40, "0"), receipt: rc(2, false), prediction: { state: "clean" } }),
+    row(1, {
+      tip: "1a1a1a1".padEnd(40, "0"),
+      receipt: rc(1, false),
+      prediction: { state: "conflict", paths: ["src/parser.rs", "src/lexer.rs"] },
+    }),
+  ],
+};
+
+const f = (over: Partial<IntegrationBranch>, extra: Partial<Parameters<typeof incomingState>[0]> = {}) =>
+  incomingState({
+    git: row(1, over),
+    prediction: { state: "clean" },
+    verdict: "met",
+    verdictOlder: false,
+    ...extra,
+  });
+const conflict = { state: "conflict" as const, paths: ["a"] };
+const STATES = {
+  conflict: f({}, { prediction: conflict }),
+  conflictBeatsStale: f({ receipt: rc(1, false) }, { prediction: conflict }),
+  stale: f({ receipt: rc(1, false) }),
+  staleBeatsMerged: f({ receipt: rc(1, false), in_integration: true }),
+  merged: f({ in_integration: true, vs_integration: { ahead: 0, behind: 0 } }, { verdict: null }),
+  mergedBeatsNothing: f({ in_integration: true, vs_integration: { ahead: 0, behind: 0 } }),
+  nothing: f({ vs_integration: { ahead: 0, behind: 1 } }, { verdict: null }),
+  nothingBeatsWaiting: f({ vs_integration: { ahead: 0, behind: 0 } }, { verdict: "not met" }),
+  nothingWithoutIntegration: f({ vs_integration: null, vs_trunk: { ahead: 0, behind: 0 } }),
+  waitingNoVerdict: f({}, { verdict: null }),
+  waitingNotMet: f({}, { verdict: "not met" }),
+  waitingOlderVerdict: f({}, { verdictOlder: true }),
+  waitingUnpredicted: f({}, { prediction: null }),
+  ready: f({ receipt: rc(1, true) }),
+};
+
 const noPrediction = { ...READ, rows: READ.rows.map((r) => ({ ...r, prediction: null })) };
 
 console.log(
@@ -181,6 +252,8 @@ console.log(
     error: screen({ kind: "error", message: "git exited with status 128", at: NOW - 3000 }),
     shared: screen(ready({ ...READ, git: false, rows: [], trunk: null, integration: null })),
     idle: screen({ kind: "idle" }),
+    states: screen(ready(STATES_READ), { chain: STATES_CHAIN }),
+    stateWords: STATES,
     noReceiptMerged: screen(
       ready({ ...READ, rows: [{ ...READ.rows[0], receipt: null }] }),
       { chain: [] },

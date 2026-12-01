@@ -22,14 +22,52 @@ export type Landing =
   | { kind: "pending" }
   | { kind: "unmeasured"; why: string };
 
+export type IncomingState =
+  | "conflict"
+  | "receipt stale"
+  | "waiting on review"
+  | "ready"
+  | "merged"
+  | "nothing to land";
+
 export interface IntegrationRow {
   git: IntegrationBranch;
   pane: PaneId;
   task: TaskRecord | null;
   verdict: "met" | "not met" | null;
   verdictBy: string | null;
+  verdictOlder: boolean;
+  receiptStatus: string | null;
+  prediction: IntegrationPrediction | null;
   landing: Landing;
   flag: string | null;
+  state: IncomingState;
+}
+
+/// One state per branch, first match wins (D-203).
+export function incomingState(
+  row: Pick<IntegrationRow, "git" | "prediction" | "verdict" | "verdictOlder">,
+): IncomingState {
+  const { git, prediction, verdict, verdictOlder } = row;
+  if (prediction?.state === "conflict") return "conflict";
+  if (git.receipt?.known && git.exists && git.receipt.at_tip === false) return "receipt stale";
+  if (git.in_integration) return "merged";
+  if (!git.exists || (git.vs_integration ?? git.vs_trunk)?.ahead === 0) return "nothing to land";
+  if (verdict !== "met" || verdictOlder) return "waiting on review";
+  return prediction?.state === "clean" ? "ready" : "waiting on review";
+}
+
+const ORDER: Record<IncomingState, number> = {
+  conflict: 0,
+  "receipt stale": 0,
+  "waiting on review": 1,
+  ready: 2,
+  merged: 3,
+  "nothing to land": 4,
+};
+
+export function sortIncoming(rows: IntegrationRow[]): IntegrationRow[] {
+  return [...rows].sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.git.slot - b.git.slot);
 }
 
 /// The latest receipt on each branch, for the backend to look at.
@@ -68,6 +106,18 @@ function taskOf(board: TaskRecord[], git: IntegrationBranch, lineage: string | n
   return owned[owned.length - 1] ?? null;
 }
 
+function latestReceipt(board: TaskRecord[], branch: string) {
+  let best: { at: number; status: string } | null = null;
+  for (const record of board) {
+    for (const event of record.chain) {
+      const { entry } = event;
+      if (entry.entry !== "receipt" || entry.branch !== branch) continue;
+      if (!best || event.at >= best.at) best = { at: event.at, status: entry.status };
+    }
+  }
+  return best;
+}
+
 function landingOf(
   view: IntegrationRead,
   git: IntegrationBranch,
@@ -91,21 +141,28 @@ export function integrationRows(
   predicting: boolean,
   predictions: Map<string, IntegrationPrediction> = new Map(),
 ): IntegrationRow[] {
-  return view.rows.map((git) => {
+  const rows = view.rows.map((git) => {
     const task = taskOf(board, git, lineage);
     const verdictEntry = task ? integrationVerdict(task) : undefined;
+    const verdictEvent = verdictEntry ? task?.chain.find((e) => e.entry === verdictEntry) : undefined;
+    const receipt = latestReceipt(board, git.branch);
     const cached = predictions.get(git.branch);
     const prediction = git.prediction ?? cached ?? null;
     const landing = landingOf(view, git, prediction, predicting);
     const merged = landing.kind === "merged";
-    return {
+    const row = {
       git,
       pane: workerPane(git.slot),
       task,
-      verdict: verdictEntry ? (verdictEntry.met ? "met" : "not met") : null,
-      verdictBy: (verdictEntry && task?.chain.find((e) => e.entry === verdictEntry)?.from) || null,
+      verdict: verdictEntry ? (verdictEntry.met ? ("met" as const) : ("not met" as const)) : null,
+      verdictBy: verdictEvent?.from || null,
+      verdictOlder: !!verdictEvent && !!receipt && verdictEvent.at < receipt.at,
+      receiptStatus: receipt?.status ?? null,
+      prediction,
       landing,
       flag: mergedFlag(merged, !!git.receipt, !!verdictEntry),
     };
+    return { ...row, state: incomingState(row) };
   });
+  return sortIncoming(rows);
 }

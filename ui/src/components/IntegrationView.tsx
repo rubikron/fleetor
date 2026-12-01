@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { fetchIntegration } from "../fleet/api";
 import { replayBoard } from "../fleet/board";
-import { integrationRows, receiptRefs, type IntegrationRow, type Landing } from "../fleet/integration";
+import { integrationRows, receiptRefs, type IncomingState, type IntegrationRow } from "../fleet/integration";
 import {
   WORKER_SLOTS,
   workerPane,
@@ -26,7 +26,6 @@ export type ReadState =
 
 const short = (sha: string) => sha.slice(0, 7);
 const Mono = ({ children }: { children: ReactNode }) => <span className="mono">{children}</span>;
-const counts = (c: { ahead: number; behind: number } | null) => (c ? `+${c.ahead} −${c.behind}` : "");
 
 function ago(now: number, at: number): string {
   const s = Math.max(0, Math.floor((now - at) / 1000));
@@ -40,78 +39,111 @@ function seatLabel(panes: PaneIdentityMap, slot: number): string {
   return [workerPane(slot), id?.harness, id?.model].filter(Boolean).join(" · ");
 }
 
-function LandingCell({ row }: { row: IntegrationRow }) {
-  const l: Landing = row.landing;
-  switch (l.kind) {
-    case "blank":
-      return <span className="ig-cell" />;
-    case "nothing":
-      return <span className="ig-cell none">nothing ahead of trunk</span>;
+function verdictPhrase(row: IntegrationRow): string {
+  const who = row.verdictBy ? ` by ${row.verdictBy}` : "";
+  if (row.verdict === "not met") return row.verdictOlder ? `not met${who}, before the latest receipt` : `not met${who}`;
+  if (row.verdict === "met") return row.verdictOlder ? `verdict${who} predates the receipt` : `met${who}`;
+  const reviewer = row.task?.block.reviewer;
+  return reviewer ? `no verdict from ${reviewer} yet` : "no verdict yet";
+}
+
+function Reason({ row, read }: { row: IntegrationRow; read: IntegrationRead }) {
+  const { git, prediction, landing } = row;
+  const verdict = verdictPhrase(row);
+  const sep = " \u00b7 ";
+  switch (row.state) {
+    case "conflict": {
+      const paths = prediction?.state === "conflict" ? prediction.paths : [];
+      return (
+        <>
+          conflicts with integration
+          {paths[0] && (
+            <>
+              {" in "}
+              <Mono>{paths[0]}</Mono>
+              {paths.length > 1 && ` and ${paths.length - 1} more`}
+            </>
+          )}
+          {sep}
+          {verdict}
+        </>
+      );
+    }
+    case "receipt stale":
+      return (
+        <>
+          branch is at <Mono>{short(git.tip ?? "")}</Mono>, after the receipt{sep}
+          {verdict}
+        </>
+      );
     case "merged":
       return (
-        <span className="ig-cell">
-          merged
+        <>
+          in {read.integration ? <Mono>{read.integration.name}</Mono> : "integration"} at <Mono>{short(git.tip ?? "")}</Mono>
+          {sep}
+          {verdict}
           {row.flag && (
-            <small>
+            <>
+              {sep}
               <span className="ig-flag">{row.flag}</span>
-            </small>
+            </>
           )}
-        </span>
+        </>
       );
-    case "in-integration":
+    case "nothing to land":
+      if (!git.exists) return <>branch not found</>;
+      return <>0 ahead of {read.integration ? "integration" : "trunk"}</>;
+    default: {
+      const check =
+        prediction?.state === "clean"
+          ? "clean against integration"
+          : prediction?.state === "unmeasured"
+            ? `not measured: ${prediction.why}`
+            : landing.kind === "pending"
+              ? "checking\u2026"
+              : null;
       return (
-        <span className="ig-cell">
-          in integration<small>trunk unknown</small>
-        </span>
+        <>
+          {verdict}
+          {check && sep + check}
+        </>
       );
-    case "merged-at-receipt":
-      return (
-        <span className="ig-cell">
-          merged at receipt<small className="gold">newer commits not merged</small>
-        </span>
-      );
-    case "clean":
-      return <span className="ig-cell">predicted clean</span>;
-    case "conflict":
-      return (
-        <span className="ig-cell">
-          <span className="coral">predicted conflict</span>
-          <small>
-            {l.paths.length} file{l.paths.length === 1 ? "" : "s"}
-          </small>
-        </span>
-      );
-    case "pending":
-      return (
-        <span className="ig-cell">
-          <span className="ig-pend">checking&hellip;</span>
-        </span>
-      );
-    case "unmeasured":
-      return (
-        <span className="ig-cell none">
-          not measured<small>{l.why}</small>
-        </span>
-      );
+    }
   }
 }
 
-function ReceiptCell({ row }: { row: IntegrationRow }) {
-  const r = row.git.receipt;
-  if (!r) return <span className="ig-cell none">no receipt</span>;
-  const note = !row.git.exists ? (
-    <small className="gold">branch gone</small>
-  ) : !r.known ? (
-    <small className="gold">commit not found</small>
-  ) : r.at_tip ? (
-    <small>at the tip</small>
-  ) : row.git.tip ? (
-    <small className="gold">moved since: tip is <Mono>{short(row.git.tip)}</Mono></small>
-  ) : null;
+const PILL: Record<IncomingState, string> = {
+  conflict: "pill pill--bad",
+  "receipt stale": "pill pill--bad",
+  "waiting on review": "pill pill--wait",
+  ready: "pill pill--ok",
+  merged: "pill pill--ok ig-pill--muted",
+  "nothing to land": "pill ig-pill--quiet",
+};
+
+function aheadOf(row: IntegrationRow): number | null {
+  return (row.git.vs_integration ?? row.git.vs_trunk)?.ahead ?? null;
+}
+
+function Ahead({ n }: { n: number | null }) {
+  if (n === null) return <span className="ig-ahead" />;
   return (
-    <span className="ig-cell">
-      <Mono>{short(r.commit)}</Mono>
-      {note}
+    <span className="ig-ahead">
+      {Array.from({ length: Math.min(n, 6) }, (_, i) => (
+        <i key={i} />
+      ))}
+      <span>{n} ahead</span>
+    </span>
+  );
+}
+
+function Evidence({ row }: { row: IntegrationRow }) {
+  const r = row.git.receipt;
+  if (!r) return <span className="ig-hash ig-hash--none">no receipt</span>;
+  return (
+    <span className="ig-hash">
+      {row.receiptStatus ? `${row.receiptStatus} @ ` : "@ "}
+      {short(r.commit)}
     </span>
   );
 }
@@ -154,8 +186,6 @@ function detailOf(row: IntegrationRow, read: IntegrationRead) {
     </div>
   );
 }
-
-const READ_ONLY = "Read-only. This view reads your repository and writes nothing to it. Orch does the merging.";
 
 function Banner({ tone, title, children }: { tone: "info" | "err"; title: string; children: ReactNode }) {
   return (
@@ -364,33 +394,23 @@ export function IntegrationScreen({
     return wrap(
       <>
         <Head when="reading…" />
-        <div className="ig-refs">
-          <span className="k">Trunk</span>
-          <span>
-            <Skeleton />
-          </span>
-          <span className="k">Integration</span>
-          <span>
-            <Skeleton />
-          </span>
-        </div>
-        <p className="ig-ro">{READ_ONLY}</p>
+        <IncomingHead note="reading\u2026" />
         <div className="ig-grid">
-          <HeadRow />
           {WORKER_SLOTS.map((slot) => (
-            <div className="ig-row" key={slot}>
-              <span className="ig-seat">
-                {seatLabel(panes, slot)}
-                <small>
-                  <Skeleton width="80%" />
-                </small>
+            <div className="ig-br" key={slot}>
+              <span>
+                <Skeleton width="80%" />
               </span>
-              <span className="ig-cell"><Skeleton /></span>
-              <span className="ig-cell"><Skeleton width="50%" /></span>
-              <span className="ig-cell"><Skeleton width="50%" /></span>
-              <span className="ig-cell"><Skeleton /></span>
-              <span className="ig-cell"><Skeleton width="50%" /></span>
-              <span className="ig-cell"><Skeleton /></span>
+              <span className="ig-br__body">
+                <b>{seatLabel(panes, slot)}</b>
+                <Skeleton width="60%" />
+              </span>
+              <span className="ig-ahead">
+                <Skeleton />
+              </span>
+              <span className="ig-hash">
+                <Skeleton />
+              </span>
             </div>
           ))}
         </div>
@@ -413,9 +433,6 @@ export function IntegrationScreen({
   }
 
   const rows = integrationRows(read, board, store?.lineage ?? null, state.predicting, predictions);
-  const trunkNote = read.trunk_fallback
-    ? `(${read.trunk?.name}, because the target's HEAD names no commit)`
-    : "(the target's checked-out branch)";
   return wrap(
     <>
       <Head
@@ -423,65 +440,31 @@ export function IntegrationScreen({
         when={`read ${ago(now, state.at)} · ${state.predicting ? "predicting conflicts…" : `refreshes every ${REFRESH_MS / 1000} s`}`}
       />
       <Readiness read={read} rows={rows} predicting={state.predicting} target={store?.target ?? null} />
-      <div className="ig-refs">
-        <span className="k">Trunk</span>
-        {read.trunk ? (
-          <span>
-            <b className="mono">{read.trunk.name}</b> @ <Mono>{short(read.trunk.tip)}</Mono> <span className="none">{trunkNote}</span>
-          </span>
-        ) : (
-          <span>
-            <span className="none">trunk unknown</span>
-          </span>
-        )}
-        <span className="k">Integration</span>
-        {read.integration ? (
-          <span>
-            <b className="mono">{read.integration.name}</b> @ <Mono>{short(read.integration.tip)}</Mono>{" "}
-            <span className="none">
-              &middot; worktree <Mono>{read.worktree}</Mono>
-            </span>
-          </span>
-        ) : (
-          <span>
-            <span className="none">fleet/integration does not exist yet. Orch creates it with its first merge.</span>
-          </span>
-        )}
-        <span className="k">Session</span>
-        <span>{read.session}</span>
-      </div>
-      <p className="ig-ro">{READ_ONLY}</p>
+      <IncomingHead note={`${rows.length} worker branch${rows.length === 1 ? "" : "es"}`} />
       {rows.length === 0 ? (
         <div className="ig-empty">
-          <strong>No worker branches in this run yet.</strong>
-          <span className="ig-note">Each worker gets a branch of its own when it starts. They appear here as soon as they exist.</span>
+          <strong>no worker branches</strong>
+          <span className="ig-note">no seat has committed since this run started</span>
         </div>
       ) : (
         <div className="ig-grid">
-          <HeadRow />
           {rows.map((row) => {
             const detail = detailOf(row, read);
             const shown = detail && open === row.git.slot;
+            const edge = row.state === "conflict" || row.state === "receipt stale" ? " rowedge rowedge--hot" : row.state === "waiting on review" ? " rowedge rowedge--warm" : "";
             const cells = (
               <>
-                <span className="ig-seat">
-                  {seatLabel(panes, row.git.slot)}
-                  <small>{row.git.exists ? <Mono>{row.git.branch}</Mono> : <span className="none">branch not found</span>}</small>
+                <span>
+                  <span className={PILL[row.state]}>{row.state}</span>
                 </span>
-                {row.task ? (
-                  <span className="ig-task">
-                    <span className="id">#{row.task.number}</span> {row.task.block.outcome}
+                <span className="ig-br__body">
+                  <b>{row.task ? `${workerPane(row.git.slot)} \u00b7 #${row.task.number}` : workerPane(row.git.slot)}</b>
+                  <span className="ig-br__sub">
+                    <Reason row={row} read={read} />
                   </span>
-                ) : (
-                  <span className="ig-task none">no task claimed</span>
-                )}
-                <span className="ig-cell">{counts(row.git.vs_trunk)}</span>
-                <span className="ig-cell">{counts(row.git.vs_integration)}</span>
-                <ReceiptCell row={row} />
-                <span className="ig-cell">
-                  {row.verdict === "met" ? <b>met</b> : row.verdict ?? <span className="none">no verdict</span>}
                 </span>
-                <LandingCell row={row} />
+                <Ahead n={aheadOf(row)} />
+                <Evidence row={row} />
               </>
             );
             return (
@@ -489,14 +472,14 @@ export function IntegrationScreen({
                 {detail ? (
                   <button
                     type="button"
-                    className={`ig-row ig-row--btn ${shown ? "open" : ""}`}
+                    className={`ig-br ig-br--btn${edge} ${shown ? "open" : ""}`}
                     aria-expanded={!!shown}
                     onClick={() => setOpen(shown ? null : row.git.slot)}
                   >
                     {cells}
                   </button>
                 ) : (
-                  <div className="ig-row">{cells}</div>
+                  <div className={`ig-br${edge}`}>{cells}</div>
                 )}
                 {shown && detail}
               </div>
@@ -508,16 +491,11 @@ export function IntegrationScreen({
   );
 }
 
-function HeadRow() {
+function IncomingHead({ note }: { note: string }) {
   return (
-    <div className="ig-head">
-      <span>Seat &middot; branch</span>
-      <span>Task</span>
-      <span>vs trunk</span>
-      <span>vs integration</span>
-      <span>Receipt</span>
-      <span>Verdict</span>
-      <span>Landing</span>
+    <div className="ig-sec">
+      <b>Incoming</b>
+      <span>{note}</span>
     </div>
   );
 }
