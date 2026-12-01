@@ -2462,3 +2462,21 @@ button.homepage__run:disabled { cursor: default; }
 .sb-pips .row { display: flex; gap: 4px; }
 .sb-pips i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--fg-mute); box-sizing: border-box; }
 .sb-pips i.f { background: var(--fg-mute); }
+
+/* WP-38 ticket 04 */
+.score-setups .sb-tbl { max-width: none; }
+.score-setups .sb-row { column-gap: 1.25rem; grid-template-columns: minmax(10rem, 1.6fr) 2.4rem repeat(3, minmax(8.5rem, 1.3fr)) 8rem 8.4rem 3.4rem; }
+.sb-row--head .sb-sort { all: unset; cursor: pointer; display: block; white-space: nowrap; }
+.sb-row--head .sb-sort:hover, .sb-row--head .sb-sort:focus-visible { color: var(--fg); }
+.sb-row--head .sb-sort.is-sorted { color: var(--fg); font-weight: 700; }
+.sb-row--head .r { align-items: flex-end; text-align: right; }
+.sb-txt { line-height: 1.5; color: var(--fg-dim); }
+.sb-txt b { color: var(--fg); font-size: 0.95rem; font-weight: 700; }
+.sb-txt.sb-mute { color: var(--fg-mute); }
+.sb-r { text-align: right; }
+.sb-filters { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; color: var(--fg-mute); }
+.sb-filters__gap { margin-left: 0.9rem; }
+.sb-chip { font: inherit; font-size: var(--t-label); background: var(--surface); border: 0; border-radius: 999px; padding: 0.1rem 0.65rem; color: var(--fg-dim); white-space: nowrap; cursor: pointer; }
+.sb-chip.is-on { background: var(--fg); color: var(--page); }
+.sb-row--head .sb-caret { display: inline; }
+.sb-row--head .r .sb-sort { white-space: normal; }

@@ -642,6 +642,8 @@ const wilson = (k: number, n: number) => {
   return { pct: p * 100, lo: Math.max(0, (c - h) * 100), hi: Math.min(100, (c + h) * 100) };
 };
 const measure = (k: number, n: number) => ({ k, n, interval: n >= 5 ? wilson(k, n) : null });
+type Cost = { state: "priced"; usd: number } | { state: "tokens-only" | "not-comparable" | "not-available" };
+const MIN = 60_000;
 const setupRow = (
   role: "orch" | "worker",
   harness: string,
@@ -650,6 +652,10 @@ const setupRow = (
   confirmed: number,
   rework: number | null,
   gap: number | null,
+  touched: number,
+  total: number,
+  cost: Cost,
+  medianMin: number | null,
 ) => ({
   role,
   harness,
@@ -659,6 +665,9 @@ const setupRow = (
   confirmed: measure(confirmed, n),
   rework: rework === null ? null : measure(rework, n),
   check_gap: gap === null ? null : measure(gap, n),
+  interventions: { total, per_task: total / n, k: touched, n },
+  cost,
+  median_ms: medianMin === null ? null : medianMin * MIN,
 });
 const confirmedBand = (rows: ReturnType<typeof setupRow>[]) => {
   const ivs = rows.filter((r) => r.role === "worker" && r.enough).map((r) => r.confirmed.interval!);
@@ -670,20 +679,21 @@ const setupsOf = (rows: ReturnType<typeof setupRow>[]) => ({
   rows,
   tasks: rows.filter((r) => r.role === "worker").reduce((a, r) => a + r.n, 0),
   overlap: confirmedBand(rows),
+  repos: ["dubhacks26", "harness-test"],
   lineages: 4,
   errors: [],
 });
 const setups = setupsOf([
-  setupRow("orch", "claude", "opus", 3, 2, null, null),
-  setupRow("worker", "claude", "sonnet", 9, 7, 3, 1),
-  setupRow("worker", "opencode", "beam-free", 7, 4, 2, 0),
-  setupRow("worker", "codex", "gpt-5.6-terra", 5, 4, 1, 1),
-  setupRow("worker", "cursor", "auto", 3, 2, 1, 0),
+  setupRow("orch", "claude", "opus", 3, 2, null, null, 2, 2, { state: "not-available" }, null),
+  setupRow("worker", "claude", "sonnet", 9, 7, 3, 1, 4, 4, { state: "priced", usd: 0.31 }, 11),
+  setupRow("worker", "opencode", "beam-free", 7, 4, 2, 0, 5, 5, { state: "tokens-only" }, 16),
+  setupRow("worker", "codex", "gpt-5.6-terra", 5, 4, 1, 1, 2, 2, { state: "not-comparable" }, 9),
+  setupRow("worker", "cursor", "auto", 3, 2, 1, 0, 1, 1, { state: "not-available" }, 14),
 ]);
 const setupsEarly = setupsOf([
-  setupRow("worker", "claude", "sonnet", 4, 3, 1, 0),
-  setupRow("worker", "opencode", "beam-free", 4, 2, 2, 0),
-  setupRow("worker", "cursor", "auto", 3, 2, 1, 0),
+  setupRow("worker", "claude", "sonnet", 4, 3, 1, 0, 2, 2, { state: "priced", usd: 0.31 }, 11),
+  setupRow("worker", "opencode", "beam-free", 4, 2, 2, 0, 1, 1, { state: "tokens-only" }, 16),
+  setupRow("worker", "cursor", "auto", 3, 2, 1, 0, 1, 1, { state: "not-available" }, 14),
 ]);
 
 console.log(

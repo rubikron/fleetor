@@ -2870,7 +2870,17 @@
       "interval": null
      },
      "rework": null,
-     "check_gap": null
+     "check_gap": null,
+     "interventions": {
+      "total": 2,
+      "per_task": 0.6666666666666666,
+      "k": 2,
+      "n": 3
+     },
+     "cost": {
+      "state": "not-available"
+     },
+     "median_ms": null
     },
     {
      "role": "worker",
@@ -2904,7 +2914,18 @@
        "lo": 1.9890371327130536,
        "hi": 43.50062147680601
       }
-     }
+     },
+     "interventions": {
+      "total": 4,
+      "per_task": 0.4444444444444444,
+      "k": 4,
+      "n": 9
+     },
+     "cost": {
+      "state": "priced",
+      "usd": 0.31
+     },
+     "median_ms": 660000
     },
     {
      "role": "worker",
@@ -2938,7 +2959,17 @@
        "lo": 0,
        "hi": 35.433884297520656
       }
-     }
+     },
+     "interventions": {
+      "total": 5,
+      "per_task": 0.7142857142857143,
+      "k": 5,
+      "n": 7
+     },
+     "cost": {
+      "state": "tokens-only"
+     },
+     "median_ms": 960000
     },
     {
      "role": "worker",
@@ -2972,7 +3003,17 @@
        "lo": 3.6223160969787447,
        "hi": 62.44717358814613
       }
-     }
+     },
+     "interventions": {
+      "total": 2,
+      "per_task": 0.4,
+      "k": 2,
+      "n": 5
+     },
+     "cost": {
+      "state": "not-comparable"
+     },
+     "median_ms": 540000
     },
     {
      "role": "worker",
@@ -2994,7 +3035,17 @@
       "k": 0,
       "n": 3,
       "interval": null
-     }
+     },
+     "interventions": {
+      "total": 1,
+      "per_task": 0.3333333333333333,
+      "k": 1,
+      "n": 3
+     },
+     "cost": {
+      "state": "not-available"
+     },
+     "median_ms": 840000
     }
    ],
    "tasks": 24,
@@ -3003,6 +3054,10 @@
     "lo": 45.25833436728054,
     "hi": 84.17830777373732
    },
+   "repos": [
+    "dubhacks26",
+    "harness-test"
+   ],
    "lineages": 4,
    "errors": []
   },
@@ -3028,7 +3083,18 @@
       "k": 0,
       "n": 4,
       "interval": null
-     }
+     },
+     "interventions": {
+      "total": 2,
+      "per_task": 0.5,
+      "k": 2,
+      "n": 4
+     },
+     "cost": {
+      "state": "priced",
+      "usd": 0.31
+     },
+     "median_ms": 660000
     },
     {
      "role": "worker",
@@ -3050,7 +3116,17 @@
       "k": 0,
       "n": 4,
       "interval": null
-     }
+     },
+     "interventions": {
+      "total": 1,
+      "per_task": 0.25,
+      "k": 1,
+      "n": 4
+     },
+     "cost": {
+      "state": "tokens-only"
+     },
+     "median_ms": 960000
     },
     {
      "role": "worker",
@@ -3072,11 +3148,25 @@
       "k": 0,
       "n": 3,
       "interval": null
-     }
+     },
+     "interventions": {
+      "total": 1,
+      "per_task": 0.3333333333333333,
+      "k": 1,
+      "n": 3
+     },
+     "cost": {
+      "state": "not-available"
+     },
+     "median_ms": 840000
     }
    ],
    "tasks": 11,
    "overlap": null,
+   "repos": [
+    "dubhacks26",
+    "harness-test"
+   ],
    "lineages": 4,
    "errors": []
   }
