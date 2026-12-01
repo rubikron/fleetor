@@ -10,6 +10,7 @@
 //! A registry that could only be exercised through a GUI would be a registry
 //! nothing tests.
 
+pub mod attention;
 pub mod context_gauge;
 pub mod credential_source;
 pub mod deliver;
@@ -74,6 +75,8 @@ pub fn run() {
                 orphans::registry_path(),
             )));
 
+            spawn_attention_watch(app.handle().clone());
+
             // The window is created hidden (`visible: false` in tauri.conf.json)
             // so the frontend can apply the saved geometry before it is ever
             // seen — otherwise it opens at the configured default and visibly
@@ -109,6 +112,7 @@ pub fn run() {
             fleet::fleet_gate,
             fleet::fleet_set_seats,
             fleet::fleet_roster,
+            fleet::fleet_attention,
             fleet::fleet_send,
             fleet::fleet_tasks,
             fleet::fleet_task,
@@ -141,6 +145,27 @@ pub fn run() {
                 teardown_fleet(app_handle);
             }
         });
+}
+
+/// One dock bounce when a pane changes into a state that needs the operator and
+/// the window is not focused (WP-35, D-175). Observation only.
+fn spawn_attention_watch(handle: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        let mut tracker = attention::Tracker::default();
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(attention::POLL_MS));
+            let Some(registry) = handle.try_state::<Arc<PaneRegistry>>() else { continue };
+            let snapshot = fleet::attention_snapshot(&handle.state::<FleetState>(), &registry);
+            if !tracker.observe(&snapshot) {
+                continue;
+            }
+            let Some(window) = handle.get_webview_window("main") else { continue };
+            if !window.is_focused().unwrap_or(true) {
+                let _ =
+                    window.request_user_attention(Some(tauri::UserAttentionType::Informational));
+            }
+        }
+    });
 }
 
 /// Panes, then the fleet, then the archive — `fleet::quit` holds the order
