@@ -805,7 +805,7 @@ fn place_orch(
     let integration = layout.integration_worktree();
     let rendered = fleetor_core::brief::render_orch_at(
         &context.orch_template,
-        &fleetor_core::pane::PaneId::roster(&fleetor_core::pane::WORKER_SLOTS),
+        &context.roster(),
         &context.worker_seats,
         &target.display().to_string(),
         &integration.display().to_string(),
@@ -938,7 +938,7 @@ fn place_worker(
     let rendered = fleetor_core::brief::render_worker(
         &context.worker_template,
         pane,
-        &fleetor_core::pane::PaneId::roster(&fleetor_core::pane::WORKER_SLOTS),
+        &context.roster(),
         &cwd.display().to_string(),
         &worker_branch_prefix(target, &context.sessions),
     );
@@ -978,7 +978,7 @@ fn place_worker(
     let rendered = fleetor_core::brief::render_worker(
         &context.worker_template,
         pane,
-        &fleetor_core::pane::PaneId::roster(&fleetor_core::pane::WORKER_SLOTS),
+        &context.roster(),
         &cwd.display().to_string(),
         &worker_branch_prefix(target, &context.sessions),
     );
