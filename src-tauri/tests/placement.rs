@@ -1085,3 +1085,36 @@ fn orchs_brief_names_the_integration_worktree_under_its_layout() {
     assert!(brief.contains(&format!("I={}\n", expected.display())), "{brief}");
     let _ = std::fs::remove_dir_all(&bench.root);
 }
+
+/// D-222: with two workers `off`, orch's `{workers}` and a live worker's `{peers}`
+/// name only the live seats.
+#[test]
+fn the_briefs_name_only_the_live_workers() {
+    use fleetor_core::brief::WorkerSeat;
+    let mut bench = common::Bench::new("off-seats");
+    bench.context.live_workers = vec![1, 3];
+    bench.context.worker_seats = [1, 3]
+        .map(|slot| WorkerSeat {
+            pane: PaneId::Worker(slot),
+            harness: "claude-code".into(),
+            model: None,
+        })
+        .to_vec();
+    let brief_of = |placed: &placement::Placed| {
+        let argv: Vec<String> =
+            placed.command.get_argv().iter().map(|a| a.to_string_lossy().into_owned()).collect();
+        argv[argv.iter().position(|a| a == "--system-prompt").expect("briefed") + 1].clone()
+    };
+
+    let orch = brief_of(&bench.place(PaneSpec::orch(claude_code())));
+    assert!(
+        orch.contains(
+            "you can talk to: worker-1 (claude-code, its default model) and worker-3 \
+             (claude-code, its default model)."
+        ),
+        "{orch}"
+    );
+    let worker = brief_of(&bench.place(PaneSpec::worker(1, claude_code())));
+    assert!(worker.contains("your peers: orch and worker-3."), "{worker}");
+    let _ = std::fs::remove_dir_all(&bench.root);
+}

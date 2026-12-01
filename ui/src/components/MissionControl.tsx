@@ -66,6 +66,7 @@ function reviewedTask(board: TaskRecord[], pane: PaneId, lineage: string | null 
 interface WorkerCardProps {
   pane: PaneId;
   status: PaneStatus;
+  off: boolean;
   identity: PaneIdentity | undefined;
   reading: GaugeReading | undefined;
   board: TaskRecord[];
@@ -81,6 +82,7 @@ interface WorkerCardProps {
 function WorkerCard({
   pane,
   status,
+  off,
   identity,
   reading,
   board,
@@ -101,6 +103,17 @@ function WorkerCard({
   const pct = reading?.kind === "sampled" ? reading.gauge.pct : null;
   const review = current || pane === ORCH ? undefined : reviewedTask(board, pane, lineage);
   const idle = !current && !review && pane !== ORCH;
+
+  if (off) {
+    return (
+      <button className="mc-card mc-card--idle" data-pane={pane} disabled title={`${pane} is off in this fleet`}>
+        <span className="mc-card__top">
+          <span className="mc-card__name mono">{pane}</span>
+          <span className="mc-card__status mono mc-card__status--muted">off</span>
+        </span>
+      </button>
+    );
+  }
 
   return (
     <button
@@ -171,6 +184,8 @@ function WorkerCard({
 
 interface CardsProps {
   statuses: Record<PaneId, PaneStatus>;
+  /// Worker seats this fleet left `off` (D-222).
+  off?: Set<PaneId>;
   panes: PaneIdentityMap;
   gauges: ContextGaugeMap;
   /// The task store's chain, and which session is reading it.
@@ -193,6 +208,7 @@ export function MissionControl({
   selected,
   onSelect,
   statuses,
+  off,
   panes,
   gauges,
   messages,
@@ -223,6 +239,7 @@ export function MissionControl({
             key={pane}
             pane={pane}
             status={statuses[pane] ?? "idle"}
+            off={off?.has(pane) ?? false}
             identity={panes[pane]}
             reading={gauges[pane]}
             board={board}
@@ -282,6 +299,7 @@ export interface HomeCardsProps extends CardsProps {
 /// Home's grid: orch and the four workers, while a fleet is live (D-120).
 export function HomeCards({
   statuses,
+  off,
   panes,
   gauges,
   chain,
@@ -300,6 +318,7 @@ export function HomeCards({
           key={pane}
           pane={pane}
           status={statuses[pane] ?? "idle"}
+            off={off?.has(pane) ?? false}
           identity={panes[pane]}
           reading={gauges[pane]}
           board={board}

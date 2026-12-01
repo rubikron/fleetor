@@ -163,7 +163,8 @@ export interface SeatChoice {
 /// introduce, and the absence is structural on both sides of the wire.
 export interface FleetSeats {
   orch: SeatChoice;
-  workers: SeatChoice[];
+  /// `null` is an `off` seat (D-222), set only by a launch spec.
+  workers: (SeatChoice | null)[];
 }
 
 // --- what a click will cost, and what would refuse it (WP-25 #36) -------------
@@ -506,6 +507,8 @@ export function isTask(event: FleetEvent): event is TaskEvent {
 
 export interface BootSnapshot {
   latest_seq: number;
+  /// Worker seats this fleet left `off` (D-222): never spawned.
+  off: PaneId[];
 }
 
 /// One archived run, mirroring `src-tauri::runs::RunRecord` (WP-11, D-058).

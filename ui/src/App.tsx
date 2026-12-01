@@ -49,6 +49,7 @@ export function App() {
   // open on nothing.
   const [view, setView] = useState<View>("home");
   const [started, setStarted] = useState(false);
+  const [off, setOff] = useState<Set<PaneId>>(() => new Set());
   // Bumped on every launch: the grid keys off it, because `TerminalPane` spawns
   // from a mount effect and the old buffers belong to the run being left.
   const [generation, setGeneration] = useState(0);
@@ -165,12 +166,13 @@ export function App() {
       setLaunchError(null);
       setView("fleet");
       try {
-        await launchFleet(source, () => {
+        const off = await launchFleet(source, () => {
           setStarted(false);
           setGeneration((g) => g + 1);
           setStatuses({ [ORCH]: "idle" });
           setUnreadPanes(new Set());
         });
+        setOff(new Set(off));
         setStarted(true);
       } catch (e) {
         setLaunchError((e as LaunchFailure).reason);
@@ -215,6 +217,7 @@ export function App() {
               <TerminalGrid
                 key={`fleet-${generation}`}
                 started={started}
+                off={off}
                 selected={selectedPane}
                 onSelect={selectPane}
                 statuses={statuses}
@@ -245,6 +248,7 @@ export function App() {
                   started
                     ? {
                         statuses,
+                        off,
                         panes: fleet.panes,
                         gauges,
                         chain: fleet.chain,

@@ -33,6 +33,7 @@ import {
   type FleetConfig,
   type FleetEvent,
   type MessageEvent,
+  type PaneId,
   type PaneIdentityMap,
   type TaskEvent,
 } from "./types";
@@ -88,8 +89,8 @@ export interface FleetView {
   /// Bring a fleet up (D-099). Feed, messages, pane identities and tasks reset
   /// when the backend says the verdict passed, and `onVerdictPassed` runs with
   /// them — so a refused launch resets nothing. Rejects with the backend's
-  /// `LaunchFailure`.
-  launch: (source: LaunchSource, onVerdictPassed: () => void) => Promise<void>;
+  /// `LaunchFailure`. Resolves with the seats this fleet left `off` (D-222).
+  launch: (source: LaunchSource, onVerdictPassed: () => void) => Promise<PaneId[]>;
 }
 
 function asFailure(e: unknown): LaunchFailure {
@@ -167,9 +168,10 @@ export function useFleet(): FleetView {
     async (source: LaunchSource, onVerdictPassed: () => void) => {
       owedReset.current = onVerdictPassed;
       try {
-        await launchFleet(source);
+        const snap = await launchFleet(source);
         reset();
         setReady(true);
+        return snap.off;
       } catch (e) {
         const failure = asFailure(e);
         if (failure.torn_down) {
