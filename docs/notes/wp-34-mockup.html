@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0}</style>
+<title>WP-34 Scoreboard Mockup</title>
+<style>
+/* Same page tokens and mock window as fleetor-working-loop.html; the mock is all mono per D-119. */
+:root {
+  --bg: #f7f2ea;
+  --surface: #efe7d8;
+  --surface-2: #e9dfcd;
+  --fg: #2b2318;
+  --fg-dim: #453c30;
+  --fg-mute: #5a5244;
+  --coral: #a84c2a;
+  --gold: #93691f;
+  --green: #4f7a3d;
+  --border: #d9c9a8;
+  --border-soft: #e3d6b9;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --t-h1: 2rem;
+  --t-h2: 1.25rem;
+  --t-body: 1rem;
+  --t-small: 0.875rem;
+  --t-label: 0.72rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1b1813; --surface: #201d18; --surface-2: #29251e;
+    --fg: #e9e7e2; --fg-dim: #c2baae; --fg-mute: #b6aa96;
+    --coral: #d97757; --gold: #c69a4e; --green: #7fa36a;
+    --border: #383229; --border-soft: #2c2720;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1b1813; --surface: #201d18; --surface-2: #29251e;
+  --fg: #e9e7e2; --fg-dim: #c2baae; --fg-mute: #b6aa96;
+  --coral: #d97757; --gold: #c69a4e; --green: #7fa36a;
+  --border: #383229; --border-soft: #2c2720;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--sans);
+  font-size: var(--t-body);
+  line-height: 1.55;
+}
+.page {
+  max-width: 68rem;
+  margin-inline: auto;
+  padding-inline: 20px;
+  padding-block: 40px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+}
+section { display: flex; flex-direction: column; gap: 18px; }
+h1, h2, h3, p, ul, ol { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+h1 { font-size: var(--t-h1); line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: var(--t-h2); line-height: 1.25; text-wrap: balance; }
+h3 { font-size: var(--t-body); line-height: 1.3; }
+.prose { max-width: 65ch; color: var(--fg-dim); }
+.label {
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-mute);
+}
+code, .mono { font-family: var(--mono); font-size: 0.92em; }
+a { color: var(--coral); text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; border-radius: 2px; }
+
+/* header */
+.head { gap: 14px; }
+.lede { font-size: 1.125rem; max-width: 60ch; color: var(--fg); }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 24px; padding-top: 6px; font-size: var(--t-small); color: var(--fg-dim); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+
+/* the three markers */
+.mk { flex: none; display: inline-block; width: 10px; height: 10px; box-sizing: border-box; }
+.mk-asked { border: 2px solid var(--gold); border-radius: 50%; }
+.mk-enforced { background: var(--green); }
+.mk-drift { background: var(--coral); transform: rotate(45deg); width: 9px; height: 9px; }
+
+/* cast */
+.cast { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 22px 20px; }
+.actor { border-top: 2px solid var(--fg); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: var(--t-small); }
+.actor h3 { font-family: var(--mono); font-size: var(--t-body); }
+.actor p { color: var(--fg-dim); }
+.actor .never { color: var(--fg-mute); }
+.actor q { color: var(--fg); font-style: italic; }
+
+/* lanes */
+.lanes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 14px; position: relative; }
+.lane-head { grid-row: 1; padding-bottom: 6px; border-bottom: 2px solid var(--fg); }
+.lane-bg { grid-row: 2 / span 14; border-left: 1px dashed var(--border); margin-left: -8px; pointer-events: none; }
+.step {
+  position: relative;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px 14px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--t-small);
+}
+.step .who { display: none; }
+.step h3 { display: flex; gap: 10px; align-items: baseline; }
+.step h3 .n { font-family: var(--mono); color: var(--fg-mute); font-weight: 400; font-variant-numeric: tabular-nums; }
+.step p { color: var(--fg-dim); }
+.rules { display: flex; flex-direction: column; gap: 4px; padding-top: 2px; }
+.rules li { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 8px; align-items: baseline; color: var(--fg-dim); }
+.rules li .mk { position: relative; top: 1px; }
+.rules b { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600; }
+.rules .asked b { color: var(--gold); }
+.rules .enforced b { color: var(--green); }
+.rules .drift b { color: var(--coral); }
+.op { grid-column: 1; } .orch { grid-column: 2; } .wk { grid-column: 3; } .rv { grid-column: 4; }
+.human { background: transparent; border-style: dashed; }
+
+@media (max-width: 820px) {
+  .lanes { grid-template-columns: minmax(0, 1fr); }
+  .lane-head, .lane-bg { display: none; }
+  .step { grid-column: 1 !important; grid-row: auto !important; }
+  .step .who { display: block; }
+}
+
+/* talk */
+.talk { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 28px 36px; }
+.talk > div { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.defs { display: flex; flex-direction: column; gap: 8px; font-size: var(--t-small); }
+.defs li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 12px; color: var(--fg-dim); }
+.defs li code { color: var(--fg); }
+.wire {
+  font-family: var(--mono); font-size: var(--t-small);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  padding: 10px 12px; color: var(--fg-dim); overflow-x: auto; white-space: nowrap;
+}
+.wire span { color: var(--coral); }
+.bul { display: flex; flex-direction: column; gap: 8px; font-size: var(--t-small); color: var(--fg-dim); max-width: 65ch; }
+.bul li { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.bul li .mk { position: relative; top: 1px; }
+
+/* table */
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: var(--t-small); }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px 10px 0; border-bottom: 1px solid var(--border-soft); }
+th { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-mute); font-weight: 600; border-bottom: 2px solid var(--fg); }
+td:first-child { font-weight: 600; white-space: nowrap; }
+td { color: var(--fg-dim); }
+td:first-child { color: var(--fg); }
+.pill { display: inline-block; font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--fg-mute); white-space: nowrap; }
+.pill.yes { background: var(--green); border-color: var(--green); color: var(--bg); }
+
+/* drift */
+.drift-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 36px; }
+.drift-list li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 12px; padding-block: 12px; border-bottom: 1px solid var(--border-soft); font-size: var(--t-small); color: var(--fg-dim); }
+.drift-list .at { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--coral); padding-top: 3px; }
+.drift-list q { color: var(--fg); }
+
+/* nav */
+.nav { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: var(--t-small); padding-top: 4px; }
+
+/* plan */
+.part { border-top: 2px solid var(--fg); padding-top: 28px; gap: 14px; }
+.part h2 { font-size: 1.6rem; }
+.sub { display: flex; flex-direction: column; gap: 14px; }
+.sub h3 { font-size: 1.05rem; }
+.keep { display: flex; flex-direction: column; gap: 8px; font-size: var(--t-small); color: var(--fg-dim); max-width: 70ch; }
+.keep li { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.keep li .mk { position: relative; top: 1px; }
+
+.example-tag { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); }
+.issue { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 14px; max-width: 46rem; }
+.issue-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+.issue-head h4 { margin: 0; font-size: 1.1rem; }
+.issue-head .num { font-family: var(--mono); color: var(--fg-mute); font-weight: 400; }
+.state { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--green); color: var(--bg); }
+.issue-meta { font-size: var(--t-small); color: var(--fg-mute); }
+.crit { display: flex; flex-direction: column; gap: 4px; font-size: var(--t-small); color: var(--fg-dim); }
+.crit li { display: flex; gap: 8px; }
+.crit .box { font-family: var(--mono); color: var(--green); }
+.tl { position: relative; display: flex; flex-direction: column; gap: 10px; padding-left: 18px; }
+.tl::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; border-left: 2px solid var(--border); }
+.ev { position: relative; font-size: var(--t-small); color: var(--fg-dim); }
+.ev::before { content: ""; position: absolute; left: -18px; top: 0.45em; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid var(--fg-mute); box-sizing: border-box; }
+.ev .who { font-family: var(--mono); color: var(--fg); }
+.ev .t { font-family: var(--mono); color: var(--fg-mute); font-size: var(--t-label); }
+.ev.box { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.ev.box::before { top: 14px; }
+.ev.release { border: 2px solid var(--gold); }
+.ev.release::before { border-color: var(--gold); background: var(--gold); }
+.ev.release dl { margin: 0; display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 4px 10px; }
+.ev.release dt { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); padding-top: 2px; }
+.ev.release dd { margin: 0; }
+.ev.boundary { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-mute); border-top: 1px dashed var(--fg-mute); padding-top: 8px; margin-block: 4px; }
+.ev.boundary::before { display: none; }
+.exit { font-family: var(--mono); font-size: var(--t-label); padding: 1px 6px; border-radius: 4px; border: 1px solid currentColor; }
+.exit.bad { color: var(--coral); }
+.exit.ok { color: var(--green); }
+
+.cmds { display: flex; flex-direction: column; gap: 0; font-size: var(--t-small); max-width: 52rem; }
+.cmds li { display: grid; grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: 16px; padding-block: 8px; border-bottom: 1px solid var(--border-soft); color: var(--fg-dim); }
+.cmds code { color: var(--fg); overflow-wrap: anywhere; }
+.cmds .new { font-family: var(--mono); font-size: var(--t-label); color: var(--coral); letter-spacing: 0.06em; text-transform: uppercase; margin-left: 6px; }
+@media (max-width: 640px) { .cmds li { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+.decision { display: flex; flex-direction: column; gap: 12px; }
+.decision > p { max-width: 70ch; color: var(--fg-dim); font-size: var(--t-small); }
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.opt { border: 1px dashed var(--border); border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; font-size: var(--t-small); color: var(--fg-dim); min-width: 0; }
+.opt h4 { margin: 0; font-size: var(--t-body); color: var(--fg); }
+.opt.rec { border: 2px solid var(--fg); background: var(--surface); }
+.opt .rec-tag { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--green); }
+.opt .con { color: var(--fg-mute); }
+
+.slices { display: flex; flex-direction: column; gap: 16px; max-width: 52rem; }
+.slices li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 12px; }
+.slices .sn { font-family: var(--mono); color: var(--fg-mute); font-size: 1.1rem; }
+.slices h4 { margin: 0 0 4px; font-size: var(--t-body); }
+.slices p { font-size: var(--t-small); color: var(--fg-dim); }
+.slices .demo { color: var(--fg); }
+.slices .demo b { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--green); margin-right: 6px; }
+
+/* mockups: a Fleetor window, drawn from the page tokens */
+.mock-wrap { overflow-x: auto; padding-bottom: 4px; }
+.mock { min-width: 820px; max-width: 64rem; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bg); font-size: 0.8125rem; box-shadow: 0 1px 0 var(--border-soft); }
+.mock-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.mock-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--border); display: inline-block; }
+.mock-bar span { margin-left: 8px; }
+.mock-body { display: grid; grid-template-columns: 132px minmax(0, 1fr); min-height: 300px; }
+.mock-side { background: var(--surface); border-right: 1px solid var(--border); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.mock-side span { padding: 5px 10px; border-radius: 5px; color: var(--fg-mute); }
+.mock-side .on { background: var(--surface-2); color: var(--fg); font-weight: 600; }
+.mock-main { padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.mock-main.flush { padding: 0; }
+.m-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.m-head h5 { margin: 0; font-size: 1rem; }
+.m-grow { flex: 1 1 auto; }
+.m-tabs { display: flex; gap: 2px; border: 1px solid var(--border); border-radius: 6px; padding: 2px; }
+.m-tabs span { padding: 3px 10px; border-radius: 4px; color: var(--fg-mute); }
+.m-tabs .on { background: var(--surface-2); color: var(--fg); }
+.m-btn { border: 1px solid var(--border); border-radius: 5px; padding: 4px 10px; color: var(--fg); background: var(--surface); white-space: nowrap; }
+.m-btn.primary { background: var(--coral); border-color: var(--coral); color: var(--bg); font-weight: 600; }
+.m-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--fg-mute); }
+.m-chip { font-family: var(--mono); font-size: var(--t-label); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; color: var(--fg-dim); white-space: nowrap; }
+.m-chip.on { border-color: var(--fg); color: var(--fg); }
+.m-chip.dash { border-style: dashed; color: var(--fg-mute); }
+.m-banner { border: 1px solid var(--gold); border-radius: 6px; padding: 8px 12px; color: var(--fg-dim); display: flex; gap: 10px; align-items: baseline; }
+.m-banner b { color: var(--gold); font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; }
+.m-goal { border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 0; }
+.m-goal-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; padding-bottom: 6px; }
+.m-goal-head strong { font-size: 0.875rem; }
+.m-goal-head .m-count { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.m-row { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) 5.2rem 5.6rem 11rem; gap: 10px; align-items: baseline; padding: 8px 6px; border-top: 1px solid var(--border-soft); }
+.m-row .id { font-family: var(--mono); color: var(--fg-mute); }
+.m-row .title { color: var(--fg); font-weight: 600; min-width: 0; }
+.m-row .last { display: block; font-weight: 400; color: var(--fg-mute); font-size: 0.78rem; margin-top: 2px; }
+.m-row .sig { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.st { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.04em; }
+.st-planned { color: var(--fg-mute); }
+.st-claimed { color: var(--gold); }
+.st-done { color: var(--green); }
+.st-dropped { color: var(--fg-mute); text-decoration: line-through; }
+.owner { font-family: var(--mono); font-size: var(--t-label); color: var(--fg); }
+.owner.none { color: var(--fg-mute); border: 1px dashed var(--fg-mute); border-radius: 999px; padding: 0 6px; }
+.flag { font-family: var(--mono); font-size: var(--t-label); color: var(--coral); border: 1px solid var(--coral); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.carried { font-family: var(--mono); font-size: var(--t-label); color: var(--gold); white-space: nowrap; }
+.sigmini { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); white-space: nowrap; }
+
+.m-detail { display: grid; grid-template-columns: minmax(0, 1fr) 15rem; min-height: 420px; }
+.m-detail-main { padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; border-right: 1px solid var(--border); }
+.m-detail-side { padding: 16px 14px; display: flex; flex-direction: column; gap: 12px; background: var(--surface); }
+.m-field { display: flex; flex-direction: column; gap: 3px; }
+.m-field .k { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-mute); }
+.m-field .v { color: var(--fg-dim); }
+.m-field .act { color: var(--coral); font-size: 0.78rem; }
+.m-crit { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.m-crit div { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr) 12rem; gap: 10px; padding: 7px 10px; border-top: 1px solid var(--border-soft); align-items: baseline; }
+.m-crit div:first-child { border-top: 0; }
+.m-crit .kind { font-family: var(--mono); font-size: var(--t-label); text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-mute); }
+.m-crit .ev-s { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.m-crit .new-crit { background: var(--surface); }
+.m-tl { position: relative; display: flex; flex-direction: column; gap: 8px; padding-left: 18px; }
+.m-tl::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; border-left: 2px solid var(--border); }
+.m-tl .ev { font-size: 0.8125rem; }
+.m-out { font-family: var(--mono); font-size: 0.75rem; background: var(--surface-2); border-radius: 4px; padding: 6px 8px; color: var(--fg-dim); white-space: pre; overflow-x: auto; }
+.m-edit del { color: var(--fg-mute); }
+.m-edit ins { text-decoration: none; color: var(--fg); background: var(--surface-2); padding: 0 3px; border-radius: 3px; }
+.m-composer { border: 1px solid var(--border); border-radius: 6px; display: flex; flex-direction: column; }
+.m-composer .area { padding: 10px 12px; color: var(--fg-mute); min-height: 3.2rem; border-bottom: 1px solid var(--border); }
+.m-composer .row { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 10px; align-items: center; background: var(--surface); }
+.m-check { display: inline-flex; gap: 6px; align-items: center; color: var(--fg-dim); }
+.m-check i { width: 12px; height: 12px; border: 1.5px solid var(--fg-mute); border-radius: 3px; display: inline-block; position: relative; }
+.m-check i.on { background: var(--fg); border-color: var(--fg); }
+
+.m-form { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 12px 16px; align-items: start; max-width: 44rem; }
+.m-form .k { font-weight: 600; color: var(--fg); padding-top: 6px; }
+.m-form .k small { display: block; font-weight: 400; color: var(--fg-mute); font-size: 0.75rem; }
+.m-input { border: 1px solid var(--border); border-radius: 5px; padding: 6px 10px; background: var(--bg); color: var(--fg-dim); }
+.m-input.ph { color: var(--fg-mute); }
+.m-stack { display: flex; flex-direction: column; gap: 6px; }
+.m-add { color: var(--coral); font-size: 0.78rem; }
+.m-note { color: var(--fg-mute); font-size: 0.78rem; }
+
+.m-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.m-card { border: 1px solid var(--border); border-radius: 7px; background: var(--surface); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.m-card .top { display: flex; justify-content: space-between; align-items: baseline; }
+.m-card .name { font-family: var(--mono); font-weight: 600; color: var(--fg); }
+.m-card .live { font-family: var(--mono); font-size: var(--t-label); color: var(--green); }
+.m-card .gauge { height: 4px; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
+.m-card .gauge b { display: block; height: 100%; background: var(--fg-mute); }
+.m-card .cur { color: var(--fg); font-weight: 600; font-size: 0.8125rem; }
+.m-card .cur .id { font-family: var(--mono); color: var(--fg-mute); font-weight: 400; }
+.m-card .lastline { color: var(--fg-mute); font-size: 0.78rem; }
+.m-card.idle .cur { color: var(--fg-mute); font-weight: 400; }
+
+.mock-caption { display: flex; flex-direction: column; gap: 6px; max-width: 70ch; font-size: var(--t-small); color: var(--fg-dim); }
+.mock-caption .slice { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-mute); }
+.mock-block { display: flex; flex-direction: column; gap: 12px; }
+
+.foot { font-size: var(--t-small); color: var(--fg-mute); border-top: 1px solid var(--border); padding-top: 16px; max-width: 75ch; }
+
+/* WP-34 additions: the mock is all SF Mono (D-119), the rail keeps icons */
+.mock { min-width: 960px; font-family: var(--mono); font-size: 0.78rem; }
+.mock-side { font-size: 0.78rem; }
+.mock-side span { display: flex; align-items: center; gap: 8px; }
+.mock-side svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.mock-main { background: var(--bg); }
+.sc-sub { color: var(--fg-mute); }
+.sc-tbl { display: grid; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--bg); }
+.sc-row { display: grid; grid-template-columns: 11.5rem repeat(8, minmax(0, 1fr)); gap: 8px; padding: 7px 10px; align-items: baseline; border-top: 1px solid var(--border-soft); }
+.sc-row.h { background: var(--surface); font-size: var(--t-label); letter-spacing: 0.05em; text-transform: uppercase; color: var(--fg-mute); align-items: end; border-top: 0; }
+.sc-row .n { font-variant-numeric: tabular-nums; color: var(--fg); }
+.sc-row .n small { color: var(--fg-mute); font-size: 0.7rem; }
+.sc-row .seat, .sc-grp .seat { color: var(--fg); font-weight: 600; min-width: 0; }
+.sc-row .seat small, .sc-grp .seat small { display: block; font-weight: 400; color: var(--fg-mute); font-size: 0.7rem; }
+.sc-row.sub { background: var(--surface); }
+.sc-row.sub .seat { font-weight: 400; color: var(--fg-dim); padding-left: 14px; }
+.na { color: var(--fg-mute); border: 1px dashed var(--fg-mute); border-radius: 999px; padding: 0 7px; font-size: var(--t-label); white-space: nowrap; }
+.sc-scope { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; color: var(--fg-mute); }
+.sc-spend { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.sc-spend .m-card { gap: 6px; }
+.sc-spend .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.sc-spend .hd b { color: var(--fg); }
+.sc-spend .unit { font-size: var(--t-label); color: var(--fg-mute); text-align: right; }
+.sc-spend .ln { display: flex; justify-content: space-between; gap: 6px; color: var(--fg-dim); }
+.sc-spend .ln span:last-child { color: var(--fg); font-variant-numeric: tabular-nums; text-align: right; }
+.sc-spend .ln.d span { color: var(--fg-mute); }
+.sc-foot { color: var(--fg-mute); font-size: 0.72rem; max-width: 80ch; }
+.sc-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 40px 20px; text-align: center; color: var(--fg-mute); }
+.sc-center strong { color: var(--fg); font-size: 0.95rem; }
+.sc-bar { height: 4px; width: 16rem; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
+.sc-bar b { display: block; height: 100%; background: var(--fg-mute); }
+.sc-err { border: 1px solid var(--coral); border-radius: 6px; padding: 8px 12px; display: flex; gap: 10px; align-items: baseline; color: var(--fg-dim); }
+.sc-err b { color: var(--coral); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; flex: none; }
+.sc-grp { display: grid; grid-template-columns: 17rem repeat(6, minmax(0, 1fr)); gap: 8px; padding: 7px 10px; align-items: baseline; border-top: 1px solid var(--border-soft); }
+.sc-grp.h { background: var(--surface); font-size: var(--t-label); letter-spacing: 0.05em; text-transform: uppercase; color: var(--fg-mute); border-top: 0; align-items: end; }
+.sc-grp .n { font-variant-numeric: tabular-nums; color: var(--fg); }
+
+</style>
+</head>
+<body>
+<div class="page">
+
+  <section class="head">
+    <p class="label">Fleetor · WP-34 · mockup, static example data</p>
+    <h1>The Scoreboard</h1>
+    <p class="lede">A read-only view that counts what each seat did and what it spent, so two Sonnet workers can be compared with one Opus worker. It counts and shows ratios. It never grades, ranks or produces a score (D-092).</p>
+    <div class="legend">
+      <span><i class="mk mk-enforced"></i>Counted from the log, the task chain or a vendor file</span>
+      <span><i class="mk mk-asked"></i>Asked of you: a question the mockup raises</span>
+      <span><i class="mk mk-drift"></i>Needs attention: a read error</span>
+    </div>
+    <nav class="nav" aria-label="Sections"><a href="#mockups">Mockups</a><a href="#questions">Questions the mockup raises</a></nav>
+  </section>
+
+  <section id="mockups" class="part">
+    <p class="label">Mockups · static, example data</p>
+    <h2>Eight screens</h2>
+    <p class="prose">Drawn from the page tokens and the shipped Tasks and History screens: content on the page colour, the rail on the surface colour with icons, the title bar on the second background step, everything in SF Mono (D-119). The page follows light and dark with the system setting (D-083). Three rules hold throughout: a number is counted or it is absent, never estimated; the only words are "sent" and "accepted"; spend is shown per harness, in that harness's own unit.</p>
+
+    <div class="mock-block">
+      <div class="mock-caption">
+        <span class="slice">Screen 1 · archived lineage, populated · slices 1, 3, 4</span>
+        <p>One row per seat, labelled harness and model, for a lineage chosen from History (the newest run stands for the whole chain, as in History). Counts come from the log, the task chain and vendor files. "Accepted" shows its denominator instead of a percentage, so a small sample reads as small. Spend sits in one card per harness because the units are not comparable; cursor says "unavailable", not zero. Nothing is ranked or graded.</p>
+      </div>
+      <div class="mock-wrap">
+        <div class="mock" role="img" aria-label="Mockup of the Scoreboard on an archived lineage">
+          <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 20:56</span></div>
+          <div class="mock-body">
+            <div class="mock-side"><span><svg viewBox="0 0 16 16"><path d="M2.4 8.4L8 3.2l5.6 5.2"/><path d="M4 7.6v5.8h3.2v-3.2h1.6v3.2H12V7.6"/></svg>Home</span><span><svg viewBox="0 0 16 16"><rect x="1.6" y="2.6" width="12.8" height="10.8" rx="1.6"/><polyline points="4.6,6.6 6.5,8 4.6,9.4"/><line x1="8.4" y1="10" x2="11.4" y2="10"/></svg>Terminals</span><span><svg viewBox="0 0 16 16"><line x1="2.6" y1="4.4" x2="13.4" y2="4.4"/><line x1="2.6" y1="8" x2="13.4" y2="8"/><line x1="2.6" y1="11.6" x2="9.4" y2="11.6"/></svg>Feed</span><span><svg viewBox="0 0 16 16"><rect x="2.4" y="2.4" width="11.2" height="11.2" rx="1.6"/><polyline points="5,8.2 7.2,10.2 11,5.8"/></svg>Tasks</span><span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><polyline points="8,4.8 8,8 10.4,9.4"/></svg>History</span><span class="on"><svg viewBox="0 0 16 16"><line x1="3.6" y1="13" x2="3.6" y2="8"/><line x1="8" y1="13" x2="8" y2="3.4"/><line x1="12.4" y1="13" x2="12.4" y2="6.2"/></svg>Scoreboard</span><span><svg viewBox="0 0 16 16"><line x1="2.6" y1="5" x2="13.4" y2="5"/><circle cx="6" cy="5" r="1.5"/><line x1="2.6" y1="11" x2="13.4" y2="11"/><circle cx="10.4" cy="11" r="1.5"/></svg>Settings</span></div>
+            <div class="mock-main">
+              <div class="m-head"><h5>Scoreboard</h5><div class="m-tabs"><span>This run</span><span class="on">Lineage</span><span>All archived</span></div><span class="m-grow"></span><span class="m-btn">Refresh</span></div>
+              <div class="sc-scope"><span>Lineage</span><span class="m-chip on">2026-10-18 → 2026-11-04 · 3 runs</span><span class="m-chip">2026-10-17 · 1 run</span><span class="m-chip dash">pick from History</span></div>
+<div class="sc-tbl"><div class="sc-row h"><span>Seat</span><span>Claimed</span><span>Accepted</span><span>Receipt only</span><span>Receipts<br>exit 0 · other</span><span>Reviews of its work<br>met · rework</span><span>Reviews given</span><span>Released · handoffs</span><span>Sent<br>/clear · /compact</span></div><div class="sc-row "><span class="seat">orch<small>claude · opus</small></span><span class="n">0</span><span class="n">0</span><span class="n">0</span><span class="n">0 · 0</span><span class="n">0 · 0</span><span class="n">11</span><span class="n">2 · 3</span><span class="n">4 · 3</span></div><div class="sc-row "><span class="seat">worker-1<small>claude · sonnet</small></span><span class="n">6</span><span class="n">4 <small>of 6</small></span><span class="n">1</span><span class="n">5 · 1</span><span class="n">4 · 2</span><span class="n">3</span><span class="n">1 · 0</span><span class="n">1 · 1</span></div><div class="sc-row "><span class="seat">worker-2<small>claude · sonnet</small></span><span class="n">5</span><span class="n">4 <small>of 5</small></span><span class="n">0</span><span class="n">5 · 0</span><span class="n">4 · 1</span><span class="n">4</span><span class="n">0 · 0</span><span class="n">0 · 0</span></div><div class="sc-row "><span class="seat">worker-3<small>codex · gpt-5.6-terra</small></span><span class="n">4</span><span class="n">2 <small>of 4</small></span><span class="n">1</span><span class="n">3 · 1</span><span class="n">2 · 2</span><span class="n">2</span><span class="n">1 · 0</span><span class="n">2 · 0</span></div><div class="sc-row "><span class="seat">worker-4<small>cursor · auto</small></span><span class="n">3</span><span class="n">1 <small>of 3</small></span><span class="n">2</span><span class="n">3 · 0</span><span class="n">1 · 1</span><span class="n">2</span><span class="n">2 · 0</span><span class="n">0 · 0</span></div></div>
+              <div class="sc-spend" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div class="m-card"><div class="hd"><b>Claude Code</b><span class="unit">list price at session end</span></div><div class="ln"><span>orch · opus</span><span>$28.64</span></div><div class="ln d"><span>&nbsp;&nbsp;7 compactions (vendor) · 4 sent</span><span></span></div><div class="ln"><span>worker-1 · sonnet</span><span>$8.90</span></div><div class="ln"><span>worker-2 · sonnet</span><span>$4.79</span></div><div class="ln d"><span>tokens in · out</span><span>2.1M · 0.2M</span></div></div><div class="m-card"><div class="hd"><b>codex</b><span class="unit">tokens used (vendor)</span></div><div class="ln"><span>worker-3 · gpt-5.6-terra</span><span>8,102,193</span></div><div class="ln d"><span>counts re-sent context on every call</span><span></span></div></div><div class="m-card"><div class="hd"><b>opencode</b><span class="unit">tokens</span></div><div class="ln d"><span>no seat in this lineage</span><span></span></div></div><div class="m-card"><div class="hd"><b>cursor</b><span class="unit">spend</span></div><div class="ln"><span>worker-4 · auto</span><span><span class="na">unavailable</span></span></div><div class="ln d"><span>cursor writes no local figure</span><span></span></div></div></div>
+              <p class="sc-foot">Units differ by harness, so these four are never summed or compared. No ranking, no score: seats are listed in rail order. Accepted means the task's last review was met after its last receipt; "receipt only" is exit 0 with no review. Clears and compacts counted in the table are the ones the fleet sent; a command typed in a pane is not logged.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mock-block">
+      <div class="mock-caption">
+        <span class="slice">Screen 2 · a reopened lineage, one seat expanded · slice 3</span>
+        <p>A reopened run copies its parent's log and its cost totals, so the lineage row counts each event once and each run shows only what it added. Expanding a seat lists its runs. Claude Code spend per run is that run's cost-state minus its parent's, per seat and session; the lineage total is the last cost-state, so the runs always add up to it.</p>
+      </div>
+      <div class="mock-wrap">
+        <div class="mock" role="img" aria-label="Mockup of a seat expanded into per-run deltas">
+          <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 20:56</span></div>
+          <div class="mock-body">
+            <div class="mock-side"><span><svg viewBox="0 0 16 16"><path d="M2.4 8.4L8 3.2l5.6 5.2"/><path d="M4 7.6v5.8h3.2v-3.2h1.6v3.2H12V7.6"/></svg>Home</span><span><svg viewBox="0 0 16 16"><rect x="1.6" y="2.6" width="12.8" height="10.8" rx="1.6"/><polyline points="4.6,6.6 6.5,8 4.6,9.4"/><line x1="8.4" y1="10" x2="11.4" y2="10"/></svg>Terminals</span><span><svg viewBox="0 0 16 16"><line x1="2.6" y1="4.4" x2="13.4" y2="4.4"/><line x1="2.6" y1="8" x2="13.4" y2="8"/><line x1="2.6" y1="11.6" x2="9.4" y2="11.6"/></svg>Feed</span><span><svg viewBox="0 0 16 16"><rect x="2.4" y="2.4" width="11.2" height="11.2" rx="1.6"/><polyline points="5,8.2 7.2,10.2 11,5.8"/></svg>Tasks</span><span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><polyline points="8,4.8 8,8 10.4,9.4"/></svg>History</span><span class="on"><svg viewBox="0 0 16 16"><line x1="3.6" y1="13" x2="3.6" y2="8"/><line x1="8" y1="13" x2="8" y2="3.4"/><line x1="12.4" y1="13" x2="12.4" y2="6.2"/></svg>Scoreboard</span><span><svg viewBox="0 0 16 16"><line x1="2.6" y1="5" x2="13.4" y2="5"/><circle cx="6" cy="5" r="1.5"/><line x1="2.6" y1="11" x2="13.4" y2="11"/><circle cx="10.4" cy="11" r="1.5"/></svg>Settings</span></div>
+            <div class="mock-main">
+              <div class="m-head"><h5>Scoreboard</h5><div class="m-tabs"><span>This run</span><span class="on">Lineage</span><span>All archived</span></div><span class="m-grow"></span></div>
+              <div class="sc-scope"><span>Lineage</span><span class="m-chip on">2026-10-18 → 2026-11-04 · 3 runs</span></div>
+<div class="sc-tbl"><div class="sc-row h"><span>Seat</span><span>Claimed</span><span>Accepted</span><span>Receipt only</span><span>Receipts<br>exit 0 · other</span><span>Reviews of its work<br>met · rework</span><span>Reviews given</span><span>Released · handoffs</span><span>Sent<br>/clear · /compact</span></div><div class="sc-row "><span class="seat">orch<small>claude · opus</small></span><span class="n">0</span><span class="n">0</span><span class="n">0</span><span class="n">0 · 0</span><span class="n">0 · 0</span><span class="n">11</span><span class="n">2 · 3</span><span class="n">4 · 3</span></div><div class="sc-row "><span class="seat">&#9662; worker-1<small>claude · sonnet</small></span><span class="n">6</span><span class="n">4 <small>of 6</small></span><span class="n">1</span><span class="n">5 · 1</span><span class="n">4 · 2</span><span class="n">3</span><span class="n">1 · 0</span><span class="n">1 · 1</span></div><div class="sc-row sub"><span class="seat">run 2026-10-18<small>first run</small></span><span class="n">4</span><span class="n">2</span><span class="n">1</span><span class="n">3 · 1</span><span class="n">2 · 2</span><span class="n">2</span><span class="n">1 · 0</span><span class="n">1 · 0</span></div><div class="sc-row sub"><span class="seat">run 2026-10-30<small>reopened</small></span><span class="n">2</span><span class="n">2</span><span class="n">0</span><span class="n">2 · 0</span><span class="n">2 · 0</span><span class="n">1</span><span class="n">0 · 0</span><span class="n">0 · 1</span></div><div class="sc-row sub"><span class="seat">run 2026-11-04<small>reopened, no new work</small></span><span class="n">0</span><span class="n">0</span><span class="n">0</span><span class="n">0 · 0</span><span class="n">0 · 0</span><span class="n">0</span><span class="n">0 · 0</span><span class="n">0 · 0</span></div><div class="sc-row "><span class="seat">worker-2<small>claude · sonnet</small></span><span class="n">5</span><span class="n">4 <small>of 5</small></span><span class="n">0</span><span class="n">5 · 0</span><span class="n">4 · 1</span><span class="n">4</span><span class="n">0 · 0</span><span class="n">0 · 0</span></div></div>
+              <div class="sc-spend" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="m-card"><div class="hd"><b>worker-1 · claude · sonnet</b><span class="unit">list price at session end</span></div><div class="ln"><span>run 2026-10-18</span><span>$4.43</span></div><div class="ln"><span>run 2026-10-30 (cost-state $8.90 minus $4.43)</span><span>$4.47</span></div><div class="ln d"><span>run 2026-11-04 (cost-state repeated from parent)</span><span>$0.00</span></div><div class="ln"><span>lineage total</span><span>$8.90</span></div></div><div class="m-card"><div class="hd"><b>Why not just sum the runs</b></div><span class="sc-sub">Each archive repeats its parent's messages and totals. Per-run sums would count worker-1's first run three times.</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mock-block">
+      <div class="mock-caption">
+        <span class="slice">Screen 3 · the current run, live · slice 2</span>
+        <p>Read when the view opens, with a Refresh button; nothing polls and nothing wakes an agent (D-110). Claude Code writes its cost only when a session ends, so a live seat shows tokens and no USD. A seat with no claimed task shows zeros rather than a guess.</p>
+      </div>
+      <div class="mock-wrap">
+        <div class="mock" role="img" aria-label="Mockup of the Scoreboard on the live run">
+          <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 20:56</span></div>
+          <div class="mock-body">
+            <div class="mock-side"><span><svg viewBox="0 0 16 16"><path d="M2.4 8.4L8 3.2l5.6 5.2"/><path d="M4 7.6v5.8h3.2v-3.2h1.6v3.2H12V7.6"/></svg>Home</span><span><svg viewBox="0 0 16 16"><rect x="1.6" y="2.6" width="12.8" height="10.8" rx="1.6"/><polyline points="4.6,6.6 6.5,8 4.6,9.4"/><line x1="8.4" y1="10" x2="11.4" y2="10"/></svg>Terminals</span><span><svg viewBox="0 0 16 16"><line x1="2.6" y1="4.4" x2="13.4" y2="4.4"/><line x1="2.6" y1="8" x2="13.4" y2="8"/><line x1="2.6" y1="11.6" x2="9.4" y2="11.6"/></svg>Feed</span><span><svg viewBox="0 0 16 16"><rect x="2.4" y="2.4" width="11.2" height="11.2" rx="1.6"/><polyline points="5,8.2 7.2,10.2 11,5.8"/></svg>Tasks</span><span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><polyline points="8,4.8 8,8 10.4,9.4"/></svg>History</span><span class="on"><svg viewBox="0 0 16 16"><line x1="3.6" y1="13" x2="3.6" y2="8"/><line x1="8" y1="13" x2="8" y2="3.4"/><line x1="12.4" y1="13" x2="12.4" y2="6.2"/></svg>Scoreboard</span><span><svg viewBox="0 0 16 16"><line x1="2.6" y1="5" x2="13.4" y2="5"/><circle cx="6" cy="5" r="1.5"/><line x1="2.6" y1="11" x2="13.4" y2="11"/><circle cx="10.4" cy="11" r="1.5"/></svg>Settings</span></div>
+            <div class="mock-main">
+              <div class="m-head"><h5>Scoreboard</h5><div class="m-tabs"><span class="on">This run</span><span>Lineage</span><span>All archived</span></div><span class="m-grow"></span><span class="m-chip">read 21:07:12</span><span class="m-btn">Refresh</span></div>
+              <div class="m-banner"><b>Live</b><span>Run 20:56 is still going. Counts change as work is recorded; list price appears when a session ends.</span></div>
+<div class="sc-tbl"><div class="sc-row h"><span>Seat</span><span>Claimed</span><span>Accepted</span><span>Receipt only</span><span>Receipts<br>exit 0 · other</span><span>Reviews of its work<br>met · rework</span><span>Reviews given</span><span>Released · handoffs</span><span>Sent<br>/clear · /compact</span></div><div class="sc-row "><span class="seat">orch<small>claude · opus</small></span><span class="n">0</span><span class="n">0</span><span class="n">0</span><span class="n">0 · 0</span><span class="n">0 · 0</span><span class="n">3</span><span class="n">0 · 0</span><span class="n">0 · 0</span></div><div class="sc-row "><span class="seat">worker-1<small>claude · sonnet</small></span><span class="n">1</span><span class="n">1 <small>of 1</small></span><span class="n">0</span><span class="n">1 · 0</span><span class="n">1 · 0</span><span class="n">0</span><span class="n">0 · 0</span><span class="n">0 · 0</span></div><div class="sc-row "><span class="seat">worker-2<small>claude · sonnet</small></span><span class="n">1</span><span class="n">0 <small>of 1</small></span><span class="n">1</span><span class="n">1 · 0</span><span class="n">0 · 0</span><span class="n">0</span><span class="n">0 · 0</span><span class="n">0 · 0</span></div><div class="sc-row "><span class="seat">worker-3<small>claude · sonnet</small></span><span class="n">1</span><span class="n">0 <small>of 1</small></span><span class="n">0</span><span class="n">0 · 1</span><span class="n">0 · 0</span><span class="n">1</span><span class="n">0 · 0</span><span class="n">0 · 0</span></div><div class="sc-row "><span class="seat">worker-4<small>claude · sonnet</small></span><span class="n">0</span><span class="n">0</span><span class="n">0</span><span class="n">0 · 0</span><span class="n">0 · 0</span><span class="n">0</span><span class="n">0 · 0</span><span class="n">0 · 0</span></div></div>
+              <div class="sc-spend" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="m-card"><div class="hd"><b>Claude Code</b><span class="unit">tokens so far, no USD while live</span></div><div class="ln"><span>orch · opus</span><span>412k in · 38k out</span></div><div class="ln"><span>worker-1 · sonnet</span><span>260k in · 21k out</span></div><div class="ln"><span>worker-2 · sonnet</span><span>198k in · 17k out</span></div><div class="ln"><span>worker-3 · sonnet</span><span>205k in · 19k out</span></div><div class="ln d"><span>worker-4 · sonnet</span><span>0 · 0</span></div></div><div class="m-card"><div class="hd"><b>Task #15 on worker-2</b></div><span class="sc-sub">Receipt exit 0, no review yet. It shows as "receipt only", not accepted, until a peer's review comes back met.</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mock-block">
+      <div class="mock-caption">
+        <span class="slice">Screen 4 · comparison by fleet composition and by goal · slice 5</span>
+        <p>The point of the view: do two Sonnet workers get more accepted work per dollar than one Opus worker. Rows are fleets, not seats, and each row states how many runs and tasks stand behind it. There is no "best" mark and no ordering by result; rows keep a fixed order (most runs first). The per-task figure divides a Claude list price by accepted tasks; anything touching a codex or cursor seat shows "unavailable", never a partial sum. No task type is inferred, so the second grouping is by goal (parent task).</p>
+      </div>
+      <div class="mock-wrap">
+        <div class="mock" role="img" aria-label="Mockup of the comparison view">
+          <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 20:56</span></div>
+          <div class="mock-body">
+            <div class="mock-side"><span><svg viewBox="0 0 16 16"><path d="M2.4 8.4L8 3.2l5.6 5.2"/><path d="M4 7.6v5.8h3.2v-3.2h1.6v3.2H12V7.6"/></svg>Home</span><span><svg viewBox="0 0 16 16"><rect x="1.6" y="2.6" width="12.8" height="10.8" rx="1.6"/><polyline points="4.6,6.6 6.5,8 4.6,9.4"/><line x1="8.4" y1="10" x2="11.4" y2="10"/></svg>Terminals</span><span><svg viewBox="0 0 16 16"><line x1="2.6" y1="4.4" x2="13.4" y2="4.4"/><line x1="2.6" y1="8" x2="13.4" y2="8"/><line x1="2.6" y1="11.6" x2="9.4" y2="11.6"/></svg>Feed</span><span><svg viewBox="0 0 16 16"><rect x="2.4" y="2.4" width="11.2" height="11.2" rx="1.6"/><polyline points="5,8.2 7.2,10.2 11,5.8"/></svg>Tasks</span><span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><polyline points="8,4.8 8,8 10.4,9.4"/></svg>History</span><span class="on"><svg viewBox="0 0 16 16"><line x1="3.6" y1="13" x2="3.6" y2="8"/><line x1="8" y1="13" x2="8" y2="3.4"/><line x1="12.4" y1="13" x2="12.4" y2="6.2"/></svg>Scoreboard</span><span><svg viewBox="0 0 16 16"><line x1="2.6" y1="5" x2="13.4" y2="5"/><circle cx="6" cy="5" r="1.5"/><line x1="2.6" y1="11" x2="13.4" y2="11"/><circle cx="10.4" cy="11" r="1.5"/></svg>Settings</span></div>
+            <div class="mock-main">
+              <div class="m-head"><h5>Scoreboard</h5><div class="m-tabs"><span>This run</span><span>Lineage</span><span class="on">All archived</span></div><span class="m-grow"></span><span class="m-chip on">31 runs · 24 lineages</span></div>
+              <div class="m-chips">Group by <span class="m-chip on">fleet composition</span><span class="m-chip">goal</span></div>
+<div class="sc-tbl"><div class="sc-grp h"><span>Fleet</span><span>Tasks claimed</span><span>Accepted</span><span>Rework rounds</span><span>Receipt only</span><span>Claude list price</span><span>Per accepted task</span></div><div class="sc-grp "><span class="seat">orch opus + 2 sonnet workers<small>3 seats · 2 runs</small></span><span class="n">7</span><span class="n">5</span><span class="n">2</span><span class="n">1</span><span class="n">$41.20</span><span class="n">$8.24</span></div><div class="sc-grp "><span class="seat">orch opus + 1 opus worker<small>2 seats · 1 run</small></span><span class="n">4</span><span class="n">3</span><span class="n">1</span><span class="n">0</span><span class="n">$36.53</span><span class="n">$12.18</span></div><div class="sc-grp "><span class="seat">orch opus + 2 sonnet + codex + cursor<small>5 seats · 1 run</small></span><span class="n">5</span><span class="n">3</span><span class="n">1</span><span class="n">2</span><span class="na">unavailable</span><span class="na">unavailable</span></div></div>
+              <div class="m-chips">Group by <span class="m-chip">fleet composition</span><span class="m-chip on">goal</span><span class="sc-sub">&nbsp;·&nbsp;lineage 2026-10-18 → 2026-11-04</span></div>
+<div class="sc-tbl"><div class="sc-grp h"><span>Goal (parent task)</span><span>Tasks claimed</span><span>Accepted</span><span>Rework rounds</span><span>Receipt only</span><span>Claude list price</span><span>Per accepted task</span></div><div class="sc-grp "><span class="seat">#11 Hand-written config files load<small>4 tasks · worker-1, worker-2, worker-3</small></span><span class="n">4</span><span class="n">3</span><span class="n">1</span><span class="n">0</span><span class="n">$7.92</span><span class="n">$2.64</span></div><div class="sc-grp "><span class="seat">#21 Errors name the file and line<small>3 tasks · worker-1, worker-4 (cursor)</small></span><span class="n">3</span><span class="n">1</span><span class="n">2</span><span class="n">1</span><span class="na">unavailable</span><span class="na">unavailable</span></div><div class="sc-grp "><span class="seat">#30 Benchmark large config files<small>2 tasks · worker-3 (codex)</small></span><span class="n">2</span><span class="n">2</span><span class="n">0</span><span class="n">0</span><span class="na">unavailable</span><span class="na">unavailable</span></div></div>
+              <p class="sc-foot">Seats on different harnesses are never merged into one spend figure. A row that mixes Claude with codex or cursor keeps its counts and drops the price. Cost-state exists only after a session ends, so an interrupted seat counts its tasks but not its price.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mock-block">
+      <div class="mock-caption">
+        <span class="slice">Screen 5 · empty states · slices 1, 2</span>
+        <p>Two empty cases. With no archive, the view says so and points at History. With a fleet just started and no events yet, the live run shows no rows at all rather than five rows of zeros. A lineage with no claimed tasks keeps its rows (the log still has messages) and shows zeros, which are counted, not unknown.</p>
+      </div>
+      <div class="mock-wrap">
+        <div class="mock" role="img" aria-label="Mockup of two empty states">
+          <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 20:56</span></div>
+          <div class="mock-body">
+            <div class="mock-side"><span><svg viewBox="0 0 16 16"><path d="M2.4 8.4L8 3.2l5.6 5.2"/><path d="M4 7.6v5.8h3.2v-3.2h1.6v3.2H12V7.6"/></svg>Home</span><span><svg viewBox="0 0 16 16"><rect x="1.6" y="2.6" width="12.8" height="10.8" rx="1.6"/><polyline points="4.6,6.6 6.5,8 4.6,9.4"/><line x1="8.4" y1="10" x2="11.4" y2="10"/></svg>Terminals</span><span><svg viewBox="0 0 16 16"><line x1="2.6" y1="4.4" x2="13.4" y2="4.4"/><line x1="2.6" y1="8" x2="13.4" y2="8"/><line x1="2.6" y1="11.6" x2="9.4" y2="11.6"/></svg>Feed</span><span><svg viewBox="0 0 16 16"><rect x="2.4" y="2.4" width="11.2" height="11.2" rx="1.6"/><polyline points="5,8.2 7.2,10.2 11,5.8"/></svg>Tasks</span><span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><polyline points="8,4.8 8,8 10.4,9.4"/></svg>History</span><span class="on"><svg viewBox="0 0 16 16"><line x1="3.6" y1="13" x2="3.6" y2="8"/><line x1="8" y1="13" x2="8" y2="3.4"/><line x1="12.4" y1="13" x2="12.4" y2="6.2"/></svg>Scoreboard</span><span><svg viewBox="0 0 16 16"><line x1="2.6" y1="5" x2="13.4" y2="5"/><circle cx="6" cy="5" r="1.5"/><line x1="2.6" y1="11" x2="13.4" y2="11"/><circle cx="10.4" cy="11" r="1.5"/></svg>Settings</span></div>
+            <div class="mock-main">
+              <div class="m-head"><h5>Scoreboard</h5><div class="m-tabs"><span>This run</span><span>Lineage</span><span class="on">All archived</span></div><span class="m-grow"></span></div>
+              <div class="sc-center"><strong>No finished runs yet</strong><span>The Scoreboard counts what a run recorded. Finish or stop a run and it appears in History, and here.</span><span class="m-btn">Open History</span></div>
+              <div class="m-goal"><div class="m-goal-head"><strong>This run, right after launch</strong><span class="m-count">fleet started 20:56 · no messages, tasks or commands yet</span></div>
+                <div class="sc-center" style="padding:24px 20px"><span>Nothing to count yet. Seats appear here after their first message or task.</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mock-block">
+      <div class="mock-caption">
+        <span class="slice">Screen 6 · loading and pending · slices 3, 6</span>
+        <p>Derived on open, so a cold open reads every archive. The view shows progress and fills rows as they arrive. A seat whose spend is still being read shows "reading", not zero. If the measured cold open is over 2 s a cache is added in slice 6; nothing on this screen changes when it is.</p>
+      </div>
+      <div class="mock-wrap">
+        <div class="mock" role="img" aria-label="Mockup of the loading state">
+          <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 20:56</span></div>
+          <div class="mock-body">
+            <div class="mock-side"><span><svg viewBox="0 0 16 16"><path d="M2.4 8.4L8 3.2l5.6 5.2"/><path d="M4 7.6v5.8h3.2v-3.2h1.6v3.2H12V7.6"/></svg>Home</span><span><svg viewBox="0 0 16 16"><rect x="1.6" y="2.6" width="12.8" height="10.8" rx="1.6"/><polyline points="4.6,6.6 6.5,8 4.6,9.4"/><line x1="8.4" y1="10" x2="11.4" y2="10"/></svg>Terminals</span><span><svg viewBox="0 0 16 16"><line x1="2.6" y1="4.4" x2="13.4" y2="4.4"/><line x1="2.6" y1="8" x2="13.4" y2="8"/><line x1="2.6" y1="11.6" x2="9.4" y2="11.6"/></svg>Feed</span><span><svg viewBox="0 0 16 16"><rect x="2.4" y="2.4" width="11.2" height="11.2" rx="1.6"/><polyline points="5,8.2 7.2,10.2 11,5.8"/></svg>Tasks</span><span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><polyline points="8,4.8 8,8 10.4,9.4"/></svg>History</span><span class="on"><svg viewBox="0 0 16 16"><line x1="3.6" y1="13" x2="3.6" y2="8"/><line x1="8" y1="13" x2="8" y2="3.4"/><line x1="12.4" y1="13" x2="12.4" y2="6.2"/></svg>Scoreboard</span><span><svg viewBox="0 0 16 16"><line x1="2.6" y1="5" x2="13.4" y2="5"/><circle cx="6" cy="5" r="1.5"/><line x1="2.6" y1="11" x2="13.4" y2="11"/><circle cx="10.4" cy="11" r="1.5"/></svg>Settings</span></div>
+            <div class="mock-main">
+              <div class="m-head"><h5>Scoreboard</h5><div class="m-tabs"><span>This run</span><span>Lineage</span><span class="on">All archived</span></div><span class="m-grow"></span></div>
+              <div class="sc-center" style="padding:22px 20px"><strong>Reading archives</strong><div class="sc-bar"><b style="width:39%"></b></div><span>12 of 31 runs · 340 MB of 874 MB</span></div>
+<div class="sc-tbl"><div class="sc-row h"><span>Seat</span><span>Claimed</span><span>Accepted</span><span>Receipt only</span><span>Receipts<br>exit 0 · other</span><span>Reviews of its work<br>met · rework</span><span>Reviews given</span><span>Released · handoffs</span><span>Sent<br>/clear · /compact</span></div><div class="sc-row "><span class="seat">orch<small>claude · opus</small></span><span class="n">0</span><span class="n">0</span><span class="n">0</span><span class="n">0 · 0</span><span class="n">0 · 0</span><span class="n">11</span><span class="n">2 · 3</span><span class="n">4 · 3</span></div><div class="sc-row "><span class="seat">worker-1<small>claude · sonnet</small></span><span class="n">6</span><span class="n">4 <small>of 6</small></span><span class="n">1</span><span class="n">5 · 1</span><span class="n">4 · 2</span><span class="n">3</span><span class="n">1 · 0</span><span class="n">1 · 1</span></div><div class="sc-row "><span class="seat">worker-2<small>claude · sonnet</small></span><span class="n">…</span><span class="n">…</span><span class="n">…</span><span class="n">…</span><span class="n">…</span><span class="n">…</span><span class="n">…</span><span class="n">…</span></div></div>
+              <div class="sc-spend" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="m-card"><div class="hd"><b>Claude Code</b><span class="unit">list price at session end</span></div><div class="ln"><span>orch · opus</span><span>reading</span></div><div class="ln"><span>worker-1 · sonnet</span><span>reading</span></div><div class="ln"><span>worker-2 · sonnet</span><span>reading</span></div></div><div class="m-card"><div class="hd"><b>Before spend is built</b></div><span class="sc-sub">In the first slice every spend card reads "not measured yet". It never shows $0.00.</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mock-block">
+      <div class="mock-caption">
+        <span class="slice">Screen 7 · unavailable and not measured · slices 1, 3, 4</span>
+        <p>Four reasons a number is missing, each worded differently so none reads as zero: not built yet, the vendor wrote nothing locally (cursor), the vendor flagged the price as unreliable (hasUnknownModelCost), or the session never ended so no cost-state exists. Nothing is estimated from tokens.</p>
+      </div>
+      <div class="mock-wrap">
+        <div class="mock" role="img" aria-label="Mockup of the unavailable states">
+          <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 20:56</span></div>
+          <div class="mock-body">
+            <div class="mock-side"><span><svg viewBox="0 0 16 16"><path d="M2.4 8.4L8 3.2l5.6 5.2"/><path d="M4 7.6v5.8h3.2v-3.2h1.6v3.2H12V7.6"/></svg>Home</span><span><svg viewBox="0 0 16 16"><rect x="1.6" y="2.6" width="12.8" height="10.8" rx="1.6"/><polyline points="4.6,6.6 6.5,8 4.6,9.4"/><line x1="8.4" y1="10" x2="11.4" y2="10"/></svg>Terminals</span><span><svg viewBox="0 0 16 16"><line x1="2.6" y1="4.4" x2="13.4" y2="4.4"/><line x1="2.6" y1="8" x2="13.4" y2="8"/><line x1="2.6" y1="11.6" x2="9.4" y2="11.6"/></svg>Feed</span><span><svg viewBox="0 0 16 16"><rect x="2.4" y="2.4" width="11.2" height="11.2" rx="1.6"/><polyline points="5,8.2 7.2,10.2 11,5.8"/></svg>Tasks</span><span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><polyline points="8,4.8 8,8 10.4,9.4"/></svg>History</span><span class="on"><svg viewBox="0 0 16 16"><line x1="3.6" y1="13" x2="3.6" y2="8"/><line x1="8" y1="13" x2="8" y2="3.4"/><line x1="12.4" y1="13" x2="12.4" y2="6.2"/></svg>Scoreboard</span><span><svg viewBox="0 0 16 16"><line x1="2.6" y1="5" x2="13.4" y2="5"/><circle cx="6" cy="5" r="1.5"/><line x1="2.6" y1="11" x2="13.4" y2="11"/><circle cx="10.4" cy="11" r="1.5"/></svg>Settings</span></div>
+            <div class="mock-main">
+              <div class="m-head"><h5>Scoreboard</h5><div class="m-tabs"><span>This run</span><span class="on">Lineage</span><span>All archived</span></div><span class="m-grow"></span></div>
+              <div class="sc-spend" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="m-card"><div class="hd"><b>First slice only</b><span class="unit">spend</span></div><div class="ln"><span>every seat</span><span><span class="na">not measured yet</span></span></div></div><div class="m-card"><div class="hd"><b>cursor</b><span class="unit">spend</span></div><div class="ln"><span>worker-4 · auto</span><span><span class="na">unavailable</span></span></div><div class="ln d"><span>no local figure; counts still work</span><span></span></div></div><div class="m-card"><div class="hd"><b>Claude Code</b><span class="unit">list price at session end</span></div><div class="ln"><span>worker-2 · sonnet</span><span><span class="na">unavailable</span></span></div><div class="ln d"><span>vendor flagged an unknown model price</span><span>412k in · 31k out</span></div></div><div class="m-card"><div class="hd"><b>Claude Code</b><span class="unit">list price at session end</span></div><div class="ln"><span>worker-3 · sonnet</span><span><span class="na">no session end</span></span></div><div class="ln d"><span>run stopped mid-session, tokens only</span><span>198k in · 17k out</span></div></div></div>
+              <p class="sc-foot">In every case the token counts the vendor did write are still shown, and the count columns are unaffected.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mock-block">
+      <div class="mock-caption">
+        <span class="slice">Screen 8 · read errors · slices 1, 3</span>
+        <p>A damaged or half-copied archive does not blank the view. The affected run is named in a coral strip (coral marks what needs attention, as in the Tasks mockups), its seats keep whatever the readable files give, and the figure that could not be read says so. One bad transcript fails one seat's spend, not the lineage.</p>
+      </div>
+      <div class="mock-wrap">
+        <div class="mock" role="img" aria-label="Mockup of the read error state">
+          <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 20:56</span></div>
+          <div class="mock-body">
+            <div class="mock-side"><span><svg viewBox="0 0 16 16"><path d="M2.4 8.4L8 3.2l5.6 5.2"/><path d="M4 7.6v5.8h3.2v-3.2h1.6v3.2H12V7.6"/></svg>Home</span><span><svg viewBox="0 0 16 16"><rect x="1.6" y="2.6" width="12.8" height="10.8" rx="1.6"/><polyline points="4.6,6.6 6.5,8 4.6,9.4"/><line x1="8.4" y1="10" x2="11.4" y2="10"/></svg>Terminals</span><span><svg viewBox="0 0 16 16"><line x1="2.6" y1="4.4" x2="13.4" y2="4.4"/><line x1="2.6" y1="8" x2="13.4" y2="8"/><line x1="2.6" y1="11.6" x2="9.4" y2="11.6"/></svg>Feed</span><span><svg viewBox="0 0 16 16"><rect x="2.4" y="2.4" width="11.2" height="11.2" rx="1.6"/><polyline points="5,8.2 7.2,10.2 11,5.8"/></svg>Tasks</span><span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><polyline points="8,4.8 8,8 10.4,9.4"/></svg>History</span><span class="on"><svg viewBox="0 0 16 16"><line x1="3.6" y1="13" x2="3.6" y2="8"/><line x1="8" y1="13" x2="8" y2="3.4"/><line x1="12.4" y1="13" x2="12.4" y2="6.2"/></svg>Scoreboard</span><span><svg viewBox="0 0 16 16"><line x1="2.6" y1="5" x2="13.4" y2="5"/><circle cx="6" cy="5" r="1.5"/><line x1="2.6" y1="11" x2="13.4" y2="11"/><circle cx="10.4" cy="11" r="1.5"/></svg>Settings</span></div>
+            <div class="mock-main">
+              <div class="m-head"><h5>Scoreboard</h5><div class="m-tabs"><span>This run</span><span class="on">Lineage</span><span>All archived</span></div><span class="m-grow"></span><span class="m-btn">Retry</span></div>
+              <div class="sc-err"><b>Could not read</b><span>run 2026-10-30: events.json is unreadable (unexpected end of file). Counts for this lineage cover the 2 runs that loaded, so the totals are partial.</span></div>
+              <div class="sc-err"><b>Could not read</b><span>worker-2 transcript in run 2026-11-04: no cost-state line found. Its spend shows unavailable.</span></div>
+<div class="sc-tbl"><div class="sc-row h"><span>Seat</span><span>Claimed</span><span>Accepted</span><span>Receipt only</span><span>Receipts<br>exit 0 · other</span><span>Reviews of its work<br>met · rework</span><span>Reviews given</span><span>Released · handoffs</span><span>Sent<br>/clear · /compact</span></div><div class="sc-row "><span class="seat">orch<small>claude · opus</small></span><span class="n">0</span><span class="n">0</span><span class="n">0</span><span class="n">0 · 0</span><span class="n">0 · 0</span><span class="n">11</span><span class="n">2 · 3</span><span class="n">4 · 3</span></div><div class="sc-row "><span class="seat">worker-1<small>claude · sonnet</small></span><span class="n">6</span><span class="n">4 <small>of 6</small></span><span class="n">1</span><span class="n">5 · 1</span><span class="n">4 · 2</span><span class="n">3</span><span class="n">1 · 0</span><span class="n">1 · 1</span></div><div class="sc-row "><span class="seat">worker-2<small>claude · sonnet</small></span><span class="n">5</span><span class="n">4 <small>of 5</small></span><span class="n">0</span><span class="n">5 · 0</span><span class="n">4 · 1</span><span class="n">4</span><span class="n">0 · 0</span><span class="n">0 · 0</span></div></div>
+              <div class="sc-spend" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="m-card"><div class="hd"><b>Claude Code</b><span class="unit">list price at session end</span></div><div class="ln"><span>orch · opus</span><span>$28.64</span></div><div class="ln"><span>worker-1 · sonnet</span><span>$8.90</span></div><div class="ln"><span>worker-2 · sonnet</span><span><span class="na">unavailable</span></span></div></div><div class="m-card"><div class="hd"><b>What an error does not do</b></div><span class="sc-sub">It never touches the archive, the log or any pane. The view only reads.</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <section id="questions" class="sub">
+    <h3>Questions the mockup raises</h3>
+    <ul class="keep">
+      <li><i class="mk mk-asked"></i><span>The rail entry sits after History here. Scoreboard compares across runs like History does, but a live run is also a screen of it; should it sit beside Tasks instead?</span></li>
+      <li><i class="mk mk-asked"></i><span>Screen 4 shows the runs and tasks behind each row so a thin sample is visible. Is that enough, or should a row with fewer than three runs be dimmed? Dimming reads as a verdict, so I would not.</span></li>
+      <li><i class="mk mk-asked"></i><span>"Accepted" depends on a peer review, which a worker may skip. Screen 1 keeps "receipt only" as its own column. Should the view also flag a done task with no review at all, as the Tasks mockup does?</span></li>
+      <li><i class="mk mk-asked"></i><span>A fixed rail order keeps the table from implying a ranking, but it buries the interesting seat in a long table. Do you want click-to-sort, or does any sort cross the line D-092 drew? I would keep it fixed.</span></li>
+      <li><i class="mk mk-asked"></i><span>Live seats show tokens and no USD. Is a token-only live card useful, or should the live view hide spend until the session ends?</span></li>
+      <li><i class="mk mk-asked"></i><span>Fleet-issued clears and compacts are "sent"; Claude Code's own compaction count is shown beside it on Screen 1 as the vendor's figure. Do you want both, or only the vendor figure where one exists?</span></li>
+      <li><i class="mk mk-asked"></i><span>Screen 4 groups by fleet composition per run. A lineage reopened with a different fleet counts under its newest composition; is that right, or should it split by run?</span></li>
+    </ul>
+  </section>
+
+  <p class="foot">Example data only. Seat names, run ids and most amounts are illustrative; the cost-state figures (28.64, 8.90, 4.79, 4.43) and the codex tokens-used (8,102,193) come from archived runs the design measured. The cold-open time over all archives has not been measured; the loading screen is drawn for a slow case.</p>
+
+</div>
+</body>
+</html>
