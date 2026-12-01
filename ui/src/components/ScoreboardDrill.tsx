@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { scoreboardSetupDetail } from "../fleet/api";
 import type {
+  SetupAvailability,
   SetupDetail,
   SetupReviewer,
   SetupRow,
@@ -12,7 +13,7 @@ import type {
   SetupTaskOutcome,
 } from "../fleet/types";
 import type { ScoreboardFilter } from "../fleet/useScoreboard";
-import { clock } from "./taskKit";
+import { clock, duration } from "./taskKit";
 
 const SHOWN = 4;
 const decimals = (x: number) => String(Number(x.toFixed(2)));
@@ -140,6 +141,41 @@ function Guardrail({ detail, noun }: { detail: SetupDetail; noun: string }) {
   );
 }
 
+const span = (ms: number) => (ms > 0 ? duration(ms) : "0");
+
+function share(x: number | null) {
+  if (x === null) return "collecting";
+  const pct = Math.round(x * 100);
+  return `${pct === 0 && x > 0 ? "<1" : pct}% of seat time`;
+}
+
+function Availability({ a }: { a: SetupAvailability }) {
+  return (
+    <div className="sb-dr__full">
+      <div className="sb-dr__h">Availability</div>
+      {a.state === "read" ? (
+        <>
+          <div className="sb-dr__kv">
+            <span>rate-limited</span>
+            <span>{span(a.rate_limited_ms)}</span>
+            <span>errored</span>
+            <span>{span(a.errored_ms)}</span>
+            <span>exited</span>
+            <span>{a.exited}</span>
+            <span>across {a.runs} run{a.runs === 1 ? "" : "s"}</span>
+            <span>{share(a.share)}</span>
+          </div>
+          <span className="sb-dr__note">
+            older rows without recorded runs show "availability: collecting (recorded from this version on)"
+          </span>
+        </>
+      ) : (
+        <span className="sb-mute">collecting (recorded from this version on)</span>
+      )}
+    </div>
+  );
+}
+
 function HeadToHead({ detail }: { detail: SetupDetail }) {
   if (detail.head_to_head.length === 0) return null;
   return (
@@ -195,10 +231,7 @@ export function Drill({
       <Context detail={detail} noun={noun} />
       <Reviewer r={detail.reviewer} />
       <Guardrail detail={detail} noun={noun} />
-      <div className="sb-dr__full">
-        <div className="sb-dr__h">Availability</div>
-        <span className="sb-mute">collecting (recorded from this version on)</span>
-      </div>
+      <Availability a={detail.availability} />
       <HeadToHead detail={detail} />
     </div>
   );

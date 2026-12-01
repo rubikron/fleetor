@@ -11,10 +11,11 @@ use std::path::Path;
 use fleetor_core::event::FleetEvent;
 use fleetor_core::pane::PaneId;
 use fleetor_core::scoreboard::{
-    by_goal, guardrail_blocks, parse_guardrail_line, setup_detail, setups_filtered, tally,
-    teams_filtered, trunk_questions, Call, Filter, FleetSeat, GoalGroup, Guardrail, GuardrailLine,
-    Lineage, RunBound, RunFact, RunFleet, Scoreboard, SetupDetail, SetupKey, Setups, SpendFigure,
-    SpendKind, Teams, TokenPair, Trunk,
+    availability, by_goal, guardrail_blocks, parse_attention_line, parse_guardrail_line,
+    setup_detail, setups_filtered, tally, teams_filtered, trunk_questions, AttendedRun,
+    AttentionLine, Call, Filter, FleetSeat, GoalGroup, Guardrail, GuardrailLine, Lineage, RunBound,
+    RunFact, RunFleet, Scoreboard, SetupDetail, SetupKey, Setups, SpendFigure, SpendKind, Teams,
+    TokenPair, Trunk,
 };
 use fleetor_core::task::TaskRecord;
 use serde::Serialize;
@@ -520,6 +521,20 @@ pub struct LiveRun<'a> {
     pub seats_dir: &'a Path,
     pub started_ms: Option<i64>,
     pub repo: Option<String>,
+    pub attention: &'a Path,
+}
+
+fn attention_of(file: &Path) -> Option<Vec<AttentionLine>> {
+    let text = std::fs::read_to_string(file).ok()?;
+    Some(text.lines().filter_map(parse_attention_line).collect())
+}
+
+fn attentions_of(runs_dir: &Path, runs: &[String]) -> Vec<Option<Vec<AttentionLine>>> {
+    runs.iter()
+        .map(|run| {
+            attention_of(&runs::run_dir(runs_dir, run).ok()?.join(crate::attention_record::FILE))
+        })
+        .collect()
 }
 
 fn facts_of(runs_dir: &Path, runs: &[String]) -> Vec<RunFact> {
@@ -564,6 +579,7 @@ struct CachedLineage {
     board: Scoreboard,
     facts: Vec<RunFact>,
     fleets: Vec<RunFleet>,
+    attention: Vec<Option<Vec<AttentionLine>>>,
     spend: Vec<SpendFigure>,
     count_errors: Vec<ReadNote>,
     spend_errors: Vec<ReadNote>,
@@ -600,6 +616,7 @@ fn stamp_of(runs_dir: &Path, chain: &[String]) -> Vec<Option<std::time::SystemTi
                 mtime(dir.join("state.db")),
                 mtime(dir.join("tasks.json")),
                 mtime(dir.join("transcripts")),
+                mtime(dir.join(crate::attention_record::FILE)),
             ]
         })
         .collect()
@@ -622,6 +639,7 @@ fn lineage_read(cache: &LineageCache, runs_dir: &Path, id: &str) -> Result<Cache
         lineage: view.lineage,
         facts: facts_of(runs_dir, &chain),
         fleets: fleets_of(runs_dir, &chain),
+        attention: attentions_of(runs_dir, &chain),
         spend: seats.iter().flat_map(figures_of).collect(),
         board: view.board,
         count_errors: view.errors,
@@ -644,6 +662,7 @@ struct Read {
     board: Scoreboard,
     facts: Vec<RunFact>,
     fleets: Vec<RunFleet>,
+    attention: Vec<Option<Vec<AttentionLine>>>,
     spend: Vec<SpendFigure>,
     live: bool,
 }
@@ -667,6 +686,7 @@ fn read_lineages(
                     board: entry.board,
                     facts: entry.facts,
                     fleets: entry.fleets,
+                    attention: entry.attention,
                     spend: entry.spend,
                     live: false,
                 });
@@ -679,6 +699,7 @@ fn read_lineages(
         let (own, parents) = ids.split_last().map_or((None, &ids[..0]), |(o, p)| (Some(o), p));
         let mut facts = facts_of(runs_dir, parents);
         let mut fleets = fleets_of(runs_dir, parents);
+        let mut attention = attentions_of(runs_dir, parents);
         let mut spend: Vec<SpendFigure> =
             spend_for_board(runs_dir, parents, &live.view.board, &mut errors)
                 .iter()
@@ -686,6 +707,7 @@ fn read_lineages(
                 .collect();
         if let Some(own) = own {
             facts.push(RunFact { run: own.clone(), started_ms: live.started_ms, repo: live.repo });
+            attention.push(attention_of(live.attention));
             spend.extend(live_figures(live.seats_dir, own, &live.view.board));
             fleets.push(RunFleet {
                 run: own.clone(),
@@ -702,7 +724,14 @@ fn read_lineages(
                     .collect(),
             });
         }
-        reads.push(Read { board: live.view.board.clone(), facts, fleets, spend, live: true });
+        reads.push(Read {
+            board: live.view.board.clone(),
+            facts,
+            fleets,
+            attention,
+            spend,
+            live: true,
+        });
     }
     (reads, errors)
 }
@@ -790,6 +819,17 @@ pub fn setup_detail_cached(
         line.open_in_app = live_runs.contains(&line.run);
     }
     detail.guardrail = guardrail_of(journal, &reads, filter, key, detail.n);
+    detail.availability = availability(
+        reads.iter().flat_map(|r| {
+            r.fleets.iter().zip(&r.attention).map(|(fleet, lines)| AttendedRun {
+                facts: &r.facts,
+                fleet,
+                lines: lines.as_deref(),
+            })
+        }),
+        filter,
+        key,
+    );
     detail
 }
 
@@ -1270,7 +1310,13 @@ mod tests {
         );
 
         let live = ScoreboardView { lineage: "c".into(), live: true, ..Default::default() };
-        let live_run = LiveRun { view: &live, seats_dir: &runs, started_ms: None, repo: None };
+        let live_run = LiveRun {
+            view: &live,
+            seats_dir: &runs,
+            started_ms: None,
+            repo: None,
+            attention: &runs.join(crate::attention_record::FILE),
+        };
         let with_live = setups_all(&runs, Some(live_run), &Filter::default());
         assert_eq!(with_live.lineages, 2);
         assert_eq!(with_live.setups.rows[0].n, 1, "c's archive is replaced by the live view");
@@ -1340,6 +1386,49 @@ mod tests {
             accepted: true,
             tail: None,
         }
+    }
+
+    #[test]
+    fn the_detail_reads_availability_from_a_runs_record_and_collecting_without_one() {
+        use fleetor_core::scoreboard::{Availability, Role};
+        let runs = scratch("availability");
+        archive_run(&runs, "a", None, "a", 0);
+        archive_run(&runs, "b", None, "b", 0);
+        let w1 = PaneId::Worker(1);
+        let take = || ChainEntry::TakenUp { note: None };
+        let met = || ChainEntry::Reviewed { met: true, reason: None, requested: true };
+        let done = |n, run: &str| {
+            task(n, run, run, vec![(w1, take()), (w1, receipt_commit("c")), (PaneId::Orch, met())])
+        };
+        write_tasks(&runs, "a", &[done(1, "a")]);
+        write_tasks(&runs, "b", &[done(1, "b")]);
+        let record = [
+            r#"{"ts":0,"pane":"worker-1","word":"working"}"#,
+            r#"{"ts":60000,"pane":"worker-1","word":"rate-limited"}"#,
+            r#"{"ts":120000,"pane":"worker-1","word":"working"}"#,
+            r#"{"ts":600000,"pane":"worker-1","word":"working"}"#,
+        ]
+        .join("\n");
+
+        let cache = LineageCache::default();
+        let row = setups_cached(&cache, &runs, None, &Filter::default()).setups.rows.remove(0);
+        let key = (Role::Worker, row.harness, row.model);
+        let journal = runs.join("guardrail.jsonl");
+        let read = || setup_detail_cached(&cache, &runs, None, &journal, &key, &Filter::default());
+        assert_eq!(read().availability, Availability::Collecting, "no run recorded attention");
+
+        std::fs::write(runs.join("a").join(crate::attention_record::FILE), record).unwrap();
+        assert_eq!(
+            read().availability,
+            Availability::Read {
+                rate_limited_ms: 60_000,
+                errored_ms: 0,
+                exited: 0,
+                runs: 1,
+                share: Some(0.1),
+            },
+            "the second run has no record and is not counted; the first was read past the cache"
+        );
     }
 
     #[test]
