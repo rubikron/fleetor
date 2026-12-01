@@ -193,3 +193,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-212](D-212.md) | WP-38 | alive | Tasks · Now lists in-progress tasks; stale is strictly over 15 minutes; a receipt with no verdict after it gets a gold pill |
 | [D-213](D-213.md) | WP-38 | alive | an incoming branch's state: conflict > receipt stale > merged > nothing to land > waiting on review > ready; ready needs a clean prediction |
 | [D-214](D-214.md) | WP-38 | alive | worker actions come from Harness::read_actions over the transcripts the spend reader already finds; one collapsed line per stretch, six calls when open |
+| [D-215](D-215.md) | WP-38 | alive | Setups cost, interventions, time, sort and filters: spend follows the runs a seat was credited in; no-number cells sort last; archived lineages are cached in memory |
