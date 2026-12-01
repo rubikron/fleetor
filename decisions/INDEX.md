@@ -190,3 +190,5 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-209](D-209.md) | WP-38 | alive | the stage strip reads git through one batched fleet_stage_git call, polled every 15 s while Tasks is open; green means a met review on the latest receipt |
 | [D-210](D-210.md) | WP-38 | alive | a message quotes a task when #n is a whole token; a task's commit window runs from its owner's last take-up to done or dropped, or now |
 | [D-211](D-211.md) | WP-38 | alive | Scoreboard counting rules: only a worker's release is rework; an orch goal is met when its last status is done (amends D-205) |
+| [D-212](D-212.md) | WP-38 | alive | Tasks · Now lists in-progress tasks; stale is strictly over 15 minutes; a receipt with no verdict after it gets a gold pill |
+| [D-213](D-213.md) | WP-38 | alive | an incoming branch's state: conflict > receipt stale > merged > nothing to land > waiting on review > ready; ready needs a clean prediction |
