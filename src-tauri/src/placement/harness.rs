@@ -1417,10 +1417,12 @@ pub trait Harness: std::fmt::Debug + Send + Sync + 'static {
 
     /// How the pane's last turn ended, when the vendor's own transcript says it
     /// ended in an error (WP-35, D-174). `None` is both "no error" and "this
-    /// harness has no reader": attention then rests on paint and exit.
+    /// harness has no reader": attention then rests on paint and exit. A
+    /// transcript last written before `spawned` belongs to an earlier process.
     fn read_attention(
         &self,
         _source: &crate::context_gauge::TranscriptSource,
+        _spawned: std::time::SystemTime,
     ) -> Option<crate::attention::TranscriptVerdict> {
         None
     }
@@ -1457,12 +1459,8 @@ static CLAUDE_CODE: super::claude_code::ClaudeCode = super::claude_code::ClaudeC
 /// runs one pass per entry, end to end through [`place`](super::place), and it
 /// refuses the answers a half-implemented harness would give — that is what makes
 /// that line the registration and not a declaration.
-static REGISTERED: [&dyn Harness; 4] = [
-    &CLAUDE_CODE,
-    &super::codex::CODEX,
-    &super::cursor::CURSOR,
-    &super::opencode::OPENCODE,
-];
+static REGISTERED: [&dyn Harness; 4] =
+    [&CLAUDE_CODE, &super::codex::CODEX, &super::cursor::CURSOR, &super::opencode::OPENCODE];
 
 /// Every harness a pane may run.
 pub fn registered() -> &'static [&'static dyn Harness] {

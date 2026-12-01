@@ -355,9 +355,13 @@ impl Harness for ClaudeCode {
     fn read_attention(
         &self,
         source: &crate::context_gauge::TranscriptSource,
+        spawned: std::time::SystemTime,
     ) -> Option<crate::attention::TranscriptVerdict> {
         let path =
             latest_transcript(&project_dir(source), source.harness.spec().transcript.file_ext)?;
+        if std::fs::metadata(&path).and_then(|m| m.modified()).ok()? < spawned {
+            return None;
+        }
         last_turn_verdict(&read_tail(&path, ATTENTION_TAIL_BYTES)?)
     }
 
@@ -1221,6 +1225,25 @@ mod tests {
         assert!(!verdict.rate_limited);
         assert_eq!(verdict.error, "authentication_failed");
         assert_eq!(verdict.text, "OAuth token revoked · Please run /login");
+    }
+
+    #[test]
+    fn an_error_transcript_older_than_the_pane_is_not_read() {
+        let home = std::env::temp_dir().join(format!("wp35-stale-{}", std::process::id()));
+        let source = TranscriptSource {
+            harness: &ClaudeCode,
+            config_dir: home.join("cfg"),
+            cwd: home.join("work"),
+            window_tokens: None,
+        };
+        let dir = project_dir(&source);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("old.jsonl"), format!("{AUTH_ERROR}\n")).unwrap();
+        let before = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+        let after = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
+        assert!(ClaudeCode.read_attention(&source, before).is_some());
+        assert_eq!(ClaudeCode.read_attention(&source, after), None);
+        std::fs::remove_dir_all(&home).ok();
     }
 
     #[test]
