@@ -15,13 +15,13 @@ import {
   type GateState,
   type PaneEntry,
   type PaneId,
-  type CompareView,
   type GoalView,
   type RunRecord,
   type ScoreboardView,
   type SetupDetail,
   type SetupsView,
   type TaskAction,
+  type TeamsView,
   type IntegrationRead,
   type StageFact,
   type TaskSnapshot,
@@ -234,9 +234,10 @@ export function scoreboardSetupDetail(
   return invoke<SetupDetail>("scoreboard_setup_detail", { ...setup, repo, days });
 }
 
-/// Every archived lineage grouped by the fleet it ran (slice 5).
-export function scoreboardCompare(): Promise<CompareView> {
-  return invoke<CompareView>("scoreboard_compare");
+/// The Scoreboard's Teams rows: worker tasks by the fleet composition their run launched
+/// with, under the same filters as the Setups rows.
+export function scoreboardTeams(repo: string | null, days: number | null): Promise<TeamsView> {
+  return invoke<TeamsView>("scoreboard_teams", { repo, days });
 }
 
 /// One archived lineage's tasks by goal, with tokens spread over task windows.

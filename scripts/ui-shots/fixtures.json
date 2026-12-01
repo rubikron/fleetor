@@ -3560,37 +3560,6 @@
    "errors": []
   }
  },
- "compare": {
-  "lineages": 2,
-  "runs": 3,
-  "groups": [
-   {
-    "label": "claude orch + claude, codex, opencode, cursor workers",
-    "seats": 5,
-    "lineages": 1,
-    "runs": 2,
-    "tasks": 15,
-    "accepted": 9,
-    "rework_rounds": 2,
-    "receipt_only": 5,
-    "usd": null,
-    "per_accepted": null
-   },
-   {
-    "label": "claude orch + 4 claude workers",
-    "seats": 5,
-    "lineages": 1,
-    "runs": 1,
-    "tasks": 8,
-    "accepted": 4,
-    "rework_rounds": 1,
-    "receipt_only": 4,
-    "usd": 9.2,
-    "per_accepted": 2.3
-   }
-  ],
-  "errors": []
- },
  "goals": {
   "id": "2026-11-29T09-15-40Z",
   "groups": [
@@ -3966,6 +3935,114 @@
    ],
    "tasks": 11,
    "overlap": null,
+   "repos": [
+    "dubhacks26",
+    "harness-test"
+   ],
+   "lineages": 4,
+   "errors": []
+  }
+ },
+ "teams": {
+  "default": {
+   "rows": [
+    {
+     "name": "opus orch + 4× sonnet",
+     "seats": 5,
+     "runs": 4,
+     "n": 22,
+     "enough": true,
+     "confirmed": {
+      "k": 17,
+      "n": 22,
+      "interval": {
+       "pct": 77.27272727272727,
+       "lo": 56.55964393704065,
+       "hi": 89.87710920517964
+      }
+     },
+     "rework": {
+      "k": 5,
+      "n": 22,
+      "interval": {
+       "pct": 22.727272727272727,
+       "lo": 10.122890794820357,
+       "hi": 43.44035606295935
+      }
+     },
+     "interventions": {
+      "total": 9,
+      "per_task": 0.4090909090909091,
+      "k": 9,
+      "n": 22
+     },
+     "cost": {
+      "state": "priced",
+      "usd": 0.31
+     }
+    },
+    {
+     "name": "opus orch + 4× beam-free",
+     "seats": 5,
+     "runs": 2,
+     "n": 11,
+     "enough": true,
+     "confirmed": {
+      "k": 7,
+      "n": 11,
+      "interval": {
+       "pct": 63.63636363636363,
+       "lo": 35.37967768916373,
+       "hi": 84.83377638586862
+      }
+     },
+     "rework": {
+      "k": 4,
+      "n": 11,
+      "interval": {
+       "pct": 36.36363636363637,
+       "lo": 15.166223614131383,
+       "hi": 64.62032231083627
+      }
+     },
+     "interventions": {
+      "total": 5.5,
+      "per_task": 0.5,
+      "k": 6,
+      "n": 11
+     },
+     "cost": {
+      "state": "tokens-only"
+     }
+    },
+    {
+     "name": "opus orch + 2× sonnet + 2× codex",
+     "seats": 5,
+     "runs": 1,
+     "n": 4,
+     "enough": false,
+     "confirmed": {
+      "k": 3,
+      "n": 4,
+      "interval": null
+     },
+     "rework": {
+      "k": 1,
+      "n": 4,
+      "interval": null
+     },
+     "interventions": {
+      "total": 2,
+      "per_task": 0.5,
+      "k": 2,
+      "n": 4
+     },
+     "cost": {
+      "state": "not-comparable"
+     }
+    }
+   ],
+   "tasks": 37,
    "repos": [
     "dubhacks26",
     "harness-test"

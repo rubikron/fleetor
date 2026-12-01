@@ -11,10 +11,10 @@ use std::path::Path;
 use fleetor_core::event::FleetEvent;
 use fleetor_core::pane::PaneId;
 use fleetor_core::scoreboard::{
-    by_composition, by_goal, guardrail_blocks, parse_guardrail_line, setup_detail, setups_filtered,
-    tally, trunk_questions, Call, CompositionGroup, Filter, GoalGroup, Guardrail, GuardrailLine,
-    Lineage, LineageSummary, RunBound, RunFact, Scoreboard, SetupDetail, SetupKey, Setups,
-    SpendFigure, SpendKind, TokenPair, Trunk,
+    by_goal, guardrail_blocks, parse_guardrail_line, setup_detail, setups_filtered, tally,
+    teams_filtered, trunk_questions, Call, Filter, FleetSeat, GoalGroup, Guardrail, GuardrailLine,
+    Lineage, RunBound, RunFact, RunFleet, Scoreboard, SetupDetail, SetupKey, Setups, SpendFigure,
+    SpendKind, Teams, TokenPair, Trunk,
 };
 use fleetor_core::task::TaskRecord;
 use serde::Serialize;
@@ -459,6 +459,15 @@ pub struct SetupsView {
     pub errors: Vec<ReadNote>,
 }
 
+/// Team rows across every archived lineage and the live run (WP-38, D-204).
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct TeamsView {
+    #[serde(flatten)]
+    pub teams: Teams,
+    pub lineages: usize,
+    pub errors: Vec<ReadNote>,
+}
+
 /// How a run's spend reads in the Scoreboard's cost column, by the ledger's own flags:
 /// a vendor price is list price, a bare token count is tokens only, and a count the
 /// vendor caveats (re-sent context) is not comparable.
@@ -522,6 +531,30 @@ fn facts_of(runs_dir: &Path, runs: &[String]) -> Vec<RunFact> {
         .collect()
 }
 
+/// The seats a run launched with, from its own manifest; no seats when it recorded none.
+fn fleet_of(runs_dir: &Path, run: &str) -> RunFleet {
+    let panes = runs::run_dir(runs_dir, run)
+        .ok()
+        .and_then(|dir| runs::manifest_of(&dir))
+        .and_then(|m| m.get("panes").and_then(|p| p.as_object().cloned()))
+        .unwrap_or_default();
+    let seats = panes
+        .iter()
+        .filter_map(|(name, rec)| {
+            Some(FleetSeat {
+                pane: name.parse().ok()?,
+                harness: rec.get("harness").and_then(|v| v.as_str()).map(str::to_string),
+                model: rec.get("model").and_then(|v| v.as_str()).map(str::to_string),
+            })
+        })
+        .collect();
+    RunFleet { run: run.to_string(), seats }
+}
+
+fn fleets_of(runs_dir: &Path, runs: &[String]) -> Vec<RunFleet> {
+    runs.iter().map(|run| fleet_of(runs_dir, run)).collect()
+}
+
 /// One archived lineage as the Scoreboard reads it, with the stamp of the files it came
 /// from. Archived runs do not change, so the entry is good until a stamp differs.
 #[derive(Clone)]
@@ -530,6 +563,7 @@ struct CachedLineage {
     lineage: String,
     board: Scoreboard,
     facts: Vec<RunFact>,
+    fleets: Vec<RunFleet>,
     spend: Vec<SpendFigure>,
     count_errors: Vec<ReadNote>,
     spend_errors: Vec<ReadNote>,
@@ -587,6 +621,7 @@ fn lineage_read(cache: &LineageCache, runs_dir: &Path, id: &str) -> Result<Cache
         stamp,
         lineage: view.lineage,
         facts: facts_of(runs_dir, &chain),
+        fleets: fleets_of(runs_dir, &chain),
         spend: seats.iter().flat_map(figures_of).collect(),
         board: view.board,
         count_errors: view.errors,
@@ -608,6 +643,7 @@ pub fn setups_all(runs_dir: &Path, live: Option<LiveRun<'_>>, filter: &Filter) -
 struct Read {
     board: Scoreboard,
     facts: Vec<RunFact>,
+    fleets: Vec<RunFleet>,
     spend: Vec<SpendFigure>,
     live: bool,
 }
@@ -630,6 +666,7 @@ fn read_lineages(
                 reads.push(Read {
                     board: entry.board,
                     facts: entry.facts,
+                    fleets: entry.fleets,
                     spend: entry.spend,
                     live: false,
                 });
@@ -641,6 +678,7 @@ fn read_lineages(
         let ids: Vec<String> = live.view.runs.iter().map(|r| r.id.clone()).collect();
         let (own, parents) = ids.split_last().map_or((None, &ids[..0]), |(o, p)| (Some(o), p));
         let mut facts = facts_of(runs_dir, parents);
+        let mut fleets = fleets_of(runs_dir, parents);
         let mut spend: Vec<SpendFigure> =
             spend_for_board(runs_dir, parents, &live.view.board, &mut errors)
                 .iter()
@@ -649,8 +687,22 @@ fn read_lineages(
         if let Some(own) = own {
             facts.push(RunFact { run: own.clone(), started_ms: live.started_ms, repo: live.repo });
             spend.extend(live_figures(live.seats_dir, own, &live.view.board));
+            fleets.push(RunFleet {
+                run: own.clone(),
+                seats: live
+                    .view
+                    .board
+                    .seats
+                    .iter()
+                    .map(|s| FleetSeat {
+                        pane: s.pane,
+                        harness: s.harness.clone(),
+                        model: s.model.clone(),
+                    })
+                    .collect(),
+            });
         }
-        reads.push(Read { board: live.view.board.clone(), facts, spend, live: true });
+        reads.push(Read { board: live.view.board.clone(), facts, fleets, spend, live: true });
     }
     (reads, errors)
 }
@@ -668,6 +720,27 @@ pub fn setups_cached(
     let (reads, errors) = read_lineages(cache, runs_dir, live);
     let setups = setups_filtered(lineages_of(&reads), filter);
     SetupsView { setups, lineages: reads.len(), errors }
+}
+
+/// Team rows from the same cached lineages as the Setups table, kept by `filter`.
+pub fn teams_cached(
+    cache: &LineageCache,
+    runs_dir: &Path,
+    live: Option<LiveRun<'_>>,
+    filter: &Filter,
+) -> TeamsView {
+    let (reads, errors) = read_lineages(cache, runs_dir, live);
+    let teams = teams_filtered(
+        reads
+            .iter()
+            .map(|r| (Lineage { board: &r.board, runs: &r.facts, spend: &r.spend }, &r.fleets[..])),
+        filter,
+    );
+    TeamsView { teams, lineages: reads.len(), errors }
+}
+
+pub fn teams_all(runs_dir: &Path, live: Option<LiveRun<'_>>, filter: &Filter) -> TeamsView {
+    teams_cached(&CACHE, runs_dir, live, filter)
 }
 
 /// The evidence behind one setup's row (WP-38, D-204): the same lineages and filter as
@@ -738,52 +811,6 @@ fn guardrail_of(
     let lines: Vec<GuardrailLine> =
         if kept { text.lines().filter_map(parse_guardrail_line).collect() } else { Vec::new() };
     guardrail_blocks(&lines, &read.board, key, n)
-}
-
-/// The comparison across every archived lineage (slice 5, D-166).
-#[derive(Debug, Clone, Default, Serialize)]
-pub struct CompareView {
-    pub lineages: usize,
-    pub runs: usize,
-    pub groups: Vec<CompositionGroup>,
-    pub errors: Vec<ReadNote>,
-}
-
-/// A lineage's price when every seat on its board has the vendor's own: a seat
-/// whose harness writes none, wrote nothing or could not be read withholds it.
-fn lineage_usd(view: &ScoreboardView) -> Option<f64> {
-    let mut sum = 0.0;
-    for seat in &view.board.seats {
-        let spend = view.spend.iter().find(|s| s.pane == seat.pane)?;
-        match &spend.spend {
-            SeatSpendState::Read { priced: true, total, .. } => sum += total.usd?,
-            _ => return None,
-        }
-    }
-    Some(sum)
-}
-
-/// Every archived lineage, grouped by the fleet it ran.
-pub fn compare_all(runs_dir: &Path) -> CompareView {
-    let rows = runs::list(runs_dir);
-    let mut out = CompareView { lineages: rows.len(), ..CompareView::default() };
-    let mut summaries = Vec::new();
-    for row in &rows {
-        match archived(runs_dir, &row.id) {
-            Ok(view) => {
-                out.runs += view.runs.len();
-                out.errors.extend(view.errors.iter().cloned());
-                summaries.push(LineageSummary::of(
-                    &view.board,
-                    view.runs.len(),
-                    lineage_usd(&view),
-                ));
-            }
-            Err(e) => out.errors.push(ReadNote { run: row.id.clone(), what: e }),
-        }
-    }
-    out.groups = by_composition(&summaries);
-    out
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1155,29 +1182,30 @@ mod tests {
         )
     }
 
-    /// Lineages with the same fleet share a row, and a lineage with an unpriced seat
-    /// withholds the row's price rather than summing the rest.
+    /// Runs that launched with the same seats share a team row; a run whose manifest
+    /// names no seats counts in none; and the read reuses the lineages the Setups
+    /// table cached instead of walking the archives again.
     #[test]
-    fn the_comparison_groups_lineages_by_fleet_and_withholds_a_partial_price() {
-        let runs = scratch("compare");
-        archive_run(&runs, "a", None, "a", 1);
-        archive_run(&runs, "b", Some("a"), "a", 0);
-        archive_run(&runs, "c", None, "c", 1);
-        write_tasks(&runs, "b", &[accepted_task("a", "a")]);
-        seat_transcript(&runs, "b", "orch", &cost(6.0, false, 1));
-        seat_transcript(&runs, "b", "worker-1", &cost(4.0, false, 1));
-        let view = compare_all(&runs);
-        assert_eq!(view.lineages, 2, "a and b are one lineage");
-        let groups = &view.groups;
-        assert_eq!(groups.len(), 1, "{groups:?}");
-        assert_eq!((groups[0].lineages, groups[0].runs, groups[0].accepted), (2, 3, 1));
-        assert_eq!(groups[0].usd, None, "lineage c has no transcripts, so the sum is withheld");
-
-        seat_transcript(&runs, "c", "orch", &cost(1.0, false, 1));
-        seat_transcript(&runs, "c", "worker-1", &cost(1.0, false, 1));
-        let both = compare_all(&runs);
-        assert_eq!(both.groups[0].usd, Some(12.0));
-        assert_eq!(both.groups[0].per_accepted, Some(12.0));
+    fn teams_group_runs_by_their_launched_seats_and_reuse_the_cache() {
+        let runs = scratch("teams");
+        let take = || ChainEntry::TakenUp { note: None };
+        for id in ["a", "c", "d"] {
+            archive_run(&runs, id, None, id, 0);
+            write_tasks(&runs, id, &[task(1, id, id, vec![(PaneId::Worker(1), take())])]);
+        }
+        std::fs::write(
+            runs.join("d/manifest.json"),
+            serde_json::json!({ "run": { "sessions": "d" }, "panes": {} }).to_string(),
+        )
+        .unwrap();
+        let cache = LineageCache::default();
+        setups_cached(&cache, &runs, None, &Filter::default());
+        let misses = cache.misses();
+        let view = teams_cached(&cache, &runs, None, &Filter::default());
+        assert_eq!(cache.misses(), misses, "no second walk of the archives");
+        assert_eq!(view.teams.rows.len(), 1, "{:?}", view.teams.rows);
+        let row = &view.teams.rows[0];
+        assert_eq!((row.name.as_str(), row.runs, row.n), ("opus orch + 1\u{d7} sonnet", 2, 2));
     }
 
     /// A seat's calls are spread over the window it held a task, and the call
