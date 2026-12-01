@@ -200,6 +200,12 @@ export function scoreboardLineage(id: string): Promise<ScoreboardView> {
   return invoke<ScoreboardView>("scoreboard_lineage", { id });
 }
 
+/// The Scoreboard of the fleet that is up, read when the view opens; an empty
+/// view when no fleet is running.
+export function scoreboardLive(): Promise<ScoreboardView> {
+  return invoke<ScoreboardView>("scoreboard_live");
+}
+
 // --- streams ------------------------------------------------------------------
 
 /// Subscribe to "a launch's verdict passed": the old fleet is down and every

@@ -147,6 +147,42 @@ pub fn archived(runs_dir: &Path, id: &str) -> Result<ScoreboardView, String> {
     Ok(ScoreboardView { id: id.to_string(), lineage, live: false, runs: metas, board, errors })
 }
 
+/// The live fleet's scoreboard from its two stores. A fleet reopened from an
+/// archive carries its parent's log, so the parents' bounds keep the live run's
+/// own count apart.
+pub fn live(
+    runs_dir: &Path,
+    shell: &Path,
+    run_id: &str,
+    lineage: &str,
+    log: &[(i64, FleetEvent)],
+    chain: &[FleetEvent],
+) -> ScoreboardView {
+    let parents = runs::live_parent(shell)
+        .map(|parent| runs::lineage_runs(runs_dir, &parent))
+        .unwrap_or_default();
+    let mut bounds = Vec::new();
+    let mut metas = Vec::new();
+    for run in parents {
+        if let Ok(old) = runs::events(runs_dir, &run, 0) {
+            bounds.push(RunBound { run: run.clone(), last_seq: last_seq(&old) });
+            metas.push(RunMeta { id: run, started_ms: None });
+        }
+    }
+    bounds.push(RunBound { run: run_id.to_string(), last_seq: i64::MAX });
+    metas.push(RunMeta { id: run_id.to_string(), started_ms: None });
+    let mut board = tally(log, chain, lineage, &bounds);
+    fill_labels(runs_dir, run_id, &mut board);
+    ScoreboardView {
+        id: run_id.to_string(),
+        lineage: lineage.to_string(),
+        live: true,
+        runs: metas,
+        board,
+        errors: Vec::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

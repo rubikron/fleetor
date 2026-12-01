@@ -48,8 +48,15 @@ const VIEW: ScoreboardView = {
 };
 
 const state = (over: Partial<ScoreboardState>): ScoreboardState => ({
+  scope: "lineage", setScope: () => {}, readMs: null,
   selected: ROW.id, view: VIEW, error: null, loading: false, select: () => {}, refresh: () => {}, ...over,
 });
+
+// The live run reopened from a lineage: worker-1's 6 claimed tasks were done by the
+// first run, so this run's own share is zero and the rows must show that, not 6.
+const LIVE: ScoreboardView = { ...VIEW, live: true };
+const liveState = (over: Partial<ScoreboardState>) =>
+  state({ scope: "run", view: LIVE, readMs: 1_790_000_000_000, ...over });
 
 const noop = () => {};
 const render = (rows: RunRecord[], s: ScoreboardState) =>
@@ -61,6 +68,10 @@ process.stdout.write(
     empty: render([], state({ selected: null, view: null })),
     errors: render([ROW], state({ view: { ...VIEW, errors: [{ run: "2026-10-30T10-00-00Z", what: "its log could not be read (unexpected end of file)" }] } })),
     loading: render([ROW], state({ view: null, loading: true })),
+    live: render([ROW], liveState({})),
+    live_empty: render([ROW], liveState({ view: { ...LIVE, board: { runs: [], seats: [] } } })),
+    no_fleet: render([], liveState({ view: { ...VIEW, id: "", live: false, runs: [], board: { runs: [], seats: [] } } })),
+    live_loading: render([ROW], liveState({ view: null, loading: true })),
     nothing: render([ROW], state({ view: { ...VIEW, board: { runs: [], seats: [] } } })),
   }),
 );

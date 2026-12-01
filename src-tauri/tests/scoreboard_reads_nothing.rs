@@ -70,3 +70,19 @@ fn the_scoreboard_module_writes_nothing_and_starts_nothing() {
         assert!(!code.contains(needle), "scoreboard.rs spells `{needle}`; it only reads");
     }
 }
+
+/// The live read goes through the stores' read path and never through the hub or the
+/// app channel, so opening the view cannot start or wake anything (D-110).
+#[test]
+fn the_live_read_uses_only_the_stores_read_path() {
+    let text = read("src-tauri/src/fleet.rs");
+    let body = text
+        .split("fn scoreboard_snapshot(")
+        .nth(1)
+        .and_then(|rest| rest.split("\n}\n").next())
+        .expect("fleet.rs no longer has scoreboard_snapshot, which this test reads");
+    assert!(body.contains("events_since"), "{body}");
+    for needle in [".app.", "hub", "append_event", "AppCommand", "launch(", "spawn"] {
+        assert!(!body.contains(needle), "scoreboard_snapshot spells `{needle}`:\n{body}");
+    }
+}

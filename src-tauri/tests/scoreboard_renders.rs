@@ -189,3 +189,32 @@ fn empty_and_read_error_states_are_worded() {
     let loading = markup(&all, "loading");
     assert!(loading.contains("Reading archives"), "{loading}");
 }
+
+/// **The live run shows what it added, says it is live and says when it was read**
+/// (D-110: a read, not a poll). A reopened fleet's inherited work is not its own.
+#[test]
+fn the_live_run_shows_its_own_share_and_says_it_is_live() {
+    let Some(all) = rendered() else { return };
+    let html = markup(&all, "live");
+    assert!(html.contains("<b>Live</b>") && html.contains("still going"), "{html}");
+    assert!(html.contains("task-chip\">read "), "the read time is stated:\n{html}");
+    assert!(
+        !html.contains("<small> of 6</small>"),
+        "the inherited 6 claimed tasks belong to the first run, not this one:\n{html}"
+    );
+    assert!(html.contains("aria-pressed=\"true\">This run<"), "{html}");
+    assert!(!html.contains("pick a lineage"), "the lineage picker is not part of the live view");
+}
+
+/// **No fleet and a fresh fleet each say so, with no rows invented.**
+#[test]
+fn live_with_no_fleet_or_no_events_shows_no_rows() {
+    let Some(all) = rendered() else { return };
+    let none = markup(&all, "no_fleet");
+    assert!(none.contains("No fleet is running"), "{none}");
+    assert!(!none.contains("score-row"), "no rows without a fleet:\n{none}");
+    let fresh = markup(&all, "live_empty");
+    assert!(fresh.contains("Nothing to count yet. Seats appear here"), "{fresh}");
+    assert!(!fresh.contains("score-row"), "five rows of zeros are not an answer:\n{fresh}");
+    assert!(markup(&all, "live_loading").contains("Reading the live run"));
+}

@@ -3,7 +3,7 @@
 // or sums into a score (D-092), and rows keep rail order, never result order.
 
 import { useState } from "react";
-import type { ScoreboardState } from "../fleet/useScoreboard";
+import type { Scope, ScoreboardState } from "../fleet/useScoreboard";
 import type { RunRecord, ScoreCounts, ScoreSeat } from "../fleet/types";
 import { Chips } from "./taskKit";
 
@@ -112,6 +112,23 @@ function Table({ seats }: { seats: ScoreSeat[] }) {
   );
 }
 
+const SCOPES: [Scope, string][] = [
+  ["run", "This run"],
+  ["lineage", "Lineage"],
+];
+
+/// The live run's own share of each seat: what it added to an inherited log.
+function ownShare(seats: ScoreSeat[]): ScoreSeat[] {
+  return seats.map((seat) => {
+    const own = seat.runs[seat.runs.length - 1];
+    return { ...seat, total: own?.counts ?? seat.total, runs: own ? [own] : [] };
+  });
+}
+
+function clock(ms: number): string {
+  return new Date(ms).toLocaleTimeString(undefined, { hour12: false });
+}
+
 export function Scoreboard({
   rows,
   state,
@@ -123,21 +140,40 @@ export function Scoreboard({
 }) {
   const archived = rows.filter((r) => r.state === "archived");
   const view = state.view;
+  const live = state.scope === "run";
+  const seats = view ? (live ? ownShare(view.board.seats) : view.board.seats) : [];
+  const noFleet = live && view !== null && !view.live;
 
   return (
     <div className="events-view tasks-view score-view">
       <div className="tasks__head">
         <h3>Scoreboard</h3>
+        <span className="task-tabs" role="group" aria-label="scoreboard scope">
+          {SCOPES.map(([scope, label]) => (
+            <button
+              key={scope}
+              type="button"
+              className={`task-tab ${state.scope === scope ? "is-on" : ""}`}
+              aria-pressed={state.scope === scope}
+              onClick={() => state.setScope(scope)}
+            >
+              {label}
+            </button>
+          ))}
+        </span>
         <span className="label">counts and ratios · no score, no ranking</span>
         <span className="grow" />
-        {state.selected && (
+        {live && view?.live && state.readMs && (
+          <span className="task-chip">read {clock(state.readMs)}</span>
+        )}
+        {(live || state.selected) && (
           <button type="button" className="task-btn" onClick={state.refresh} disabled={state.loading}>
             Refresh
           </button>
         )}
       </div>
 
-      {archived.length === 0 ? (
+      {!live && archived.length === 0 ? (
         <div className="score-center">
           <strong>No finished runs yet</strong>
           <span>
@@ -150,15 +186,26 @@ export function Scoreboard({
         </div>
       ) : (
         <>
-          <div className="score-scope">
-            <span className="label">Lineage</span>
-            <Chips
-              label="pick a lineage"
-              options={archived.map((r) => [r.id, chipLabel(r)] as [string, string])}
-              value={state.selected ?? ""}
-              onChange={state.select}
-            />
-          </div>
+          {!live && (
+            <div className="score-scope">
+              <span className="label">Lineage</span>
+              <Chips
+                label="pick a lineage"
+                options={archived.map((r) => [r.id, chipLabel(r)] as [string, string])}
+                value={state.selected ?? ""}
+                onChange={state.select}
+              />
+            </div>
+          )}
+          {live && view?.live && (
+            <div className="score-live">
+              <b>Live</b>
+              <span>
+                Run {day(view.id)} is still going. Counts change as work is recorded; list price
+                appears when a session ends.
+              </span>
+            </div>
+          )}
 
           {state.error && <div className="run-note run-note--warn">{state.error}</div>}
           {view?.errors.map((e) => (
@@ -172,15 +219,24 @@ export function Scoreboard({
 
           {!view && state.loading ? (
             <div className="score-center">
-              <strong>Reading archives</strong>
+              <strong>{live ? "Reading the live run" : "Reading archives"}</strong>
             </div>
-          ) : view && view.board.seats.length === 0 ? (
+          ) : noFleet ? (
             <div className="score-center">
-              <span>Nothing to count in this lineage: no messages, tasks or commands.</span>
+              <strong>No fleet is running</strong>
+              <span>This run is read from the fleet that is up. Pick Lineage for a finished run.</span>
+            </div>
+          ) : view && seats.length === 0 ? (
+            <div className="score-center">
+              <span>
+                {live
+                  ? "Nothing to count yet. Seats appear here after their first message or task."
+                  : "Nothing to count in this lineage: no messages, tasks or commands."}
+              </span>
             </div>
           ) : view ? (
             <>
-              <Table seats={view.board.seats} />
+              <Table seats={seats} />
               <div className="score-spend">
                 <div className="score-card">
                   <div className="hd">
