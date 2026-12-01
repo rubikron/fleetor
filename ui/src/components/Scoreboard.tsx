@@ -1,0 +1,208 @@
+// The Scoreboard (WP-34, D-160): what each seat did, counted from the log, the
+// task chain and vendor files. It counts and shows ratios; it never grades, ranks
+// or sums into a score (D-092), and rows keep rail order, never result order.
+
+import { useState } from "react";
+import type { ScoreboardState } from "../fleet/useScoreboard";
+import type { RunRecord, ScoreCounts, ScoreSeat } from "../fleet/types";
+import { Chips } from "./taskKit";
+
+const day = (id: string) => id.slice(0, 10);
+
+function chipLabel(run: RunRecord): string {
+  const runs = run.reopened + 1;
+  return `${day(run.id)} · ${run.label}${runs > 1 ? ` · ${runs} runs` : ""}`;
+}
+
+const pair = (a: number, b: number) => `${a} · ${b}`;
+
+/// Cells shared by a seat row and its per-run rows.
+function Cells({ c, of }: { c: ScoreCounts; of?: boolean }) {
+  return (
+    <>
+      <span className="n">{c.claimed}</span>
+      <span className="n">
+        {c.accepted}
+        {of && c.claimed > 0 && <small> of {c.claimed}</small>}
+      </span>
+      <span className="n">{c.receipt_only}</span>
+      <span className="n">{pair(c.receipts_ok, c.receipts_other)}</span>
+      <span className="n">{pair(c.reviews_met, c.reviews_rework)}</span>
+      <span className="n">{c.reviews_given}</span>
+      <span className="n">{pair(c.released, c.handoffs)}</span>
+      <span className="n">{pair(c.sent_clear, c.sent_compact)}</span>
+    </>
+  );
+}
+
+function runNote(index: number, c: ScoreCounts): string {
+  if (index === 0) return "first run";
+  const quiet = Object.values(c).every((n) => n === 0);
+  return quiet ? "reopened, no new work" : "reopened";
+}
+
+function SeatRows({ seat }: { seat: ScoreSeat }) {
+  const [open, setOpen] = useState(false);
+  const label = [seat.harness, seat.model].filter(Boolean).join(" · ");
+  const expandable = seat.runs.length > 1;
+  return (
+    <>
+      <div className="score-row">
+        <span className="seat">
+          {expandable ? (
+            <button
+              type="button"
+              className="score-expand"
+              aria-expanded={open}
+              onClick={() => setOpen(!open)}
+            >
+              {open ? "▾" : "▸"} {seat.pane}
+            </button>
+          ) : (
+            seat.pane
+          )}
+          {label && <small>{label}</small>}
+        </span>
+        <Cells c={seat.total} of />
+      </div>
+      {open &&
+        seat.runs.map((r, i) => (
+          <div className="score-row score-row--sub" key={r.run}>
+            <span className="seat">
+              run {day(r.run)}
+              <small>{runNote(i, r.counts)}</small>
+            </span>
+            <Cells c={r.counts} />
+          </div>
+        ))}
+    </>
+  );
+}
+
+function Table({ seats }: { seats: ScoreSeat[] }) {
+  return (
+    <div className="score-tbl">
+      <div className="score-row score-row--head">
+        <span>Seat</span>
+        <span>Claimed</span>
+        <span>Accepted</span>
+        <span>Receipt only</span>
+        <span>
+          Receipts
+          <br />
+          exit 0 · other
+        </span>
+        <span>
+          Reviews of its work
+          <br />
+          met · rework
+        </span>
+        <span>Reviews given</span>
+        <span>Released · handoffs</span>
+        <span>
+          Sent
+          <br />
+          /clear · /compact
+        </span>
+      </div>
+      {seats.map((seat) => (
+        <SeatRows key={seat.pane} seat={seat} />
+      ))}
+    </div>
+  );
+}
+
+export function Scoreboard({
+  rows,
+  state,
+  onOpenHistory,
+}: {
+  rows: RunRecord[];
+  state: ScoreboardState;
+  onOpenHistory: () => void;
+}) {
+  const archived = rows.filter((r) => r.state === "archived");
+  const view = state.view;
+
+  return (
+    <div className="events-view tasks-view score-view">
+      <div className="tasks__head">
+        <h3>Scoreboard</h3>
+        <span className="label">counts and ratios · no score, no ranking</span>
+        <span className="grow" />
+        {state.selected && (
+          <button type="button" className="task-btn" onClick={state.refresh} disabled={state.loading}>
+            Refresh
+          </button>
+        )}
+      </div>
+
+      {archived.length === 0 ? (
+        <div className="score-center">
+          <strong>No finished runs yet</strong>
+          <span>
+            The Scoreboard counts what a run recorded. Finish or stop a run and it appears in
+            History, and here.
+          </span>
+          <button type="button" className="task-btn" onClick={onOpenHistory}>
+            Open History
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="score-scope">
+            <span className="label">Lineage</span>
+            <Chips
+              label="pick a lineage"
+              options={archived.map((r) => [r.id, chipLabel(r)] as [string, string])}
+              value={state.selected ?? ""}
+              onChange={state.select}
+            />
+          </div>
+
+          {state.error && <div className="run-note run-note--warn">{state.error}</div>}
+          {view?.errors.map((e) => (
+            <div className="score-err" key={`${e.run}-${e.what}`}>
+              <b>Could not read</b>
+              <span>
+                run {day(e.run)}: {e.what}
+              </span>
+            </div>
+          ))}
+
+          {!view && state.loading ? (
+            <div className="score-center">
+              <strong>Reading archives</strong>
+            </div>
+          ) : view && view.board.seats.length === 0 ? (
+            <div className="score-center">
+              <span>Nothing to count in this lineage: no messages, tasks or commands.</span>
+            </div>
+          ) : view ? (
+            <>
+              <Table seats={view.board.seats} />
+              <div className="score-spend">
+                <div className="score-card">
+                  <div className="hd">
+                    <b>Spend</b>
+                    <span className="unit">spend</span>
+                  </div>
+                  <div className="ln">
+                    <span>every seat</span>
+                    <span className="na">not measured yet</span>
+                  </div>
+                </div>
+              </div>
+              <p className="score-foot">
+                Accepted means the task&rsquo;s last review was met after its last receipt;
+                &ldquo;receipt only&rdquo; is exit 0 with no review. Seats are listed in rail order,
+                never by result. Clears and compacts counted here are the ones the fleet sent; a
+                command typed in a pane is not logged.
+              </p>
+            </>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}

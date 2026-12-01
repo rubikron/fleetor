@@ -26,6 +26,7 @@ pub mod placement;
 pub mod prompts;
 pub mod pty;
 pub mod runs;
+pub mod scoreboard;
 pub mod testbed;
 
 use std::sync::Arc;
@@ -119,6 +120,7 @@ pub fn run() {
             fleet::run_rename,
             fleet::run_delete,
             fleet::run_export,
+            fleet::scoreboard_lineage,
         ])
         .on_window_event(|window, event| {
             let WindowEvent::CloseRequested { .. } = event else { return };

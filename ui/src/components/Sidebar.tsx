@@ -43,6 +43,7 @@ export type View =
   | "feed"
   | "tasks"
   | "history"
+  | "scoreboard"
   | "settings";
 
 interface SidebarProps {
@@ -106,6 +107,15 @@ const ICONS: Record<View, ReactNode> = {
       <polyline points="8,4.9 8,8 10.3,9.4" />
     </svg>
   ),
+  // three bars of different height: counts side by side
+  scoreboard: (
+    <svg {...ICON_PROPS}>
+      <line x1="2.6" y1="13.4" x2="13.4" y2="13.4" />
+      <rect x="3.4" y="8.2" width="2.4" height="5.2" rx="0.6" />
+      <rect x="6.8" y="3.4" width="2.4" height="10" rx="0.6" />
+      <rect x="10.2" y="6" width="2.4" height="7.4" rx="0.6" />
+    </svg>
+  ),
   // a gear: preferences
   settings: (
     <svg {...ICON_PROPS}>
@@ -129,6 +139,7 @@ const WORKSPACE: { view: View; label: string; hint?: string }[] = [
   { view: "feed", label: "Feed", hint: "Feed — messages and activity in one view" },
   { view: "tasks", label: "Tasks" },
   { view: "history", label: "History" },
+  { view: "scoreboard", label: "Scoreboard", hint: "Scoreboard — what each seat did, counted" },
 ];
 
 export function Sidebar({

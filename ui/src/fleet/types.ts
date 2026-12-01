@@ -635,3 +635,42 @@ export interface PaneEntry {
   state: RosterPaneState;
   context?: ContextGauge;
 }
+
+// --- the Scoreboard (WP-34, D-160) -------------------------------------------
+//
+// Mirrors `src-tauri::scoreboard::ScoreboardView`. Counts only: nothing here is
+// a score, a rank or a verdict (D-092).
+
+export interface ScoreCounts {
+  claimed: number;
+  accepted: number;
+  receipt_only: number;
+  receipts_ok: number;
+  receipts_other: number;
+  reviews_met: number;
+  reviews_rework: number;
+  reviews_given: number;
+  released: number;
+  handoffs: number;
+  sent_clear: number;
+  sent_compact: number;
+}
+
+export interface ScoreSeat {
+  pane: PaneId;
+  harness?: string | null;
+  model?: string | null;
+  total: ScoreCounts;
+  /// One entry per run of the lineage, oldest first.
+  runs: { run: string; counts: ScoreCounts }[];
+}
+
+export interface ScoreboardView {
+  /// The newest run of the lineage; empty when there is no fleet.
+  id: string;
+  lineage: string;
+  live: boolean;
+  runs: { id: string; started_ms?: number | null }[];
+  board: { runs: string[]; seats: ScoreSeat[] };
+  errors: { run: string; what: string }[];
+}

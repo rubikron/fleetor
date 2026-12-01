@@ -21,6 +21,8 @@ import { SettingsPanel } from "./components/SettingsPanel";
 import { TerminalGrid } from "./components/TerminalGrid";
 import { Homepage } from "./components/Homepage";
 import { RunHistory } from "./components/RunHistory";
+import { Scoreboard } from "./components/Scoreboard";
+import { useScoreboard } from "./fleet/useScoreboard";
 import { FeedView } from "./components/FeedView";
 import { useFleet } from "./fleet/useFleet";
 import { useRuns } from "./fleet/useRuns";
@@ -68,8 +70,9 @@ export function App() {
   // stayed invisible until a rename, delete or relaunch.
   const refreshRuns = runs.refresh;
   useEffect(() => {
-    if (view === "history") refreshRuns();
+    if (view === "history" || view === "scoreboard") refreshRuns();
   }, [view, refreshRuns]);
+  const scoreboard = useScoreboard(runs.runs, view === "scoreboard");
   // The WP-04 live gauge: polls only once the fleet is actually running —
   // before `started`, no pane exists to sample and every tick would just be
   // an empty roster.
@@ -277,6 +280,14 @@ export function App() {
                 launching={launching}
                 onOpen={(id) => void launch({ kind: "reopen", id })}
                 onShowFleet={() => setView("fleet")}
+              />
+            </div>
+
+            <div className={`stage-view ${view === "scoreboard" ? "" : "is-hidden"}`}>
+              <Scoreboard
+                rows={runs.runs}
+                state={scoreboard}
+                onOpenHistory={() => setView("history")}
               />
             </div>
 

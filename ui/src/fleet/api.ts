@@ -15,6 +15,7 @@ import {
   type PaneEntry,
   type PaneId,
   type RunRecord,
+  type ScoreboardView,
   type TaskAction,
   type TaskSnapshot,
 } from "./types";
@@ -191,6 +192,12 @@ export function deleteRun(id: string): Promise<void> {
 /// it — a cancel, not a failure, and it must not be shown as one.
 export function exportRun(id: string): Promise<string | null> {
   return invoke<string | null>("run_export", { id });
+}
+
+/// The Scoreboard of the lineage whose newest run is `id`: read from the archive,
+/// on demand, never pushed (WP-34).
+export function scoreboardLineage(id: string): Promise<ScoreboardView> {
+  return invoke<ScoreboardView>("scoreboard_lineage", { id });
 }
 
 // --- streams ------------------------------------------------------------------

@@ -26,6 +26,7 @@ pub mod ids;
 pub mod legacy_task;
 pub mod message;
 pub mod pane;
+pub mod scoreboard;
 pub mod store;
 pub mod task;
 pub mod time;
