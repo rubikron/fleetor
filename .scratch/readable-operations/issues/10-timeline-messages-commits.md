@@ -10,9 +10,13 @@ Match **mock 2**.
 
 **Blocked by:** 02.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Quote matching is tested: `#5` matches, `#50` and `#5a` do not.
-- [ ] Commits are read-only git reads limited to the task window; no commits → nothing shown, not an error.
-- [ ] Matches mock 2, both themes.
-- [ ] Definition of done.
+- [x] Quote matching is tested: `#5` matches, `#50` and `#5a` do not.
+- [x] Commits are read-only git reads limited to the task window; no commits → nothing shown, not an error.
+- [x] Matches mock 2, both themes.
+- [x] Definition of done.
+
+## How it landed
+
+`fleet_task_timeline` reads quoting messages from the run log (timed via `archive::timed`) and `git log` on the owner's branch in the task window (D-210); TaskPage interleaves them by time, names bold sans, hashes mono, messages marked "sent". Also fixed the pre-existing receipt line to "the receipt message to orch was not accepted" (Tier 1.5).
