@@ -47,6 +47,7 @@ The Blackboard vision, split into nine session-sized work packages. The vision i
 | 31 | `31-per-session-worktrees.md` | Worker worktrees belong to a session, not to a repo | 27 | M | **not-started** — R23 was decided 2026-09-11 and never built; R25 records that it was lost because it had no package, which is what this row exists to prevent repeating. Worktrees are still one set per target repo, so a reopened run lands in whatever a later session left there. Carries R15's lineage-scoped delete with it, because `run_delete` already leaks `pane-config/<lineage>/` today and would leak worktrees and branches too. Decisions R23, R25, R27 |
 | 32 | `32-opencode-tui.md` | opencode as a harness: orch and worker seats | 25, 30 | M | **in progress** — parallel to WP-24. Both spikes done on `opencode v2.2.5` (`opencode-spike-notes.md`): the plugin refuses calls, the agent prompt replaces opencode's base prompt; next is `opencode.rs`. Spec in [issue #79](https://github.com/rubikron/fleetor/issues/79), decisions D-140–D-145 |
 | 33 | (from TEMPLATE) | Skills and agent roles across harnesses | 24 | L | not-started — future feature. Each vendor keeps skills, subagents and role prompts in its own place and format (Claude Code `.claude/skills` and `.claude/agents`, Cursor `.cursor/rules`, codex `AGENTS.md`). FLEETOR should let the operator define a skill or a role once and place it into whichever harness takes the seat, as it already does for the brief (D-130). 32 is taken by the opencode branch |
+| 39 | `39-test-mode.md` | Test mode: an isolated state root, a headless launch, and `off` worker seats | — | M | **not-started** — requested by fleetor-tester (its PRD, "What fleetor must provide first"). `FLEETOR_TEST_ROOT` relocates everything plus webview storage and orch's integration path, and is hidden from panes; `--launch spec.json` runs the Start button's own launch at boot; `off` worker seats. 34–38 are on unmerged branches. Decisions D-220–D-223 |
 
 **WP-26 is deliberately absent.** The parked branch `wp-26-view-resume-past-runs` carries
 its own `26-resume-past-runs.md` for an earlier design of the same feature. That work is
@@ -81,6 +82,8 @@ WP-11 (run history) ────────────────────
 
 WP-27 (reopening a run) ─┬─→ WP-29 (codex parity)
                          └─→ WP-31 (per-session worktrees — R23, with R15's delete cascade)
+
+WP-39 (test mode — no dependencies; fleetor-tester waits on it)
 
 rewind harness (separate repo, no WP — fully parallel, no dependencies)
 ```
