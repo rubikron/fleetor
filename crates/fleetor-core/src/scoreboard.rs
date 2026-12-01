@@ -39,6 +39,8 @@ pub struct Counts {
     /// not run (Tier 1.5): a command typed in the pane is not logged.
     pub sent_clear: u32,
     pub sent_compact: u32,
+    /// Messages the operator wrote to this seat that reached its pty.
+    pub operator_messages: u32,
 }
 
 impl Counts {
@@ -56,6 +58,7 @@ impl Counts {
             Count::Handoff => &mut self.handoffs,
             Count::SentClear => &mut self.sent_clear,
             Count::SentCompact => &mut self.sent_compact,
+            Count::OperatorMessage => &mut self.operator_messages,
         };
         *slot += 1;
     }
@@ -80,6 +83,7 @@ enum Count {
     Handoff,
     SentClear,
     SentCompact,
+    OperatorMessage,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -142,6 +146,13 @@ pub struct TaskFinding {
     /// A receipt that exited 0 was followed by a not-met review.
     pub check_gap: bool,
     pub dropped: bool,
+    /// The run of the take-up that credits the seat.
+    pub run: String,
+    pub taken_ms: i64,
+    /// When the last review met it, for a confirmed task.
+    pub met_ms: Option<i64>,
+    /// Operator comments and flags on the task.
+    pub interventions: u32,
 }
 
 /// A goal an orch opened, and whether it ended done.
@@ -150,6 +161,8 @@ pub struct GoalFinding {
     pub task: u64,
     pub seat: PaneId,
     pub met: bool,
+    pub run: String,
+    pub interventions: u32,
 }
 
 /// A goal's number and what it says, so a group can be named.
@@ -212,8 +225,11 @@ pub fn tally(
             } => {
                 labels.insert(*pane, (Some(h.clone()), model.clone()));
             }
-            FleetEvent::Message { from, to, .. } => {
+            FleetEvent::Message { from, to, accepted, .. } => {
                 seen.extend([*from, *to]);
+                if from.is_operator() && *accepted && !to.is_operator() {
+                    credits.push((*to, run_of_seq(*seq), Count::OperatorMessage));
+                }
             }
             FleetEvent::Command { from, to, command, accepted, .. } => {
                 seen.extend([*from, *to]);
@@ -322,6 +338,11 @@ fn replay_task(
     let mut status = TaskStatus::Planned;
     let mut released = false;
     let mut check_gap = false;
+    let mut take_run = String::new();
+    let mut taken_ms = 0;
+    let mut goal_run = String::new();
+    let mut last_review_at = 0;
+    let mut interventions = 0;
 
     for line in lines {
         let FleetEvent::Chain { from, at, run, lineage: line_lineage, entry, .. } = line else {
@@ -346,6 +367,7 @@ fn replay_task(
                 owner = block.owner;
                 if block.kind == Kind::Goal && from.is_orch() {
                     goal_opener = Some(*from);
+                    goal_run = run.clone();
                     seen.insert(*from);
                 }
             }
@@ -358,6 +380,8 @@ fn replay_task(
                 windows.push(Window { seat: *from, from_ms: *at, to_ms: None });
                 owner = Some(*from);
                 last_taker = Some(*from);
+                take_run = run.clone();
+                taken_ms = *at;
                 if !claimed.contains(from) {
                     claimed.push(*from);
                     credits.push((*from, run.clone(), Count::Claimed));
@@ -404,14 +428,24 @@ fn replay_task(
                     check_gap |= matches!(last_receipt, Some((true, _)));
                 }
                 last_review = Some((*met, run.clone()));
+                last_review_at = *at;
                 review_after_receipt = true;
+            }
+            ChainEntry::Commented { .. } | ChainEntry::Flagged { .. } if from.is_operator() => {
+                interventions += 1;
             }
             _ => {}
         }
     }
 
     if let Some(seat) = goal_opener {
-        goal_findings.push(GoalFinding { task: number, seat, met: status == TaskStatus::Done });
+        goal_findings.push(GoalFinding {
+            task: number,
+            seat,
+            met: status == TaskStatus::Done,
+            run: goal_run,
+            interventions,
+        });
         return;
     }
     let Some(seat) = last_taker else { return };
@@ -434,6 +468,9 @@ fn replay_task(
         }
         _ => {}
     }
+    let confirmed = standing == Standing::Accepted
+        && matches!(last_receipt, Some((true, _)))
+        && status != TaskStatus::Dropped;
     tasks.push(TaskFinding {
         task: number,
         parent,
@@ -443,12 +480,14 @@ fn replay_task(
         standing,
         rework_rounds,
         windows,
-        confirmed: standing == Standing::Accepted
-            && matches!(last_receipt, Some((true, _)))
-            && status != TaskStatus::Dropped,
+        confirmed,
         rework: rework_rounds > 0 || released,
         check_gap,
         dropped: status == TaskStatus::Dropped,
+        run: take_run,
+        taken_ms,
+        met_ms: confirmed.then_some(last_review_at),
+        interventions,
     });
 }
 
@@ -756,6 +795,89 @@ pub struct SetupRow {
     pub confirmed: Measure,
     pub rework: Option<Measure>,
     pub check_gap: Option<Measure>,
+    pub interventions: Interventions,
+    pub cost: Cost,
+    /// Median milliseconds from taken up to met over confirmed tasks; `None` when
+    /// there are none, and always for an orch row (a goal carries no verdict).
+    pub median_ms: Option<i64>,
+}
+
+/// The operator's messages, comments and flags aimed at a setup's seats or tasks.
+/// `k` of `n` tasks (goals for orch) were touched.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Interventions {
+    pub total: u32,
+    pub per_task: f64,
+    pub k: u32,
+    pub n: u32,
+}
+
+/// The unit a seat's spend in one run is in. Units are never summed together.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SpendKind {
+    /// The vendor's list price, in USD.
+    Priced,
+    /// Tokens the vendor counted, and no price.
+    TokensOnly,
+    /// A vendor total that counts more than the work (re-sent context).
+    NotComparable,
+    NotAvailable,
+}
+
+/// One seat's spend in one run, as the shell read it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpendFigure {
+    pub pane: PaneId,
+    pub run: String,
+    pub kind: SpendKind,
+    pub usd: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(tag = "state", rename_all = "kebab-case")]
+pub enum Cost {
+    /// Spend of every task the setup took, failed ones included, over confirmed.
+    Priced {
+        usd: f64,
+    },
+    TokensOnly,
+    NotComparable,
+    NotAvailable,
+}
+
+/// A run's start and target repo, for the filters.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RunFact {
+    pub run: String,
+    pub started_ms: Option<i64>,
+    pub repo: Option<String>,
+}
+
+/// What the Scoreboard keeps: runs of one repo, started at or after `since_ms`. A run
+/// whose repo or start is unknown never matches a filter on it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Filter {
+    pub repo: Option<String>,
+    pub since_ms: Option<i64>,
+}
+
+impl Filter {
+    fn keeps(&self, facts: &[RunFact], run: &str) -> bool {
+        let fact = facts.iter().find(|f| f.run == run);
+        let repo_ok =
+            self.repo.as_ref().is_none_or(|r| fact.and_then(|f| f.repo.as_ref()) == Some(r));
+        let time_ok =
+            self.since_ms.is_none_or(|t| fact.and_then(|f| f.started_ms).is_some_and(|s| s >= t));
+        repo_ok && time_ok
+    }
+}
+
+/// One lineage as the Scoreboard reads it: its board, its runs and its spend.
+pub struct Lineage<'a> {
+    pub board: &'a Scoreboard,
+    pub runs: &'a [RunFact],
+    pub spend: &'a [SpendFigure],
 }
 
 /// Where every compared confirmed interval agrees.
@@ -772,6 +894,8 @@ pub struct Setups {
     /// Worker tasks counted across all rows.
     pub tasks: u32,
     pub overlap: Option<Overlap>,
+    /// Every repo any run was against, whatever the filter.
+    pub repos: Vec<String>,
 }
 
 #[derive(Default)]
@@ -780,31 +904,130 @@ struct Tally {
     confirmed: u32,
     rework: u32,
     check_gap: u32,
+    comments: u32,
+    touched: u32,
+    durations: Vec<i64>,
+    figures: Vec<(SpendKind, Option<f64>)>,
+    seen: BTreeSet<(usize, PaneId, String)>,
 }
 
-/// Regroup lineages' boards by setup. Each board is one lineage, so a reopened run
-/// is counted once (D-162); a task is credited to the seat that took it up last
-/// (D-161). Rows come orch first, then by harness and model, never by result.
+fn median(mut v: Vec<i64>) -> Option<i64> {
+    if v.is_empty() {
+        return None;
+    }
+    v.sort_unstable();
+    let mid = v.len() / 2;
+    Some(if v.len() % 2 == 1 { v[mid] } else { (v[mid - 1] + v[mid]) / 2 })
+}
+
+fn cost_of(figures: &[(SpendKind, Option<f64>)], confirmed: u32) -> Cost {
+    if confirmed == 0 || figures.is_empty() {
+        return Cost::NotAvailable;
+    }
+    let kinds: BTreeSet<SpendKind> =
+        figures.iter().map(|f| f.0).filter(|k| *k != SpendKind::NotAvailable).collect();
+    if kinds.len() > 1 {
+        return Cost::NotComparable;
+    }
+    if figures.iter().any(|f| f.0 == SpendKind::NotAvailable) {
+        return Cost::NotAvailable;
+    }
+    match kinds.into_iter().next() {
+        Some(SpendKind::Priced) => {
+            let usd: Option<f64> = figures.iter().map(|f| f.1).sum();
+            usd.map_or(Cost::NotAvailable, |u| Cost::Priced { usd: u / f64::from(confirmed) })
+        }
+        Some(SpendKind::TokensOnly) => Cost::TokensOnly,
+        Some(SpendKind::NotComparable) => Cost::NotComparable,
+        _ => Cost::NotAvailable,
+    }
+}
+
+/// Regroup lineages' boards by setup, unfiltered and with no spend read.
 pub fn setups<'a>(boards: impl IntoIterator<Item = &'a Scoreboard>) -> Setups {
+    let lineages: Vec<Lineage> =
+        boards.into_iter().map(|board| Lineage { board, runs: &[], spend: &[] }).collect();
+    setups_filtered(lineages, &Filter::default())
+}
+
+/// Regroup lineages' boards by setup. Each board is one lineage, so a reopened run is
+/// counted once (D-162); a task is credited to the seat that took it up last (D-161)
+/// and kept or dropped by the run of that take-up. Rows come orch first, then by
+/// harness and model, never by result.
+///
+/// A setup's spend is each credited seat's spend in every run it was credited a task
+/// in, failed tasks included, and is priced per confirmed task only within one unit.
+pub fn setups_filtered<'a>(
+    lineages: impl IntoIterator<Item = Lineage<'a>>,
+    filter: &Filter,
+) -> Setups {
     type Key = (Role, Option<String>, Option<String>);
     let mut groups: BTreeMap<Key, Tally> = BTreeMap::new();
-    for board in boards {
+    let mut repos: BTreeSet<String> = BTreeSet::new();
+    let mut messages: Vec<(Key, u32)> = Vec::new();
+    for (idx, lineage) in lineages.into_iter().enumerate() {
+        let Lineage { board, runs, spend } = lineage;
+        repos.extend(runs.iter().filter_map(|f| f.repo.clone()));
         let key_of = |pane: PaneId| -> Key {
             let seat = board.seats.iter().find(|s| s.pane == pane);
             let role = if pane.is_orch() { Role::Orch } else { Role::Worker };
             (role, seat.and_then(|s| s.harness.clone()), seat.and_then(|s| s.model.clone()))
         };
-        for t in &board.tasks {
+        let figure = |pane: PaneId, run: &str| {
+            spend
+                .iter()
+                .find(|f| f.pane == pane && f.run == run)
+                .map_or((SpendKind::NotAvailable, None), |f| (f.kind, f.usd))
+        };
+        let seat_messages = |pane: PaneId, run: &str| {
+            board
+                .seats
+                .iter()
+                .find(|s| s.pane == pane)
+                .and_then(|s| s.runs.iter().find(|r| r.run == run))
+                .map_or(0, |r| r.counts.operator_messages)
+        };
+        for seat in &board.seats {
+            let total: u32 = seat
+                .runs
+                .iter()
+                .filter(|r| filter.keeps(runs, &r.run))
+                .map(|r| r.counts.operator_messages)
+                .sum();
+            if total > 0 {
+                messages.push((key_of(seat.pane), total));
+            }
+        }
+        for t in board.tasks.iter().filter(|t| filter.keeps(runs, &t.run)) {
             let g = groups.entry(key_of(t.seat)).or_default();
             g.n += 1;
             g.confirmed += u32::from(t.confirmed);
             g.rework += u32::from(t.rework);
             g.check_gap += u32::from(t.check_gap);
+            g.comments += t.interventions;
+            g.touched += u32::from(t.interventions > 0 || seat_messages(t.seat, &t.run) > 0);
+            if let Some(met) = t.met_ms {
+                g.durations.push((met - t.taken_ms).max(0));
+            }
+            if g.seen.insert((idx, t.seat, t.run.clone())) {
+                g.figures.push(figure(t.seat, &t.run));
+            }
         }
-        for goal in &board.goal_findings {
+        for goal in board.goal_findings.iter().filter(|g| filter.keeps(runs, &g.run)) {
             let g = groups.entry(key_of(goal.seat)).or_default();
             g.n += 1;
             g.confirmed += u32::from(goal.met);
+            g.comments += goal.interventions;
+            g.touched +=
+                u32::from(goal.interventions > 0 || seat_messages(goal.seat, &goal.run) > 0);
+            if g.seen.insert((idx, goal.seat, goal.run.clone())) {
+                g.figures.push(figure(goal.seat, &goal.run));
+            }
+        }
+    }
+    for (key, count) in messages {
+        if let Some(g) = groups.get_mut(&key) {
+            g.comments += count;
         }
     }
 
@@ -821,12 +1044,20 @@ pub fn setups<'a>(boards: impl IntoIterator<Item = &'a Scoreboard>) -> Setups {
                 confirmed: Measure::of(g.confirmed, g.n),
                 rework: worker.then(|| Measure::of(g.rework, g.n)),
                 check_gap: worker.then(|| Measure::of(g.check_gap, g.n)),
+                interventions: Interventions {
+                    total: g.comments,
+                    per_task: f64::from(g.comments) / f64::from(g.n.max(1)),
+                    k: g.touched,
+                    n: g.n,
+                },
+                cost: cost_of(&g.figures, g.confirmed),
+                median_ms: if worker { median(g.durations) } else { None },
             }
         })
         .collect();
     let tasks = rows.iter().filter(|r| r.role == Role::Worker).map(|r| r.n).sum();
     let overlap = confirmed_overlap(&rows);
-    Setups { rows, tasks, overlap }
+    Setups { rows, tasks, overlap, repos: repos.into_iter().collect() }
 }
 
 /// The band every worker row's confirmed interval shares, when there are at least
@@ -1433,5 +1664,203 @@ mod tests {
             worker_rows(&[(7, 9), (2, 3)]).overlap.is_none(),
             "a row under n = 5 is not compared"
         );
+    }
+
+    const OP: PaneId = PaneId::Operator;
+
+    fn confirmed_task(task: u64, pane: PaneId, run: &str, at: i64, took: i64) -> Vec<FleetEvent> {
+        vec![
+            opened(task),
+            line(task, pane, took, run, take()),
+            line(task, pane, took + 1, run, receipt("exit 0")),
+            line(task, W2, at, run, review(true)),
+        ]
+    }
+
+    fn figure(pane: PaneId, run: &str, kind: SpendKind, usd: Option<f64>) -> SpendFigure {
+        SpendFigure { pane, run: run.into(), kind, usd }
+    }
+
+    fn facts(run: &str, started_ms: i64, repo: &str) -> RunFact {
+        RunFact { run: run.into(), started_ms: Some(started_ms), repo: Some(repo.into()) }
+    }
+
+    fn one(board: &Scoreboard, runs: &[RunFact], spend: &[SpendFigure], f: &Filter) -> Setups {
+        setups_filtered([Lineage { board, runs, spend }], f)
+    }
+
+    fn msg(from: PaneId, to: PaneId, accepted: bool) -> FleetEvent {
+        FleetEvent::Message {
+            id: "m".into(),
+            from,
+            to,
+            body: "b".into(),
+            group: None,
+            accepted,
+            detail: None,
+        }
+    }
+
+    #[test]
+    fn interventions_count_operator_messages_comments_and_flags_over_tasks_taken() {
+        let mut chain = Vec::new();
+        for t in 1..=4 {
+            chain.extend([opened(t), line(t, W1, 2, "r1", take())]);
+        }
+        chain.extend([
+            line(1, OP, 3, "r1", ChainEntry::Commented { text: "c".into() }),
+            line(1, OP, 4, "r1", ChainEntry::Flagged { reason: "f".into() }),
+            line(2, PaneId::Orch, 3, "r1", ChainEntry::Commented { text: "orch".into() }),
+        ]);
+        let log =
+            vec![(1, msg(OP, W1, true)), (2, msg(OP, W1, false)), (3, msg(PaneId::Orch, W1, true))];
+        let board = label(tally(&log, &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let r = one(&board, &[], &[], &Filter::default()).rows.remove(0);
+        assert_eq!(r.n, 4);
+        assert_eq!(r.interventions.total, 3, "two on task 1 and one accepted message");
+        assert_eq!(r.interventions.per_task, 0.75);
+        assert_eq!(
+            (r.interventions.k, r.interventions.n),
+            (4, 4),
+            "a message to the seat touches the tasks it took in that run"
+        );
+    }
+
+    #[test]
+    fn a_comment_touches_only_its_own_task_when_the_seat_got_no_message() {
+        let chain = vec![
+            opened(1),
+            line(1, W1, 2, "r1", take()),
+            opened(2),
+            line(2, W1, 2, "r1", take()),
+            line(2, OP, 3, "r1", ChainEntry::Commented { text: "c".into() }),
+        ];
+        let board = label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let r = one(&board, &[], &[], &Filter::default()).rows.remove(0);
+        assert_eq!((r.interventions.total, r.interventions.k, r.interventions.n), (1, 1, 2));
+    }
+
+    fn priced_board() -> Scoreboard {
+        let mut chain = confirmed_task(1, W1, "r1", 10, 2);
+        chain.extend([opened(2), line(2, W1, 3, "r1", take())]);
+        label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")])
+    }
+
+    #[test]
+    fn cost_per_accepted_counts_the_spend_of_failed_tasks_too() {
+        let board = priced_board();
+        let spend = [figure(W1, "r1", SpendKind::Priced, Some(1.0))];
+        let r = one(&board, &[], &spend, &Filter::default()).rows.remove(0);
+        assert_eq!((r.n, r.confirmed.k), (2, 1));
+        assert_eq!(r.cost, Cost::Priced { usd: 1.0 });
+    }
+
+    #[test]
+    fn cost_never_sums_across_units_and_names_each_unit() {
+        let board = priced_board();
+        let cost = |spend: &[SpendFigure]| one(&board, &[], spend, &Filter::default()).rows[0].cost;
+        assert_eq!(cost(&[figure(W1, "r1", SpendKind::TokensOnly, None)]), Cost::TokensOnly);
+        assert_eq!(cost(&[figure(W1, "r1", SpendKind::NotComparable, None)]), Cost::NotComparable);
+        assert_eq!(cost(&[figure(W1, "r1", SpendKind::NotAvailable, None)]), Cost::NotAvailable);
+        assert_eq!(cost(&[]), Cost::NotAvailable, "no figure read");
+        assert_eq!(cost(&[figure(W1, "r1", SpendKind::Priced, None)]), Cost::NotAvailable);
+
+        let mut chain = confirmed_task(1, W1, "r1", 10, 2);
+        chain.extend(confirmed_task(2, W1, "r2", 30, 20));
+        let runs = vec![
+            RunBound { run: "r1".into(), last_seq: 10 },
+            RunBound { run: "r2".into(), last_seq: 20 },
+        ];
+        let board = label(tally(&[], &chain, LIN, &runs), &[(W1, "claude", "sonnet")]);
+        let mixed = [
+            figure(W1, "r1", SpendKind::Priced, Some(1.0)),
+            figure(W1, "r2", SpendKind::TokensOnly, None),
+        ];
+        let r = one(&board, &[], &mixed, &Filter::default()).rows.remove(0);
+        assert_eq!(r.cost, Cost::NotComparable);
+        let both = [
+            figure(W1, "r1", SpendKind::Priced, Some(1.0)),
+            figure(W1, "r2", SpendKind::Priced, Some(0.5)),
+        ];
+        let r = one(&board, &[], &both, &Filter::default()).rows.remove(0);
+        assert_eq!(r.cost, Cost::Priced { usd: 0.75 });
+    }
+
+    #[test]
+    fn cost_is_not_available_with_no_confirmed_task() {
+        let chain = vec![opened(1), line(1, W1, 2, "r1", take())];
+        let board = label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let spend = [figure(W1, "r1", SpendKind::Priced, Some(2.0))];
+        let r = one(&board, &[], &spend, &Filter::default()).rows.remove(0);
+        assert_eq!(r.cost, Cost::NotAvailable);
+    }
+
+    #[test]
+    fn median_time_runs_from_taken_up_to_met_over_confirmed_tasks_only() {
+        let mut chain = confirmed_task(1, W1, "r1", 12, 2);
+        chain.extend(confirmed_task(2, W1, "r1", 40, 20));
+        chain.extend(confirmed_task(3, W1, "r1", 100, 60));
+        chain.extend([opened(4), line(4, W1, 5, "r1", take())]);
+        let board = label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let r = one(&board, &[], &[], &Filter::default()).rows.remove(0);
+        assert_eq!(r.median_ms, Some(20), "10, 20 and 40, the open task left out");
+        chain.extend(confirmed_task(5, W1, "r1", 90, 50));
+        let board = label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let r = one(&board, &[], &[], &Filter::default()).rows.remove(0);
+        assert_eq!(r.median_ms, Some(30), "10, 20, 40, 40: the middle two average");
+        let none = vec![opened(1), line(1, W1, 2, "r1", take())];
+        let board = label(tally(&[], &none, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        assert_eq!(one(&board, &[], &[], &Filter::default()).rows[0].median_ms, None);
+    }
+
+    #[test]
+    fn filters_change_the_rows_and_n_and_the_repo_list_stays_whole() {
+        let mut chain = confirmed_task(1, W1, "r1", 10, 2);
+        chain.extend(confirmed_task(2, W1, "r2", 30, 20));
+        chain.extend(confirmed_task(3, W1, "r2", 31, 21));
+        let runs = vec![
+            RunBound { run: "r1".into(), last_seq: 10 },
+            RunBound { run: "r2".into(), last_seq: 20 },
+        ];
+        let board = label(tally(&[], &chain, LIN, &runs), &[(W1, "claude", "sonnet")]);
+        let facts = [facts("r1", 1_000, "alpha"), facts("r2", 9_000, "beta")];
+        let n = |f: &Filter| one(&board, &facts, &[], f).rows.first().map_or(0, |r| r.n);
+        assert_eq!(n(&Filter::default()), 3);
+        assert_eq!(n(&Filter { repo: Some("beta".into()), since_ms: None }), 2);
+        assert_eq!(n(&Filter { repo: None, since_ms: Some(5_000) }), 2);
+        assert_eq!(n(&Filter { repo: Some("alpha".into()), since_ms: Some(5_000) }), 0);
+        let empty =
+            one(&board, &facts, &[], &Filter { repo: Some("gamma".into()), since_ms: None });
+        assert!(empty.rows.is_empty());
+        assert_eq!(empty.repos, ["alpha", "beta"]);
+    }
+
+    #[test]
+    fn a_run_with_no_facts_is_dropped_by_any_filter_and_kept_without_one() {
+        let board = label(
+            tally(&[], &confirmed_task(1, W1, "r1", 10, 2), LIN, &one_run()),
+            &[(W1, "claude", "sonnet")],
+        );
+        let by_time = Filter { repo: None, since_ms: Some(0) };
+        assert!(one(&board, &[], &[], &by_time).rows.is_empty());
+        assert_eq!(one(&board, &[], &[], &Filter::default()).rows.len(), 1);
+    }
+
+    #[test]
+    fn a_run_where_the_setup_only_failed_still_adds_its_spend() {
+        let mut chain = confirmed_task(1, W1, "r1", 10, 2);
+        chain.extend([opened(2), line(2, W1, 21, "r2", take())]);
+        let runs = vec![
+            RunBound { run: "r1".into(), last_seq: 10 },
+            RunBound { run: "r2".into(), last_seq: 20 },
+        ];
+        let board = label(tally(&[], &chain, LIN, &runs), &[(W1, "claude", "sonnet")]);
+        let spend = [
+            figure(W1, "r1", SpendKind::Priced, Some(1.0)),
+            figure(W1, "r2", SpendKind::Priced, Some(3.0)),
+        ];
+        let r = one(&board, &[], &spend, &Filter::default()).rows.remove(0);
+        assert_eq!((r.n, r.confirmed.k), (2, 1));
+        assert_eq!(r.cost, Cost::Priced { usd: 4.0 });
     }
 }

@@ -2394,14 +2394,37 @@ pub fn scoreboard_compare() -> crate::scoreboard::CompareView {
 }
 
 /// The Scoreboard's rows: setups across every archived lineage and the live run
-/// (WP-38, D-204), read on demand.
+/// (WP-38, D-204), read on demand and kept by the repo and the last `days` days.
 #[tauri::command(async)]
 pub fn scoreboard_setups(
     state: State<'_, FleetState>,
+    repo: Option<String>,
+    days: Option<u32>,
 ) -> Result<crate::scoreboard::SetupsView, String> {
     let layout = layout();
     let live = scoreboard_counts(&state, &layout)?;
-    Ok(crate::scoreboard::setups_all(&runs::runs_dir(layout.root()), live.as_ref()))
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64);
+    let filter = fleetor_core::scoreboard::Filter {
+        repo,
+        since_ms: days.map(|d| now - i64::from(d) * 86_400_000),
+    };
+    let shell = layout.shell();
+    let (started_ms, live_repo) = runs::live_fact(&shell);
+    let seats_dir = crate::placement::pane_config_run(
+        &shell,
+        &crate::placement::SessionsId::new(
+            live.as_ref().map(|v| v.lineage.clone()).unwrap_or_default(),
+        ),
+    );
+    let live_run = live.as_ref().map(|view| crate::scoreboard::LiveRun {
+        view,
+        seats_dir: &seats_dir,
+        started_ms,
+        repo: live_repo,
+    });
+    Ok(crate::scoreboard::setups_all(&runs::runs_dir(layout.root()), live_run, &filter))
 }
 
 /// One archived lineage's tasks by goal, with tokens spread over task windows.

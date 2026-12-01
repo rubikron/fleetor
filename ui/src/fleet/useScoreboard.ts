@@ -5,22 +5,30 @@ import { useEffect, useState } from "react";
 import { scoreboardSetups } from "./api";
 import type { SetupsView } from "./types";
 
+export interface ScoreboardFilter {
+  repo: string | null;
+  days: number | null;
+}
+
 export interface ScoreboardState {
   setups: SetupsView | null;
   error: string | null;
   loading: boolean;
+  filter: ScoreboardFilter;
+  setFilter: (next: Partial<ScoreboardFilter>) => void;
 }
 
 export function useScoreboard(active: boolean): ScoreboardState {
   const [setups, setSetups] = useState<SetupsView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [filter, setFilterState] = useState<ScoreboardFilter>({ repo: null, days: null });
 
   useEffect(() => {
     if (!active) return;
     let cancelled = false;
     setLoading(true);
-    scoreboardSetups()
+    scoreboardSetups(filter.repo, filter.days)
       .then((v) => {
         if (cancelled) return;
         setSetups(v);
@@ -31,7 +39,8 @@ export function useScoreboard(active: boolean): ScoreboardState {
     return () => {
       cancelled = true;
     };
-  }, [active]);
+  }, [active, filter]);
 
-  return { setups, error, loading };
+  const setFilter = (next: Partial<ScoreboardFilter>) => setFilterState((f) => ({ ...f, ...next }));
+  return { setups, error, loading, filter, setFilter };
 }

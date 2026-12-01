@@ -218,9 +218,10 @@ export function scoreboardLive(): Promise<ScoreboardView> {
   return invoke<ScoreboardView>("scoreboard_live");
 }
 
-/// The Scoreboard's setup rows across every archived lineage and the live run.
-export function scoreboardSetups(): Promise<SetupsView> {
-  return invoke<SetupsView>("scoreboard_setups");
+/// The Scoreboard's setup rows across every archived lineage and the live run, kept
+/// by repo name and by the last `days` days.
+export function scoreboardSetups(repo: string | null, days: number | null): Promise<SetupsView> {
+  return invoke<SetupsView>("scoreboard_setups", { repo, days });
 }
 
 /// Every archived lineage grouped by the fleet it ran (slice 5).
