@@ -18,6 +18,7 @@ pub mod fleet;
 /// the delivery path can read (Tier 1.4; `tests/write_guardrail.rs` is the
 /// tripwire).
 pub mod guardrail;
+pub mod integration;
 mod orphans;
 /// Where a pane is placed (WP-21) — the one module that owns the order a pane
 /// is brought up in. `placement::spawn`, which shapes the process itself, is its
@@ -111,6 +112,7 @@ pub fn run() {
             fleet::fleet_roster,
             fleet::fleet_send,
             fleet::fleet_tasks,
+            fleet::fleet_integration,
             fleet::fleet_task,
             fleet::startup_tasks_get,
             fleet::startup_tasks_set,

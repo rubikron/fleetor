@@ -1,0 +1,173 @@
+// The render probe behind `tests/integration_view_renders.rs` (WP-36).
+// It renders the real `IntegrationScreen` for each state and prints the markup.
+
+import { renderToStaticMarkup } from "react-dom/server";
+import { IntegrationScreen, type ReadState } from "../../../ui/src/components/IntegrationView";
+import type {
+  ChainEntry,
+  ChainEvent,
+  IntegrationBranch,
+  IntegrationRead,
+  PaneId,
+  TaskBlock,
+} from "../../../ui/src/fleet/types";
+import type { TaskStoreInfo } from "../../../ui/src/fleet/useFleet";
+
+let seq = 0;
+const at = (task: number, from: PaneId, entry: ChainEntry): ChainEvent => ({
+  seq: ++seq,
+  type: "chain",
+  task,
+  from,
+  at: 1_789_000_000_000 + seq * 60_000,
+  run: "run-1",
+  lineage: "lin-1",
+  entry,
+});
+
+const block = (outcome: string, owner: PaneId): TaskBlock => ({
+  kind: "task",
+  outcome,
+  technical: ["cargo test"],
+  vision: ["one grammar"],
+  owner,
+  parent: null,
+  instructions: null,
+});
+const receipt = (branch: string, commit: string): ChainEntry => ({
+  entry: "receipt",
+  check: "cargo test",
+  status: "exit 0",
+  branch,
+  commit,
+  uncommitted: false,
+  accepted: true,
+});
+const br = (n: number) => `fleet/parser/s1/worker-${n}`;
+
+const CHAIN: ChainEvent[] = [
+  at(15, "orch", { entry: "opened", block: block("Errors name the file and line", "worker-1") }),
+  at(15, "worker-1", { entry: "taken-up" }),
+  at(15, "worker-1", receipt(br(1), "c3a91b2")),
+  at(15, "orch", { entry: "reviewed", met: true, requested: false }),
+  at(14, "orch", { entry: "opened", block: block("The parser accepts trailing commas", "worker-2") }),
+  at(14, "worker-2", { entry: "taken-up" }),
+  at(14, "worker-2", receipt(br(2), "e07f4d1")),
+  at(16, "orch", { entry: "opened", block: block("Comments are allowed after values", "worker-3") }),
+  at(16, "worker-3", { entry: "taken-up" }),
+  at(16, "worker-3", receipt(br(3), "88b20c4")),
+  at(16, "orch", { entry: "reviewed", met: false, requested: false }),
+  at(17, "orch", { entry: "opened", block: block("Duplicate keys are reported", "worker-4") }),
+  at(17, "worker-4", { entry: "taken-up" }),
+  at(17, "worker-4", receipt(br(4), "5f12ae8")),
+];
+
+const row = (slot: number, over: Partial<IntegrationBranch>): IntegrationBranch => ({
+  slot,
+  branch: br(slot),
+  exists: true,
+  tip: `${slot}`.repeat(40),
+  vs_trunk: { ahead: 3, behind: 0 },
+  vs_integration: { ahead: 3, behind: 1 },
+  in_integration: false,
+  receipt: null,
+  prediction: null,
+  ...over,
+});
+const rec = (commit: string, at_tip: boolean | null, in_integration: boolean | null = false) => ({
+  commit,
+  known: true,
+  at_tip,
+  in_integration,
+});
+
+const READ: IntegrationRead = {
+  session: "lin-1",
+  worktree: "/shell/worktrees/integration",
+  git: true,
+  trunk: { name: "main", tip: "4d1e07a".padEnd(40, "0") },
+  detached: false,
+  trunk_fallback: false,
+  integration: { name: "fleet/integration", tip: "9ac2f10".padEnd(40, "0") },
+  rows: [
+    row(1, {
+      vs_trunk: { ahead: 4, behind: 0 },
+      vs_integration: { ahead: 0, behind: 0 },
+      in_integration: true,
+      receipt: rec("c3a91b2", true, true),
+    }),
+    row(2, { receipt: rec("e07f4d1", true), prediction: { state: "clean" } }),
+    row(3, {
+      tip: "1d6e9a0".padEnd(40, "0"),
+      receipt: rec("88b20c4", false),
+      prediction: { state: "conflict", paths: ["src/parser/comments.rs", "tests/parser_comments.rs"] },
+    }),
+    row(4, {
+      vs_trunk: { ahead: 2, behind: 0 },
+      vs_integration: { ahead: 0, behind: 0 },
+      in_integration: true,
+      receipt: rec("5f12ae8", true, true),
+    }),
+  ],
+};
+
+const STORE: TaskStoreInfo = { live: true, target: "/work/repo", run: "run-1", lineage: "lin-1" };
+const PANES = {
+  "worker-1": { harness: "claude", model: "opus" },
+  "worker-2": { harness: "claude", model: "sonnet" },
+  "worker-3": { harness: "codex", model: "gpt-5" },
+  "worker-4": { harness: "opencode" },
+};
+const NOW = 1_790_000_000_000;
+
+const screen = (state: ReadState, extra: { open?: number; chain?: ChainEvent[]; store?: TaskStoreInfo } = {}) =>
+  renderToStaticMarkup(
+    <IntegrationScreen
+      state={state}
+      chain={extra.chain ?? CHAIN}
+      store={extra.store ?? STORE}
+      panes={PANES}
+      now={NOW}
+      initialOpen={extra.open ?? null}
+    />,
+  );
+const ready = (read: IntegrationRead, predicting = false): ReadState => ({
+  kind: "ready",
+  read,
+  at: NOW - 4000,
+  predicting,
+});
+
+const noPrediction = { ...READ, rows: READ.rows.map((r) => ({ ...r, prediction: null })) };
+
+console.log(
+  JSON.stringify({
+    populated: screen(ready(READ)),
+    opened: screen(ready(READ), { open: 3 }),
+    noIntegration: screen(
+      ready({ ...noPrediction, integration: null, rows: noPrediction.rows.map((r) => ({ ...r, vs_integration: null, in_integration: null })) }),
+    ),
+    noBranches: screen(ready({ ...READ, integration: null, rows: [] })),
+    loading: screen({ kind: "loading" }),
+    pending: screen(ready(noPrediction, true)),
+    detached: screen(
+      ready({
+        ...READ,
+        trunk: null,
+        detached: true,
+        rows: [
+          { ...READ.rows[0], vs_trunk: null },
+          { ...READ.rows[1], vs_trunk: null, prediction: { state: "unmeasured", why: "git merge-tree failed" } },
+          { ...READ.rows[2], exists: false, tip: null, vs_trunk: null, vs_integration: null, in_integration: null, prediction: null },
+        ],
+      }),
+    ),
+    error: screen({ kind: "error", message: "git exited with status 128", at: NOW - 3000 }),
+    shared: screen(ready({ ...READ, git: false, rows: [], trunk: null, integration: null })),
+    idle: screen({ kind: "idle" }),
+    noReceiptMerged: screen(
+      ready({ ...READ, rows: [{ ...READ.rows[0], receipt: null }] }),
+      { chain: [] },
+    ),
+  }),
+);
