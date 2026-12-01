@@ -183,6 +183,22 @@ fn the_cards_carry_each_word_and_its_detail() {
 }
 
 #[test]
+fn an_exited_card_says_so_and_orch_stays_paint_and_exit_only() {
+    let Some(all) = rendered() else { return };
+    let exited = markup(&all, "cards_exited");
+    assert!(exited.contains(">exited<"), "the exited card lost its word:\n{exited}");
+    assert!(
+        exited.contains("the process ended on its own · exit code not captured"),
+        "the exited card lost its detail:\n{exited}"
+    );
+    for key in ["card_orch_working", "card_orch_exited", "card_orch_errored"] {
+        let card = markup(&all, key);
+        assert!(card.contains("paint and exit only"), "{key} lost its detail:\n{card}");
+        assert!(!card.contains("transcript ·"), "{key} shows a transcript detail:\n{card}");
+    }
+}
+
+#[test]
 fn cards_with_no_signal_read_as_before_and_a_failed_read_says_so() {
     let Some(all) = rendered() else { return };
     let none = markup(&all, "cards_none");

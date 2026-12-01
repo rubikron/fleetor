@@ -107,6 +107,20 @@ function WorkerCard({
   const review = current || pane === ORCH ? undefined : reviewedTask(board, pane, lineage);
   const idle = !current && !review && pane !== ORCH;
 
+  const detail =
+    pane === ORCH && attention ? (
+      "paint and exit only"
+    ) : attention?.error !== undefined ? (
+      <>
+        transcript · <code>{attention.error}</code>
+        {attention.text ? ` · "${attention.text}"` : ""}
+      </>
+    ) : attention?.state === "exited" ? (
+      "the process ended on its own · exit code not captured"
+    ) : attention?.state === "quiet" && attention.quiet_ms !== undefined ? (
+      `no paint for ${quietFor(attention.quiet_ms)}. cause not known.`
+    ) : null;
+
   return (
     <button
       className={`mc-card${pane === ORCH ? " mc-card--orch" : ""}${selected ? " mc-card--selected" : ""}${attention?.state === "rate-limited" || attention?.state === "errored" ? " mc-card--attention" : ""}${idle ? " mc-card--idle" : ""}`}
@@ -141,20 +155,7 @@ function WorkerCard({
         </span>
       )}
       {idle && <span className="mc-card__task mc-card__task--none">No task claimed</span>}
-      {attention && (
-        <span className="mc-card__detail">
-          {attention.error !== undefined ? (
-            <>
-              transcript · <code>{attention.error}</code>
-              {attention.text ? ` · "${attention.text}"` : ""}
-            </>
-          ) : pane === ORCH ? (
-            "paint and exit only"
-          ) : attention.state === "quiet" && attention.quiet_ms !== undefined ? (
-            `no paint for ${quietFor(attention.quiet_ms)}. cause not known.`
-          ) : null}
-        </span>
-      )}
+      {detail && <span className="mc-card__detail">{detail}</span>}
       {(current || flags.length > 0) && (
         <span className="mc-card__chips">
           {current && (

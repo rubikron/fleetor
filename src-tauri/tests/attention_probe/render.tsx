@@ -59,6 +59,23 @@ const EXITED: AttentionMap = {
   ...MAP,
 };
 
+const orchCard = (a: Omit<Attention, "pane">) =>
+  renderToStaticMarkup(
+    <HomeCards
+      statuses={{ orch: "live" }}
+      panes={{}}
+      gauges={{}}
+      attention={{ orch: at("orch", a) }}
+      attentionFailed={false}
+      chain={[]}
+      taskStore={null}
+      selected="orch"
+      unreadPanes={new Set()}
+      onOpen={() => {}}
+      now={0}
+    />,
+  );
+
 process.stdout.write(
   JSON.stringify(
     {
@@ -70,6 +87,10 @@ process.stdout.write(
       head_none_live: head("live"),
       head_none_idle: head("idle"),
       cards_all: cards(MAP),
+      cards_exited: cards({ "worker-4": at("worker-4", { state: "exited" }) }, false, "dead"),
+      card_orch_working: orchCard({ state: "working" }),
+      card_orch_exited: orchCard({ state: "exited" }),
+      card_orch_errored: orchCard({ state: "errored", error: "authentication_failed", text: "OAuth" }),
       cards_none: cards({}),
       cards_failed: cards({}, true),
       rail_all: rail(MAP),
