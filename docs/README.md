@@ -54,6 +54,7 @@ Each is stamped with the Claude Code version it measured; re-measure on a CC upd
 | [`cursor-spike-notes.md`](./notes/cursor-spike-notes.md) | Where cursor keeps its login (keychain only), that `CURSOR_CONFIG_DIR` relocates config and keeps it, the trust gate and `--trust`, the chat and process layout (D-128) — **re-runnable**: `examples/cursor-spike/tui_probe.py` | `cursor-agent 2026.10.22-27dcf5f` |
 | [`live-baseline.md`](./notes/live-baseline.md) | The checks a new harness must pass in a running fleet — message, commit, guardrail refusals, clean repo, clear/compact/resume — with results per harness | checklist; cursor-agent 2026.10.22-27dcf5f |
 | [`fleetor-working-loop.html`](./notes/fleetor-working-loop.html) | The working-loop design and its UI mockups, which the Tasks screens and the cards follow (D-119–D-121) | mockup, 2026-10 |
+| [`wp-36-mockup.html`](./notes/wp-36-mockup.html) | The read-only Integration view: populated, empty, loading, unavailable, error and non-git states (WP-36, slices 1, 2, 4) | mockup, 2026-12 |
 
 ## Roadmap (`docs/roadmap/`)
 

@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TopBar } from "./components/TopBar";
 import { Sidebar, type View } from "./components/Sidebar";
+import { IntegrationView } from "./components/IntegrationView";
 import { TaskBoard } from "./components/TaskBoard";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { TerminalGrid } from "./components/TerminalGrid";
@@ -269,6 +270,15 @@ export function App() {
 
             <div className={`stage-view ${view === "tasks" ? "" : "is-hidden"}`}>
               <TaskBoard chain={fleet.chain} store={fleet.taskStore} ops={TASK_OPS} />
+            </div>
+
+            <div className={`stage-view ${view === "integration" ? "" : "is-hidden"}`}>
+              <IntegrationView
+                active={view === "integration"}
+                chain={fleet.chain}
+                store={fleet.taskStore}
+                panes={fleet.panes}
+              />
             </div>
 
             <div className={`stage-view ${view === "history" ? "" : "is-hidden"}`}>
