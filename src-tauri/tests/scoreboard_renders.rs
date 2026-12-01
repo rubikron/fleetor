@@ -236,7 +236,18 @@ fn nothing_is_ranked_or_graded() {
     for (key, html) in all["drills"].as_object().expect("drills") {
         pages.push((format!("drill {key}"), html.as_str().expect("markup").to_string()));
     }
-    assert!(pages.len() > 17, "the sorted and drill-in renderings are part of this guard");
+    for (key, html) in all["teams"].as_object().expect("teams") {
+        match html.as_str() {
+            Some(html) => pages.push((format!("teams {key}"), html.to_string())),
+            None => {
+                for (sort, html) in html.as_object().expect("team sorts") {
+                    pages
+                        .push((format!("teams sorted {sort}"), html.as_str().unwrap().to_string()));
+                }
+            }
+        }
+    }
+    assert!(pages.len() > 40, "the sorted and drill-in renderings are part of this guard");
     for (key, html) in pages {
         let lower = html.to_ascii_lowercase();
         for word in ["rank", "best", "winner", "grade"] {
@@ -505,4 +516,167 @@ fn survival_reads_collecting_until_there_is_data() {
     let quiet = drill(&all, "noVerdicts");
     assert!(quiet.contains("gave no verdicts") && !quiet.contains("0 met"), "{quiet}");
     assert!(drill(&all, "loading").contains("Reading the evidence"));
+}
+
+fn teams(all: &serde_json::Value, key: &str) -> String {
+    all["teams"][key].as_str().unwrap_or_else(|| panic!("no teams rendering {key}")).to_string()
+}
+
+const NO_DIFFERENCE: &str = "≈ no clear difference on confirmed — the two intervals overlap";
+
+/// **A Teams row is one fleet composition: its name, runs, tasks, both measures, the
+/// interventions and the cost, each cost in the Setups wording** (D-204, D-205).
+#[test]
+fn teams_render_one_row_per_composition_with_its_name_and_measures() {
+    let Some(all) = rendered() else { return };
+    let html = teams(&all, "populated");
+    for needle in [
+        "<b>opus orch + 4× sonnet</b>",
+        "<b>opus orch + 4× beam-free</b>",
+        "<b>opus orch + 2× sonnet + 2× codex</b>",
+        ">team<",
+        ">runs<",
+        ">tasks<",
+        ">confirmed",
+        ">rework",
+        "interventions",
+        "cost per accepted",
+        "77%",
+        "57–90",
+        "17 of 22",
+        "<b>0.41</b>",
+        "9 of 22 tasks",
+        "$0.31<br/><span class=\"sb-mute\">list price</span>",
+        "tokens only",
+        "not comparable",
+        "2 across 4 tasks",
+        "3 of 4",
+    ] {
+        assert!(html.contains(needle), "Teams no longer renders `{needle}`:\n{html}");
+    }
+    assert_eq!(html.matches("sb-row--team").count(), 4, "a header and three rows:\n{html}");
+    assert!(!html.contains("check gap") && !html.contains("median time"), "{html}");
+    assert!(!html.contains("sb-dr") && !html.contains("aria-expanded"), "no drill-in on Teams");
+}
+
+/// **The overlap line sits between two adjacent rows with enough tasks whose confirmed
+/// intervals overlap, and nowhere else** (D-205).
+#[test]
+fn the_overlap_line_appears_exactly_between_adjacent_rows_whose_intervals_overlap() {
+    let Some(all) = rendered() else { return };
+    let line = format!("<div class=\"sb-nodiff\">{NO_DIFFERENCE}</div>");
+    let html = teams(&all, "populated");
+    assert_eq!(html.matches(&line).count(), 1, "{html}");
+    let (before, after) = html.split_once(&line).unwrap();
+    assert!(before.contains("4× sonnet") && !before.contains("beam-free"), "{html}");
+    assert!(after.contains("beam-free"), "{html}");
+    assert_eq!(html.matches("class=\"band\"").count(), 2, "both rows draw the shared band");
+
+    let apart = teams(&all, "apart");
+    assert!(!apart.contains("no clear difference") && !apart.contains("class=\"band\""), "{apart}");
+    assert!(apart.contains("class=\"dot\""), "the rows themselves still draw:\n{apart}");
+
+    let gap = teams(&all, "gap");
+    assert!(
+        !gap.contains("no clear difference"),
+        "high-a and high-c overlap but a low row sits between them:\n{gap}"
+    );
+    let reordered = all["teams"]["sorts"]["confirmed:desc"].as_str().unwrap();
+    assert_eq!(reordered.matches(&line).count(), 1, "{reordered}");
+    let (before, after) = reordered.split_once(&line).unwrap();
+    assert!(before.contains("high-a") && after.contains("high-c"), "{reordered}");
+    assert!(!after.contains("low-b") || after.find("high-c") < after.find("low-b"), "{reordered}");
+}
+
+/// **A row under n = 5 never joins the overlap line and sits under the divider; with
+/// nothing above it there is no divider and the early state says so** (D-205, D-206).
+#[test]
+fn teams_under_n_5_sit_below_the_divider_and_never_get_an_overlap_line() {
+    let Some(all) = rendered() else { return };
+    let html = teams(&all, "populated");
+    let (above, below) = html
+        .split_once("not enough data (n &lt; 5)")
+        .unwrap_or_else(|| panic!("no divider:\n{html}"));
+    assert!(above.contains("4× sonnet") && above.contains("beam-free"), "{above}");
+    assert!(below.contains("2× codex") && below.contains("sb-pips"), "{below}");
+    assert!(!below.contains("class=\"dot\"") && !below.contains("no clear difference"), "{below}");
+
+    let early = teams(&all, "early");
+    assert!(early.contains("not enough data yet: 7 tasks across all runs"), "{early}");
+    assert!(
+        !early.contains("n &lt; 5)") && !early.contains("no clear difference"),
+        "no divider and no overlap line with nothing above it:\n{early}"
+    );
+}
+
+/// **Teams sort by one column alone, small rows stay under the divider, and the default
+/// order is most runs first** (D-160, D-206).
+#[test]
+fn teams_sort_by_one_column_and_keep_the_default_order_otherwise() {
+    let Some(all) = rendered() else { return };
+    let pos = |html: &str, name: &str| html.find(name).unwrap_or_else(|| panic!("no {name}"));
+    let plain = teams(&all, "gap");
+    assert!(
+        pos(&plain, "high-a") < pos(&plain, "low-b")
+            && pos(&plain, "low-b") < pos(&plain, "high-c")
+    );
+    let cheap = all["teams"]["sorts"]["cost:asc"].as_str().unwrap();
+    assert!(
+        pos(cheap, "low-b") < pos(cheap, "high-c") && pos(cheap, "high-c") < pos(cheap, "high-a")
+    );
+    assert!(cheap.contains("cost per accepted<span class=\"sb-caret\"> ▴</span>"), "{cheap}");
+    let desc = all["teams"]["sorts"]["cost:desc"].as_str().unwrap();
+    assert!(pos(desc, "high-a") < pos(desc, "high-c") && pos(desc, "high-c") < pos(desc, "low-b"));
+}
+
+/// **The tab strip marks the tab in force and each tab shows only its own table; the
+/// setup focus chip belongs to Setups alone** (D-204, D-216).
+#[test]
+fn the_tabs_switch_tables_and_the_focus_chip_stays_on_setups() {
+    let Some(all) = rendered() else { return };
+    let setups = markup(&all, "populated");
+    assert!(
+        setups.contains("class=\"task-tab is-on\" aria-pressed=\"true\">Setups</button>"),
+        "{setups}"
+    );
+    assert!(
+        setups.contains("class=\"task-tab \" aria-pressed=\"false\">Teams</button>"),
+        "{setups}"
+    );
+    assert!(!setups.contains("sb-row--team"), "Setups shows no team rows");
+
+    let html = teams(&all, "populated");
+    assert!(html.contains("class=\"task-tab \" aria-pressed=\"false\">Setups</button>"), "{html}");
+    assert!(
+        html.contains("class=\"task-tab is-on\" aria-pressed=\"true\">Teams</button>"),
+        "{html}"
+    );
+    assert!(
+        !html.contains("claude-sonnet-4-6") && !html.contains(">worker<"),
+        "no setup rows on Teams"
+    );
+    assert!(
+        html.contains("all repos") && html.contains(">30d<"),
+        "Teams keeps the repo and time chips"
+    );
+    assert!(teams(&all, "filteredEmpty").contains("harness-test"), "the chips stay to change");
+
+    assert!(teams(&all, "setupsFocused").contains("sb-chip--focus"), "Setups shows its chip");
+    assert!(!teams(&all, "focused").contains("sb-chip--focus"), "Teams never shows it");
+    assert_eq!(
+        teams(&all, "focused").matches("sb-row--team").count(),
+        4,
+        "a setup focus does not filter Teams"
+    );
+}
+
+/// **Teams say nothing counted, a filter with no match, and loading, each in words.**
+#[test]
+fn teams_empty_filtered_and_loading_states_are_worded() {
+    let Some(all) = rendered() else { return };
+    let empty = teams(&all, "empty");
+    assert!(empty.contains("No teams counted yet") && !empty.contains("sb-row--team"), "{empty}");
+    assert!(teams(&all, "filteredEmpty").contains("no runs match these filters"));
+    assert!(!empty.contains("no runs match"), "no filter, no such claim");
+    assert!(teams(&all, "loading").contains("Reading archives"));
 }

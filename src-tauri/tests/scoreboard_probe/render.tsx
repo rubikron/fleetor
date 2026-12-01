@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Scoreboard } from "../../../ui/src/components/Scoreboard";
 import type { ScoreboardState } from "../../../ui/src/fleet/useScoreboard";
 import type {
-  SetupCost, SetupDetail, SetupMeasure, SetupRow, SetupTaskLine, SetupsView,
+  SetupCost, SetupDetail, SetupMeasure, SetupRow, SetupTaskLine, SetupsView, TeamRow, TeamsView,
 } from "../../../ui/src/fleet/types";
 import type { Sort, SortKey } from "../../../ui/src/fleet/scoreboardSort";
 
@@ -75,9 +75,41 @@ const EARLY = [
   row("worker", "cursor", "auto", 3, 2, 1, 0),
 ];
 
+const team = (
+  name: string, runs: number, n: number, confirmed: number, rework: number,
+  cost: SetupCost = NA, touched = 0, total = 0,
+): TeamRow => ({
+  name, seats: 5, runs, n, enough: n >= 5,
+  confirmed: measure(confirmed, n), rework: measure(rework, n),
+  interventions: { total, per_task: total / n, k: touched, n },
+  cost,
+});
+const teamsView = (rows: TeamRow[]): TeamsView => ({
+  rows, tasks: rows.reduce((a, r) => a + r.n, 0), repos: ["dubhacks26", "harness-test"], lineages: 3, errors: [],
+});
+const TEAMS = [
+  team("opus orch + 4\u00d7 sonnet", 4, 22, 17, 5, { state: "priced", usd: 0.31 }, 9, 9),
+  team("opus orch + 4\u00d7 beam-free", 2, 11, 7, 4, { state: "tokens-only" }, 6, 5),
+  team("opus orch + 2\u00d7 sonnet + 2\u00d7 codex", 1, 4, 3, 1, { state: "not-comparable" }, 2, 2),
+];
+const TEAMS_APART = [
+  team("high-a", 3, 22, 21, 1),
+  team("low-b", 2, 11, 2, 4),
+  team("tiny-c", 1, 4, 3, 1),
+];
+const TEAMS_GAP = [
+  team("high-a", 3, 22, 21, 1, { state: "priced", usd: 0.9 }),
+  team("low-b", 2, 11, 2, 4, { state: "priced", usd: 0.2 }),
+  team("high-c", 1, 22, 20, 2, { state: "priced", usd: 0.5 }),
+];
+const TEAMS_EARLY = [team("early-a", 1, 4, 3, 1), team("early-b", 1, 3, 2, 1)];
+const TEAM_KEYS: SortKey[] = ["confirmed", "rework", "interventions", "cost"];
+
 const state = (setups: SetupsView | null, over: Partial<ScoreboardState> = {}): ScoreboardState => ({
   setups, error: null, loading: false, filter: { repo: null, days: null }, setFilter: () => {}, ...over,
 });
+const teamsState = (rows: TeamRow[] | null, over: Partial<ScoreboardState> = {}) =>
+  state(view(ROWS, OVERLAP), { tab: "teams", teams: rows && teamsView(rows), ...over });
 const render = (s: ScoreboardState, initialSort: Sort | null = null) =>
   renderToStaticMarkup(<Scoreboard state={s} initialSort={initialSort} />);
 
@@ -129,8 +161,27 @@ for (const key of KEYS)
   for (const dir of ["asc", "desc"] as const)
     sorts[`${key}:${dir}`] = render(state(view(SORTY, null)), { key, dir });
 
+const teamSorts: Record<string, string> = {};
+for (const key of TEAM_KEYS)
+  for (const dir of ["asc", "desc"] as const)
+    teamSorts[`${key}:${dir}`] = render(teamsState(TEAMS_GAP), { key, dir });
+
+const teams = {
+  populated: render(teamsState(TEAMS)),
+  apart: render(teamsState(TEAMS_APART)),
+  gap: render(teamsState(TEAMS_GAP)),
+  early: render(teamsState(TEAMS_EARLY)),
+  empty: render(teamsState([])),
+  filteredEmpty: render(teamsState([], { filter: { repo: "harness-test", days: 7 } })),
+  loading: render(teamsState(null, { loading: true })),
+  focused: render(teamsState(TEAMS, { focus: { role: "worker", harness: "claude", model: "claude-sonnet-4-6" }, setFocus: () => {} })),
+  setupsFocused: render(state(view(ROWS, OVERLAP), { focus: { role: "worker", harness: "claude", model: "claude-sonnet-4-6" }, setFocus: () => {} })),
+  sorts: teamSorts,
+};
+
 process.stdout.write(
   JSON.stringify({
+    teams,
     populated: render(state(view(ROWS, OVERLAP))),
     sorts,
     drills,

@@ -1,10 +1,12 @@
-// The Scoreboard (WP-38, D-204, D-205): one row per setup across runs. It counts and
+// The Scoreboard (WP-38, D-204, D-205): one row per setup across runs, or per fleet
+// composition on the Teams tab. It counts and
 // plots rates with their intervals; it never grades, ranks or sums into a score
 // (D-092, D-160). The numbers come from `fleetor_core::scoreboard`; this renders them.
 
 import { Fragment, useState, type ReactNode } from "react";
-import type { ScoreboardState } from "../fleet/useScoreboard";
-import type { SetupInterval, SetupMeasure, SetupRow } from "../fleet/types";
+import type { ScoreboardState, ScoreboardTab } from "../fleet/useScoreboard";
+import type { SetupInterval, SetupInterventions, SetupMeasure, SetupRow, TeamRow } from "../fleet/types";
+import { adjacentBands, type Band } from "../fleet/teamOverlap";
 import { nextSort, sortRows, type Sort, type SortKey } from "../fleet/scoreboardSort";
 import { sameSetup } from "../fleet/setupHint";
 import type { SetupDetail } from "../fleet/types";
@@ -91,10 +93,17 @@ function duration(ms: number): string {
   return h ? (min % 60 ? `${h}h ${min % 60}m` : `${h}h`) : `${min}m`;
 }
 
-function Interventions({ row }: { row: SetupRow }) {
-  const { k, n, per_task } = row.interventions;
-  const noun = row.role === "orch" ? "goals" : "tasks";
-  if (!row.enough) return <span className="sb-txt sb-mute">{k} across {n} {noun}</span>;
+function Interventions({
+  iv,
+  enough,
+  noun,
+}: {
+  iv: SetupInterventions;
+  enough: boolean;
+  noun: "tasks" | "goals";
+}) {
+  const { k, n, per_task } = iv;
+  if (!enough) return <span className="sb-txt sb-mute">{k} across {n} {noun}</span>;
   return (
     <span className="sb-txt">
       <b>{decimals(per_task)}</b>
@@ -165,7 +174,7 @@ function Row({
       />
       <Cell m={row.rework} tone="rw" />
       <Cell m={row.check_gap} tone="gap" />
-      <Interventions row={row} />
+      <Interventions iv={row.interventions} enough={row.enough} noun={orch ? "goals" : "tasks"} />
       <CostCell cost={row.cost} />
       <span className="sb-txt sb-r">
         {row.median_ms === null ? <span className="sb-mute">—</span> : duration(row.median_ms)}
@@ -174,40 +183,94 @@ function Row({
   );
 }
 
-function Header({ sort, onSort }: { sort: Sort | null; onSort: (key: SortKey) => void }) {
-  const range = (
-    <small>
-      <i>0</i>
-      <i>100%</i>
-    </small>
+const RANGE = (
+  <small>
+    <i>0</i>
+    <i>100%</i>
+  </small>
+);
+
+function SortHead({
+  sort,
+  onSort,
+  k,
+  label,
+  extra,
+  cls = "",
+}: {
+  sort: Sort | null;
+  onSort: (key: SortKey) => void;
+  k: SortKey;
+  label: string;
+  extra?: ReactNode;
+  cls?: string;
+}) {
+  const on = sort?.key === k;
+  return (
+    <span className={cls}>
+      <button
+        type="button"
+        className={`sb-sort ${on ? "is-sorted" : ""}`}
+        aria-pressed={on}
+        onClick={() => onSort(k)}
+      >
+        {label}
+        {on && <span className="sb-caret"> {sort?.dir === "asc" ? "▴" : "▾"}</span>}
+      </button>
+      {extra}
+    </span>
   );
-  const head = (key: SortKey, label: string, extra?: ReactNode, cls = "") => {
-    const on = sort?.key === key;
-    return (
-      <span className={cls}>
-        <button
-          type="button"
-          className={`sb-sort ${on ? "is-sorted" : ""}`}
-          aria-pressed={on}
-          onClick={() => onSort(key)}
-        >
-          {label}
-          {on && <span className="sb-caret"> {sort?.dir === "asc" ? "▴" : "▾"}</span>}
-        </button>
-        {extra}
-      </span>
-    );
-  };
+}
+
+type HeadProps = { sort: Sort | null; onSort: (key: SortKey) => void };
+
+function Header({ sort, onSort }: HeadProps) {
+  const head = (k: SortKey, label: string, extra?: ReactNode, cls = "") => (
+    <SortHead sort={sort} onSort={onSort} k={k} label={label} extra={extra} cls={cls} />
+  );
   return (
     <div className="sb-row sb-row--head">
       <span>setup</span>
       <span className="r">n</span>
-      {head("confirmed", "confirmed", range)}
-      {head("rework", "rework", range)}
-      {head("check_gap", "check gap", range)}
+      {head("confirmed", "confirmed", RANGE)}
+      {head("rework", "rework", RANGE)}
+      {head("check_gap", "check gap", RANGE)}
       {head("interventions", "interventions", <small>per task</small>)}
       {head("cost", "cost per accepted")}
       {head("median", "median time", undefined, "r")}
+    </div>
+  );
+}
+
+function TeamHeader({ sort, onSort }: HeadProps) {
+  const head = (k: SortKey, label: string, extra?: ReactNode) => (
+    <SortHead sort={sort} onSort={onSort} k={k} label={label} extra={extra} />
+  );
+  return (
+    <div className="sb-row sb-row--head sb-row--team">
+      <span>team</span>
+      <span className="r">runs</span>
+      <span className="r">tasks</span>
+      {head("confirmed", "confirmed", RANGE)}
+      {head("rework", "rework", RANGE)}
+      {head("interventions", "interventions", <small>per task</small>)}
+      {head("cost", "cost per accepted")}
+    </div>
+  );
+}
+
+function TeamLine({ row, band }: { row: TeamRow; band?: Band }) {
+  return (
+    <div className={`sb-row sb-row--team ${row.enough ? "" : "sb-row--small"}`}>
+      <span className="sb-setup">
+        <b>{row.name}</b>
+      </span>
+      <span className="sb-nn">{row.runs}</span>
+      <span className="sb-nn">{row.n}</span>
+      <Cell m={row.confirmed} tone="conf" band={band} />
+      <Cell m={row.rework} tone="rw" />
+      <Interventions iv={row.interventions} enough={row.enough} noun="tasks" />
+      <CostCell cost={row.cost} />
     </div>
   );
 }
@@ -218,7 +281,15 @@ const TIMES: { label: string; days: number | null }[] = [
   { label: "7d", days: 7 },
 ];
 
-function Filters({ state }: { state: ScoreboardState }) {
+function Filters({
+  state,
+  repos,
+  focusChip = true,
+}: {
+  state: ScoreboardState;
+  repos: string[];
+  focusChip?: boolean;
+}) {
   const { filter, setFilter } = state;
   const chip = (on: boolean, label: string, pick: () => void) => (
     <button key={label} type="button" className={`sb-chip ${on ? "is-on" : ""}`} aria-pressed={on} onClick={pick}>
@@ -229,10 +300,10 @@ function Filters({ state }: { state: ScoreboardState }) {
     <div className="sb-filters">
       <span>Repo</span>
       {chip(filter.repo === null, "all repos", () => setFilter({ repo: null }))}
-      {(state.setups?.repos ?? []).map((r) => chip(filter.repo === r, r, () => setFilter({ repo: r })))}
+      {repos.map((r) => chip(filter.repo === r, r, () => setFilter({ repo: r })))}
       <span className="sb-filters__gap">Time</span>
       {TIMES.map((t) => chip(filter.days === t.days, t.label, () => setFilter({ days: t.days })))}
-      {state.focus && state.setFocus && (
+      {focusChip && state.focus && state.setFocus && (
         <button
           type="button"
           className="sb-chip is-on sb-chip--focus"
@@ -246,19 +317,39 @@ function Filters({ state }: { state: ScoreboardState }) {
   );
 }
 
-export function Scoreboard({
+const ReadErrors = ({ errors }: { errors: { run: string; what: string }[] }) => (
+  <>
+    {errors.map((e) => (
+      <div className="score-err" key={`${e.run}-${e.what}`}>
+        <b>Could not read</b>
+        <span>
+          run {e.run.slice(0, 10)}: {e.what}
+        </span>
+      </div>
+    ))}
+  </>
+);
+
+function Loading() {
+  return (
+    <div className="score-center">
+      <strong>Reading archives</strong>
+    </div>
+  );
+}
+
+function SetupsTab({
   state,
-  initialSort = null,
+  initialSort,
   onOpenTask,
-  initialOpen = null,
-  initialDetail = null,
+  initialOpen,
+  initialDetail,
 }: {
   state: ScoreboardState;
-  initialSort?: Sort | null;
+  initialSort: Sort | null;
   onOpenTask?: (task: number) => void;
-  /// Which row starts open, and its evidence; the render probe uses these.
-  initialOpen?: string | null;
-  initialDetail?: SetupDetail | null;
+  initialOpen: string | null;
+  initialDetail: SetupDetail | null;
 }) {
   const [sort, setSort] = useState<Sort | null>(initialSort);
   const [open, setOpen] = useState<string | null>(initialOpen);
@@ -284,37 +375,16 @@ export function Scoreboard({
   const early = rows.length > 0 && enough.length === 0;
   const overlap = focus === null ? (view?.overlap ?? null) : null;
   const band = overlap ? { lo: overlap.lo, hi: overlap.hi } : undefined;
+  const repos = view?.repos ?? [];
 
   return (
-    <div className="events-view tasks-view score-view score-setups">
-      <div className="tasks__head">
-        <h3>Scoreboard</h3>
-        <span className="task-tabs" role="group" aria-label="scoreboard tabs">
-          <button type="button" className="task-tab is-on" aria-pressed="true">
-            Setups
-          </button>
-        </span>
-      </div>
-
-      {state.error && <div className="run-note run-note--warn">{state.error}</div>}
-      {(view?.errors ?? []).map((e) => (
-        <div className="score-err" key={`${e.run}-${e.what}`}>
-          <b>Could not read</b>
-          <span>
-            run {e.run.slice(0, 10)}: {e.what}
-          </span>
-        </div>
-      ))}
-
+    <>
+      <ReadErrors errors={view?.errors ?? []} />
       {!view ? (
-        state.loading && (
-          <div className="score-center">
-            <strong>Reading archives</strong>
-          </div>
-        )
+        state.loading && <Loading />
       ) : rows.length === 0 && filtered ? (
         <>
-          <Filters state={state} />
+          <Filters state={state} repos={repos} />
           <div className="sb-empty">
             <b>no runs match these filters</b>
           </div>
@@ -329,7 +399,7 @@ export function Scoreboard({
         </div>
       ) : (
         <>
-          <Filters state={state} />
+          <Filters state={state} repos={repos} />
           {early && (
             <div className="sb-empty">
               <b>not enough data yet: {view.tasks} tasks across all runs</b>
@@ -356,6 +426,128 @@ export function Scoreboard({
             </p>
           )}
         </>
+      )}
+    </>
+  );
+}
+
+export const NO_DIFFERENCE = "≈ no clear difference on confirmed — the two intervals overlap";
+
+function TeamsTab({ state, initialSort }: { state: ScoreboardState; initialSort: Sort | null }) {
+  const [sort, setSort] = useState<Sort | null>(initialSort);
+  const view = state.teams ?? null;
+  const rows = sortRows(view?.rows ?? [], sort);
+  const filtered = state.filter.repo !== null || state.filter.days !== null;
+  const enough = rows.filter((r) => r.enough);
+  const small = rows.filter((r) => !r.enough);
+  const bands = adjacentBands(enough);
+  const repos = view?.repos ?? state.setups?.repos ?? [];
+
+  return (
+    <>
+      <ReadErrors errors={view?.errors ?? []} />
+      {!view ? (
+        state.loading && <Loading />
+      ) : rows.length === 0 && filtered ? (
+        <>
+          <Filters state={state} repos={repos} focusChip={false} />
+          <div className="sb-empty">
+            <b>no runs match these filters</b>
+          </div>
+        </>
+      ) : rows.length === 0 ? (
+        <div className="score-center">
+          <strong>No teams counted yet</strong>
+          <span>
+            A team is the set of seats a run launched with. Tasks taken up in a run that
+            recorded its seats appear here by team.
+          </span>
+        </div>
+      ) : (
+        <>
+          <Filters state={state} repos={repos} focusChip={false} />
+          {enough.length === 0 && (
+            <div className="sb-empty">
+              <b>not enough data yet: {view.tasks} tasks across all runs</b>
+              <span>every team is under n = 5, so rows show counts only</span>
+            </div>
+          )}
+          <div className="sb-tbl">
+            <TeamHeader sort={sort} onSort={(key) => setSort((cur) => nextSort(cur, key))} />
+            {enough.map((r, i) => (
+              <Fragment key={r.name}>
+                <TeamLine row={r} band={bands[i] ?? bands[i - 1] ?? undefined} />
+                {bands[i] && <div className="sb-nodiff">{NO_DIFFERENCE}</div>}
+              </Fragment>
+            ))}
+            {enough.length > 0 && small.length > 0 && (
+              <div className="sb-divider">not enough data (n &lt; 5)</div>
+            )}
+            {small.map((r) => (
+              <TeamLine key={r.name} row={r} />
+            ))}
+          </div>
+          {enough.length > 0 && (
+            <p className="score-foot">
+              Intervals treat tasks as independent; tasks in one run aren&rsquo;t.
+            </p>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+const TABS: { tab: ScoreboardTab; label: string }[] = [
+  { tab: "setups", label: "Setups" },
+  { tab: "teams", label: "Teams" },
+];
+
+export function Scoreboard({
+  state,
+  initialSort = null,
+  onOpenTask,
+  initialOpen = null,
+  initialDetail = null,
+}: {
+  state: ScoreboardState;
+  initialSort?: Sort | null;
+  onOpenTask?: (task: number) => void;
+  /// Which row starts open, and its evidence; the render probe uses these.
+  initialOpen?: string | null;
+  initialDetail?: SetupDetail | null;
+}) {
+  const tab = state.tab ?? "setups";
+  return (
+    <div className="events-view tasks-view score-view score-setups">
+      <div className="tasks__head">
+        <h3>Scoreboard</h3>
+        <span className="task-tabs" role="group" aria-label="scoreboard tabs">
+          {TABS.map((t) => (
+            <button
+              key={t.tab}
+              type="button"
+              className={`task-tab ${tab === t.tab ? "is-on" : ""}`}
+              aria-pressed={tab === t.tab}
+              onClick={() => state.setTab?.(t.tab)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </span>
+      </div>
+
+      {state.error && <div className="run-note run-note--warn">{state.error}</div>}
+      {tab === "teams" ? (
+        <TeamsTab state={state} initialSort={initialSort} />
+      ) : (
+        <SetupsTab
+          state={state}
+          initialSort={initialSort}
+          onOpenTask={onOpenTask}
+          initialOpen={initialOpen}
+          initialDetail={initialDetail}
+        />
       )}
     </div>
   );

@@ -403,38 +403,6 @@ const scoreboardB = {
   spend: [],
 };
 
-const compare = {
-  lineages: 2,
-  runs: 3,
-  groups: [
-    {
-      label: "claude orch + claude, codex, opencode, cursor workers",
-      seats: 5,
-      lineages: 1,
-      runs: 2,
-      tasks: 15,
-      accepted: 9,
-      rework_rounds: 2,
-      receipt_only: 5,
-      usd: null,
-      per_accepted: null,
-    },
-    {
-      label: "claude orch + 4 claude workers",
-      seats: 5,
-      lineages: 1,
-      runs: 1,
-      tasks: 8,
-      accepted: 4,
-      rework_rounds: 1,
-      receipt_only: 4,
-      usd: 9.2,
-      per_accepted: 2.3,
-    },
-  ],
-  errors: [],
-};
-
 const goals = {
   id: A2,
   groups: [
@@ -733,6 +701,39 @@ const setupsEarly = setupsOf([
   setupRow("worker", "cursor", "auto", 3, 2, 1, 0, 1, 1, { state: "not-available" }, 14),
 ]);
 
+const teamRow = (
+  name: string,
+  seats: number,
+  runs: number,
+  n: number,
+  confirmed: number,
+  rework: number,
+  touched: number,
+  total: number,
+  cost: Cost,
+) => ({
+  name,
+  seats,
+  runs,
+  n,
+  enough: n >= 5,
+  confirmed: measure(confirmed, n),
+  rework: measure(rework, n),
+  interventions: { total, per_task: total / n, k: touched, n },
+  cost,
+});
+const teams = {
+  rows: [
+    teamRow("opus orch + 4\u00d7 sonnet", 5, 4, 22, 17, 5, 9, 9, { state: "priced", usd: 0.31 }),
+    teamRow("opus orch + 4\u00d7 beam-free", 5, 2, 11, 7, 4, 6, 5.5, { state: "tokens-only" }),
+    teamRow("opus orch + 2\u00d7 sonnet + 2\u00d7 codex", 5, 1, 4, 3, 1, 2, 2, { state: "not-comparable" }),
+  ],
+  tasks: 37,
+  repos: ["dubhacks26", "harness-test"],
+  lineages: 4,
+  errors: [],
+};
+
 const line = (task: number, title: string, outcome: string, open = false) => ({
   task,
   title,
@@ -805,9 +806,9 @@ console.log(
       integrationVariants,
       timeline,
       scoreboard: { live: scoreboardLive, [A1]: scoreboardA, [A2]: scoreboardA, [B1]: scoreboardB },
-      compare,
       goals,
       setups: { default: setups, early: setupsEarly },
+      teams: { default: teams },
       setupDetails: { sonnet: sonnetDetail, default: plainDetail },
       pty,
     },
