@@ -16,6 +16,7 @@ import {
   type PaneId,
   type RunRecord,
   type TaskAction,
+  type IntegrationRead,
   type TaskSnapshot,
 } from "./types";
 
@@ -209,6 +210,15 @@ export function onTaskEvent(handler: (event: ChainEvent) => void): Promise<Unlis
 /// The whole task store: the live fleet's, or the gate target's read-only.
 export function fetchTasks(): Promise<TaskSnapshot> {
   return invoke<TaskSnapshot>("fleet_tasks");
+}
+
+/// How the live fleet's worker branches stand (WP-36); `null` with no fleet.
+/// Reads git only. `predict` adds the conflict prediction, the slow part.
+export function fetchIntegration(
+  receipts: { branch: string; commit: string }[],
+  predict: boolean,
+): Promise<IntegrationRead | null> {
+  return invoke<IntegrationRead | null>("fleet_integration", { receipts, predict });
 }
 
 /// One task change as `operator`. Resolves to the task's number; rejects with

@@ -232,6 +232,11 @@ impl Layout {
         }
     }
 
+    /// Where orch's brief tells it to merge: one tree for every target and session.
+    pub fn integration_worktree(&self) -> PathBuf {
+        self.shell().join("worktrees").join("integration")
+    }
+
     /// A worker's own checkout of the target, namespaced by target then session
     /// (R23) so each session's workers land in their own trees.
     pub fn worktree(&self, target: &Path, sessions: &SessionsId, slot: u8) -> PathBuf {
@@ -298,6 +303,10 @@ pub(crate) fn pane_config_run(shell: &Path, sessions: &SessionsId) -> PathBuf {
 /// that places panes without booting one lands here, which is why the tests spell
 /// it through this constant rather than repeating the literal.
 pub const UNASSIGNED_SESSIONS: &str = "unassigned";
+
+/// The branch orch merges reviewed worker branches into (prompts/orch.md). The
+/// Integration view reads it; per-session naming is WP-31's (D-181).
+pub const INTEGRATION_BRANCH: &str = "fleet/integration";
 
 /// The branch prefix a [`PaneContext`](crate::prompts::PaneContext) carries
 /// before a run has named a target, for [`UNASSIGNED_SESSIONS`]' reason (R26).

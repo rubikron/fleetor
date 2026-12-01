@@ -1864,6 +1864,64 @@ fn task_snapshot(state: &FleetState, layout: &Layout) -> Result<TaskSnapshot, St
     })
 }
 
+/// How the live fleet's worker branches stand against trunk and the integration
+/// branch (WP-36). `None` with no fleet. Reads git only; `predict` adds the
+/// conflict prediction, which is the slow part.
+#[tauri::command]
+pub async fn fleet_integration(
+    state: State<'_, FleetState>,
+    receipts: Vec<ReceiptArg>,
+    predict: bool,
+) -> Result<Option<IntegrationRead>, String> {
+    let (target, sessions) = {
+        let guard = state.0.lock().map_err(|e| e.to_string())?;
+        let Some(fleet) = guard.as_ref() else { return Ok(None) };
+        (fleet.target.get(), fleet.sessions.clone())
+    };
+    let layout = layout();
+    tauri::async_runtime::spawn_blocking(move || {
+        let seats = fleetor_core::pane::WORKER_SLOTS
+            .iter()
+            .map(|&slot| (slot, placement::worker_branch(&target, &sessions, slot)))
+            .collect();
+        let receipts: Vec<_> = receipts
+            .into_iter()
+            .map(|r| crate::integration::ReceiptRef { branch: r.branch, commit: r.commit })
+            .collect();
+        let scratch = layout.shell().join("integration-scratch");
+        let snapshot = crate::integration::snapshot(&crate::integration::Query {
+            target: &target,
+            scratch: &scratch,
+            integration_branch: placement::INTEGRATION_BRANCH,
+            seats,
+            receipts: &receipts,
+            predict,
+        });
+        Some(IntegrationRead {
+            session: sessions.to_string(),
+            worktree: layout.integration_worktree().to_string_lossy().into_owned(),
+            snapshot,
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[derive(Serialize)]
+pub struct IntegrationRead {
+    session: String,
+    worktree: String,
+    #[serde(flatten)]
+    snapshot: crate::integration::IntegrationSnapshot,
+}
+
+/// A task's latest receipt, as the Integration view sends it.
+#[derive(serde::Deserialize)]
+pub struct ReceiptArg {
+    branch: String,
+    commit: String,
+}
+
 /// The full path of the repo the running fleet is working in.
 #[tauri::command]
 pub fn fleet_target(state: State<'_, FleetState>) -> Result<String, String> {

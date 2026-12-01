@@ -42,6 +42,7 @@ export type View =
   | "fleet"
   | "feed"
   | "tasks"
+  | "integration"
   | "history"
   | "settings";
 
@@ -98,6 +99,16 @@ const ICONS: Record<View, ReactNode> = {
       <line x1="9.2" y1="11.9" x2="14.2" y2="11.9" />
     </svg>
   ),
+  // two lines joining into one: branches landing
+  integration: (
+    <svg {...ICON_PROPS}>
+      <circle cx="4" cy="3.6" r="1.5" />
+      <circle cx="4" cy="12.4" r="1.5" />
+      <circle cx="12" cy="8" r="1.5" />
+      <path d="M4 5.1v5.8" />
+      <path d="M4 5.6c0 2.2 2 2.4 6.5 2.4" />
+    </svg>
+  ),
   // a clock wound back: past runs
   history: (
     <svg {...ICON_PROPS}>
@@ -128,6 +139,7 @@ const WORKSPACE: { view: View; label: string; hint?: string }[] = [
   { view: "fleet", label: "Terminals" },
   { view: "feed", label: "Feed", hint: "Feed — messages and activity in one view" },
   { view: "tasks", label: "Tasks" },
+  { view: "integration", label: "Integration", hint: "Integration — where the worker branches stand" },
   { view: "history", label: "History" },
 ];
 
