@@ -3,10 +3,11 @@
 // or sums into a score (D-092), and rows keep rail order, never result order.
 
 import { useState } from "react";
-import type { Scope, ScoreboardState } from "../fleet/useScoreboard";
+import type { GroupBy, Scope, ScoreboardState } from "../fleet/useScoreboard";
 import type { RunRecord, ScoreCounts, ScoreSeat } from "../fleet/types";
 import { Chips } from "./taskKit";
 import { SpendCards } from "./ScoreSpend";
+import { CompositionTable, GoalTable } from "./ScoreCompare";
 
 const day = (id: string) => id.slice(0, 10);
 
@@ -128,6 +129,12 @@ function Table({
 const SCOPES: [Scope, string][] = [
   ["run", "This run"],
   ["lineage", "Lineage"],
+  ["all", "All archived"],
+];
+
+const GROUPS: [GroupBy, string][] = [
+  ["composition", "fleet composition"],
+  ["goal", "goal"],
 ];
 
 /// The live run's own share of each seat: what it added to an inherited log.
@@ -165,6 +172,8 @@ export function Scoreboard({
   const archived = rows.filter((r) => r.state === "archived");
   const view = state.view;
   const live = state.scope === "run";
+  const all = state.scope === "all";
+  const byGoal = all && state.groupBy === "goal";
   const seats = view ? (live ? ownShare(view.board.seats) : view.board.seats) : [];
   const noFleet = live && view !== null && !view.live;
 
@@ -187,10 +196,15 @@ export function Scoreboard({
         </span>
         <span className="label">counts and ratios · no score, no ranking</span>
         <span className="grow" />
+        {all && state.compare && (
+          <span className="task-chip">
+            {state.compare.runs} runs · {state.compare.lineages} lineages
+          </span>
+        )}
         {live && view?.live && state.readMs && (
           <span className="task-chip">read {clock(state.readMs)}</span>
         )}
-        {(live || state.selected) && (
+        {(live || all || state.selected) && (
           <button type="button" className="task-btn" onClick={state.refresh} disabled={state.loading}>
             Refresh
           </button>
@@ -210,7 +224,18 @@ export function Scoreboard({
         </div>
       ) : (
         <>
-          {!live && (
+          {all && (
+            <div className="score-scope">
+              <span className="label">Group by</span>
+              <Chips
+                label="group the comparison"
+                options={GROUPS}
+                value={state.groupBy}
+                onChange={state.setGroupBy}
+              />
+            </div>
+          )}
+          {(!live && !all) || byGoal ? (
             <div className="score-scope">
               <span className="label">Lineage</span>
               <Chips
@@ -220,7 +245,7 @@ export function Scoreboard({
                 onChange={state.select}
               />
             </div>
-          )}
+          ) : null}
           {live && view?.live && (
             <div className="score-live">
               <b>Live</b>
@@ -232,7 +257,11 @@ export function Scoreboard({
           )}
 
           {state.error && <div className="run-note run-note--warn">{state.error}</div>}
-          {view?.errors.map((e) => (
+          {[
+            ...(view?.errors ?? []),
+            ...(state.compare?.errors ?? []),
+            ...(state.goals?.errors ?? []),
+          ].map((e) => (
             <div className="score-err" key={`${e.run}-${e.what}`}>
               <b>Could not read</b>
               <span>
@@ -241,7 +270,37 @@ export function Scoreboard({
             </div>
           ))}
 
-          {!view && state.loading ? (
+          {all ? (
+            state.loading && !state.compare && !state.goals ? (
+              <div className="score-center">
+                <strong>Reading archives</strong>
+              </div>
+            ) : byGoal && state.goals ? (
+              state.goals.groups.length === 0 ? (
+                <div className="score-center">
+                  <span>No task was claimed in this lineage.</span>
+                </div>
+              ) : (
+                <GoalTable view={state.goals} />
+              )
+            ) : state.compare ? (
+              state.compare.groups.length === 0 ? (
+                <div className="score-center">
+                  <span>Nothing to compare: no archived lineage recorded a seat.</span>
+                </div>
+              ) : (
+                <>
+                  <CompositionTable view={state.compare} />
+                  <p className="score-foot">
+                    Seats on different harnesses are never merged into one spend figure. A row
+                    that includes a seat with no price keeps its counts and drops the price. A
+                    reopened lineage counts under its newest fleet. Rows keep a fixed order, most
+                    runs first, and no row is singled out.
+                  </p>
+                </>
+              )
+            ) : null
+          ) : !view && state.loading ? (
             <div className="score-center">
               <strong>{live ? "Reading the live run" : "Reading archives"}</strong>
             </div>

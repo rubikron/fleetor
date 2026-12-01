@@ -2217,6 +2217,19 @@ pub fn scoreboard_lineage(id: String) -> Result<crate::scoreboard::ScoreboardVie
     crate::scoreboard::archived(&runs::runs_dir(layout().root()), &id)
 }
 
+/// The Scoreboard's comparison of every archived lineage by the fleet it ran
+/// (WP-34, D-166), read on demand.
+#[tauri::command(async)]
+pub fn scoreboard_compare() -> crate::scoreboard::CompareView {
+    crate::scoreboard::compare_all(&runs::runs_dir(layout().root()))
+}
+
+/// One archived lineage's tasks by goal, with tokens spread over task windows.
+#[tauri::command(async)]
+pub fn scoreboard_goals(id: String) -> Result<crate::scoreboard::GoalView, String> {
+    crate::scoreboard::goals(&runs::runs_dir(layout().root()), &id)
+}
+
 /// The Scoreboard of the fleet that is up (WP-34, D-160), read from the live
 /// run log and the target's task store when the view opens. With no fleet it
 /// answers an empty view, as `fleet_tasks` answers no tasks (D-117).

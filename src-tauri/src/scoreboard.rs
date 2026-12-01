@@ -10,7 +10,10 @@ use std::path::Path;
 
 use fleetor_core::event::FleetEvent;
 use fleetor_core::pane::PaneId;
-use fleetor_core::scoreboard::{tally, RunBound, Scoreboard};
+use fleetor_core::scoreboard::{
+    by_composition, by_goal, tally, Call, CompositionGroup, GoalGroup, LineageSummary, RunBound,
+    Scoreboard, TokenPair,
+};
 use fleetor_core::task::TaskRecord;
 use serde::Serialize;
 
@@ -424,6 +427,112 @@ pub fn live(
     }
 }
 
+/// The comparison across every archived lineage (slice 5, D-166).
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct CompareView {
+    pub lineages: usize,
+    pub runs: usize,
+    pub groups: Vec<CompositionGroup>,
+    pub errors: Vec<ReadNote>,
+}
+
+/// A lineage's price when every seat on its board has the vendor's own: a seat
+/// whose harness writes none, wrote nothing or could not be read withholds it.
+fn lineage_usd(view: &ScoreboardView) -> Option<f64> {
+    let mut sum = 0.0;
+    for seat in &view.board.seats {
+        let spend = view.spend.iter().find(|s| s.pane == seat.pane)?;
+        match &spend.spend {
+            SeatSpendState::Read { priced: true, total, .. } => sum += total.usd?,
+            _ => return None,
+        }
+    }
+    Some(sum)
+}
+
+/// Every archived lineage, grouped by the fleet it ran.
+pub fn compare_all(runs_dir: &Path) -> CompareView {
+    let rows = runs::list(runs_dir);
+    let mut out = CompareView { lineages: rows.len(), ..CompareView::default() };
+    let mut summaries = Vec::new();
+    for row in &rows {
+        match archived(runs_dir, &row.id) {
+            Ok(view) => {
+                out.runs += view.runs.len();
+                out.errors.extend(view.errors.iter().cloned());
+                summaries.push(LineageSummary::of(
+                    &view.board,
+                    view.runs.len(),
+                    lineage_usd(&view),
+                ));
+            }
+            Err(e) => out.errors.push(ReadNote { run: row.id.clone(), what: e }),
+        }
+    }
+    out.groups = by_composition(&summaries);
+    out
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Unattributed {
+    pub pane: PaneId,
+    pub tokens: TokenPair,
+}
+
+/// One lineage's tasks by goal, with tokens spread over task windows.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct GoalView {
+    pub id: String,
+    pub groups: Vec<GoalGroup>,
+    pub unattributed: Vec<Unattributed>,
+    pub errors: Vec<ReadNote>,
+}
+
+pub fn goals(runs_dir: &Path, id: &str) -> Result<GoalView, String> {
+    let view = archived(runs_dir, id)?;
+    let chain = runs::lineage_runs(runs_dir, id);
+    let mut timelines = std::collections::BTreeMap::new();
+    let mut errors = view.errors.clone();
+    for seat in &view.board.seats {
+        let Some(harness) = seat.harness.as_deref().and_then(by_name) else { continue };
+        let newest = chain.iter().rev().find_map(|run| {
+            let dir =
+                runs::run_dir(runs_dir, run).ok()?.join("transcripts").join(seat.pane.to_string());
+            dir.is_dir().then_some((run, dir))
+        });
+        let Some((run, dir)) = newest else { continue };
+        match harness.read_spend(&dir, SpendDetail::Timeline) {
+            Ok(ledger) if !ledger.calls.is_empty() => {
+                let calls = ledger
+                    .calls
+                    .iter()
+                    .map(|c| Call {
+                        at_ms: c.at_ms,
+                        tokens: TokenPair { input: c.tokens.input, output: c.tokens.output },
+                    })
+                    .collect();
+                timelines.insert(seat.pane, calls);
+            }
+            Err(SpendGap::Unreadable(why)) => errors.push(ReadNote {
+                run: run.clone(),
+                what: format!("{}: its calls could not be read ({why})", seat.pane),
+            }),
+            _ => {}
+        }
+    }
+    let comparison = by_goal(&view.board, &timelines);
+    Ok(GoalView {
+        id: id.to_string(),
+        groups: comparison.groups,
+        unattributed: comparison
+            .unattributed
+            .into_iter()
+            .map(|(pane, tokens)| Unattributed { pane, tokens })
+            .collect(),
+        errors,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -469,8 +578,11 @@ mod tests {
         fleetor_db::archive::freeze(&dir.join("state.db")).unwrap();
         let manifest = serde_json::json!({
             "run": { "sessions": sessions, "parent": parent },
-            "panes": { "worker-1": { "harness": "claude-code", "model": "sonnet",
-                                      "transcript_format": "claude-code-jsonl" } },
+            "panes": {
+                "orch": { "harness": "claude-code", "model": "opus",
+                          "transcript_format": "claude-code-jsonl" },
+                "worker-1": { "harness": "claude-code", "model": "sonnet",
+                              "transcript_format": "claude-code-jsonl" } },
         });
         std::fs::write(dir.join("manifest.json"), manifest.to_string()).unwrap();
     }
@@ -680,5 +792,94 @@ mod tests {
             view.board.seats.iter().find(|s| s.pane == PaneId::Worker(1)).unwrap().total.sent_clear,
             1
         );
+    }
+
+    fn seat_transcript(runs: &Path, run: &str, seat: &str, line: &str) {
+        let dir = runs.join(run).join("transcripts").join(seat);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("s1.jsonl"), format!("{line}\n")).unwrap();
+    }
+
+    fn accepted_task(run: &str, lineage: &str) -> TaskRecord {
+        let w1 = PaneId::Worker(1);
+        let receipt = ChainEntry::Receipt {
+            check: "c".into(),
+            status: "exit 0".into(),
+            branch: None,
+            commit: None,
+            uncommitted: false,
+            accepted: true,
+            tail: None,
+        };
+        let review = ChainEntry::Reviewed { met: true, reason: None, requested: true };
+        task(
+            1,
+            run,
+            lineage,
+            vec![(w1, ChainEntry::TakenUp { note: None }), (w1, receipt), (PaneId::Orch, review)],
+        )
+    }
+
+    /// Lineages with the same fleet share a row, and a lineage with an unpriced seat
+    /// withholds the row's price rather than summing the rest.
+    #[test]
+    fn the_comparison_groups_lineages_by_fleet_and_withholds_a_partial_price() {
+        let runs = scratch("compare");
+        archive_run(&runs, "a", None, "a", 1);
+        archive_run(&runs, "b", Some("a"), "a", 0);
+        archive_run(&runs, "c", None, "c", 1);
+        write_tasks(&runs, "b", &[accepted_task("a", "a")]);
+        seat_transcript(&runs, "b", "orch", &cost(6.0, false, 1));
+        seat_transcript(&runs, "b", "worker-1", &cost(4.0, false, 1));
+        let view = compare_all(&runs);
+        assert_eq!(view.lineages, 2, "a and b are one lineage");
+        let groups = &view.groups;
+        assert_eq!(groups.len(), 1, "{groups:?}");
+        assert_eq!((groups[0].lineages, groups[0].runs, groups[0].accepted), (2, 3, 1));
+        assert_eq!(groups[0].usd, None, "lineage c has no transcripts, so the sum is withheld");
+
+        seat_transcript(&runs, "c", "orch", &cost(1.0, false, 1));
+        seat_transcript(&runs, "c", "worker-1", &cost(1.0, false, 1));
+        let both = compare_all(&runs);
+        assert_eq!(both.groups[0].usd, Some(12.0));
+        assert_eq!(both.groups[0].per_accepted, Some(12.0));
+    }
+
+    /// A seat's calls are spread over the window it held a task, and the call
+    /// outside it is reported as unattributed.
+    #[test]
+    fn goals_spread_a_seats_calls_over_its_task_window() {
+        let runs = scratch("goals");
+        archive_run(&runs, "a", None, "a", 1);
+        let w1 = PaneId::Worker(1);
+        let mut rec = accepted_task("a", "a");
+        rec.chain[0].at = 1_792_289_231_000;
+        rec.chain[1].at = 1_792_289_231_400;
+        rec.chain[2].at = 1_792_289_231_500;
+        rec.chain.push(ChainLine {
+            from: w1,
+            at: 1_792_289_231_600,
+            run: "a".into(),
+            lineage: "a".into(),
+            entry: ChainEntry::Status { status: TaskStatus::Done, note: None },
+        });
+        write_tasks(&runs, "a", &[rec]);
+        let call = |id: &str, at: &str, input: u64| {
+            serde_json::json!({
+                "type": "assistant", "timestamp": at,
+                "message": { "id": id, "usage": { "input_tokens": input, "output_tokens": 1 } },
+            })
+            .to_string()
+        };
+        let lines =
+            [call("m1", "2026-10-18T02:07:11.123Z", 10), call("m2", "2026-10-18T02:07:12.000Z", 7)];
+        seat_transcript(&runs, "a", "worker-1", &lines.join("\n"));
+        let view = goals(&runs, "a").unwrap();
+        assert_eq!(view.groups.len(), 1);
+        let g = &view.groups[0];
+        assert_eq!((g.goal, g.tasks, g.accepted), (None, 1, 1));
+        assert_eq!(g.tokens, Some(TokenPair { input: 10, output: 1 }));
+        let loose = view.unattributed.iter().find(|u| u.pane == w1).unwrap();
+        assert_eq!(loose.tokens, TokenPair { input: 7, output: 1 });
     }
 }

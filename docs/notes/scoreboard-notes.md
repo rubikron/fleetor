@@ -11,7 +11,19 @@
 
 ## Cold-open time (slice 6 gate)
 
-Opening the Scoreboard for every lineage runs `scoreboard::archived` once per History row: 15 lineages, a log read, a `tasks.json` merge and a transcript scan per seat (tail read for the cost-state, a streaming byte search for compactions). Release build, first pass 0.49 s, second pass 0.39 s. Disk cache was not dropped (`purge` needs root), so the first pass is cold only for archives not touched in this session. The 2 s gate was not reached, so slice 6's cache was not built.
+Opening the Scoreboard for every lineage runs `scoreboard::archived` once per History row: 15 lineages, a log read, a `tasks.json` merge and a transcript scan per seat (tail read for the cost-state, a streaming byte search for compactions). Release build, first pass 0.49 s, second pass 0.39 s; the whole *All archived* comparison (`compare_all`, which runs that read for each lineage and groups them) took 0.50 s. Disk cache was not dropped (`purge` needs root), so the first pass is cold only for archives not touched in this session. The 2 s gate was not reached, so slice 6's cache was not built.
+
+## Hand check of the comparison (slice 5)
+
+Archive 2026-10-17T22-46-58Z (21 chain records): 3 goals (#1, #5, #11), 18 tasks of which 17 were taken up in the lineage. Counted independently from its `tasks.json` with a short script (take-up, last receipt, last review after it, per D-161), then compared with the goal view:
+
+| goal | tasks | accepted | rework rounds | receipt only |
+|---|---|---|---|---|
+| #1 | 3 | 3 | 1 | 0 |
+| #5 | 5 | 5 | 1 | 0 |
+| #11 | 9 | 9 | 3 | 0 |
+
+The view's rows are identical. Its tokens column is unavailable for each goal because worker-1 is a codex seat with no per-call record, and the unattributed remainder (tokens in no task's window) is listed for the three Claude seats.
 
 ## Not measured
 

@@ -6,7 +6,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { Scoreboard } from "../../../ui/src/components/Scoreboard";
 import type { ScoreboardState } from "../../../ui/src/fleet/useScoreboard";
-import type { RunRecord, ScoreCounts, ScoreMoney, ScoreSeat, ScoreSpend, ScoreboardView } from "../../../ui/src/fleet/types";
+import type {
+  CompareView, GoalView, RunRecord, ScoreCounts, ScoreMoney, ScoreSeat, ScoreSpend, ScoreboardView,
+} from "../../../ui/src/fleet/types";
 
 const zero: ScoreCounts = {
   claimed: 0, accepted: 0, receipt_only: 0, receipts_ok: 0, receipts_other: 0, reviews_met: 0,
@@ -94,7 +96,8 @@ const VIEW: ScoreboardView = {
 };
 
 const state = (over: Partial<ScoreboardState>): ScoreboardState => ({
-  scope: "lineage", setScope: () => {}, readMs: null,
+  scope: "lineage", setScope: () => {}, groupBy: "composition", setGroupBy: () => {},
+  compare: null, goals: null, readMs: null,
   selected: ROW.id, view: VIEW, error: null, loading: false, select: () => {}, refresh: () => {}, ...over,
 });
 
@@ -103,6 +106,35 @@ const state = (over: Partial<ScoreboardState>): ScoreboardState => ({
 const LIVE: ScoreboardView = { ...VIEW, live: true };
 const liveState = (over: Partial<ScoreboardState>) =>
   state({ scope: "run", view: LIVE, readMs: 1_790_000_000_000, ...over });
+
+// Rows in fixed order, most runs first: the first row has the fewest accepted tasks and
+// the second has the best ratio, and the order must not follow either.
+const COMPARE: CompareView = {
+  lineages: 3, runs: 5, errors: [],
+  groups: [
+    { label: "orch claude-code opus + 2 claude-code sonnet", seats: 3, lineages: 2, runs: 3, tasks: 7, accepted: 2,
+      rework_rounds: 2, receipt_only: 1, usd: 41.2, per_accepted: 20.6 },
+    { label: "orch claude-code opus + claude-code opus", seats: 2, lineages: 1, runs: 1, tasks: 4, accepted: 4,
+      rework_rounds: 0, receipt_only: 0, usd: 8, per_accepted: 2 },
+    { label: "orch claude-code opus + cursor auto", seats: 2, lineages: 1, runs: 1, tasks: 3, accepted: 1,
+      rework_rounds: 1, receipt_only: 2, usd: null, per_accepted: null },
+  ],
+};
+
+const GOALS: GoalView = {
+  id: ROW.id, errors: [],
+  groups: [
+    { goal: 11, title: "Hand-written config files load", tasks: 4, accepted: 3, rework_rounds: 1, receipt_only: 0,
+      seats: ["worker-1", "worker-2"], tokens: { input: 1_200_000, output: 90_000 } },
+    { goal: 21, title: "Errors name the file and line", tasks: 3, accepted: 1, rework_rounds: 2, receipt_only: 1,
+      seats: ["worker-1", "worker-4"], tokens: null },
+    { goal: null, title: null, tasks: 1, accepted: 0, rework_rounds: 0, receipt_only: 0,
+      seats: ["worker-2"], tokens: { input: 10, output: 2 } },
+  ],
+  unattributed: [{ pane: "orch", tokens: { input: 434, output: 102_754 } }],
+};
+
+const allState = (over: Partial<ScoreboardState>) => state({ scope: "all", view: null, ...over });
 
 const noop = () => {};
 const render = (rows: RunRecord[], s: ScoreboardState, defaultOpen: string[] = []) =>
@@ -121,6 +153,10 @@ process.stdout.write(
     live_empty: render([ROW], liveState({ view: { ...LIVE, board: { runs: [], seats: [] }, spend: [] } })),
     no_fleet: render([], liveState({ view: { ...VIEW, id: "", live: false, runs: [], board: { runs: [], seats: [] } } })),
     live_loading: render([ROW], liveState({ view: null, loading: true })),
+    compare: render([ROW], allState({ compare: COMPARE })),
+    compare_empty: render([ROW], allState({ compare: { ...COMPARE, groups: [] } })),
+    compare_loading: render([ROW], allState({ loading: true })),
+    goals: render([ROW], allState({ groupBy: "goal", goals: GOALS })),
     nothing: render([ROW], state({ view: { ...VIEW, board: { runs: [], seats: [] } } })),
   }),
 );

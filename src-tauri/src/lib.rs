@@ -122,6 +122,8 @@ pub fn run() {
             fleet::run_export,
             fleet::scoreboard_lineage,
             fleet::scoreboard_live,
+            fleet::scoreboard_compare,
+            fleet::scoreboard_goals,
         ])
         .on_window_event(|window, event| {
             let WindowEvent::CloseRequested { .. } = event else { return };
