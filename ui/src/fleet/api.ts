@@ -19,6 +19,7 @@ import {
   type GoalView,
   type RunRecord,
   type ScoreboardView,
+  type SetupDetail,
   type SetupsView,
   type TaskAction,
   type IntegrationRead,
@@ -222,6 +223,15 @@ export function scoreboardLive(): Promise<ScoreboardView> {
 /// by repo name and by the last `days` days.
 export function scoreboardSetups(repo: string | null, days: number | null): Promise<SetupsView> {
   return invoke<SetupsView>("scoreboard_setups", { repo, days });
+}
+
+/// The evidence behind one Setups row, under the table's own filters. Read-only.
+export function scoreboardSetupDetail(
+  setup: { role: string; harness: string | null; model: string | null },
+  repo: string | null,
+  days: number | null,
+): Promise<SetupDetail> {
+  return invoke<SetupDetail>("scoreboard_setup_detail", { ...setup, repo, days });
 }
 
 /// Every archived lineage grouped by the fleet it ran (slice 5).

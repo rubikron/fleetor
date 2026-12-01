@@ -11,9 +11,10 @@ use std::path::Path;
 use fleetor_core::event::FleetEvent;
 use fleetor_core::pane::PaneId;
 use fleetor_core::scoreboard::{
-    by_composition, by_goal, setups_filtered, tally, Call, CompositionGroup, Filter, GoalGroup,
-    Lineage, LineageSummary, RunBound, RunFact, Scoreboard, Setups, SpendFigure, SpendKind,
-    TokenPair,
+    by_composition, by_goal, guardrail_blocks, parse_guardrail_line, setup_detail, setups_filtered,
+    tally, trunk_questions, Call, CompositionGroup, Filter, GoalGroup, Guardrail, GuardrailLine,
+    Lineage, LineageSummary, RunBound, RunFact, Scoreboard, SetupDetail, SetupKey, Setups,
+    SpendFigure, SpendKind, TokenPair, Trunk,
 };
 use fleetor_core::task::TaskRecord;
 use serde::Serialize;
@@ -550,6 +551,10 @@ impl LineageCache {
 
 static CACHE: std::sync::LazyLock<LineageCache> = std::sync::LazyLock::new(LineageCache::default);
 
+pub fn cache() -> &'static LineageCache {
+    &CACHE
+}
+
 fn stamp_of(runs_dir: &Path, chain: &[String]) -> Vec<Option<std::time::SystemTime>> {
     let mtime = |p: std::path::PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
     chain
@@ -600,17 +605,18 @@ pub fn setups_all(runs_dir: &Path, live: Option<LiveRun<'_>>, filter: &Filter) -
     setups_cached(&CACHE, runs_dir, live, filter)
 }
 
-pub fn setups_cached(
+struct Read {
+    board: Scoreboard,
+    facts: Vec<RunFact>,
+    spend: Vec<SpendFigure>,
+    live: bool,
+}
+
+fn read_lineages(
     cache: &LineageCache,
     runs_dir: &Path,
     live: Option<LiveRun<'_>>,
-    filter: &Filter,
-) -> SetupsView {
-    struct Read {
-        board: Scoreboard,
-        facts: Vec<RunFact>,
-        spend: Vec<SpendFigure>,
-    }
+) -> (Vec<Read>, Vec<ReadNote>) {
     let mut reads: Vec<Read> = Vec::new();
     let mut errors = Vec::new();
     for row in runs::list(runs_dir) {
@@ -621,14 +627,17 @@ pub fn setups_cached(
                     continue;
                 }
                 errors.extend(entry.spend_errors);
-                reads.push(Read { board: entry.board, facts: entry.facts, spend: entry.spend });
+                reads.push(Read {
+                    board: entry.board,
+                    facts: entry.facts,
+                    spend: entry.spend,
+                    live: false,
+                });
             }
             Err(e) => errors.push(ReadNote { run: row.id.clone(), what: e }),
         }
     }
-    let mut lineages = reads.len();
     if let Some(live) = live {
-        lineages += 1;
         let ids: Vec<String> = live.view.runs.iter().map(|r| r.id.clone()).collect();
         let (own, parents) = ids.split_last().map_or((None, &ids[..0]), |(o, p)| (Some(o), p));
         let mut facts = facts_of(runs_dir, parents);
@@ -641,13 +650,94 @@ pub fn setups_cached(
             facts.push(RunFact { run: own.clone(), started_ms: live.started_ms, repo: live.repo });
             spend.extend(live_figures(live.seats_dir, own, &live.view.board));
         }
-        reads.push(Read { board: live.view.board.clone(), facts, spend });
+        reads.push(Read { board: live.view.board.clone(), facts, spend, live: true });
     }
-    let setups = setups_filtered(
-        reads.iter().map(|r| Lineage { board: &r.board, runs: &r.facts, spend: &r.spend }),
-        filter,
-    );
-    SetupsView { setups, lineages, errors }
+    (reads, errors)
+}
+
+fn lineages_of(reads: &[Read]) -> impl Iterator<Item = Lineage<'_>> {
+    reads.iter().map(|r| Lineage { board: &r.board, runs: &r.facts, spend: &r.spend })
+}
+
+pub fn setups_cached(
+    cache: &LineageCache,
+    runs_dir: &Path,
+    live: Option<LiveRun<'_>>,
+    filter: &Filter,
+) -> SetupsView {
+    let (reads, errors) = read_lineages(cache, runs_dir, live);
+    let setups = setups_filtered(lineages_of(&reads), filter);
+    SetupsView { setups, lineages: reads.len(), errors }
+}
+
+/// The evidence behind one setup's row (WP-38, D-204): the same lineages and filter as
+/// the table, with receipt commits checked against trunk by read-only git. `live` is
+/// the fleet that is up and its target; `journal` is the guardrail journal.
+pub fn setup_detail_cached(
+    cache: &LineageCache,
+    runs_dir: &Path,
+    live: Option<(LiveRun<'_>, &Path)>,
+    journal: &Path,
+    key: &SetupKey,
+    filter: &Filter,
+) -> SetupDetail {
+    let target = live.as_ref().map(|(_, t)| t.to_path_buf());
+    let live_runs: Vec<String> = live
+        .as_ref()
+        .map(|(l, _)| l.view.runs.iter().map(|r| r.id.clone()).collect())
+        .unwrap_or_default();
+    let (reads, _) = read_lineages(cache, runs_dir, live.map(|(l, _)| l));
+
+    let mut trunk = Trunk::new();
+    let mut by_target: HashMap<std::path::PathBuf, Vec<(String, String)>> = HashMap::new();
+    for (run, commit) in trunk_questions(lineages_of(&reads), filter, key) {
+        let at = if live_runs.contains(&run) {
+            target.clone()
+        } else {
+            runs::recorded_target(runs_dir, &run)
+        };
+        if let Some(at) = at {
+            by_target.entry(at).or_default().push((run, commit));
+        }
+    }
+    for (at, pairs) in by_target {
+        let commits: Vec<String> = pairs.iter().map(|(_, c)| c.clone()).collect();
+        let facts =
+            crate::integration::stage_facts(&at, crate::placement::INTEGRATION_BRANCH, &commits);
+        for (run, commit) in pairs {
+            let reached = facts.iter().find(|f| f.commit == commit).and_then(|f| f.in_trunk);
+            if let Some(reached) = reached {
+                trunk.insert((run, commit), reached);
+            }
+        }
+    }
+
+    let mut detail = setup_detail(lineages_of(&reads), filter, key, &trunk);
+    for line in &mut detail.tasks {
+        line.open_in_app = live_runs.contains(&line.run);
+    }
+    detail.guardrail = guardrail_of(journal, &reads, filter, key, detail.n);
+    detail
+}
+
+/// The journal belongs to the newest run, whether or not its fleet is still up, so its
+/// lines are placed on the live lineage or else the newest archived one. A journal that
+/// cannot be read is not available, never zero.
+fn guardrail_of(
+    journal: &Path,
+    reads: &[Read],
+    filter: &Filter,
+    key: &SetupKey,
+    n: u32,
+) -> Guardrail {
+    let Ok(text) = std::fs::read_to_string(journal) else { return Guardrail::NotAvailable };
+    let Some(read) = reads.iter().find(|r| r.live).or(reads.first()) else {
+        return Guardrail::NotAvailable;
+    };
+    let kept = read.facts.last().is_some_and(|f| filter.keeps(&read.facts, &f.run));
+    let lines: Vec<GuardrailLine> =
+        if kept { text.lines().filter_map(parse_guardrail_line).collect() } else { Vec::new() };
+    guardrail_blocks(&lines, &read.board, key, n)
 }
 
 /// The comparison across every archived lineage (slice 5, D-166).
@@ -1199,5 +1289,93 @@ mod tests {
         };
         let kinds: Vec<_> = figures_of(&read).iter().map(|f| (f.kind, f.usd)).collect();
         assert_eq!(kinds, [(SpendKind::Priced, Some(0.5)), (SpendKind::NotAvailable, None)]);
+    }
+
+    fn git(dir: &Path, args: &[&str]) -> String {
+        let out = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    }
+
+    fn receipt_commit(commit: &str) -> ChainEntry {
+        ChainEntry::Receipt {
+            check: "c".into(),
+            status: "exit 0".into(),
+            branch: None,
+            commit: Some(commit.into()),
+            uncommitted: false,
+            accepted: true,
+            tail: None,
+        }
+    }
+
+    #[test]
+    fn the_detail_checks_commits_against_trunk_and_reads_the_journal() {
+        use fleetor_core::scoreboard::{Guardrail, Role, Survival};
+        let runs = scratch("detail");
+        let repo = scratch("detail-repo");
+        git(&repo, &["init", "-b", "main"]);
+        std::fs::write(repo.join("f"), "1").unwrap();
+        git(&repo, &["add", "f"]);
+        git(&repo, &["commit", "-m", "one"]);
+        let landed = git(&repo, &["rev-parse", "HEAD"]);
+        git(&repo, &["checkout", "-b", "side"]);
+        std::fs::write(repo.join("f"), "2").unwrap();
+        git(&repo, &["commit", "-am", "two"]);
+        let stray = git(&repo, &["rev-parse", "HEAD"]);
+        git(&repo, &["checkout", "main"]);
+
+        archive_run(&runs, "a", None, "a", 0);
+        let manifest = runs.join("a/manifest.json");
+        let mut m: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&manifest).unwrap()).unwrap();
+        m["run"]["target"] = repo.to_string_lossy().to_string().into();
+        std::fs::write(&manifest, m.to_string()).unwrap();
+        let w1 = PaneId::Worker(1);
+        let take = || ChainEntry::TakenUp { note: None };
+        let met = || ChainEntry::Reviewed { met: true, reason: None, requested: true };
+        let done = |n, commit: &str| {
+            task(
+                n,
+                "a",
+                "a",
+                vec![(w1, take()), (w1, receipt_commit(commit)), (PaneId::Orch, met())],
+            )
+        };
+        write_tasks(&runs, "a", &[done(1, &landed), done(2, &stray)]);
+
+        let cache = LineageCache::default();
+        let row = setups_cached(&cache, &runs, None, &Filter::default()).setups.rows.remove(0);
+        let key = (Role::Worker, row.harness, row.model);
+        let journal = runs.join("guardrail.jsonl");
+        let read =
+            |journal: &Path, f: &Filter| setup_detail_cached(&cache, &runs, None, journal, &key, f);
+
+        let d = read(&journal, &Filter::default());
+        assert_eq!(d.n, 2);
+        assert_eq!(d.context.survival, Survival::Reached { k: 1, n: 2 });
+        assert_eq!(d.reviewer.gave, 0, "the orch wrote both, so the worker setup gave none");
+        assert!(d.tasks.iter().all(|t| !t.open_in_app), "an archived task has no page to open");
+        assert_eq!(d.guardrail, Guardrail::NotAvailable, "no journal file is not zero");
+
+        std::fs::write(&journal, "").unwrap();
+        let d = read(&journal, &Filter::default());
+        assert_eq!(d.guardrail, Guardrail::Read { blocks: 0, tasks: 2, latest: None });
+
+        let line =
+            r#"{"ts": 1, "pane": "worker-1", "tool": "Write", "paths": ["/x"], "level": "warn"}"#;
+        std::fs::write(&journal, format!("{line}\nnot json\n")).unwrap();
+        let Guardrail::Read { blocks, .. } = read(&journal, &Filter::default()).guardrail else {
+            panic!("a readable journal is read");
+        };
+        assert_eq!(blocks, 1);
+
+        let none = Filter { repo: Some("nowhere".into()), since_ms: None };
+        assert_eq!(read(&journal, &none).n, 0);
     }
 }

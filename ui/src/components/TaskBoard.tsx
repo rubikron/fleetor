@@ -285,6 +285,7 @@ export function TaskBoard({
   stageFacts,
   panes = {},
   initialTab = "now",
+  openRequest = null,
 }: {
   chain: ChainEvent[];
   store: TaskStoreInfo | null;
@@ -306,6 +307,8 @@ export function TaskBoard({
   /// What each pane was placed as, for a Now row's harness and model.
   panes?: PaneIdentityMap;
   initialTab?: "now" | "goal";
+  /// A task another view asked to open; the nonce lets the same task be asked twice.
+  openRequest?: { number: number; nonce: number } | null;
 }) {
   const now = useNow(fixedNow);
   // With no fleet running, no tasks are shown (D-117).
@@ -316,6 +319,9 @@ export function TaskBoard({
   const groups = useMemo(() => byGoal(board), [board]);
   const git = useStageGit(board, stageFacts);
   const [open, setOpen] = useState<number | null>(initialOpen);
+  useEffect(() => {
+    if (openRequest) setOpen(openRequest.number);
+  }, [openRequest]);
   const shown = board.find((r) => r.number === open);
   const extras = useTimelineExtras(shown?.number ?? null, shown?.chain.length ?? 0, !!store?.live, initialExtras);
   const [form, setForm] = useState<"goal" | "task" | null>(initialForm);

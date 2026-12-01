@@ -78,6 +78,7 @@
     scoreboard_compare: () => fx.compare,
     scoreboard_goals: () => fx.goals,
     scoreboard_setups: () => fx.setups[q.get("state") || "default"],
+    scoreboard_setup_detail: (a) => fx.setupDetails[a.model] || fx.setupDetails.default,
     startup_tasks_get: () => false,
     startup_tasks_set: (a) => a.on,
     pty_spawn: (a) => {
@@ -207,6 +208,11 @@
     if (q.get("sort") === "cost") {
       const head = await until(() => byText(".sb-sort", "cost per accepted"), "the cost header");
       head.click();
+    }
+    if (q.get("open") === "sonnet") {
+      const row = await until(() => [...document.querySelectorAll(".sb-row--click")].find((e) => e.textContent.includes("sonnet")), "the sonnet row");
+      row.click();
+      await until(() => document.querySelector(".sb-dr__list"), "the drill-in");
     }
     await wait(1500);
     if (unstubbed.size) console.error("SHOT-FAILED unstubbed " + [...unstubbed].join(","));

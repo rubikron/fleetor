@@ -233,7 +233,10 @@ fn nothing_is_ranked_or_graded() {
     for (key, html) in all["sorts"].as_object().expect("sorts") {
         pages.push((format!("sorted {key}"), html.as_str().expect("markup").to_string()));
     }
-    assert!(pages.len() > 12, "the sorted renderings are part of this guard");
+    for (key, html) in all["drills"].as_object().expect("drills") {
+        pages.push((format!("drill {key}"), html.as_str().expect("markup").to_string()));
+    }
+    assert!(pages.len() > 17, "the sorted and drill-in renderings are part of this guard");
     for (key, html) in pages {
         let lower = html.to_ascii_lowercase();
         for word in ["rank", "best", "winner", "grade"] {
@@ -403,4 +406,103 @@ fn empty_loading_and_read_error_states_are_worded() {
         "{errors}"
     );
     assert!(errors.contains("claude-sonnet-4-6"), "a bad file does not blank the rows:\n{errors}");
+}
+
+/// The open row's drill-in alone, without the table around it.
+fn drill(all: &serde_json::Value, key: &str) -> String {
+    let page = all["drills"][key].as_str().unwrap_or_else(|| panic!("no drill {key}"));
+    let from = page.find("<div class=\"sb-dr").unwrap_or_else(|| panic!("no drill-in:\n{page}"));
+    let rest = &page[from..];
+    rest[..rest.find("<div class=\"sb-row").unwrap_or(rest.len())].to_string()
+}
+
+/// **An open row shows its six blocks, the tasks linked only where the app can open them,
+/// four at a time with the rest counted, each outcome in its own pill** (D-204, D-205).
+#[test]
+fn an_open_row_renders_the_drill_in_blocks() {
+    let Some(all) = rendered() else { return };
+    let html = drill(&all, "full");
+    for needle in [
+        "Tasks behind these numbers",
+        "9, newest first",
+        "… 2 more",
+        "messages per task",
+        "<span>1.56</span>",
+        "clears / compacts per task",
+        "<span>0.11</span>",
+        "survival after trunk",
+        "As reviewer",
+        "gave 6 verdicts · 5 met · 1 later contradicted (#9 reopened after met)",
+        "contradicted = reopened, reworked, or never reached trunk after a met verdict",
+        "Guardrail blocks",
+        "2 across 9 tasks",
+        "write outside worktree refused · 14:02",
+        "Availability",
+        "collecting (recorded from this version on)",
+    ] {
+        assert!(html.contains(needle), "the drill-in no longer renders `{needle}`:\n{html}");
+    }
+    let page = all["drills"]["full"].as_str().expect("markup");
+    assert!(page.contains("aria-expanded=\"true\"") && page.contains("▾"), "{page}");
+    assert_eq!(html.matches("<li>").count(), 4, "four tasks show before the rest:\n{html}");
+    assert!(html.contains("pill pill--ok\">confirmed after rework<"), "{html}");
+    assert!(html.contains("pill pill--ok\">confirmed<"), "{html}");
+    assert!(html.contains("pill pill--wait\">needed rework<"), "{html}");
+    assert!(html.contains("pill pill--quiet\">dropped<"), "{html}");
+    assert!(!html.contains("an old open task"), "the fifth task waits behind `… 2 more`");
+    assert_eq!(html.matches("sb-dr__link\"").count(), 1, "only #14 is a live task:\n{html}");
+    assert!(
+        html.contains("<span class=\"sb-dr__title\">lexer keeps line numbers</span>"),
+        "{html}"
+    );
+    assert!(!html.contains('$'), "no per-task price is invented:\n{html}");
+    let closed = markup(&all, "populated");
+    assert!(!closed.contains("sb-dr") && closed.contains("aria-expanded=\"false\""), "{closed}");
+}
+
+/// **A guardrail journal that cannot be read says "not available", never zero; a journal
+/// with no line for the setup says zero across its tasks** (D-205).
+#[test]
+fn guardrail_blocks_say_not_available_and_never_zero() {
+    let Some(all) = rendered() else { return };
+    let missing = drill(&all, "noPair");
+    assert!(
+        missing.contains("Guardrail blocks <span>not available</span>"),
+        "an unreadable journal is not available:\n{missing}"
+    );
+    assert!(!missing.contains("across 9 tasks"), "{missing}");
+    let zero = drill(&all, "zero");
+    assert!(zero.contains("0 across 9 tasks") && !zero.contains("not available"), "{zero}");
+}
+
+/// **Head-to-head appears only when the view hands over a pair, with its caveat** (D-204).
+#[test]
+fn head_to_head_is_absent_when_no_pair_exists() {
+    let Some(all) = rendered() else { return };
+    let none = drill(&all, "noPair");
+    assert!(!none.contains("Head-to-head") && !none.contains("shown because"), "{none}");
+    let some = drill(&all, "full");
+    for needle in [
+        "Head-to-head",
+        "#12 lexer keeps line numbers: sonnet met first review · opus needed 1 rework",
+        "shown because this pair worked the same task; one task is an example, not a comparison",
+    ] {
+        assert!(some.contains(needle), "head-to-head no longer renders `{needle}`:\n{some}");
+    }
+}
+
+/// **Survival after trunk reads "collecting" until a commit could be checked, then k of n**
+/// (D-205), and a seat that wrote no verdict says so rather than "0 met".
+#[test]
+fn survival_reads_collecting_until_there_is_data() {
+    let Some(all) = rendered() else { return };
+    let collecting = drill(&all, "full");
+    assert!(collecting.contains("<span class=\"sb-mute\">collecting</span>"), "{collecting}");
+    assert!(!collecting.contains("reached trunk</span>"), "{collecting}");
+    let reached = drill(&all, "reached");
+    assert!(reached.contains("<span>5 of 7 reached trunk</span>"), "{reached}");
+    assert!(!reached.contains("<span class=\"sb-mute\">collecting</span>"), "{reached}");
+    let quiet = drill(&all, "noVerdicts");
+    assert!(quiet.contains("gave no verdicts") && !quiet.contains("0 met"), "{quiet}");
+    assert!(drill(&all, "loading").contains("Reading the evidence"));
 }
