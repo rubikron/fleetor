@@ -122,12 +122,16 @@ fn markup(all: &serde_json::Value, key: &str) -> String {
 #[test]
 fn enough_data_reads_confirmed_interval_price_runs_and_a_link() {
     let Some(all) = rendered() else { return };
-    let m = text(&markup(&all, "enough"));
+    let html = markup(&all, "enough");
+    let m = text(&html);
+    assert!(m.contains("confirmed · ~$0.31 per accepted task · 4 runs › Scoreboard"), "{m}");
+    assert!(!m.contains("(45"), "the interval moved into the block: {m}");
+    assert!(m.contains("7 of 9") && m.contains("45–94%"), "{m}");
     assert!(
-        m.contains("7 of 9 confirmed (45–94%) · ~$0.31 per accepted task · 4 runs › Scoreboard"),
-        "{m}"
+        html.contains("sb-track") && html.contains("--lo:45") && html.contains("class=\"dot\""),
+        "{html}"
     );
-    assert!(markup(&all, "enough").contains("seat-row__hint-link"));
+    assert!(html.contains("sb-wh--conf") && html.contains("seat-row__hint-link"), "{html}");
 }
 
 #[test]
@@ -135,7 +139,8 @@ fn a_cost_that_is_not_a_price_is_dropped_never_worded_on_the_gate() {
     let Some(all) = rendered() else { return };
     for key in ["tokens_only", "not_comparable", "not_available"] {
         let m = text(&markup(&all, key));
-        assert!(m.contains("confirmed (") && m.contains(" runs › Scoreboard"), "{key}: {m}");
+        assert!(m.contains("confirmed · ") && m.contains(" runs › Scoreboard"), "{key}: {m}");
+        assert!(markup(&all, key).contains("sb-track"), "{key} lost its track");
         for word in ["tokens only", "not comparable", "not available", "per accepted"] {
             assert!(!m.contains(word), "{key} printed `{word}`: {m}");
         }
@@ -148,6 +153,10 @@ fn under_five_it_says_tasks_so_far_with_a_link() {
     let m = text(&markup(&all, "few"));
     assert!(m.contains("3 tasks so far › Scoreboard"), "{m}");
     assert!(!m.contains("confirmed"), "{m}");
+    let html = markup(&all, "few");
+    assert!(html.contains("sb-pips") && !html.contains("sb-track"), "{html}");
+    assert_eq!(html.matches("<i class=").count(), 3, "{html}");
+    assert_eq!(html.matches("<i class=\"f\"").count(), 2, "filled for confirmed: {html}");
 }
 
 #[test]
@@ -165,9 +174,11 @@ fn the_orchestrator_reads_goals() {
     assert!(few.contains("3 goals so far › Scoreboard"), "{few}");
     let enough = text(&markup(&all, "orch_enough"));
     assert!(
-        enough.contains("4 of 6 goals met (") && enough.contains("· 2 runs › Scoreboard"),
+        enough.contains("4 of 6") && enough.contains("goals met · 2 runs › Scoreboard"),
         "{enough}"
     );
+    assert!(markup(&all, "orch_enough").contains("sb-track"));
+    assert!(markup(&all, "orch_few").contains("sb-pips"));
     assert!(!enough.contains('$'), "{enough}");
 }
 
@@ -184,8 +195,8 @@ fn changing_the_model_changes_the_hint_from_the_same_data() {
     let Some(all) = rendered() else { return };
     let a = text(&markup(&all, "enough"));
     let b = text(&markup(&all, "same_data_other_model"));
-    assert!(a.contains("7 of 9 confirmed"), "{a}");
-    assert!(b.contains("3 of 5 confirmed"), "{b}");
+    assert!(a.contains("7 of 9") && a.contains("confirmed"), "{a}");
+    assert!(b.contains("3 of 5") && b.contains("confirmed"), "{b}");
     assert_ne!(a, b);
     let c = text(&markup(&all, "same_data_other_harness"));
     assert!(c.contains("no history for this setup"), "{c}");
