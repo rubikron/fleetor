@@ -11,8 +11,8 @@ use std::path::Path;
 use fleetor_core::event::FleetEvent;
 use fleetor_core::pane::PaneId;
 use fleetor_core::scoreboard::{
-    by_composition, by_goal, tally, Call, CompositionGroup, GoalGroup, LineageSummary, RunBound,
-    Scoreboard, TokenPair,
+    by_composition, by_goal, setups, tally, Call, CompositionGroup, GoalGroup, LineageSummary,
+    RunBound, Scoreboard, Setups, TokenPair,
 };
 use fleetor_core::task::TaskRecord;
 use serde::Serialize;
@@ -310,6 +310,14 @@ fn spend_for_board(
 /// The scoreboard of the lineage whose newest run is `id`, counted once however
 /// many times it was reopened (D-160).
 pub fn archived(runs_dir: &Path, id: &str) -> Result<ScoreboardView, String> {
+    let mut view = archived_counts(runs_dir, id)?;
+    let chain = runs::lineage_runs(runs_dir, id);
+    view.spend = spend_for_board(runs_dir, &chain, &view.board, &mut view.errors);
+    Ok(view)
+}
+
+/// [`archived`] without the spend read: counts only.
+fn archived_counts(runs_dir: &Path, id: &str) -> Result<ScoreboardView, String> {
     let chain = runs::lineage_runs(runs_dir, id);
     let lineage = runs::run_dir(runs_dir, id)
         .ok()
@@ -338,14 +346,13 @@ pub fn archived(runs_dir: &Path, id: &str) -> Result<ScoreboardView, String> {
     let events = archived_chain(runs_dir, &chain, &mut errors);
     let mut board = tally(&log, &events, &lineage, &bounds);
     fill_labels(runs_dir, id, &mut board);
-    let spend = spend_for_board(runs_dir, &chain, &board, &mut errors);
     Ok(ScoreboardView {
         id: id.to_string(),
         lineage,
         live: false,
         runs: metas,
         board,
-        spend,
+        spend: Vec::new(),
         errors,
     })
 }
@@ -391,6 +398,30 @@ pub fn live(
     log: &[(i64, FleetEvent)],
     chain: &[FleetEvent],
 ) -> ScoreboardView {
+    let mut view = live_counts(runs_dir, shell, run_id, lineage, log, chain);
+    let seats_dir =
+        crate::placement::pane_config_run(shell, &crate::placement::SessionsId::new(lineage));
+    view.spend = view
+        .board
+        .seats
+        .iter()
+        .filter_map(|seat| {
+            let harness_name = seat.harness.clone()?;
+            Some(live_spend(&seats_dir, seat.pane, &harness_name, seat.model.clone()))
+        })
+        .collect();
+    view
+}
+
+/// [`live`] without the spend read: counts only.
+pub fn live_counts(
+    runs_dir: &Path,
+    shell: &Path,
+    run_id: &str,
+    lineage: &str,
+    log: &[(i64, FleetEvent)],
+    chain: &[FleetEvent],
+) -> ScoreboardView {
     let parents = runs::live_parent(shell)
         .map(|parent| runs::lineage_runs(runs_dir, &parent))
         .unwrap_or_default();
@@ -406,25 +437,49 @@ pub fn live(
     metas.push(RunMeta { id: run_id.to_string(), started_ms: None });
     let mut board = tally(log, chain, lineage, &bounds);
     fill_labels(runs_dir, run_id, &mut board);
-    let seats_dir =
-        crate::placement::pane_config_run(shell, &crate::placement::SessionsId::new(lineage));
-    let spend = board
-        .seats
-        .iter()
-        .filter_map(|seat| {
-            let harness_name = seat.harness.clone()?;
-            Some(live_spend(&seats_dir, seat.pane, &harness_name, seat.model.clone()))
-        })
-        .collect();
     ScoreboardView {
         id: run_id.to_string(),
         lineage: lineage.to_string(),
         live: true,
         runs: metas,
         board,
-        spend,
+        spend: Vec::new(),
         errors: Vec::new(),
     }
+}
+
+/// Setup rows across every archived lineage and the live run (WP-38, D-204).
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct SetupsView {
+    #[serde(flatten)]
+    pub setups: Setups,
+    pub lineages: usize,
+    pub errors: Vec<ReadNote>,
+}
+
+/// Regroup the archives and the live run by setup. The live run, when it is a
+/// reopen, already holds its lineage's archived runs, so that lineage is read once,
+/// from the live stores.
+pub fn setups_all(runs_dir: &Path, live: Option<&ScoreboardView>) -> SetupsView {
+    let mut views: Vec<ScoreboardView> = Vec::new();
+    let mut errors = Vec::new();
+    for row in runs::list(runs_dir) {
+        match archived_counts(runs_dir, &row.id) {
+            Ok(view) => {
+                errors.extend(view.errors.iter().cloned());
+                if live.is_none_or(|l| l.lineage != view.lineage) {
+                    views.push(view);
+                }
+            }
+            Err(e) => errors.push(ReadNote { run: row.id.clone(), what: e }),
+        }
+    }
+    let mut lineages = views.len();
+    if let Some(live) = live {
+        lineages += 1;
+        views.push(live.clone());
+    }
+    SetupsView { setups: setups(views.iter().map(|v| &v.board)), lineages, errors }
 }
 
 /// The comparison across every archived lineage (slice 5, D-166).
@@ -881,5 +936,34 @@ mod tests {
         assert_eq!(g.tokens, Some(TokenPair { input: 10, output: 1 }));
         let loose = view.unattributed.iter().find(|u| u.pane == w1).unwrap();
         assert_eq!(loose.tokens, TokenPair { input: 7, output: 1 });
+    }
+
+    /// Two lineages add up under one setup; a reopened lineage is one lineage; the
+    /// live run replaces the archived copy of its own lineage.
+    #[test]
+    fn setups_regroup_every_lineage_once_and_the_live_run_replaces_its_own() {
+        let runs = scratch("setups");
+        let w1 = PaneId::Worker(1);
+        let take = || ChainEntry::TakenUp { note: None };
+        archive_run(&runs, "a", None, "a", 0);
+        archive_run(&runs, "b", Some("a"), "a", 0);
+        archive_run(&runs, "c", None, "c", 0);
+        let t1 = task(1, "a", "a", vec![(w1, take())]);
+        write_tasks(&runs, "a", std::slice::from_ref(&t1));
+        write_tasks(&runs, "b", &[t1]);
+        write_tasks(&runs, "c", &[task(1, "c", "c", vec![(w1, take())])]);
+
+        let all = setups_all(&runs, None);
+        assert_eq!(all.lineages, 2, "a and b are one lineage");
+        let row = &all.setups.rows[0];
+        assert_eq!(
+            (row.n, row.harness.as_deref(), row.model.as_deref()),
+            (2, Some("claude-code"), Some("sonnet"))
+        );
+
+        let live = ScoreboardView { lineage: "c".into(), live: true, ..Default::default() };
+        let with_live = setups_all(&runs, Some(&live));
+        assert_eq!(with_live.lineages, 2);
+        assert_eq!(with_live.setups.rows[0].n, 1, "c's archive is replaced by the live view");
     }
 }

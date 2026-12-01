@@ -584,6 +584,59 @@ const pty = Object.fromEntries(
   ]),
 );
 
+const wilson = (k: number, n: number) => {
+  const z2 = 1.96 * 1.96;
+  const p = k / n;
+  const d = 1 + z2 / n;
+  const c = (p + z2 / (2 * n)) / d;
+  const h = (1.96 * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / d;
+  return { pct: p * 100, lo: Math.max(0, (c - h) * 100), hi: Math.min(100, (c + h) * 100) };
+};
+const measure = (k: number, n: number) => ({ k, n, interval: n >= 5 ? wilson(k, n) : null });
+const setupRow = (
+  role: "orch" | "worker",
+  harness: string,
+  model: string,
+  n: number,
+  confirmed: number,
+  rework: number | null,
+  gap: number | null,
+) => ({
+  role,
+  harness,
+  model,
+  n,
+  enough: n >= 5,
+  confirmed: measure(confirmed, n),
+  rework: rework === null ? null : measure(rework, n),
+  check_gap: gap === null ? null : measure(gap, n),
+});
+const confirmedBand = (rows: ReturnType<typeof setupRow>[]) => {
+  const ivs = rows.filter((r) => r.role === "worker" && r.enough).map((r) => r.confirmed.interval!);
+  const lo = Math.max(...ivs.map((i) => i.lo));
+  const hi = Math.min(...ivs.map((i) => i.hi));
+  return ivs.length >= 2 && lo <= hi ? { setups: ivs.length, lo, hi } : null;
+};
+const setupsOf = (rows: ReturnType<typeof setupRow>[]) => ({
+  rows,
+  tasks: rows.filter((r) => r.role === "worker").reduce((a, r) => a + r.n, 0),
+  overlap: confirmedBand(rows),
+  lineages: 4,
+  errors: [],
+});
+const setups = setupsOf([
+  setupRow("orch", "claude", "opus", 3, 2, null, null),
+  setupRow("worker", "claude", "sonnet", 9, 7, 3, 1),
+  setupRow("worker", "opencode", "beam-free", 7, 4, 2, 0),
+  setupRow("worker", "codex", "gpt-5.6-terra", 5, 4, 1, 1),
+  setupRow("worker", "cursor", "auto", 3, 2, 1, 0),
+]);
+const setupsEarly = setupsOf([
+  setupRow("worker", "claude", "sonnet", 4, 3, 1, 0),
+  setupRow("worker", "opencode", "beam-free", 4, 2, 2, 0),
+  setupRow("worker", "cursor", "auto", 3, 2, 1, 0),
+]);
+
 console.log(
   JSON.stringify(
     {
@@ -600,6 +653,7 @@ console.log(
       scoreboard: { live: scoreboardLive, [A1]: scoreboardA, [A2]: scoreboardA, [B1]: scoreboardB },
       compare,
       goals,
+      setups: { default: setups, early: setupsEarly },
       pty,
     },
     null,

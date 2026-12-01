@@ -2349,6 +2349,232 @@
   ],
   "errors": []
  },
+ "setups": {
+  "default": {
+   "rows": [
+    {
+     "role": "orch",
+     "harness": "claude",
+     "model": "opus",
+     "n": 3,
+     "enough": false,
+     "confirmed": {
+      "k": 2,
+      "n": 3,
+      "interval": null
+     },
+     "rework": null,
+     "check_gap": null
+    },
+    {
+     "role": "worker",
+     "harness": "claude",
+     "model": "sonnet",
+     "n": 9,
+     "enough": true,
+     "confirmed": {
+      "k": 7,
+      "n": 9,
+      "interval": {
+       "pct": 77.77777777777779,
+       "lo": 45.25833436728054,
+       "hi": 93.67762376877728
+      }
+     },
+     "rework": {
+      "k": 3,
+      "n": 9,
+      "interval": {
+       "pct": 33.33333333333333,
+       "lo": 12.058159868274293,
+       "hi": 64.58026525009102
+      }
+     },
+     "check_gap": {
+      "k": 1,
+      "n": 9,
+      "interval": {
+       "pct": 11.11111111111111,
+       "lo": 1.9890371327130536,
+       "hi": 43.50062147680601
+      }
+     }
+    },
+    {
+     "role": "worker",
+     "harness": "opencode",
+     "model": "beam-free",
+     "n": 7,
+     "enough": true,
+     "confirmed": {
+      "k": 4,
+      "n": 7,
+      "interval": {
+       "pct": 57.14285714285714,
+       "lo": 25.04542304090258,
+       "hi": 84.17830777373732
+      }
+     },
+     "rework": {
+      "k": 2,
+      "n": 7,
+      "interval": {
+       "pct": 28.57142857142857,
+       "lo": 8.221716570901549,
+       "hi": 64.10709098517873
+      }
+     },
+     "check_gap": {
+      "k": 0,
+      "n": 7,
+      "interval": {
+       "pct": 0,
+       "lo": 0,
+       "hi": 35.433884297520656
+      }
+     }
+    },
+    {
+     "role": "worker",
+     "harness": "codex",
+     "model": "gpt-5.6-terra",
+     "n": 5,
+     "enough": true,
+     "confirmed": {
+      "k": 4,
+      "n": 5,
+      "interval": {
+       "pct": 80,
+       "lo": 37.55282641185388,
+       "hi": 96.37768390302125
+      }
+     },
+     "rework": {
+      "k": 1,
+      "n": 5,
+      "interval": {
+       "pct": 20,
+       "lo": 3.6223160969787447,
+       "hi": 62.44717358814613
+      }
+     },
+     "check_gap": {
+      "k": 1,
+      "n": 5,
+      "interval": {
+       "pct": 20,
+       "lo": 3.6223160969787447,
+       "hi": 62.44717358814613
+      }
+     }
+    },
+    {
+     "role": "worker",
+     "harness": "cursor",
+     "model": "auto",
+     "n": 3,
+     "enough": false,
+     "confirmed": {
+      "k": 2,
+      "n": 3,
+      "interval": null
+     },
+     "rework": {
+      "k": 1,
+      "n": 3,
+      "interval": null
+     },
+     "check_gap": {
+      "k": 0,
+      "n": 3,
+      "interval": null
+     }
+    }
+   ],
+   "tasks": 24,
+   "overlap": {
+    "setups": 3,
+    "lo": 45.25833436728054,
+    "hi": 84.17830777373732
+   },
+   "lineages": 4,
+   "errors": []
+  },
+  "early": {
+   "rows": [
+    {
+     "role": "worker",
+     "harness": "claude",
+     "model": "sonnet",
+     "n": 4,
+     "enough": false,
+     "confirmed": {
+      "k": 3,
+      "n": 4,
+      "interval": null
+     },
+     "rework": {
+      "k": 1,
+      "n": 4,
+      "interval": null
+     },
+     "check_gap": {
+      "k": 0,
+      "n": 4,
+      "interval": null
+     }
+    },
+    {
+     "role": "worker",
+     "harness": "opencode",
+     "model": "beam-free",
+     "n": 4,
+     "enough": false,
+     "confirmed": {
+      "k": 2,
+      "n": 4,
+      "interval": null
+     },
+     "rework": {
+      "k": 2,
+      "n": 4,
+      "interval": null
+     },
+     "check_gap": {
+      "k": 0,
+      "n": 4,
+      "interval": null
+     }
+    },
+    {
+     "role": "worker",
+     "harness": "cursor",
+     "model": "auto",
+     "n": 3,
+     "enough": false,
+     "confirmed": {
+      "k": 2,
+      "n": 3,
+      "interval": null
+     },
+     "rework": {
+      "k": 1,
+      "n": 3,
+      "interval": null
+     },
+     "check_gap": {
+      "k": 0,
+      "n": 3,
+      "interval": null
+     }
+    }
+   ],
+   "tasks": 11,
+   "overlap": null,
+   "lineages": 4,
+   "errors": []
+  }
+ },
  "pty": {
   "orch": "\u001b[2m$ claude in /Users/demo/projects/ledgerline\u001b[0m\r\n\r\n\u001b[33m>\u001b[0m Task 3 came back not met. Sending it back to worker-2.\r\n  cargo test -p billing pdf\r\n  \u001b[32mtest result: ok. 7 passed; 0 failed\u001b[0m\r\n",
   "worker-1": "\u001b[2m$ agent in /Users/demo/projects/ledgerline\u001b[0m\r\n\r\n\u001b[33m>\u001b[0m Running the check before I post a receipt.\r\n  cargo test -p billing pdf\r\n  \u001b[32mtest result: ok. 7 passed; 0 failed\u001b[0m\r\n",
