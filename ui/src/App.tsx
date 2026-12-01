@@ -75,6 +75,11 @@ export function App() {
     if (view === "history" || view === "scoreboard") refreshRuns();
   }, [view, refreshRuns]);
   const scoreboard = useScoreboard(view === "scoreboard");
+  const [taskRequest, setTaskRequest] = useState<{ number: number; nonce: number } | null>(null);
+  const openTask = useCallback((number: number) => {
+    setTaskRequest({ number, nonce: Date.now() });
+    setView("tasks");
+  }, []);
   // The WP-04 live gauge: polls only once the fleet is actually running —
   // before `started`, no pane exists to sample and every tick would just be
   // an empty roster.
@@ -283,7 +288,7 @@ export function App() {
             </div>
 
             <div className={`stage-view ${view === "tasks" ? "" : "is-hidden"}`}>
-              <TaskBoard chain={fleet.chain} store={fleet.taskStore} ops={TASK_OPS} panes={fleet.panes} />
+              <TaskBoard chain={fleet.chain} store={fleet.taskStore} ops={TASK_OPS} panes={fleet.panes} openRequest={taskRequest} />
             </div>
 
             <div className={`stage-view ${view === "integration" ? "" : "is-hidden"}`}>
@@ -305,7 +310,7 @@ export function App() {
             </div>
 
             <div className={`stage-view ${view === "scoreboard" ? "" : "is-hidden"}`}>
-              <Scoreboard state={scoreboard} />
+              <Scoreboard state={scoreboard} onOpenTask={openTask} />
             </div>
 
             <div className={`stage-view ${view === "settings" ? "" : "is-hidden"}`}>

@@ -2,11 +2,15 @@
 // plots rates with their intervals; it never grades, ranks or sums into a score
 // (D-092, D-160). The numbers come from `fleetor_core::scoreboard`; this renders them.
 
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import type { ScoreboardState } from "../fleet/useScoreboard";
 import type { SetupInterval, SetupMeasure, SetupRow } from "../fleet/types";
 import { nextSort, sortRows, type Sort, type SortKey } from "../fleet/scoreboardSort";
 import { sameSetup } from "../fleet/setupHint";
+import type { SetupDetail } from "../fleet/types";
+import { Drill } from "./ScoreboardDrill";
+
+const keyOf = (r: SetupRow) => `${r.role}-${r.harness}-${r.model}`;
 
 const WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const round = (x: number) => Math.round(x);
@@ -117,13 +121,38 @@ function CostCell({ cost }: { cost: SetupRow["cost"] }) {
   return <span className="sb-txt sb-mute">{words}</span>;
 }
 
-function Row({ row, band }: { row: SetupRow; band?: { lo: number; hi: number } }) {
+function Row({
+  row,
+  band,
+  open,
+  onToggle,
+}: {
+  row: SetupRow;
+  band?: { lo: number; hi: number };
+  open: boolean;
+  onToggle: () => void;
+}) {
   const orch = row.role === "orch";
   const name = [row.harness ?? "not recorded", row.model ?? "not recorded"].join(" · ");
   return (
-    <div className={`sb-row ${row.enough ? "" : "sb-row--small"}`}>
+    <div
+      className={`sb-row sb-row--click ${row.enough ? "" : "sb-row--small"} ${open ? "sb-row--open" : ""}`}
+      role="button"
+      tabIndex={0}
+      aria-expanded={open}
+      onClick={onToggle}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onToggle();
+        }
+      }}
+    >
       <span className="sb-setup">
-        <span className="role">{row.role}</span>
+        <span className="role">
+          <span className="sb-car" aria-hidden="true">{open ? "▾" : "▸"}</span>
+          {row.role}
+        </span>
         <b>{name}</b>
       </span>
       <span className="sb-nn">{row.n}</span>
@@ -220,11 +249,27 @@ function Filters({ state }: { state: ScoreboardState }) {
 export function Scoreboard({
   state,
   initialSort = null,
+  onOpenTask,
+  initialOpen = null,
+  initialDetail = null,
 }: {
   state: ScoreboardState;
   initialSort?: Sort | null;
+  onOpenTask?: (task: number) => void;
+  /// Which row starts open, and its evidence; the render probe uses these.
+  initialOpen?: string | null;
+  initialDetail?: SetupDetail | null;
 }) {
   const [sort, setSort] = useState<Sort | null>(initialSort);
+  const [open, setOpen] = useState<string | null>(initialOpen);
+  const line = (r: SetupRow, band?: { lo: number; hi: number }) => (
+    <Fragment key={keyOf(r)}>
+      <Row row={r} band={band} open={open === keyOf(r)} onToggle={() => setOpen(open === keyOf(r) ? null : keyOf(r))} />
+      {open === keyOf(r) && (
+        <Drill row={r} filter={state.filter} onOpenTask={onOpenTask} detail={initialDetail} />
+      )}
+    </Fragment>
+  );
   const view = state.setups;
   const focus = state.focus ?? null;
   const rows = sortRows(
@@ -299,15 +344,11 @@ export function Scoreboard({
           )}
           <div className="sb-tbl">
             <Header sort={sort} onSort={(key) => setSort((cur) => nextSort(cur, key))} />
-            {enough.map((r) => (
-              <Row key={`${r.role}-${r.harness}-${r.model}`} row={r} band={band} />
-            ))}
+            {enough.map((r) => line(r, band))}
             {enough.length > 0 && small.length > 0 && (
               <div className="sb-divider">not enough data (n &lt; 5)</div>
             )}
-            {small.map((r) => (
-              <Row key={`${r.role}-${r.harness}-${r.model}`} row={r} />
-            ))}
+            {small.map((r) => line(r))}
           </div>
           {enough.length > 0 && (
             <p className="score-foot">
