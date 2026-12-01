@@ -13,9 +13,10 @@
 // harness name would be the archaeology the seam exists to end (C57), and
 // `src-tauri/tests/gate_pickers.rs` fails the build if one appears.
 
-import { statusTone, STATUS_LABEL } from "../lib/statusTone";
+import { paneTone } from "../lib/attention";
+import { AttentionWord } from "./AttentionWord";
 import { PaneGauge } from "./PaneGauge";
-import type { GaugeReading, PaneIdentity, PaneStatus } from "../fleet/types";
+import type { Attention, GaugeReading, PaneIdentity, PaneStatus } from "../fleet/types";
 
 interface HarnessMarkProps {
   /// What this pane was placed as, or `undefined` for a pane that has not
@@ -50,6 +51,8 @@ interface PaneHeadProps {
   status: PaneStatus;
   identity?: PaneIdentity;
   gauge?: GaugeReading;
+  /// What the shell observed of this pane; absent keeps the status word (WP-35).
+  attention?: Attention;
   /// Rendered as a control only once the fleet has started.
   started?: boolean;
   onRestart?: () => void;
@@ -68,12 +71,13 @@ export function PaneHead({
   status,
   identity,
   gauge,
+  attention,
   started,
   onRestart,
 }: PaneHeadProps) {
   return (
     <div className="pane__head">
-      <span className={`dot dot--${statusTone(status)}`} />
+      <span className={`dot dot--${paneTone(status, attention)}`} />
       <span className="mono pane__title">{label}</span>
       {identity && (
         <span className="pane__harness">
@@ -84,7 +88,7 @@ export function PaneHead({
       )}
       <PaneGauge reading={gauge} block="pane__gauge" className="mono pane__meta" />
       <span className="grow" style={{ flex: "1 1 auto" }} />
-      <span className={`pane__status pane__status--${statusTone(status)}`}>{STATUS_LABEL[status]}</span>
+      <AttentionWord status={status} attention={attention} block="pane__status" />
       {started && onRestart && (
         <button className="pane__ctl" onClick={onRestart}>
           Restart

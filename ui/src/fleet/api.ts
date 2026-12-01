@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import {
   paneKey,
+  type Attention,
   type BootSnapshot,
   type ChainEvent,
   type FleetConfig,
@@ -105,6 +106,11 @@ export function setSeats(seats: FleetSeats): Promise<GateState> {
 /// a crash — see `useContextGauge`.
 export function fetchRoster(): Promise<PaneEntry[]> {
   return invoke<PaneEntry[]>("fleet_roster");
+}
+
+/// What each pane's attention word is right now (WP-35). Observation only.
+export function fetchAttention(): Promise<Attention[]> {
+  return invoke<Attention[]>("fleet_attention");
 }
 
 // --- the operator's own messages (WP-07) --------------------------------------

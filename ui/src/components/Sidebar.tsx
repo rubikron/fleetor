@@ -35,6 +35,8 @@
 // it's a real, working destination.
 
 import type { ReactNode } from "react";
+import type { AttentionMap } from "../fleet/types";
+import { needYou, needYouTitle } from "../lib/attention";
 
 // The views the rail offers. `src-tauri/tests/views.rs` reads this union.
 export type View =
@@ -49,6 +51,7 @@ interface SidebarProps {
   view: View;
   onSelect: (view: View) => void;
   messageCount: number;
+  attention?: AttentionMap;
   collapsed: boolean;
   onToggleCollapse: () => void;
 }
@@ -135,14 +138,17 @@ export function Sidebar({
   view,
   onSelect,
   messageCount,
+  attention = {},
   collapsed,
   onToggleCollapse,
 }: SidebarProps) {
+  const needing = needYou(attention);
   return (
     <nav className={`sidebar ${collapsed ? "sidebar--collapsed" : ""}`}>
       <div className="sidebar__nav" role="tablist" aria-label="Workspace views">
         {WORKSPACE.map((item) => {
           const unread = item.view === "feed" && messageCount > 0;
+          const needs = item.view === "fleet" && needing.length > 0;
           return (
             <button
               key={item.view}
@@ -154,11 +160,17 @@ export function Sidebar({
               // has to survive as a tooltip and as the accessible name.
               // Expanded, a row that has to be told apart from its neighbour
               // says which question it answers instead.
-              title={collapsed ? item.label : item.hint}
+              title={needs ? needYouTitle(needing) : collapsed ? item.label : item.hint}
               aria-label={collapsed ? item.label : undefined}
             >
               <span className="nav__icon">{ICONS[item.view]}</span>
               <span className="nav__label">{item.label}</span>
+              {needs && (
+                <>
+                  <span className="nav__count nav__count--attention">{needing.length}</span>
+                  <span className="nav__dot nav__dot--attention" aria-hidden="true" />
+                </>
+              )}
               {unread && (
                 <>
                   <span className="nav__count">{messageCount}</span>
