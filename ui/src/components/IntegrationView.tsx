@@ -407,7 +407,10 @@ export function IntegrationView({
   useEffect(() => {
     if (!active) return;
     let live = true;
+    let busy = false;
     const read = async () => {
+      if (busy) return;
+      busy = true;
       try {
         const fast = await fetchIntegration(receipts.current, false);
         if (!live) return;
@@ -428,6 +431,8 @@ export function IntegrationView({
         setState({ kind: "ready", read: full, at: Date.now(), predicting: false });
       } catch (e) {
         if (live) setState({ kind: "error", message: String(e), at: Date.now() });
+      } finally {
+        busy = false;
       }
     };
     void read();
