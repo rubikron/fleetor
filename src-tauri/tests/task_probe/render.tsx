@@ -185,6 +185,10 @@ const CALLS = [
   { at: T0 + 5.0 * 60_000, tool: "ran", what: 'git commit -m "baseline check"' },
   { at: T0 + 5.1 * 60_000, tool: "ran", what: 'fleet done 2 --check "test -f notes/baseline.txt"' },
 ];
+const MANY = [
+  ...CALLS,
+  ...Array.from({ length: 8 }, (_, i) => ({ at: T0 + (5.2 + i / 10) * 60_000, tool: i % 2 ? "read" : "ran", what: `step ${i}` })),
+];
 const ACTED: TimelineExtra[] = [{ kind: "actions", at: T0 + 4.5 * 60_000, by: "worker-2", harness: "claude-code", calls: CALLS }];
 const BLIND: TimelineExtra[] = [{ kind: "actions", at: T0 + 4.5 * 60_000, by: "worker-2", harness: "cursor", calls: null }];
 
@@ -207,6 +211,8 @@ process.stdout.write(
     ),
     acted: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={LIVE} ops={OPS} initialOpen={2} initialExtras={ACTED} />),
     actedOpen: renderToStaticMarkup(<Actions by="worker-2" harness="claude-code" calls={CALLS} defaultOpen />),
+    manyOpen: renderToStaticMarkup(<Actions by="worker-2" harness="claude-code" calls={MANY} defaultOpen />),
+    manyAll: renderToStaticMarkup(<Actions by="worker-2" harness="claude-code" calls={MANY} defaultOpen defaultAll />),
     blind: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={LIVE} ops={OPS} initialOpen={2} initialExtras={BLIND} />),
     readonly: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={GATE} ops={OPS} initialOpen={2} />),
     newGoal: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={LIVE} ops={OPS} initialForm="goal" />),

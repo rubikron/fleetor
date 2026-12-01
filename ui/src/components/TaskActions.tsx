@@ -22,10 +22,13 @@ export function summarize(calls: ActionCall[]): string[] {
   return [edited.length ? `edited ${edited.join(", ")}` : "", ran.length ? `ran ${ran.join(", ")}` : ""].filter(Boolean);
 }
 
+const SHOWN = 6;
+
 const shownHarness = (harness: string) => harness.replace(/-code$/, "");
 
-export function Actions({ by, harness, calls, defaultOpen = false }: { by: PaneId; harness: string; calls: ActionCall[] | null; defaultOpen?: boolean }) {
+export function Actions({ by, harness, calls, defaultOpen = false, defaultAll = false }: { by: PaneId; harness: string; calls: ActionCall[] | null; defaultOpen?: boolean; defaultAll?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
+  const [all, setAll] = useState(defaultAll);
   if (!calls) {
     return (
       <li className="chain__entry chain__entry--actions">
@@ -45,9 +48,16 @@ export function Actions({ by, harness, calls, defaultOpen = false }: { by: PaneI
       </button>
       {open && (
         <div className="chain__calls">
-          {calls.map((c, i) => (
+          {(all ? calls : calls.slice(0, SHOWN)).map((c, i) => (
             <CallRow key={i} call={c} />
           ))}
+          {!all && calls.length > SHOWN && (
+            <button type="button" className="chain__more" onClick={() => setAll(true)}>
+              <span>…</span>
+              <span>{calls.length - SHOWN} more</span>
+              <span>{distinct(calls.slice(SHOWN).map((c) => c.tool)).join(", ")}</span>
+            </button>
+          )}
         </div>
       )}
     </li>
