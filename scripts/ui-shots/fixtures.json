@@ -998,7 +998,7 @@
   {
    "commit": "c0d8f55",
    "known": true,
-   "in_integration": false,
+   "in_integration": true,
    "in_trunk": false
   },
   {
