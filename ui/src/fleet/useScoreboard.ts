@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { scoreboardSetups } from "./api";
 import type { SetupsView } from "./types";
+import type { SetupKey } from "./setupHint";
 
 export interface ScoreboardFilter {
   repo: string | null;
@@ -16,12 +17,16 @@ export interface ScoreboardState {
   loading: boolean;
   filter: ScoreboardFilter;
   setFilter: (next: Partial<ScoreboardFilter>) => void;
+  /// Shows only this setup's row; set by the start gate's link, cleared by its chip.
+  focus?: SetupKey | null;
+  setFocus?: (focus: SetupKey | null) => void;
 }
 
 export function useScoreboard(active: boolean): ScoreboardState {
   const [setups, setSetups] = useState<SetupsView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [focus, setFocus] = useState<SetupKey | null>(null);
   const [filter, setFilterState] = useState<ScoreboardFilter>({ repo: null, days: null });
 
   useEffect(() => {
@@ -42,5 +47,21 @@ export function useScoreboard(active: boolean): ScoreboardState {
   }, [active, filter]);
 
   const setFilter = (next: Partial<ScoreboardFilter>) => setFilterState((f) => ({ ...f, ...next }));
-  return { setups, error, loading, filter, setFilter };
+  return { setups, error, loading, filter, setFilter, focus, setFocus };
+}
+
+/// The setups the start gate hints from: read once when the gate mounts, never again,
+/// with no filters. A failed read leaves it null and the gate shows no hints.
+export function useGateSetups(): SetupsView | null {
+  const [setups, setSetups] = useState<SetupsView | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    scoreboardSetups(null, null)
+      .then((v) => !cancelled && setSetups(v))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return setups;
 }

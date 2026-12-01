@@ -490,18 +490,18 @@ const harness = (name: string, o: Record<string, unknown>) => ({
 
 const gate = {
   harnesses: [
-    harness("claude", { account: "subscription login", version: "2.1.4", models: [model("claude-opus-4-7", "Opus 4.7"), model("claude-sonnet-4-6", "Sonnet 4.6")] }),
+    harness("claude", { account: "subscription login", version: "2.1.4", models: [model("opus", "Opus 4.7"), model("sonnet", "Sonnet 4.6")] }),
     harness("codex", { account: "ChatGPT login", version: "0.58.0", models: [model("gpt-5.1-codex", "GPT-5.1 Codex")] }),
-    harness("opencode", { account: "provider API key", version: "1.4.2", provider: "deepseek", models: [model("deepseek-v3.2", "DeepSeek V3.2")] }),
-    harness("cursor", { account: "Cursor login", version: "2025.11", models: [model("composer-1", "Composer 1")] }),
+    harness("opencode", { account: "provider API key", version: "1.4.2", provider: "deepseek", models: [model("beam-free", "Beam Free")] }),
+    harness("cursor", { account: "Cursor login", version: "2025.11", models: [model("auto", "Auto")] }),
   ],
   seats: {
-    orch: { harness: "claude", model: "claude-opus-4-7" },
+    orch: { harness: "claude", model: "opus" },
     workers: [
-      { harness: "claude", model: "claude-sonnet-4-6" },
+      { harness: "claude", model: "sonnet" },
       { harness: "codex", model: "gpt-5.1-codex" },
-      { harness: "opencode", model: "deepseek-v3.2" },
-      { harness: "cursor", model: "composer-1" },
+      { harness: "opencode", model: "beam-free" },
+      { harness: "cursor", model: "auto" },
     ],
   },
   verdict: {
@@ -697,6 +697,7 @@ const setupRow = (
   harness,
   model,
   n,
+  runs: Math.ceil(n / 2.25),
   enough: n >= 5,
   confirmed: measure(confirmed, n),
   rework: rework === null ? null : measure(rework, n),

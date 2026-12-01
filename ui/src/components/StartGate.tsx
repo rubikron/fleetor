@@ -41,6 +41,9 @@ import {
   type ModelOffer,
 } from "../fleet/types";
 import { offerFor, useSeatPickers } from "../ui/useSeatPickers";
+import { setupHint, type SeatRole, type SetupKey } from "../fleet/setupHint";
+import type { SetupsView } from "../fleet/types";
+import { SetupHintLine } from "./SetupHintLine";
 
 /// **What FLEETOR is and is not deciding about a model** (M16).
 ///
@@ -107,6 +110,11 @@ export interface SeatRowProps {
   showFacts?: boolean;
   /// This row is the orchestrator's, where a workers-only harness is disabled.
   orchestrator?: boolean;
+  /// What the record holds, read once by the gate; absent or null shows no hint.
+  setups?: SetupsView | null;
+  onScoreboard?: (key: SetupKey) => void;
+  /// Which setups' rows this seat reads; the orchestrator's are goals.
+  role?: SeatRole;
 }
 
 /// One seat's harness and model, with the harness's own facts beneath them.
@@ -126,11 +134,15 @@ export function SeatRow({
   aside,
   showFacts = true,
   orchestrator = false,
+  setups = null,
+  onScoreboard,
+  role = "worker",
 }: SeatRowProps) {
   const offer = offerFor(gate, seat.harness);
   const models = modelsFor(gate, seat);
   const [typed, setTyped] = useState<string | null>(null);
   const shown = typed ?? seat.model ?? "";
+  const hint = setupHint(setups, role, seat.harness, seat.model);
 
   return (
     <li className="seat-row">
@@ -217,6 +229,7 @@ export function SeatRow({
           )}
         </div>
       </div>
+      {hint !== null && <SetupHintLine hint={hint} onScoreboard={onScoreboard} />}
       {showFacts && <p className="seat-row__facts">{factsFor(offer)}</p>}
       {/* **The way out, beside what is wrong** (#51). The line above is the vendor's
           own sentence about the state and it is correct and it is a dead end; this

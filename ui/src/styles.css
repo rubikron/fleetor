@@ -2547,3 +2547,18 @@ button.homepage__run:disabled { cursor: default; }
 .sb-chip.is-on { background: var(--fg); color: var(--page); }
 .sb-row--head .sb-caret { display: inline; }
 .sb-row--head .r .sb-sort { white-space: normal; }
+
+/* WP-38 ticket 05 */
+.seat-row__hint { grid-column: 2; margin: 0; font-family: var(--sans); font-size: var(--t-label); line-height: 1.5; color: var(--fg-mute); }
+.seat-row__hint .mono { font-family: var(--mono); color: var(--fg-dim); letter-spacing: 0; word-spacing: -0.15em; }
+.seat-row__hint-link { all: unset; margin-left: 0.5rem; color: var(--fg); text-decoration: underline; cursor: pointer; white-space: nowrap; }
+.seat-row__hint-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seat-row__hint-nb { white-space: nowrap; }
+.seat-row__hint--rich { display: flex; align-items: center; gap: 0.75rem; }
+.seat-row__hint-block { flex: none; width: 8rem; }
+.seat-row__hint .sb-wh { gap: 0.3rem; }
+.seat-row__hint .sb-wh .v { grid-template-areas: "b b" "em em"; }
+.seat-row__hint .sb-wh .v b { font-size: 0.8rem; }
+.seat-row__hint .sb-wh .v em::after { content: none; }
+.seat-row__hint-text { min-width: 0; }
+.seat-row__hint .sb-pips.seat-row__hint-block { width: auto; }
