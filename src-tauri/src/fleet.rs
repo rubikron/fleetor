@@ -2210,6 +2210,13 @@ pub fn run_events(id: String, after: i64) -> Result<Vec<WireEvent>, String> {
         .collect())
 }
 
+/// The Scoreboard of the lineage whose newest run is `id` (WP-34, D-160):
+/// counted from the archive, read-only, on demand.
+#[tauri::command(async)]
+pub fn scoreboard_lineage(id: String) -> Result<crate::scoreboard::ScoreboardView, String> {
+    crate::scoreboard::archived(&runs::runs_dir(layout().root()), &id)
+}
+
 /// Give a run a name that means something to the operator.
 #[tauri::command]
 pub fn run_rename(id: String, label: String) -> Result<(), String> {

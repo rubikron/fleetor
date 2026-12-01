@@ -2248,3 +2248,39 @@ button.homepage__run:disabled { cursor: default; }
    counts beside it are larger than one sitting (R1). */
 .run__chip--gold { color: var(--gold); }
 .run__label:disabled { opacity: 0.55; cursor: default; }
+
+/* the Scoreboard (WP-34, D-160): the Tasks view's shell and controls, with the
+   mockup's table and cards. Counts only — no colour ranks a seat; coral marks a
+   read error and nothing else. */
+.score-view { gap: 0.9rem; }
+.score-scope { display: flex; flex-wrap: wrap; gap: 0.4rem 0.6rem; align-items: center; color: var(--fg-mute); }
+.score-tbl { display: grid; border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; background: var(--page); }
+.score-row {
+  display: grid; grid-template-columns: 11.5rem repeat(8, minmax(5rem, 1fr)); gap: 0.5rem;
+  padding: 0.45rem 0.65rem; align-items: baseline; border-top: 1px solid var(--border-soft);
+}
+.score-row--head {
+  background: var(--surface); font-size: var(--t-label); letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--fg-mute); align-items: end; border-top: 0;
+}
+.score-row .n { font-variant-numeric: tabular-nums; color: var(--fg); }
+.score-row .n small { color: var(--fg-mute); font-size: 0.8em; }
+.score-row .seat { color: var(--fg); font-weight: 600; min-width: 0; }
+.score-row .seat small { display: block; font-weight: 400; color: var(--fg-mute); font-size: 0.8em; }
+.score-row--sub { background: var(--surface); }
+.score-row--sub .seat { font-weight: 400; color: var(--fg-dim); padding-left: 0.9rem; }
+.score-expand { font: inherit; font-weight: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.score-expand:hover { text-decoration: underline; }
+.score-spend { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.65rem; }
+.score-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
+.score-card .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.score-card .hd b { color: var(--fg); }
+.score-card .unit { font-size: var(--t-label); color: var(--fg-mute); text-align: right; }
+.score-card .ln { display: flex; justify-content: space-between; gap: 0.4rem; color: var(--fg-dim); }
+.score-card .ln span:last-child { color: var(--fg); font-variant-numeric: tabular-nums; text-align: right; }
+.score-card .ln.d span, .score-card .na, .score-view .na { color: var(--fg-mute); }
+.score-foot { margin: 0; color: var(--fg-mute); font-size: var(--t-label); max-width: 80ch; line-height: 1.5; }
+.score-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; padding: 2.2rem 1.2rem; text-align: center; color: var(--fg-mute); }
+.score-center strong { color: var(--fg); }
+.score-err { border: 1px solid var(--coral); border-radius: var(--radius); padding: 0.45rem 0.75rem; display: flex; gap: 0.6rem; align-items: baseline; color: var(--fg-dim); }
+.score-err b { color: var(--coral); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; flex: none; }
