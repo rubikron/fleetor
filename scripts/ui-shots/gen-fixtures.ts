@@ -562,12 +562,12 @@ const integration = {
       slot: 3,
       branch: `fleet/${SESSION}/worker-3`,
       exists: true,
-      tip: sha("c0d8f55"),
-      vs_trunk: { ahead: 4, behind: 0 },
-      vs_integration: { ahead: 0, behind: 0 },
-      in_integration: true,
-      receipt: { commit: "c0d8f55", known: true, at_tip: true, in_integration: true },
-      prediction: null,
+      tip: sha("e5a7310"),
+      vs_trunk: { ahead: 5, behind: 0 },
+      vs_integration: { ahead: 1, behind: 0 },
+      in_integration: false,
+      receipt: { commit: "c0d8f55", known: true, at_tip: false, in_integration: true },
+      prediction: { state: "clean" },
     },
     {
       slot: 4,
@@ -584,7 +584,11 @@ const integration = {
 };
 
 const noBranch = { ...integration, integration: null, integration_vs_trunk: null, trunk_merge: null };
+const [w1, w2, w3, w4] = integration.rows;
+const ready3 = { ...w3, tip: sha("c0d8f55"), vs_integration: { ahead: 4, behind: 0 }, receipt: { commit: "c0d8f55", known: true, at_tip: true, in_integration: false } };
 const integrationVariants = {
+  ready: { ...integration, rows: [w1, { ...w2, prediction: { state: "clean" } }, ready3, w4] },
+  quiet: { ...integration, rows: [w1, w4] },
   conflict: { ...integration, trunk_merge: { state: "conflict", paths: ["billing/render.rs"] } },
   level: { ...integration, integration_vs_trunk: { ahead: 0, behind: 0 }, trunk_merge: null },
   detached: { ...integration, trunk: null, detached: true, integration_vs_trunk: null, trunk_merge: null },
