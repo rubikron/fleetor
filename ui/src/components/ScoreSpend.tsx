@@ -13,18 +13,29 @@ function count(n: number): string {
   return String(n);
 }
 
-const inOut = (t: ScoreTokens) => `${count(t.input)} in · ${count(t.output)} out`;
+const inOut = (t: ScoreTokens) =>
+  t.total > 0 ? t.total.toLocaleString("en-US") : `${count(t.input)} in · ${count(t.output)} out`;
+
+/// The parts of a token figure a vendor writes beside input and output.
+function extras(t: ScoreTokens): string {
+  const parts = [
+    t.reasoning > 0 && `reasoning ${count(t.reasoning)}`,
+    t.cache_read > 0 && `cache read ${count(t.cache_read)}`,
+    t.cache_write > 0 && `cache write ${count(t.cache_write)}`,
+  ].filter(Boolean);
+  return parts.join(" · ");
+}
 const seatName = (s: ScoreSpend) => [s.pane, s.model].filter(Boolean).join(" · ");
 
-function Amount({ money, live }: { money: ScoreMoney; live: boolean }) {
-  if (live) return <span>{inOut(money.tokens)}</span>;
+function Amount({ money, live, priced }: { money: ScoreMoney; live: boolean; priced: boolean }) {
+  if (live || !priced) return <span>{inOut(money.tokens)}</span>;
   if (money.usd !== null) return <span>{usd(money.usd)}</span>;
   return <span className="na">unavailable</span>;
 }
 
-function Dim({ text, right }: { text: string; right?: React.ReactNode }) {
+function Dim({ text, right, indent }: { text: string; right?: React.ReactNode; indent?: boolean }) {
   return (
-    <div className="ln d">
+    <div className={`ln d ${indent ? "in" : ""}`}>
       <span>{text}</span>
       {right ?? <span />}
     </div>
@@ -48,18 +59,29 @@ function Lines({ row, live, sent, open }: { row: ScoreSpend; live: boolean; sent
     <>
       <div className="ln">
         <span>{seatName(row)}</span>
-        <Amount money={row.total} live={live} />
+        <Amount money={row.total} live={live} priced={row.priced} />
       </div>
-      {!live && row.total.usd === null && row.total.note && <Dim text={row.total.note} />}
+      {row.note && <Dim text={row.note} />}
+      {!row.priced && extras(row.total.tokens) && <Dim text={extras(row.total.tokens)} />}
+      {row.priced && !live && row.total.usd === null && row.total.note && (
+        <Dim text={row.total.note} />
+      )}
       {row.compactions > 0 && (
-        <Dim text={`  ${row.compactions} compactions (vendor) · ${sent} sent`} />
+        <Dim indent text={`${row.compactions} compactions (vendor) · ${sent} sent`} />
       )}
       {open &&
         row.runs.map((r) => (
           <Dim
             key={r.run}
-            text={`  run ${day(r.run)}`}
-            right={r.added ? <Amount money={r.added} live={false} /> : <span className="na">unavailable</span>}
+            indent
+            text={`run ${day(r.run)}`}
+            right={
+              r.added ? (
+                <Amount money={r.added} live={false} priced={row.priced} />
+              ) : (
+                <span className="na">unavailable</span>
+              )
+            }
           />
         ))}
     </>
@@ -95,7 +117,7 @@ export function SpendCards({
             {rows.map((r) => (
               <Lines key={r.pane} row={r} live={live} sent={sent(r.pane)} open={open.has(r.pane)} />
             ))}
-            {reads.length > 0 && (
+            {reads.length > 0 && reads.every((r) => r.total.tokens.total === 0) && (
               <Dim text="tokens in · out" right={<span>{count(input)} · {count(output)}</span>} />
             )}
           </div>

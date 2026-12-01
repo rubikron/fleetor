@@ -179,8 +179,8 @@ use super::harness::{
     Credentials, GaugeSource, GuardrailInstall, Harness, HarnessReadiness, HarnessSpec,
     LoginInstruction, LoginState, MachineFacts, ModelChoice, Needle, OperatorLogin, OrphanNames,
     Outbound, Posture, PostureExpectation, Program, ProjectIdentityAndTrust, ProviderKey,
-    ResolvedPosture, Seat, Seed, SpendDetail, SpendGap, SpendLedger, Transcript, Transport,
-    TypingProfile, WorktreeGit,
+    ResolvedPosture, Seat, Seed, SessionSpend, SpendDetail, SpendGap, SpendLedger, Tokens,
+    Transcript, Transport, TypingProfile, WorktreeGit,
 };
 
 // --- the vendor's own shape ----------------------------------------------------
@@ -924,8 +924,12 @@ impl Harness for CodexCli {
         rollout_usage(&source.config_dir.join(STATE_DB), &source.config_dir.join(MODEL_CATALOG))
     }
 
-    fn read_spend(&self, _dir: &Path, _detail: SpendDetail) -> Result<SpendLedger, SpendGap> {
-        Err(SpendGap::Unavailable("codex spend is not measured yet".into()))
+    /// `threads.tokens_used` per thread: the vendor's own running total, counting
+    /// re-sent context on every call, so not comparable with another harness's
+    /// tokens (D-165). Codex writes no price and its per-turn record is not in the
+    /// archive, so there is no timeline.
+    fn read_spend(&self, dir: &Path, _detail: SpendDetail) -> Result<SpendLedger, SpendGap> {
+        thread_spend(&dir.join(STATE_DB))
     }
 
     /// The same canonicalization Claude Code uses, and for the same reason: on
@@ -2638,6 +2642,44 @@ fn rollout_usage(
         used_tokens: last_turn_total_tokens(&rollout)?,
         window_tokens: reported_context_window(&rollout)
             .or_else(|| catalog_context_window(model_catalog)),
+    })
+}
+
+/// Every thread's `tokens_used`, read-only.
+fn thread_spend(state_db: &Path) -> Result<SpendLedger, SpendGap> {
+    if !state_db.is_file() {
+        return Err(SpendGap::Unavailable("this seat wrote no thread store".into()));
+    }
+    let unreadable = |e: rusqlite::Error| SpendGap::Unreadable(e.to_string());
+    let conn = rusqlite::Connection::open_with_flags(
+        state_db,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .map_err(unreadable)?;
+    let mut stmt = conn.prepare("SELECT id, tokens_used FROM threads").map_err(unreadable)?;
+    let rows = stmt
+        .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)))
+        .map_err(unreadable)?;
+    let mut sessions = Vec::new();
+    for row in rows {
+        let (id, used) = row.map_err(unreadable)?;
+        sessions.push(SessionSpend {
+            id,
+            usd: None,
+            note: None,
+            tokens: Tokens { total: used.max(0) as u64, ..Tokens::default() },
+            compactions: 0,
+        });
+    }
+    if sessions.is_empty() {
+        return Err(SpendGap::Unavailable("this seat opened no thread".into()));
+    }
+    Ok(SpendLedger {
+        unit: "tokens used (vendor)",
+        priced: false,
+        note: Some("counts re-sent context on every call"),
+        sessions,
+        calls: Vec::new(),
     })
 }
 
@@ -5209,5 +5251,65 @@ writable_roots = [{:?}, {:?}]
         };
         let rollout = [call(15_000, 15_000), call(16_500, 31_500), call(18_294, 49_794)].join("\n");
         assert_eq!(last_turn_total_tokens(&rollout), Some(18_294));
+    }
+
+    // --- spend (WP-34, D-165) ---
+
+    fn spend_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "fleetor-codex-spend-{}-{name}-{}",
+            std::process::id(),
+            fleetor_core::ids::new_id("t")
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn thread_store(dir: &Path, rows: &[(&str, i64)]) {
+        let conn = rusqlite::Connection::open(dir.join(STATE_DB)).unwrap();
+        conn.execute(
+            "CREATE TABLE threads (id TEXT PRIMARY KEY, tokens_used INTEGER NOT NULL)",
+            [],
+        )
+        .unwrap();
+        for (id, used) in rows {
+            conn.execute("INSERT INTO threads VALUES (?1, ?2)", rusqlite::params![id, used])
+                .unwrap();
+        }
+    }
+
+    /// Each thread's own total is the figure, with no price and no timeline.
+    #[test]
+    fn codex_spend_is_each_threads_tokens_used_and_never_a_price() {
+        let dir = spend_dir("threads");
+        thread_store(&dir, &[("t1", 8_102_193), ("t2", 40)]);
+        let ledger = CODEX.read_spend(&dir, SpendDetail::Timeline).unwrap();
+        let totals: Vec<(String, u64)> =
+            ledger.sessions.iter().map(|s| (s.id.clone(), s.tokens.total)).collect();
+        assert_eq!(totals, [("t1".to_string(), 8_102_193), ("t2".to_string(), 40)]);
+        assert!(ledger.sessions.iter().all(|s| s.usd.is_none()) && !ledger.priced);
+        assert!(ledger.calls.is_empty(), "the per-turn record is not in the archive");
+        assert_eq!(ledger.unit, "tokens used (vendor)");
+    }
+
+    #[test]
+    fn codex_spend_for_a_seat_with_no_store_or_no_thread_is_unavailable() {
+        let none = spend_dir("none");
+        assert!(matches!(
+            CODEX.read_spend(&none, SpendDetail::Totals),
+            Err(SpendGap::Unavailable(_))
+        ));
+        let empty = spend_dir("empty");
+        thread_store(&empty, &[]);
+        assert!(matches!(
+            CODEX.read_spend(&empty, SpendDetail::Totals),
+            Err(SpendGap::Unavailable(_))
+        ));
+        let junk = spend_dir("junk");
+        std::fs::write(junk.join(STATE_DB), b"not a database at all, not even close").unwrap();
+        assert!(matches!(
+            CODEX.read_spend(&junk, SpendDetail::Totals),
+            Err(SpendGap::Unreadable(_))
+        ));
     }
 }

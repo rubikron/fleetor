@@ -898,7 +898,7 @@ fn read_spend_under(dir: &Path, ext: &str, detail: SpendDetail) -> Result<SpendL
     } else {
         "list price at session end; tokens while live"
     };
-    Ok(SpendLedger { unit, sessions, calls })
+    Ok(SpendLedger { unit, priced: true, note: None, sessions, calls })
 }
 
 struct CostState {
@@ -927,6 +927,7 @@ fn cost_state(file: &Path) -> std::io::Result<Option<CostState>> {
         for usage in models.values() {
             let n = |k: &str| usage.get(k).and_then(|v| v.as_u64()).unwrap_or(0);
             tokens = tokens.plus(Tokens {
+                total: 0,
                 input: n("inputTokens"),
                 output: n("outputTokens"),
                 cache_read: n("cacheReadInputTokens"),
@@ -963,6 +964,7 @@ fn scan(file: &Path, calls: bool) -> std::io::Result<Pass> {
             let Some(usage) = message.get("usage") else { continue };
             let n = |k: &str| usage.get(k).and_then(|v| v.as_u64()).unwrap_or(0);
             let tokens = Tokens {
+                total: 0,
                 input: n("input_tokens"),
                 output: n("output_tokens"),
                 cache_read: n("cache_read_input_tokens"),
@@ -1387,7 +1389,14 @@ mod tests {
         assert_eq!((s.id.as_str(), s.usd, s.compactions), ("s1", Some(4.43), 2));
         assert_eq!(
             s.tokens,
-            Tokens { input: 7, output: 100, cache_read: 500, cache_write: 50, reasoning: 3 }
+            Tokens {
+                total: 0,
+                input: 7,
+                output: 100,
+                cache_read: 500,
+                cache_write: 50,
+                reasoning: 3
+            }
         );
         assert_eq!(ledger.unit, "list price at session end");
         assert!(ledger.calls.is_empty(), "totals do not walk calls");

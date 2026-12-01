@@ -53,6 +53,10 @@ pub enum SeatSpendState {
     Read {
         /// The harness's own words for what these figures are.
         unit: String,
+        /// Whether this vendor writes a price; when not, tokens are the figure.
+        priced: bool,
+        /// What the figure is not, in the harness's words.
+        note: Option<String>,
         /// The lineage's total: each session's last cumulative figure, summed.
         total: Money,
         runs: Vec<RunMoney>,
@@ -219,6 +223,7 @@ fn seat_spend(
     let mut latest: std::collections::BTreeMap<String, SessionSpend> = Default::default();
     let mut runs_money = Vec::new();
     let mut unit = None;
+    let mut kind = (true, None);
     let mut last_gap: Option<SpendGap> = None;
     for run in chain {
         let Ok(dir) = runs::run_dir(runs_dir, run) else { continue };
@@ -230,6 +235,7 @@ fn seat_spend(
         match harness.read_spend(&seat_dir, detail) {
             Ok(ledger) => {
                 unit = Some(ledger.unit);
+                kind = (ledger.priced, ledger.note);
                 let mut deltas = Some(Vec::new());
                 for session in ledger.sessions {
                     match (added(&session, latest.get(&session.id)), deltas.as_mut()) {
@@ -265,6 +271,8 @@ fn seat_spend(
         model,
         spend: SeatSpendState::Read {
             unit: unit.to_string(),
+            priced: kind.0,
+            note: kind.1.map(str::to_string),
             total: money_of(latest.values()),
             runs: runs_money,
             compactions: latest.values().map(|s| s.compactions).sum(),
@@ -356,6 +364,8 @@ fn live_spend(
             match harness.read_spend(&dir, SpendDetail::Totals) {
                 Ok(ledger) => SeatSpendState::Read {
                     unit: ledger.unit.to_string(),
+                    priced: ledger.priced,
+                    note: ledger.note.map(str::to_string),
                     total: money_of(&ledger.sessions),
                     runs: Vec::new(),
                     compactions: ledger.sessions.iter().map(|s| s.compactions).sum(),

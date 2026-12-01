@@ -1431,6 +1431,9 @@ pub trait Harness: std::fmt::Debug + Send + Sync + 'static {
 /// nothing here is summed across harnesses: their units differ (D-165).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
 pub struct Tokens {
+    /// The vendor's single total, for a vendor that writes no split (codex's
+    /// `tokens_used`); 0 for one that does.
+    pub total: u64,
     pub input: u64,
     pub output: u64,
     pub cache_read: u64,
@@ -1441,6 +1444,7 @@ pub struct Tokens {
 impl Tokens {
     pub fn plus(self, o: Tokens) -> Tokens {
         Tokens {
+            total: self.total + o.total,
             input: self.input + o.input,
             output: self.output + o.output,
             cache_read: self.cache_read + o.cache_read,
@@ -1453,6 +1457,7 @@ impl Tokens {
     /// vendor figure never does and so says the two are not the same session.
     pub fn minus(self, earlier: Tokens) -> Option<Tokens> {
         Some(Tokens {
+            total: self.total.checked_sub(earlier.total)?,
             input: self.input.checked_sub(earlier.input)?,
             output: self.output.checked_sub(earlier.output)?,
             cache_read: self.cache_read.checked_sub(earlier.cache_read)?,
@@ -1489,6 +1494,12 @@ pub struct SpendLedger {
     /// What a figure here is, in the card's words: the harness says it, so no
     /// shared code names a vendor's unit.
     pub unit: &'static str,
+    /// Whether this vendor writes a price at all. When it does not, tokens are the
+    /// figure and an absent price is not a gap.
+    pub priced: bool,
+    /// One line the card shows under each seat of this harness, for what the
+    /// figure is not (codex's total counts re-sent context on every call).
+    pub note: Option<&'static str>,
     pub sessions: Vec<SessionSpend>,
     /// Filled only for [`SpendDetail::Timeline`].
     pub calls: Vec<CallSpend>,
