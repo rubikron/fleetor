@@ -284,7 +284,7 @@
  ],
  "feed": [
   {
-   "seq": 22,
+   "seq": 26,
    "type": "pane-state",
    "pane": "orch",
    "from": "spawning",
@@ -294,7 +294,7 @@
    "model": "claude-opus-4-7"
   },
   {
-   "seq": 23,
+   "seq": 27,
    "type": "pane-state",
    "pane": "worker-1",
    "from": "spawning",
@@ -304,7 +304,7 @@
    "model": "claude-sonnet-4-6"
   },
   {
-   "seq": 24,
+   "seq": 28,
    "type": "pane-state",
    "pane": "worker-2",
    "from": "spawning",
@@ -314,7 +314,7 @@
    "model": "gpt-5.1-codex"
   },
   {
-   "seq": 25,
+   "seq": 29,
    "type": "pane-state",
    "pane": "worker-3",
    "from": "spawning",
@@ -324,7 +324,7 @@
    "model": "deepseek-v3.2"
   },
   {
-   "seq": 26,
+   "seq": 30,
    "type": "pane-state",
    "pane": "worker-4",
    "from": "spawning",
@@ -334,13 +334,13 @@
    "model": "composer-1"
   },
   {
-   "seq": 27,
+   "seq": 31,
    "type": "notice",
    "level": "info",
    "text": "working in /Users/demo/projects/ledgerline on branch main"
   },
   {
-   "seq": 28,
+   "seq": 32,
    "type": "message",
    "id": "m1",
    "from": "operator",
@@ -349,7 +349,7 @@
    "accepted": true
   },
   {
-   "seq": 29,
+   "seq": 33,
    "type": "message",
    "id": "m2",
    "from": "orch",
@@ -358,7 +358,7 @@
    "accepted": true
   },
   {
-   "seq": 30,
+   "seq": 34,
    "type": "message",
    "id": "m3",
    "from": "orch",
@@ -367,7 +367,7 @@
    "accepted": true
   },
   {
-   "seq": 31,
+   "seq": 35,
    "type": "message",
    "id": "m4",
    "from": "worker-1",
@@ -376,7 +376,7 @@
    "accepted": true
   },
   {
-   "seq": 32,
+   "seq": 36,
    "type": "message",
    "id": "m5",
    "from": "worker-3",
@@ -385,7 +385,7 @@
    "accepted": true
   },
   {
-   "seq": 33,
+   "seq": 37,
    "type": "message",
    "id": "m6",
    "from": "orch",
@@ -773,6 +773,77 @@
      "entry": "flagged",
      "reason": "Overlaps the PDF button task; the marker needs the export state first."
     }
+   },
+   {
+    "seq": 22,
+    "type": "chain",
+    "task": 8,
+    "from": "orch",
+    "at": 1796118840000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "Webhook payloads carry a stable event id",
+      "technical": [
+       "Event id is a UUID assigned at enqueue"
+      ],
+      "vision": [
+       "A receiver can deduplicate retries"
+      ],
+      "owner": "worker-1",
+      "parent": 4,
+      "reviewer": "worker-2"
+     }
+    }
+   },
+   {
+    "seq": 23,
+    "type": "chain",
+    "task": 8,
+    "from": "worker-1",
+    "at": 1796118960000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "taken-up",
+     "note": null
+    }
+   },
+   {
+    "seq": 24,
+    "type": "chain",
+    "task": 8,
+    "from": "worker-1",
+    "at": 1796120040000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "receipt",
+     "check": "cargo test -p webhooks event_id",
+     "status": "exit 0",
+     "commit": "5c2e9b4",
+     "uncommitted": false,
+     "accepted": true,
+     "tail": "test event_id::stable_across_retries ... ok\n\ntest result: ok. 3 passed; 0 failed"
+    }
+   },
+   {
+    "seq": 25,
+    "type": "chain",
+    "task": 8,
+    "from": "worker-2",
+    "at": 1796120220000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "reviewed",
+     "met": true,
+     "reason": "Retried deliveries keep the same id.",
+     "requested": true
+    }
    }
   ]
  },
@@ -891,6 +962,32 @@
    }
   ]
  },
+ "stageGit": [
+  {
+   "commit": "a41c9e2",
+   "known": true,
+   "in_integration": true,
+   "in_trunk": true
+  },
+  {
+   "commit": "7be03d1",
+   "known": true,
+   "in_integration": false,
+   "in_trunk": false
+  },
+  {
+   "commit": "c0d8f55",
+   "known": true,
+   "in_integration": false,
+   "in_trunk": false
+  },
+  {
+   "commit": "5c2e9b4",
+   "known": true,
+   "in_integration": true,
+   "in_trunk": false
+  }
+ ],
  "scoreboard": {
   "live": {
    "id": "2026-12-01T09-40-00Z",

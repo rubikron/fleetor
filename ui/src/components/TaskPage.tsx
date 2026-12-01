@@ -4,12 +4,14 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { byGoal, flaggers, replayBoard, type TaskRecord } from "../fleet/board";
 import { monitorFlags } from "../fleet/flags";
+import type { StageGit } from "../fleet/stages";
 import { WORKER_SLOTS, workerPane, type ChainEntry, type ChainEvent, type PaneId, type TaskAction } from "../fleet/types";
 import type { TaskStoreInfo } from "../fleet/useFleet";
 import {
   Field,
   ListInput,
   NEEDS_FLEET,
+  StageStrip,
   Status,
   carriedFrom,
   clock,
@@ -436,6 +438,7 @@ export function TaskPage({
   board,
   now,
   starts,
+  git,
   ops,
   writable,
   start,
@@ -446,6 +449,7 @@ export function TaskPage({
   board: TaskRecord[];
   now: number;
   starts: Map<string, number>;
+  git: StageGit;
   ops: TaskOps | null;
   writable: boolean;
   start: Mode;
@@ -521,6 +525,7 @@ export function TaskPage({
           </h3>
           {record.status !== "removed" && mode !== "edit" && quiet("Edit", () => setMode("edit"))}
         </header>
+        {isTask && record.status !== "removed" && <StageStrip record={record} git={git} />}
 
         {mode === "edit" ? (
           <EditForm record={record} off={off} why={why} onSave={(action) => run(action, () => setMode(null))} onCancel={() => setMode(null)} />
