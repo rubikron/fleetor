@@ -136,7 +136,11 @@ fn the_populated_view_answers_at_a_glance() {
 
     let w3 = row_of(&html, "worker-3");
     assert!(w3.contains("predicted conflict") && w3.contains("2 files"), "{w3}");
-    assert!(w3.contains("moved since: tip is 1d6e9a0") && w3.contains(">not met<"), "{w3}");
+    assert!(
+        w3.contains("moved since: tip is <span class=\"mono\">1d6e9a0</span>")
+            && w3.contains(">not met<"),
+        "{w3}"
+    );
 
     let w4 = row_of(&html, "worker-4");
     assert!(w4.contains("<span class=\"ig-flag\">merged, no verdict</span>"), "{w4}");
@@ -146,7 +150,8 @@ fn the_populated_view_answers_at_a_glance() {
         "{html}"
     );
     assert!(
-        html.contains("<b>main</b> @ 4d1e07a") && html.contains("fleet/integration</b> @ 9ac2f10"),
+        html.contains("<b class=\"mono\">main</b> @ <span class=\"mono\">4d1e07a</span>")
+            && html.contains("fleet/integration</b> @ <span class=\"mono\">9ac2f10</span>"),
         "{html}"
     );
     assert!(
@@ -173,12 +178,20 @@ fn a_conflict_row_opens_to_its_paths() {
     assert!(!closed.contains("ig-detail"), "detail only after a selection:\n{closed}");
     let html = markup(&all, "opened");
     let detail = html.split("class=\"ig-detail\"").nth(1).expect("an open detail");
-    assert!(detail.contains("Would conflict with fleet/integration @ 9ac2f10"), "{detail}");
+    assert!(
+        detail.contains(
+            "Would conflict with <span class=\"mono\">fleet/integration</span> @ <span class=\"mono\">9ac2f10</span>"
+        ),
+        "{detail}"
+    );
     assert!(
         detail.contains("src/parser/comments.rs") && detail.contains("tests/parser_comments.rs"),
         "{detail}"
     );
-    assert!(detail.contains("Receipt 88b20c4 is no longer the tip"), "{detail}");
+    assert!(
+        detail.contains("Receipt <span class=\"mono\">88b20c4</span> is no longer the tip"),
+        "{detail}"
+    );
     assert!(
         detail.contains("Your repository, branches and worktrees were not touched."),
         "{detail}"
@@ -226,7 +239,7 @@ fn loading_and_pending_say_so() {
 fn an_unreadable_fact_is_blank_or_not_measured() {
     let Some(all) = rendered() else { return };
     let html = markup(&all, "detached");
-    assert!(html.contains("Trunk unknown") && html.contains("trunk unknown"), "{html}");
+    assert!(html.contains("trunk unknown") && html.contains("ig-card--plain"), "{html}");
     assert!(html.contains("not measured") && html.contains("git merge-tree failed"), "{html}");
     let gone = row_of(&html, "worker-3");
     assert!(gone.contains("branch not found") && gone.contains("branch gone"), "{gone}");
@@ -249,4 +262,69 @@ fn error_shared_checkout_and_no_fleet_replace_the_table() {
     assert!(!shared.contains("ig-head"), "{shared}");
     let idle = markup(&all, "idle");
     assert!(idle.contains("No fleet running") && !idle.contains("ig-head"), "{idle}");
+}
+
+fn card(html: &str) -> String {
+    let rest = html.split("class=\"ig-card ").nth(1).unwrap_or_else(|| panic!("no card:\n{html}"));
+    rest.split("<div class=\"ig-refs\">").next().unwrap().to_string()
+}
+
+/// A clean merge is green and counts commits; carried tasks name who met them,
+/// and a merge with no verdict is the one coral phrase.
+#[test]
+fn the_readiness_card_says_the_branch_merges_cleanly() {
+    let Some(all) = rendered() else { return };
+    let c = card(&markup(&all, "populated"));
+    assert!(c.starts_with("ig-card--ok"), "{c}");
+    assert!(
+        c.contains("merges into main cleanly")
+            && c.contains("<span class=\"mono\">fleet/integration</span>")
+            && c.contains("7 commits ahead of main"),
+        "{c}"
+    );
+    assert!(
+        c.contains("<b class=\"mono\">#15</b> Errors name the file and line")
+            && c.contains(" \u{b7} <span>met by orch</span>"),
+        "a met verdict is not coral: {c}"
+    );
+    assert!(
+        c.contains("<b class=\"mono\">#17</b> Duplicate keys are reported")
+            && c.contains("<span class=\"ig-bad\">no verdict</span>"),
+        "merged with no verdict is coral: {c}"
+    );
+    assert!(!c.contains("conflicts with"), "{c}");
+}
+
+/// A predicted conflict turns the card coral and names the file.
+#[test]
+fn the_readiness_card_names_the_conflicting_file() {
+    let Some(all) = rendered() else { return };
+    let c = card(&markup(&all, "readyConflict"));
+    assert!(c.starts_with("ig-card--bad"), "{c}");
+    assert!(
+        c.contains("conflicts with main in <span class=\"mono\">src/parser.rs</span> and 1 more"),
+        "{c}"
+    );
+    assert!(c.contains("7 commits ahead of main") && !c.contains("cleanly"), "{c}");
+    assert!(card(&markup(&all, "readyChecking")).contains("checking\u{2026}"));
+}
+
+/// No integration branch, a detached HEAD and nothing ahead each get a plain line.
+#[test]
+fn the_readiness_card_has_a_plain_line_for_each_state_without_a_merge() {
+    let Some(all) = rendered() else { return };
+    let none = card(&markup(&all, "noIntegrationCard"));
+    assert!(
+        none.starts_with("ig-card--plain") && none.contains("no integration branch yet"),
+        "{none}"
+    );
+    assert!(!none.contains("cleanly") && !none.contains("conflicts"), "{none}");
+    let detached = card(&markup(&all, "detachedCard"));
+    assert!(
+        detached.contains("trunk unknown")
+            && detached.contains("HEAD is detached in <span class=\"mono\">/work/repo</span>"),
+        "{detached}"
+    );
+    let level = card(&markup(&all, "nothingAhead"));
+    assert!(level.contains("nothing ahead of main") && !level.contains("cleanly"), "{level}");
 }
