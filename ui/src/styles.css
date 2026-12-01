@@ -2588,3 +2588,7 @@ button.homepage__run:disabled { cursor: default; }
 .sb-dr__kv span:nth-child(odd) { color: var(--fg-mute); }
 .sb-dr__kv span:nth-child(even) { font-family: var(--mono); }
 .sb-dr__txt { font-family: var(--mono); font-size: 0.76rem; }
+
+/* WP-38 ticket 06 */
+.score-setups .sb-row.sb-row--team { grid-template-columns: minmax(12rem, 1.6fr) 2.8rem 2.8rem repeat(2, minmax(9.5rem, 1.4fr)) 8.6rem 7.6rem; }
+.sb-nodiff { color: var(--fg-mute); font-size: 0.76rem; padding: 0 0.75rem 0.9rem; }

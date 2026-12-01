@@ -583,123 +583,6 @@ pub fn quotes_task(text: &str, n: u64) -> bool {
     false
 }
 
-// --- the comparison (slice 5, D-166) ----------------------------------------------
-
-/// One seat of a fleet as the comparison names it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct FleetSeat {
-    pub orch: bool,
-    pub harness: Option<String>,
-    pub model: Option<String>,
-}
-
-/// What the comparison needs of one lineage, already counted.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct LineageSummary {
-    pub runs: usize,
-    pub fleet: Vec<FleetSeat>,
-    pub tasks: u32,
-    pub accepted: u32,
-    pub rework_rounds: u32,
-    pub receipt_only: u32,
-    /// The vendor's own prices summed; `None` when any seat has none.
-    pub usd: Option<f64>,
-}
-
-impl LineageSummary {
-    pub fn of(board: &Scoreboard, runs: usize, usd: Option<f64>) -> Self {
-        let n = |s: Standing| board.tasks.iter().filter(|t| t.standing == s).count() as u32;
-        LineageSummary {
-            runs,
-            fleet: board
-                .seats
-                .iter()
-                .map(|s| FleetSeat {
-                    orch: s.pane.is_orch(),
-                    harness: s.harness.clone(),
-                    model: s.model.clone(),
-                })
-                .collect(),
-            tasks: board.tasks.len() as u32,
-            accepted: n(Standing::Accepted),
-            rework_rounds: board.tasks.iter().map(|t| t.rework_rounds).sum(),
-            receipt_only: n(Standing::ReceiptOnly),
-            usd,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct CompositionGroup {
-    pub label: String,
-    pub seats: usize,
-    pub lineages: usize,
-    pub runs: usize,
-    pub tasks: u32,
-    pub accepted: u32,
-    pub rework_rounds: u32,
-    pub receipt_only: u32,
-    /// `None` when any lineage in the group has a seat without a price: a row
-    /// never shows a partial sum.
-    pub usd: Option<f64>,
-    /// `usd` over accepted tasks; `None` when either is missing.
-    pub per_accepted: Option<f64>,
-}
-
-fn fleet_label(fleet: &[FleetSeat]) -> String {
-    let name = |s: &FleetSeat| {
-        [s.harness.as_deref(), s.model.as_deref()]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join(" ")
-    };
-    let mut parts: Vec<String> =
-        fleet.iter().filter(|s| s.orch).map(|s| format!("orch {}", name(s))).collect();
-    let mut workers: BTreeMap<String, usize> = BTreeMap::new();
-    for s in fleet.iter().filter(|s| !s.orch) {
-        *workers.entry(name(s)).or_default() += 1;
-    }
-    for (name, n) in workers {
-        parts.push(if n > 1 { format!("{n} {name}") } else { name });
-    }
-    parts.join(" + ")
-}
-
-/// Group lineages by the fleet they ran, each under its newest run's fleet.
-/// Groups come most runs first, then by label, never by result (D-160).
-pub fn by_composition(lineages: &[LineageSummary]) -> Vec<CompositionGroup> {
-    let mut groups: BTreeMap<String, CompositionGroup> = BTreeMap::new();
-    for l in lineages.iter().filter(|l| !l.fleet.is_empty()) {
-        let label = fleet_label(&l.fleet);
-        let g = groups.entry(label.clone()).or_insert_with(|| CompositionGroup {
-            label,
-            seats: l.fleet.len(),
-            lineages: 0,
-            runs: 0,
-            tasks: 0,
-            accepted: 0,
-            rework_rounds: 0,
-            receipt_only: 0,
-            usd: Some(0.0),
-            per_accepted: None,
-        });
-        g.lineages += 1;
-        g.runs += l.runs;
-        g.tasks += l.tasks;
-        g.accepted += l.accepted;
-        g.rework_rounds += l.rework_rounds;
-        g.receipt_only += l.receipt_only;
-        g.usd = g.usd.zip(l.usd).map(|(a, b)| a + b);
-    }
-    let mut out: Vec<CompositionGroup> = groups.into_values().collect();
-    for g in &mut out {
-        g.per_accepted = g.usd.filter(|_| g.accepted > 0).map(|usd| usd / f64::from(g.accepted));
-    }
-    out.sort_by(|a, b| b.runs.cmp(&a.runs).then_with(|| a.label.cmp(&b.label)));
-    out
-}
-
 /// Input and output tokens as the vendor counted them.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct TokenPair {
@@ -1163,6 +1046,193 @@ fn confirmed_overlap(rows: &[SetupRow]) -> Option<Overlap> {
     let lo = ivs.iter().map(|i| i.lo).fold(f64::MIN, f64::max);
     let hi = ivs.iter().map(|i| i.hi).fold(f64::MAX, f64::min);
     (lo <= hi).then_some(Overlap { setups: ivs.len(), lo, hi })
+}
+
+// --- teams: whole fleet compositions (WP-38, D-204, D-205, D-206) ----------------------
+
+/// One seat of a run's fleet as the run recorded it at launch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FleetSeat {
+    pub pane: PaneId,
+    pub harness: Option<String>,
+    pub model: Option<String>,
+}
+
+/// The seats a run launched with. A run that recorded none has no fleet here and
+/// counts in no team.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunFleet {
+    pub run: String,
+    pub seats: Vec<FleetSeat>,
+}
+
+const NOT_RECORDED: &str = "not recorded";
+
+/// A fleet composition's name: the orch part first (`opus orch`), then worker parts
+/// as `N× model`, most seats first and then by name. A part is its model slug (the
+/// harness when no model was recorded), prefixed with the harness only when that slug
+/// runs under two harnesses in this composition. The same fleet names the same in any
+/// seat order.
+pub fn team_name(seats: &[SetupKey]) -> String {
+    let base = |s: &SetupKey| {
+        s.2.clone().or_else(|| s.1.clone()).unwrap_or_else(|| NOT_RECORDED.to_string())
+    };
+    let mut harnesses: BTreeMap<String, BTreeSet<&Option<String>>> = BTreeMap::new();
+    for s in seats {
+        harnesses.entry(base(s)).or_default().insert(&s.1);
+    }
+    let part = |s: &SetupKey| {
+        let slug = base(s);
+        if harnesses[&slug].len() > 1 {
+            format!("{} {slug}", s.1.as_deref().unwrap_or(NOT_RECORDED))
+        } else {
+            slug
+        }
+    };
+    let mut orchs: Vec<String> =
+        seats.iter().filter(|s| s.0 == Role::Orch).map(|s| format!("{} orch", part(s))).collect();
+    orchs.sort();
+    let mut workers: BTreeMap<String, usize> = BTreeMap::new();
+    for s in seats.iter().filter(|s| s.0 == Role::Worker) {
+        *workers.entry(part(s)).or_default() += 1;
+    }
+    let mut workers: Vec<(String, usize)> = workers.into_iter().collect();
+    workers.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    orchs
+        .into_iter()
+        .chain(workers.into_iter().map(|(name, n)| format!("{n}\u{d7} {name}")))
+        .collect::<Vec<_>>()
+        .join(" + ")
+}
+
+/// One composition's row. Its tasks are the worker tasks taken up in runs that
+/// launched with it; spend is every seat's spend in those runs.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TeamRow {
+    pub name: String,
+    pub seats: usize,
+    pub runs: u32,
+    pub n: u32,
+    pub enough: bool,
+    pub confirmed: Measure,
+    pub rework: Measure,
+    pub interventions: Interventions,
+    pub cost: Cost,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct Teams {
+    pub rows: Vec<TeamRow>,
+    pub tasks: u32,
+    pub repos: Vec<String>,
+}
+
+#[derive(Default)]
+struct TeamTally {
+    n: u32,
+    confirmed: u32,
+    rework: u32,
+    comments: u32,
+    touched: u32,
+    figures: Vec<(SpendKind, Option<f64>)>,
+    runs: BTreeSet<(usize, String)>,
+}
+
+/// Regroup lineages' worker tasks by the fleet their run launched with, kept by
+/// `filter`. A task belongs to the run of the take-up that credits it (D-161); a run
+/// with no recorded fleet is left out. Rows come most runs first, then by name, never
+/// by result (D-160).
+///
+/// Interventions are every operator message to any seat in a counted run plus the
+/// operator's comments and flags on its tasks and goals; a task is touched when it
+/// has a comment or its seat was messaged in its run.
+pub fn teams_filtered<'a>(
+    lineages: impl IntoIterator<Item = (Lineage<'a>, &'a [RunFleet])>,
+    filter: &Filter,
+) -> Teams {
+    let mut groups: BTreeMap<Vec<SetupKey>, TeamTally> = BTreeMap::new();
+    let mut repos: BTreeSet<String> = BTreeSet::new();
+    let mut goal_comments: Vec<(Vec<SetupKey>, u32)> = Vec::new();
+    let key_of = |fleet: &RunFleet| -> Vec<SetupKey> {
+        let mut key: Vec<SetupKey> = fleet
+            .seats
+            .iter()
+            .map(|s| {
+                let role = if s.pane.is_orch() { Role::Orch } else { Role::Worker };
+                (role, s.harness.clone(), s.model.clone())
+            })
+            .collect();
+        key.sort();
+        key
+    };
+    for (idx, (lineage, fleets)) in lineages.into_iter().enumerate() {
+        let Lineage { board, runs, spend } = lineage;
+        repos.extend(runs.iter().filter_map(|f| f.repo.clone()));
+        let messages_in = |run: &str, only: Option<PaneId>| -> u32 {
+            board
+                .seats
+                .iter()
+                .filter(|s| only.is_none_or(|p| s.pane == p))
+                .filter_map(|s| s.runs.iter().find(|r| r.run == run))
+                .map(|r| r.counts.operator_messages)
+                .sum()
+        };
+        for t in board.tasks.iter().filter(|t| filter.keeps(runs, &t.run)) {
+            let Some(fleet) = fleets.iter().find(|f| f.run == t.run && !f.seats.is_empty()) else {
+                continue;
+            };
+            let g = groups.entry(key_of(fleet)).or_default();
+            g.n += 1;
+            g.confirmed += u32::from(t.confirmed);
+            g.rework += u32::from(t.rework);
+            g.comments += t.interventions;
+            g.touched += u32::from(t.interventions > 0 || messages_in(&t.run, Some(t.seat)) > 0);
+            if g.runs.insert((idx, t.run.clone())) {
+                g.comments += messages_in(&t.run, None);
+                for seat in &fleet.seats {
+                    g.figures.push(
+                        spend
+                            .iter()
+                            .find(|f| f.pane == seat.pane && f.run == t.run)
+                            .map_or((SpendKind::NotAvailable, None), |f| (f.kind, f.usd)),
+                    );
+                }
+            }
+        }
+        for goal in board.goal_findings.iter().filter(|g| filter.keeps(runs, &g.run)) {
+            if let Some(fleet) = fleets.iter().find(|f| f.run == goal.run && !f.seats.is_empty()) {
+                goal_comments.push((key_of(fleet), goal.interventions));
+            }
+        }
+    }
+    for (key, count) in goal_comments {
+        if let Some(g) = groups.get_mut(&key) {
+            g.comments += count;
+        }
+    }
+
+    let mut rows: Vec<TeamRow> = groups
+        .into_iter()
+        .map(|(key, g)| TeamRow {
+            name: team_name(&key),
+            seats: key.len(),
+            runs: g.runs.len() as u32,
+            n: g.n,
+            enough: g.n >= MIN_N,
+            confirmed: Measure::of(g.confirmed, g.n),
+            rework: Measure::of(g.rework, g.n),
+            interventions: Interventions {
+                total: g.comments,
+                per_task: f64::from(g.comments) / f64::from(g.n.max(1)),
+                k: g.touched,
+                n: g.n,
+            },
+            cost: cost_of(&g.figures, g.confirmed),
+        })
+        .collect();
+    rows.sort_by(|a, b| b.runs.cmp(&a.runs).then_with(|| a.name.cmp(&b.name)));
+    let tasks = rows.iter().map(|r| r.n).sum();
+    Teams { rows, tasks, repos: repos.into_iter().collect() }
 }
 
 // --- the drill-in: the evidence behind a row (WP-38, D-204, D-205) -------------------
@@ -1853,53 +1923,6 @@ mod tests {
         let cmp = by_goal(&board, &BTreeMap::new());
         assert_eq!(cmp.groups[0].tokens, None);
         assert_eq!(cmp.groups[0].seats, vec![W2]);
-    }
-
-    fn summary(runs: usize, usd: Option<f64>, accepted: u32, model: &str) -> LineageSummary {
-        let seat = |orch, model: &str| FleetSeat {
-            orch,
-            harness: Some("claude-code".into()),
-            model: Some(model.into()),
-        };
-        LineageSummary {
-            runs,
-            fleet: vec![seat(true, "opus"), seat(false, model), seat(false, model)],
-            tasks: accepted + 1,
-            accepted,
-            rework_rounds: 1,
-            receipt_only: 0,
-            usd,
-        }
-    }
-
-    /// Lineages with the same fleet share a row; a row never shows a partial sum;
-    /// order is by runs, never by result.
-    #[test]
-    fn composition_rows_merge_by_fleet_and_never_show_a_partial_price() {
-        let rows = by_composition(&[
-            summary(1, Some(10.0), 2, "sonnet"),
-            summary(2, Some(20.0), 3, "sonnet"),
-            summary(1, Some(99.0), 9, "haiku"),
-            summary(1, None, 1, "haiku"),
-        ]);
-        assert_eq!(rows.len(), 2);
-        let sonnet = &rows[0];
-        assert_eq!(sonnet.label, "orch claude-code opus + 2 claude-code sonnet");
-        assert_eq!((sonnet.lineages, sonnet.runs, sonnet.accepted, sonnet.seats), (2, 3, 5, 3));
-        assert_eq!((sonnet.usd, sonnet.per_accepted), (Some(30.0), Some(6.0)));
-        let haiku = &rows[1];
-        assert_eq!(haiku.accepted, 10, "the counts still add");
-        assert_eq!(
-            (haiku.usd, haiku.per_accepted),
-            (None, None),
-            "one unpriced lineage withholds the sum"
-        );
-    }
-
-    #[test]
-    fn a_row_with_no_accepted_task_has_no_per_task_figure() {
-        let rows = by_composition(&[summary(1, Some(10.0), 0, "sonnet")]);
-        assert_eq!((rows[0].usd, rows[0].per_accepted), (Some(10.0), None));
     }
 
     // --- setups (WP-38) ---
@@ -2735,5 +2758,181 @@ mod tests {
             (1, TaskOutcome::GoalMet, 1)
         );
         assert_eq!(d.context.survival, Survival::Collecting);
+    }
+
+    // --- teams (WP-38) ---
+
+    fn tseat(role: Role, harness: &str, model: &str) -> SetupKey {
+        (role, Some(harness.into()), Some(model.into()))
+    }
+
+    #[test]
+    fn a_team_is_named_orch_first_then_workers_by_count_and_name_in_any_seat_order() {
+        let mut seats = vec![
+            tseat(Role::Worker, "claude", "sonnet"),
+            tseat(Role::Orch, "claude", "opus"),
+            tseat(Role::Worker, "codex", "gpt-5"),
+            tseat(Role::Worker, "claude", "sonnet"),
+            tseat(Role::Worker, "codex", "gpt-5"),
+        ];
+        let name = "opus orch + 2\u{d7} gpt-5 + 2\u{d7} sonnet";
+        assert_eq!(team_name(&seats), name, "a tie in count breaks by name");
+        seats.reverse();
+        assert_eq!(team_name(&seats), name);
+        seats.rotate_left(2);
+        assert_eq!(team_name(&seats), name);
+
+        let more = [
+            tseat(Role::Worker, "claude", "zeta"),
+            tseat(Role::Worker, "claude", "zeta"),
+            tseat(Role::Worker, "claude", "alpha"),
+            tseat(Role::Orch, "claude", "opus"),
+        ];
+        assert_eq!(
+            team_name(&more),
+            "opus orch + 2\u{d7} zeta + 1\u{d7} alpha",
+            "count before name"
+        );
+    }
+
+    #[test]
+    fn a_part_carries_its_harness_only_when_one_model_runs_under_two() {
+        let mixed = [
+            tseat(Role::Orch, "claude", "opus"),
+            tseat(Role::Worker, "claude", "sonnet"),
+            tseat(Role::Worker, "claude", "sonnet"),
+            tseat(Role::Worker, "opencode", "sonnet"),
+        ];
+        assert_eq!(
+            team_name(&mixed),
+            "opus orch + 2\u{d7} claude sonnet + 1\u{d7} opencode sonnet"
+        );
+        let same_harness =
+            [tseat(Role::Orch, "claude", "sonnet"), tseat(Role::Worker, "claude", "sonnet")];
+        assert_eq!(team_name(&same_harness), "sonnet orch + 1\u{d7} sonnet");
+        let no_model = [
+            (Role::Orch, Some("claude".to_string()), Some("opus".to_string())),
+            (Role::Worker, Some("cursor".to_string()), None),
+            (Role::Worker, None, None),
+        ];
+        assert_eq!(team_name(&no_model), "opus orch + 1\u{d7} cursor + 1\u{d7} not recorded");
+    }
+
+    fn run_fleet(run: &str, seats: &[(PaneId, &str, &str)]) -> RunFleet {
+        RunFleet {
+            run: run.into(),
+            seats: seats
+                .iter()
+                .map(|(pane, h, m)| FleetSeat {
+                    pane: *pane,
+                    harness: Some((*h).into()),
+                    model: Some((*m).into()),
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn runs_with_the_same_fleet_share_a_row_and_a_seat_order_does_not_split_them() {
+        let mut chain = Vec::new();
+        let mut n = 1;
+        for run in ["r1", "r2", "r3"] {
+            for _ in 0..2 {
+                chain.extend([
+                    opened(n),
+                    line(n, W1, 2, run, take()),
+                    line(n, W1, 3, run, receipt("exit 0")),
+                    line(n, PaneId::Orch, 4, run, review(true)),
+                ]);
+                n += 1;
+            }
+        }
+        chain.extend([
+            line(1, OP, 5, "r1", ChainEntry::Commented { text: "c".into() }),
+            opened(n),
+            line(n, W1, 2, "r3", take()),
+        ]);
+        let runs = [
+            RunBound { run: "r1".into(), last_seq: 10 },
+            RunBound { run: "r2".into(), last_seq: 20 },
+            RunBound { run: "r3".into(), last_seq: 30 },
+        ];
+        let log = vec![(1, msg(OP, PaneId::Orch, true))];
+        let board = tally(&log, &chain, LIN, &runs);
+        let a = [(PaneId::Orch, "claude", "opus"), (W1, "claude", "sonnet")];
+        let b = [(W1, "claude", "sonnet"), (PaneId::Orch, "claude", "opus")];
+        let c = [(PaneId::Orch, "claude", "opus"), (W1, "claude", "haiku")];
+        let fleets = [run_fleet("r1", &a), run_fleet("r2", &b), run_fleet("r3", &c)];
+        let facts = [facts("r1", 0, "x"), facts("r2", 1, "x"), facts("r3", 2, "y")];
+        let spend = [
+            figure(PaneId::Orch, "r1", SpendKind::Priced, Some(1.0)),
+            figure(W1, "r1", SpendKind::Priced, Some(1.0)),
+            figure(PaneId::Orch, "r2", SpendKind::Priced, Some(1.0)),
+            figure(W1, "r2", SpendKind::Priced, Some(1.0)),
+        ];
+        let lin = || (Lineage { board: &board, runs: &facts, spend: &spend }, &fleets[..]);
+        let t = teams_filtered([lin()], &Filter::default());
+        assert_eq!(t.rows.len(), 2);
+        let opus = &t.rows[0];
+        assert_eq!((opus.name.as_str(), opus.runs, opus.n), ("opus orch + 1\u{d7} sonnet", 2, 4));
+        assert_eq!((opus.confirmed.k, opus.rework.k), (4, 0));
+        assert_eq!((opus.interventions.total, opus.interventions.k), (2, 1));
+        assert_eq!(
+            opus.cost,
+            Cost::Priced { usd: 1.0 },
+            "two seats at $1 in each of two runs, over four confirmed"
+        );
+        let haiku = &t.rows[1];
+        assert_eq!(
+            (haiku.name.as_str(), haiku.runs, haiku.n, haiku.enough),
+            ("opus orch + 1\u{d7} haiku", 1, 3, false)
+        );
+        assert_eq!(haiku.cost, Cost::NotAvailable, "a fleet with no spend read has no price");
+        assert_eq!(t.repos, ["x", "y"]);
+
+        let only_x = Filter { repo: Some("x".into()), since_ms: None };
+        let t = teams_filtered([lin()], &only_x);
+        assert_eq!((t.rows.len(), t.tasks), (1, 4));
+    }
+
+    #[test]
+    fn a_run_with_no_recorded_fleet_counts_in_no_team() {
+        let chain = vec![opened(1), line(1, W1, 2, "r1", take())];
+        let board = tally(&[], &chain, LIN, &one_run());
+        let t = teams_filtered(
+            [(Lineage { board: &board, runs: &[], spend: &[] }, &[][..])],
+            &Filter::default(),
+        );
+        assert!(t.rows.is_empty());
+        let empty = [RunFleet { run: "r1".into(), seats: vec![] }];
+        let t = teams_filtered(
+            [(Lineage { board: &board, runs: &[], spend: &[] }, &empty[..])],
+            &Filter::default(),
+        );
+        assert!(t.rows.is_empty(), "a manifest with no seats names no team");
+    }
+
+    #[test]
+    fn team_rows_come_most_runs_first_then_by_name() {
+        let mut chain = Vec::new();
+        let mut fleets = Vec::new();
+        for (i, (run, model)) in
+            [("r1", "b"), ("r2", "a"), ("r3", "c"), ("r4", "c")].iter().enumerate()
+        {
+            chain.extend([opened(i as u64 + 1), line(i as u64 + 1, W1, 2, run, take())]);
+            fleets.push(run_fleet(run, &[(PaneId::Orch, "claude", "opus"), (W1, "claude", model)]));
+        }
+        let runs: Vec<RunBound> =
+            (1..=4).map(|i| RunBound { run: format!("r{i}"), last_seq: i * 10 }).collect();
+        let board = tally(&[], &chain, LIN, &runs);
+        let t = teams_filtered(
+            [(Lineage { board: &board, runs: &[], spend: &[] }, &fleets[..])],
+            &Filter::default(),
+        );
+        let names: Vec<&str> = t.rows.iter().map(|r| r.name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["opus orch + 1\u{d7} c", "opus orch + 1\u{d7} a", "opus orch + 1\u{d7} b"]
+        );
     }
 }

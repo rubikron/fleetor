@@ -75,9 +75,9 @@
     run_export: () => null,
     scoreboard_live: () => fx.scoreboard.live,
     scoreboard_lineage: (a) => fx.scoreboard[a.id] || fx.scoreboard.live,
-    scoreboard_compare: () => fx.compare,
     scoreboard_goals: () => fx.goals,
     scoreboard_setups: () => fx.setups[q.get("state") || "default"],
+    scoreboard_teams: () => fx.teams[q.get("state") || "default"] || fx.teams.default,
     scoreboard_setup_detail: (a) => fx.setupDetails[a.model] || fx.setupDetails.default,
     startup_tasks_get: () => false,
     startup_tasks_set: (a) => a.on,
@@ -208,6 +208,10 @@
     if (q.get("focus")) {
       (await until(() => document.querySelectorAll(".seat-row__hint-link")[1], "the gate hint link")).click();
       await until(() => document.querySelector(".sb-chip--focus"), "the setup focus chip");
+    }
+    if (q.get("tab") === "teams") {
+      (await until(() => byText(".task-tab", "Teams"), "the Teams tab")).click();
+      await until(() => document.querySelector(".sb-row--team"), "the team rows");
     }
     if (q.get("sort") === "cost") {
       const head = await until(() => byText(".sb-sort", "cost per accepted"), "the cost header");
