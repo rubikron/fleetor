@@ -6,7 +6,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { Scoreboard } from "../../../ui/src/components/Scoreboard";
 import type { ScoreboardState } from "../../../ui/src/fleet/useScoreboard";
-import type { SetupCost, SetupMeasure, SetupRow, SetupsView } from "../../../ui/src/fleet/types";
+import type {
+  SetupCost, SetupDetail, SetupMeasure, SetupRow, SetupTaskLine, SetupsView,
+} from "../../../ui/src/fleet/types";
 import type { Sort, SortKey } from "../../../ui/src/fleet/scoreboardSort";
 
 const wilson = (k: number, n: number) => {
@@ -79,6 +81,49 @@ const state = (setups: SetupsView | null, over: Partial<ScoreboardState> = {}): 
 const render = (s: ScoreboardState, initialSort: Sort | null = null) =>
   renderToStaticMarkup(<Scoreboard state={s} initialSort={initialSort} />);
 
+const line = (task: number, title: string, outcome: SetupTaskLine["outcome"], open = false): SetupTaskLine => ({
+  task, title, outcome, run: "r1", open_in_app: open,
+});
+const DETAIL: SetupDetail = {
+  n: 9,
+  tasks: [
+    line(14, "parser reports unknown keys", "confirmed-after-rework", true),
+    line(12, "lexer keeps line numbers", "confirmed"),
+    line(6, "trailing commas parse", "needed-rework"),
+    line(4, "config keys are lowercase", "dropped"),
+    line(3, "cli prints the version", "confirmed"),
+    line(2, "an old open task", "open"),
+  ],
+  context: {
+    tasks: 9, messages: 14, messages_per_task: 14 / 9, clears_compacts: 1,
+    clears_compacts_per_task: 1 / 9, survival: { state: "collecting" },
+  },
+  reviewer: { gave: 6, met: 5, contradicted: 1, first: { task: 9, how: "reopened" } },
+  guardrail: {
+    state: "read", blocks: 2, tasks: 9,
+    latest: { task: 5, what: "write outside worktree refused", at_ms: new Date(2026, 11, 1, 14, 2).getTime() },
+  },
+  head_to_head: [{
+    task: 12, title: "lexer keeps line numbers", this: "sonnet", other: "opus",
+    this_what: "met first review", other_what: "needed 1 rework",
+  }],
+};
+const OPEN = "worker-claude-claude-sonnet-4-6";
+const drill = (detail: SetupDetail) =>
+  renderToStaticMarkup(
+    <Scoreboard state={state(view(ROWS, OVERLAP))} initialOpen={OPEN} initialDetail={detail} onOpenTask={() => {}} />,
+  );
+const drills = {
+  full: drill(DETAIL),
+  noPair: drill({ ...DETAIL, head_to_head: [], guardrail: { state: "not-available" } }),
+  zero: drill({ ...DETAIL, guardrail: { state: "read", blocks: 0, tasks: 9, latest: null } }),
+  reached: drill({ ...DETAIL, context: { ...DETAIL.context, survival: { state: "reached", k: 5, n: 7 } } }),
+  noVerdicts: drill({ ...DETAIL, reviewer: { gave: 0, met: 0, contradicted: 0, first: null } }),
+  loading: renderToStaticMarkup(
+    <Scoreboard state={state(view(ROWS, OVERLAP))} initialOpen={OPEN} />,
+  ),
+};
+
 const sorts: Record<string, string> = {};
 for (const key of KEYS)
   for (const dir of ["asc", "desc"] as const)
@@ -88,6 +133,7 @@ process.stdout.write(
   JSON.stringify({
     populated: render(state(view(ROWS, OVERLAP))),
     sorts,
+    drills,
     unsorted: render(state(view(SORTY, null))),
     filtered: render(state(view(ROWS, OVERLAP), { filter: { repo: "harness-test", days: 7 } })),
     filteredEmpty: render(state(view([], null), { filter: { repo: "harness-test", days: 7 } })),

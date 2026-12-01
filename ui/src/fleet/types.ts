@@ -908,3 +908,70 @@ export interface SetupsView {
   lineages: number;
   errors: { run: string; what: string }[];
 }
+
+// --- Scoreboard · a setup's drill-in (WP-38, D-204, D-205) --------------------
+//
+// Mirrors `fleetor_core::scoreboard::SetupDetail`.
+
+export type SetupTaskOutcome =
+  | "confirmed"
+  | "confirmed-after-rework"
+  | "needed-rework"
+  | "dropped"
+  | "goal-met"
+  | "open";
+
+export interface SetupTaskLine {
+  task: number;
+  title: string;
+  outcome: SetupTaskOutcome;
+  run: string;
+  /// A task of the live fleet, which the Tasks view can open.
+  open_in_app: boolean;
+}
+
+export type SetupSurvival = { state: "collecting" } | { state: "reached"; k: number; n: number };
+
+export interface SetupContext {
+  tasks: number;
+  messages: number;
+  messages_per_task: number;
+  clears_compacts: number;
+  clears_compacts_per_task: number;
+  survival: SetupSurvival;
+}
+
+export interface SetupReviewer {
+  gave: number;
+  met: number;
+  contradicted: number;
+  first: { task: number; how: "reopened" | "reworked" | "not-reached-trunk" } | null;
+}
+
+export type SetupGuardrail =
+  | { state: "not-available" }
+  | {
+      state: "read";
+      blocks: number;
+      tasks: number;
+      latest: { task: number | null; what: string; at_ms: number } | null;
+    };
+
+export interface SetupPairing {
+  task: number;
+  title: string;
+  this: string;
+  other: string;
+  this_what: string;
+  other_what: string;
+}
+
+export interface SetupDetail {
+  n: number;
+  /// Newest first.
+  tasks: SetupTaskLine[];
+  context: SetupContext;
+  reviewer: SetupReviewer;
+  guardrail: SetupGuardrail;
+  head_to_head: SetupPairing[];
+}

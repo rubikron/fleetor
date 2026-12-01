@@ -1,12 +1,12 @@
 #!/bin/sh
 # Renders the built frontend in headless Chrome against fixtures, one PNG per view and theme.
 # No window, no agents, no Screen Recording. Fails naming any command the stub does not answer.
-# usage: scripts/ui-shots.sh <outdir> [view ...]   (views: home terminals feed tasks tasks-bygoal tasks-empty integration history scoreboard scoreboard-early scoreboard-sorted scoreboard-focus task gate)
+# usage: scripts/ui-shots.sh <outdir> [view ...]   (views: home terminals feed tasks tasks-bygoal tasks-empty integration history scoreboard scoreboard-early scoreboard-sorted scoreboard-focus scoreboard-drill task gate)
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 out=$1; shift
 mkdir -p "$out"; out=$(cd "$out" && pwd)
-views=${*:-"home terminals feed tasks tasks-bygoal tasks-empty integration history scoreboard scoreboard-early scoreboard-sorted task gate"}
+views=${*:-"home terminals feed tasks tasks-bygoal tasks-empty integration history scoreboard scoreboard-early scoreboard-sorted scoreboard-focus scoreboard-drill task gate"}
 chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 bun=${BUN:-$HOME/.bun/bin/bun}
 tmp=$(mktemp -d)
@@ -26,15 +26,15 @@ sleep 1
 
 fail=0
 for name in $views; do
-  view=${name%-early}; view=${view%-sorted}; view=${view%-focus}; state=default; sort=; focus=
-  case $name in *-early) state=early ;; *-sorted) sort=cost ;; *-focus) view=gate; focus=1 ;; esac
+  view=${name%-early}; view=${view%-sorted}; view=${view%-focus}; view=${view%-drill}; state=default; sort=; focus=; open=
+  case $name in *-early) state=early ;; *-sorted) sort=cost ;; *-focus) view=gate; focus=1 ;; *-drill) open=sonnet ;; esac
   for theme in light dark; do
     png="$out/$name-$theme.png"
     rm -f "$png"
     TZ=UTC "$chrome" --headless=new --disable-gpu --hide-scrollbars --window-size="${SHOT_SIZE:-1500,1000}" \
       --user-data-dir="$tmp/profile-$view-$theme" --enable-logging=stderr --v=0 \
       --virtual-time-budget=15000 --screenshot="$png" \
-      "http://127.0.0.1:$port/?view=$view&theme=$theme&state=$state&sort=$sort&focus=$focus${SHOT_QUERY:-}" >"$tmp/log" 2>&1 || true
+      "http://127.0.0.1:$port/?view=$view&theme=$theme&state=$state&sort=$sort&focus=$focus&open=$open${SHOT_QUERY:-}" >"$tmp/log" 2>&1 || true
     if grep -q 'UNSTUBBED' "$tmp/log"; then
       echo "FAIL $view-$theme: unstubbed command(s): $(grep -o 'UNSTUBBED [A-Za-z0-9_:|-]*' "$tmp/log" | sort -u | tr '\n' ' ')" >&2
       fail=1

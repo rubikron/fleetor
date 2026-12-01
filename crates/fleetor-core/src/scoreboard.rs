@@ -153,6 +153,26 @@ pub struct TaskFinding {
     pub met_ms: Option<i64>,
     /// Operator comments and flags on the task.
     pub interventions: u32,
+    /// The commit of the last receipt, when it named one.
+    pub commit: Option<String>,
+    /// Accepted fleet messages that quote the task (D-210).
+    pub messages: u32,
+}
+
+/// A review verdict a seat wrote, and what came after it on the task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Verdict {
+    pub task: u64,
+    pub reviewer: PaneId,
+    pub met: bool,
+    pub run: String,
+    pub at: i64,
+    /// The commit of the last receipt before the review.
+    pub commit: Option<String>,
+    /// The task was taken up again, released or set back to planned or in progress.
+    pub reopened_after: bool,
+    /// A later review of the task was not met.
+    pub reworked_after: bool,
 }
 
 /// A goal an orch opened, and whether it ended done.
@@ -163,6 +183,7 @@ pub struct GoalFinding {
     pub met: bool,
     pub run: String,
     pub interventions: u32,
+    pub messages: u32,
 }
 
 /// A goal's number and what it says, so a group can be named.
@@ -179,6 +200,7 @@ pub struct Scoreboard {
     pub tasks: Vec<TaskFinding>,
     pub goals: Vec<GoalName>,
     pub goal_findings: Vec<GoalFinding>,
+    pub verdicts: Vec<Verdict>,
 }
 
 /// Where one run's slice of a lineage's log ends. A reopen copies its parent's
@@ -264,18 +286,20 @@ pub fn tally(
             }
         }
     }
-    let mut tasks = Vec::new();
-    let mut goal_findings = Vec::new();
+    let mut found = Found::default();
     for (number, lines) in by_task {
-        replay_task(
-            number,
-            &lines,
-            lineage,
-            &mut credits,
-            &mut seen,
-            &mut tasks,
-            &mut goal_findings,
-        );
+        replay_task(number, &lines, lineage, &mut credits, &mut seen, &mut found);
+    }
+    let Found { mut tasks, mut goal_findings, verdicts } = found;
+    for (_, event) in log {
+        if let FleetEvent::Message { body, accepted: true, .. } = event {
+            for t in tasks.iter_mut().filter(|t| quotes_task(body, t.task)) {
+                t.messages += 1;
+            }
+            for g in goal_findings.iter_mut().filter(|g| quotes_task(body, g.task)) {
+                g.messages += 1;
+            }
+        }
     }
 
     let mut order: Vec<String> = runs.iter().map(|b| b.run.clone()).collect();
@@ -310,7 +334,14 @@ pub fn tally(
         seats.push(SeatRow { pane: *pane, harness, model, total, runs });
     }
 
-    Scoreboard { runs: order, seats, tasks, goals, goal_findings }
+    Scoreboard { runs: order, seats, tasks, goals, goal_findings, verdicts }
+}
+
+#[derive(Default)]
+struct Found {
+    tasks: Vec<TaskFinding>,
+    goal_findings: Vec<GoalFinding>,
+    verdicts: Vec<Verdict>,
 }
 
 fn replay_task(
@@ -319,8 +350,7 @@ fn replay_task(
     lineage: &str,
     credits: &mut Vec<(PaneId, String, Count)>,
     seen: &mut BTreeSet<PaneId>,
-    tasks: &mut Vec<TaskFinding>,
-    goal_findings: &mut Vec<GoalFinding>,
+    found: &mut Found,
 ) {
     let mut parent = None;
     let mut outcome = String::new();
@@ -343,6 +373,8 @@ fn replay_task(
     let mut goal_run = String::new();
     let mut last_review_at = 0;
     let mut interventions = 0;
+    let mut commit: Option<String> = None;
+    let mut mine: Vec<Verdict> = Vec::new();
 
     for line in lines {
         let FleetEvent::Chain { from, at, run, lineage: line_lineage, entry, .. } = line else {
@@ -372,6 +404,7 @@ fn replay_task(
                 }
             }
             ChainEntry::TakenUp { .. } => {
+                reopen(&mut mine);
                 status = TaskStatus::InProgress;
                 seen.insert(*from);
                 if let Some(open) = windows.last_mut().filter(|w| w.to_ms.is_none()) {
@@ -388,6 +421,7 @@ fn replay_task(
                 }
             }
             ChainEntry::Released { on_behalf_of, .. } => {
+                reopen(&mut mine);
                 let who = on_behalf_of.unwrap_or(*from);
                 seen.insert(who);
                 credits.push((who, run.clone(), Count::Released));
@@ -397,12 +431,16 @@ fn replay_task(
                 status = TaskStatus::Planned;
             }
             ChainEntry::Status { status: next, .. } => {
+                if matches!(next, TaskStatus::Planned | TaskStatus::InProgress) {
+                    reopen(&mut mine);
+                }
                 status = *next;
                 if matches!(next, TaskStatus::Done | TaskStatus::Dropped) {
                     close_window(&mut windows, *at);
                 }
             }
-            ChainEntry::Receipt { status, .. } => {
+            ChainEntry::Receipt { status, commit: sha, .. } => {
+                commit = sha.clone();
                 seen.insert(*from);
                 let ok = status == "exit 0";
                 credits.push((
@@ -426,7 +464,20 @@ fn replay_task(
                 if !met {
                     rework_rounds += 1;
                     check_gap |= matches!(last_receipt, Some((true, _)));
+                    for v in mine.iter_mut().filter(|v| v.met) {
+                        v.reworked_after = true;
+                    }
                 }
+                mine.push(Verdict {
+                    task: number,
+                    reviewer: *from,
+                    met: *met,
+                    run: run.clone(),
+                    at: *at,
+                    commit: commit.clone(),
+                    reopened_after: false,
+                    reworked_after: false,
+                });
                 last_review = Some((*met, run.clone()));
                 last_review_at = *at;
                 review_after_receipt = true;
@@ -438,13 +489,15 @@ fn replay_task(
         }
     }
 
+    found.verdicts.append(&mut mine);
     if let Some(seat) = goal_opener {
-        goal_findings.push(GoalFinding {
+        found.goal_findings.push(GoalFinding {
             task: number,
             seat,
             met: status == TaskStatus::Done,
             run: goal_run,
             interventions,
+            messages: 0,
         });
         return;
     }
@@ -471,7 +524,7 @@ fn replay_task(
     let confirmed = standing == Standing::Accepted
         && matches!(last_receipt, Some((true, _)))
         && status != TaskStatus::Dropped;
-    tasks.push(TaskFinding {
+    found.tasks.push(TaskFinding {
         task: number,
         parent,
         outcome,
@@ -488,13 +541,46 @@ fn replay_task(
         taken_ms,
         met_ms: confirmed.then_some(last_review_at),
         interventions,
+        commit,
+        messages: 0,
     });
+}
+
+fn reopen(verdicts: &mut [Verdict]) {
+    for v in verdicts.iter_mut().filter(|v| v.met) {
+        v.reopened_after = true;
+    }
 }
 
 fn close_window(windows: &mut [Window], at: i64) {
     if let Some(open) = windows.last_mut().filter(|w| w.to_ms.is_none()) {
         open.to_ms = Some(at);
     }
+}
+
+fn word(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+/// `#n` as a whole token: not inside a word or after another `#`, and not the
+/// start of a longer number or word.
+pub fn quotes_task(text: &str, n: u64) -> bool {
+    let want = n.to_string();
+    let bytes = text.as_bytes();
+    let mut at = 0;
+    while let Some(i) = text[at..].find('#') {
+        let hash = at + i;
+        let start = hash + 1;
+        at = start;
+        if hash > 0 && (word(bytes[hash - 1]) || bytes[hash - 1] == b'#') {
+            continue;
+        }
+        let end = start + bytes[start..].iter().take_while(|b| word(**b)).count();
+        if text[start..end] == want {
+            return true;
+        }
+    }
+    false
 }
 
 // --- the comparison (slice 5, D-166) ----------------------------------------------
@@ -865,7 +951,7 @@ pub struct Filter {
 }
 
 impl Filter {
-    fn keeps(&self, facts: &[RunFact], run: &str) -> bool {
+    pub fn keeps(&self, facts: &[RunFact], run: &str) -> bool {
         let fact = facts.iter().find(|f| f.run == run);
         let repo_ok =
             self.repo.as_ref().is_none_or(|r| fact.and_then(|f| f.repo.as_ref()) == Some(r));
@@ -971,11 +1057,7 @@ pub fn setups_filtered<'a>(
     for (idx, lineage) in lineages.into_iter().enumerate() {
         let Lineage { board, runs, spend } = lineage;
         repos.extend(runs.iter().filter_map(|f| f.repo.clone()));
-        let key_of = |pane: PaneId| -> Key {
-            let seat = board.seats.iter().find(|s| s.pane == pane);
-            let role = if pane.is_orch() { Role::Orch } else { Role::Worker };
-            (role, seat.and_then(|s| s.harness.clone()), seat.and_then(|s| s.model.clone()))
-        };
+        let key_of = |pane: PaneId| -> Key { key_in(board, pane) };
         let figure = |pane: PaneId, run: &str| {
             spend
                 .iter()
@@ -1081,6 +1163,403 @@ fn confirmed_overlap(rows: &[SetupRow]) -> Option<Overlap> {
     let lo = ivs.iter().map(|i| i.lo).fold(f64::MIN, f64::max);
     let hi = ivs.iter().map(|i| i.hi).fold(f64::MAX, f64::min);
     (lo <= hi).then_some(Overlap { setups: ivs.len(), lo, hi })
+}
+
+// --- the drill-in: the evidence behind a row (WP-38, D-204, D-205) -------------------
+
+/// A setup as the table keys it.
+pub type SetupKey = (Role, Option<String>, Option<String>);
+
+/// Whether a receipt commit is an ancestor of trunk, by (run, commit). A pair that
+/// is absent is unknown: the repo could not be read or the commit is not in it.
+pub type Trunk = HashMap<(String, String), bool>;
+
+fn key_in(board: &Scoreboard, pane: PaneId) -> SetupKey {
+    let seat = board.seats.iter().find(|s| s.pane == pane);
+    let role = if pane.is_orch() { Role::Orch } else { Role::Worker };
+    (role, seat.and_then(|s| s.harness.clone()), seat.and_then(|s| s.model.clone()))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TaskOutcome {
+    Confirmed,
+    ConfirmedAfterRework,
+    NeededRework,
+    Dropped,
+    GoalMet,
+    Open,
+}
+
+fn outcome_of(t: &TaskFinding) -> TaskOutcome {
+    match (t.dropped, t.confirmed, t.rework) {
+        (true, _, _) => TaskOutcome::Dropped,
+        (_, true, true) => TaskOutcome::ConfirmedAfterRework,
+        (_, true, false) => TaskOutcome::Confirmed,
+        (_, false, true) => TaskOutcome::NeededRework,
+        _ => TaskOutcome::Open,
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TaskLine {
+    pub task: u64,
+    pub title: String,
+    pub outcome: TaskOutcome,
+    pub run: String,
+    /// The shell sets it for a task of the live fleet, the only one the app can open.
+    pub open_in_app: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(tag = "state", rename_all = "kebab-case")]
+pub enum Survival {
+    Collecting,
+    /// `k` of the `n` confirmed tasks whose commit could be checked reached trunk.
+    Reached {
+        k: u32,
+        n: u32,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Context {
+    pub tasks: u32,
+    pub messages: u32,
+    pub messages_per_task: f64,
+    pub clears_compacts: u32,
+    pub clears_compacts_per_task: f64,
+    pub survival: Survival,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Contradicted {
+    Reopened,
+    Reworked,
+    NotReachedTrunk,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FirstContradiction {
+    pub task: u64,
+    pub how: Contradicted,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Reviewer {
+    pub gave: u32,
+    pub met: u32,
+    pub contradicted: u32,
+    pub first: Option<FirstContradiction>,
+}
+
+/// One line of the guardrail journal (`write_guardrail.py`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GuardrailLine {
+    pub ts: i64,
+    pub pane: String,
+    pub error: bool,
+}
+
+pub fn parse_guardrail_line(line: &str) -> Option<GuardrailLine> {
+    let v: serde_json::Value = serde_json::from_str(line).ok()?;
+    Some(GuardrailLine {
+        ts: v.get("ts")?.as_i64()?,
+        pane: v.get("pane")?.as_str()?.to_string(),
+        error: v.get("level").and_then(|l| l.as_str()) == Some("error"),
+    })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct GuardrailExample {
+    pub task: Option<u64>,
+    pub what: String,
+    pub at_ms: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename_all = "kebab-case")]
+pub enum Guardrail {
+    NotAvailable,
+    Read { blocks: u32, tasks: u32, latest: Option<GuardrailExample> },
+}
+
+/// Refusals the journal holds for the setup's seats of the live fleet, with the
+/// newest as an example, placed on the task whose window for that seat held its time.
+/// A failure of the guardrail itself is not a refusal of a write and is not counted.
+pub fn guardrail_blocks(
+    lines: &[GuardrailLine],
+    live: &Scoreboard,
+    key: &SetupKey,
+    tasks: u32,
+) -> Guardrail {
+    let ours: Vec<PaneId> =
+        live.seats.iter().filter(|s| key_in(live, s.pane) == *key).map(|s| s.pane).collect();
+    let mut mine: Vec<(&GuardrailLine, PaneId)> = lines
+        .iter()
+        .filter(|l| !l.error)
+        .filter_map(|l| ours.iter().find(|p| p.to_string() == l.pane).map(|p| (l, *p)))
+        .collect();
+    mine.sort_by_key(|(l, _)| l.ts);
+    let latest = mine.last().map(|(l, pane)| GuardrailExample {
+        task: live
+            .tasks
+            .iter()
+            .filter(|t| key_in(live, t.seat) == *key)
+            .flat_map(|t| t.windows.iter().map(move |w| (t.task, w)))
+            .filter(|(_, w)| {
+                w.seat == *pane && l.ts >= w.from_ms && w.to_ms.is_none_or(|end| l.ts < end)
+            })
+            .max_by_key(|(_, w)| w.from_ms)
+            .map(|(task, _)| task),
+        what: "write outside worktree refused".into(),
+        at_ms: l.ts,
+    });
+    Guardrail::Read { blocks: mine.len() as u32, tasks, latest }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Pairing {
+    pub task: u64,
+    pub title: String,
+    pub this: String,
+    pub other: String,
+    pub this_what: String,
+    pub other_what: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SetupDetail {
+    pub n: u32,
+    /// Newest first.
+    pub tasks: Vec<TaskLine>,
+    pub context: Context,
+    pub reviewer: Reviewer,
+    pub guardrail: Guardrail,
+    pub head_to_head: Vec<Pairing>,
+}
+
+fn per_task(total: u32, n: u32) -> f64 {
+    f64::from(total) / f64::from(n.max(1))
+}
+
+/// Survival after trunk: of the confirmed tasks whose receipt commit could be
+/// checked, how many reached trunk. Commits that could not be checked are not counted.
+pub fn survival(confirmed: &[(String, String)], trunk: &Trunk) -> Survival {
+    let known: Vec<bool> = confirmed
+        .iter()
+        .filter_map(|(run, commit)| trunk.get(&(run.clone(), commit.clone())).copied())
+        .collect();
+    if known.is_empty() {
+        return Survival::Collecting;
+    }
+    Survival::Reached { k: known.iter().filter(|r| **r).count() as u32, n: known.len() as u32 }
+}
+
+/// A seat's verdicts, and the met ones that a reopen, a rework or a commit that
+/// never reached trunk contradicted. `first` is the earliest such verdict.
+pub fn reviewer_record(verdicts: &[&Verdict], trunk: &Trunk) -> Reviewer {
+    let how = |v: &Verdict| {
+        if !v.met {
+            return None;
+        }
+        if v.reopened_after {
+            return Some(Contradicted::Reopened);
+        }
+        if v.reworked_after {
+            return Some(Contradicted::Reworked);
+        }
+        let reached = v.commit.as_ref().and_then(|c| trunk.get(&(v.run.clone(), c.clone())));
+        (reached == Some(&false)).then_some(Contradicted::NotReachedTrunk)
+    };
+    let mut bad: Vec<(&Verdict, Contradicted)> =
+        verdicts.iter().filter_map(|v| how(v).map(|h| (*v, h))).collect();
+    bad.sort_by_key(|(v, _)| (v.at, v.task));
+    Reviewer {
+        gave: verdicts.len() as u32,
+        met: verdicts.iter().filter(|v| v.met).count() as u32,
+        contradicted: bad.len() as u32,
+        first: bad.first().map(|(v, h)| FirstContradiction { task: v.task, how: *h }),
+    }
+}
+
+fn phrase(t: &TaskFinding) -> String {
+    match outcome_of(t) {
+        TaskOutcome::Dropped => "dropped".into(),
+        TaskOutcome::Confirmed => "met first review".into(),
+        TaskOutcome::ConfirmedAfterRework if t.rework_rounds > 0 => {
+            format!("met after {} rework", t.rework_rounds)
+        }
+        TaskOutcome::ConfirmedAfterRework => "met after a release".into(),
+        TaskOutcome::NeededRework if t.rework_rounds > 0 => {
+            format!("needed {} rework", t.rework_rounds)
+        }
+        TaskOutcome::NeededRework => "was released".into(),
+        _ if t.standing == Standing::ReceiptOnly => "receipt, no verdict".into(),
+        _ => "still open".into(),
+    }
+}
+
+fn setup_label(key: &SetupKey, other: &SetupKey) -> String {
+    let model =
+        |k: &SetupKey| k.2.clone().or_else(|| k.1.clone()).unwrap_or_else(|| "not recorded".into());
+    if model(key) == model(other) {
+        [key.1.as_deref(), key.2.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(" ")
+    } else {
+        model(key)
+    }
+}
+
+/// The (run, commit) pairs whose trunk reach [`setup_detail`] reads: the commits of the
+/// setup's confirmed tasks and of its met verdicts. The shell checks them against git.
+pub fn trunk_questions<'a>(
+    lineages: impl IntoIterator<Item = Lineage<'a>>,
+    filter: &Filter,
+    key: &SetupKey,
+) -> Vec<(String, String)> {
+    let mut out: BTreeSet<(String, String)> = BTreeSet::new();
+    for Lineage { board, runs, .. } in lineages {
+        for t in board.tasks.iter().filter(|t| key_in(board, t.seat) == *key) {
+            if let (true, Some(c), true) = (t.confirmed, &t.commit, filter.keeps(runs, &t.run)) {
+                out.insert((t.run.clone(), c.clone()));
+            }
+        }
+        for v in board.verdicts.iter().filter(|v| v.met && key_in(board, v.reviewer) == *key) {
+            if let (Some(c), true) = (&v.commit, filter.keeps(runs, &v.run)) {
+                out.insert((v.run.clone(), c.clone()));
+            }
+        }
+    }
+    out.into_iter().collect()
+}
+
+/// The evidence behind one setup's row, from the same lineages and filter as the table.
+/// Ancestry comes in as `trunk` so the numbers are computed without git.
+pub fn setup_detail<'a>(
+    lineages: impl IntoIterator<Item = Lineage<'a>>,
+    filter: &Filter,
+    key: &SetupKey,
+    trunk: &Trunk,
+) -> SetupDetail {
+    let mut lines: Vec<(i64, TaskLine)> = Vec::new();
+    let (mut messages, mut clears) = (0, 0);
+    let mut confirmed: Vec<(String, String)> = Vec::new();
+    let mut verdicts: Vec<&Verdict> = Vec::new();
+    type Worked = Vec<(SetupKey, String)>;
+    let mut worked: BTreeMap<(String, u64), (String, Worked)> = BTreeMap::new();
+    let lineages: Vec<Lineage> = lineages.into_iter().collect();
+
+    for (idx, Lineage { board, runs, .. }) in lineages.iter().enumerate() {
+        for seat in board.seats.iter().filter(|s| key_in(board, s.pane) == *key) {
+            clears += seat
+                .runs
+                .iter()
+                .filter(|r| filter.keeps(runs, &r.run))
+                .map(|r| r.counts.sent_clear + r.counts.sent_compact)
+                .sum::<u32>();
+        }
+        for t in board.tasks.iter().filter(|t| filter.keeps(runs, &t.run)) {
+            let credited = key_in(board, t.seat);
+            let scope = runs
+                .iter()
+                .find(|f| f.run == t.run)
+                .and_then(|f| f.repo.clone())
+                .unwrap_or_else(|| format!("lineage {idx}"));
+            let entry =
+                worked.entry((scope, t.task)).or_insert_with(|| (t.outcome.clone(), Vec::new()));
+            entry.1.push((credited.clone(), phrase(t)));
+            for seat in t.claimed_by.iter().filter(|p| **p != t.seat) {
+                entry.1.push((key_in(board, *seat), "released it".into()));
+            }
+            if credited != *key {
+                continue;
+            }
+            messages += t.messages;
+            if let (true, Some(c)) = (t.confirmed, &t.commit) {
+                confirmed.push((t.run.clone(), c.clone()));
+            }
+            lines.push((
+                t.taken_ms,
+                TaskLine {
+                    task: t.task,
+                    title: t.outcome.clone(),
+                    outcome: outcome_of(t),
+                    run: t.run.clone(),
+                    open_in_app: false,
+                },
+            ));
+        }
+        for g in board.goal_findings.iter().filter(|g| filter.keeps(runs, &g.run)) {
+            if key_in(board, g.seat) != *key {
+                continue;
+            }
+            messages += g.messages;
+            let title = board
+                .goals
+                .iter()
+                .find(|n| n.task == g.task)
+                .map(|n| n.outcome.clone())
+                .unwrap_or_default();
+            lines.push((
+                0,
+                TaskLine {
+                    task: g.task,
+                    title,
+                    outcome: if g.met { TaskOutcome::GoalMet } else { TaskOutcome::Open },
+                    run: g.run.clone(),
+                    open_in_app: false,
+                },
+            ));
+        }
+        verdicts.extend(
+            board
+                .verdicts
+                .iter()
+                .filter(|v| key_in(board, v.reviewer) == *key && filter.keeps(runs, &v.run)),
+        );
+    }
+
+    lines.sort_by_key(|(at, l)| std::cmp::Reverse((*at, l.task)));
+    let tasks: Vec<TaskLine> = lines.into_iter().map(|(_, l)| l).collect();
+    let n = tasks.len() as u32;
+
+    let mut head_to_head = Vec::new();
+    for ((_, task), (title, sides)) in &worked {
+        let Some((_, this_what)) = sides.iter().find(|(k, _)| k == key) else { continue };
+        let mut others: Vec<&SetupKey> = Vec::new();
+        for (other, what) in sides.iter().filter(|(k, _)| k != key) {
+            if others.contains(&other) {
+                continue;
+            }
+            others.push(other);
+            head_to_head.push(Pairing {
+                task: *task,
+                title: title.clone(),
+                this: setup_label(key, other),
+                other: setup_label(other, key),
+                this_what: this_what.clone(),
+                other_what: what.clone(),
+            });
+        }
+    }
+    head_to_head.sort_by_key(|p| std::cmp::Reverse(p.task));
+
+    SetupDetail {
+        n,
+        tasks,
+        context: Context {
+            tasks: n,
+            messages,
+            messages_per_task: per_task(messages, n),
+            clears_compacts: clears,
+            clears_compacts_per_task: per_task(clears, n),
+            survival: survival(&confirmed, trunk),
+        },
+        reviewer: reviewer_record(&verdicts, trunk),
+        guardrail: Guardrail::NotAvailable,
+        head_to_head,
+    }
 }
 
 #[cfg(test)]
@@ -1869,5 +2348,392 @@ mod tests {
         let r = one(&board, &[], &spend, &Filter::default()).rows.remove(0);
         assert_eq!((r.n, r.confirmed.k), (2, 1));
         assert_eq!(r.cost, Cost::Priced { usd: 4.0 });
+    }
+
+    // --- the drill-in ---
+
+    const SONNET: &str = "sonnet";
+    const OPUS: &str = "opus";
+
+    fn sonnet_key() -> SetupKey {
+        (Role::Worker, Some("claude".into()), Some(SONNET.into()))
+    }
+
+    fn receipt_at(commit: &str) -> ChainEntry {
+        match receipt("exit 0") {
+            ChainEntry::Receipt { check, status, branch, uncommitted, accepted, tail, .. } => {
+                ChainEntry::Receipt {
+                    check,
+                    status,
+                    branch,
+                    commit: Some(commit.into()),
+                    uncommitted,
+                    accepted,
+                    tail,
+                }
+            }
+            other => other,
+        }
+    }
+
+    fn drill_board(chain: &[FleetEvent], log: &[(i64, FleetEvent)]) -> Scoreboard {
+        label(tally(log, chain, LIN, &one_run()), &[(W1, "claude", SONNET), (W2, "claude", OPUS)])
+    }
+
+    fn detail_of(board: &Scoreboard, trunk: &Trunk) -> SetupDetail {
+        let runs = [facts("r1", 0, "repo")];
+        setup_detail(
+            [Lineage { board, runs: &runs, spend: &[] }],
+            &Filter::default(),
+            &sonnet_key(),
+            trunk,
+        )
+    }
+
+    fn said(body: &str) -> (i64, FleetEvent) {
+        (
+            1,
+            FleetEvent::Message {
+                id: "m".into(),
+                from: PaneId::Orch,
+                to: W1,
+                body: body.into(),
+                group: None,
+                accepted: true,
+                detail: None,
+            },
+        )
+    }
+
+    fn clear_to(pane: PaneId, command: &str) -> (i64, FleetEvent) {
+        (
+            2,
+            FleetEvent::Command {
+                id: "c".into(),
+                from: PaneId::Orch,
+                to: pane,
+                command: command.into(),
+                why: "w".into(),
+                accepted: true,
+                detail: None,
+            },
+        )
+    }
+
+    fn five_tasks() -> Vec<FleetEvent> {
+        let mut chain = Vec::new();
+        // #1 confirmed first time, #2 confirmed after one rework, #3 needed rework and
+        // is still not met, #4 dropped, #5 open.
+        chain.extend([opened(1), line(1, W1, 10, "r1", take())]);
+        chain
+            .extend([line(1, W1, 11, "r1", receipt_at("c1")), line(1, W2, 12, "r1", review(true))]);
+        chain.extend([opened(2), line(2, W1, 20, "r1", take())]);
+        chain.extend([
+            line(2, W1, 21, "r1", receipt("exit 0")),
+            line(2, W2, 22, "r1", review(false)),
+        ]);
+        chain
+            .extend([line(2, W1, 23, "r1", receipt_at("c2")), line(2, W2, 24, "r1", review(true))]);
+        chain.extend([opened(3), line(3, W1, 30, "r1", take())]);
+        chain.extend([
+            line(3, W1, 31, "r1", receipt("exit 0")),
+            line(3, W2, 32, "r1", review(false)),
+        ]);
+        chain.extend([opened(4), line(4, W1, 40, "r1", take())]);
+        chain.push(line(4, PaneId::Orch, 41, "r1", status(TaskStatus::Dropped)));
+        chain.extend([opened(5), line(5, W1, 50, "r1", take())]);
+        chain
+    }
+
+    #[test]
+    fn the_tasks_block_lists_newest_first_with_each_outcome() {
+        let board = drill_board(&five_tasks(), &[]);
+        let d = detail_of(&board, &Trunk::new());
+        let seen: Vec<(u64, TaskOutcome)> = d.tasks.iter().map(|t| (t.task, t.outcome)).collect();
+        assert_eq!(
+            seen,
+            vec![
+                (5, TaskOutcome::Open),
+                (4, TaskOutcome::Dropped),
+                (3, TaskOutcome::NeededRework),
+                (2, TaskOutcome::ConfirmedAfterRework),
+                (1, TaskOutcome::Confirmed),
+            ]
+        );
+        assert_eq!((d.n, d.tasks[3].title.as_str()), (5, "do it"));
+    }
+
+    #[test]
+    fn messages_count_only_accepted_whole_token_quotes_of_the_setups_tasks() {
+        let mut refused = said("look at #1");
+        if let FleetEvent::Message { accepted, .. } = &mut refused.1 {
+            *accepted = false;
+        }
+        let log = vec![
+            said("start #1 now"),
+            said("#1, then (#2)"),
+            said("#12 is another task"),
+            said("two for one: #1 and #1"),
+            refused,
+            clear_to(W1, "/clear"),
+            clear_to(W1, "/compact"),
+            clear_to(W1, "/model"),
+            clear_to(W2, "/clear"),
+        ];
+        let board = drill_board(&five_tasks(), &log);
+        let d = detail_of(&board, &Trunk::new());
+        assert_eq!(d.context.messages, 4, "#1 in three messages, #2 in one");
+        assert_eq!(d.context.messages_per_task, 0.8);
+        assert_eq!(d.context.clears_compacts, 2, "the other seat's /clear and /model are not ours");
+        assert_eq!(d.context.clears_compacts_per_task, 0.4);
+    }
+
+    fn trunk_of(facts: &[(&str, bool)]) -> Trunk {
+        facts.iter().map(|(c, r)| (("r1".to_string(), (*c).to_string()), *r)).collect()
+    }
+
+    #[test]
+    fn survival_is_collecting_until_a_confirmed_commit_can_be_checked() {
+        let board = drill_board(&five_tasks(), &[]);
+        assert_eq!(detail_of(&board, &Trunk::new()).context.survival, Survival::Collecting);
+        let unreadable = detail_of(&board, &trunk_of(&[("other", true)]));
+        assert_eq!(unreadable.context.survival, Survival::Collecting);
+        let two = detail_of(&board, &trunk_of(&[("c1", true), ("c2", false)]));
+        assert_eq!(two.context.survival, Survival::Reached { k: 1, n: 2 });
+        let one_known = detail_of(&board, &trunk_of(&[("c2", true)]));
+        assert_eq!(one_known.context.survival, Survival::Reached { k: 1, n: 1 });
+        let no_commit = drill_board(
+            &[
+                opened(1),
+                line(1, W1, 2, "r1", take()),
+                line(1, W1, 3, "r1", receipt("exit 0")),
+                line(1, W2, 4, "r1", review(true)),
+            ],
+            &[],
+        );
+        assert_eq!(
+            detail_of(&no_commit, &trunk_of(&[("c1", true)])).context.survival,
+            Survival::Collecting,
+            "a confirmed task with no receipt commit cannot be checked"
+        );
+    }
+
+    fn reviewed_chain() -> Vec<FleetEvent> {
+        let mut chain = Vec::new();
+        // #1 met, left alone. #2 met, then taken up again. #3 met, then not met.
+        // #4 met, commit d4 never reached trunk. #5 not met. #6 met, d6 reached trunk.
+        for (task, base) in [(1, 10), (2, 20), (3, 30), (4, 40), (6, 60)] {
+            chain.extend([opened(task), line(task, W2, base, "r1", take())]);
+            chain.push(line(task, W2, base + 1, "r1", receipt_at(&format!("d{task}"))));
+            chain.push(line(task, W1, base + 2, "r1", review(true)));
+        }
+        chain.push(line(2, W2, 25, "r1", take()));
+        chain.push(line(3, W1, 35, "r1", review(false)));
+        chain.extend([opened(5), line(5, W2, 50, "r1", take())]);
+        chain.extend([
+            line(5, W2, 51, "r1", receipt_at("d5")),
+            line(5, W1, 52, "r1", review(false)),
+        ]);
+        chain
+    }
+
+    #[test]
+    fn reviewer_record_counts_verdicts_and_names_the_first_contradicted_met_one() {
+        let board = drill_board(&reviewed_chain(), &[]);
+        let trunk = trunk_of(&[("d1", true), ("d4", false), ("d6", true)]);
+        let r = detail_of(&board, &trunk).reviewer;
+        assert_eq!((r.gave, r.met), (7, 5), "five met and two not met, all by sonnet");
+        assert_eq!(r.contradicted, 3, "#2 reopened, #3 reworked, #4 never reached trunk");
+        assert_eq!(r.first, Some(FirstContradiction { task: 2, how: Contradicted::Reopened }));
+    }
+
+    #[test]
+    fn a_commit_that_could_not_be_checked_does_not_contradict_a_verdict() {
+        let board = drill_board(&reviewed_chain(), &[]);
+        let r = detail_of(&board, &Trunk::new()).reviewer;
+        assert_eq!(r.contradicted, 2, "only the reopen and the rework; trunk is unknown");
+        let only_trunk = drill_board(
+            &[
+                opened(4),
+                line(4, W2, 40, "r1", take()),
+                line(4, W2, 41, "r1", receipt_at("d4")),
+                line(4, W1, 42, "r1", review(true)),
+            ],
+            &[],
+        );
+        let r = detail_of(&only_trunk, &trunk_of(&[("d4", false)])).reviewer;
+        assert_eq!(
+            r.first,
+            Some(FirstContradiction { task: 4, how: Contradicted::NotReachedTrunk })
+        );
+        assert_eq!(detail_of(&only_trunk, &trunk_of(&[("d4", true)])).reviewer.contradicted, 0);
+    }
+
+    #[test]
+    fn questions_for_git_are_the_confirmed_and_met_commits_of_the_setup_only() {
+        let board = drill_board(&reviewed_chain(), &[]);
+        let runs = [facts("r1", 0, "repo")];
+        let asked = trunk_questions(
+            [Lineage { board: &board, runs: &runs, spend: &[] }],
+            &Filter::default(),
+            &sonnet_key(),
+        );
+        let commits: Vec<&str> = asked.iter().map(|(_, c)| c.as_str()).collect();
+        assert_eq!(commits, ["d1", "d2", "d3", "d4", "d6"], "d5 was not met; opus has no verdict");
+    }
+
+    fn live_board() -> Scoreboard {
+        drill_board(&five_tasks(), &[])
+    }
+
+    fn refusal(ts: i64, pane: &str, error: bool) -> GuardrailLine {
+        GuardrailLine { ts, pane: pane.into(), error }
+    }
+
+    #[test]
+    fn guardrail_blocks_count_our_seats_refusals_and_name_the_latest_on_its_task() {
+        let board = live_board();
+        let lines = [
+            refusal(11, "worker-1", false),
+            refusal(21, "worker-1", false),
+            refusal(22, "worker-2", false),
+            refusal(23, "worker-1", true),
+            refusal(900, "worker-1", false),
+        ];
+        let got = guardrail_blocks(&lines, &board, &sonnet_key(), 5);
+        let Guardrail::Read { blocks, tasks, latest } = got else { panic!("{got:?}") };
+        assert_eq!((blocks, tasks), (3, 5), "worker-2 is opus and the error is not a refusal");
+        let latest = latest.expect("an example");
+        assert_eq!((latest.at_ms, latest.task), (900, Some(5)), "worker-1 still held #5");
+        let early = guardrail_blocks(&lines[..2], &board, &sonnet_key(), 5);
+        let Guardrail::Read { latest, .. } = early else { panic!() };
+        assert_eq!(latest.expect("an example").task, Some(2), "at 21 worker-1 held #2");
+    }
+
+    #[test]
+    fn a_journal_with_no_line_for_the_setup_is_zero_and_unparseable_lines_are_skipped() {
+        let board = live_board();
+        let got = guardrail_blocks(&[], &board, &sonnet_key(), 5);
+        assert_eq!(got, Guardrail::Read { blocks: 0, tasks: 5, latest: None });
+        assert!(parse_guardrail_line("not json").is_none());
+        assert!(parse_guardrail_line(r#"{"pane":"worker-1"}"#).is_none());
+        let line =
+            r#"{"ts": 5, "pane": "worker-1", "tool": "Write", "paths": ["/x"], "level": "warn"}"#;
+        assert_eq!(parse_guardrail_line(line), Some(refusal(5, "worker-1", false)));
+        let bad =
+            r#"{"ts": 5, "pane": "worker-1", "tool": "guardrail", "paths": [], "level": "error"}"#;
+        assert_eq!(parse_guardrail_line(bad), Some(refusal(5, "worker-1", true)));
+    }
+
+    #[test]
+    fn head_to_head_pairs_setups_that_worked_one_task_and_is_empty_otherwise() {
+        let alone = detail_of(&drill_board(&five_tasks(), &[]), &Trunk::new());
+        assert!(alone.head_to_head.is_empty(), "no other setup touched these tasks");
+
+        // #7: sonnet took it, released it, opus took it and was met.
+        let chain = vec![
+            opened(7),
+            line(7, W1, 70, "r1", take()),
+            line(7, W1, 71, "r1", release()),
+            line(7, W2, 72, "r1", take()),
+            line(7, W2, 73, "r1", receipt("exit 0")),
+            line(7, PaneId::Orch, 74, "r1", review(true)),
+        ];
+        let board = drill_board(&chain, &[]);
+        let pairs = detail_of(&board, &Trunk::new()).head_to_head;
+        assert_eq!(pairs.len(), 1);
+        let p = &pairs[0];
+        assert_eq!((p.task, p.this.as_str(), p.other.as_str()), (7, "sonnet", "opus"));
+        assert_eq!(
+            (p.this_what.as_str(), p.other_what.as_str()),
+            ("released it", "met after a release")
+        );
+    }
+
+    #[test]
+    fn head_to_head_pairs_one_task_met_in_two_lineages_by_two_setups() {
+        let a = drill_board(
+            &[
+                opened(12),
+                line(12, W1, 10, "r1", take()),
+                line(12, W1, 11, "r1", receipt("exit 0")),
+                line(12, W2, 12, "r1", review(true)),
+            ],
+            &[],
+        );
+        let b = label(
+            tally(
+                &[],
+                &[
+                    opened(12),
+                    line(12, W1, 10, "r2", take()),
+                    line(12, W1, 11, "r2", receipt("exit 0")),
+                    line(12, W2, 12, "r2", review(false)),
+                ],
+                LIN,
+                &[RunBound { run: "r2".into(), last_seq: 100 }],
+            ),
+            &[(W1, "claude", OPUS), (W2, "claude", "x")],
+        );
+        let (fa, fb) = ([facts("r1", 0, "repo")], [facts("r2", 0, "repo")]);
+        let lineages = || {
+            [
+                Lineage { board: &a, runs: &fa, spend: &[] },
+                Lineage { board: &b, runs: &fb, spend: &[] },
+            ]
+        };
+        let d = setup_detail(lineages(), &Filter::default(), &sonnet_key(), &Trunk::new());
+        assert_eq!(d.head_to_head.len(), 1);
+        assert_eq!(
+            (d.head_to_head[0].this_what.as_str(), d.head_to_head[0].other_what.as_str()),
+            ("met first review", "needed 1 rework")
+        );
+        let other_repo = [facts("r2", 0, "elsewhere")];
+        let apart = [
+            Lineage { board: &a, runs: &fa, spend: &[] },
+            Lineage { board: &b, runs: &other_repo, spend: &[] },
+        ];
+        let d = setup_detail(apart, &Filter::default(), &sonnet_key(), &Trunk::new());
+        assert!(d.head_to_head.is_empty(), "the same number in another repo is another task");
+    }
+
+    #[test]
+    fn the_detail_keeps_only_the_runs_the_filter_keeps() {
+        let board = drill_board(&five_tasks(), &[]);
+        let runs = [facts("r1", 1_000, "repo")];
+        let kept = |f: &Filter| {
+            setup_detail(
+                [Lineage { board: &board, runs: &runs, spend: &[] }],
+                f,
+                &sonnet_key(),
+                &Trunk::new(),
+            )
+        };
+        assert_eq!(kept(&Filter { repo: Some("repo".into()), since_ms: Some(500) }).n, 5);
+        assert_eq!(kept(&Filter { repo: Some("other".into()), since_ms: None }).n, 0);
+        assert_eq!(kept(&Filter { repo: None, since_ms: Some(2_000) }).reviewer.gave, 0);
+    }
+
+    #[test]
+    fn an_orch_row_lists_its_goals_and_counts_messages_that_quote_them() {
+        let goal = line(9, PaneId::Orch, 1, "r1", ChainEntry::Opened { block: goal_block() });
+        let done = line(9, PaneId::Orch, 5, "r1", status(TaskStatus::Done));
+        let board = label(
+            tally(&[said("how is #9")], &[goal, done], LIN, &one_run()),
+            &[(PaneId::Orch, "claude", OPUS)],
+        );
+        let runs = [facts("r1", 0, "repo")];
+        let key = (Role::Orch, Some("claude".into()), Some(OPUS.into()));
+        let d = setup_detail(
+            [Lineage { board: &board, runs: &runs, spend: &[] }],
+            &Filter::default(),
+            &key,
+            &Trunk::new(),
+        );
+        assert_eq!(
+            (d.tasks.len(), d.tasks[0].outcome, d.context.messages),
+            (1, TaskOutcome::GoalMet, 1)
+        );
+        assert_eq!(d.context.survival, Survival::Collecting);
     }
 }

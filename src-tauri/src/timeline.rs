@@ -78,30 +78,7 @@ pub fn actions(by: &str, harness: &str, bounds: &[i64], calls: Option<Vec<Action
         .collect()
 }
 
-fn word(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
-}
-
-/// `#n` as a whole token: not inside a word or after another `#`, and not the
-/// start of a longer number or word.
-pub fn quotes_task(text: &str, n: u64) -> bool {
-    let want = n.to_string();
-    let bytes = text.as_bytes();
-    let mut at = 0;
-    while let Some(i) = text[at..].find('#') {
-        let hash = at + i;
-        let start = hash + 1;
-        at = start;
-        if hash > 0 && (word(bytes[hash - 1]) || bytes[hash - 1] == b'#') {
-            continue;
-        }
-        let end = start + bytes[start..].iter().take_while(|b| word(**b)).count();
-        if text[start..end] == want {
-            return true;
-        }
-    }
-    false
-}
+pub use fleetor_core::scoreboard::quotes_task;
 
 pub fn messages(log: &[(i64, i64, FleetEvent)], task: u64) -> Vec<Extra> {
     log.iter()

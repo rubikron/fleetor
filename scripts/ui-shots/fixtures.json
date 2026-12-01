@@ -3974,6 +3974,164 @@
    "errors": []
   }
  },
+ "setupDetails": {
+  "sonnet": {
+   "n": 9,
+   "tasks": [
+    {
+     "task": 14,
+     "title": "parser reports unknown keys",
+     "outcome": "confirmed-after-rework",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": true
+    },
+    {
+     "task": 12,
+     "title": "parser: lexer keeps line numbers",
+     "outcome": "confirmed",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": true
+    },
+    {
+     "task": 9,
+     "title": "config loader reads nested tables",
+     "outcome": "confirmed",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": false
+    },
+    {
+     "task": 8,
+     "title": "parser accepts empty arrays",
+     "outcome": "confirmed",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": false
+    },
+    {
+     "task": 6,
+     "title": "parser accepts trailing commas",
+     "outcome": "confirmed",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": false
+    },
+    {
+     "task": 5,
+     "title": "config keys are lowercase",
+     "outcome": "needed-rework",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": false
+    },
+    {
+     "task": 4,
+     "title": "error messages name the file",
+     "outcome": "confirmed-after-rework",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": false
+    },
+    {
+     "task": 3,
+     "title": "drop the legacy flag parser",
+     "outcome": "dropped",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": false
+    },
+    {
+     "task": 2,
+     "title": "cli prints the version",
+     "outcome": "confirmed",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": false
+    }
+   ],
+   "context": {
+    "tasks": 9,
+    "messages": 14,
+    "messages_per_task": 1.5555555555555556,
+    "clears_compacts": 1,
+    "clears_compacts_per_task": 0.1111111111111111,
+    "survival": {
+     "state": "collecting"
+    }
+   },
+   "reviewer": {
+    "gave": 6,
+    "met": 5,
+    "contradicted": 1,
+    "first": {
+     "task": 9,
+     "how": "reopened"
+    }
+   },
+   "guardrail": {
+    "state": "read",
+    "blocks": 2,
+    "tasks": 9,
+    "latest": {
+     "task": 5,
+     "what": "write outside worktree refused",
+     "at_ms": 1796133720000
+    }
+   },
+   "head_to_head": [
+    {
+     "task": 12,
+     "title": "lexer keeps line numbers",
+     "this": "sonnet",
+     "other": "opus",
+     "this_what": "met first review",
+     "other_what": "needed 1 rework"
+    }
+   ]
+  },
+  "default": {
+   "n": 3,
+   "tasks": [
+    {
+     "task": 14,
+     "title": "parser reports unknown keys",
+     "outcome": "confirmed-after-rework",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": true
+    },
+    {
+     "task": 12,
+     "title": "parser: lexer keeps line numbers",
+     "outcome": "confirmed",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": true
+    },
+    {
+     "task": 9,
+     "title": "config loader reads nested tables",
+     "outcome": "confirmed",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": false
+    }
+   ],
+   "context": {
+    "tasks": 9,
+    "messages": 14,
+    "messages_per_task": 1.5555555555555556,
+    "clears_compacts": 1,
+    "clears_compacts_per_task": 0.1111111111111111,
+    "survival": {
+     "state": "collecting"
+    }
+   },
+   "reviewer": {
+    "gave": 6,
+    "met": 5,
+    "contradicted": 1,
+    "first": {
+     "task": 9,
+     "how": "reopened"
+    }
+   },
+   "guardrail": {
+    "state": "not-available"
+   },
+   "head_to_head": []
+  }
+ },
  "pty": {
   "orch": "\u001b[2m$ claude in /Users/demo/projects/ledgerline\u001b[0m\r\n\r\n\u001b[33m>\u001b[0m Task 3 came back not met. Sending it back to worker-2.\r\n  cargo test -p billing pdf\r\n  \u001b[32mtest result: ok. 7 passed; 0 failed\u001b[0m\r\n",
   "worker-1": "\u001b[2m$ agent in /Users/demo/projects/ledgerline\u001b[0m\r\n\r\n\u001b[33m>\u001b[0m Running the check before I post a receipt.\r\n  cargo test -p billing pdf\r\n  \u001b[32mtest result: ok. 7 passed; 0 failed\u001b[0m\r\n",
