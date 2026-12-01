@@ -2,8 +2,8 @@
 // nothing is pushed, so a read never wakes an agent (D-110).
 
 import { useEffect, useState } from "react";
-import { scoreboardSetups } from "./api";
-import type { SetupsView } from "./types";
+import { scoreboardSetups, scoreboardTeams } from "./api";
+import type { SetupsView, TeamsView } from "./types";
 import type { SetupKey } from "./setupHint";
 
 export interface ScoreboardFilter {
@@ -11,8 +11,13 @@ export interface ScoreboardFilter {
   days: number | null;
 }
 
+export type ScoreboardTab = "setups" | "teams";
+
 export interface ScoreboardState {
   setups: SetupsView | null;
+  teams?: TeamsView | null;
+  tab?: ScoreboardTab;
+  setTab?: (tab: ScoreboardTab) => void;
   error: string | null;
   loading: boolean;
   filter: ScoreboardFilter;
@@ -24,6 +29,8 @@ export interface ScoreboardState {
 
 export function useScoreboard(active: boolean): ScoreboardState {
   const [setups, setSetups] = useState<SetupsView | null>(null);
+  const [teams, setTeams] = useState<TeamsView | null>(null);
+  const [tab, setTab] = useState<ScoreboardTab>("setups");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [focus, setFocus] = useState<SetupKey | null>(null);
@@ -33,21 +40,23 @@ export function useScoreboard(active: boolean): ScoreboardState {
     if (!active) return;
     let cancelled = false;
     setLoading(true);
-    scoreboardSetups(filter.repo, filter.days)
-      .then((v) => {
-        if (cancelled) return;
-        setSetups(v);
-        setError(null);
+    const read =
+      tab === "teams"
+        ? scoreboardTeams(filter.repo, filter.days).then((v) => !cancelled && setTeams(v))
+        : scoreboardSetups(filter.repo, filter.days).then((v) => !cancelled && setSetups(v));
+    read
+      .then(() => {
+        if (!cancelled) setError(null);
       })
       .catch((e) => !cancelled && setError(String(e)))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [active, filter]);
+  }, [active, filter, tab]);
 
   const setFilter = (next: Partial<ScoreboardFilter>) => setFilterState((f) => ({ ...f, ...next }));
-  return { setups, error, loading, filter, setFilter, focus, setFocus };
+  return { setups, teams, tab, setTab, error, loading, filter, setFilter, focus, setFocus };
 }
 
 /// The setups the start gate hints from: read once when the gate mounts, never again,

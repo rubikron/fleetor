@@ -799,27 +799,6 @@ export interface ScoreboardView {
   errors: { run: string; what: string }[];
 }
 
-export interface CompositionGroup {
-  label: string;
-  seats: number;
-  lineages: number;
-  runs: number;
-  tasks: number;
-  accepted: number;
-  rework_rounds: number;
-  receipt_only: number;
-  /// The vendors' own prices summed; `null` when any seat has none.
-  usd: number | null;
-  per_accepted: number | null;
-}
-
-export interface CompareView {
-  lineages: number;
-  runs: number;
-  groups: CompositionGroup[];
-  errors: { run: string; what: string }[];
-}
-
 export interface TokenPair {
   input: number;
   output: number;
@@ -905,6 +884,30 @@ export interface SetupsView {
   tasks: number;
   /// Set only when every worker row with enough tasks overlaps on confirmed.
   overlap: { setups: number; lo: number; hi: number } | null;
+  lineages: number;
+  errors: { run: string; what: string }[];
+}
+
+// --- Scoreboard · Teams (WP-38, D-204) ------------------------------------------
+//
+// Mirrors `src-tauri::scoreboard::TeamsView`: one row per fleet composition.
+
+export interface TeamRow {
+  name: string;
+  seats: number;
+  runs: number;
+  n: number;
+  enough: boolean;
+  confirmed: SetupMeasure;
+  rework: SetupMeasure;
+  interventions: SetupInterventions;
+  cost: SetupCost;
+}
+
+export interface TeamsView {
+  rows: TeamRow[];
+  tasks: number;
+  repos: string[];
   lineages: number;
   errors: { run: string; what: string }[];
 }
