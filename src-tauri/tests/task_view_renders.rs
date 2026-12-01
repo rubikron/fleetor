@@ -129,7 +129,7 @@ fn the_list_groups_tasks_under_their_goal_and_each_row_answers_at_a_glance() {
         "nothing claims completion:\n{list}"
     );
 
-    assert!(rows[1].contains("#2") && rows[1].contains("task__status--done"), "{}", rows[1]);
+    assert!(rows[1].contains("#2") && rows[1].contains("stage-strip"), "{}", rows[1]);
     assert!(rows[1].contains("worker-2"), "the owner: {}", rows[1]);
     assert!(rows[1].contains("marked it done"), "the latest entry: {}", rows[1]);
     assert!(rows[1].contains("1 comment"), "{}", rows[1]);
@@ -148,6 +148,56 @@ fn the_list_groups_tasks_under_their_goal_and_each_row_answers_at_a_glance() {
         "Open is the default tab, and a goal with no open task has no header:\n{open}"
     );
     assert!(open_rows[0].contains(">#4<") && open.contains("No goal"), "{open}");
+}
+
+fn strip_of(markup: &str, number: &str) -> String {
+    let row = rows(markup).into_iter().find(|r| r.contains(&format!(">#{number}<"))).unwrap();
+    let from = row.find("class=\"stage-strip\"").expect("a stage strip");
+    format!("{}</span>", row[from..].split("</span></span></span>").next().unwrap())
+}
+
+fn step<'a>(strip: &'a str, label: &str) -> &'a str {
+    let at =
+        strip.find(&format!(">{label}<")).unwrap_or_else(|| panic!("no step {label}: {strip}"));
+    let head = &strip[..at];
+    &head[head.rfind("<span class=\"stage-strip__step").unwrap()..]
+}
+
+/// A not-met verdict after the receipt is a coral failed step, and nothing past it lights.
+#[test]
+fn a_not_met_review_is_a_failed_step_labelled_so() {
+    let Some(all) = rendered() else { return };
+    let strip = strip_of(&markup(&all, "stripNotMet"), "2");
+    let failed = step(&strip, "review: not met");
+    assert!(failed.contains("is-bad"), "{strip}");
+    assert!(step(&strip, "receipt").contains("is-reached"), "{strip}");
+    for later in ["integration", "trunk"] {
+        assert!(step(&strip, later).contains("is-off"), "{later} stays unlit: {strip}");
+    }
+    let page = markup(&all, "stripPage");
+    let head = page.split("</header>").next().unwrap();
+    assert!(
+        page[head.len()..].contains("stage-strip") && page.contains("review: not met"),
+        "{page}"
+    );
+}
+
+/// A receipt commit that is an ancestor of trunk lights every step; a commit git
+/// cannot find lights none of the git steps.
+#[test]
+fn a_task_that_reached_trunk_lights_every_step_and_a_missing_commit_lights_none_of_git() {
+    let Some(all) = rendered() else { return };
+    let strip = strip_of(&markup(&all, "stripTrunk"), "2");
+    for label in ["claimed", "receipt", "review", "integration", "trunk"] {
+        assert!(step(&strip, label).contains("is-done"), "{label}: {strip}");
+    }
+    assert!(step(&strip, "trunk").contains("is-cur"), "trunk is the current step: {strip}");
+
+    let strip = strip_of(&markup(&all, "stripUnknown"), "2");
+    assert!(step(&strip, "review").contains("is-done"), "{strip}");
+    for git in ["integration", "trunk"] {
+        assert!(step(&strip, git).contains("is-off"), "{git}: {strip}");
+    }
 }
 
 /// The task page shows the current text and the whole chain: who did what,
@@ -794,7 +844,12 @@ fn a_removed_task_is_hidden_until_asked_for_and_can_be_restored() {
     let restored = markup(&all, "restored");
     let restored_list = markup(&all, "restoredList");
     let back = row(&self::rows(&restored_list), "2").to_string();
-    assert!(back.contains("task__status--in-progress") && back.contains("worker-2"), "{back}");
+    assert!(
+        back.contains("stage-strip")
+            && !back.contains("task__status--removed")
+            && back.contains("worker-2"),
+        "{back}"
+    );
     assert!(restored.contains("restored it") && restored.contains("it was a rename"), "{restored}");
 
     let feed = markup(&all, "curated_activity");

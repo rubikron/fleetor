@@ -54,6 +54,7 @@
     fleet_attention: () => fx.attention,
     fleet_tasks: () => (launched ? fx.tasks : fx.idleTasks),
     fleet_integration: () => fx.integration,
+    fleet_stage_git: (a) => fx.stageGit.filter((f) => (a.commits || []).includes(f.commit)),
     fleet_task: () => "ok",
     fleet_send: () => ({ outcome: "accepted", id: "x" }),
     fleet_launch: () => {
@@ -158,6 +159,8 @@
     integration: "Integration",
     history: "History",
     scoreboard: "Scoreboard",
+    tasksall: "Tasks",
+    taskdone: "Tasks",
   };
 
   async function drive() {
@@ -167,9 +170,15 @@
       await until(() => document.querySelector(".terminal-host"), "launch");
       await wait(600);
       const rail = view === "task" ? "tasks" : view;
+      const allTab = () => byText(".task-tab", "All 6") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("All"));
       if (rail !== "terminals") {
         const tab = await until(() => byText(".nav__label", RAIL[rail])?.closest(".nav"), "rail " + rail);
         tab.click();
+      }
+      if (view === "tasksall" || view === "taskdone") (await until(allTab, "the All tab")).click();
+      if (view === "taskdone") {
+        const row = await until(() => [...document.querySelectorAll(".task-row:not(.task-row--goal)")].find((e) => e.textContent.includes("#2")), "task #2");
+        row.click();
       }
       if (view === "task") {
         const row = await until(() => document.querySelector(".task-row:not(.task-row--goal)"), "a task row");

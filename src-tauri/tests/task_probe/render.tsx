@@ -125,6 +125,8 @@ const MET: ChainEvent[] = [
   ...REVIEWED,
   now2(2, "worker-3", { entry: "reviewed", met: true, requested: true }),
 ];
+const LANDED = [{ commit: "a1b2c3d", known: true, in_integration: true, in_trunk: true }];
+const MISSING = [{ commit: "a1b2c3d", known: false, in_integration: null, in_trunk: null }];
 const UNREVIEWED = REVIEWED.filter((e) => e.task !== 2);
 const cardsOf = (chain: ChainEvent[]) =>
   renderToStaticMarkup(
@@ -222,6 +224,18 @@ process.stdout.write(
     ),
     verdict: renderToStaticMarkup(
       <TaskBoard chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialOpen={2} />,
+    ),
+    stripNotMet: renderToStaticMarkup(
+      <TaskBoard chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialFilter="all" stageFacts={[]} />,
+    ),
+    stripTrunk: renderToStaticMarkup(
+      <TaskBoard chain={MET} store={LIVE} ops={OPS} now={LATER} initialFilter="all" stageFacts={LANDED} />,
+    ),
+    stripUnknown: renderToStaticMarkup(
+      <TaskBoard chain={MET} store={LIVE} ops={OPS} now={LATER} initialFilter="all" stageFacts={MISSING} />,
+    ),
+    stripPage: renderToStaticMarkup(
+      <TaskBoard chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialOpen={2} stageFacts={[]} />,
     ),
     handoff: renderToStaticMarkup(
       <TaskBoard chain={REVIEWED} store={LIVE} ops={OPS} now={LATER} initialOpen={1} />,
