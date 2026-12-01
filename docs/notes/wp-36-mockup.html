@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0}</style>
+<title>WP-36 Integration Mockup</title>
+<style>
+<style>
+/* Layout: one reading column; the loop is a four-lane grid that folds to a single list on a phone. */
+:root {
+  --bg: #f7f2ea;
+  --surface: #efe7d8;
+  --surface-2: #e9dfcd;
+  --fg: #2b2318;
+  --fg-dim: #453c30;
+  --fg-mute: #5a5244;
+  --coral: #a84c2a;
+  --gold: #93691f;
+  --green: #4f7a3d;
+  --border: #d9c9a8;
+  --border-soft: #e3d6b9;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --t-h1: 2rem;
+  --t-h2: 1.25rem;
+  --t-body: 1rem;
+  --t-small: 0.875rem;
+  --t-label: 0.72rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1b1813; --surface: #201d18; --surface-2: #29251e;
+    --fg: #e9e7e2; --fg-dim: #c2baae; --fg-mute: #b6aa96;
+    --coral: #d97757; --gold: #c69a4e; --green: #7fa36a;
+    --border: #383229; --border-soft: #2c2720;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1b1813; --surface: #201d18; --surface-2: #29251e;
+  --fg: #e9e7e2; --fg-dim: #c2baae; --fg-mute: #b6aa96;
+  --coral: #d97757; --gold: #c69a4e; --green: #7fa36a;
+  --border: #383229; --border-soft: #2c2720;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--sans);
+  font-size: var(--t-body);
+  line-height: 1.55;
+}
+.page {
+  max-width: 68rem;
+  margin-inline: auto;
+  padding-inline: 20px;
+  padding-block: 40px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+}
+section { display: flex; flex-direction: column; gap: 18px; }
+h1, h2, h3, p, ul, ol { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+h1 { font-size: var(--t-h1); line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: var(--t-h2); line-height: 1.25; text-wrap: balance; }
+h3 { font-size: var(--t-body); line-height: 1.3; }
+.prose { max-width: 65ch; color: var(--fg-dim); }
+.label {
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-mute);
+}
+code, .mono { font-family: var(--mono); font-size: 0.92em; }
+a { color: var(--coral); text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; border-radius: 2px; }
+
+.part { border-top: 2px solid var(--fg); padding-top: 28px; gap: 14px; }
+.part h2 { font-size: 1.6rem; }
+.sub { display: flex; flex-direction: column; gap: 14px; }
+.sub h3 { font-size: 1.05rem; }
+.keep { display: flex; flex-direction: column; gap: 8px; font-size: var(--t-small); color: var(--fg-dim); max-width: 70ch; }
+.keep li { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.keep li .mk { position: relative; top: 1px; }
+/* mockups: a Fleetor window, drawn from the page tokens */
+.mock-wrap { overflow-x: auto; padding-bottom: 4px; }
+.mock { min-width: 820px; max-width: 64rem; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bg); font-size: 0.8125rem; box-shadow: 0 1px 0 var(--border-soft); }
+.mock-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.mock-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--border); display: inline-block; }
+.mock-bar span { margin-left: 8px; }
+.mock-body { display: grid; grid-template-columns: 132px minmax(0, 1fr); min-height: 300px; }
+.mock-side { background: var(--surface); border-right: 1px solid var(--border); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.mock-side span { padding: 5px 10px; border-radius: 5px; color: var(--fg-mute); }
+.mock-side .on { background: var(--surface-2); color: var(--fg); font-weight: 600; }
+.mock-main { padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.mock-main.flush { padding: 0; }
+.m-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.m-head h5 { margin: 0; font-size: 1rem; }
+.m-grow { flex: 1 1 auto; }
+.m-tabs { display: flex; gap: 2px; border: 1px solid var(--border); border-radius: 6px; padding: 2px; }
+.m-tabs span { padding: 3px 10px; border-radius: 4px; color: var(--fg-mute); }
+.m-tabs .on { background: var(--surface-2); color: var(--fg); }
+.m-btn { border: 1px solid var(--border); border-radius: 5px; padding: 4px 10px; color: var(--fg); background: var(--surface); white-space: nowrap; }
+.m-btn.primary { background: var(--coral); border-color: var(--coral); color: var(--bg); font-weight: 600; }
+.m-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--fg-mute); }
+.m-chip { font-family: var(--mono); font-size: var(--t-label); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; color: var(--fg-dim); white-space: nowrap; }
+.m-chip.on { border-color: var(--fg); color: var(--fg); }
+.m-chip.dash { border-style: dashed; color: var(--fg-mute); }
+.m-banner { border: 1px solid var(--gold); border-radius: 6px; padding: 8px 12px; color: var(--fg-dim); display: flex; gap: 10px; align-items: baseline; }
+.m-banner b { color: var(--gold); font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; }
+.m-goal { border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 0; }
+.m-goal-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; padding-bottom: 6px; }
+.m-goal-head strong { font-size: 0.875rem; }
+.m-goal-head .m-count { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.m-row { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) 5.2rem 5.6rem 11rem; gap: 10px; align-items: baseline; padding: 8px 6px; border-top: 1px solid var(--border-soft); }
+.m-row .id { font-family: var(--mono); color: var(--fg-mute); }
+.m-row .title { color: var(--fg); font-weight: 600; min-width: 0; }
+.m-row .last { display: block; font-weight: 400; color: var(--fg-mute); font-size: 0.78rem; margin-top: 2px; }
+.m-row .sig { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.st { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.04em; }
+.st-planned { color: var(--fg-mute); }
+.st-claimed { color: var(--gold); }
+.st-done { color: var(--green); }
+.st-dropped { color: var(--fg-mute); text-decoration: line-through; }
+.owner { font-family: var(--mono); font-size: var(--t-label); color: var(--fg); }
+.owner.none { color: var(--fg-mute); border: 1px dashed var(--fg-mute); border-radius: 999px; padding: 0 6px; }
+.flag { font-family: var(--mono); font-size: var(--t-label); color: var(--coral); border: 1px solid var(--coral); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.carried { font-family: var(--mono); font-size: var(--t-label); color: var(--gold); white-space: nowrap; }
+.sigmini { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); white-space: nowrap; }
+
+.m-detail { display: grid; grid-template-columns: minmax(0, 1fr) 15rem; min-height: 420px; }
+.m-detail-main { padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; border-right: 1px solid var(--border); }
+.m-detail-side { padding: 16px 14px; display: flex; flex-direction: column; gap: 12px; background: var(--surface); }
+.m-field { display: flex; flex-direction: column; gap: 3px; }
+.m-field .k { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-mute); }
+.m-field .v { color: var(--fg-dim); }
+.m-field .act { color: var(--coral); font-size: 0.78rem; }
+.m-crit { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.m-crit div { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr) 12rem; gap: 10px; padding: 7px 10px; border-top: 1px solid var(--border-soft); align-items: baseline; }
+.m-crit div:first-child { border-top: 0; }
+.m-crit .kind { font-family: var(--mono); font-size: var(--t-label); text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-mute); }
+.m-crit .ev-s { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.m-crit .new-crit { background: var(--surface); }
+.m-tl { position: relative; display: flex; flex-direction: column; gap: 8px; padding-left: 18px; }
+.m-tl::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; border-left: 2px solid var(--border); }
+.m-tl .ev { font-size: 0.8125rem; }
+.m-out { font-family: var(--mono); font-size: 0.75rem; background: var(--surface-2); border-radius: 4px; padding: 6px 8px; color: var(--fg-dim); white-space: pre; overflow-x: auto; }
+.m-edit del { color: var(--fg-mute); }
+.m-edit ins { text-decoration: none; color: var(--fg); background: var(--surface-2); padding: 0 3px; border-radius: 3px; }
+.m-composer { border: 1px solid var(--border); border-radius: 6px; display: flex; flex-direction: column; }
+.m-composer .area { padding: 10px 12px; color: var(--fg-mute); min-height: 3.2rem; border-bottom: 1px solid var(--border); }
+.m-composer .row { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 10px; align-items: center; background: var(--surface); }
+.m-check { display: inline-flex; gap: 6px; align-items: center; color: var(--fg-dim); }
+.m-check i { width: 12px; height: 12px; border: 1.5px solid var(--fg-mute); border-radius: 3px; display: inline-block; position: relative; }
+.m-check i.on { background: var(--fg); border-color: var(--fg); }
+
+.m-form { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 12px 16px; align-items: start; max-width: 44rem; }
+.m-form .k { font-weight: 600; color: var(--fg); padding-top: 6px; }
+.m-form .k small { display: block; font-weight: 400; color: var(--fg-mute); font-size: 0.75rem; }
+.m-input { border: 1px solid var(--border); border-radius: 5px; padding: 6px 10px; background: var(--bg); color: var(--fg-dim); }
+.m-input.ph { color: var(--fg-mute); }
+.m-stack { display: flex; flex-direction: column; gap: 6px; }
+.m-add { color: var(--coral); font-size: 0.78rem; }
+.m-note { color: var(--fg-mute); font-size: 0.78rem; }
+
+.m-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.m-card { border: 1px solid var(--border); border-radius: 7px; background: var(--surface); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.m-card .top { display: flex; justify-content: space-between; align-items: baseline; }
+.m-card .name { font-family: var(--mono); font-weight: 600; color: var(--fg); }
+.m-card .live { font-family: var(--mono); font-size: var(--t-label); color: var(--green); }
+.m-card .gauge { height: 4px; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
+.m-card .gauge b { display: block; height: 100%; background: var(--fg-mute); }
+.m-card .cur { color: var(--fg); font-weight: 600; font-size: 0.8125rem; }
+.m-card .cur .id { font-family: var(--mono); color: var(--fg-mute); font-weight: 400; }
+.m-card .lastline { color: var(--fg-mute); font-size: 0.78rem; }
+.m-card.idle .cur { color: var(--fg-mute); font-weight: 400; }
+
+.mock-caption { display: flex; flex-direction: column; gap: 6px; max-width: 70ch; font-size: var(--t-small); color: var(--fg-dim); }
+.mock-caption .slice { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-mute); }
+.mock-block { display: flex; flex-direction: column; gap: 12px; }
+
+
+.mock { font-family: var(--mono); min-width: 960px; max-width: 72rem; }
+.mock-body { grid-template-columns: 148px minmax(0, 1fr); min-height: 260px; }
+.mock-side span { display: flex; align-items: center; gap: 8px; }
+.mock-side svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.mock-main { gap: 12px; }
+.ig-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.ig-title h5 { font-size: 1rem; }
+.ig-title .when { font-size: var(--t-label); color: var(--fg-mute); }
+.ig-refs { display: grid; grid-template-columns: 6.5rem minmax(0,1fr); gap: 3px 12px; font-size: 0.78rem; color: var(--fg-dim); }
+.ig-refs .k { color: var(--fg-mute); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; padding-top: 1px; }
+.ig-refs .none { color: var(--fg-mute); }
+.ig-ro { font-size: 0.75rem; color: var(--fg-mute); }
+.ig-head, .ig-row { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(0,1.3fr) 4.8rem 4.8rem 8.2rem 5.2rem minmax(0,1.5fr); gap: 10px; align-items: baseline; padding: 8px 6px; }
+.ig-head { font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-mute); border-bottom: 1px solid var(--border); padding-block: 4px 6px; }
+.ig-row { border-top: 1px solid var(--border-soft); }
+.ig-head + .ig-row { border-top: 0; }
+.ig-seat { font-weight: 600; color: var(--fg); min-width: 0; }
+.ig-seat small { display: block; font-weight: 400; color: var(--fg-mute); font-size: 0.72rem; margin-top: 2px; overflow-wrap: anywhere; }
+.ig-task { color: var(--fg-dim); min-width: 0; }
+.ig-task .id { color: var(--fg-mute); }
+.ig-task.none, .ig-cell.none { color: var(--fg-mute); }
+.ig-cell { color: var(--fg-dim); font-size: 0.78rem; min-width: 0; }
+.ig-cell small { display: block; color: var(--fg-mute); font-size: 0.72rem; margin-top: 2px; }
+.ig-cell small.gold { color: var(--gold); }
+.ig-cell .coral { color: var(--coral); }
+.ig-cell b { color: var(--fg); font-weight: 600; }
+.ig-pend { color: var(--fg-mute); font-style: italic; }
+.ig-sk { display: inline-block; height: 0.7rem; width: 70%; background: var(--surface-2); border-radius: 3px; }
+.ig-detail { margin: 0 6px 8px; border: 1px solid var(--border); border-radius: 0 0 6px 6px; background: var(--surface); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 0.78rem; color: var(--fg-dim); }
+.ig-detail .paths { display: flex; flex-direction: column; gap: 2px; color: var(--fg); }
+.ig-detail .why { color: var(--fg-mute); font-size: 0.75rem; }
+.ig-row.open { background: var(--surface); border-radius: 6px 6px 0 0; margin-inline: 0; }
+.ig-empty { border: 1px dashed var(--border); border-radius: 8px; padding: 22px 18px; display: flex; flex-direction: column; gap: 6px; color: var(--fg-dim); max-width: 46rem; }
+.ig-empty strong { color: var(--fg); font-size: 0.9rem; }
+.m-banner.err { border-color: var(--coral); }
+.m-banner.err b { color: var(--coral); }
+.m-banner.info { border-color: var(--border); }
+.m-banner.info b { color: var(--fg-mute); }
+.m-banner .out { font-family: var(--mono); font-size: 0.75rem; color: var(--fg-mute); display: block; margin-top: 3px; }
+.mock-block + .mock-block { margin-top: 18px; }
+.mock-block .mock-wrap + .mock-wrap { margin-top: 12px; }
+
+.foot { font-size: var(--t-small); color: var(--fg-mute); border-top: 1px solid var(--border); padding-top: 16px; max-width: 75ch; }
+</style>
+</head>
+<body>
+<div class="page">
+  <section class="part">
+    <p class="label">Mockups &middot; static, example data</p>
+    <h2>WP-36: the Integration view</h2>
+    <p class="prose">A read-only view of how the worker branches stand against the integration branch. Orch keeps doing the merging per its brief. There is no merge button, no new verb and no brief change. It covers slices 1, 2 and 4. Slice 3 (a per-session integration branch and worktree) is deferred to WP-31, so the branch stays <code>fleet/integration</code> and the worktree path stays as it is today.</p>
+    <p class="prose">The rules carried over from the shipped app: everything is SF Mono, the rail sits on the surface colour, the content on the page colour and the title bar on the deeper step (D-119). Coral marks only what needs attention. The view shows counts and facts only, with no grade, rank or checkmark. A fact that cannot be read renders blank or as "not measured". It refreshes on open and every 10 seconds, and writes nothing to any repository.</p>
+
+    <div class="mock-block">
+      <div class="mock-caption"><span class="slice">Screen 1 &middot; populated &middot; S1, S2, S4</span><p>One row per worker branch of the live fleet. The columns are counts and facts read from git and the task chain: ahead and behind against trunk and against the integration branch, the latest receipt and whether the branch has moved since, the verdict from the chain, and where the branch stands in the integration branch. Nothing is graded or ranked. Coral appears only on a predicted conflict and on the two "merged" gaps, and the worker cards on Home do not get these flags.</p></div>
+      <div class="mock-wrap"><div class="mock" role="img" aria-label="Mockup of the populated Integration view">
+<div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 20:56</span></div>
+<div class="mock-body"><div class="mock-side"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 2.5l5.5 5M4 6.8V13h8V6.8"/></svg>Home</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m5 7 2 1.5L5 10M8.5 10.5H11"/></svg>Terminals</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>Feed</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5.5 6h5M5.5 10h3"/></svg>Tasks</span><span class="on"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="8" r="1.5"/><path d="M4.5 5v6M4.5 6.5c0 1.5 3 1.5 5.5 1.5"/></svg>Integration</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>History</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2"/><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M3.8 12.2l1.1-1.1M11.1 4.9l1.1-1.1"/></svg>Settings</span></div><div class="mock-main"><div class="ig-title"><h5>Integration</h5><span class="when">read 4 s ago &middot; refreshes every 10 s</span></div><div class="ig-refs"><span class="k">Trunk</span><span><b>main</b> @ 4d1e07a <span class="none">(the target's checked-out branch)</span></span><span class="k">Integration</span><span><b>fleet/integration</b> @ 9ac2f10 <span class="none">· worktree ~/.fleetor/_shell/worktrees/integration</span></span><span class="k">Session</span><span>s1</span></div><p class="ig-ro">Read-only. This view reads your repository and writes nothing to it. Orch does the merging.</p><div class="ig-head"><span>Seat · branch</span><span>Task</span><span>vs trunk</span><span>vs integration</span><span>Receipt</span><span>Verdict</span><span>Landing</span></div><div class="ig-row "><span class="ig-seat">worker-1 · claude · opus<small>fleet/parser-config/s1/worker-1</small></span><span class="ig-task"><span class="id">#15</span> Errors name the file and line</span><span class="ig-cell">+4 &minus;0</span><span class="ig-cell">+0 &minus;0</span><span class="ig-cell">c3a91b2<small>at the tip</small></span><span class="ig-cell"><b>met</b></span><span class="ig-cell">merged</span></div><div class="ig-row "><span class="ig-seat">worker-2 · claude · sonnet<small>fleet/parser-config/s1/worker-2</small></span><span class="ig-task"><span class="id">#14</span> The parser accepts trailing commas</span><span class="ig-cell">+3 &minus;0</span><span class="ig-cell">+3 &minus;1</span><span class="ig-cell">e07f4d1<small>at the tip</small></span><span class="ig-cell"><span class="none">no verdict</span></span><span class="ig-cell">predicted clean</span></div><div class="ig-row "><span class="ig-seat">worker-3 · codex · gpt-5<small>fleet/parser-config/s1/worker-3</small></span><span class="ig-task"><span class="id">#16</span> Comments are allowed after values</span><span class="ig-cell">+5 &minus;0</span><span class="ig-cell">+5 &minus;1</span><span class="ig-cell">88b20c4<small class="gold">moved since: tip is 1d6e9a0</small></span><span class="ig-cell">not met</span><span class="ig-cell"><span class="coral">predicted conflict</span><small>2 files</small></span></div><div class="ig-row "><span class="ig-seat">worker-4 · claude · sonnet<small>fleet/parser-config/s1/worker-4</small></span><span class="ig-task"><span class="id">#17</span> Duplicate keys are reported</span><span class="ig-cell">+2 &minus;0</span><span class="ig-cell">+0 &minus;0</span><span class="ig-cell">5f12ae8<small>at the tip</small></span><span class="ig-cell"><span class="none">no verdict</span></span><span class="ig-cell">merged<small><span class="flag">merged, no verdict</span></small></span></div><div class="ig-row "><span class="ig-seat">worker-5 · opencode · gpt-5<small>fleet/parser-config/s1/worker-5</small></span><span class="ig-task"><span class="id">#18</span> Config path may be relative</span><span class="ig-cell">+1 &minus;0</span><span class="ig-cell">+0 &minus;0</span><span class="ig-cell"><span class="none">no receipt</span></span><span class="ig-cell"><span class="none">no verdict</span></span><span class="ig-cell">merged<small><span class="flag">merged, no receipt</span></small></span></div><div class="ig-row "><span class="ig-seat">worker-6 · claude · haiku<small>fleet/parser-config/s1/worker-6</small></span><span class="ig-task none">no task claimed</span><span class="ig-cell">+0 &minus;0</span><span class="ig-cell">+0 &minus;1</span><span class="ig-cell"><span class="none">no receipt</span></span><span class="ig-cell"><span class="none">no verdict</span></span><span class="ig-cell"><span class="none">no commits to merge</span></span></div></div></div></div></div>
+    </div>
+
+    <div class="mock-block">
+      <div class="mock-caption"><span class="slice">Screen 2 &middot; a predicted conflict, opened &middot; S2</span><p>Selecting a row opens its detail under it. The paths come from <code>git merge-tree --write-tree</code> against the integration tip, run in a throwaway object store. The last line says what the prediction is, so it is not read as a guarantee. A prediction goes stale the moment either side moves, which the next refresh shows.</p></div>
+      <div class="mock-wrap"><div class="mock" role="img" aria-label="Mockup of a row opened to show predicted conflict paths">
+<div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 20:56</span></div>
+<div class="mock-body"><div class="mock-side"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 2.5l5.5 5M4 6.8V13h8V6.8"/></svg>Home</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m5 7 2 1.5L5 10M8.5 10.5H11"/></svg>Terminals</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>Feed</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5.5 6h5M5.5 10h3"/></svg>Tasks</span><span class="on"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="8" r="1.5"/><path d="M4.5 5v6M4.5 6.5c0 1.5 3 1.5 5.5 1.5"/></svg>Integration</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>History</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2"/><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M3.8 12.2l1.1-1.1M11.1 4.9l1.1-1.1"/></svg>Settings</span></div><div class="mock-main"><div class="ig-title"><h5>Integration</h5><span class="when">read 2 s ago &middot; refreshes every 10 s</span></div><div class="ig-refs"><span class="k">Trunk</span><span><b>main</b> @ 4d1e07a <span class="none">(the target's checked-out branch)</span></span><span class="k">Integration</span><span><b>fleet/integration</b> @ 9ac2f10 <span class="none">· worktree ~/.fleetor/_shell/worktrees/integration</span></span><span class="k">Session</span><span>s1</span></div><p class="ig-ro">Read-only. This view reads your repository and writes nothing to it. Orch does the merging.</p><div class="ig-head"><span>Seat · branch</span><span>Task</span><span>vs trunk</span><span>vs integration</span><span>Receipt</span><span>Verdict</span><span>Landing</span></div><div class="ig-row "><span class="ig-seat">worker-2 · claude · sonnet<small>fleet/parser-config/s1/worker-2</small></span><span class="ig-task"><span class="id">#14</span> The parser accepts trailing commas</span><span class="ig-cell">+3 &minus;0</span><span class="ig-cell">+3 &minus;1</span><span class="ig-cell">e07f4d1<small>at the tip</small></span><span class="ig-cell"><span class="none">no verdict</span></span><span class="ig-cell">predicted clean</span></div><div class="ig-row open"><span class="ig-seat">worker-3 · codex · gpt-5<small>fleet/parser-config/s1/worker-3</small></span><span class="ig-task"><span class="id">#16</span> Comments are allowed after values</span><span class="ig-cell">+5 &minus;0</span><span class="ig-cell">+5 &minus;1</span><span class="ig-cell">88b20c4<small class="gold">moved since: tip is 1d6e9a0</small></span><span class="ig-cell">not met</span><span class="ig-cell"><span class="coral">predicted conflict</span><small>2 files</small></span></div><div class="ig-detail"><div><b style="color:var(--fg)">Would conflict with fleet/integration @ 9ac2f10</b> &middot; merge base 4d1e07a</div><div class="paths"><span>src/parser/comments.rs</span><span>tests/parser_comments.rs</span></div><div>Receipt 88b20c4 is no longer the tip of <code>fleet/parser-config/s1/worker-3</code>. The tip is 1d6e9a0, committed after the receipt.</div><div class="why">Predicted by git merge-tree in a throwaway object store. Your repository, branches and worktrees were not touched.</div></div><div class="ig-row "><span class="ig-seat">worker-4 · claude · sonnet<small>fleet/parser-config/s1/worker-4</small></span><span class="ig-task"><span class="id">#17</span> Duplicate keys are reported</span><span class="ig-cell">+2 &minus;0</span><span class="ig-cell">+0 &minus;0</span><span class="ig-cell">5f12ae8<small>at the tip</small></span><span class="ig-cell"><span class="none">no verdict</span></span><span class="ig-cell">merged<small><span class="flag">merged, no verdict</span></small></span></div></div></div></div></div>
+    </div>
+
+    <div class="mock-block">
+      <div class="mock-caption"><span class="slice">Screen 3 &middot; empty, two cases &middot; S1</span><p>Two different empties. In the first, worker branches exist but orch has not created the integration branch, so every integration cell is blank rather than guessed. In the second, the run has no worker branches yet.</p></div>
+      <div class="mock-wrap"><div class="mock" role="img" aria-label="Mockup of the Integration view before the integration branch exists">
+<div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 20:56</span></div>
+<div class="mock-body"><div class="mock-side"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 2.5l5.5 5M4 6.8V13h8V6.8"/></svg>Home</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m5 7 2 1.5L5 10M8.5 10.5H11"/></svg>Terminals</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>Feed</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5.5 6h5M5.5 10h3"/></svg>Tasks</span><span class="on"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="8" r="1.5"/><path d="M4.5 5v6M4.5 6.5c0 1.5 3 1.5 5.5 1.5"/></svg>Integration</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>History</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2"/><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M3.8 12.2l1.1-1.1M11.1 4.9l1.1-1.1"/></svg>Settings</span></div><div class="mock-main"><div class="ig-title"><h5>Integration</h5><span class="when">read 6 s ago &middot; refreshes every 10 s</span></div><div class="ig-refs"><span class="k">Trunk</span><span><b>main</b> @ 4d1e07a <span class="none">(the target's checked-out branch)</span></span><span class="k">Integration</span><span><span class="none">fleet/integration does not exist yet. Orch creates it with its first merge.</span></span><span class="k">Session</span><span>s1</span></div><p class="ig-ro">Read-only. This view reads your repository and writes nothing to it. Orch does the merging.</p><div class="ig-head"><span>Seat · branch</span><span>Task</span><span>vs trunk</span><span>vs integration</span><span>Receipt</span><span>Verdict</span><span>Landing</span></div><div class="ig-row "><span class="ig-seat">worker-1 · claude · opus<small>fleet/parser-config/s1/worker-1</small></span><span class="ig-task"><span class="id">#15</span> Errors name the file and line</span><span class="ig-cell">+4 &minus;0</span><span class="ig-cell"></span><span class="ig-cell">e07f4d1<small>at the tip</small></span><span class="ig-cell"><span class="none">no verdict</span></span><span class="ig-cell"></span></div><div class="ig-row "><span class="ig-seat">worker-2 · claude · sonnet<small>fleet/parser-config/s1/worker-2</small></span><span class="ig-task"><span class="id">#14</span> The parser accepts trailing commas</span><span class="ig-cell">+3 &minus;0</span><span class="ig-cell"></span><span class="ig-cell"><span class="none">no receipt</span></span><span class="ig-cell"><span class="none">no verdict</span></span><span class="ig-cell"></span></div></div></div></div></div>
+      <div class="mock-wrap"><div class="mock" role="img" aria-label="Mockup of the Integration view with no worker branches">
+<div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 20:56</span></div>
+<div class="mock-body"><div class="mock-side"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 2.5l5.5 5M4 6.8V13h8V6.8"/></svg>Home</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m5 7 2 1.5L5 10M8.5 10.5H11"/></svg>Terminals</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>Feed</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5.5 6h5M5.5 10h3"/></svg>Tasks</span><span class="on"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="8" r="1.5"/><path d="M4.5 5v6M4.5 6.5c0 1.5 3 1.5 5.5 1.5"/></svg>Integration</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>History</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2"/><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M3.8 12.2l1.1-1.1M11.1 4.9l1.1-1.1"/></svg>Settings</span></div><div class="mock-main"><div class="ig-title"><h5>Integration</h5><span class="when">read 3 s ago &middot; refreshes every 10 s</span></div><div class="ig-refs"><span class="k">Trunk</span><span><b>main</b> @ 4d1e07a <span class="none">(the target's checked-out branch)</span></span><span class="k">Integration</span><span><span class="none">fleet/integration does not exist yet. Orch creates it with its first merge.</span></span><span class="k">Session</span><span>s1</span></div><p class="ig-ro">Read-only. This view reads your repository and writes nothing to it. Orch does the merging.</p><div class="ig-empty"><strong>No worker branches in this run yet.</strong><span class="m-note">Each worker gets a branch of its own when it starts. They appear here as soon as they exist.</span></div></div></div></div></div>
+    </div>
+
+    <div class="mock-block">
+      <div class="mock-caption"><span class="slice">Screen 4 &middot; loading and pending &middot; S1, S2</span><p>The first read of a freshly opened view shows the layout with skeleton cells and no numbers. After that, a row can have its counts while its conflict prediction is still running, because the prediction is the slow part. A pending cell says so in words.</p></div>
+      <div class="mock-wrap"><div class="mock" role="img" aria-label="Mockup of the Integration view on first read">
+<div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 20:56</span></div>
+<div class="mock-body"><div class="mock-side"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 2.5l5.5 5M4 6.8V13h8V6.8"/></svg>Home</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m5 7 2 1.5L5 10M8.5 10.5H11"/></svg>Terminals</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>Feed</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5.5 6h5M5.5 10h3"/></svg>Tasks</span><span class="on"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="8" r="1.5"/><path d="M4.5 5v6M4.5 6.5c0 1.5 3 1.5 5.5 1.5"/></svg>Integration</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>History</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2"/><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M3.8 12.2l1.1-1.1M11.1 4.9l1.1-1.1"/></svg>Settings</span></div><div class="mock-main"><div class="ig-title"><h5>Integration</h5><span class="when">reading&hellip;</span></div><div class="ig-refs"><span class="k">Trunk</span><span><span class="ig-sk"></span></span><span class="k">Integration</span><span><span class="ig-sk"></span></span></div><p class="ig-ro">Read-only. This view reads your repository and writes nothing to it. Orch does the merging.</p><div class="ig-head"><span>Seat · branch</span><span>Task</span><span>vs trunk</span><span>vs integration</span><span>Receipt</span><span>Verdict</span><span>Landing</span></div><div class="ig-row"><span class="ig-seat">worker-1 · claude · opus<small><span class="ig-sk" style="width:80%"></span></small></span><span class="ig-cell"><span class="ig-sk"></span></span><span class="ig-cell"><span class="ig-sk" style="width:50%"></span></span><span class="ig-cell"><span class="ig-sk" style="width:50%"></span></span><span class="ig-cell"><span class="ig-sk"></span></span><span class="ig-cell"><span class="ig-sk" style="width:50%"></span></span><span class="ig-cell"><span class="ig-sk"></span></span></div><div class="ig-row"><span class="ig-seat">worker-2 · claude · sonnet<small><span class="ig-sk" style="width:80%"></span></small></span><span class="ig-cell"><span class="ig-sk"></span></span><span class="ig-cell"><span class="ig-sk" style="width:50%"></span></span><span class="ig-cell"><span class="ig-sk" style="width:50%"></span></span><span class="ig-cell"><span class="ig-sk"></span></span><span class="ig-cell"><span class="ig-sk" style="width:50%"></span></span><span class="ig-cell"><span class="ig-sk"></span></span></div><div class="ig-row"><span class="ig-seat">worker-3 · codex · gpt-5<small><span class="ig-sk" style="width:80%"></span></small></span><span class="ig-cell"><span class="ig-sk"></span></span><span class="ig-cell"><span class="ig-sk" style="width:50%"></span></span><span class="ig-cell"><span class="ig-sk" style="width:50%"></span></span><span class="ig-cell"><span class="ig-sk"></span></span><span class="ig-cell"><span class="ig-sk" style="width:50%"></span></span><span class="ig-cell"><span class="ig-sk"></span></span></div></div></div></div></div>
+      <div class="mock-wrap"><div class="mock" role="img" aria-label="Mockup of the Integration view with predictions pending">
+<div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 20:56</span></div>
+<div class="mock-body"><div class="mock-side"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 2.5l5.5 5M4 6.8V13h8V6.8"/></svg>Home</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m5 7 2 1.5L5 10M8.5 10.5H11"/></svg>Terminals</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>Feed</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5.5 6h5M5.5 10h3"/></svg>Tasks</span><span class="on"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="8" r="1.5"/><path d="M4.5 5v6M4.5 6.5c0 1.5 3 1.5 5.5 1.5"/></svg>Integration</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>History</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2"/><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M3.8 12.2l1.1-1.1M11.1 4.9l1.1-1.1"/></svg>Settings</span></div><div class="mock-main"><div class="ig-title"><h5>Integration</h5><span class="when">read just now &middot; predicting conflicts&hellip;</span></div><div class="ig-refs"><span class="k">Trunk</span><span><b>main</b> @ 4d1e07a <span class="none">(the target's checked-out branch)</span></span><span class="k">Integration</span><span><b>fleet/integration</b> @ 9ac2f10 <span class="none">· worktree ~/.fleetor/_shell/worktrees/integration</span></span><span class="k">Session</span><span>s1</span></div><p class="ig-ro">Read-only. This view reads your repository and writes nothing to it. Orch does the merging.</p><div class="ig-head"><span>Seat · branch</span><span>Task</span><span>vs trunk</span><span>vs integration</span><span>Receipt</span><span>Verdict</span><span>Landing</span></div><div class="ig-row "><span class="ig-seat">worker-1 · claude · opus<small>fleet/parser-config/s1/worker-1</small></span><span class="ig-task"><span class="id">#15</span> Errors name the file and line</span><span class="ig-cell">+4 &minus;0</span><span class="ig-cell">+0 &minus;0</span><span class="ig-cell">c3a91b2<small>at the tip</small></span><span class="ig-cell"><b>met</b></span><span class="ig-cell">merged</span></div><div class="ig-row "><span class="ig-seat">worker-2 · claude · sonnet<small>fleet/parser-config/s1/worker-2</small></span><span class="ig-task"><span class="id">#14</span> The parser accepts trailing commas</span><span class="ig-cell">+3 &minus;0</span><span class="ig-cell">+3 &minus;1</span><span class="ig-cell">e07f4d1<small>at the tip</small></span><span class="ig-cell"><span class="none">no verdict</span></span><span class="ig-cell"><span class="ig-pend">checking&hellip;</span></span></div><div class="ig-row "><span class="ig-seat">worker-3 · codex · gpt-5<small>fleet/parser-config/s1/worker-3</small></span><span class="ig-task"><span class="id">#16</span> Comments are allowed after values</span><span class="ig-cell">+5 &minus;0</span><span class="ig-cell">+5 &minus;1</span><span class="ig-cell">88b20c4<small>at the tip</small></span><span class="ig-cell">not met</span><span class="ig-cell"><span class="ig-pend">checking&hellip;</span></span></div></div></div></div></div>
+    </div>
+
+    <div class="mock-block">
+      <div class="mock-caption"><span class="slice">Screen 5 &middot; unavailable and not measured &middot; S1, S2, S4</span><p>When a fact cannot be read, its cell is blank or says "not measured". The view never fills a gap with a guess. Here the target is on a detached HEAD, so there is no trunk to count against. Worker-2 has no prediction because git could not run it. Worker-3 has a receipt naming a branch that no longer exists, so its row shows only what the chain says.</p></div>
+      <div class="mock-wrap"><div class="mock" role="img" aria-label="Mockup of the Integration view with unavailable facts">
+<div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 20:56</span></div>
+<div class="mock-body"><div class="mock-side"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 2.5l5.5 5M4 6.8V13h8V6.8"/></svg>Home</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m5 7 2 1.5L5 10M8.5 10.5H11"/></svg>Terminals</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>Feed</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5.5 6h5M5.5 10h3"/></svg>Tasks</span><span class="on"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="8" r="1.5"/><path d="M4.5 5v6M4.5 6.5c0 1.5 3 1.5 5.5 1.5"/></svg>Integration</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>History</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2"/><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M3.8 12.2l1.1-1.1M11.1 4.9l1.1-1.1"/></svg>Settings</span></div><div class="mock-main"><div class="ig-title"><h5>Integration</h5><span class="when">read 5 s ago &middot; refreshes every 10 s</span></div><div class="m-banner info"><b>Trunk unknown</b><span>The target's HEAD is detached, so there is no trunk to count against. The "vs trunk" column is blank.</span></div><div class="ig-refs"><span class="k">Trunk</span><span><span class="none">trunk unknown</span></span><span class="k">Integration</span><span><b>fleet/integration</b> @ 9ac2f10 <span class="none">· worktree ~/.fleetor/_shell/worktrees/integration</span></span><span class="k">Session</span><span>s1</span></div><p class="ig-ro">Read-only. This view reads your repository and writes nothing to it. Orch does the merging.</p><div class="ig-head"><span>Seat · branch</span><span>Task</span><span>vs trunk</span><span>vs integration</span><span>Receipt</span><span>Verdict</span><span>Landing</span></div><div class="ig-row "><span class="ig-seat">worker-1 · claude · opus<small>fleet/parser-config/s1/worker-1</small></span><span class="ig-task"><span class="id">#15</span> Errors name the file and line</span><span class="ig-cell"></span><span class="ig-cell">+0 &minus;0</span><span class="ig-cell">c3a91b2<small>at the tip</small></span><span class="ig-cell"><b>met</b></span><span class="ig-cell">merged</span></div><div class="ig-row "><span class="ig-seat">worker-2 · claude · sonnet<small>fleet/parser-config/s1/worker-2</small></span><span class="ig-task"><span class="id">#14</span> The parser accepts trailing commas</span><span class="ig-cell"></span><span class="ig-cell">+3 &minus;1</span><span class="ig-cell">e07f4d1<small>at the tip</small></span><span class="ig-cell"><span class="none">no verdict</span></span><span class="ig-cell"><span class="none">not measured</span><small>git merge-tree failed</small></span></div><div class="ig-row "><span class="ig-seat">worker-3 · codex · gpt-5<small><span class="none">branch not found</span></small></span><span class="ig-task"><span class="id">#16</span> Comments are allowed after values</span><span class="ig-cell"></span><span class="ig-cell"></span><span class="ig-cell">88b20c4<small class="gold">branch gone</small></span><span class="ig-cell">not met</span><span class="ig-cell"></span></div></div></div></div></div>
+    </div>
+
+    <div class="mock-block">
+      <div class="mock-caption"><span class="slice">Screen 6 &middot; error &middot; S1</span><p>If the whole read fails, the view shows the error and no rows, not the last good rows presented as current. The next timer tick tries again by itself.</p></div>
+      <div class="mock-wrap"><div class="mock" role="img" aria-label="Mockup of the Integration view when the read fails">
+<div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 20:56</span></div>
+<div class="mock-body"><div class="mock-side"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 2.5l5.5 5M4 6.8V13h8V6.8"/></svg>Home</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m5 7 2 1.5L5 10M8.5 10.5H11"/></svg>Terminals</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>Feed</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5.5 6h5M5.5 10h3"/></svg>Tasks</span><span class="on"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="8" r="1.5"/><path d="M4.5 5v6M4.5 6.5c0 1.5 3 1.5 5.5 1.5"/></svg>Integration</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>History</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2"/><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M3.8 12.2l1.1-1.1M11.1 4.9l1.1-1.1"/></svg>Settings</span></div><div class="mock-main"><div class="ig-title"><h5>Integration</h5><span class="when">read failed 3 s ago &middot; retrying every 10 s</span></div><div class="m-banner err"><b>Could not read</b><span>git exited with status 128 while reading the target.<span class="out">fatal: not a git repository (or any of the parent directories): .git</span></span></div><div class="ig-empty"><strong>Nothing to show.</strong><span class="m-note">The branches, counts and predictions are blank until a read succeeds.</span></div></div></div></div></div>
+    </div>
+
+    <div class="mock-block">
+      <div class="mock-caption"><span class="slice">Screen 7 &middot; shared checkout or not a git repository &middot; S1</span><p>A target with no worker branches has nothing to compare, so the view shows the same kind of plain notice as the shared-checkout warning in place of the table.</p></div>
+      <div class="mock-wrap"><div class="mock" role="img" aria-label="Mockup of the Integration view on a target without branches">
+<div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 20:56</span></div>
+<div class="mock-body"><div class="mock-side"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 2.5l5.5 5M4 6.8V13h8V6.8"/></svg>Home</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m5 7 2 1.5L5 10M8.5 10.5H11"/></svg>Terminals</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>Feed</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5.5 6h5M5.5 10h3"/></svg>Tasks</span><span class="on"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="8" r="1.5"/><path d="M4.5 5v6M4.5 6.5c0 1.5 3 1.5 5.5 1.5"/></svg>Integration</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>History</span><span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2"/><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M3.8 12.2l1.1-1.1M11.1 4.9l1.1-1.1"/></svg>Settings</span></div><div class="mock-main"><div class="ig-title"><h5>Integration</h5><span class="when"></span></div><div class="m-banner info"><b>Review has no meaning here</b><span>The workers share one checkout at ~/projects/scratch-notes and have no branches of their own, so there is nothing to compare or merge. Receipts still report honestly. Treat a reviewed <code>done</code> as unreviewed until the target is a git repository.</span></div></div></div></div></div>
+    </div>
+
+    <div class="sub">
+      <h3>Questions the mockup raises</h3>
+      <ul class="keep">
+        <li><i class="mk mk-asked"></i><span>The conflict detail ends at "your repository was not touched" and says nothing about who resolves the conflict. Should it name orch, given that nothing in code makes orch resolve it?</span></li>
+        <li><i class="mk mk-asked"></i><span>"vs trunk" and "vs integration" both show +a and &minus;b. Behind-trunk is routine on a long run. Should the view show behind counts at all, or only ahead, so it does not read as a warning?</span></li>
+        <li><i class="mk mk-asked"></i><span>Rows cover the live fleet only. A branch from an earlier run is not listed. Does the operator need those here, or is that History&#39;s job?</span></li>
+        <li><i class="mk mk-asked"></i><span>There is no refresh button, per the 10 s timer plus on-open pick. If a read is slow on a large repo, does the operator need one?</span></li>
+        <li><i class="mk mk-asked"></i><span>The view is a sidebar row after Tasks. Should it be a tab inside Tasks instead, since each row is a task&#39;s branch? A separate view keeps git facts out of the task list.</span></li>
+        <li><i class="mk mk-asked"></i><span>"merged" means the branch tip is an ancestor of the integration tip. If orch squashes or rebases, the branch shows as not merged, and the view cannot tell the difference.</span></li>
+      </ul>
+    </div>
+  </section>
+  <p class="foot">Drawn from the WP-36 design and the shipped tokens in <code>ui/src/styles.css</code>. Static example data, nothing was run to produce it.</p>
+</div>
+</body>
+</html>
