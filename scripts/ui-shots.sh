@@ -1,12 +1,12 @@
 #!/bin/sh
 # Renders the built frontend in headless Chrome against fixtures, one PNG per view and theme.
 # No window, no agents, no Screen Recording. Fails naming any command the stub does not answer.
-# usage: scripts/ui-shots.sh <outdir> [view ...]   (views: home terminals feed tasks integration history scoreboard task gate)
+# usage: scripts/ui-shots.sh <outdir> [view ...]   (views: home terminals feed tasks tasks-bygoal tasks-empty integration history scoreboard task gate)
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 out=$1; shift
 mkdir -p "$out"; out=$(cd "$out" && pwd)
-views=${*:-"home terminals feed tasks integration history scoreboard task gate"}
+views=${*:-"home terminals feed tasks tasks-bygoal tasks-empty integration history scoreboard task gate"}
 chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 bun=${BUN:-$HOME/.bun/bin/bun}
 tmp=$(mktemp -d)
