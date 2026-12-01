@@ -521,10 +521,91 @@ fn facts_of(runs_dir: &Path, runs: &[String]) -> Vec<RunFact> {
         .collect()
 }
 
+/// One archived lineage as the Scoreboard reads it, with the stamp of the files it came
+/// from. Archived runs do not change, so the entry is good until a stamp differs.
+#[derive(Clone)]
+struct CachedLineage {
+    stamp: Vec<Option<std::time::SystemTime>>,
+    lineage: String,
+    board: Scoreboard,
+    facts: Vec<RunFact>,
+    spend: Vec<SpendFigure>,
+    count_errors: Vec<ReadNote>,
+    spend_errors: Vec<ReadNote>,
+}
+
+/// Archived lineages' facts and spend, in memory only and filled on first read. The live
+/// run is never in it. `misses` counts the full reads (spend included) it has done.
+#[derive(Default)]
+pub struct LineageCache {
+    entries: std::sync::Mutex<HashMap<String, CachedLineage>>,
+    misses: std::sync::atomic::AtomicUsize,
+}
+
+impl LineageCache {
+    pub fn misses(&self) -> usize {
+        self.misses.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+static CACHE: std::sync::LazyLock<LineageCache> = std::sync::LazyLock::new(LineageCache::default);
+
+fn stamp_of(runs_dir: &Path, chain: &[String]) -> Vec<Option<std::time::SystemTime>> {
+    let mtime = |p: std::path::PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    chain
+        .iter()
+        .flat_map(|run| {
+            let dir = runs_dir.join(run);
+            [
+                mtime(dir.join("manifest.json")),
+                mtime(dir.join("state.db")),
+                mtime(dir.join("tasks.json")),
+                mtime(dir.join("transcripts")),
+            ]
+        })
+        .collect()
+}
+
+fn lineage_read(cache: &LineageCache, runs_dir: &Path, id: &str) -> Result<CachedLineage, String> {
+    let chain = runs::lineage_runs(runs_dir, id);
+    let stamp = stamp_of(runs_dir, &chain);
+    if let Some(hit) = cache.entries.lock().ok().and_then(|m| m.get(id).cloned()) {
+        if hit.stamp == stamp {
+            return Ok(hit);
+        }
+    }
+    let view = archived_counts(runs_dir, id)?;
+    let mut spend_errors = Vec::new();
+    let seats = spend_for_board(runs_dir, &chain, &view.board, &mut spend_errors);
+    cache.misses.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let entry = CachedLineage {
+        stamp,
+        lineage: view.lineage,
+        facts: facts_of(runs_dir, &chain),
+        spend: seats.iter().flat_map(figures_of).collect(),
+        board: view.board,
+        count_errors: view.errors,
+        spend_errors,
+    };
+    if let Ok(mut m) = cache.entries.lock() {
+        m.insert(id.to_string(), entry.clone());
+    }
+    Ok(entry)
+}
+
 /// Regroup the archives and the live run by setup, kept by `filter`. The live run,
 /// when it is a reopen, already holds its lineage's archived runs, so that lineage is
 /// read once, from the live stores.
 pub fn setups_all(runs_dir: &Path, live: Option<LiveRun<'_>>, filter: &Filter) -> SetupsView {
+    setups_cached(&CACHE, runs_dir, live, filter)
+}
+
+pub fn setups_cached(
+    cache: &LineageCache,
+    runs_dir: &Path,
+    live: Option<LiveRun<'_>>,
+    filter: &Filter,
+) -> SetupsView {
     struct Read {
         board: Scoreboard,
         facts: Vec<RunFact>,
@@ -533,19 +614,14 @@ pub fn setups_all(runs_dir: &Path, live: Option<LiveRun<'_>>, filter: &Filter) -
     let mut reads: Vec<Read> = Vec::new();
     let mut errors = Vec::new();
     for row in runs::list(runs_dir) {
-        match archived_counts(runs_dir, &row.id) {
-            Ok(view) => {
-                errors.extend(view.errors.iter().cloned());
-                if live.as_ref().is_some_and(|l| l.view.lineage == view.lineage) {
+        match lineage_read(cache, runs_dir, &row.id) {
+            Ok(entry) => {
+                errors.extend(entry.count_errors);
+                if live.as_ref().is_some_and(|l| l.view.lineage == entry.lineage) {
                     continue;
                 }
-                let chain = runs::lineage_runs(runs_dir, &row.id);
-                let seats = spend_for_board(runs_dir, &chain, &view.board, &mut errors);
-                reads.push(Read {
-                    facts: facts_of(runs_dir, &chain),
-                    spend: seats.iter().flat_map(figures_of).collect(),
-                    board: view.board,
-                });
+                errors.extend(entry.spend_errors);
+                reads.push(Read { board: entry.board, facts: entry.facts, spend: entry.spend });
             }
             Err(e) => errors.push(ReadNote { run: row.id.clone(), what: e }),
         }
@@ -774,6 +850,28 @@ mod tests {
     fn write_tasks(runs: &Path, id: &str, records: &[TaskRecord]) {
         let json = serde_json::json!({ "run": id, "tasks": records });
         std::fs::write(runs.join(id).join("tasks.json"), json.to_string()).unwrap();
+    }
+
+    #[test]
+    fn a_second_read_with_another_filter_reuses_the_cache_and_a_changed_file_rereads() {
+        let runs = scratch("cache");
+        let take = || ChainEntry::TakenUp { note: None };
+        archive_run(&runs, "a", None, "a", 0);
+        write_tasks(&runs, "a", &[task(1, "a", "a", vec![(PaneId::Worker(1), take())])]);
+        let cache = LineageCache::default();
+        let first = setups_cached(&cache, &runs, None, &Filter::default());
+        assert_eq!((first.setups.rows.len(), cache.misses()), (1, 1));
+        let other = Filter { repo: Some("nowhere".into()), since_ms: None };
+        let second = setups_cached(&cache, &runs, None, &other);
+        assert_eq!((second.setups.rows.len(), cache.misses()), (0, 1), "no spend read again");
+        setups_cached(&cache, &runs, None, &Filter::default());
+        assert_eq!(cache.misses(), 1);
+
+        let file = std::fs::File::options().write(true).open(runs.join("a/tasks.json")).unwrap();
+        file.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(60))
+            .unwrap();
+        setups_cached(&cache, &runs, None, &Filter::default());
+        assert_eq!(cache.misses(), 2, "a changed mtime reads again");
     }
 
     /// A reopened run repeats its parent's log, so the lineage counts each
