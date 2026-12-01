@@ -6,7 +6,7 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 out=$1; shift
 mkdir -p "$out"; out=$(cd "$out" && pwd)
-views=${*:-"home terminals feed tasks tasks-bygoal tasks-empty integration history scoreboard scoreboard-early scoreboard-sorted scoreboard-focus scoreboard-drill task gate"}
+views=${*:-"home terminals feed tasks tasks-bygoal tasks-empty integration history scoreboard scoreboard-early scoreboard-sorted scoreboard-focus scoreboard-drill scoreboard-teams task gate"}
 chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 bun=${BUN:-$HOME/.bun/bin/bun}
 tmp=$(mktemp -d)

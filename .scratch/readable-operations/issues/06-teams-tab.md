@@ -6,9 +6,13 @@ Match **mock 7**.
 
 **Blocked by:** 04.
 
-**Status:** in-progress
+**Status:** done
 
-- [ ] Composition naming is deterministic and tested (same fleet → same name regardless of seat order).
-- [ ] Overlap line appears exactly when intervals overlap (test).
-- [ ] Matches mock 7, both themes.
-- [ ] Definition of done.
+- [x] Composition naming is deterministic and tested (same fleet → same name regardless of seat order).
+- [x] Overlap line appears exactly when intervals overlap (test).
+- [x] Matches mock 7, both themes.
+- [x] Definition of done.
+
+## How it landed
+
+Core `team_name` / `teams_filtered` group runs by their recorded seats over the D-215 cache, served by `scoreboard_teams`; `Scoreboard.tsx` gains `Setups | Teams`, with the overlap line from `teamOverlap.ts` and the old `scoreboard_compare` removed. Rules in D-218.
