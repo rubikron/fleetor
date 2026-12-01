@@ -10,7 +10,7 @@ import { fetchTaskTimeline } from "../fleet/api";
 import { byGoal, flaggers, replayBoard, type TaskRecord } from "../fleet/board";
 import { NEVER_TAKEN_UP_MS, assignedAt, elapsed, evidence, monitorFlags } from "../fleet/flags";
 import { useStageGit, type StageGit } from "../fleet/stages";
-import { WORKER_SLOTS, workerPane, type ChainEvent, type PaneId, type StageFact, type TaskStatus, type TimelineExtra } from "../fleet/types";
+import { WORKER_SLOTS, workerPane, type ChainEvent, type PaneId, type StageFact, type TaskStatus, type PaneIdentityMap, type TimelineExtra } from "../fleet/types";
 import type { TaskStoreInfo } from "../fleet/useFleet";
 import { NewForm } from "./TaskForm";
 import { TaskPage, type Mode } from "./TaskPage";
@@ -232,6 +232,7 @@ export function TaskBoard({
   initialMode = null,
   now: fixedNow,
   stageFacts,
+  panes,
 }: {
   chain: ChainEvent[];
   store: TaskStoreInfo | null;
@@ -250,6 +251,7 @@ export function TaskBoard({
   now?: number;
   /// The receipt commits' git facts, given; the render probe passes them.
   stageFacts?: StageFact[];
+  panes?: PaneIdentityMap;
 }) {
   const now = useNow(fixedNow);
   // With no fleet running, no tasks are shown (D-117).
@@ -318,6 +320,7 @@ export function TaskBoard({
           key={shown.number}
           record={shown}
           extras={extras}
+          panes={panes}
           store={store}
           board={board}
           now={now}
