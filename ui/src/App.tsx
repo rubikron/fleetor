@@ -34,6 +34,7 @@ import {
   killPane,
   sendAsOperator,
   setTerminalColors,
+  takePendingLaunch,
   taskOp,
   type LaunchFailure,
   type LaunchSource,
@@ -185,6 +186,14 @@ export function App() {
     },
     [launchFleet, refreshRuns],
   );
+
+  // `--launch <spec>`: the Start button's own launch, once the listeners are up (D-221).
+  useEffect(() => {
+    if (!fleet.listening) return;
+    void takePendingLaunch().then((pending) => {
+      if (pending) void launch({ kind: "fresh" });
+    });
+  }, [fleet.listening, launch]);
 
   const restart = useCallback((pane: PaneId) => {
     // Kill only. The pane's own spawn effect is keyed on `started`, so the tab

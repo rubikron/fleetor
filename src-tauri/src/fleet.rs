@@ -2074,6 +2074,12 @@ pub fn fleet_pick_target(
 /// shorthand they typed, or they cannot tell a typo from a working path.
 #[tauri::command]
 pub fn fleet_set_target(path: String, gate: State<'_, Arc<GateHold>>) -> Result<String, String> {
+    set_target(&gate, &path).map(|canonical| canonical.to_string_lossy().into_owned())
+}
+
+/// What [`fleet_set_target`] checks and records. A launch spec's target goes
+/// through it too (D-221).
+pub(crate) fn set_target(gate: &GateHold, path: &str) -> Result<PathBuf, String> {
     let trimmed = path.trim();
     if trimmed.is_empty() {
         return Err("enter a folder path".into());
@@ -2090,8 +2096,8 @@ pub fn fleet_set_target(path: String, gate: State<'_, Arc<GateHold>>) -> Result<
     let canonical =
         expanded.canonicalize().map_err(|e| format!("resolve {}: {e}", expanded.display()))?;
 
-    adopt_target(&layout(), &gate, &canonical)?;
-    Ok(canonical.to_string_lossy().into_owned())
+    adopt_target(&layout(), gate, &canonical)?;
+    Ok(canonical)
 }
 
 // --- the start gate's two commands (WP-25 #35) --------------------------------
@@ -2162,12 +2168,19 @@ pub fn fleet_set_seats(
     seats: FleetSeats,
     gate: State<'_, Arc<GateHold>>,
 ) -> Result<GateState, String> {
-    let picked = seats.validated()?;
-    gate.store_seats(picked);
+    set_seats(&gate, seats)?;
     // Never a fresh probe: a keystroke in a model box is not a reason to spend 1.4 s
     // per harness. `read` finds what the first render already paid for.
     let (readings, _) = gate.harnesses.read();
     Ok(answer(&gate, &readings))
+}
+
+/// What [`fleet_set_seats`] checks and records. A launch spec's seats go through
+/// it too (D-221).
+pub(crate) fn set_seats(gate: &GateHold, seats: FleetSeats) -> Result<(), String> {
+    let picked = seats.validated()?;
+    gate.store_seats(picked);
+    Ok(())
 }
 
 /// The feed, if there is a fleet yet.
