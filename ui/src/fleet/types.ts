@@ -960,6 +960,17 @@ export type SetupGuardrail =
       latest: { task: number | null; what: string; at_ms: number } | null;
     };
 
+export type SetupAvailability =
+  | { state: "collecting" }
+  | {
+      state: "read";
+      rate_limited_ms: number;
+      errored_ms: number;
+      exited: number;
+      runs: number;
+      share: number | null;
+    };
+
 export interface SetupPairing {
   task: number;
   title: string;
@@ -976,5 +987,6 @@ export interface SetupDetail {
   context: SetupContext;
   reviewer: SetupReviewer;
   guardrail: SetupGuardrail;
+  availability: SetupAvailability;
   head_to_head: SetupPairing[];
 }

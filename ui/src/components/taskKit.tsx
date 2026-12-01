@@ -52,6 +52,14 @@ export function useChange(): [string | null, boolean, (change: () => Promise<voi
 const pad = (n: number) => String(n).padStart(2, "0");
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/// `12m`, `<1m`, `1h 5m`.
+export function duration(ms: number): string {
+  const min = Math.round(ms / 60000);
+  if (min < 1) return "<1m";
+  const h = Math.floor(min / 60);
+  return h ? (min % 60 ? `${h}h ${min % 60}m` : `${h}h`) : `${min}m`;
+}
+
 /// `19:24`, local time.
 export function clock(at: number): string {
   const d = new Date(at);

@@ -135,6 +135,7 @@ const DETAIL: SetupDetail = {
     state: "read", blocks: 2, tasks: 9,
     latest: { task: 5, what: "write outside worktree refused", at_ms: new Date(2026, 11, 1, 14, 2).getTime() },
   },
+  availability: { state: "read", rate_limited_ms: 12 * 60_000, errored_ms: 0, exited: 1, runs: 4, share: 0.04 },
   head_to_head: [{
     task: 12, title: "lexer keeps line numbers", this: "sonnet", other: "opus",
     this_what: "met first review", other_what: "needed 1 rework",
@@ -148,6 +149,15 @@ const drill = (detail: SetupDetail) =>
 const drills = {
   full: drill(DETAIL),
   noPair: drill({ ...DETAIL, head_to_head: [], guardrail: { state: "not-available" } }),
+  collectingAvailability: drill({ ...DETAIL, availability: { state: "collecting" } }),
+  smallAvailability: drill({
+    ...DETAIL,
+    availability: { state: "read", rate_limited_ms: 20_000, errored_ms: 65 * 60_000, exited: 0, runs: 1, share: 0.004 },
+  }),
+  noSeatTime: drill({
+    ...DETAIL,
+    availability: { state: "read", rate_limited_ms: 0, errored_ms: 0, exited: 0, runs: 1, share: null },
+  }),
   zero: drill({ ...DETAIL, guardrail: { state: "read", blocks: 0, tasks: 9, latest: null } }),
   reached: drill({ ...DETAIL, context: { ...DETAIL.context, survival: { state: "reached", k: 5, n: 7 } } }),
   noVerdicts: drill({ ...DETAIL, reviewer: { gave: 0, met: 0, contradicted: 0, first: null } }),

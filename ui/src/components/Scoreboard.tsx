@@ -11,6 +11,7 @@ import { nextSort, sortRows, type Sort, type SortKey } from "../fleet/scoreboard
 import { sameSetup } from "../fleet/setupHint";
 import type { SetupDetail } from "../fleet/types";
 import { Drill } from "./ScoreboardDrill";
+import { duration } from "./taskKit";
 
 const keyOf = (r: SetupRow) => `${r.role}-${r.harness}-${r.model}`;
 
@@ -85,13 +86,6 @@ function Cell({
 }
 
 const decimals = (x: number) => String(Number(x.toFixed(2)));
-
-function duration(ms: number): string {
-  const min = Math.round(ms / 60000);
-  if (min < 1) return "<1m";
-  const h = Math.floor(min / 60);
-  return h ? (min % 60 ? `${h}h ${min % 60}m` : `${h}h`) : `${min}m`;
-}
 
 function Interventions({
   iv,

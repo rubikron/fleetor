@@ -769,6 +769,14 @@ const sonnetDetail = {
     tasks: 9,
     latest: { task: 5, what: "write outside worktree refused", at_ms: Date.UTC(2026, 11, 1, 14, 2) },
   },
+  availability: {
+    state: "read",
+    rate_limited_ms: 12 * 60_000,
+    errored_ms: 0,
+    exited: 1,
+    runs: 4,
+    share: 0.04,
+  },
   head_to_head: [
     {
       task: 12,
@@ -786,6 +794,7 @@ const plainDetail = {
   tasks: sonnetDetail.tasks.slice(0, 3),
   head_to_head: [],
   guardrail: { state: "not-available" },
+  availability: { state: "collecting" },
 };
 
 console.log(
