@@ -7,6 +7,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { EventFeed } from "../../../ui/src/components/EventFeed";
 import { HomeCards, MissionControl } from "../../../ui/src/components/MissionControl";
+import { Actions } from "../../../ui/src/components/TaskActions";
 import { TaskBoard, type TaskOps } from "../../../ui/src/components/TaskBoard";
 import type { ChainEntry, ChainEvent, FleetEvent, PaneId, TaskBlock, TimelineExtra } from "../../../ui/src/fleet/types";
 import type { TaskStoreInfo } from "../../../ui/src/fleet/useFleet";
@@ -181,6 +182,21 @@ const EXTRAS: TimelineExtra[] = [
   { kind: "commit", at: T0 + 5.5 * 60_000, by: "worker-2", hash: "0ef0436", subject: "baseline check", added: 1, removed: 0 },
 ];
 
+const CALLS = [
+  { at: T0 + 4.6 * 60_000, tool: "read", what: "notes/" },
+  { at: T0 + 4.7 * 60_000, tool: "ran", what: "ls notes" },
+  { at: T0 + 4.8 * 60_000, tool: "edited", what: "notes/baseline.txt" },
+  { at: T0 + 4.9 * 60_000, tool: "ran", what: "git add notes/baseline.txt" },
+  { at: T0 + 5.0 * 60_000, tool: "ran", what: 'git commit -m "baseline check"' },
+  { at: T0 + 5.1 * 60_000, tool: "ran", what: 'fleet done 2 --check "test -f notes/baseline.txt"' },
+];
+const MANY = [
+  ...CALLS,
+  ...Array.from({ length: 8 }, (_, i) => ({ at: T0 + (5.2 + i / 10) * 60_000, tool: i % 2 ? "read" : "ran", what: `step ${i}` })),
+];
+const ACTED: TimelineExtra[] = [{ kind: "actions", at: T0 + 4.5 * 60_000, by: "worker-2", harness: "claude-code", calls: CALLS }];
+const BLIND: TimelineExtra[] = [{ kind: "actions", at: T0 + 4.5 * 60_000, by: "worker-2", harness: "cursor", calls: null }];
+
 const OPS: TaskOps = { run: async () => "1", message: async () => {} };
 
 const notice = (seq: number, text: string): FleetEvent => ({ seq, type: "notice", level: "info", text });
@@ -261,6 +277,11 @@ process.stdout.write(
     timeline: renderToStaticMarkup(
       <ByGoal chain={CHAIN} store={LIVE} ops={OPS} initialOpen={2} initialExtras={EXTRAS} />,
     ),
+    acted: renderToStaticMarkup(<ByGoal chain={CHAIN} store={LIVE} ops={OPS} initialOpen={2} initialExtras={ACTED} />),
+    actedOpen: renderToStaticMarkup(<Actions by="worker-2" harness="claude-code" calls={CALLS} defaultOpen />),
+    manyOpen: renderToStaticMarkup(<Actions by="worker-2" harness="claude-code" calls={MANY} defaultOpen />),
+    manyAll: renderToStaticMarkup(<Actions by="worker-2" harness="claude-code" calls={MANY} defaultOpen defaultAll />),
+    blind: renderToStaticMarkup(<ByGoal chain={CHAIN} store={LIVE} ops={OPS} initialOpen={2} initialExtras={BLIND} />),
     readonly: renderToStaticMarkup(<ByGoal chain={CHAIN} store={GATE} ops={OPS} initialOpen={2} />),
     newGoal: renderToStaticMarkup(<ByGoal chain={CHAIN} store={LIVE} ops={OPS} initialForm="goal" />),
     newTask: renderToStaticMarkup(<ByGoal chain={CHAIN} store={LIVE} ops={OPS} initialForm="task" />),
@@ -299,6 +320,7 @@ process.stdout.write(
     answeredList: renderToStaticMarkup(
       <ByGoal chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialFilter="all" />,
     ),
+    metPage: renderToStaticMarkup(<TaskBoard chain={MET} store={LIVE} ops={OPS} now={LATER} initialOpen={2} />),
     verdict: renderToStaticMarkup(
       <ByGoal chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialOpen={2} />,
     ),

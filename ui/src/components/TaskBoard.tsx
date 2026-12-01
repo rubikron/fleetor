@@ -384,6 +384,7 @@ export function TaskBoard({
           key={shown.number}
           record={shown}
           extras={extras}
+          panes={panes}
           store={store}
           board={board}
           now={now}

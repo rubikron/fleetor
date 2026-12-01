@@ -167,6 +167,9 @@
     "tasks-empty": "Tasks",
     tasksall: "Tasks",
     taskdone: "Tasks",
+    "task-actions": "Tasks",
+    "task-cursor": "Tasks",
+    "task-claude": "Tasks",
   };
 
   async function drive() {
@@ -175,8 +178,8 @@
       document.querySelector(".homepage__start").click();
       await until(() => document.querySelector(".terminal-host"), "launch");
       await wait(600);
-      const rail = view === "task" ? "tasks" : view;
-      const byGoal = view === "tasks-bygoal" || view === "tasksall" || view === "taskdone" || view === "task";
+      const rail = view.startsWith("task-") || view === "task" ? "tasks" : view;
+      const byGoal = view === "tasks-bygoal" || view === "tasksall" || view === "taskdone" || view === "task" || view.startsWith("task-");
       const allTab = () => byText(".task-tab", "All 6") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("All"));
       if (rail !== "terminals") {
         const tab = await until(() => byText(".nav__label", RAIL[rail])?.closest(".nav"), "rail " + rail);
@@ -187,6 +190,14 @@
       if (view === "taskdone") {
         const row = await until(() => [...document.querySelectorAll(".task-row:not(.task-row--goal)")].find((e) => e.textContent.includes("#2")), "task #2");
         row.click();
+      }
+      if (view === "task-actions" || view === "task-cursor" || view === "task-claude") {
+        const num = view === "task-cursor" ? "#6" : "#2";
+        (await until(allTab, "the All tab")).click();
+        const row = await until(() => [...document.querySelectorAll(".task-row:not(.task-row--goal)")].find((e) => e.textContent.includes(num)), "task " + num);
+        row.click();
+        if (view === "task-actions") (await until(() => document.querySelector(".chain__acts-line"), "the actions line")).click();
+        else await until(() => document.querySelector(".chain__entry--actions"), "the actions line");
       }
       if (view === "task") {
         const row = await until(() => document.querySelector(".task-row:not(.task-row--goal)"), "a task row");

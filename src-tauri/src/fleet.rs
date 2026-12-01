@@ -1864,22 +1864,29 @@ fn task_snapshot(state: &FleetState, layout: &Layout) -> Result<TaskSnapshot, St
     })
 }
 
-/// The messages quoting one task and the commits on its owner's branch in its
-/// window, for the task page timeline (WP-38, D-202). Reads the run log and git
-/// only; empty with no fleet.
+/// The messages quoting one task, the commits on its owner's branch in its
+/// window, and the owner's tool calls per stretch, for the task page timeline
+/// (WP-38, D-202). Reads the run log, git and transcripts only; empty with no fleet.
 #[tauri::command(async)]
 pub fn fleet_task_timeline(
     state: State<'_, FleetState>,
     task: u64,
 ) -> Result<Vec<crate::timeline::Extra>, String> {
-    let (target, chain, shell) = {
+    let (target, chain, shell, gauges, run_id, runs_dir) = {
         let guard = state.0.lock().map_err(|e| e.to_string())?;
         let Some(fleet) = guard.as_ref() else { return Ok(Vec::new()) };
         let chain = match &fleet.tasks {
             Some(tasks) => tasks.events_since(0).map_err(|e| e.to_string())?,
             None => Vec::new(),
         };
-        (fleet.target.get(), chain, fleet.layout.shell())
+        (
+            fleet.target.get(),
+            chain,
+            fleet.layout.shell(),
+            fleet.gauges.clone(),
+            fleet.run_id.clone(),
+            runs::runs_dir(fleet.layout.root()),
+        )
     };
     let events: Vec<FleetEvent> = chain.into_iter().map(|(_, e)| e).collect();
     let mut extras = match fleetor_db::archive::timed(&shell.join("state.db")) {
@@ -1888,30 +1895,33 @@ pub fn fleet_task_timeline(
     };
     let record = fleetor_core::task::board(&events).into_iter().find(|r| r.number == task);
     if let Some(record) = record {
-        extras.extend(task_commits(&target, &record));
-    }
-    extras.sort_by_key(|e| match e {
-        crate::timeline::Extra::Message { at, .. } | crate::timeline::Extra::Commit { at, .. } => {
-            *at
+        if let Some(window) = owner_window(&record) {
+            extras.extend(task_commits(&target, &record, &window));
+            let seat = SeatLocator { gauges: &gauges, run_id: &run_id, runs_dir: &runs_dir };
+            extras.extend(task_actions(&seat, &record, &window, &extras));
         }
-    });
+    }
+    extras.sort_by_key(|e| e.at());
     Ok(extras)
 }
 
-fn task_commits(
-    target: &Path,
-    record: &fleetor_core::task::TaskRecord,
-) -> Vec<crate::timeline::Extra> {
+struct OwnerWindow {
+    slot: u8,
+    from: i64,
+    to: i64,
+}
+
+/// The owner's last take-up to its done or dropped entry, or now while open (D-210).
+fn owner_window(record: &fleetor_core::task::TaskRecord) -> Option<OwnerWindow> {
     use fleetor_core::task::{ChainEntry, TaskStatus};
-    let Some(owner) = &record.owner else { return Vec::new() };
-    let PaneId::Worker(slot) = owner.pane else { return Vec::new() };
+    let owner = record.owner.as_ref()?;
+    let PaneId::Worker(slot) = owner.pane else { return None };
     let from = record
         .chain
         .iter()
         .rev()
         .find(|l| l.from == owner.pane && matches!(l.entry, ChainEntry::TakenUp { .. }))
-        .map(|l| l.at);
-    let Some(from) = from else { return Vec::new() };
+        .map(|l| l.at)?;
     let to = match record.status {
         TaskStatus::Done | TaskStatus::Dropped => record
             .chain
@@ -1928,9 +1938,74 @@ fn task_commits(
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(i64::MAX / 2000, |d| d.as_millis() as i64)
     });
-    let branch =
-        placement::worker_branch(target, &placement::SessionsId::new(owner.lineage.clone()), slot);
-    crate::timeline::commits(target, &branch, &owner.pane.to_string(), from, to)
+    Some(OwnerWindow { slot, from, to })
+}
+
+fn task_commits(
+    target: &Path,
+    record: &fleetor_core::task::TaskRecord,
+    window: &OwnerWindow,
+) -> Vec<crate::timeline::Extra> {
+    let Some(owner) = &record.owner else { return Vec::new() };
+    let branch = placement::worker_branch(
+        target,
+        &placement::SessionsId::new(owner.lineage.clone()),
+        window.slot,
+    );
+    crate::timeline::commits(target, &branch, &owner.pane.to_string(), window.from, window.to)
+}
+
+struct SeatLocator<'a> {
+    gauges: &'a GaugeSources,
+    run_id: &'a str,
+    runs_dir: &'a Path,
+}
+
+impl SeatLocator<'_> {
+    /// The seat's harness and its transcript directory: the live seat's own while
+    /// its run is this one, the run's archive otherwise.
+    fn find(&self, pane: PaneId, run: &str) -> Option<(&'static dyn placement::Harness, PathBuf)> {
+        if run == self.run_id {
+            let source = self.gauges.source(pane)?;
+            let dir = source.config_dir.join(source.harness.spec().transcript.subdir);
+            return Some((source.harness, dir));
+        }
+        let dir = runs::run_dir(self.runs_dir, run).ok()?;
+        let manifest = runs::manifest_of(&dir)?;
+        let name = manifest["panes"][pane.to_string()]["harness"].as_str()?.to_string();
+        Some((placement::harness::by_name(&name)?, dir.join("transcripts").join(pane.to_string())))
+    }
+}
+
+fn task_actions(
+    seat: &SeatLocator,
+    record: &fleetor_core::task::TaskRecord,
+    window: &OwnerWindow,
+    extras: &[crate::timeline::Extra],
+) -> Vec<crate::timeline::Extra> {
+    use crate::timeline::Extra;
+    let Some(owner) = &record.owner else { return Vec::new() };
+    let by = owner.pane.to_string();
+    let mut bounds: Vec<i64> = record
+        .chain
+        .iter()
+        .filter(|l| l.from == owner.pane)
+        .map(|l| l.at)
+        .chain(extras.iter().filter_map(|x| match x {
+            Extra::Commit { at, by: b, .. } | Extra::Message { at, from: b, .. } if *b == by => {
+                Some(*at)
+            }
+            _ => None,
+        }))
+        .filter(|at| (window.from..=window.to).contains(at))
+        .chain([window.from, window.to])
+        .collect();
+    bounds.sort_unstable();
+    bounds.dedup();
+    let found = seat.find(owner.pane, &owner.run);
+    let name = found.as_ref().map_or("this harness", |(h, _)| h.spec().name).to_string();
+    let calls = found.and_then(|(h, dir)| h.read_actions(&dir));
+    crate::timeline::actions(&by, &name, &bounds, calls)
 }
 
 /// How the live fleet's worker branches stand against trunk and the integration
