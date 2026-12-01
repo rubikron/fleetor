@@ -6,7 +6,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { Scoreboard } from "../../../ui/src/components/Scoreboard";
 import type { ScoreboardState } from "../../../ui/src/fleet/useScoreboard";
-import type { RunRecord, ScoreCounts, ScoreSeat, ScoreboardView } from "../../../ui/src/fleet/types";
+import type { RunRecord, ScoreCounts, ScoreMoney, ScoreSeat, ScoreSpend, ScoreboardView } from "../../../ui/src/fleet/types";
 
 const zero: ScoreCounts = {
   claimed: 0, accepted: 0, receipt_only: 0, receipts_ok: 0, receipts_other: 0, reviews_met: 0,
@@ -33,6 +33,39 @@ const worker1: ScoreSeat = {
   ],
 };
 
+const tokens = { input: 2_100_000, output: 200_000, cache_read: 0, cache_write: 0, reasoning: 0 };
+const money = (usd: number | null, note: string | null = null): ScoreMoney => ({ usd, note, tokens });
+
+const SPEND: ScoreSpend[] = [
+  {
+    pane: "orch", harness: "claude-code", model: "opus", state: "read",
+    unit: "list price at session end", total: money(28.64), compactions: 7,
+    runs: [{ run: "2026-10-18T02-07-11Z", added: money(28.64) }, { run: ROW.id, added: money(0) }],
+  },
+  {
+    pane: "worker-1", harness: "claude-code", model: "sonnet", state: "read",
+    unit: "list price at session end", total: money(8.9), compactions: 0,
+    runs: [
+      { run: "2026-10-18T02-07-11Z", added: money(4.43) },
+      { run: ROW.id, added: money(4.47) },
+    ],
+  },
+  {
+    pane: "worker-3", harness: "claude-code", model: "sonnet", state: "read",
+    unit: "list price at session end",
+    total: money(null, "the vendor flagged this price as unknown (hasUnknownModelCost)"),
+    compactions: 0, runs: [],
+  },
+  {
+    pane: "worker-2", harness: "cursor", model: "auto", state: "gap",
+    gap: { kind: "unavailable", why: "cursor writes no local spend figure" },
+  },
+  {
+    pane: "worker-4", harness: "opencode", model: "free", state: "gap",
+    gap: { kind: "unreadable", why: "s1.jsonl: permission denied" },
+  },
+];
+
 const VIEW: ScoreboardView = {
   id: ROW.id, lineage: "2026-10-18T02-07-11Z", live: false,
   runs: [{ id: "2026-10-18T02-07-11Z" }, { id: ROW.id }],
@@ -44,6 +77,7 @@ const VIEW: ScoreboardView = {
       seat("worker-2", "codex", "gpt-5.6-terra", { claimed: 5, accepted: 5 }),
     ],
   },
+  spend: SPEND,
   errors: [],
 };
 
@@ -59,17 +93,20 @@ const liveState = (over: Partial<ScoreboardState>) =>
   state({ scope: "run", view: LIVE, readMs: 1_790_000_000_000, ...over });
 
 const noop = () => {};
-const render = (rows: RunRecord[], s: ScoreboardState) =>
-  renderToStaticMarkup(<Scoreboard rows={rows} state={s} onOpenHistory={noop} />);
+const render = (rows: RunRecord[], s: ScoreboardState, defaultOpen: string[] = []) =>
+  renderToStaticMarkup(
+    <Scoreboard rows={rows} state={s} onOpenHistory={noop} defaultOpen={defaultOpen} />,
+  );
 
 process.stdout.write(
   JSON.stringify({
     populated: render([ROW], state({})),
+    expanded: render([ROW], state({}), ["worker-1"]),
     empty: render([], state({ selected: null, view: null })),
     errors: render([ROW], state({ view: { ...VIEW, errors: [{ run: "2026-10-30T10-00-00Z", what: "its log could not be read (unexpected end of file)" }] } })),
     loading: render([ROW], state({ view: null, loading: true })),
     live: render([ROW], liveState({})),
-    live_empty: render([ROW], liveState({ view: { ...LIVE, board: { runs: [], seats: [] } } })),
+    live_empty: render([ROW], liveState({ view: { ...LIVE, board: { runs: [], seats: [] }, spend: [] } })),
     no_fleet: render([], liveState({ view: { ...VIEW, id: "", live: false, runs: [], board: { runs: [], seats: [] } } })),
     live_loading: render([ROW], liveState({ view: null, loading: true })),
     nothing: render([ROW], state({ view: { ...VIEW, board: { runs: [], seats: [] } } })),

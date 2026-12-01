@@ -665,6 +665,39 @@ export interface ScoreSeat {
   runs: { run: string; counts: ScoreCounts }[];
 }
 
+export interface ScoreTokens {
+  input: number;
+  output: number;
+  cache_read: number;
+  cache_write: number;
+  reasoning: number;
+}
+
+/// One amount of spend: the vendor's own price when it wrote one, its token
+/// counts, and why the price is absent when it is (D-054, D-164).
+export interface ScoreMoney {
+  usd: number | null;
+  note: string | null;
+  tokens: ScoreTokens;
+}
+
+export type ScoreSpend = {
+  pane: PaneId;
+  harness: string;
+  model?: string | null;
+} & (
+  | {
+      state: "read";
+      /// The harness's own words for what these figures are.
+      unit: string;
+      total: ScoreMoney;
+      runs: { run: string; added: ScoreMoney | null }[];
+      /// Compactions the vendor wrote down, beside the ones the fleet sent.
+      compactions: number;
+    }
+  | { state: "gap"; gap: { kind: "unavailable" | "unreadable"; why: string } }
+);
+
 export interface ScoreboardView {
   /// The newest run of the lineage; empty when there is no fleet.
   id: string;
@@ -672,5 +705,6 @@ export interface ScoreboardView {
   live: boolean;
   runs: { id: string; started_ms?: number | null }[];
   board: { runs: string[]; seats: ScoreSeat[] };
+  spend: ScoreSpend[];
   errors: { run: string; what: string }[];
 }

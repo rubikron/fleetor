@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { Scope, ScoreboardState } from "../fleet/useScoreboard";
 import type { RunRecord, ScoreCounts, ScoreSeat } from "../fleet/types";
 import { Chips } from "./taskKit";
+import { SpendCards } from "./ScoreSpend";
 
 const day = (id: string) => id.slice(0, 10);
 
@@ -41,8 +42,7 @@ function runNote(index: number, c: ScoreCounts): string {
   return quiet ? "reopened, no new work" : "reopened";
 }
 
-function SeatRows({ seat }: { seat: ScoreSeat }) {
-  const [open, setOpen] = useState(false);
+function SeatRows({ seat, open, toggle }: { seat: ScoreSeat; open: boolean; toggle: () => void }) {
   const label = [seat.harness, seat.model].filter(Boolean).join(" · ");
   const expandable = seat.runs.length > 1;
   return (
@@ -54,7 +54,7 @@ function SeatRows({ seat }: { seat: ScoreSeat }) {
               type="button"
               className="score-expand"
               aria-expanded={open}
-              onClick={() => setOpen(!open)}
+              onClick={toggle}
             >
               {open ? "▾" : "▸"} {seat.pane}
             </button>
@@ -79,7 +79,15 @@ function SeatRows({ seat }: { seat: ScoreSeat }) {
   );
 }
 
-function Table({ seats }: { seats: ScoreSeat[] }) {
+function Table({
+  seats,
+  open,
+  toggle,
+}: {
+  seats: ScoreSeat[];
+  open: Set<string>;
+  toggle: (pane: string) => void;
+}) {
   return (
     <div className="score-tbl">
       <div className="score-row score-row--head">
@@ -106,7 +114,12 @@ function Table({ seats }: { seats: ScoreSeat[] }) {
         </span>
       </div>
       {seats.map((seat) => (
-        <SeatRows key={seat.pane} seat={seat} />
+        <SeatRows
+          key={seat.pane}
+          seat={seat}
+          open={open.has(seat.pane)}
+          toggle={() => toggle(seat.pane)}
+        />
       ))}
     </div>
   );
@@ -133,11 +146,22 @@ export function Scoreboard({
   rows,
   state,
   onOpenHistory,
+  defaultOpen = [],
 }: {
   rows: RunRecord[];
   state: ScoreboardState;
   onOpenHistory: () => void;
+  /// Seats expanded into their runs on first render.
+  defaultOpen?: string[];
 }) {
+  const [open, setOpen] = useState<Set<string>>(() => new Set(defaultOpen));
+  const toggle = (pane: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(pane)) next.delete(pane);
+      else next.add(pane);
+      return next;
+    });
   const archived = rows.filter((r) => r.state === "archived");
   const view = state.view;
   const live = state.scope === "run";
@@ -236,24 +260,14 @@ export function Scoreboard({
             </div>
           ) : view ? (
             <>
-              <Table seats={seats} />
-              <div className="score-spend">
-                <div className="score-card">
-                  <div className="hd">
-                    <b>Spend</b>
-                    <span className="unit">spend</span>
-                  </div>
-                  <div className="ln">
-                    <span>every seat</span>
-                    <span className="na">not measured yet</span>
-                  </div>
-                </div>
-              </div>
+              <Table seats={seats} open={open} toggle={toggle} />
+              <SpendCards spend={view.spend} seats={seats} live={live} open={open} />
               <p className="score-foot">
                 Accepted means the task&rsquo;s last review was met after its last receipt;
                 &ldquo;receipt only&rdquo; is exit 0 with no review. Seats are listed in rail order,
                 never by result. Clears and compacts counted here are the ones the fleet sent; a
-                command typed in a pane is not logged.
+                command typed in a pane is not logged. Units differ by harness, so the cards are
+                never summed or compared.
               </p>
             </>
           ) : null}

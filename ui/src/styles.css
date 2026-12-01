@@ -2286,3 +2286,4 @@ button.homepage__run:disabled { cursor: default; }
 .score-err b { color: var(--coral); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; flex: none; }
 .score-live { border: 1px solid var(--gold); border-radius: var(--radius); padding: 0.45rem 0.75rem; display: flex; gap: 0.6rem; align-items: baseline; color: var(--fg-dim); }
 .score-live b { color: var(--gold); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; flex: none; }
+.score-card .bad { color: var(--coral); }

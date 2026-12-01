@@ -155,4 +155,5 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-161](D-161.md) | WP-34 | alive | accepted work is a task whose last review is met after its last receipt, credited to the seat that last took it up |
 | [D-162](D-162.md) | WP-34 | alive | a reopened run counts once per lineage, with per-run deltas on expand |
 | [D-163](D-163.md) | WP-34 | alive | the Scoreboard is derived on demand from existing files and persists nothing |
+| [D-164](D-164.md) | WP-34 | alive | Harness::read_spend reads what the vendor wrote; Claude Code spend is cost-state, child minus parent per session, labelled list price at session end |
 | [D-167](D-167.md) | WP-34 | alive | Tier 1.4 for the Scoreboard is pinned by a source tripwire and a byte-identical send test |

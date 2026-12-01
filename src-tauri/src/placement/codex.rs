@@ -179,7 +179,8 @@ use super::harness::{
     Credentials, GaugeSource, GuardrailInstall, Harness, HarnessReadiness, HarnessSpec,
     LoginInstruction, LoginState, MachineFacts, ModelChoice, Needle, OperatorLogin, OrphanNames,
     Outbound, Posture, PostureExpectation, Program, ProjectIdentityAndTrust, ProviderKey,
-    ResolvedPosture, Seat, Seed, Transcript, Transport, TypingProfile, WorktreeGit,
+    ResolvedPosture, Seat, Seed, SpendDetail, SpendGap, SpendLedger, Transcript, Transport,
+    TypingProfile, WorktreeGit,
 };
 
 // --- the vendor's own shape ----------------------------------------------------
@@ -921,6 +922,10 @@ impl Harness for CodexCli {
         source: &crate::context_gauge::TranscriptSource,
     ) -> Option<crate::context_gauge::UsageReading> {
         rollout_usage(&source.config_dir.join(STATE_DB), &source.config_dir.join(MODEL_CATALOG))
+    }
+
+    fn read_spend(&self, _dir: &Path, _detail: SpendDetail) -> Result<SpendLedger, SpendGap> {
+        Err(SpendGap::Unavailable("codex spend is not measured yet".into()))
     }
 
     /// The same canonicalization Claude Code uses, and for the same reason: on

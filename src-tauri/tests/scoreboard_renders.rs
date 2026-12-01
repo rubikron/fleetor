@@ -163,12 +163,49 @@ fn seats_keep_rail_order_and_nothing_is_ranked() {
     }
 }
 
-/// **A figure that is not measured says so rather than showing zero.**
+/// **Spend is the vendor's price in the harness's own unit, one card per harness**,
+/// with the compactions the vendor wrote beside the ones the fleet sent, and every
+/// absent figure said in words rather than shown as zero (D-164, D-165).
 #[test]
-fn spend_that_is_not_measured_says_so() {
+fn spend_is_one_card_per_harness_and_absences_are_worded() {
     let Some(all) = rendered() else { return };
     let html = markup(&all, "populated");
-    assert!(html.contains("not measured yet"), "{html}");
+    for needle in [
+        "list price at session end",
+        "$28.64",
+        "$8.90",
+        "7 compactions (vendor) · 3 sent",
+        "hasUnknownModelCost",
+        "cursor writes no local spend figure",
+        "s1.jsonl: permission denied",
+        "tokens in · out",
+    ] {
+        assert!(html.contains(needle), "the spend cards no longer render `{needle}`:\n{html}");
+    }
+    assert_eq!(html.matches("class=\"score-card\"").count(), 3, "claude-code, cursor, opencode");
+    let unpriced = html
+        .split("worker-3 · sonnet")
+        .nth(1)
+        .and_then(|rest| rest.split("</span></div>").next())
+        .unwrap_or_else(|| panic!("no unpriced seat line:\n{html}"));
+    assert!(
+        unpriced.contains("class=\"na\">unavailable") && !unpriced.contains('$'),
+        "an unpriced seat says unavailable and shows no price:\n{unpriced}"
+    );
+    assert!(html.contains("class=\"bad\">unreadable<"), "{html}");
+}
+
+/// **An expanded seat shows what each run added**, so the runs read as the parts of
+/// the total.
+#[test]
+fn an_expanded_seat_lists_what_each_run_added() {
+    let Some(all) = rendered() else { return };
+    let closed = markup(&all, "populated");
+    assert!(!closed.contains("run 2026-10-18"), "collapsed by default:\n{closed}");
+    let open = markup(&all, "expanded");
+    for needle in ["aria-expanded=\"true\"", "run 2026-10-18", "$4.43", "$4.47", "reopened"] {
+        assert!(open.contains(needle), "the expanded seat no longer renders `{needle}`:\n{open}");
+    }
 }
 
 /// **A missing archive and a bad file are each said in words.**
@@ -203,6 +240,10 @@ fn the_live_run_shows_its_own_share_and_says_it_is_live() {
         "the inherited 6 claimed tasks belong to the first run, not this one:\n{html}"
     );
     assert!(html.contains("aria-pressed=\"true\">This run<"), "{html}");
+    assert!(
+        html.contains("2.1M in · 200k out") && !html.contains("$28.64"),
+        "a live seat shows tokens and no price:\n{html}"
+    );
     assert!(!html.contains("pick a lineage"), "the lineage picker is not part of the live view");
 }
 
