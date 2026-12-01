@@ -732,6 +732,60 @@ const setupsEarly = setupsOf([
   setupRow("worker", "cursor", "auto", 3, 2, 1, 0, 1, 1, { state: "not-available" }, 14),
 ]);
 
+const line = (task: number, title: string, outcome: string, open = false) => ({
+  task,
+  title,
+  outcome,
+  run: LIVE,
+  open_in_app: open,
+});
+const sonnetDetail = {
+  n: 9,
+  tasks: [
+    line(14, "parser reports unknown keys", "confirmed-after-rework", true),
+    line(12, "parser: lexer keeps line numbers", "confirmed", true),
+    line(9, "config loader reads nested tables", "confirmed"),
+    line(8, "parser accepts empty arrays", "confirmed"),
+    line(6, "parser accepts trailing commas", "confirmed"),
+    line(5, "config keys are lowercase", "needed-rework"),
+    line(4, "error messages name the file", "confirmed-after-rework"),
+    line(3, "drop the legacy flag parser", "dropped"),
+    line(2, "cli prints the version", "confirmed"),
+  ],
+  context: {
+    tasks: 9,
+    messages: 14,
+    messages_per_task: 14 / 9,
+    clears_compacts: 1,
+    clears_compacts_per_task: 1 / 9,
+    survival: { state: "collecting" },
+  },
+  reviewer: { gave: 6, met: 5, contradicted: 1, first: { task: 9, how: "reopened" } },
+  guardrail: {
+    state: "read",
+    blocks: 2,
+    tasks: 9,
+    latest: { task: 5, what: "write outside worktree refused", at_ms: Date.UTC(2026, 11, 1, 14, 2) },
+  },
+  head_to_head: [
+    {
+      task: 12,
+      title: "lexer keeps line numbers",
+      this: "sonnet",
+      other: "opus",
+      this_what: "met first review",
+      other_what: "needed 1 rework",
+    },
+  ],
+};
+const plainDetail = {
+  ...sonnetDetail,
+  n: 3,
+  tasks: sonnetDetail.tasks.slice(0, 3),
+  head_to_head: [],
+  guardrail: { state: "not-available" },
+};
+
 console.log(
   JSON.stringify(
     {
@@ -753,6 +807,7 @@ console.log(
       compare,
       goals,
       setups: { default: setups, early: setupsEarly },
+      setupDetails: { sonnet: sonnetDetail, default: plainDetail },
       pty,
     },
     null,

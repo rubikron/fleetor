@@ -2468,6 +2468,16 @@ pub fn scoreboard_compare() -> crate::scoreboard::CompareView {
     crate::scoreboard::compare_all(&runs::runs_dir(layout().root()))
 }
 
+fn scoreboard_filter(repo: Option<String>, days: Option<u32>) -> fleetor_core::scoreboard::Filter {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64);
+    fleetor_core::scoreboard::Filter {
+        repo,
+        since_ms: days.map(|d| now - i64::from(d) * 86_400_000),
+    }
+}
+
 /// The Scoreboard's rows: setups across every archived lineage and the live run
 /// (WP-38, D-204), read on demand and kept by the repo and the last `days` days.
 #[tauri::command(async)]
@@ -2478,13 +2488,7 @@ pub fn scoreboard_setups(
 ) -> Result<crate::scoreboard::SetupsView, String> {
     let layout = layout();
     let live = scoreboard_counts(&state, &layout)?;
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as i64);
-    let filter = fleetor_core::scoreboard::Filter {
-        repo,
-        since_ms: days.map(|d| now - i64::from(d) * 86_400_000),
-    };
+    let filter = scoreboard_filter(repo, days);
     let shell = layout.shell();
     let (started_ms, live_repo) = runs::live_fact(&shell);
     let seats_dir = crate::placement::pane_config_run(
@@ -2500,6 +2504,52 @@ pub fn scoreboard_setups(
         repo: live_repo,
     });
     Ok(crate::scoreboard::setups_all(&runs::runs_dir(layout.root()), live_run, &filter))
+}
+
+/// The evidence behind one Setups row (WP-38, D-204): its tasks, context, record as a
+/// reviewer, guardrail blocks and head-to-head, under the table's own filters. Reads
+/// the stores and git only; nothing here starts or wakes an agent (D-110).
+#[tauri::command(async)]
+pub fn scoreboard_setup_detail(
+    state: State<'_, FleetState>,
+    role: String,
+    harness: Option<String>,
+    model: Option<String>,
+    repo: Option<String>,
+    days: Option<u32>,
+) -> Result<fleetor_core::scoreboard::SetupDetail, String> {
+    use fleetor_core::scoreboard::Role;
+    let role = match role.as_str() {
+        "orch" => Role::Orch,
+        "worker" => Role::Worker,
+        other => return Err(format!("no such role `{other}`")),
+    };
+    let layout = layout();
+    let live = scoreboard_counts(&state, &layout)?;
+    let target = state.0.lock().map_err(|e| e.to_string())?.as_ref().map(|f| f.target.get());
+    let filter = scoreboard_filter(repo, days);
+    let shell = layout.shell();
+    let (started_ms, live_repo) = runs::live_fact(&shell);
+    let seats_dir = crate::placement::pane_config_run(
+        &shell,
+        &crate::placement::SessionsId::new(
+            live.as_ref().map(|v| v.lineage.clone()).unwrap_or_default(),
+        ),
+    );
+    let live_run = live.as_ref().zip(target.as_deref()).map(|(view, target)| {
+        (
+            crate::scoreboard::LiveRun { view, seats_dir: &seats_dir, started_ms, repo: live_repo },
+            target,
+        )
+    });
+    Ok(crate::scoreboard::setup_detail_cached(
+        crate::scoreboard::cache(),
+        &runs::runs_dir(layout.root()),
+        live_run,
+        &crate::guardrail::journal_path(&shell),
+        &(role, harness, model),
+        &filter,
+    ))
 }
 
 /// One archived lineage's tasks by goal, with tokens spread over task windows.
