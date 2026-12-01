@@ -916,3 +916,80 @@ fn an_earlier_runs_assignment_is_not_waited_on() {
     assert!(stale.contains("task-carried") && stale.contains("from run "), "{stale}");
     assert!(!stale.contains("not taken up") && !stale.contains("never taken up"), "{stale}");
 }
+
+/// Now orders open tasks by latest activity, names the stale one, and the
+/// ordering, threshold and landed count hold on timed fixtures (D-200).
+#[test]
+fn now_lists_open_tasks_newest_activity_first_and_marks_the_stale_one() {
+    let Some(all) = rendered() else { return };
+    let pure = &all["pure"];
+    assert_eq!(pure["stale"], 900_000, "the stale threshold is 15 minutes");
+    assert_eq!(
+        pure["order"],
+        serde_json::json!([4, 3, 2]),
+        "newest activity first, not taken up left out"
+    );
+    assert_eq!(pure["workerThree"], serde_json::json!([4]));
+    assert_eq!(
+        pure["staleAt"],
+        serde_json::json!([true, false, false]),
+        "exactly 15 minutes is not stale"
+    );
+    assert_eq!(
+        pure["edge"],
+        serde_json::json!([false, true]),
+        "one millisecond past the threshold is"
+    );
+    assert_eq!(pure["landed"], serde_json::json!([1, 1, 0]), "landed counts the run's own dones");
+    assert_eq!(
+        pure["verdict"],
+        serde_json::json!(["receipt, no verdict from worker-4", null]),
+        "a receipt with no verdict reads as one"
+    );
+
+    let list = markup(&all, "nowList");
+    let rows = rows(&list);
+    assert_eq!(rows.len(), 3, "three tasks in flight:\n{list}");
+    for (row, number) in rows.iter().zip(["#4", "#3", "#2"]) {
+        assert!(
+            row.contains(&format!(">{number}<")) && row.contains("task-row--now"),
+            "{number}: {row}"
+        );
+    }
+    assert!(rows[0].contains("5m ago") && !rows[0].contains("stale"), "{}", rows[0]);
+    assert!(
+        rows[1].contains("receipt, no verdict from worker-4") && rows[1].contains("15m ago"),
+        "{}",
+        rows[1]
+    );
+    assert!(!rows[1].contains("stale"), "15 minutes exactly is not stale: {}", rows[1]);
+    assert!(
+        rows[1].contains("rowedge--warm"),
+        "waiting on a verdict gets the gold edge: {}",
+        rows[1]
+    );
+    assert!(rows[2].contains("stale 30m") && rows[2].contains("rowedge--warm"), "{}", rows[2]);
+    assert!(rows[2].contains("#1 one grammar") && rows[2].contains("stage-strip"), "{}", rows[2]);
+    assert!(list.contains("landed this run (1)"), "{list}");
+    assert!(list.contains(">Now<") && list.contains(">By goal<"), "{list}");
+    assert!(!list.contains("Closed"), "the status tabs belong to By goal:\n{list}");
+}
+
+#[test]
+fn now_with_nothing_in_flight_says_so_and_keeps_the_landed_line() {
+    let Some(all) = rendered() else { return };
+    let empty = markup(&all, "nowEmpty");
+    assert!(empty.contains("nothing in flight"), "{empty}");
+    assert!(empty.contains("every task is closed or not yet taken up"), "{empty}");
+    assert!(empty.contains("landed this run (1)"), "{empty}");
+    assert!(rows(&empty).is_empty(), "no rows:\n{empty}");
+}
+
+#[test]
+fn by_goal_carries_the_tab_bar_and_the_status_tabs() {
+    let Some(all) = rendered() else { return };
+    let tabs = markup(&all, "nowByGoal");
+    assert!(tabs.contains("aria-label=\"Tasks view\""), "{tabs}");
+    assert!(tabs.contains("Open 4") && tabs.contains("Closed 2"), "{tabs}");
+    assert!(!tabs.contains("task-row--now") && !tabs.contains("landed this run"), "{tabs}");
+}

@@ -284,7 +284,7 @@
  ],
  "feed": [
   {
-   "seq": 27,
+   "seq": 29,
    "type": "pane-state",
    "pane": "orch",
    "from": "spawning",
@@ -294,7 +294,7 @@
    "model": "claude-opus-4-7"
   },
   {
-   "seq": 28,
+   "seq": 30,
    "type": "pane-state",
    "pane": "worker-1",
    "from": "spawning",
@@ -304,7 +304,7 @@
    "model": "claude-sonnet-4-6"
   },
   {
-   "seq": 29,
+   "seq": 31,
    "type": "pane-state",
    "pane": "worker-2",
    "from": "spawning",
@@ -314,7 +314,7 @@
    "model": "gpt-5.1-codex"
   },
   {
-   "seq": 30,
+   "seq": 32,
    "type": "pane-state",
    "pane": "worker-3",
    "from": "spawning",
@@ -324,7 +324,7 @@
    "model": "deepseek-v3.2"
   },
   {
-   "seq": 31,
+   "seq": 33,
    "type": "pane-state",
    "pane": "worker-4",
    "from": "spawning",
@@ -334,13 +334,13 @@
    "model": "composer-1"
   },
   {
-   "seq": 32,
+   "seq": 34,
    "type": "notice",
    "level": "info",
    "text": "working in /Users/demo/projects/ledgerline on branch main"
   },
   {
-   "seq": 33,
+   "seq": 35,
    "type": "message",
    "id": "m1",
    "from": "operator",
@@ -349,7 +349,7 @@
    "accepted": true
   },
   {
-   "seq": 34,
+   "seq": 36,
    "type": "message",
    "id": "m2",
    "from": "orch",
@@ -358,7 +358,7 @@
    "accepted": true
   },
   {
-   "seq": 35,
+   "seq": 37,
    "type": "message",
    "id": "m3",
    "from": "orch",
@@ -367,7 +367,7 @@
    "accepted": true
   },
   {
-   "seq": 36,
+   "seq": 38,
    "type": "message",
    "id": "m4",
    "from": "worker-1",
@@ -376,7 +376,7 @@
    "accepted": true
   },
   {
-   "seq": 37,
+   "seq": 39,
    "type": "message",
    "id": "m5",
    "from": "worker-3",
@@ -385,7 +385,7 @@
    "accepted": true
   },
   {
-   "seq": 38,
+   "seq": 40,
    "type": "message",
    "id": "m6",
    "from": "orch",
@@ -738,21 +738,6 @@
     "seq": 19,
     "type": "chain",
     "task": 5,
-    "from": "worker-1",
-    "at": 1796120520000,
-    "run": "2026-12-01T09-40-00Z",
-    "lineage": "2026-12-01T09-40-00Z",
-    "entry": {
-     "entry": "reviewed",
-     "met": true,
-     "reason": "Backoff schedule matches the spec and is tested.",
-     "requested": true
-    }
-   },
-   {
-    "seq": 20,
-    "type": "chain",
-    "task": 5,
     "from": "worker-3",
     "at": 1796120580000,
     "run": "2026-12-01T09-40-00Z",
@@ -763,7 +748,7 @@
     }
    },
    {
-    "seq": 21,
+    "seq": 20,
     "type": "chain",
     "task": 6,
     "from": "orch",
@@ -777,7 +762,7 @@
     }
    },
    {
-    "seq": 22,
+    "seq": 21,
     "type": "chain",
     "task": 7,
     "from": "worker-1",
@@ -790,7 +775,7 @@
     }
    },
    {
-    "seq": 23,
+    "seq": 22,
     "type": "chain",
     "task": 8,
     "from": "orch",
@@ -815,7 +800,7 @@
     }
    },
    {
-    "seq": 24,
+    "seq": 23,
     "type": "chain",
     "task": 8,
     "from": "worker-1",
@@ -828,11 +813,11 @@
     }
    },
    {
-    "seq": 25,
+    "seq": 24,
     "type": "chain",
     "task": 8,
     "from": "worker-1",
-    "at": 1796120040000,
+    "at": 1796119320000,
     "run": "2026-12-01T09-40-00Z",
     "lineage": "2026-12-01T09-40-00Z",
     "entry": {
@@ -846,11 +831,11 @@
     }
    },
    {
-    "seq": 26,
+    "seq": 25,
     "type": "chain",
     "task": 8,
     "from": "worker-2",
-    "at": 1796120220000,
+    "at": 1796119500000,
     "run": "2026-12-01T09-40-00Z",
     "lineage": "2026-12-01T09-40-00Z",
     "entry": {
@@ -858,6 +843,501 @@
      "met": true,
      "reason": "Retried deliveries keep the same id.",
      "requested": true
+    }
+   }
+  ]
+ },
+ "tasksEmpty": {
+  "live": true,
+  "target": "/Users/demo/projects/ledgerline",
+  "run": "2026-12-01T09-40-00Z",
+  "lineage": "2026-12-01T09-40-00Z",
+  "events": [
+   {
+    "seq": 1,
+    "type": "chain",
+    "task": 1,
+    "from": "operator",
+    "at": 1796118120000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "goal",
+      "outcome": "An invoice can be exported as a PDF from the API and from the invoice page",
+      "technical": [],
+      "vision": [
+       "The PDF matches what the customer sees on screen",
+       "Export works for invoices with 200 line items"
+      ]
+     }
+    }
+   },
+   {
+    "seq": 2,
+    "type": "chain",
+    "task": 2,
+    "from": "orch",
+    "at": 1796118240000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "GET /invoices/:id/pdf returns a valid PDF for a paid invoice",
+      "technical": [
+       "Use the existing renderer in billing/render.rs",
+       "Content-Type application/pdf"
+      ],
+      "vision": [
+       "A paid invoice downloads and opens in Preview"
+      ],
+      "owner": "worker-1",
+      "parent": 1,
+      "reviewer": "worker-2",
+      "instructions": "Start from the renderer; do not add a new dependency."
+     }
+    }
+   },
+   {
+    "seq": 3,
+    "type": "chain",
+    "task": 3,
+    "from": "orch",
+    "at": 1796118240000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "Invoice page has an Export PDF button that downloads the file",
+      "technical": [
+       "Button in InvoiceHeader",
+       "Disabled while the request is running"
+      ],
+      "vision": [
+       "One click downloads; errors show inline"
+      ],
+      "owner": "worker-2",
+      "parent": 1,
+      "reviewer": "worker-1"
+     }
+    }
+   },
+   {
+    "seq": 4,
+    "type": "chain",
+    "task": 4,
+    "from": "operator",
+    "at": 1796118360000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "goal",
+      "outcome": "Failed webhook deliveries are retried and never lost",
+      "technical": [],
+      "vision": [
+       "A customer endpoint that is down for an hour still receives every event"
+      ]
+     }
+    }
+   },
+   {
+    "seq": 5,
+    "type": "chain",
+    "task": 5,
+    "from": "orch",
+    "at": 1796118420000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "Retries follow an exponential backoff schedule capped at 6 hours",
+      "technical": [
+       "Schedule lives in webhooks/backoff.rs",
+       "Jitter of up to 10 percent"
+      ],
+      "vision": [
+       "Attempt times are predictable and tested"
+      ],
+      "owner": "worker-3",
+      "parent": 4,
+      "reviewer": "worker-1"
+     }
+    }
+   },
+   {
+    "seq": 6,
+    "type": "chain",
+    "task": 6,
+    "from": "orch",
+    "at": 1796118420000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "Deliveries that exhaust their retries land in a dead-letter table",
+      "technical": [
+       "Migration adds webhook_dead_letters"
+      ],
+      "vision": [
+       "Nothing is dropped silently"
+      ],
+      "owner": "worker-4",
+      "parent": 4,
+      "reviewer": "worker-3"
+     }
+    }
+   },
+   {
+    "seq": 7,
+    "type": "chain",
+    "task": 7,
+    "from": "orch",
+    "at": 1796119200000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "Invoice list shows the export state of each invoice",
+      "technical": [],
+      "vision": [
+       "Exported invoices carry a small PDF marker"
+      ],
+      "parent": 1
+     }
+    }
+   },
+   {
+    "seq": 8,
+    "type": "chain",
+    "task": 2,
+    "from": "worker-1",
+    "at": 1796118540000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "taken-up",
+     "note": "reading billing/render.rs first"
+    }
+   },
+   {
+    "seq": 9,
+    "type": "chain",
+    "task": 2,
+    "from": "worker-1",
+    "at": 1796119680000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "receipt",
+     "check": "cargo test -p billing pdf",
+     "status": "exit 0",
+     "branch": "fleet/s-9f3a1c/worker-1",
+     "commit": "a41c9e2",
+     "uncommitted": false,
+     "accepted": true,
+     "tail": "test pdf::paid_invoice_downloads ... ok\ntest pdf::large_invoice_200_lines ... ok\n\ntest result: ok. 7 passed; 0 failed"
+    }
+   },
+   {
+    "seq": 10,
+    "type": "chain",
+    "task": 2,
+    "from": "worker-1",
+    "at": 1796119740000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "done",
+     "note": "endpoint and tests on the branch"
+    }
+   },
+   {
+    "seq": 11,
+    "type": "chain",
+    "task": 2,
+    "from": "worker-2",
+    "at": 1796119920000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "reviewed",
+     "met": true,
+     "reason": "Downloaded a paid and a 200-line invoice; both open.",
+     "requested": true
+    }
+   },
+   {
+    "seq": 12,
+    "type": "chain",
+    "task": 3,
+    "from": "worker-2",
+    "at": 1796118600000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "taken-up",
+     "note": null
+    }
+   },
+   {
+    "seq": 13,
+    "type": "chain",
+    "task": 3,
+    "from": "worker-2",
+    "at": 1796119860000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "receipt",
+     "check": "npm test -- InvoiceHeader",
+     "status": "exit 1",
+     "branch": "fleet/s-9f3a1c/worker-2",
+     "commit": "7be03d1",
+     "uncommitted": false,
+     "accepted": false,
+     "tail": "FAIL InvoiceHeader.test.tsx\n  x button is disabled while the request runs\n    expected disabled, received enabled"
+    }
+   },
+   {
+    "seq": 14,
+    "type": "chain",
+    "task": 3,
+    "from": "worker-2",
+    "at": 1796119980000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "done",
+     "note": "button wired, one test still red"
+    }
+   },
+   {
+    "seq": 15,
+    "type": "chain",
+    "task": 3,
+    "from": "worker-1",
+    "at": 1796120280000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "reviewed",
+     "met": false,
+     "reason": "The button stays enabled during the request, so a double click starts two downloads.",
+     "requested": true
+    }
+   },
+   {
+    "seq": 16,
+    "type": "chain",
+    "task": 3,
+    "from": "orch",
+    "at": 1796120340000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "in-progress",
+     "note": "sent back to worker-2 for the disabled state"
+    }
+   },
+   {
+    "seq": 17,
+    "type": "chain",
+    "task": 5,
+    "from": "worker-3",
+    "at": 1796118720000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "taken-up",
+     "note": "starting with the schedule table"
+    }
+   },
+   {
+    "seq": 18,
+    "type": "chain",
+    "task": 5,
+    "from": "worker-3",
+    "at": 1796120460000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "receipt",
+     "check": "cargo test -p webhooks backoff",
+     "status": "exit 0",
+     "branch": "fleet/s-9f3a1c/worker-3",
+     "commit": "c0d8f55",
+     "uncommitted": false,
+     "accepted": true,
+     "tail": "test backoff::capped_at_six_hours ... ok\n\ntest result: ok. 5 passed; 0 failed"
+    }
+   },
+   {
+    "seq": 19,
+    "type": "chain",
+    "task": 5,
+    "from": "worker-3",
+    "at": 1796120580000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "commented",
+     "text": "Jitter is seeded per delivery so tests stay deterministic."
+    }
+   },
+   {
+    "seq": 20,
+    "type": "chain",
+    "task": 6,
+    "from": "orch",
+    "at": 1796120160000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "planned",
+     "note": "assigned to worker-4"
+    }
+   },
+   {
+    "seq": 21,
+    "type": "chain",
+    "task": 7,
+    "from": "worker-1",
+    "at": 1796120700000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "flagged",
+     "reason": "Overlaps the PDF button task; the marker needs the export state first."
+    }
+   },
+   {
+    "seq": 22,
+    "type": "chain",
+    "task": 8,
+    "from": "orch",
+    "at": 1796118840000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "Webhook payloads carry a stable event id",
+      "technical": [
+       "Event id is a UUID assigned at enqueue"
+      ],
+      "vision": [
+       "A receiver can deduplicate retries"
+      ],
+      "owner": "worker-1",
+      "parent": 4,
+      "reviewer": "worker-2"
+     }
+    }
+   },
+   {
+    "seq": 23,
+    "type": "chain",
+    "task": 8,
+    "from": "worker-1",
+    "at": 1796118960000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "taken-up",
+     "note": null
+    }
+   },
+   {
+    "seq": 24,
+    "type": "chain",
+    "task": 8,
+    "from": "worker-1",
+    "at": 1796119320000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "receipt",
+     "check": "cargo test -p webhooks event_id",
+     "status": "exit 0",
+     "commit": "5c2e9b4",
+     "uncommitted": false,
+     "accepted": true,
+     "tail": "test event_id::stable_across_retries ... ok\n\ntest result: ok. 3 passed; 0 failed"
+    }
+   },
+   {
+    "seq": 25,
+    "type": "chain",
+    "task": 8,
+    "from": "worker-2",
+    "at": 1796119500000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "reviewed",
+     "met": true,
+     "reason": "Retried deliveries keep the same id.",
+     "requested": true
+    }
+   },
+   {
+    "seq": 26,
+    "type": "chain",
+    "task": 3,
+    "from": "orch",
+    "at": 1796120760000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "done",
+     "note": null
+    }
+   },
+   {
+    "seq": 27,
+    "type": "chain",
+    "task": 5,
+    "from": "orch",
+    "at": 1796120820000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "done",
+     "note": null
+    }
+   },
+   {
+    "seq": 28,
+    "type": "chain",
+    "task": 8,
+    "from": "orch",
+    "at": 1796120880000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "done",
+     "note": null
     }
    }
   ]
