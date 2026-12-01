@@ -507,6 +507,11 @@ export interface TaskSnapshot {
   events: ChainEvent[];
 }
 
+/// What `fleet_task_timeline` answers (WP-38): the entries beside a task's chain.
+export type TimelineExtra =
+  | { kind: "message"; seq: number; at: number; from: PaneId; to: PaneId; body: string; accepted: boolean }
+  | { kind: "commit"; at: number; by: PaneId; hash: string; subject: string; added: number; removed: number };
+
 /// What `fleet_integration` answers (WP-36): git facts per worker branch.
 export interface IntegrationCounts {
   ahead: number;

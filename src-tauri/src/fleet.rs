@@ -1864,6 +1864,75 @@ fn task_snapshot(state: &FleetState, layout: &Layout) -> Result<TaskSnapshot, St
     })
 }
 
+/// The messages quoting one task and the commits on its owner's branch in its
+/// window, for the task page timeline (WP-38, D-202). Reads the run log and git
+/// only; empty with no fleet.
+#[tauri::command(async)]
+pub fn fleet_task_timeline(
+    state: State<'_, FleetState>,
+    task: u64,
+) -> Result<Vec<crate::timeline::Extra>, String> {
+    let (target, chain, shell) = {
+        let guard = state.0.lock().map_err(|e| e.to_string())?;
+        let Some(fleet) = guard.as_ref() else { return Ok(Vec::new()) };
+        let chain = match &fleet.tasks {
+            Some(tasks) => tasks.events_since(0).map_err(|e| e.to_string())?,
+            None => Vec::new(),
+        };
+        (fleet.target.get(), chain, fleet.layout.shell())
+    };
+    let events: Vec<FleetEvent> = chain.into_iter().map(|(_, e)| e).collect();
+    let mut extras = match fleetor_db::archive::timed(&shell.join("state.db")) {
+        Ok(log) => crate::timeline::messages(&log, task),
+        Err(_) => Vec::new(),
+    };
+    let record = fleetor_core::task::board(&events).into_iter().find(|r| r.number == task);
+    if let Some(record) = record {
+        extras.extend(task_commits(&target, &record));
+    }
+    extras.sort_by_key(|e| match e {
+        crate::timeline::Extra::Message { at, .. } | crate::timeline::Extra::Commit { at, .. } => {
+            *at
+        }
+    });
+    Ok(extras)
+}
+
+fn task_commits(
+    target: &Path,
+    record: &fleetor_core::task::TaskRecord,
+) -> Vec<crate::timeline::Extra> {
+    use fleetor_core::task::{ChainEntry, TaskStatus};
+    let Some(owner) = &record.owner else { return Vec::new() };
+    let PaneId::Worker(slot) = owner.pane else { return Vec::new() };
+    let from = record
+        .chain
+        .iter()
+        .rev()
+        .find(|l| l.from == owner.pane && matches!(l.entry, ChainEntry::TakenUp { .. }))
+        .map(|l| l.at);
+    let Some(from) = from else { return Vec::new() };
+    let to = match record.status {
+        TaskStatus::Done | TaskStatus::Dropped => record
+            .chain
+            .iter()
+            .rev()
+            .find(
+                |l| matches!(l.entry, ChainEntry::Status { status, .. } if status == record.status),
+            )
+            .map(|l| l.at),
+        _ => None,
+    }
+    .unwrap_or_else(|| {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(i64::MAX / 2000, |d| d.as_millis() as i64)
+    });
+    let branch =
+        placement::worker_branch(target, &placement::SessionsId::new(owner.lineage.clone()), slot);
+    crate::timeline::commits(target, &branch, &owner.pane.to_string(), from, to)
+}
+
 /// How the live fleet's worker branches stand against trunk and the integration
 /// branch (WP-36). `None` with no fleet. Reads git only; `predict` adds the
 /// conflict prediction, which is the slow part.

@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { EventFeed } from "../../../ui/src/components/EventFeed";
 import { HomeCards, MissionControl } from "../../../ui/src/components/MissionControl";
 import { TaskBoard, type TaskOps } from "../../../ui/src/components/TaskBoard";
-import type { ChainEntry, ChainEvent, FleetEvent, PaneId, TaskBlock } from "../../../ui/src/fleet/types";
+import type { ChainEntry, ChainEvent, FleetEvent, PaneId, TaskBlock, TimelineExtra } from "../../../ui/src/fleet/types";
 import type { TaskStoreInfo } from "../../../ui/src/fleet/useFleet";
 
 let seq = 0;
@@ -170,6 +170,12 @@ const RESTORED: ChainEvent[] = [
 const LIVE: TaskStoreInfo = { live: true, target: "/work/logstat", run: "run-2", lineage: "lin-2" };
 const GATE: TaskStoreInfo = { live: false, target: "/work/logstat", run: null, lineage: null };
 
+const T0 = 1_789_000_000_000;
+const EXTRAS: TimelineExtra[] = [
+  { kind: "message", seq: 90, at: T0 + 4.5 * 60_000, from: "orch", to: "worker-2", body: "take #2, reviewer will be worker-3", accepted: true },
+  { kind: "commit", at: T0 + 5.5 * 60_000, by: "worker-2", hash: "0ef0436", subject: "baseline check", added: 1, removed: 0 },
+];
+
 const OPS: TaskOps = { run: async () => "1", message: async () => {} };
 
 const notice = (seq: number, text: string): FleetEvent => ({ seq, type: "notice", level: "info", text });
@@ -184,6 +190,9 @@ process.stdout.write(
     ),
     noRun: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={{ ...LIVE, run: null }} ops={OPS} />),
     page: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={LIVE} ops={OPS} initialOpen={2} />),
+    timeline: renderToStaticMarkup(
+      <TaskBoard chain={CHAIN} store={LIVE} ops={OPS} initialOpen={2} initialExtras={EXTRAS} />,
+    ),
     readonly: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={GATE} ops={OPS} initialOpen={2} />),
     newGoal: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={LIVE} ops={OPS} initialForm="goal" />),
     newTask: renderToStaticMarkup(<TaskBoard chain={CHAIN} store={LIVE} ops={OPS} initialForm="task" />),

@@ -5,7 +5,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import { byGoal, flaggers, replayBoard, type TaskRecord } from "../fleet/board";
 import { monitorFlags } from "../fleet/flags";
 import type { StageGit } from "../fleet/stages";
-import { WORKER_SLOTS, workerPane, type ChainEntry, type ChainEvent, type PaneId, type TaskAction } from "../fleet/types";
+import { WORKER_SLOTS, workerPane, type ChainEntry, type ChainEvent, type PaneId, type TaskAction, type TimelineExtra } from "../fleet/types";
 import type { TaskStoreInfo } from "../fleet/useFleet";
 import {
   Field,
@@ -330,7 +330,7 @@ const BOXED = new Set(["commented", "receipt", "released", "handoff"]);
 
 function Entry({ event, record }: { event: ChainEvent; record: TaskRecord }) {
   const { entry } = event;
-  const who = <span className="mono chain__from">{event.from}</span>;
+  const who = <span className="chain__from">{event.from}</span>;
   const at = <time className="chain__at">{clock(event.at)}</time>;
   const note =
     entry.entry === "taken-up" || entry.entry === "status"
@@ -361,7 +361,7 @@ function Entry({ event, record }: { event: ChainEvent; record: TaskRecord }) {
           {opener && (
             <>
               {" "}
-              and assigned <span className="mono">{opener}</span>
+              and assigned <span className="chain__from">{opener}</span>
             </>
           )}
         </span>{" "}
@@ -382,7 +382,7 @@ function Entry({ event, record }: { event: ChainEvent; record: TaskRecord }) {
           <code className="chain__check">$ {entry.check}</code>
         ))}
       {entry.entry === "receipt" && !entry.accepted && (
-        <p className="chain__text chain__text--mute">the receipt message was not delivered to orch</p>
+        <p className="chain__text chain__text--mute">the receipt message to orch was not accepted</p>
       )}
       {entry.entry === "handoff" && (
         <dl className="chain__release">
@@ -432,8 +432,44 @@ function Boundary({ record, index, starts }: { record: TaskRecord; index: number
   );
 }
 
+const slotOf = (chain: ChainEvent[], x: TimelineExtra) => {
+  const i = chain.findIndex((e) => e.at > x.at);
+  return i < 0 ? chain.length : i;
+};
+const extraRow = (x: TimelineExtra) => <Extra key={x.kind === "commit" ? `c${x.hash}` : `m${x.seq}`} extra={x} />;
+
+const clip = (text: string) => (text.length > 200 ? `${text.slice(0, 199)}…` : text);
+
+function Extra({ extra }: { extra: TimelineExtra }) {
+  const at = <time className="chain__at">{clock(extra.at)}</time>;
+  if (extra.kind === "commit") {
+    return (
+      <li className="chain__entry chain__entry--commit">
+        <div className="chain__head">
+          <span className="chain__from">{extra.by}</span> <span className="chain__what">committed</span>{" "}
+          <code className="chain__hash">{extra.hash}</code> {clip(extra.subject)}{" "}
+          <span className="mono chain__stat">
+            (+{extra.added} −{extra.removed})
+          </span>{" "}
+          {at}
+        </div>
+      </li>
+    );
+  }
+  const refused = !extra.accepted && extra.to !== "operator";
+  return (
+    <li className="chain__entry chain__entry--message">
+      <div className="chain__head">
+        <span className="chain__from">{extra.from}</span> → <span className="chain__from">{extra.to}</span>: {clip(extra.body)} {at}{" "}
+        <span className="chain__sent">{refused ? "refused" : extra.accepted ? "sent" : "recorded"}</span>
+      </div>
+    </li>
+  );
+}
+
 export function TaskPage({
   record,
+  extras = [],
   store,
   board,
   now,
@@ -445,6 +481,7 @@ export function TaskPage({
   onNavigate,
 }: {
   record: TaskRecord;
+  extras?: TimelineExtra[];
   store: TaskStoreInfo | null;
   board: TaskRecord[];
   now: number;
@@ -568,9 +605,11 @@ export function TaskPage({
           {chain.map((event, index) => (
             <Fragment key={event.seq}>
               {index > 0 && chain[index - 1].run !== event.run && <Boundary record={record} index={index} starts={starts} />}
+              {extras.filter((x) => slotOf(chain, x) === index).map(extraRow)}
               <Entry event={event} record={record} />
             </Fragment>
           ))}
+          {extras.filter((x) => slotOf(chain, x) === chain.length).map(extraRow)}
         </ol>
 
         <form
