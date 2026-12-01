@@ -11,7 +11,7 @@ Match **mock 6, top window** (caret on "cost per accepted").
 
 **Blocked by:** 03.
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] Unit tests for interventions, cost per accepted (failed spend included; mixed units refuse to sum), median.
 - [ ] Sorting by each column works; small-n rows never rise above the divider (test).
