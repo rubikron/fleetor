@@ -153,3 +153,5 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-152](D-152.md) | WP-32 | alive | `/compact <what to keep>` is one bare `/compact` then a carry-forward message, every harness |
 | [D-190](D-190.md) | WP-37 | alive | the install is the Tauri bundle finished in place: FLEETOR.app, `fleet` sidecar, ad-hoc signed, Apple Silicon only |
 | [D-191](D-191.md) | WP-37 | alive | `smoke-bundle.sh` proves the built app launches and its `fleet` runs in a Finder-like environment; it cannot start a fleet |
+| [D-192](D-192.md) | WP-37 | alive | a Finder launch resolves the login-shell PATH once in host discovery, for orch and the gate; static rungs gain opencode, cargo, npm-global |
+| [D-193](D-193.md) | WP-37 | alive | a worker PATH gains only each harness binary's directory, equal to what a terminal launch gives it |
