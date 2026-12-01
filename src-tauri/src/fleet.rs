@@ -1907,6 +1907,25 @@ pub async fn fleet_integration(
     .map_err(|e| e.to_string())
 }
 
+/// Where each receipt commit stands against the integration branch and trunk
+/// (D-201), one read for a whole view. Empty with no fleet.
+#[tauri::command]
+pub async fn fleet_stage_git(
+    state: State<'_, FleetState>,
+    commits: Vec<String>,
+) -> Result<Vec<crate::integration::StageFact>, String> {
+    let target = {
+        let guard = state.0.lock().map_err(|e| e.to_string())?;
+        let Some(fleet) = guard.as_ref() else { return Ok(Vec::new()) };
+        fleet.target.get()
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::integration::stage_facts(&target, placement::INTEGRATION_BRANCH, &commits)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 #[derive(Serialize)]
 pub struct IntegrationRead {
     session: String,

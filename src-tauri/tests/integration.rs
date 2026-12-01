@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use fleetor_shell::integration::{
-    snapshot, BranchRow, IntegrationSnapshot, Prediction, Query, ReceiptRef,
+    snapshot, stage_facts, BranchRow, IntegrationSnapshot, Prediction, Query, ReceiptRef,
 };
 
 const INT: &str = "fleet/integration";
@@ -225,6 +225,44 @@ fn a_receipt_is_joined_to_its_branch_by_name_and_commit() {
     assert!(s.rows.iter().all(|r| r.slot != 4), "a receipt that is not a commit id is ignored");
 }
 
+/// The stage strip's ancestry reads (D-201): not merged, merged to integration,
+/// merged to trunk, squash-merged (reads as not landed), and a missing commit.
+#[test]
+fn stage_facts_tell_where_each_receipt_commit_has_landed() {
+    let r = Repo::new("stage");
+    let open = r.commit_on("fleet/w1", "main", "a.txt", "1");
+    let integrated = r.commit_on("fleet/w2", "main", "b.txt", "2");
+    let trunked = r.commit_on("fleet/w3", "main", "c.txt", "3");
+    let squashed = r.commit_on("fleet/w4", "main", "d.txt", "4");
+    r.git(&["branch", INT, &integrated]);
+    r.git(&["merge", "-q", "--ff-only", &trunked]);
+    r.git(&["merge", "-q", "--squash", &squashed]);
+    r.git(&["commit", "-qm", "squash w4"]);
+    let before = r.state();
+
+    let missing = "deadbeef00000000000000000000000000000000".to_string();
+    let commits = [open, integrated, trunked, squashed, missing];
+    let facts = stage_facts(&r.repo, INT, &commits);
+    let at = |i: usize| (facts[i].known, facts[i].in_integration, facts[i].in_trunk);
+    assert_eq!(at(0), (true, Some(false), Some(false)), "not merged");
+    assert_eq!(at(1), (true, Some(true), Some(false)), "merged to integration only");
+    assert_eq!(at(2), (true, Some(false), Some(true)), "merged to trunk only");
+    assert_eq!(at(3), (true, Some(false), Some(false)), "a squash merge reads as not landed");
+    assert_eq!(at(4), (false, None, None), "a missing commit is unknown, not unlanded");
+    assert_eq!(r.state(), before, "the reads changed the repo");
+}
+
+#[test]
+fn stage_facts_leave_trunk_unknown_when_detached_and_skip_non_commits() {
+    let r = Repo::new("stage-detached");
+    let sha = r.commit_on("fleet/w1", "main", "a.txt", "1");
+    r.git(&["merge", "-q", "--ff-only", &sha]);
+    r.git(&["checkout", "-q", "--detach"]);
+    let facts = stage_facts(&r.repo, INT, &[sha.clone(), "not-a-commit".into()]);
+    assert_eq!(facts.len(), 1, "a non-hex id is dropped");
+    assert_eq!((facts[0].known, facts[0].in_integration, facts[0].in_trunk), (true, None, None));
+}
+
 /// The module may read git and nothing else; a derived flag that grew a write
 /// would become the review gate WP-06 ruled out.
 #[test]
@@ -256,6 +294,22 @@ fn the_integration_module_spells_no_write() {
         "switch",
         "-f",
         "-B",
+        "hash-object",
+        "commit-tree",
+        "mktree",
+        "write-tree",
+        "pack-refs",
+        "notes",
+        "replace",
+        "cherry-pick",
+        "revert",
+        "clean",
+        "apply",
+        "am",
+        "mv",
+        "rm",
+        "init",
+        "clone",
     ] {
         assert!(
             !code.contains(&format!("\"{verb}\"")),
@@ -266,6 +320,22 @@ fn the_integration_module_spells_no_write() {
         assert!(!code.contains(write), "integration.rs spells {write}");
     }
     assert_eq!(code.matches("Command::new").count(), 1, "git runs through one helper");
+    let stage =
+        code.split("pub fn stage_facts").nth(1).and_then(|f| f.split("\npub fn ").next()).unwrap();
+    assert!(
+        !stage.contains("run(") && !stage.contains("Command"),
+        "stage_facts reaches git only through the read helpers"
+    );
+    let fleet = std::fs::read_to_string(root.join("src-tauri/src/fleet.rs")).unwrap();
+    let command = fleet
+        .split("pub async fn fleet_stage_git")
+        .nth(1)
+        .and_then(|f| f.split("\n}\n").next())
+        .unwrap();
+    assert!(
+        !command.contains("Command") && !command.contains("\"git\""),
+        "the stage command only calls stage_facts"
+    );
     for needle in ["merge-tree", "merge-base"] {
         assert!(code.contains(needle), "the read-only allowlist lost {needle}; fix this test");
     }

@@ -151,6 +151,35 @@ const events = [
 
   chain(6, "orch", ago(14), { entry: "status", status: "planned", note: "assigned to worker-4" }),
   chain(7, "worker-1", ago(5), { entry: "flagged", reason: "Overlaps the PDF button task; the marker needs the export state first." }),
+
+  chain(8, "orch", ago(36), {
+    entry: "opened",
+    block: block("task", "Webhook payloads carry a stable event id", {
+      technical: ["Event id is a UUID assigned at enqueue"],
+      vision: ["A receiver can deduplicate retries"],
+      owner: "worker-1",
+      parent: 4,
+      reviewer: "worker-2",
+    }),
+  }),
+  chain(8, "worker-1", ago(34), { entry: "taken-up", note: null }),
+  chain(8, "worker-1", ago(16), {
+    entry: "receipt",
+    check: "cargo test -p webhooks event_id",
+    status: "exit 0",
+    commit: "5c2e9b4",
+    uncommitted: false,
+    accepted: true,
+    tail: "test event_id::stable_across_retries ... ok\n\ntest result: ok. 3 passed; 0 failed",
+  }),
+  chain(8, "worker-2", ago(13), { entry: "reviewed", met: true, reason: "Retried deliveries keep the same id.", requested: true }),
+];
+
+const stageGit = [
+  { commit: "a41c9e2", known: true, in_integration: true, in_trunk: true },
+  { commit: "7be03d1", known: true, in_integration: false, in_trunk: false },
+  { commit: "c0d8f55", known: true, in_integration: false, in_trunk: false },
+  { commit: "5c2e9b4", known: true, in_integration: true, in_trunk: false },
 ];
 
 const msg = (id: string, from: string, to: string, body: string, at: number) => ({
@@ -597,6 +626,7 @@ console.log(
       tasks: { live: true, target: TARGET, run: LIVE, lineage: LIVE, events },
       idleTasks: { live: false, target: TARGET, run: null, lineage: null, events: [] },
       integration,
+      stageGit,
       scoreboard: { live: scoreboardLive, [A1]: scoreboardA, [A2]: scoreboardA, [B1]: scoreboardB },
       compare,
       goals,

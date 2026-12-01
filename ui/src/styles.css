@@ -2407,3 +2407,17 @@ button.homepage__run:disabled { cursor: default; }
 .score-grp .n { font-variant-numeric: tabular-nums; color: var(--fg); }
 .score-grp .seat { color: var(--fg); font-weight: 600; min-width: 0; }
 .score-grp .seat small { display: block; font-weight: 400; color: var(--fg-mute); font-size: 0.8em; }
+
+/* WP-38 ticket 07 */
+.stage-strip { display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 0 5px; font-family: var(--sans); font-size: 0.72rem; margin-top: 0.45rem; min-width: 0; overflow: hidden; }
+.stage-strip__item { display: inline-flex; align-items: flex-end; gap: 5px; flex: none; }
+.stage-strip__step { color: var(--fg-mute); padding: 0 2px 3px 0; border-bottom: 3px solid var(--border); white-space: nowrap; font-weight: 400; }
+.stage-strip__step.is-reached { color: var(--fg-dim); border-color: var(--fg-mute); }
+.stage-strip__step.is-done { color: var(--green); border-color: var(--green); }
+.stage-strip__step.is-bad { color: var(--coral); font-weight: 700; border-color: var(--coral); }
+.stage-strip__step.is-cur { font-weight: 700; }
+.stage-strip__step.is-cur:not(.is-done):not(.is-bad) { color: var(--fg); border-color: var(--fg); }
+.stage-strip__sep { color: var(--border); padding-bottom: 3px; }
+.tasks-view--list .task-row:not(.task-row--goal) { grid-template-columns: 2.4rem minmax(0, 1fr) 9rem 13.5rem; }
+.task__head + .stage-strip { margin-top: -0.3rem; }
+.task-row__main > .task__status { display: block; margin-top: 0.45rem; }

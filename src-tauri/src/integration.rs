@@ -167,6 +167,41 @@ fn nonce() -> u128 {
         .unwrap_or(0)
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct StageFact {
+    pub commit: String,
+    pub known: bool,
+    pub in_integration: Option<bool>,
+    pub in_trunk: Option<bool>,
+}
+
+/// Whether each receipt commit is an ancestor of the integration branch and of
+/// trunk (D-201). A squash or rebase merge reads as not landed.
+pub fn stage_facts(target: &Path, integration_branch: &str, commits: &[String]) -> Vec<StageFact> {
+    if out(target, &["rev-parse", "--git-dir"]).is_none() {
+        return Vec::new();
+    }
+    let int_tip = branch_tip(target, integration_branch);
+    let trunk_tip = trunk(target).0.map(|t| t.tip);
+    commits
+        .iter()
+        .filter(|c| hex(c))
+        .map(|commit| {
+            let full = commit_of(target, commit);
+            let reach = |tip: &Option<String>| match (&full, tip) {
+                (Some(f), Some(t)) => is_ancestor(target, f, t),
+                _ => None,
+            };
+            StageFact {
+                commit: commit.clone(),
+                known: full.is_some(),
+                in_integration: reach(&int_tip),
+                in_trunk: reach(&trunk_tip),
+            }
+        })
+        .collect()
+}
+
 pub fn snapshot(q: &Query) -> IntegrationSnapshot {
     if out(q.target, &["rev-parse", "--git-dir"]).is_none() {
         return IntegrationSnapshot {

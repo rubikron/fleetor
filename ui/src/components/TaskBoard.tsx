@@ -8,11 +8,12 @@
 import { useMemo, useState } from "react";
 import { byGoal, flaggers, replayBoard, type TaskRecord } from "../fleet/board";
 import { NEVER_TAKEN_UP_MS, assignedAt, elapsed, evidence, monitorFlags } from "../fleet/flags";
-import { WORKER_SLOTS, workerPane, type ChainEvent, type PaneId, type TaskStatus } from "../fleet/types";
+import { useStageGit, type StageGit } from "../fleet/stages";
+import { WORKER_SLOTS, workerPane, type ChainEvent, type PaneId, type StageFact, type TaskStatus } from "../fleet/types";
 import type { TaskStoreInfo } from "../fleet/useFleet";
 import { NewForm } from "./TaskForm";
 import { TaskPage, type Mode } from "./TaskPage";
-import { Chips, NEEDS_FLEET, Status, carriedFrom, clock, earlier, isOpen, runStarts, summary, useNow, type TaskOps } from "./taskKit";
+import { Chips, NEEDS_FLEET, StageStrip, Status, carriedFrom, clock, earlier, isOpen, runStarts, summary, useNow, type TaskOps } from "./taskKit";
 
 export { summary, useNow, type TaskOps };
 
@@ -154,10 +155,11 @@ type RowProps = {
   board: TaskRecord[];
   now: number;
   starts: Map<string, number>;
+  git: StageGit;
   onOpen: (number: number) => void;
 };
 
-function Row({ record, store, board, now, starts, onOpen }: RowProps) {
+function Row({ record, store, board, now, starts, git, onOpen }: RowProps) {
   const carried = carriedFrom(record, store, starts);
   const signals = signalsOf(record, board, now, store);
   const edge = edgeOf(signals);
@@ -168,8 +170,8 @@ function Row({ record, store, board, now, starts, onOpen }: RowProps) {
         <span className="task-row__outcome">{record.block.outcome}</span>
         {carried && <span className="task-carried"> · {carried}</span>}
         <Latest record={record} />
+        {record.status === "removed" ? <Status status="removed" /> : <StageStrip record={record} git={git} />}
       </span>
-      <Status status={record.status} />
       <span className="task-row__owner">
         {record.owner ? <span className="task-row__who">{record.owner.pane}</span> : <span className="task-owner--none">unowned</span>}
       </span>
@@ -207,6 +209,7 @@ export function TaskBoard({
   initialRun = "any",
   initialMode = null,
   now: fixedNow,
+  stageFacts,
 }: {
   chain: ChainEvent[];
   store: TaskStoreInfo | null;
@@ -222,6 +225,8 @@ export function TaskBoard({
   initialMode?: "flag" | "remove" | null;
   /// The clock, fixed; the render probe passes one.
   now?: number;
+  /// The receipt commits' git facts, given; the render probe passes them.
+  stageFacts?: StageFact[];
 }) {
   const now = useNow(fixedNow);
   // With no fleet running, no tasks are shown (D-117).
@@ -230,6 +235,7 @@ export function TaskBoard({
   const board = useMemo(() => replayBoard(events), [events]);
   const starts = useMemo(() => runStarts(events), [events]);
   const groups = useMemo(() => byGoal(board), [board]);
+  const git = useStageGit(board, stageFacts);
   const [open, setOpen] = useState<number | null>(initialOpen);
   const shown = board.find((r) => r.number === open);
   const [form, setForm] = useState<"goal" | "task" | null>(initialForm);
@@ -261,7 +267,7 @@ export function TaskBoard({
   const goals = board.filter((r) => r.block.kind === "goal");
   const carried = board.filter((r) => isOpen(r) && earlier(r, store)).length;
   const narrowed = owner !== "any" || byRun;
-  const rowProps = { store, board, now, starts, onOpen: setOpen };
+  const rowProps = { store, board, now, starts, git, onOpen: setOpen };
 
   if (form && ops && writable) {
     return (
@@ -291,6 +297,7 @@ export function TaskBoard({
           board={board}
           now={now}
           starts={starts}
+          git={git}
           ops={ops}
           writable={writable}
           start={(initialEdit ? "edit" : initialRelease ? "release" : initialMode) as Mode}

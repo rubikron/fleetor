@@ -553,6 +553,14 @@ export interface IntegrationRead {
   rows: IntegrationBranch[];
 }
 
+/// What `fleet_stage_git` answers per receipt commit (D-201).
+export interface StageFact {
+  commit: string;
+  known: boolean;
+  in_integration: boolean | null;
+  in_trunk: boolean | null;
+}
+
 export function isMessage(event: FleetEvent): event is MessageEvent {
   return event.type === "message";
 }
