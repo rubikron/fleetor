@@ -53,7 +53,7 @@
     fleet_roster: () => fx.roster,
     fleet_attention: () => fx.attention,
     fleet_tasks: () => (launched ? fx.tasks : fx.idleTasks),
-    fleet_integration: () => fx.integration,
+    fleet_integration: () => fx.integrationVariants[q.get("integration")] || fx.integration,
     fleet_stage_git: (a) => fx.stageGit.filter((f) => (a.commits || []).includes(f.commit)),
     fleet_task: () => "ok",
     fleet_send: () => ({ outcome: "accepted", id: "x" }),

@@ -27,6 +27,7 @@ export interface IntegrationRow {
   pane: PaneId;
   task: TaskRecord | null;
   verdict: "met" | "not met" | null;
+  verdictBy: string | null;
   landing: Landing;
   flag: string | null;
 }
@@ -102,6 +103,7 @@ export function integrationRows(
       pane: workerPane(git.slot),
       task,
       verdict: verdictEntry ? (verdictEntry.met ? "met" : "not met") : null,
+      verdictBy: (verdictEntry && task?.chain.find((e) => e.entry === verdictEntry)?.from) || null,
       landing,
       flag: mergedFlag(merged, !!git.receipt, !!verdictEntry),
     };
