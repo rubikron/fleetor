@@ -56,6 +56,8 @@ Each is stamped with the Claude Code version it measured; re-measure on a CC upd
 | [`fleetor-working-loop.html`](./notes/fleetor-working-loop.html) | The working-loop design and its UI mockups, which the Tasks screens and the cards follow (D-119–D-121) | mockup, 2026-10 |
 | [`wp-36-mockup.html`](./notes/wp-36-mockup.html) | The read-only Integration view: populated, empty, loading, unavailable, error and non-git states (WP-36, slices 1, 2, 4) | mockup, 2026-12 |
 | [`wp-35-mockup.html`](./notes/wp-35-mockup.html) | The WP-35 attention words on cards, heads and the sidebar, every state, and the questions it raises | mockup, 2026-12 |
+| [`wp-34-mockup.html`](./notes/wp-34-mockup.html) | The WP-34 Scoreboard mockup: eight screens, every state, and the questions it raises | mockup, 2026-12 |
+| [`scoreboard-notes.md`](./notes/scoreboard-notes.md) | What each vendor writes about spend, that Claude Code's cost-state is cumulative across reopens, and the measured cold-open time over every archive (WP-34, D-163–D-166) | 2026-12 |
 
 ## Roadmap (`docs/roadmap/`)
 

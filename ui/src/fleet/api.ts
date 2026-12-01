@@ -15,7 +15,10 @@ import {
   type GateState,
   type PaneEntry,
   type PaneId,
+  type CompareView,
+  type GoalView,
   type RunRecord,
+  type ScoreboardView,
   type TaskAction,
   type IntegrationRead,
   type TaskSnapshot,
@@ -198,6 +201,28 @@ export function deleteRun(id: string): Promise<void> {
 /// it — a cancel, not a failure, and it must not be shown as one.
 export function exportRun(id: string): Promise<string | null> {
   return invoke<string | null>("run_export", { id });
+}
+
+/// The Scoreboard of the lineage whose newest run is `id`: read from the archive,
+/// on demand, never pushed (WP-34).
+export function scoreboardLineage(id: string): Promise<ScoreboardView> {
+  return invoke<ScoreboardView>("scoreboard_lineage", { id });
+}
+
+/// The Scoreboard of the fleet that is up, read when the view opens; an empty
+/// view when no fleet is running.
+export function scoreboardLive(): Promise<ScoreboardView> {
+  return invoke<ScoreboardView>("scoreboard_live");
+}
+
+/// Every archived lineage grouped by the fleet it ran (slice 5).
+export function scoreboardCompare(): Promise<CompareView> {
+  return invoke<CompareView>("scoreboard_compare");
+}
+
+/// One archived lineage's tasks by goal, with tokens spread over task windows.
+export function scoreboardGoals(id: string): Promise<GoalView> {
+  return invoke<GoalView>("scoreboard_goals", { id });
 }
 
 // --- streams ------------------------------------------------------------------
