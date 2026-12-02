@@ -12,6 +12,7 @@ import {
   type ChainEvent,
 } from "../fleet/types";
 import { replayBoard, type TaskRecord } from "../fleet/board";
+import { outcomeOf } from "../fleet/inbox";
 import { monitorFlags, namedReviewerVerdict } from "../fleet/flags";
 import type { TaskStoreInfo } from "../fleet/useFleet";
 import { summary, useNow } from "./TaskBoard";
@@ -232,7 +233,7 @@ export function MissionControl({
   };
 
   const detailMessages = detailPane
-    ? messages.filter((m: MessageEvent) => m.from === detailPane || m.to === detailPane).slice(-5)
+    ? messages.filter((m: MessageEvent) => m.from === detailPane || m.to === detailPane).slice(0, 5)
     : [];
   const detailTasks = detailPane ? ownedBy(board, detailPane, taskStore?.lineage).slice(-5) : [];
 
@@ -276,6 +277,9 @@ export function MissionControl({
                 <p key={m.id} className="mc-detail__line">
                   <span className="mono">{m.from}</span> → <span className="mono">{m.to}</span>:{" "}
                   {m.body.slice(0, 120)}{m.body.length > 120 ? "…" : ""}
+                  {outcomeOf(m.to, m.accepted) === "undelivered" && (
+                    <span className="msg__failure"> · undelivered — {m.detail ?? "refused"}</span>
+                  )}
                 </p>
               ))}
             </div>
