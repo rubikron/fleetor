@@ -106,7 +106,12 @@ function WorkerCard({
 
   if (off) {
     return (
-      <button className="mc-card mc-card--idle" data-pane={pane} disabled title={`${pane} is off in this fleet`}>
+      <button
+        className={`mc-card mc-card--idle${selected ? " mc-card--selected" : ""}`}
+        data-pane={pane}
+        onClick={onClick}
+        title={`${pane} is off in this fleet`}
+      >
         <span className="mc-card__top">
           <span className="mc-card__name mono">{pane}</span>
           <span className="mc-card__status mono mc-card__status--muted">off</span>
