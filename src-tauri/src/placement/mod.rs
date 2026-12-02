@@ -907,7 +907,11 @@ fn place_worker(
     // nothing, where failing after four filesystem seeds leaves them behind. A
     // seat with no readable login refuses rather than reaching its prompt logged
     // out (D-062).
-    let login = host.operator_login(harness).ok_or_else(|| no_operator_login(harness))?;
+    // A stand-in pane (FLEETOR_PANE_CMD) never reads a login, so none is copied into it.
+    let login = match host.pane_program {
+        Some(_) => None,
+        None => Some(host.operator_login(harness).ok_or_else(|| no_operator_login(harness))?),
+    };
 
     // Its own git worktree — in a target made a repository first if it was not one
     // (D-084) — or the announced fallback to the shared checkout. The notices are
@@ -945,7 +949,10 @@ fn place_worker(
 
     let config_dir = layout.pane_config(&context.sessions, pane);
     let seed = Seed::new(&config_dir, &cwd, host.operator_home.as_deref()).with_brief(&rendered);
-    let seed = seed.on_the_operators_plan(login);
+    let seed = match login {
+        Some(login) => seed.on_the_operators_plan(login),
+        None => seed,
+    };
     notices.extend(harness.seed_config_dir(&seed)?);
     let brief = &harness.spec().brief;
     if let Some(rel) = brief.worktree_file {
