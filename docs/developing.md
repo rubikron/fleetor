@@ -56,20 +56,20 @@ export FLEET_SOCKET=~/.fleetor/_shell/fleet.sock FLEETOR_PANE=orch
 
 ### Test mode: a second fleet beside your own (WP-39)
 
-**Every fleetor you run for a test keeps its state in its own worktree's `.fleetor-root/`,
-never in `~/.fleetor`.** Without `FLEETOR_TEST_ROOT`, a second instance shares `~/.fleetor`,
-and its startup orphan sweep reaps the first instance's panes. `.fleetor-root/` is
-git-ignored in every worktree. Fake panes only: worker worktrees land under the root, inside
-this repo, so a real `claude` pane would load this repo's `CLAUDE.md`.
+**Every fleetor you run for a test keeps its state in its own root outside every repo,
+`~/harness/.fleetor-roots/<worktree-name>`, never in `~/.fleetor`.** Without
+`FLEETOR_TEST_ROOT`, a second instance shares `~/.fleetor`, and its startup orphan sweep
+reaps the first instance's panes. Outside a repo, a real `claude` pane loads no project
+`CLAUDE.md`; a real-agent run still needs the operator's approval first.
 
 ```bash
-export FLEETOR_TEST_ROOT="$(git rev-parse --show-toplevel)/.fleetor-root"   # no "test" in the path: panes see paths under it
+export FLEETOR_TEST_ROOT="$HOME/harness/.fleetor-roots/$(basename "$(git rev-parse --show-toplevel)")"   # no "test" in the path: panes see paths under it
 FLEETOR_PANE_CMD=$PWD/tests/fake-pane/fake-pane.sh \
   src-tauri/target/debug/fleetor-shell --launch spec.json
 ```
 
-`scripts/test-mode-demo.sh` does all of this in one command (root `.fleetor-root/main`,
-Vite on 5199); add `--side` in a second terminal for a second fleet at `.fleetor-root/side`.
+`scripts/test-mode-demo.sh` does all of this in one command (Vite on 5199); add `--side` in
+a second terminal for a second fleet at `<worktree-name>-side`.
 
 - `FLEETOR_TEST_ROOT` takes the place of `~/.fleetor` for everything: socket, `state.db`,
   `config.json`, `prompts/` overrides, runs, worktrees, pane config and the pid registry.
