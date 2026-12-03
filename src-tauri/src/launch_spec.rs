@@ -1,0 +1,203 @@
+//! `fleetor-shell --launch <spec.json>` (D-221): a fresh fleet from a file, through
+//! the Start button's own path. The spec is applied before the window opens; the UI
+//! takes the pending flag once its listeners are attached and calls the same
+//! `launch({kind: "fresh"})` the button does.
+
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use serde_json::{Map, Value};
+
+use crate::fleet::{self, FleetSeats, GateHold, SeatChoice};
+
+/// A parsed spec, not yet applied.
+#[derive(Debug, PartialEq)]
+pub struct LaunchSpec {
+    pub target: String,
+    pub seats: FleetSeats,
+}
+
+/// Set once by a spec, taken once by the UI.
+#[derive(Default)]
+pub struct PendingLaunch(Mutex<bool>);
+
+/// `Ok(None)` when no `--launch` was given.
+pub fn path_from_args(args: impl IntoIterator<Item = String>) -> Result<Option<PathBuf>, String> {
+    let mut args = args.into_iter();
+    while let Some(arg) = args.next() {
+        if let Some(path) = arg.strip_prefix("--launch=") {
+            return Ok(Some(PathBuf::from(path)));
+        }
+        if arg == "--launch" {
+            return args
+                .next()
+                .map(|p| Some(PathBuf::from(p)))
+                .ok_or_else(|| "--launch needs a path to a spec file".to_string());
+        }
+    }
+    Ok(None)
+}
+
+/// Read, parse, validate and apply the spec at `path`. `Err` is the reason the app
+/// must not start; nothing has been launched.
+pub fn apply_file(path: &Path, gate: &GateHold) -> Result<(), String> {
+    let text =
+        std::fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    let spec = parse(&text)?;
+    fleet::set_seats(gate, spec.seats)?;
+    fleet::set_target(gate, &spec.target).map_err(|e| format!("`target`: {e}"))?;
+    Ok(())
+}
+
+pub fn parse(text: &str) -> Result<LaunchSpec, String> {
+    let value: Value = serde_json::from_str(text).map_err(|e| format!("not valid JSON: {e}"))?;
+    let top = value.as_object().ok_or("the spec must be a JSON object")?;
+    only_keys(top, &["target", "orch", "workers"], "the spec")?;
+
+    let target = match field(top, "target", "the spec")? {
+        Value::String(s) if !s.trim().is_empty() => s.clone(),
+        _ => return Err("`target` must be a non-empty path".into()),
+    };
+    let orch = match field(top, "orch", "the spec")? {
+        Value::String(s) if s == "off" => return Err("`orch` cannot be off".into()),
+        other => seat(other, "`orch`")?,
+    };
+    let workers = field(top, "workers", "the spec")?
+        .as_array()
+        .ok_or("`workers` must be an array")?
+        .iter()
+        .enumerate()
+        .map(|(at, entry)| match entry {
+            Value::String(s) if s == "off" => Ok(None),
+            other => seat(other, &format!("`workers[{at}]`")).map(Some),
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    Ok(LaunchSpec { target, seats: FleetSeats { orch, workers } })
+}
+
+fn seat(value: &Value, what: &str) -> Result<SeatChoice, String> {
+    let object = value
+        .as_object()
+        .ok_or_else(|| format!("{what} must be {{\"harness\", \"model\"}} or \"off\""))?;
+    only_keys(object, &["harness", "model"], what)?;
+    let harness = field(object, "harness", what)?
+        .as_str()
+        .ok_or_else(|| format!("{what}.harness must be a string"))?
+        .to_string();
+    let model = match field(object, "model", what)? {
+        Value::Null => None,
+        Value::String(s) => Some(s.clone()),
+        _ => return Err(format!("{what}.model must be a string or null")),
+    };
+    Ok(SeatChoice { harness, model })
+}
+
+fn field<'a>(object: &'a Map<String, Value>, key: &str, what: &str) -> Result<&'a Value, String> {
+    object.get(key).ok_or_else(|| format!("{what} is missing `{key}`"))
+}
+
+fn only_keys(object: &Map<String, Value>, allowed: &[&str], what: &str) -> Result<(), String> {
+    match object.keys().find(|k| !allowed.contains(&k.as_str())) {
+        Some(extra) => Err(format!("{what} has an unknown field `{extra}`")),
+        None => Ok(()),
+    }
+}
+
+impl PendingLaunch {
+    pub fn set(&self) {
+        *self.0.lock().unwrap_or_else(|p| p.into_inner()) = true;
+    }
+
+    fn take(&self) -> bool {
+        std::mem::take(&mut *self.0.lock().unwrap_or_else(|p| p.into_inner()))
+    }
+}
+
+/// `true` once, if a spec asked for a launch: the UI then calls the Start button's
+/// own launch.
+#[tauri::command]
+pub fn fleet_take_pending_launch(pending: tauri::State<'_, PendingLaunch>) -> bool {
+    pending.take()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const GOOD: &str = r#"{
+        "target": "/tmp",
+        "orch": { "harness": "claude-code", "model": null },
+        "workers": [
+            { "harness": "claude-code", "model": "claude-sonnet-5-5" },
+            { "harness": "codex", "model": null },
+            { "harness": "claude-code", "model": null },
+            "off"
+        ]
+    }"#;
+
+    fn validated(text: &str) -> Result<LaunchSpec, String> {
+        let spec = parse(text)?;
+        fleet::set_seats(&GateHold::default(), spec.seats.clone())?;
+        Ok(spec)
+    }
+
+    #[test]
+    fn a_spec_parses_with_an_off_seat() {
+        let spec = validated(GOOD).unwrap();
+        assert_eq!(spec.target, "/tmp");
+        assert_eq!(spec.seats.orch, SeatChoice { harness: "claude-code".into(), model: None });
+        assert_eq!(
+            spec.seats.workers[0].as_ref().unwrap().model.as_deref(),
+            Some("claude-sonnet-5-5")
+        );
+        assert_eq!(spec.seats.workers[3], None);
+    }
+
+    #[test]
+    fn a_malformed_spec_names_what_is_wrong() {
+        let cases = [
+            (GOOD.replace("\"codex\"", "\"vim\""), "`vim` is not a harness"),
+            (GOOD.replace(",\n            \"off\"", ""), "4 worker seats, not 3"),
+            (GOOD.replace("\"target\": \"/tmp\",", ""), "missing `target`"),
+            (
+                GOOD.replace(
+                    "{ \"harness\": \"claude-code\", \"model\": null },\n        \"workers\"",
+                    "\"off\",\n        \"workers\"",
+                ),
+                "`orch` cannot be off",
+            ),
+            (
+                GOOD.replace("\"model\": \"claude-sonnet-5-5\"", "\"modl\": 1"),
+                "unknown field `modl`",
+            ),
+            (
+                GOOD.replace(", \"model\": \"claude-sonnet-5-5\"", ""),
+                "`workers[0]` is missing `model`",
+            ),
+            ("[]".into(), "JSON object"),
+            ("{".into(), "not valid JSON"),
+        ];
+        for (text, expected) in cases {
+            let why = validated(&text).expect_err(expected);
+            assert!(why.contains(expected), "{expected:?} not in {why:?}");
+        }
+    }
+
+    #[test]
+    fn the_flag_is_taken_once() {
+        let pending = PendingLaunch::default();
+        assert!(!pending.take());
+        pending.set();
+        assert!(pending.take());
+        assert!(!pending.take());
+    }
+
+    #[test]
+    fn the_launch_flag_is_read_from_argv() {
+        let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(path_from_args(args(&["bin"])), Ok(None));
+        assert_eq!(path_from_args(args(&["bin", "--launch", "s.json"])), Ok(Some("s.json".into())));
+        assert_eq!(path_from_args(args(&["bin", "--launch=s.json"])), Ok(Some("s.json".into())));
+        assert!(path_from_args(args(&["bin", "--launch"])).is_err());
+    }
+}

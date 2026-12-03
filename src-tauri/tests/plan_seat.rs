@@ -105,6 +105,22 @@ fn a_worker_seat_with_no_login_refuses_and_names_the_command() {
     );
 }
 
+/// **A stand-in pane gets no credential** (WP-39): `FLEETOR_PANE_CMD` never reads one,
+/// so a zero-token run must not leave copies of the operator's login in its root.
+#[test]
+fn a_stand_in_worker_gets_no_credential_and_needs_no_login() {
+    let mut bench = Bench::new("plan-seat-stand-in");
+    bench.operator_logs_in(claude_code(), DOCUMENT);
+    bench.host.pane_program = Some("/bin/cat".into());
+
+    bench.place(PaneSpec::worker(1, harness::claude_code()));
+    assert!(!bench.config_dir(PaneId::Worker(1)).join(".credentials.json").exists());
+
+    bench.host.operator_logins.clear();
+    bench.place(PaneSpec::worker(2, harness::claude_code()));
+    assert!(!bench.config_dir(PaneId::Worker(2)).join(".credentials.json").exists());
+}
+
 /// **The orchestrator is untouched by any of this** (C9, C75).
 ///
 /// That seat has always run the operator's own login, through the keychain and not

@@ -113,12 +113,21 @@ pub struct PaneContext {
     /// What each worker runs, for orch's brief (D-123). Empty until `fleet.rs`
     /// sets it from the gate's seats.
     pub worker_seats: Vec<fleetor_core::brief::WorkerSeat>,
+    /// The worker slots that are not `off`, so the briefs name only them (D-222).
+    /// Every slot until `fleet.rs` sets it from the gate's seats.
+    pub live_workers: Vec<u8>,
     /// Announcements for the Activity feed, in the order they happened. Carried
     /// rather than emitted so this module stays testable without a store.
     pub notices: Vec<(NoticeLevel, String)>,
 }
 
 impl PaneContext {
+    /// The roster every brief describes: orch and the live workers. A brief is
+    /// written once at spawn and the fleet fills in around it.
+    pub fn roster(&self) -> Vec<fleetor_core::pane::PaneId> {
+        fleetor_core::pane::PaneId::roster(&self.live_workers)
+    }
+
     /// What ships, with no operator overrides considered. The fallback for every
     /// failure path, and what `src-tauri/tests` runs against.
     pub fn baked() -> Self {
@@ -132,6 +141,7 @@ impl PaneContext {
             resume: std::collections::BTreeMap::new(),
             startup: fleetor_core::brief::Startup::Ask,
             worker_seats: Vec::new(),
+            live_workers: fleetor_core::pane::WORKER_SLOTS.to_vec(),
             // A complaint here is a bug in what we shipped, not in what the
             // operator wrote, so it is an error rather than a warning.
             notices: complaints
@@ -163,6 +173,7 @@ impl PaneContext {
             resume: baked.resume,
             startup: baked.startup,
             worker_seats: baked.worker_seats,
+            live_workers: baked.live_workers,
             notices: baked
                 .notices
                 .into_iter()

@@ -29,6 +29,8 @@ const ALL_PANES: { pane: PaneId; label: string; scrollback: number }[] = [
 
 interface TerminalGridProps {
   started: boolean;
+  /// Worker seats this fleet left `off` (D-222): no pty is ever spawned for them.
+  off: Set<PaneId>;
   selected: PaneId;
   onSelect: (pane: PaneId) => void;
   statuses: Record<PaneId, PaneStatus>;
@@ -49,6 +51,7 @@ interface TerminalGridProps {
 
 export function TerminalGrid({
   started,
+  off,
   selected,
   onSelect,
   statuses,
@@ -74,21 +77,25 @@ export function TerminalGrid({
             key={pane}
             className={`pane-slot ${selected === pane ? "" : "is-hidden"}`}
           >
-            <TerminalPane
-              pane={pane}
-              label={label}
-              scrollback={scrollback}
-              started={started}
-              status={statuses[pane] ?? "idle"}
-              identity={panes[pane]}
-              fontSize={fontSize}
-              theme={theme}
-              onStatus={onStatus}
-              onRestart={() => onRestart(pane)}
-              onFocusReady={(focus) => onRegisterFocus(pane, focus)}
-              gauge={gauges[pane]}
-              attention={attention[pane]}
-            />
+            {off.has(pane) ? (
+              <div className="pane-off mono">{label} is off in this fleet</div>
+            ) : (
+              <TerminalPane
+                pane={pane}
+                label={label}
+                scrollback={scrollback}
+                started={started}
+                status={statuses[pane] ?? "idle"}
+                identity={panes[pane]}
+                fontSize={fontSize}
+                theme={theme}
+                onStatus={onStatus}
+                onRestart={() => onRestart(pane)}
+                onFocusReady={(focus) => onRegisterFocus(pane, focus)}
+                gauge={gauges[pane]}
+                attention={attention[pane]}
+              />
+            )}
           </div>
         ))}
       </div>
@@ -97,6 +104,7 @@ export function TerminalGrid({
           selected={selected}
           onSelect={onSelect}
           statuses={statuses}
+          off={off}
           panes={panes}
           gauges={gauges}
           attention={attention}

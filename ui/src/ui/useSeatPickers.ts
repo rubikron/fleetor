@@ -225,6 +225,9 @@ export function useSeatPickers(): SeatPickers {
         if (current === null) return current;
         let next = current.seats;
         for (const seat of seats) {
+          // An `off` seat stays off: the gate does not offer it (D-222).
+          const slot = paneSlot(seat);
+          if (slot !== null && next.workers[slot - 1] === null) continue;
           const chosen = choose(seatOf(next, seat), seat);
           remember(seat, chosen);
           next = withSeat(next, seat, chosen);
@@ -293,7 +296,7 @@ export function useSeatPickers(): SeatPickers {
   }, []);
 
   const workersAgree = useMemo(() => {
-    const workers = gate?.seats.workers ?? [];
+    const workers = (gate?.seats.workers ?? []).filter((seat) => seat !== null);
     return workers.every(
       (seat) => seat.harness === workers[0]?.harness && seat.model === workers[0]?.model,
     );

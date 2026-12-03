@@ -609,6 +609,13 @@ textarea {
   flex: 1;
 }
 .pane-slot.is-hidden { display: none; }
+.pane-off {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-mute);
+}
 .fleet-layout__control {
   flex: 0 0 20rem;
   min-width: 14rem;
