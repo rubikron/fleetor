@@ -56,14 +56,20 @@ export FLEET_SOCKET=~/.fleetor/_shell/fleet.sock FLEETOR_PANE=orch
 
 ### Test mode: a second fleet beside your own (WP-39)
 
-**Always set `FLEETOR_TEST_ROOT` when another fleetor is running.** Without it, a second
-instance shares `~/.fleetor`, and its startup orphan sweep reaps the first instance's panes.
+**Every fleetor you run for a test keeps its state in its own worktree's `.fleetor-root/`,
+never in `~/.fleetor`.** Without `FLEETOR_TEST_ROOT`, a second instance shares `~/.fleetor`,
+and its startup orphan sweep reaps the first instance's panes. `.fleetor-root/` is
+git-ignored in every worktree. Fake panes only: worker worktrees land under the root, inside
+this repo, so a real `claude` pane would load this repo's `CLAUDE.md`.
 
 ```bash
-export FLEETOR_TEST_ROOT=/some/neutral/dir   # don't put "test" in the path: panes see paths under it
+export FLEETOR_TEST_ROOT="$(git rev-parse --show-toplevel)/.fleetor-root"   # no "test" in the path: panes see paths under it
 FLEETOR_PANE_CMD=$PWD/tests/fake-pane/fake-pane.sh \
   src-tauri/target/debug/fleetor-shell --launch spec.json
 ```
+
+`scripts/test-mode-demo.sh` does all of this in one command (root `.fleetor-root/main`,
+Vite on 5199); add `--side` in a second terminal for a second fleet at `.fleetor-root/side`.
 
 - `FLEETOR_TEST_ROOT` takes the place of `~/.fleetor` for everything: socket, `state.db`,
   `config.json`, `prompts/` overrides, runs, worktrees, pane config and the pid registry.
@@ -87,8 +93,7 @@ FLEETOR_PANE_CMD=$PWD/tests/fake-pane/fake-pane.sh \
   Every field is required, `model: null` is `default (your login)`, there are exactly four
   `workers`, and orch cannot be `off`. An `off` worker is never spawned, checked by the gate
   or named in a brief, and a `fleet send` to it is `not delivered` (D-222).
-- A debug binary built with `cargo build` loads the Vite dev server. If 5173 may be in use by
-  another session, build with
+- A debug binary built with `cargo build` loads the Vite dev server. Don't use 5173; build with
   `TAURI_CONFIG='{"build":{"devUrl":"http://localhost:5199"}}' cargo build` and run
   `npx vite --port 5199 --strictPort`.
 - `FLEET_SOCKET` for driving it is `$FLEETOR_TEST_ROOT/_shell/fleet.sock`.
