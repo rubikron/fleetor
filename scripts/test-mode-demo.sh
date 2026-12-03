@@ -1,5 +1,5 @@
 #!/bin/sh
-# WP-39 demo: a zero-token test-mode fleet, its state inside this worktree.
+# WP-39 demo: a zero-token test-mode fleet, its state outside every repo.
 # Usage: scripts/test-mode-demo.sh [--side] [--keep]
 #   --side  a second fleet beside a running one (own root, own target, reuses its Vite)
 #   --keep  reuse the existing state root instead of wiping it
@@ -16,7 +16,9 @@ for arg in "$@"; do
   esac
 done
 
-ROOT="$(git rev-parse --show-toplevel)/.fleetor-root/$NAME"
+WORKTREE="$(basename "$(git rev-parse --show-toplevel)")"
+ROOT="$HOME/harness/.fleetor-roots/$WORKTREE"
+[ "$NAME" = side ] && ROOT="$ROOT-side"
 PORT=5199
 if [ "$NAME" = main ]; then
   TARGET=/Users/bubblyducks/.ft/w/04d6a4
