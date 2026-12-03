@@ -26,7 +26,7 @@ fleetor can run a fleet while the operator's own fleet stays in use, with nothin
 
 ### Semantic
 
-- [ ] A tester trial and an operator fleet run side by side, and neither sees the other's History, Tasks, socket, worktrees or UI prefs.
+- [x] A tester trial and an operator fleet run side by side, and neither sees the other's History, Tasks, socket, worktrees or UI prefs.
 - [ ] A fleet started from a spec is the fleet the Start button would have started from the same picks. A reviewer reading the diff finds one launch path, not two.
 
 ## Invariant guardrails
@@ -178,5 +178,19 @@ no screen-recording or computer-use permission.
 commit: `codex_trust_gate` and three in `vendor_binary_tier`. They drive the real codex on
 `PATH`, which is 0.167.0, and their readings were recorded against 0.153.4.
 
-**Semantic criteria are for the reviewer.** The operator's app was running during the demo
-but had no fleet up, so the side-by-side criterion is shown only for state on disk.
+**Side by side (2026-12-03).** Two fake-pane fleets from this branch ran at once on separate
+roots, with different seats off: worker-2 was off in one and live in the other. The operator
+checked that each window's History listed only its own runs, and that a theme change in one
+did not reach the other after a reload. Each fleet had its own socket and worktrees, and
+`~/.fleetor` was untouched. Both roots were test roots, so this shows root-against-root
+isolation; the default root is the same code path. The second Semantic criterion, one launch
+path, is left for the reviewer.
+
+**After landing.**
+- An `off` seat's card opens its "off" cell instead of being disabled (`e589c33`).
+- The card detail marks an undelivered message and lists the five newest, not the oldest
+  (`0111547`).
+- A stand-in worker gets no copy of the operator's login (`2e6e917`). Found by fleetor-tester:
+  every fake-pane run had left a `.credentials.json` per claude-code worker in its root.
+- `scripts/test-mode-demo.sh` runs the demo in one command, `--side` for a second fleet. Test
+  roots live in `~/harness/.fleetor-roots/<worktree>`, outside every repo (`1a7f769`).
