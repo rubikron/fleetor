@@ -79,6 +79,7 @@
     scoreboard_setups: () => fx.setups[q.get("state") || "default"],
     scoreboard_teams: () => fx.teams[q.get("state") || "default"] || fx.teams.default,
     scoreboard_setup_detail: (a) => fx.setupDetails[a.model] || fx.setupDetails.default,
+    fleet_take_pending_launch: () => false,
     startup_tasks_get: () => false,
     startup_tasks_set: (a) => a.on,
     pty_spawn: (a) => {

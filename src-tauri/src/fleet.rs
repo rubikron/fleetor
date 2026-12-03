@@ -75,6 +75,8 @@ pub struct WireEvent {
 #[derive(Debug, Serialize)]
 pub struct BootSnapshot {
     latest_seq: i64,
+    /// The worker seats this fleet left `off` (D-222), which the grid never spawns.
+    off: Vec<String>,
 }
 
 /// The fleet's live configuration, surfaced to the top bar so it shows *facts*
@@ -119,8 +121,9 @@ pub struct FleetSeats {
     /// The operator's own seat.
     pub orch: SeatChoice,
     /// The four fenced workers, in slot order — the row C23 says a disclosure
-    /// expands into four.
-    pub workers: Vec<SeatChoice>,
+    /// expands into four. `None` is an `off` seat (D-222): never spawned, never
+    /// checked by the gate, never named in a brief.
+    pub workers: Vec<Option<SeatChoice>>,
 }
 
 impl FleetSeats {
@@ -130,7 +133,7 @@ impl FleetSeats {
         let claude = harness::claude_code().spec().name.to_string();
         let workers = fleetor_core::pane::WORKER_SLOTS
             .iter()
-            .map(|_| SeatChoice { harness: claude.clone(), model: None })
+            .map(|_| Some(SeatChoice { harness: claude.clone(), model: None }))
             .collect();
         Self { orch: SeatChoice { harness: claude, model: None }, workers }
     }
@@ -147,7 +150,7 @@ impl FleetSeats {
         if self.workers.len() != expected {
             return Err(format!("a fleet has {expected} worker seats, not {}", self.workers.len()));
         }
-        for seat in std::iter::once(&self.orch).chain(&self.workers) {
+        for seat in std::iter::once(&self.orch).chain(self.workers.iter().flatten()) {
             if harness::by_name(&seat.harness).is_none() {
                 let registered: Vec<&str> =
                     harness::registered().iter().map(|h| h.spec().name).collect();
@@ -169,8 +172,10 @@ impl FleetSeats {
         recorded: &std::collections::BTreeMap<String, runs::PaneRecord>,
     ) -> Self {
         let slots = fleetor_core::pane::WORKER_SLOTS.iter().map(|&slot| PaneId::Worker(slot));
-        let seats = std::iter::once(&mut self.orch).chain(&mut self.workers);
+        let seats = std::iter::once(Some(&mut self.orch))
+            .chain(self.workers.iter_mut().map(Option::as_mut));
         for (pane, seat) in std::iter::once(PaneId::Orch).chain(slots).zip(seats) {
+            let Some(seat) = seat else { continue };
             let Some(rec) = recorded.get(&pane.to_string()) else { continue };
             if harness::by_name(&rec.harness).is_none() {
                 continue;
@@ -187,10 +192,8 @@ impl FleetSeats {
     /// it already had rather than growing a branch here.
     /// What orch's brief says each worker runs (D-123).
     fn worker_seats(&self) -> Vec<fleetor_core::brief::WorkerSeat> {
-        self.workers
-            .iter()
-            .zip(fleetor_core::pane::WORKER_SLOTS)
-            .map(|(seat, slot)| fleetor_core::brief::WorkerSeat {
+        self.live()
+            .map(|(slot, seat)| fleetor_core::brief::WorkerSeat {
                 pane: PaneId::Worker(slot),
                 harness: seat.harness.clone(),
                 model: seat.model.clone(),
@@ -198,10 +201,30 @@ impl FleetSeats {
             .collect()
     }
 
+    /// Every worker seat that is not `off`, with its slot (D-222).
+    fn live(&self) -> impl Iterator<Item = (u8, &SeatChoice)> {
+        self.workers
+            .iter()
+            .zip(fleetor_core::pane::WORKER_SLOTS)
+            .filter_map(|(seat, slot)| seat.as_ref().map(|seat| (slot, seat)))
+    }
+
+    /// Whether this pane is a worker seat that is `off` (D-222).
+    fn is_off(&self, pane: PaneId) -> bool {
+        match pane {
+            PaneId::Worker(slot) => {
+                matches!(self.workers.get(usize::from(slot).wrapping_sub(1)), Some(None))
+            }
+            _ => false,
+        }
+    }
+
     fn spec_for(&self, pane: PaneId) -> Option<PaneSpec> {
         let seat = match pane {
             PaneId::Orch => &self.orch,
-            PaneId::Worker(slot) => self.workers.get(usize::from(slot).checked_sub(1)?)?,
+            PaneId::Worker(slot) => {
+                self.workers.get(usize::from(slot).checked_sub(1)?)?.as_ref()?
+            }
             PaneId::Operator => return None,
         };
         let harness = harness::by_name(&seat.harness)?;
@@ -448,8 +471,7 @@ impl StartVerdict {
 
         // Grouped by harness, in first-seat order.
         let mut grouped: Vec<(String, Vec<u8>)> = Vec::new();
-        for (at, seat) in seats.workers.iter().enumerate() {
-            let slot = u8::try_from(at + 1).unwrap_or(u8::MAX);
+        for (slot, seat) in seats.live() {
             match grouped.iter_mut().find(|(name, _)| name == &seat.harness) {
                 Some((_, slots)) => slots.push(slot),
                 None => grouped.push((seat.harness.clone(), vec![slot])),
@@ -599,7 +621,10 @@ fn settle_models(
     let mut fallbacks = Vec::new();
     let panes = std::iter::once(PaneId::Orch)
         .chain(fleetor_core::pane::WORKER_SLOTS.iter().map(|slot| PaneId::Worker(*slot)));
-    for (pane, seat) in panes.zip(std::iter::once(&mut seats.orch).chain(&mut seats.workers)) {
+    let all =
+        std::iter::once(Some(&mut seats.orch)).chain(seats.workers.iter_mut().map(Option::as_mut));
+    for (pane, seat) in panes.zip(all) {
+        let Some(seat) = seat else { continue };
         let Some(asked) = seat.model.clone() else { continue };
         let Some(reading) = reading_for(readings, &seat.harness) else { continue };
         let stands = if reading.models.is_empty() {
@@ -1182,7 +1207,7 @@ fn launch(
     let (shell, runs_dir) = (layout.shell(), runs::runs_dir(layout.root()));
     let (staged, staging) = runs::stage(&shell, &runs_dir, started_ms);
     let built = build(layout, registry, gate, plan, started_ms, staging, emit.clone())
-        .and_then(|fleet| snapshot(&fleet.store).map(|snap| (fleet, snap)));
+        .and_then(|fleet| snapshot(&fleet).map(|snap| (fleet, snap)));
     let feed =
         built.as_ref().ok().map(|(fleet, _)| (fleet.rt.handle().clone(), fleet.store.clone()));
     if let Some(id) = staged {
@@ -1500,7 +1525,7 @@ fn spec_without_a_choice(pane: PaneId, seats: &FleetSeats) -> Result<PaneSpec, S
         PaneId::Orch | PaneId::Worker(_) => {
             let named = match pane {
                 PaneId::Orch => seats.orch.harness.clone(),
-                _ => seats.workers.iter().map(|s| s.harness.as_str()).collect::<Vec<_>>().join("/"),
+                _ => seats.live().map(|(_, s)| s.harness.as_str()).collect::<Vec<_>>().join("/"),
             };
             Err(format!(
                 "no registered harness answers to `{named}`, so this seat cannot be placed",
@@ -1560,6 +1585,9 @@ pub(crate) fn spawn_pane(
     // **The whole of M15 is this line.** The gate renders its summary from the same
     // `seats` value, so a fleet the gate described and a fleet that spawns cannot be
     // two different fleets without one of them being read from somewhere else.
+    if seats.is_off(pane) {
+        return Err(format!("`{pane}` is off in this fleet"));
+    }
     let spec = match seats.spec_for(pane) {
         Some(picked) => picked,
         None => spec_without_a_choice(pane, &seats)?,
@@ -1579,7 +1607,11 @@ pub(crate) fn spawn_pane(
     for (level, text) in placement::machine_notices(&host, pane) {
         note(&store, level, &text);
     }
-    let context = PaneContext { worker_seats: seats.worker_seats(), ..context };
+    let context = PaneContext {
+        worker_seats: seats.worker_seats(),
+        live_workers: seats.live().map(|(slot, _)| slot).collect(),
+        ..context
+    };
     let placed = placement::place(spec, &layout, &host, &target, &context)?;
     for (level, text) in &placed.notices {
         note(&store, *level, text);
@@ -2297,6 +2329,12 @@ pub fn fleet_pick_target(
 /// shorthand they typed, or they cannot tell a typo from a working path.
 #[tauri::command]
 pub fn fleet_set_target(path: String, gate: State<'_, Arc<GateHold>>) -> Result<String, String> {
+    set_target(&gate, &path).map(|canonical| canonical.to_string_lossy().into_owned())
+}
+
+/// What [`fleet_set_target`] checks and records. A launch spec's target goes
+/// through it too (D-221).
+pub(crate) fn set_target(gate: &GateHold, path: &str) -> Result<PathBuf, String> {
     let trimmed = path.trim();
     if trimmed.is_empty() {
         return Err("enter a folder path".into());
@@ -2313,8 +2351,8 @@ pub fn fleet_set_target(path: String, gate: State<'_, Arc<GateHold>>) -> Result<
     let canonical =
         expanded.canonicalize().map_err(|e| format!("resolve {}: {e}", expanded.display()))?;
 
-    adopt_target(&layout(), &gate, &canonical)?;
-    Ok(canonical.to_string_lossy().into_owned())
+    adopt_target(&layout(), gate, &canonical)?;
+    Ok(canonical)
 }
 
 // --- the start gate's two commands (WP-25 #35) --------------------------------
@@ -2385,12 +2423,19 @@ pub fn fleet_set_seats(
     seats: FleetSeats,
     gate: State<'_, Arc<GateHold>>,
 ) -> Result<GateState, String> {
-    let picked = seats.validated()?;
-    gate.store_seats(picked);
+    set_seats(&gate, seats)?;
     // Never a fresh probe: a keystroke in a model box is not a reason to spend 1.4 s
     // per harness. `read` finds what the first render already paid for.
     let (readings, _) = gate.harnesses.read();
     Ok(answer(&gate, &readings))
+}
+
+/// What [`fleet_set_seats`] checks and records. A launch spec's seats go through
+/// it too (D-221).
+pub(crate) fn set_seats(gate: &GateHold, seats: FleetSeats) -> Result<(), String> {
+    let picked = seats.validated()?;
+    gate.store_seats(picked);
+    Ok(())
 }
 
 /// The feed, if there is a fleet yet.
@@ -2780,8 +2825,14 @@ fn archive_after_teardown(shell: &Path, runs_dir: &Path, gate: &GateHold, teardo
     archive_previous_run_under(shell, runs_dir, gate);
 }
 
-fn snapshot(store: &Arc<dyn Store>) -> Result<BootSnapshot, String> {
-    Ok(BootSnapshot { latest_seq: store.latest_seq().map_err(|e| e.to_string())? })
+fn snapshot(fleet: &Fleet) -> Result<BootSnapshot, String> {
+    let off = fleetor_core::pane::WORKER_SLOTS
+        .iter()
+        .map(|&slot| PaneId::Worker(slot))
+        .filter(|&pane| fleet.seats.is_off(pane))
+        .map(|pane| pane.to_string())
+        .collect();
+    Ok(BootSnapshot { latest_seq: fleet.store.latest_seq().map_err(|e| e.to_string())?, off })
 }
 
 // --- display ------------------------------------------------------------------
@@ -3230,7 +3281,7 @@ mod tests {
             orch: SeatChoice { harness: orch.to_string(), model: None },
             workers: fleetor_core::pane::WORKER_SLOTS
                 .iter()
-                .map(|_| SeatChoice { harness: worker.to_string(), model: Some("m".into()) })
+                .map(|_| Some(SeatChoice { harness: worker.to_string(), model: Some("m".into()) }))
                 .collect(),
         }
     }
@@ -3284,7 +3335,7 @@ mod tests {
         /// Put every worker seat on `model`, as the gate's pickers would.
         fn pick(&self, model: &str) {
             let mut seats = seats_on("claude-code", "claude-code");
-            for worker in &mut seats.workers {
+            for worker in seats.workers.iter_mut().flatten() {
                 worker.model = Some(model.to_string());
             }
             self.gate.store_seats(seats);
@@ -3360,7 +3411,7 @@ mod tests {
             let fleet = slot.as_ref()?;
             Some((
                 fleet.seats.orch.model.clone(),
-                fleet.seats.workers[0].model.clone(),
+                fleet.seats.workers[0].as_ref().unwrap().model.clone(),
                 fleet.target.get(),
             ))
         }
@@ -3859,9 +3910,9 @@ mod tests {
             (seats.orch.harness.as_str(), seats.orch.model.as_deref()),
             (codex, Some("gpt-x"))
         );
-        let w1 = &seats.workers[0];
+        let w1 = seats.workers[0].as_ref().unwrap();
         assert_eq!((w1.harness.as_str(), w1.model.as_deref()), (codex, None));
-        for kept in &seats.workers[1..] {
+        for kept in seats.workers[1..].iter().flatten() {
             assert_eq!((kept.harness.as_str(), kept.model.as_deref()), (claude, Some("m")));
         }
     }
@@ -3919,6 +3970,44 @@ mod tests {
                 .is_none(),
             "a report this build could not parse must not stop a fleet",
         );
+    }
+
+    /// D-222: an `off` seat is never checked, costed or placed, whatever harness the
+    /// rest of the machine could not log into.
+    #[test]
+    fn an_off_seat_is_neither_refused_nor_costed_nor_placed() {
+        let mut seats = seats_on("claude-code", "claude-code");
+        seats.workers[3] = None;
+        let readings = vec![
+            logged_in("claude-code", AccountShape::ApiKey),
+            reading(
+                "codex",
+                LoginState::NoCredential {
+                    summary: "no Codex credentials".into(),
+                    provider_key: None,
+                },
+            ),
+        ];
+        let claude_only = PlanOffer::new(vec!["claude-code".into()]);
+        let verdict = StartVerdict::for_seats(&seats, &readings, Vec::new(), &claude_only);
+        assert!(verdict.refusals.is_empty(), "{:?}", verdict.refusals);
+        let seats_named: Vec<&str> = verdict.cost.iter().map(|l| l.seats.as_str()).collect();
+        assert_eq!(seats_named, ["orchestrator", "worker seats 1, 2 and 3"]);
+
+        assert!(seats.spec_for(PaneId::Worker(4)).is_none());
+        assert!(seats.is_off(PaneId::Worker(4)) && !seats.is_off(PaneId::Worker(3)));
+        assert_eq!(seats.live().map(|(slot, _)| slot).collect::<Vec<_>>(), [1, 2, 3]);
+        assert_eq!(seats.clone().validated(), Ok(seats.clone()));
+
+        let (settled, fallbacks) = settle_models(seats.clone(), &readings);
+        assert_eq!(settled.workers[3], None);
+        assert!(fallbacks.iter().all(|f| f.seat != "worker 4"), "{fallbacks:?}");
+
+        seats.workers = vec![None; 4];
+        let alone = StartVerdict::for_seats(&seats, &readings, Vec::new(), &claude_only);
+        assert!(alone.refusals.is_empty());
+        assert_eq!(alone.cost.len(), 1);
+        assert_eq!(alone.plan_seats, None);
     }
 
     /// A seat the operator cannot start is named, with the vendor's sentence or,
@@ -4061,7 +4150,7 @@ mod tests {
         assert!(same.cost[1].seats.contains("all 4 worker seats"), "{:?}", same.cost[1]);
 
         let mut mixed = seats_on("claude-code", "claude-code");
-        mixed.workers[1].harness = "codex".to_string();
+        mixed.workers[1].as_mut().unwrap().harness = "codex".to_string();
         let split = StartVerdict::for_seats(&mixed, &readings, Vec::new(), &logins());
         assert_eq!(split.cost.len(), 3, "a mixed fleet says so: {:?}", split.cost);
         assert_eq!(split.cost[1].seats, "worker seats 1, 3 and 4");
@@ -4104,10 +4193,10 @@ mod tests {
 
     fn worker_on(harness: &str, model: &str) -> FleetSeats {
         let mut seats = seats_on("claude-code", harness);
-        for worker in &mut seats.workers {
+        for worker in seats.workers.iter_mut().flatten() {
             worker.model = None;
         }
-        seats.workers[1].model = Some(model.to_string());
+        seats.workers[1].as_mut().unwrap().model = Some(model.to_string());
         seats
     }
 
@@ -4118,7 +4207,7 @@ mod tests {
         let readings = [logged_in("claude-code", AccountShape::ApiKey)];
         let (settled, fallbacks) =
             settle_models(worker_on("claude-code", "deepseek-v4-flash"), &readings);
-        assert_eq!(settled.workers[1].model, None);
+        assert_eq!(settled.workers[1].as_ref().unwrap().model, None);
         assert_eq!(fallbacks.len(), 1, "{fallbacks:?}");
         assert_eq!(fallbacks[0].seat, "worker 2");
         assert_eq!(fallbacks[0].asked, "deepseek-v4-flash");
@@ -4129,7 +4218,7 @@ mod tests {
         let readings = [logged_in("claude-code", AccountShape::ApiKey)];
         for slug in ["claude-opus-5-5", "opus", "sonnet[1m]"] {
             let (settled, fallbacks) = settle_models(worker_on("claude-code", slug), &readings);
-            assert_eq!(settled.workers[1].model.as_deref(), Some(slug));
+            assert_eq!(settled.workers[1].as_ref().unwrap().model.as_deref(), Some(slug));
             assert!(fallbacks.is_empty(), "{slug}: {fallbacks:?}");
         }
     }
@@ -4141,12 +4230,12 @@ mod tests {
             ..logged_in("codex", AccountShape::ApiKey)
         }];
         let (settled, fallbacks) = settle_models(worker_on("codex", "gpt-5.1-gone"), &readings);
-        assert_eq!(settled.workers[1].model, None);
+        assert_eq!(settled.workers[1].as_ref().unwrap().model, None);
         assert_eq!(fallbacks.len(), 1, "{fallbacks:?}");
         assert_eq!(fallbacks[0].seat, "worker 2");
 
         let (kept, none) = settle_models(worker_on("codex", "gpt-6-sol"), &readings);
-        assert_eq!(kept.workers[1].model.as_deref(), Some("gpt-6-sol"));
+        assert_eq!(kept.workers[1].as_ref().unwrap().model.as_deref(), Some("gpt-6-sol"));
         assert!(none.is_empty());
     }
 
@@ -4154,7 +4243,7 @@ mod tests {
     fn a_codex_worker_keeps_a_hand_typed_name_when_codex_lists_nothing() {
         let readings = [logged_in("codex", AccountShape::ApiKey)];
         let (kept, none) = settle_models(worker_on("codex", "typed-by-hand"), &readings);
-        assert_eq!(kept.workers[1].model.as_deref(), Some("typed-by-hand"));
+        assert_eq!(kept.workers[1].as_ref().unwrap().model.as_deref(), Some("typed-by-hand"));
         assert!(none.is_empty());
     }
 

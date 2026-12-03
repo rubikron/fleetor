@@ -198,3 +198,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-217](D-217.md) | WP-38 | alive | the drill-in's evidence rules: no per-task cost; survival and contradictions count only checkable commits; guardrail lines go to the newest lineage's seats |
 | [D-218](D-218.md) | WP-38 | alive | a team is a run's recorded seats; its name lists orch then workers by count; Teams counts worker tasks and draws the overlap line between adjacent rows |
 | [D-219](D-219.md) | WP-38 | alive | the attention record closes each pane with its last word; seat time ends at a pane's first exited line; availability's share is rate-limited plus errored over seat time |
+| [D-220](D-220.md) | WP-39 | alive | test mode: `FLEETOR_TEST_ROOT` is the state root; panes never see it; webview storage and the integration path move too |
+| [D-221](D-221.md) | WP-39 | alive | `fleetor-shell --launch <spec.json>` sets target and seats, then the UI runs the Start button's own launch at boot |
+| [D-222](D-222.md) | WP-39 | alive | a worker seat can be `off`: not spawned, skipped by the gate, not named in briefs; hub unchanged |
+| [D-223](D-223.md) | WP-39 | alive | orch's integration worktree path is rendered from `Layout` via `{integration}` |

@@ -284,7 +284,7 @@ export function StartGate({ onStart }: StartGateProps) {
   // **Every seat named here comes off `gate.seats`**, which is what the backend
   // stored and what `spawn_pane` places against (M15).
   const workers = gate?.seats.workers ?? [];
-  const firstWorker = workers[0];
+  const firstWorker = workers.find((seat) => seat !== null) ?? undefined;
   // The caveat is a property of a *login*, so it is said once for the harnesses this
   // fleet is actually about to spend, and not once per seat.
   const spending = gate === null ? [] : selectedHarnesses(gate);
@@ -379,6 +379,7 @@ export function StartGate({ onStart }: StartGateProps) {
                   {WORKER_SLOTS.map((slot) => {
                     const seat = workers[slot - 1];
                     if (seat === undefined) return null;
+                    if (seat === null) return <OffRow key={slot} slot={slot} />;
                     return (
                       <SeatRow
                         key={slot}
@@ -480,6 +481,17 @@ export function StartGate({ onStart }: StartGateProps) {
 }
 
 /// One refusal as a single line, for the disabled button's tooltip.
+/// A seat a launch spec left `off` (D-222). The gate does not offer `off`, so it
+/// only says so.
+export function OffRow({ slot }: { slot: number }) {
+  return (
+    <li className="pane-gate__fact">
+      <span className="k">worker {slot}</span>
+      <span className="v">off</span>
+    </li>
+  );
+}
+
 function oneLine(refused: StartRefusal): string {
   return `${refused.seat} is on ${refused.harness} — ${refused.reason}`;
 }
@@ -487,7 +499,7 @@ function oneLine(refused: StartRefusal): string {
 /// Each distinct harness this fleet is about to spend, once.
 function selectedHarnesses(gate: GateState): HarnessOffer[] {
   const names = new Set<string>([gate.seats.orch.harness]);
-  for (const worker of gate.seats.workers) names.add(worker.harness);
+  for (const worker of gate.seats.workers) if (worker) names.add(worker.harness);
   const offers: HarnessOffer[] = [];
   for (const name of names) {
     const offer = offerFor(gate, name);

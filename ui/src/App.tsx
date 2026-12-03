@@ -38,6 +38,7 @@ import {
   killPane,
   sendAsOperator,
   setTerminalColors,
+  takePendingLaunch,
   taskOp,
   type LaunchFailure,
   type LaunchSource,
@@ -53,6 +54,7 @@ export function App() {
   // open on nothing.
   const [view, setView] = useState<View>("home");
   const [started, setStarted] = useState(false);
+  const [off, setOff] = useState<Set<PaneId>>(() => new Set());
   // Bumped on every launch: the grid keys off it, because `TerminalPane` spawns
   // from a mount effect and the old buffers belong to the run being left.
   const [generation, setGeneration] = useState(0);
@@ -176,12 +178,13 @@ export function App() {
       setLaunchError(null);
       setView("fleet");
       try {
-        await launchFleet(source, () => {
+        const off = await launchFleet(source, () => {
           setStarted(false);
           setGeneration((g) => g + 1);
           setStatuses({ [ORCH]: "idle" });
           setUnreadPanes(new Set());
         });
+        setOff(new Set(off));
         setStarted(true);
       } catch (e) {
         setLaunchError((e as LaunchFailure).reason);
@@ -194,6 +197,14 @@ export function App() {
     },
     [launchFleet, refreshRuns],
   );
+
+  // `--launch <spec>`: the Start button's own launch, once the listeners are up (D-221).
+  useEffect(() => {
+    if (!fleet.listening) return;
+    void takePendingLaunch().then((pending) => {
+      if (pending) void launch({ kind: "fresh" });
+    });
+  }, [fleet.listening, launch]);
 
   const restart = useCallback((pane: PaneId) => {
     // Kill only. The pane's own spawn effect is keyed on `started`, so the tab
@@ -227,6 +238,7 @@ export function App() {
               <TerminalGrid
                 key={`fleet-${generation}`}
                 started={started}
+                off={off}
                 selected={selectedPane}
                 onSelect={selectPane}
                 statuses={statuses}
@@ -263,6 +275,7 @@ export function App() {
                   started
                     ? {
                         statuses,
+                        off,
                         panes: fleet.panes,
                         gauges,
                         attention: attention.map,

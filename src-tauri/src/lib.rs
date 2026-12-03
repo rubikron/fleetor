@@ -21,6 +21,7 @@ pub mod fleet;
 /// tripwire).
 pub mod guardrail;
 pub mod integration;
+pub mod launch_spec;
 mod orphans;
 /// Where a pane is placed (WP-21) — the one module that owns the order a pane
 /// is brought up in. `placement::spawn`, which shapes the process itself, is its
@@ -45,16 +46,49 @@ use tauri::{Emitter, Manager, WindowEvent};
 /// that failed to launch.
 const WINDOW_REVEAL_FALLBACK_MS: u64 = 2500;
 
+/// A webview data store for this test root, stable across restarts; `None` outside
+/// test mode, which keeps the default store (D-220).
+fn webview_store() -> Option<[u8; 16]> {
+    std::env::var_os(placement::TEST_ROOT_ENV).filter(|r| !r.is_empty())?;
+    let root = placement::Layout::for_operator().root().to_string_lossy().into_owned();
+    let fnv = |seed: u64| {
+        root.bytes().fold(seed, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
+    };
+    let mut id = [0u8; 16];
+    id[..8].copy_from_slice(&fnv(0xcbf2_9ce4_8422_2325).to_be_bytes());
+    id[8..].copy_from_slice(&fnv(0x6c62_272e_07bb_0142).to_be_bytes());
+    Some(id)
+}
+
 pub fn run() {
+    let gate = Arc::new(GateHold::default());
+    let pending = launch_spec::PendingLaunch::default();
+    // A spec is applied before the window exists, so a bad one never opens it (D-221).
+    match launch_spec::path_from_args(std::env::args().skip(1)) {
+        Ok(None) => {}
+        Ok(Some(path)) => match launch_spec::apply_file(&path, &gate) {
+            Ok(()) => pending.set(),
+            Err(why) => {
+                eprintln!("fleetor-shell --launch {}: {why}", path.display());
+                std::process::exit(2);
+            }
+        },
+        Err(why) => {
+            eprintln!("fleetor-shell: {why}");
+            std::process::exit(2);
+        }
+    }
+
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(FleetState::default())
+        .manage(pending)
         // **The start gate's own state, managed for the app rather than for a
         // fleet** (WP-25 #36). The gate always describes the *next* fleet, so what
         // it renders from — the harness readings and the operator's seat selection
         // — cannot live on a fleet. A launch copies the seats onto the fleet it
         // builds (D-099).
-        .manage(Arc::new(GateHold::default()))
+        .manage(gate)
         .setup(|app| {
             // Before this session spawns anything of its own: reap whatever a
             // crash or Force Quit left running from the last one. The close
@@ -80,6 +114,16 @@ pub fn run() {
             )));
 
             spawn_attention_watch(app.handle().clone());
+            // Built here rather than by the runtime, so a test root gets a webview data
+            // store of its own and two instances never share `localStorage` (D-220,
+            // docs/notes/test-mode-notes.md).
+            let config =
+                app.config().app.windows.first().cloned().ok_or("no window in tauri.conf.json")?;
+            let mut window = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?;
+            if let Some(store) = webview_store() {
+                window = window.data_store_identifier(store);
+            }
+            window.build()?;
 
             // The window is created hidden (`visible: false` in tauri.conf.json)
             // so the frontend can apply the saved geometry before it is ever
@@ -136,6 +180,7 @@ pub fn run() {
             fleet::scoreboard_setups,
             fleet::scoreboard_setup_detail,
             fleet::scoreboard_teams,
+            launch_spec::fleet_take_pending_launch,
         ])
         .on_window_event(|window, event| {
             let WindowEvent::CloseRequested { .. } = event else { return };

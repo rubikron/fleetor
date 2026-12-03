@@ -32,6 +32,7 @@ All four workers render the same `worker.md`. They differ only in `{me}`, `{peer
 | `{broadcast_rule}` | the whole of `broadcast-rule.md` |
 | `{scaffolding}` | the whole of `scaffolding.md` |
 | `{vision_tenets}` | the whole of `vision-tenets.md` — orchestrator only |
+| `{integration}` | orch's integration worktree, an absolute path under the fleet's state root (D-223) — orchestrator only, optional |
 
 Anything else in braces is left alone — these are markdown files, not format strings, so `Vec<{}>` in prose survives.
 

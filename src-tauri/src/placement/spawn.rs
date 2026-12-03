@@ -73,7 +73,7 @@
 use std::path::{Path, PathBuf};
 
 use fleetor_core::brief::{render_orch_at, render_worker};
-use fleetor_core::pane::{PaneId, WORKER_SLOTS};
+use fleetor_core::pane::PaneId;
 use portable_pty::CommandBuilder;
 
 use super::harness::{Harness, HarnessSpec, Seat};
@@ -100,13 +100,6 @@ const ENV_FLEET_BIN: &str = "FLEETOR_FLEET_BIN";
 /// cannot drift by editing one side. What reads it is the spec; what reads the
 /// spec is the three attended builders below.
 pub(super) const ENV_CC_SECURESTORAGE_DIR: &str = "CLAUDE_SECURESTORAGE_CONFIG_DIR";
-
-/// The full pane roster the briefs describe. Every pane is told about every other
-/// one, whether or not it has been spawned yet — a brief is written once at spawn
-/// and the fleet fills in around it.
-fn roster() -> Vec<PaneId> {
-    PaneId::roster(&WORKER_SLOTS)
-}
 
 /// **Checkpoints 4 and 6 for an attended seat, off the spec (WP-25):** point the
 /// pane at its own configuration directory, and at the credential namespace the
@@ -204,6 +197,7 @@ pub(super) fn orch_command_with(
     model: Option<&str>,
     cwd: &Path,
     socket: &Path,
+    integration: &Path,
     config_dir: &Path,
     ctx: &PaneContext,
     program: Option<&str>,
@@ -225,9 +219,10 @@ pub(super) fn orch_command_with(
     // passes.
     let brief = render_orch_at(
         &ctx.orch_template,
-        &roster(),
+        &ctx.roster(),
         &ctx.worker_seats,
         &cwd.display().to_string(),
+        &integration.display().to_string(),
         &ctx.branch_prefix,
         ctx.startup,
     );
@@ -313,7 +308,7 @@ pub(super) fn worker_command_with(
     let brief = render_worker(
         &ctx.worker_template,
         pane,
-        &roster(),
+        &ctx.roster(),
         &cwd.display().to_string(),
         &ctx.branch_prefix,
     );
@@ -455,17 +450,22 @@ fn base_command_with(
     program: Option<&str>,
     args: &[String],
 ) -> CommandBuilder {
-    if let Some(stand_in) = program.map(str::trim).filter(|s| !s.is_empty()) {
-        return CommandBuilder::new(stand_in);
-    }
-    // Checkpoint 1 (WP-25): the program is the harness's, not this module's. The
-    // base arguments are already at the head of `args` — `Harness::command_args`
-    // puts them there, before anything per-seat — so there is one place that
-    // decides argument order rather than one per pane kind.
-    let mut cmd = CommandBuilder::new(harness.spec().program.bin);
-    for arg in args {
-        cmd.arg(arg);
-    }
+    let mut cmd = match program.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(stand_in) => CommandBuilder::new(stand_in),
+        None => {
+            // Checkpoint 1 (WP-25): the program is the harness's, not this module's. The
+            // base arguments are already at the head of `args` — `Harness::command_args`
+            // puts them there, before anything per-seat — so there is one place that
+            // decides argument order rather than one per pane kind.
+            let mut cmd = CommandBuilder::new(harness.spec().program.bin);
+            for arg in args {
+                cmd.arg(arg);
+            }
+            cmd
+        }
+    };
+    // No pane may learn it is under test (D-220).
+    cmd.env_remove(crate::placement::TEST_ROOT_ENV);
     cmd
 }
 
@@ -956,6 +956,7 @@ mod tests {
             None,
             cwd,
             socket,
+            Path::new("/tmp/integration"),
             config_dir,
             ctx,
             pane_program().as_deref(),

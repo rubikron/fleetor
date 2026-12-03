@@ -83,7 +83,11 @@ def shared(cwd: str) -> dict:
 def briefs() -> dict:
     orch = render(
         (PROMPTS / "orch.md").read_text(),
-        {**shared("/Users/you/your-repo"), "workers": peer_list("orch")},
+        {
+            **shared("/Users/you/your-repo"),
+            "workers": peer_list("orch"),
+            "integration": "/Users/you/.fleetor/_shell/worktrees/integration",
+        },
     )
     worker = render(
         (PROMPTS / "worker.md").read_text(),

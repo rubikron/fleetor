@@ -4260,6 +4260,7 @@ writable_roots = [{:?}, {:?}]
             None,
             Path::new("/tmp"),
             Path::new("/tmp/s.sock"),
+            Path::new("/tmp/integration"),
             Path::new("/tmp/cfg-orch"),
             &context,
             None,

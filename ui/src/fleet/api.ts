@@ -50,6 +50,11 @@ export function launchFleet(source: LaunchSource): Promise<BootSnapshot> {
   return invoke<BootSnapshot>("fleet_launch", { source });
 }
 
+/// `true` once, when `--launch <spec>` asked for a fleet at startup (D-221).
+export function takePendingLaunch(): Promise<boolean> {
+  return invoke<boolean>("fleet_take_pending_launch");
+}
+
 /// The live fleet configuration — what a click will run, and where.
 export function fetchConfig(): Promise<FleetConfig> {
   return invoke<FleetConfig>("fleet_config");
