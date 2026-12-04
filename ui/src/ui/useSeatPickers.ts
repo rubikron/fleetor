@@ -225,6 +225,9 @@ export function useSeatPickers(): SeatPickers {
         if (current === null) return current;
         let next = current.seats;
         for (const seat of seats) {
+          // An `off` seat stays off: the gate does not offer it (D-222).
+          const slot = paneSlot(seat);
+          if (slot !== null && next.workers[slot - 1] === null) continue;
           const chosen = choose(seatOf(next, seat), seat);
           remember(seat, chosen);
           next = withSeat(next, seat, chosen);
@@ -293,7 +296,7 @@ export function useSeatPickers(): SeatPickers {
   }, []);
 
   const workersAgree = useMemo(() => {
-    const workers = gate?.seats.workers ?? [];
+    const workers = (gate?.seats.workers ?? []).filter((seat) => seat !== null);
     return workers.every(
       (seat) => seat.harness === workers[0]?.harness && seat.model === workers[0]?.model,
     );
@@ -330,12 +333,15 @@ export function useSeatPickers(): SeatPickers {
 /// A remembered harness this build no longer registers is dropped, because there is
 /// no row to show it on.
 function restore(gate: GateState, remembered: Remembered): FleetSeats | null {
+  if (gate.from_spec) return null;
   const known = new Set(gate.harnesses.map((harness) => harness.name));
   let seats = gate.seats;
   let changed = false;
   for (const seat of PICKABLE_SEATS) {
     const harness = remembered.harness[seat];
     if (harness === undefined || !known.has(harness)) continue;
+    const slot = paneSlot(seat);
+    if (slot !== null && seats.workers[slot - 1] === null) continue;
     const was = seatOf(seats, seat);
     const perSeat = remembered.model[seat] ?? {};
     const model = harness in perSeat ? perSeat[harness] : SEAT_DEFAULT;

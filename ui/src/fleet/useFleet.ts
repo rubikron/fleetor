@@ -33,6 +33,7 @@ import {
   type FleetConfig,
   type FleetEvent,
   type MessageEvent,
+  type PaneId,
   type PaneIdentityMap,
   type TaskEvent,
 } from "./types";
@@ -63,6 +64,8 @@ function mergeChain(have: ChainEvent[], incoming: ChainEvent[]): ChainEvent[] {
 
 export interface FleetView {
   ready: boolean;
+  /// The fleet listeners are attached, so a launch's events will be heard.
+  listening: boolean;
   error: string | null;
   feed: FleetEvent[];
   messages: MessageEvent[];
@@ -88,8 +91,8 @@ export interface FleetView {
   /// Bring a fleet up (D-099). Feed, messages, pane identities and tasks reset
   /// when the backend says the verdict passed, and `onVerdictPassed` runs with
   /// them — so a refused launch resets nothing. Rejects with the backend's
-  /// `LaunchFailure`.
-  launch: (source: LaunchSource, onVerdictPassed: () => void) => Promise<void>;
+  /// `LaunchFailure`. Resolves with the seats this fleet left `off` (D-222).
+  launch: (source: LaunchSource, onVerdictPassed: () => void) => Promise<PaneId[]>;
 }
 
 function asFailure(e: unknown): LaunchFailure {
@@ -110,6 +113,7 @@ export function useFleet(): FleetView {
   const [panes, setPanes] = useState<PaneIdentityMap>({});
   const [configNonce, setConfigNonce] = useState(0);
   const listenerReady = useRef(false);
+  const [listening, setListening] = useState(false);
   // The reset a launch in flight is owed, taken exactly once.
   const owedReset = useRef<(() => void) | null>(null);
 
@@ -167,9 +171,10 @@ export function useFleet(): FleetView {
     async (source: LaunchSource, onVerdictPassed: () => void) => {
       owedReset.current = onVerdictPassed;
       try {
-        await launchFleet(source);
+        const snap = await launchFleet(source);
         reset();
         setReady(true);
+        return snap.off;
       } catch (e) {
         const failure = asFailure(e);
         if (failure.torn_down) {
@@ -224,6 +229,7 @@ export function useFleet(): FleetView {
           return;
         }
         listenerReady.current = true;
+        setListening(true);
       } catch (e) {
         if (!cancelled) setError(String(e));
       }
@@ -278,6 +284,7 @@ export function useFleet(): FleetView {
 
   return {
     ready,
+    listening,
     error,
     feed,
     messages,

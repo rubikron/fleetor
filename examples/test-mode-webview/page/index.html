@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<script>
+  // Reports what this window's localStorage held, writes the value it was given,
+  // and navigates to a URL the Rust side intercepts.
+  const write = new URLSearchParams(location.search).get("write");
+  let before = null, error = null;
+  try {
+    before = localStorage.getItem("probe");
+    localStorage.setItem("probe", write);
+  } catch (e) {
+    error = String(e);
+  }
+  location.href = "spike://result?" + encodeURIComponent(JSON.stringify({ origin: location.origin, before, error }));
+</script>

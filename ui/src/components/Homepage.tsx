@@ -9,7 +9,7 @@ import {
 } from "../fleet/types";
 import type { RunsView } from "../fleet/useRuns";
 import { useSeatPickers } from "../ui/useSeatPickers";
-import { SeatRow } from "./StartGate";
+import { OffRow, SeatRow } from "./StartGate";
 import { HomeCards, type HomeCardsProps } from "./MissionControl";
 
 const DEBOUNCE_MS = 600;
@@ -107,11 +107,12 @@ export function Homepage({
 
   const gate = pickers.gate;
   const workers = gate?.seats.workers ?? [];
-  const workerHarnesses = [...new Set(workers.map((s) => s.harness))];
+  const live = workers.filter((s) => s !== null);
+  const workerHarnesses = [...new Set(live.map((s) => s.harness))];
   const refusals = gate?.verdict.refusals ?? [];
 
   const configSummary = gate
-    ? `${gate.seats.orch.harness} orch · ${workerHarnesses.join(", ")} workers · ${workers.length} seats`
+    ? `${gate.seats.orch.harness} orch · ${workerHarnesses.join(", ")} workers · ${live.length} seats`
     : pickers.loading
       ? "loading…"
       : "unavailable";
@@ -214,6 +215,7 @@ export function Homepage({
               />
               {WORKER_SLOTS.map((slot) => {
                 const seat = workers[slot - 1];
+                if (seat === null) return <OffRow key={slot} slot={slot} />;
                 if (!seat) return null;
                 return (
                   <SeatRow
