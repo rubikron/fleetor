@@ -62,11 +62,6 @@ impl Counts {
         };
         *slot += 1;
     }
-
-    /// Whether anything was counted.
-    pub fn is_zero(&self) -> bool {
-        *self == Counts::default()
-    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -130,7 +125,6 @@ pub struct Window {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TaskFinding {
     pub task: u64,
-    pub parent: Option<u64>,
     pub outcome: String,
     /// The seat credited: the one that owned the task when last taken up.
     pub seat: PaneId,
@@ -352,7 +346,6 @@ fn replay_task(
     seen: &mut BTreeSet<PaneId>,
     found: &mut Found,
 ) {
-    let mut parent = None;
     let mut outcome = String::new();
     let mut owner: Option<PaneId> = None;
     let mut last_taker: Option<PaneId> = None;
@@ -381,11 +374,7 @@ fn replay_task(
             continue;
         };
         match entry {
-            ChainEntry::Opened { block } => {
-                parent = block.parent;
-                outcome = block.outcome.clone();
-            }
-            ChainEntry::Attached { new, .. } => parent = Some(*new),
+            ChainEntry::Opened { block } => outcome = block.outcome.clone(),
             ChainEntry::Edited { field: crate::task::Field::Outcome, new, .. } => {
                 outcome = new.join("\n");
             }
@@ -526,7 +515,6 @@ fn replay_task(
         && status != TaskStatus::Dropped;
     found.tasks.push(TaskFinding {
         task: number,
-        parent,
         outcome,
         seat,
         claimed_by: claimed,
@@ -581,122 +569,6 @@ pub fn quotes_task(text: &str, n: u64) -> bool {
         }
     }
     false
-}
-
-/// Input and output tokens as the vendor counted them.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
-pub struct TokenPair {
-    pub input: u64,
-    pub output: u64,
-}
-
-impl TokenPair {
-    fn add(&mut self, o: TokenPair) {
-        self.input += o.input;
-        self.output += o.output;
-    }
-}
-
-/// One model call: when it happened and what it counted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Call {
-    pub at_ms: i64,
-    pub tokens: TokenPair,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct GoalGroup {
-    pub goal: Option<u64>,
-    pub title: Option<String>,
-    pub tasks: u32,
-    pub accepted: u32,
-    pub rework_rounds: u32,
-    pub receipt_only: u32,
-    pub seats: Vec<PaneId>,
-    /// Tokens in the windows of this goal's tasks; `None` when any seat that
-    /// worked on it has no per-call timeline (codex, cursor): unavailable, not zero.
-    pub tokens: Option<TokenPair>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
-pub struct GoalComparison {
-    pub groups: Vec<GoalGroup>,
-    /// Per seat, tokens in no task's window (review work, planning, idle turns).
-    pub unattributed: Vec<(PaneId, TokenPair)>,
-}
-
-/// Group a lineage's tasks by their goal and spread each seat's calls over the
-/// windows it held tasks.
-///
-/// **The approximation:** a call belongs to the window of its seat that contains
-/// it, and where windows overlap, to the one that started last. A seat that
-/// reviews a peer mid-task charges that spend to the task it holds. A call in no
-/// window is unattributed and is reported, never dropped. Groups come in goal
-/// order, no-goal last.
-pub fn by_goal(board: &Scoreboard, timelines: &BTreeMap<PaneId, Vec<Call>>) -> GoalComparison {
-    let mut spent: BTreeMap<u64, TokenPair> = BTreeMap::new();
-    let mut unattributed = Vec::new();
-    for (seat, calls) in timelines {
-        let mut windows: Vec<(u64, &Window)> = board
-            .tasks
-            .iter()
-            .flat_map(|t| t.windows.iter().filter(|w| w.seat == *seat).map(move |w| (t.task, w)))
-            .collect();
-        windows.sort_by_key(|(_, w)| std::cmp::Reverse(w.from_ms));
-        let mut loose = TokenPair::default();
-        for call in calls {
-            let hit = windows.iter().find(|(_, w)| {
-                call.at_ms >= w.from_ms && w.to_ms.is_none_or(|end| call.at_ms < end)
-            });
-            match hit {
-                Some((task, _)) => spent.entry(*task).or_default().add(call.tokens),
-                None => loose.add(call.tokens),
-            }
-        }
-        unattributed.push((*seat, loose));
-    }
-
-    let mut groups: BTreeMap<Option<u64>, GoalGroup> = BTreeMap::new();
-    for t in &board.tasks {
-        let g = groups.entry(t.parent).or_insert_with(|| GoalGroup {
-            goal: t.parent,
-            title: t
-                .parent
-                .and_then(|p| board.goals.iter().find(|g| g.task == p).map(|g| g.outcome.clone())),
-            tasks: 0,
-            accepted: 0,
-            rework_rounds: 0,
-            receipt_only: 0,
-            seats: Vec::new(),
-            tokens: Some(TokenPair::default()),
-        });
-        g.tasks += 1;
-        g.rework_rounds += t.rework_rounds;
-        match t.standing {
-            Standing::Accepted => g.accepted += 1,
-            Standing::ReceiptOnly => g.receipt_only += 1,
-            _ => {}
-        }
-        for seat in &t.claimed_by {
-            if !g.seats.contains(seat) {
-                g.seats.push(*seat);
-            }
-        }
-        let measured = t.claimed_by.iter().all(|s| timelines.contains_key(s));
-        g.tokens = match (g.tokens, measured) {
-            (Some(mut sum), true) => {
-                sum.add(spent.get(&t.task).copied().unwrap_or_default());
-                Some(sum)
-            }
-            _ => None,
-        };
-    }
-    let mut groups: Vec<GoalGroup> = groups.into_values().collect();
-    groups.sort_by_key(|g| (g.goal.is_none(), g.goal));
-    for g in &mut groups {
-        g.seats.sort();
-    }
-    GoalComparison { groups, unattributed }
 }
 
 // --- setups across runs (WP-38, D-204, D-205, D-206) ------------------------------
@@ -1822,7 +1694,6 @@ mod tests {
         assert_eq!(w1.total.reviews_met, 1);
         assert_eq!(seat(&board, W2).total.reviews_given, 1);
         assert_eq!(board.tasks[0].standing, Standing::Accepted);
-        assert_eq!(board.tasks[0].parent, Some(9));
     }
 
     #[test]
@@ -1970,66 +1841,6 @@ mod tests {
     #[test]
     fn a_log_with_nothing_counted_has_no_seats() {
         assert!(tally(&[], &[], LIN, &one_run()).seats.is_empty());
-    }
-
-    fn at(task: u64, from: PaneId, at: i64, entry: ChainEntry) -> FleetEvent {
-        line(task, from, at, "r1", entry)
-    }
-
-    fn goal_nine() -> FleetEvent {
-        let mut b = block(None);
-        b.kind = Kind::Goal;
-        b.outcome = "one grammar".into();
-        at(9, PaneId::Orch, 0, ChainEntry::Opened { block: b })
-    }
-
-    fn pair(input: u64, output: u64) -> TokenPair {
-        TokenPair { input, output }
-    }
-
-    fn call(at_ms: i64, input: u64) -> Call {
-        Call { at_ms, tokens: pair(input, 1) }
-    }
-
-    /// Calls land in the window of the task the seat held; the most recently taken
-    /// task wins an overlap; a call in no window is unattributed, not dropped.
-    #[test]
-    fn spend_is_spread_over_task_windows_and_the_rest_is_unattributed() {
-        let chain = vec![
-            goal_nine(),
-            at(1, PaneId::Orch, 1, ChainEntry::Opened { block: block(Some(9)) }),
-            at(2, PaneId::Orch, 1, ChainEntry::Opened { block: block(Some(9)) }),
-            at(1, W1, 10, take()),
-            at(2, W1, 15, take()),
-            at(2, W1, 30, release()),
-            at(1, W1, 40, release()),
-        ];
-        let board = tally(&[], &chain, LIN, &one_run());
-        let mut timelines = BTreeMap::new();
-        timelines
-            .insert(W1, vec![call(5, 100), call(12, 1), call(20, 10), call(35, 1000), call(50, 7)]);
-        let cmp = by_goal(&board, &timelines);
-        assert_eq!(cmp.groups.len(), 1);
-        let g = &cmp.groups[0];
-        assert_eq!((g.goal, g.title.as_deref(), g.tasks), (Some(9), Some("one grammar"), 2));
-        // Task 1 is held [10, 40) and task 2 [15, 30); where they overlap the later
-        // take-up wins, so call 20 is task 2's and calls 12 and 35 are task 1's.
-        assert_eq!(g.tokens, Some(pair(1 + 10 + 1000, 3)), "calls 12, 20 and 35 are in windows");
-        assert_eq!(cmp.unattributed, vec![(W1, pair(107, 2))], "calls 5 and 50 are in none");
-    }
-
-    /// A task on a seat with no per-call timeline is unavailable, not zero.
-    #[test]
-    fn a_goal_touching_a_seat_with_no_timeline_has_no_token_figure() {
-        let chain = vec![
-            goal_nine(),
-            at(1, PaneId::Orch, 1, ChainEntry::Opened { block: block(Some(9)) }),
-            at(1, W2, 10, take()),
-        ];
-        let board = tally(&[], &chain, LIN, &one_run());
-        let cmp = by_goal(&board, &BTreeMap::new());
-        assert_eq!(cmp.groups[0].tokens, None);
-        assert_eq!(cmp.groups[0].seats, vec![W2]);
     }
 
     // --- setups (WP-38) ---

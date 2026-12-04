@@ -316,7 +316,7 @@ impl Harness for Cursor {
 
     /// The blobs table was searched for token, usage and cost and only prompt text
     /// matched (`scoreboard-notes.md`), so there is nothing to read (D-165).
-    fn read_spend(&self, _dir: &Path, _detail: SpendDetail) -> Result<SpendLedger, SpendGap> {
+    fn read_spend(&self, _dir: &Path) -> Result<SpendLedger, SpendGap> {
         Err(SpendGap::Unavailable("cursor writes no local spend figure".into()))
     }
 }
