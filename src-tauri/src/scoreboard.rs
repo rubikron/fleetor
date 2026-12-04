@@ -598,19 +598,8 @@ fn lineage_read(cache: &LineageCache, runs_dir: &Path, id: &str) -> Result<Cache
     Ok(entry)
 }
 
-/// Regroup the archives and the live run by setup, kept by `filter`. The live run,
-/// when it is a reopen, already holds its lineage's archived runs, so that lineage is
-/// read once, from the live stores.
-pub fn setups_all(runs_dir: &Path, live: Option<LiveRun<'_>>, filter: &Filter) -> SetupsView {
-    setups_cached(&CACHE, runs_dir, live, filter)
-}
-
 struct Read {
-    board: Scoreboard,
-    facts: Vec<RunFact>,
-    fleets: Vec<RunFleet>,
-    attention: Vec<Option<Vec<AttentionLine>>>,
-    spend: Vec<SpendFigure>,
+    entry: CachedLineage,
     live: bool,
 }
 
@@ -623,20 +612,13 @@ fn read_lineages(
     let mut errors = Vec::new();
     for row in runs::list(runs_dir) {
         match lineage_read(cache, runs_dir, &row.id) {
-            Ok(entry) => {
-                errors.extend(entry.count_errors);
+            Ok(mut entry) => {
+                errors.append(&mut entry.count_errors);
                 if live.as_ref().is_some_and(|l| l.view.lineage == entry.lineage) {
                     continue;
                 }
-                errors.extend(entry.spend_errors);
-                reads.push(Read {
-                    board: entry.board,
-                    facts: entry.facts,
-                    fleets: entry.fleets,
-                    attention: entry.attention,
-                    spend: entry.spend,
-                    live: false,
-                });
+                errors.append(&mut entry.spend_errors);
+                reads.push(Read { entry, live: false });
             }
             Err(e) => errors.push(ReadNote { run: row.id.clone(), what: e }),
         }
@@ -671,22 +653,32 @@ fn read_lineages(
                     .collect(),
             });
         }
-        reads.push(Read {
+        let entry = CachedLineage {
+            stamp: Vec::new(),
+            lineage: live.view.lineage.clone(),
             board: live.view.board.clone(),
             facts,
             fleets,
             attention,
             spend,
-            live: true,
-        });
+            count_errors: Vec::new(),
+            spend_errors: Vec::new(),
+        };
+        reads.push(Read { entry, live: true });
     }
     (reads, errors)
 }
 
 fn lineages_of(reads: &[Read]) -> impl Iterator<Item = Lineage<'_>> {
-    reads.iter().map(|r| Lineage { board: &r.board, runs: &r.facts, spend: &r.spend })
+    reads.iter().map(|r| {
+        let e = &r.entry;
+        Lineage { board: &e.board, runs: &e.facts, spend: &e.spend }
+    })
 }
 
+/// Regroup the archives and the live run by setup, kept by `filter`. The live run,
+/// when it is a reopen, already holds its lineage's archived runs, so that lineage is
+/// read once, from the live stores.
 pub fn setups_cached(
     cache: &LineageCache,
     runs_dir: &Path,
@@ -706,17 +698,9 @@ pub fn teams_cached(
     filter: &Filter,
 ) -> TeamsView {
     let (reads, errors) = read_lineages(cache, runs_dir, live);
-    let teams = teams_filtered(
-        reads
-            .iter()
-            .map(|r| (Lineage { board: &r.board, runs: &r.facts, spend: &r.spend }, &r.fleets[..])),
-        filter,
-    );
+    let teams =
+        teams_filtered(lineages_of(&reads).zip(reads.iter().map(|r| &r.entry.fleets[..])), filter);
     TeamsView { teams, lineages: reads.len(), errors }
-}
-
-pub fn teams_all(runs_dir: &Path, live: Option<LiveRun<'_>>, filter: &Filter) -> TeamsView {
-    teams_cached(&CACHE, runs_dir, live, filter)
 }
 
 /// The evidence behind one setup's row (WP-38, D-204): the same lineages and filter as
@@ -768,8 +752,8 @@ pub fn setup_detail_cached(
     detail.guardrail = guardrail_of(journal, &reads, filter, key, detail.n);
     detail.availability = availability(
         reads.iter().flat_map(|r| {
-            r.fleets.iter().zip(&r.attention).map(|(fleet, lines)| AttendedRun {
-                facts: &r.facts,
+            r.entry.fleets.iter().zip(&r.entry.attention).map(|(fleet, lines)| AttendedRun {
+                facts: &r.entry.facts,
                 fleet,
                 lines: lines.as_deref(),
             })
@@ -791,7 +775,7 @@ fn guardrail_of(
     n: u32,
 ) -> Guardrail {
     let Ok(text) = std::fs::read_to_string(journal) else { return Guardrail::NotAvailable };
-    let Some(read) = reads.iter().find(|r| r.live).or(reads.first()) else {
+    let Some(Read { entry: read, .. }) = reads.iter().find(|r| r.live).or(reads.first()) else {
         return Guardrail::NotAvailable;
     };
     let kept = read.facts.last().is_some_and(|f| filter.keeps(&read.facts, &f.run));
@@ -1131,7 +1115,7 @@ mod tests {
         write_tasks(&runs, "b", &[t1]);
         write_tasks(&runs, "c", &[task(1, "c", "c", vec![(w1, take())])]);
 
-        let all = setups_all(&runs, None, &Filter::default());
+        let all = setups_cached(&LineageCache::default(), &runs, None, &Filter::default());
         assert_eq!(all.lineages, 2, "a and b are one lineage");
         let row = &all.setups.rows[0];
         assert_eq!(
@@ -1147,7 +1131,8 @@ mod tests {
             repo: None,
             attention: &runs.join(crate::attention_record::FILE),
         };
-        let with_live = setups_all(&runs, Some(live_run), &Filter::default());
+        let with_live =
+            setups_cached(&LineageCache::default(), &runs, Some(live_run), &Filter::default());
         assert_eq!(with_live.lineages, 2);
         assert_eq!(with_live.setups.rows[0].n, 1, "c's archive is replaced by the live view");
     }
