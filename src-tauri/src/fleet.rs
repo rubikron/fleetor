@@ -2047,8 +2047,52 @@ fn task_actions(
     bounds.dedup();
     let found = seat.find(owner.pane, &owner.run);
     let name = found.as_ref().map_or("this harness", |(h, _)| h.spec().name).to_string();
-    let calls = found.and_then(|(h, dir)| h.read_actions(&dir));
+    let calls = found.and_then(|(h, dir)| cached_actions(h, &dir));
     crate::timeline::actions(&by, &name, &bounds, calls)
+}
+
+/// Every file under `dir`, by path, size and modification time: a transcript that
+/// grew or changed reads differently.
+type Fingerprint = Vec<(PathBuf, u64, Option<std::time::SystemTime>)>;
+
+fn fingerprint(dir: &Path) -> Fingerprint {
+    let mut out = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(at) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&at) else { continue };
+        for entry in entries.flatten() {
+            let Ok(meta) = entry.metadata() else { continue };
+            if meta.is_dir() {
+                stack.push(entry.path());
+            } else {
+                out.push((entry.path(), meta.len(), meta.modified().ok()));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// A seat's tool calls, re-read only when its transcripts change, so the task
+/// page's poll does not re-parse whole transcripts every few seconds.
+fn cached_actions(h: &dyn placement::Harness, dir: &Path) -> Option<Vec<harness::Action>> {
+    type Cache = std::collections::HashMap<PathBuf, (Fingerprint, Option<Vec<harness::Action>>)>;
+    static CACHE: std::sync::LazyLock<Mutex<Cache>> = std::sync::LazyLock::new(Default::default);
+    const KEEP: usize = 32;
+    let print = fingerprint(dir);
+    if let Some((seen, calls)) = CACHE.lock().ok()?.get(dir) {
+        if *seen == print {
+            return calls.clone();
+        }
+    }
+    let calls = h.read_actions(dir);
+    if let Ok(mut cache) = CACHE.lock() {
+        if cache.len() >= KEEP {
+            cache.clear();
+        }
+        cache.insert(dir.to_path_buf(), (print, calls.clone()));
+    }
+    calls
 }
 
 /// How the live fleet's worker branches stand against trunk and the integration
@@ -2878,6 +2922,38 @@ mod tests {
     use fleetor_core::wire::{Hello, Op, OpResult};
     use fleetor_ipc::Client;
     use std::time::Duration;
+
+    /// A seat's tool calls are read once and served from the cache until a
+    /// transcript changes: an unreadable but unchanged file still answers, and a
+    /// grown one is read again.
+    #[test]
+    fn tool_calls_are_re_read_only_when_a_transcript_changes() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir =
+            std::env::temp_dir().join(format!("fleetor-cached-actions-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("p")).unwrap();
+        let file = dir.join("p").join("s.jsonl");
+        let fixture = include_str!("../tests/fixtures/actions/claude-code.jsonl");
+        std::fs::write(&file, fixture).unwrap();
+        let h = placement::harness::by_name("claude-code").unwrap();
+
+        let first = cached_actions(h, &dir).expect("a readable transcript");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+        assert_eq!(
+            cached_actions(h, &dir).as_ref(),
+            Some(&first),
+            "unchanged: served from the cache"
+        );
+
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let line = fixture.lines().find(|l| l.contains("\"tool_use\"")).unwrap();
+        let grown = line.replace("\"toolu_", "\"toolu_again_");
+        std::fs::write(&file, format!("{fixture}{grown}\n")).unwrap();
+        let again = cached_actions(h, &dir).expect("a readable transcript");
+        assert!(again.len() > first.len(), "a grown transcript is read again");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// The target-shaped view of [`merge_config_key`], so these tests read as
     /// what they are about. `write_target` calls the generic writer directly.
