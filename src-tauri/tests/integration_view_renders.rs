@@ -2,94 +2,18 @@
 //! The harness is `task_view_renders.rs`'s; it skips loudly rather than fails
 //! when the JS toolchain is absent (developing.md §3, C63).
 
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::process::Command;
-
 const COMPONENT: &str = "ui/src/components/IntegrationView.tsx";
 const PROBE: &str = "src-tauri/tests/integration_probe/render.tsx";
-const BUNDLER: &str = "node_modules/.bin/esbuild";
-const RUNTIME: &str = "node";
 
-fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("src-tauri has a parent").to_path_buf()
-}
+#[path = "common/render.rs"]
+mod render;
 
-fn announce(lines: &[String]) {
-    let banner = lines.iter().map(|l| format!("| {l}")).collect::<Vec<_>>().join("\n");
-    let stderr = std::io::stderr();
-    let mut stderr = stderr.lock();
-    let _ = stderr.write_all(format!("\n{banner}\n").as_bytes());
-    let _ = stderr.flush();
+fn markup(all: &serde_json::Value, key: &str) -> String {
+    render::markup(all, key).replace("<!-- -->", "")
 }
 
 fn rendered() -> Option<serde_json::Value> {
-    let root = repo_root();
-    for required in [PROBE, COMPONENT] {
-        assert!(
-            root.join(required).is_file(),
-            "{required} is part of this test; it is a deleted component or probe, not an absent \
-             toolchain (C63). Restore it; do not delete this test."
-        );
-    }
-    let bundler = root.join(BUNDLER);
-    if !bundler.is_file() {
-        announce(&[
-            format!("SKIPPED: the Integration view render tier: {BUNDLER} is not installed."),
-            "  Run `npm install`. Nothing about the view's markup was measured.".into(),
-        ]);
-        return None;
-    }
-    let bundle = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("integration_probe-{:?}.cjs", std::thread::current().id()));
-    let built = Command::new(&bundler)
-        .arg(root.join(PROBE))
-        .args(["--bundle", "--platform=node", "--format=cjs", "--jsx=automatic"])
-        .arg(format!("--outfile={}", bundle.display()))
-        .arg("--log-level=warning")
-        .current_dir(&root)
-        .output();
-    let built = match built {
-        Ok(out) => out,
-        Err(e) => {
-            announce(&[format!(
-                "SKIPPED: the Integration view render tier: could not run {BUNDLER}: {e}."
-            )]);
-            return None;
-        }
-    };
-    assert!(
-        built.status.success(),
-        "bundling {PROBE} failed; it imports the real {COMPONENT}:\n{}\n{}",
-        String::from_utf8_lossy(&built.stdout),
-        String::from_utf8_lossy(&built.stderr)
-    );
-    let ran = match Command::new(RUNTIME).arg(&bundle).current_dir(&root).output() {
-        Ok(out) => out,
-        Err(e) => {
-            announce(&[format!(
-                "SKIPPED: the Integration view render tier: no `{RUNTIME}` on PATH ({e})."
-            )]);
-            return None;
-        }
-    };
-    assert!(
-        ran.status.success(),
-        "{PROBE} did not render; this is the component throwing:\n{}",
-        String::from_utf8_lossy(&ran.stderr)
-    );
-    let out = String::from_utf8_lossy(&ran.stdout).to_string();
-    Some(
-        serde_json::from_str(&out)
-            .unwrap_or_else(|e| panic!("{PROBE} must print JSON: {e}\n{out}")),
-    )
-}
-
-fn markup(all: &serde_json::Value, key: &str) -> String {
-    all.get(key)
-        .and_then(|v| v.as_str())
-        .unwrap_or_else(|| panic!("{PROBE} printed no `{key}`"))
-        .replace("<!-- -->", "")
+    render::probe(PROBE, &[PROBE, COMPONENT], "Integration view render")
 }
 
 fn rows(html: &str) -> Vec<String> {

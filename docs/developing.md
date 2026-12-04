@@ -147,11 +147,11 @@ scripts/window-shot.sh <out.png>
 `<view>-<theme>.png` in headless Chrome for `home terminals feed tasks integration history
 scoreboard task gate`, light and dark. The page's Tauri bridge is replaced by
 `scripts/ui-shots/shim.js`, injected into the copied `index.html` only, which answers each
-command and event from `scripts/ui-shots/fixtures.json`, fixes the clock and time zone, and
+command and event from fixtures that `scripts/ui-shots/gen-fixtures.ts` prints on each run, fixes the clock and time zone, and
 clicks through to the view. No window, no agents, no Screen Recording. Shots are the
 viewport, 1500×1000; set `SHOT_SIZE=1500,1900` for a taller page. A command the shim
-does not answer fails the run naming it; add it to `answers` in the shim. Regenerate the
-fixtures with `bun scripts/ui-shots/gen-fixtures.ts > scripts/ui-shots/fixtures.json`.
+does not answer fails the run naming it; add it to `answers` in the shim, and change the
+fixtures in `gen-fixtures.ts`.
 `?integration=conflict|level|detached|none` on the page URL swaps the Integration fixture for that readiness state (`SHOT_QUERY='&integration=conflict' scripts/ui-shots.sh out integration`).
 
 `window-shot.sh` captures the real running app window. When macOS denies Screen Recording it
