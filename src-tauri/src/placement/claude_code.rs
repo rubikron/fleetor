@@ -365,8 +365,8 @@ impl Harness for ClaudeCode {
         last_turn_verdict(&read_tail(&path, ATTENTION_TAIL_BYTES)?)
     }
 
-    fn read_spend(&self, dir: &Path, detail: SpendDetail) -> Result<SpendLedger, SpendGap> {
-        read_spend_under(dir, self.spec().transcript.file_ext, detail)
+    fn read_spend(&self, dir: &Path) -> Result<SpendLedger, SpendGap> {
+        read_spend_under(dir, self.spec().transcript.file_ext)
     }
 
     fn read_actions(&self, dir: &Path) -> Option<Vec<Action>> {
@@ -910,7 +910,6 @@ const COST_TAIL_BYTES: u64 = 64 * 1024;
 #[derive(Default)]
 struct Pass {
     compactions: u32,
-    calls: Vec<CallSpend>,
     summed: Tokens,
 }
 
@@ -921,20 +920,18 @@ struct Pass {
 /// session that has not ended has no price, so its tokens are the sum of its calls,
 /// each counted once by `message.id`, and its price is absent with the reason.
 /// `hasUnknownModelCost` withholds the price too. Nothing is computed from tokens.
-fn read_spend_under(dir: &Path, ext: &str, detail: SpendDetail) -> Result<SpendLedger, SpendGap> {
+fn read_spend_under(dir: &Path, ext: &str) -> Result<SpendLedger, SpendGap> {
     let mut files = crate::runs::transcript_files_for(dir, ext);
     files.sort();
     if files.is_empty() {
         return Err(SpendGap::Unavailable("this seat wrote no transcript".into()));
     }
     let mut sessions = Vec::new();
-    let mut calls = Vec::new();
     for file in &files {
         let id = file.file_stem().and_then(|s| s.to_str()).unwrap_or_default().to_string();
         let cost = cost_state(file).map_err(|e| SpendGap::Unreadable(format!("{}: {e}", id)))?;
-        let tokens_needed = cost.is_none() || detail == SpendDetail::Timeline;
         let pass =
-            scan(file, tokens_needed).map_err(|e| SpendGap::Unreadable(format!("{}: {e}", id)))?;
+            scan(file, cost.is_none()).map_err(|e| SpendGap::Unreadable(format!("{}: {e}", id)))?;
         let (usd, note, tokens) = match cost {
             Some(cost) if cost.unknown => (
                 None,
@@ -949,15 +946,13 @@ fn read_spend_under(dir: &Path, ext: &str, detail: SpendDetail) -> Result<SpendL
             ),
         };
         sessions.push(SessionSpend { id, usd, note, tokens, compactions: pass.compactions });
-        calls.extend(pass.calls);
     }
-    calls.sort_by_key(|c| c.at_ms);
     let unit = if sessions.iter().all(|s| s.usd.is_some()) {
         "list price at session end"
     } else {
         "list price at session end; tokens while live"
     };
-    Ok(SpendLedger { unit, priced: true, note: None, sessions, calls })
+    Ok(SpendLedger { unit, priced: true, note: None, sessions })
 }
 
 struct CostState {
@@ -1039,9 +1034,6 @@ fn scan(file: &Path, calls: bool) -> std::io::Result<Pass> {
                 }
             }
             pass.summed = pass.summed.plus(tokens);
-            if let Some(at_ms) = entry.get("timestamp").and_then(|v| v.as_str()).and_then(iso_ms) {
-                pass.calls.push(CallSpend { at_ms, tokens });
-            }
         }
     }
     Ok(pass)
@@ -1538,7 +1530,7 @@ mod tests {
                 ],
             )],
         );
-        let ledger = ClaudeCode.read_spend(&dir, SpendDetail::Totals).unwrap();
+        let ledger = ClaudeCode.read_spend(&dir).unwrap();
         let s = &ledger.sessions[0];
         assert_eq!((s.id.as_str(), s.usd, s.compactions), ("s1", Some(4.43), 2));
         assert_eq!(
@@ -1553,14 +1545,13 @@ mod tests {
             }
         );
         assert_eq!(ledger.unit, "list price at session end");
-        assert!(ledger.calls.is_empty(), "totals do not walk calls");
     }
 
     /// A price the vendor flagged unknown is withheld, with the tokens kept.
     #[test]
     fn an_unknown_model_cost_is_refused_not_shown() {
         let dir = spend_dir("unknown", &[("s1.jsonl", vec![cost_line(9.9, true, 40)])]);
-        let ledger = ClaudeCode.read_spend(&dir, SpendDetail::Totals).unwrap();
+        let ledger = ClaudeCode.read_spend(&dir).unwrap();
         let s = &ledger.sessions[0];
         assert_eq!(s.usd, None);
         assert!(s.note.as_deref().unwrap().contains("hasUnknownModelCost"));
@@ -1568,7 +1559,7 @@ mod tests {
     }
 
     /// A session with no cost-state has no price, and its tokens are the calls
-    /// summed once by message id, which is also the timeline.
+    /// summed once by message id.
     #[test]
     fn a_live_session_has_tokens_and_no_price_and_counts_each_call_once() {
         let dir = spend_dir(
@@ -1582,23 +1573,18 @@ mod tests {
                 ],
             )],
         );
-        let ledger = ClaudeCode.read_spend(&dir, SpendDetail::Timeline).unwrap();
+        let ledger = ClaudeCode.read_spend(&dir).unwrap();
         let s = &ledger.sessions[0];
         assert_eq!(s.usd, None);
         assert_eq!((s.tokens.input, s.tokens.output), (5, 12));
         assert!(s.note.as_deref().unwrap().contains("had not ended"));
-        assert_eq!(ledger.calls.len(), 2);
-        assert_eq!(ledger.calls[0].at_ms, 1_792_289_231_123);
     }
 
     /// A seat that never ran has no transcript and says so rather than reading zero.
     #[test]
     fn a_seat_with_no_transcript_is_unavailable() {
         let dir = spend_dir("none", &[]);
-        assert!(matches!(
-            ClaudeCode.read_spend(&dir, SpendDetail::Totals),
-            Err(SpendGap::Unavailable(_))
-        ));
+        assert!(matches!(ClaudeCode.read_spend(&dir), Err(SpendGap::Unavailable(_))));
     }
 
     #[test]

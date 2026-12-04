@@ -432,7 +432,7 @@ impl Harness for OpenCode {
 
     /// Each session file's `session.step.ended` events: every step's own tokens,
     /// summed (D-151). The vendor's `cost` field is not read (D-165).
-    fn read_spend(&self, dir: &Path, detail: SpendDetail) -> Result<SpendLedger, SpendGap> {
+    fn read_spend(&self, dir: &Path) -> Result<SpendLedger, SpendGap> {
         let ext = self.spec().transcript.file_ext;
         let mut files = crate::runs::transcript_files_for(dir, ext);
         files.sort();
@@ -440,7 +440,6 @@ impl Harness for OpenCode {
             return Err(SpendGap::Unavailable("this seat wrote no session".into()));
         }
         let mut sessions = Vec::new();
-        let mut calls = Vec::new();
         for file in files {
             let id = file.file_stem().and_then(|s| s.to_str()).unwrap_or_default().to_string();
             let text = std::fs::read_to_string(&file)
@@ -453,25 +452,18 @@ impl Harness for OpenCode {
                 }
                 let t = &event["data"]["tokens"];
                 let n = |v: &Value| v.as_u64().unwrap_or(0);
-                let step = Tokens {
+                tokens = tokens.plus(Tokens {
                     total: 0,
                     input: n(&t["input"]),
                     output: n(&t["output"]),
                     reasoning: n(&t["reasoning"]),
                     cache_read: n(&t["cache"]["read"]),
                     cache_write: n(&t["cache"]["write"]),
-                };
-                tokens = tokens.plus(step);
-                if detail == SpendDetail::Timeline {
-                    if let Some(at_ms) = event["created"].as_i64() {
-                        calls.push(CallSpend { at_ms, tokens: step });
-                    }
-                }
+                });
             }
             sessions.push(SessionSpend { id, usd: None, note: None, tokens, compactions: 0 });
         }
-        calls.sort_by_key(|c| c.at_ms);
-        Ok(SpendLedger { unit: "tokens", priced: false, note: None, sessions, calls })
+        Ok(SpendLedger { unit: "tokens", priced: false, note: None, sessions })
     }
 
     /// Each `session.tool.called` event, named by its `session.tool.input.started`.
@@ -727,13 +719,10 @@ mod tests {
         ];
         std::fs::write(dir.join("ses_a.jsonl"), lines.join("\n")).unwrap();
 
-        let totals = OPENCODE.read_spend(&dir, SpendDetail::Totals).unwrap();
+        let totals = OPENCODE.read_spend(&dir).unwrap();
         let t = totals.sessions[0].tokens;
         assert_eq!((t.input, t.output, t.reasoning, t.cache_read), (13_342, 23, 756, 13_248));
-        assert!(totals.calls.is_empty() && !totals.priced);
-
-        let timeline = OPENCODE.read_spend(&dir, SpendDetail::Timeline).unwrap();
-        assert_eq!(timeline.calls.iter().map(|c| c.at_ms).collect::<Vec<_>>(), [1_000, 2_000]);
+        assert!(!totals.priced);
     }
 
     #[test]
@@ -744,10 +733,7 @@ mod tests {
             fleetor_core::ids::new_id("t")
         ));
         std::fs::create_dir_all(&dir).unwrap();
-        assert!(matches!(
-            OPENCODE.read_spend(&dir, SpendDetail::Totals),
-            Err(SpendGap::Unavailable(_))
-        ));
+        assert!(matches!(OPENCODE.read_spend(&dir), Err(SpendGap::Unavailable(_))));
     }
 
     #[test]

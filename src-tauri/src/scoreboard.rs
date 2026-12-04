@@ -11,16 +11,15 @@ use std::path::Path;
 use fleetor_core::event::FleetEvent;
 use fleetor_core::pane::PaneId;
 use fleetor_core::scoreboard::{
-    availability, by_goal, guardrail_blocks, parse_attention_line, parse_guardrail_line,
-    setup_detail, setups_filtered, tally, teams_filtered, trunk_questions, AttendedRun,
-    AttentionLine, Call, Filter, FleetSeat, GoalGroup, Guardrail, GuardrailLine, Lineage, RunBound,
-    RunFact, RunFleet, Scoreboard, SetupDetail, SetupKey, Setups, SpendFigure, SpendKind, Teams,
-    TokenPair, Trunk,
+    availability, guardrail_blocks, parse_attention_line, parse_guardrail_line, setup_detail,
+    setups_filtered, tally, teams_filtered, trunk_questions, AttendedRun, AttentionLine, Filter,
+    FleetSeat, Guardrail, GuardrailLine, Lineage, RunBound, RunFact, RunFleet, Scoreboard,
+    SetupDetail, SetupKey, Setups, SpendFigure, SpendKind, Teams, Trunk,
 };
 use fleetor_core::task::TaskRecord;
 use serde::Serialize;
 
-use crate::placement::harness::{by_name, SessionSpend, SpendDetail, SpendGap, Tokens};
+use crate::placement::harness::{by_name, SessionSpend, SpendGap, Tokens};
 use crate::runs;
 
 #[derive(Debug, Clone, Serialize)]
@@ -92,7 +91,6 @@ pub struct ScoreboardView {
     pub live: bool,
     pub runs: Vec<RunMeta>,
     pub board: Scoreboard,
-    pub spend: Vec<SeatSpend>,
     pub errors: Vec<ReadNote>,
 }
 
@@ -214,7 +212,6 @@ fn seat_spend(
     pane: PaneId,
     harness_name: &str,
     model: Option<String>,
-    detail: SpendDetail,
     errors: &mut Vec<ReadNote>,
 ) -> SeatSpend {
     let gap = |gap| SeatSpend {
@@ -238,7 +235,7 @@ fn seat_spend(
             runs_money.push(RunMoney { run: run.clone(), added: Some(money_of([])) });
             continue;
         }
-        match harness.read_spend(&seat_dir, detail) {
+        match harness.read_spend(&seat_dir) {
             Ok(ledger) => {
                 unit = Some(ledger.unit);
                 kind = (ledger.priced, ledger.note);
@@ -297,29 +294,13 @@ fn spend_for_board(
         .iter()
         .filter_map(|seat| {
             let harness = seat.harness.clone()?;
-            Some(seat_spend(
-                runs_dir,
-                chain,
-                seat.pane,
-                &harness,
-                seat.model.clone(),
-                SpendDetail::Totals,
-                errors,
-            ))
+            Some(seat_spend(runs_dir, chain, seat.pane, &harness, seat.model.clone(), errors))
         })
         .collect()
 }
 
-/// The scoreboard of the lineage whose newest run is `id`, counted once however
-/// many times it was reopened (D-160).
-pub fn archived(runs_dir: &Path, id: &str) -> Result<ScoreboardView, String> {
-    let mut view = archived_counts(runs_dir, id)?;
-    let chain = runs::lineage_runs(runs_dir, id);
-    view.spend = spend_for_board(runs_dir, &chain, &view.board, &mut view.errors);
-    Ok(view)
-}
-
-/// [`archived`] without the spend read: counts only.
+/// The lineage whose newest run is `id` counted once however many times it was
+/// reopened (D-160), without spend.
 fn archived_counts(runs_dir: &Path, id: &str) -> Result<ScoreboardView, String> {
     let chain = runs::lineage_runs(runs_dir, id);
     let lineage = runs::run_dir(runs_dir, id)
@@ -349,15 +330,7 @@ fn archived_counts(runs_dir: &Path, id: &str) -> Result<ScoreboardView, String> 
     let events = archived_chain(runs_dir, &chain, &mut errors);
     let mut board = tally(&log, &events, &lineage, &bounds);
     fill_labels(runs_dir, id, &mut board);
-    Ok(ScoreboardView {
-        id: id.to_string(),
-        lineage,
-        live: false,
-        runs: metas,
-        board,
-        spend: Vec::new(),
-        errors,
-    })
+    Ok(ScoreboardView { id: id.to_string(), lineage, live: false, runs: metas, board, errors })
 }
 
 /// A running seat's spend from its own directory: the lineage's sessions so far,
@@ -374,7 +347,7 @@ fn live_spend(
         },
         Some(harness) => {
             let dir = seats_dir.join(pane.to_string()).join(harness.spec().transcript.subdir);
-            match harness.read_spend(&dir, SpendDetail::Totals) {
+            match harness.read_spend(&dir) {
                 Ok(ledger) => SeatSpendState::Read {
                     unit: ledger.unit.to_string(),
                     priced: ledger.priced,
@@ -390,33 +363,8 @@ fn live_spend(
     SeatSpend { pane, harness: harness_name.to_string(), model, spend: state }
 }
 
-/// The live fleet's scoreboard from its two stores. A fleet reopened from an
-/// archive carries its parent's log, so the parents' bounds keep the live run's
-/// own count apart.
-pub fn live(
-    runs_dir: &Path,
-    shell: &Path,
-    run_id: &str,
-    lineage: &str,
-    log: &[(i64, FleetEvent)],
-    chain: &[FleetEvent],
-) -> ScoreboardView {
-    let mut view = live_counts(runs_dir, shell, run_id, lineage, log, chain);
-    let seats_dir =
-        crate::placement::pane_config_run(shell, &crate::placement::SessionsId::new(lineage));
-    view.spend = view
-        .board
-        .seats
-        .iter()
-        .filter_map(|seat| {
-            let harness_name = seat.harness.clone()?;
-            Some(live_spend(&seats_dir, seat.pane, &harness_name, seat.model.clone()))
-        })
-        .collect();
-    view
-}
-
-/// [`live`] without the spend read: counts only.
+/// The live fleet's counts from its two stores. A fleet reopened from an archive
+/// carries its parent's log, so the parents' bounds keep the live run's own count apart.
 pub fn live_counts(
     runs_dir: &Path,
     shell: &Path,
@@ -446,7 +394,6 @@ pub fn live_counts(
         live: true,
         runs: metas,
         board,
-        spend: Vec::new(),
         errors: Vec::new(),
     }
 }
@@ -651,19 +598,8 @@ fn lineage_read(cache: &LineageCache, runs_dir: &Path, id: &str) -> Result<Cache
     Ok(entry)
 }
 
-/// Regroup the archives and the live run by setup, kept by `filter`. The live run,
-/// when it is a reopen, already holds its lineage's archived runs, so that lineage is
-/// read once, from the live stores.
-pub fn setups_all(runs_dir: &Path, live: Option<LiveRun<'_>>, filter: &Filter) -> SetupsView {
-    setups_cached(&CACHE, runs_dir, live, filter)
-}
-
 struct Read {
-    board: Scoreboard,
-    facts: Vec<RunFact>,
-    fleets: Vec<RunFleet>,
-    attention: Vec<Option<Vec<AttentionLine>>>,
-    spend: Vec<SpendFigure>,
+    entry: CachedLineage,
     live: bool,
 }
 
@@ -676,20 +612,13 @@ fn read_lineages(
     let mut errors = Vec::new();
     for row in runs::list(runs_dir) {
         match lineage_read(cache, runs_dir, &row.id) {
-            Ok(entry) => {
-                errors.extend(entry.count_errors);
+            Ok(mut entry) => {
+                errors.append(&mut entry.count_errors);
                 if live.as_ref().is_some_and(|l| l.view.lineage == entry.lineage) {
                     continue;
                 }
-                errors.extend(entry.spend_errors);
-                reads.push(Read {
-                    board: entry.board,
-                    facts: entry.facts,
-                    fleets: entry.fleets,
-                    attention: entry.attention,
-                    spend: entry.spend,
-                    live: false,
-                });
+                errors.append(&mut entry.spend_errors);
+                reads.push(Read { entry, live: false });
             }
             Err(e) => errors.push(ReadNote { run: row.id.clone(), what: e }),
         }
@@ -724,22 +653,32 @@ fn read_lineages(
                     .collect(),
             });
         }
-        reads.push(Read {
+        let entry = CachedLineage {
+            stamp: Vec::new(),
+            lineage: live.view.lineage.clone(),
             board: live.view.board.clone(),
             facts,
             fleets,
             attention,
             spend,
-            live: true,
-        });
+            count_errors: Vec::new(),
+            spend_errors: Vec::new(),
+        };
+        reads.push(Read { entry, live: true });
     }
     (reads, errors)
 }
 
 fn lineages_of(reads: &[Read]) -> impl Iterator<Item = Lineage<'_>> {
-    reads.iter().map(|r| Lineage { board: &r.board, runs: &r.facts, spend: &r.spend })
+    reads.iter().map(|r| {
+        let e = &r.entry;
+        Lineage { board: &e.board, runs: &e.facts, spend: &e.spend }
+    })
 }
 
+/// Regroup the archives and the live run by setup, kept by `filter`. The live run,
+/// when it is a reopen, already holds its lineage's archived runs, so that lineage is
+/// read once, from the live stores.
 pub fn setups_cached(
     cache: &LineageCache,
     runs_dir: &Path,
@@ -759,17 +698,9 @@ pub fn teams_cached(
     filter: &Filter,
 ) -> TeamsView {
     let (reads, errors) = read_lineages(cache, runs_dir, live);
-    let teams = teams_filtered(
-        reads
-            .iter()
-            .map(|r| (Lineage { board: &r.board, runs: &r.facts, spend: &r.spend }, &r.fleets[..])),
-        filter,
-    );
+    let teams =
+        teams_filtered(lineages_of(&reads).zip(reads.iter().map(|r| &r.entry.fleets[..])), filter);
     TeamsView { teams, lineages: reads.len(), errors }
-}
-
-pub fn teams_all(runs_dir: &Path, live: Option<LiveRun<'_>>, filter: &Filter) -> TeamsView {
-    teams_cached(&CACHE, runs_dir, live, filter)
 }
 
 /// The evidence behind one setup's row (WP-38, D-204): the same lineages and filter as
@@ -821,8 +752,8 @@ pub fn setup_detail_cached(
     detail.guardrail = guardrail_of(journal, &reads, filter, key, detail.n);
     detail.availability = availability(
         reads.iter().flat_map(|r| {
-            r.fleets.iter().zip(&r.attention).map(|(fleet, lines)| AttendedRun {
-                facts: &r.facts,
+            r.entry.fleets.iter().zip(&r.entry.attention).map(|(fleet, lines)| AttendedRun {
+                facts: &r.entry.facts,
                 fleet,
                 lines: lines.as_deref(),
             })
@@ -844,73 +775,13 @@ fn guardrail_of(
     n: u32,
 ) -> Guardrail {
     let Ok(text) = std::fs::read_to_string(journal) else { return Guardrail::NotAvailable };
-    let Some(read) = reads.iter().find(|r| r.live).or(reads.first()) else {
+    let Some(Read { entry: read, .. }) = reads.iter().find(|r| r.live).or(reads.first()) else {
         return Guardrail::NotAvailable;
     };
     let kept = read.facts.last().is_some_and(|f| filter.keeps(&read.facts, &f.run));
     let lines: Vec<GuardrailLine> =
         if kept { text.lines().filter_map(parse_guardrail_line).collect() } else { Vec::new() };
     guardrail_blocks(&lines, &read.board, key, n)
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Unattributed {
-    pub pane: PaneId,
-    pub tokens: TokenPair,
-}
-
-/// One lineage's tasks by goal, with tokens spread over task windows.
-#[derive(Debug, Clone, Default, Serialize)]
-pub struct GoalView {
-    pub id: String,
-    pub groups: Vec<GoalGroup>,
-    pub unattributed: Vec<Unattributed>,
-    pub errors: Vec<ReadNote>,
-}
-
-pub fn goals(runs_dir: &Path, id: &str) -> Result<GoalView, String> {
-    let view = archived(runs_dir, id)?;
-    let chain = runs::lineage_runs(runs_dir, id);
-    let mut timelines = std::collections::BTreeMap::new();
-    let mut errors = view.errors.clone();
-    for seat in &view.board.seats {
-        let Some(harness) = seat.harness.as_deref().and_then(by_name) else { continue };
-        let newest = chain.iter().rev().find_map(|run| {
-            let dir =
-                runs::run_dir(runs_dir, run).ok()?.join("transcripts").join(seat.pane.to_string());
-            dir.is_dir().then_some((run, dir))
-        });
-        let Some((run, dir)) = newest else { continue };
-        match harness.read_spend(&dir, SpendDetail::Timeline) {
-            Ok(ledger) if !ledger.calls.is_empty() => {
-                let calls = ledger
-                    .calls
-                    .iter()
-                    .map(|c| Call {
-                        at_ms: c.at_ms,
-                        tokens: TokenPair { input: c.tokens.input, output: c.tokens.output },
-                    })
-                    .collect();
-                timelines.insert(seat.pane, calls);
-            }
-            Err(SpendGap::Unreadable(why)) => errors.push(ReadNote {
-                run: run.clone(),
-                what: format!("{}: its calls could not be read ({why})", seat.pane),
-            }),
-            _ => {}
-        }
-    }
-    let comparison = by_goal(&view.board, &timelines);
-    Ok(GoalView {
-        id: id.to_string(),
-        groups: comparison.groups,
-        unattributed: comparison
-            .unattributed
-            .into_iter()
-            .map(|(pane, tokens)| Unattributed { pane, tokens })
-            .collect(),
-        errors,
-    })
 }
 
 #[cfg(test)]
@@ -930,6 +801,13 @@ mod tests {
         ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    fn archived_spend(runs_dir: &Path, id: &str) -> (ScoreboardView, Vec<SeatSpend>) {
+        let mut view = archived_counts(runs_dir, id).unwrap();
+        let chain = runs::lineage_runs(runs_dir, id);
+        let spend = spend_for_board(runs_dir, &chain, &view.board, &mut view.errors);
+        (view, spend)
     }
 
     fn command(to: PaneId) -> FleetEvent {
@@ -1038,7 +916,7 @@ mod tests {
         let runs = scratch("lineage");
         archive_run(&runs, "a", None, "a", 3);
         archive_run(&runs, "b", Some("a"), "a", 2);
-        let view = archived(&runs, "b").unwrap();
+        let view = archived_counts(&runs, "b").unwrap();
         let seat = view.board.seats.iter().find(|s| s.pane == PaneId::Worker(1)).unwrap();
         assert_eq!(seat.total.sent_clear, 5, "3 inherited by b, not counted twice, plus 2 new");
         assert_eq!(seat.runs.iter().map(|r| r.counts.sent_clear).collect::<Vec<_>>(), vec![3, 2]);
@@ -1073,7 +951,7 @@ mod tests {
         });
         write_tasks(&runs, "a", &[first]);
         write_tasks(&runs, "b", &[full]);
-        let view = archived(&runs, "b").unwrap();
+        let view = archived_counts(&runs, "b").unwrap();
         let seat = view.board.seats.iter().find(|s| s.pane == w1).unwrap();
         assert_eq!(
             (seat.total.claimed, seat.total.receipts_ok, seat.total.receipt_only),
@@ -1083,7 +961,7 @@ mod tests {
         assert_eq!(seat.runs[1].counts.receipts_ok, 1);
 
         std::fs::write(runs.join("a").join("tasks.json"), "{ not json").unwrap();
-        let view = archived(&runs, "b").unwrap();
+        let view = archived_counts(&runs, "b").unwrap();
         assert_eq!(view.errors.len(), 1);
         assert_eq!(view.errors[0].run, "a");
         assert_eq!(view.board.seats.iter().find(|s| s.pane == w1).unwrap().total.claimed, 1);
@@ -1092,7 +970,7 @@ mod tests {
     #[test]
     fn an_unknown_run_is_an_error_not_an_empty_board() {
         let runs = scratch("none");
-        assert!(archived(&runs, "nope").is_err());
+        assert!(archived_counts(&runs, "nope").is_err());
     }
 
     fn cost(usd: f64, unknown: bool, input: u64) -> String {
@@ -1110,8 +988,8 @@ mod tests {
         std::fs::write(dir.join(format!("{session}.jsonl")), format!("{line}\n")).unwrap();
     }
 
-    fn worker_spend(view: &ScoreboardView) -> &SeatSpend {
-        view.spend.iter().find(|s| s.pane == PaneId::Worker(1)).expect("worker-1 spend")
+    fn worker_spend(spend: &[SeatSpend]) -> &SeatSpend {
+        spend.iter().find(|s| s.pane == PaneId::Worker(1)).expect("worker-1 spend")
     }
 
     fn read(spend: &SeatSpend) -> (&Money, &Vec<RunMoney>) {
@@ -1135,8 +1013,8 @@ mod tests {
         transcript(&runs, "b", "s2", &cost(1.00, false, 10));
         transcript(&runs, "c", "s1", &cost(8.90, false, 250));
         transcript(&runs, "c", "s2", &cost(1.00, false, 10));
-        let view = archived(&runs, "c").unwrap();
-        let (total, per_run) = read(worker_spend(&view));
+        let (_, spend) = archived_spend(&runs, "c");
+        let (total, per_run) = read(worker_spend(&spend));
         let usd = |m: &Money| m.usd.unwrap();
         assert!((usd(total) - 9.90).abs() < 1e-9, "{total:?}");
         let added: Vec<f64> = per_run.iter().map(|r| usd(r.added.as_ref().unwrap())).collect();
@@ -1154,8 +1032,8 @@ mod tests {
         let runs = scratch("unknown");
         archive_run(&runs, "a", None, "a", 1);
         transcript(&runs, "a", "s1", &cost(3.0, true, 40));
-        let view = archived(&runs, "a").unwrap();
-        let (total, _) = read(worker_spend(&view));
+        let (_, spend) = archived_spend(&runs, "a");
+        let (total, _) = read(worker_spend(&spend));
         assert_eq!(total.usd, None);
         assert!(total.note.as_deref().unwrap().contains("unknown"));
         assert_eq!(total.tokens.input, 40);
@@ -1166,9 +1044,9 @@ mod tests {
     fn a_seat_with_no_transcripts_has_a_gap_not_a_zero() {
         let runs = scratch("nogap");
         archive_run(&runs, "a", None, "a", 1);
-        let view = archived(&runs, "a").unwrap();
+        let (_, spend) = archived_spend(&runs, "a");
         assert!(matches!(
-            worker_spend(&view).spend,
+            worker_spend(&spend).spend,
             SeatSpendState::Gap { gap: SpendGap::Unavailable(_) }
         ));
     }
@@ -1183,10 +1061,10 @@ mod tests {
         transcript(&runs, "a", "s1", &cost(3.0, false, 40));
         let file = runs.join("a/transcripts/worker-1/s1.jsonl");
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
-        let view = archived(&runs, "a").unwrap();
+        let (view, spend) = archived_spend(&runs, "a");
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
         assert!(matches!(
-            worker_spend(&view).spend,
+            worker_spend(&spend).spend,
             SeatSpendState::Gap { gap: SpendGap::Unreadable(_) }
         ));
         assert_eq!(view.errors.len(), 1);
@@ -1194,32 +1072,6 @@ mod tests {
             view.board.seats.iter().find(|s| s.pane == PaneId::Worker(1)).unwrap().total.sent_clear,
             1
         );
-    }
-
-    fn seat_transcript(runs: &Path, run: &str, seat: &str, line: &str) {
-        let dir = runs.join(run).join("transcripts").join(seat);
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("s1.jsonl"), format!("{line}\n")).unwrap();
-    }
-
-    fn accepted_task(run: &str, lineage: &str) -> TaskRecord {
-        let w1 = PaneId::Worker(1);
-        let receipt = ChainEntry::Receipt {
-            check: "c".into(),
-            status: "exit 0".into(),
-            branch: None,
-            commit: None,
-            uncommitted: false,
-            accepted: true,
-            tail: None,
-        };
-        let review = ChainEntry::Reviewed { met: true, reason: None, requested: true };
-        task(
-            1,
-            run,
-            lineage,
-            vec![(w1, ChainEntry::TakenUp { note: None }), (w1, receipt), (PaneId::Orch, review)],
-        )
     }
 
     /// Runs that launched with the same seats share a team row; a run whose manifest
@@ -1248,44 +1100,6 @@ mod tests {
         assert_eq!((row.name.as_str(), row.runs, row.n), ("opus orch + 1\u{d7} sonnet", 2, 2));
     }
 
-    /// A seat's calls are spread over the window it held a task, and the call
-    /// outside it is reported as unattributed.
-    #[test]
-    fn goals_spread_a_seats_calls_over_its_task_window() {
-        let runs = scratch("goals");
-        archive_run(&runs, "a", None, "a", 1);
-        let w1 = PaneId::Worker(1);
-        let mut rec = accepted_task("a", "a");
-        rec.chain[0].at = 1_792_289_231_000;
-        rec.chain[1].at = 1_792_289_231_400;
-        rec.chain[2].at = 1_792_289_231_500;
-        rec.chain.push(ChainLine {
-            from: w1,
-            at: 1_792_289_231_600,
-            run: "a".into(),
-            lineage: "a".into(),
-            entry: ChainEntry::Status { status: TaskStatus::Done, note: None },
-        });
-        write_tasks(&runs, "a", &[rec]);
-        let call = |id: &str, at: &str, input: u64| {
-            serde_json::json!({
-                "type": "assistant", "timestamp": at,
-                "message": { "id": id, "usage": { "input_tokens": input, "output_tokens": 1 } },
-            })
-            .to_string()
-        };
-        let lines =
-            [call("m1", "2026-10-18T02:07:11.123Z", 10), call("m2", "2026-10-18T02:07:12.000Z", 7)];
-        seat_transcript(&runs, "a", "worker-1", &lines.join("\n"));
-        let view = goals(&runs, "a").unwrap();
-        assert_eq!(view.groups.len(), 1);
-        let g = &view.groups[0];
-        assert_eq!((g.goal, g.tasks, g.accepted), (None, 1, 1));
-        assert_eq!(g.tokens, Some(TokenPair { input: 10, output: 1 }));
-        let loose = view.unattributed.iter().find(|u| u.pane == w1).unwrap();
-        assert_eq!(loose.tokens, TokenPair { input: 7, output: 1 });
-    }
-
     /// Two lineages add up under one setup; a reopened lineage is one lineage; the
     /// live run replaces the archived copy of its own lineage.
     #[test]
@@ -1301,7 +1115,7 @@ mod tests {
         write_tasks(&runs, "b", &[t1]);
         write_tasks(&runs, "c", &[task(1, "c", "c", vec![(w1, take())])]);
 
-        let all = setups_all(&runs, None, &Filter::default());
+        let all = setups_cached(&LineageCache::default(), &runs, None, &Filter::default());
         assert_eq!(all.lineages, 2, "a and b are one lineage");
         let row = &all.setups.rows[0];
         assert_eq!(
@@ -1317,7 +1131,8 @@ mod tests {
             repo: None,
             attention: &runs.join(crate::attention_record::FILE),
         };
-        let with_live = setups_all(&runs, Some(live_run), &Filter::default());
+        let with_live =
+            setups_cached(&LineageCache::default(), &runs, Some(live_run), &Filter::default());
         assert_eq!(with_live.lineages, 2);
         assert_eq!(with_live.setups.rows[0].n, 1, "c's archive is replaced by the live view");
     }

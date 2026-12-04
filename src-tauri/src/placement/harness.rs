@@ -1434,7 +1434,7 @@ pub trait Harness: std::fmt::Debug + Send + Sync + 'static {
     /// read, nothing is written, and a figure is never estimated or priced from
     /// tokens (D-054). A harness whose vendor writes no local figure answers
     /// [`SpendGap::Unavailable`] with the reason, which the view prints.
-    fn read_spend(&self, dir: &Path, detail: SpendDetail) -> Result<SpendLedger, SpendGap>;
+    fn read_spend(&self, dir: &Path) -> Result<SpendLedger, SpendGap>;
 
     /// **The tool calls one seat's transcripts record, oldest first** (WP-38, D-202).
     /// `dir` is as for [`read_spend`](Self::read_spend). `None` is "this harness's
@@ -1536,13 +1536,6 @@ pub struct SessionSpend {
     pub compactions: u32,
 }
 
-/// One model call with its time, for spreading spend over tasks (slice 5).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
-pub struct CallSpend {
-    pub at_ms: i64,
-    pub tokens: Tokens,
-}
-
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct SpendLedger {
     /// What a figure here is, in the card's words: the harness says it, so no
@@ -1555,8 +1548,6 @@ pub struct SpendLedger {
     /// figure is not (codex's total counts re-sent context on every call).
     pub note: Option<&'static str>,
     pub sessions: Vec<SessionSpend>,
-    /// Filled only for [`SpendDetail::Timeline`].
-    pub calls: Vec<CallSpend>,
 }
 
 /// Why a seat has no ledger. Both are said in words, neither is a zero.
@@ -1567,14 +1558,6 @@ pub enum SpendGap {
     Unavailable(String),
     /// Something was there and could not be read.
     Unreadable(String),
-}
-
-/// How much of a transcript a read walks. `Totals` reads the vendor's own totals
-/// where it keeps them; `Timeline` also walks every call.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SpendDetail {
-    Totals,
-    Timeline,
 }
 
 // --- the registry -------------------------------------------------------------
