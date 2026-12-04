@@ -27,7 +27,7 @@ fleetor can run a fleet while the operator's own fleet stays in use, with nothin
 ### Semantic
 
 - [x] A tester trial and an operator fleet run side by side, and neither sees the other's History, Tasks, socket, worktrees or UI prefs.
-- [ ] A fleet started from a spec is the fleet the Start button would have started from the same picks. A reviewer reading the diff finds one launch path, not two.
+- [x] A fleet started from a spec is the fleet the Start button would have started from the same picks. A reviewer reading the diff finds one launch path, not two.
 
 ## Invariant guardrails
 
@@ -184,7 +184,7 @@ checked that each window's History listed only its own runs, and that a theme ch
 did not reach the other after a reload. Each fleet had its own socket and worktrees, and
 `~/.fleetor` was untouched. Both roots were test roots, so this shows root-against-root
 isolation; the default root is the same code path. The second Semantic criterion, one launch
-path, is left for the reviewer.
+path, was reviewed 2026-12-03 and holds after the restore fix below.
 
 **After landing.**
 - An `off` seat's card opens its "off" cell instead of being disabled (`e589c33`).
@@ -192,5 +192,9 @@ path, is left for the reviewer.
   (`0111547`).
 - A stand-in worker gets no copy of the operator's login (`2e6e917`). Found by fleetor-tester:
   every fake-pane run had left a `.credentials.json` per claude-code worker in its root.
+- A spec's seats are no longer overwritten by the gate's remembered picks. `restore()` raced
+  the spec launch and could also turn an `off` seat back on; it now skips when
+  `GateState.from_spec` is set and never touches an `off` seat. Found in review of the second
+  Semantic criterion and reproduced with seeded picks before the fix.
 - `scripts/test-mode-demo.sh` runs the demo in one command, `--side` for a second fleet. Test
   roots live in `~/harness/.fleetor-roots/<worktree>`, outside every repo (`1a7f769`).

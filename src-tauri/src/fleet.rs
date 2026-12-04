@@ -27,6 +27,7 @@
 //! the target, the operator's composer and the run commands.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use fleetor_core::brief::Startup;
@@ -750,9 +751,16 @@ pub struct GateHold {
     /// their own machine — including the caveat about what a passing check does not
     /// prove — would be discovered and then dropped.
     pending: Mutex<Vec<(NoticeLevel, String)>>,
+    /// The seats came from `--launch` (D-221), so the UI must not restore remembered
+    /// picks over them.
+    from_spec: AtomicBool,
 }
 
 impl GateHold {
+    pub(crate) fn mark_from_spec(&self) {
+        self.from_spec.store(true, Ordering::Relaxed);
+    }
+
     /// What is picked right now, defaulting to the fleet nobody has picked yet.
     fn seats(&self) -> FleetSeats {
         self.held().get_or_insert_with(FleetSeats::unpicked).clone()
@@ -903,6 +911,8 @@ pub struct GateState {
     verdict: StartVerdict,
     /// Which harnesses this machine has a readable operator login for.
     harnesses_with_a_login: Vec<String>,
+    /// The seats came from `--launch` (D-221): the gate's restore leaves them alone.
+    from_spec: bool,
 }
 
 impl HarnessOffer {
@@ -2205,6 +2215,7 @@ fn answer(gate: &GateHold, readings: &[harness::HarnessReadiness]) -> GateState 
         seats,
         verdict,
         harnesses_with_a_login: offer.readable().to_vec(),
+        from_spec: gate.from_spec.load(Ordering::Relaxed),
     }
 }
 
