@@ -202,3 +202,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-221](D-221.md) | WP-39 | alive | `fleetor-shell --launch <spec.json>` sets target and seats, then the UI runs the Start button's own launch at boot |
 | [D-222](D-222.md) | WP-39 | alive | a worker seat can be `off`: not spawned, skipped by the gate, not named in briefs; hub unchanged |
 | [D-223](D-223.md) | WP-39 | alive | orch's integration worktree path is rendered from `Layout` via `{integration}` |
+| [D-224](D-224.md) | WP-38 | alive | a met verdict ticks every criterion on the task page; a receipt shows its exit in a chip and never ticks |
