@@ -16,7 +16,7 @@ trap cleanup EXIT
 (cd "$root" && "$bun" --bun x vite build --outDir "$tmp/site" --emptyOutDir >"$tmp/build.log" 2>&1) \
   || { cat "$tmp/build.log"; exit 1; }
 cp "$root/scripts/ui-shots/shim.js" "$tmp/site/__shim.js"
-cp "$root/scripts/ui-shots/fixtures.json" "$tmp/site/__fixtures.json"
+"$bun" "$root/scripts/ui-shots/gen-fixtures.ts" > "$tmp/site/__fixtures.json"
 sed -i '' 's|<head>|<head><script src="/__shim.js"></script>|' "$tmp/site/index.html"
 
 port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')

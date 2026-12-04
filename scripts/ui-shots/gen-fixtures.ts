@@ -1,5 +1,5 @@
-// Writes fixtures.json: what the stubbed Tauri commands answer. Shapes follow ui/src/fleet/types.ts.
-// usage: ~/.bun/bin/bun scripts/ui-shots/gen-fixtures.ts > scripts/ui-shots/fixtures.json
+// Prints the fixtures: what the stubbed Tauri commands answer. Shapes follow ui/src/fleet/types.ts.
+// ui-shots.sh runs this on every render; nothing is committed.
 
 export const NOW = Date.UTC(2026, 11, 1, 10, 30, 0);
 const ago = (min: number) => NOW - min * 60_000;
