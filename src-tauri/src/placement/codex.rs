@@ -179,8 +179,8 @@ use super::harness::{
     Credentials, GaugeSource, GuardrailInstall, Harness, HarnessReadiness, HarnessSpec,
     LoginInstruction, LoginState, MachineFacts, ModelChoice, Needle, OperatorLogin, OrphanNames,
     Outbound, Posture, PostureExpectation, Program, ProjectIdentityAndTrust, ProviderKey,
-    ResolvedPosture, Seat, Seed, SessionSpend, SpendDetail, SpendGap, SpendLedger, Tokens,
-    Transcript, Transport, TypingProfile, WorktreeGit,
+    ResolvedPosture, Seat, Seed, SessionSpend, SpendGap, SpendLedger, Tokens, Transcript,
+    Transport, TypingProfile, WorktreeGit,
 };
 
 // --- the vendor's own shape ----------------------------------------------------
@@ -928,7 +928,7 @@ impl Harness for CodexCli {
     /// re-sent context on every call, so not comparable with another harness's
     /// tokens (D-165). Codex writes no price and its per-turn record is not in the
     /// archive, so there is no timeline.
-    fn read_spend(&self, dir: &Path, _detail: SpendDetail) -> Result<SpendLedger, SpendGap> {
+    fn read_spend(&self, dir: &Path) -> Result<SpendLedger, SpendGap> {
         thread_spend(&dir.join(STATE_DB))
     }
 
@@ -2679,7 +2679,6 @@ fn thread_spend(state_db: &Path) -> Result<SpendLedger, SpendGap> {
         priced: false,
         note: Some("counts re-sent context on every call"),
         sessions,
-        calls: Vec::new(),
     })
 }
 
@@ -5279,38 +5278,28 @@ writable_roots = [{:?}, {:?}]
         }
     }
 
-    /// Each thread's own total is the figure, with no price and no timeline.
+    /// Each thread's own total is the figure, with no price.
     #[test]
     fn codex_spend_is_each_threads_tokens_used_and_never_a_price() {
         let dir = spend_dir("threads");
         thread_store(&dir, &[("t1", 8_102_193), ("t2", 40)]);
-        let ledger = CODEX.read_spend(&dir, SpendDetail::Timeline).unwrap();
+        let ledger = CODEX.read_spend(&dir).unwrap();
         let totals: Vec<(String, u64)> =
             ledger.sessions.iter().map(|s| (s.id.clone(), s.tokens.total)).collect();
         assert_eq!(totals, [("t1".to_string(), 8_102_193), ("t2".to_string(), 40)]);
         assert!(ledger.sessions.iter().all(|s| s.usd.is_none()) && !ledger.priced);
-        assert!(ledger.calls.is_empty(), "the per-turn record is not in the archive");
         assert_eq!(ledger.unit, "tokens used (vendor)");
     }
 
     #[test]
     fn codex_spend_for_a_seat_with_no_store_or_no_thread_is_unavailable() {
         let none = spend_dir("none");
-        assert!(matches!(
-            CODEX.read_spend(&none, SpendDetail::Totals),
-            Err(SpendGap::Unavailable(_))
-        ));
+        assert!(matches!(CODEX.read_spend(&none), Err(SpendGap::Unavailable(_))));
         let empty = spend_dir("empty");
         thread_store(&empty, &[]);
-        assert!(matches!(
-            CODEX.read_spend(&empty, SpendDetail::Totals),
-            Err(SpendGap::Unavailable(_))
-        ));
+        assert!(matches!(CODEX.read_spend(&empty), Err(SpendGap::Unavailable(_))));
         let junk = spend_dir("junk");
         std::fs::write(junk.join(STATE_DB), b"not a database at all, not even close").unwrap();
-        assert!(matches!(
-            CODEX.read_spend(&junk, SpendDetail::Totals),
-            Err(SpendGap::Unreadable(_))
-        ));
+        assert!(matches!(CODEX.read_spend(&junk), Err(SpendGap::Unreadable(_))));
     }
 }
