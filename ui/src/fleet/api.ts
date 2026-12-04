@@ -15,9 +15,7 @@ import {
   type GateState,
   type PaneEntry,
   type PaneId,
-  type GoalView,
   type RunRecord,
-  type ScoreboardView,
   type SetupDetail,
   type SetupsView,
   type TaskAction,
@@ -212,18 +210,6 @@ export function exportRun(id: string): Promise<string | null> {
   return invoke<string | null>("run_export", { id });
 }
 
-/// The Scoreboard of the lineage whose newest run is `id`: read from the archive,
-/// on demand, never pushed (WP-34).
-export function scoreboardLineage(id: string): Promise<ScoreboardView> {
-  return invoke<ScoreboardView>("scoreboard_lineage", { id });
-}
-
-/// The Scoreboard of the fleet that is up, read when the view opens; an empty
-/// view when no fleet is running.
-export function scoreboardLive(): Promise<ScoreboardView> {
-  return invoke<ScoreboardView>("scoreboard_live");
-}
-
 /// The Scoreboard's setup rows across every archived lineage and the live run, kept
 /// by repo name and by the last `days` days.
 export function scoreboardSetups(repo: string | null, days: number | null): Promise<SetupsView> {
@@ -243,11 +229,6 @@ export function scoreboardSetupDetail(
 /// with, under the same filters as the Setups rows.
 export function scoreboardTeams(repo: string | null, days: number | null): Promise<TeamsView> {
   return invoke<TeamsView>("scoreboard_teams", { repo, days });
-}
-
-/// One archived lineage's tasks by goal, with tokens spread over task windows.
-export function scoreboardGoals(id: string): Promise<GoalView> {
-  return invoke<GoalView>("scoreboard_goals", { id });
 }
 
 // --- streams ------------------------------------------------------------------

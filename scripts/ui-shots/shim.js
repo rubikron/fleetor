@@ -1,4 +1,4 @@
-// Stands in for Tauri's bridge: answers every command and event from fixtures.json,
+// Stands in for Tauri's bridge: answers every command and event from the generated fixtures,
 // then drives the app to the view named in the URL. Runs before the app bundle.
 (function () {
   const q = new URLSearchParams(location.search);
@@ -73,9 +73,6 @@
     run_rename: () => null,
     run_delete: () => null,
     run_export: () => null,
-    scoreboard_live: () => fx.scoreboard.live,
-    scoreboard_lineage: (a) => fx.scoreboard[a.id] || fx.scoreboard.live,
-    scoreboard_goals: () => fx.goals,
     scoreboard_setups: () => fx.setups[q.get("state") || "default"],
     scoreboard_teams: () => fx.teams[q.get("state") || "default"] || fx.teams.default,
     scoreboard_setup_detail: (a) => fx.setupDetails[a.model] || fx.setupDetails.default,

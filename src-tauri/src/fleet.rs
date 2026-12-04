@@ -2057,8 +2057,52 @@ fn task_actions(
     bounds.dedup();
     let found = seat.find(owner.pane, &owner.run);
     let name = found.as_ref().map_or("this harness", |(h, _)| h.spec().name).to_string();
-    let calls = found.and_then(|(h, dir)| h.read_actions(&dir));
+    let calls = found.and_then(|(h, dir)| cached_actions(h, &dir));
     crate::timeline::actions(&by, &name, &bounds, calls)
+}
+
+/// Every file under `dir`, by path, size and modification time: a transcript that
+/// grew or changed reads differently.
+type Fingerprint = Vec<(PathBuf, u64, Option<std::time::SystemTime>)>;
+
+fn fingerprint(dir: &Path) -> Fingerprint {
+    let mut out = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(at) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&at) else { continue };
+        for entry in entries.flatten() {
+            let Ok(meta) = entry.metadata() else { continue };
+            if meta.is_dir() {
+                stack.push(entry.path());
+            } else {
+                out.push((entry.path(), meta.len(), meta.modified().ok()));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// A seat's tool calls, re-read only when its transcripts change, so the task
+/// page's poll does not re-parse whole transcripts every few seconds.
+fn cached_actions(h: &dyn placement::Harness, dir: &Path) -> Option<Vec<harness::Action>> {
+    type Cache = std::collections::HashMap<PathBuf, (Fingerprint, Option<Vec<harness::Action>>)>;
+    static CACHE: std::sync::LazyLock<Mutex<Cache>> = std::sync::LazyLock::new(Default::default);
+    const KEEP: usize = 32;
+    let print = fingerprint(dir);
+    if let Some((seen, calls)) = CACHE.lock().ok()?.get(dir) {
+        if *seen == print {
+            return calls.clone();
+        }
+    }
+    let calls = h.read_actions(dir);
+    if let Ok(mut cache) = CACHE.lock() {
+        if cache.len() >= KEEP {
+            cache.clear();
+        }
+        cache.insert(dir.to_path_buf(), (print, calls.clone()));
+    }
+    calls
 }
 
 /// How the live fleet's worker branches stand against trunk and the integration
@@ -2521,13 +2565,6 @@ pub fn run_events(id: String, after: i64) -> Result<Vec<WireEvent>, String> {
         .collect())
 }
 
-/// The Scoreboard of the lineage whose newest run is `id` (WP-34, D-160):
-/// counted from the archive, read-only, on demand.
-#[tauri::command(async)]
-pub fn scoreboard_lineage(id: String) -> Result<crate::scoreboard::ScoreboardView, String> {
-    crate::scoreboard::archived(&runs::runs_dir(layout().root()), &id)
-}
-
 fn scoreboard_filter(repo: Option<String>, days: Option<u32>) -> fleetor_core::scoreboard::Filter {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -2544,7 +2581,7 @@ fn with_live_run<R>(
     read: impl FnOnce(Option<crate::scoreboard::LiveRun<'_>>, &std::path::Path) -> R,
 ) -> Result<R, String> {
     let layout = layout();
-    let live = scoreboard_counts(state, &layout)?;
+    let live = scoreboard_read(state, &layout)?;
     let shell = layout.shell();
     let (started_ms, repo) = runs::live_fact(&shell);
     let seats_dir = crate::placement::pane_config_run(
@@ -2573,7 +2610,9 @@ pub fn scoreboard_setups(
     days: Option<u32>,
 ) -> Result<crate::scoreboard::SetupsView, String> {
     let filter = scoreboard_filter(repo, days);
-    with_live_run(&state, |live, runs| crate::scoreboard::setups_all(runs, live, &filter))
+    with_live_run(&state, |live, runs| {
+        crate::scoreboard::setups_cached(crate::scoreboard::cache(), runs, live, &filter)
+    })
 }
 
 /// The Scoreboard's Teams rows: worker tasks by the fleet composition their run
@@ -2585,7 +2624,9 @@ pub fn scoreboard_teams(
     days: Option<u32>,
 ) -> Result<crate::scoreboard::TeamsView, String> {
     let filter = scoreboard_filter(repo, days);
-    with_live_run(&state, |live, runs| crate::scoreboard::teams_all(runs, live, &filter))
+    with_live_run(&state, |live, runs| {
+        crate::scoreboard::teams_cached(crate::scoreboard::cache(), runs, live, &filter)
+    })
 }
 
 /// The evidence behind one Setups row (WP-38, D-204): its tasks, context, record as a
@@ -2606,75 +2647,25 @@ pub fn scoreboard_setup_detail(
         "worker" => Role::Worker,
         other => return Err(format!("no such role `{other}`")),
     };
-    let layout = layout();
-    let live = scoreboard_counts(&state, &layout)?;
     let target = state.0.lock().map_err(|e| e.to_string())?.as_ref().map(|f| f.target.get());
     let filter = scoreboard_filter(repo, days);
-    let shell = layout.shell();
-    let (started_ms, live_repo) = runs::live_fact(&shell);
-    let seats_dir = crate::placement::pane_config_run(
-        &shell,
-        &crate::placement::SessionsId::new(
-            live.as_ref().map(|v| v.lineage.clone()).unwrap_or_default(),
-        ),
-    );
-    let attention = shell.join(crate::attention_record::FILE);
-    let live_run = live.as_ref().zip(target.as_deref()).map(|(view, target)| {
-        (
-            crate::scoreboard::LiveRun {
-                view,
-                seats_dir: &seats_dir,
-                started_ms,
-                repo: live_repo,
-                attention: &attention,
-            },
-            target,
+    let journal = crate::guardrail::journal_path(&layout().shell());
+    let key = (role, harness, model);
+    with_live_run(&state, |live, runs| {
+        crate::scoreboard::setup_detail_cached(
+            crate::scoreboard::cache(),
+            runs,
+            live.zip(target.as_deref()),
+            &journal,
+            &key,
+            &filter,
         )
-    });
-    Ok(crate::scoreboard::setup_detail_cached(
-        crate::scoreboard::cache(),
-        &runs::runs_dir(layout.root()),
-        live_run,
-        &crate::guardrail::journal_path(&shell),
-        &(role, harness, model),
-        &filter,
-    ))
-}
-
-/// One archived lineage's tasks by goal, with tokens spread over task windows.
-#[tauri::command(async)]
-pub fn scoreboard_goals(id: String) -> Result<crate::scoreboard::GoalView, String> {
-    crate::scoreboard::goals(&runs::runs_dir(layout().root()), &id)
-}
-
-/// The Scoreboard of the fleet that is up (WP-34, D-160), read from the live
-/// run log and the target's task store when the view opens. With no fleet it
-/// answers an empty view, as `fleet_tasks` answers no tasks (D-117).
-#[tauri::command(async)]
-pub fn scoreboard_live(
-    state: State<'_, FleetState>,
-) -> Result<crate::scoreboard::ScoreboardView, String> {
-    scoreboard_snapshot(&state, &layout())
-}
-
-fn scoreboard_snapshot(
-    state: &FleetState,
-    layout: &Layout,
-) -> Result<crate::scoreboard::ScoreboardView, String> {
-    scoreboard_read(state, layout, true).map(Option::unwrap_or_default)
-}
-
-fn scoreboard_counts(
-    state: &FleetState,
-    layout: &Layout,
-) -> Result<Option<crate::scoreboard::ScoreboardView>, String> {
-    scoreboard_read(state, layout, false)
+    })
 }
 
 fn scoreboard_read(
     state: &FleetState,
     layout: &Layout,
-    with_spend: bool,
 ) -> Result<Option<crate::scoreboard::ScoreboardView>, String> {
     let guard = state.0.lock().map_err(|e| e.to_string())?;
     let Some(fleet) = guard.as_ref() else { return Ok(None) };
@@ -2684,8 +2675,7 @@ fn scoreboard_read(
         None => Vec::new(),
     };
     let chain: Vec<FleetEvent> = chain.into_iter().map(|(_, event)| event).collect();
-    let read = if with_spend { crate::scoreboard::live } else { crate::scoreboard::live_counts };
-    Ok(Some(read(
+    Ok(Some(crate::scoreboard::live_counts(
         &runs::runs_dir(layout.root()),
         &layout.shell(),
         &fleet.run_id,
@@ -2889,6 +2879,38 @@ mod tests {
     use fleetor_core::wire::{Hello, Op, OpResult};
     use fleetor_ipc::Client;
     use std::time::Duration;
+
+    /// A seat's tool calls are read once and served from the cache until a
+    /// transcript changes: an unreadable but unchanged file still answers, and a
+    /// grown one is read again.
+    #[test]
+    fn tool_calls_are_re_read_only_when_a_transcript_changes() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir =
+            std::env::temp_dir().join(format!("fleetor-cached-actions-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("p")).unwrap();
+        let file = dir.join("p").join("s.jsonl");
+        let fixture = include_str!("../tests/fixtures/actions/claude-code.jsonl");
+        std::fs::write(&file, fixture).unwrap();
+        let h = placement::harness::by_name("claude-code").unwrap();
+
+        let first = cached_actions(h, &dir).expect("a readable transcript");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+        assert_eq!(
+            cached_actions(h, &dir).as_ref(),
+            Some(&first),
+            "unchanged: served from the cache"
+        );
+
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let line = fixture.lines().find(|l| l.contains("\"tool_use\"")).unwrap();
+        let grown = line.replace("\"toolu_", "\"toolu_again_");
+        std::fs::write(&file, format!("{fixture}{grown}\n")).unwrap();
+        let again = cached_actions(h, &dir).expect("a readable transcript");
+        assert!(again.len() > first.len(), "a grown transcript is read again");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// The target-shaped view of [`merge_config_key`], so these tests read as
     /// what they are about. `write_target` calls the generic writer directly.
@@ -3692,20 +3714,20 @@ mod tests {
     #[test]
     fn the_live_scoreboard_is_empty_without_a_fleet_and_names_its_own_run() {
         let bench = Bench::new("scoreboard");
-        let none = scoreboard_snapshot(&bench.state, &bench.layout).unwrap();
+        let none = scoreboard_read(&bench.state, &bench.layout).unwrap().unwrap_or_default();
         assert!(!none.live && none.id.is_empty() && none.board.seats.is_empty());
 
         bench.fresh();
         bench.bring_up_orch("claude-recorded");
         let (first, _) = bench.ids();
-        let fresh = scoreboard_snapshot(&bench.state, &bench.layout).unwrap();
+        let fresh = scoreboard_read(&bench.state, &bench.layout).unwrap().unwrap_or_default();
         assert!(fresh.live && fresh.id == first);
         assert!(fresh.board.seats.is_empty(), "nothing counted yet, so no rows");
 
         bench.fresh();
         bench.reopen(&first).expect("a reopen of the run just left");
         let (second, _) = bench.ids();
-        let reopened = scoreboard_snapshot(&bench.state, &bench.layout).unwrap();
+        let reopened = scoreboard_read(&bench.state, &bench.layout).unwrap().unwrap_or_default();
         let runs: Vec<_> = reopened.runs.iter().map(|r| r.id.clone()).collect();
         assert_eq!(runs, vec![first, second], "the parent's runs, then this one");
     }

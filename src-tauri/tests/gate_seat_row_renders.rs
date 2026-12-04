@@ -33,119 +33,16 @@
 //! `gate_pickers.rs`'s source-level rules (the `.filter(` check, the vendor-name
 //! sweep) — those stay where they are, cheaper and already passing.
 
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::process::Command;
-
 const COMPONENT: &str = "ui/src/components/StartGate.tsx";
 const PROBE: &str = "src-tauri/tests/gate_probe/render.tsx";
-const BUNDLER: &str = "node_modules/.bin/esbuild";
-const RUNTIME: &str = "node";
 
-fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("src-tauri has a parent").to_path_buf()
-}
+#[path = "common/render.rs"]
+mod render;
 
-fn announce(lines: &[String]) {
-    let banner = format!(
-        "\n\
-         ┌──────────────────────────────────────────────────────────────────┐\n\
-         {}\n\
-         └──────────────────────────────────────────────────────────────────┘\n",
-        lines.iter().map(|l| format!("│ {l}")).collect::<Vec<_>>().join("\n")
-    );
-    let stderr = std::io::stderr();
-    let mut stderr = stderr.lock();
-    let _ = stderr.write_all(banner.as_bytes());
-    let _ = stderr.flush();
-}
+use render::markup;
 
-/// What the probe printed, or `None` with a banner explaining what this machine
-/// did not measure.
-///
-/// **A missing probe or a missing component is a failure, never a skip** — a
-/// deleted render or a deleted picker, not an absent toolchain. Only a missing
-/// `esbuild`/`node` skips.
 fn rendered() -> Option<serde_json::Value> {
-    let root = repo_root();
-
-    for required in [PROBE, COMPONENT] {
-        assert!(
-            root.join(required).is_file(),
-            "{required} is part of this test. It is missing, which is a deleted component or a \
-             deleted probe rather than an absent toolchain (C63). Restore it; do not delete \
-             this test."
-        );
-    }
-
-    let bundler = root.join(BUNDLER);
-    if !bundler.is_file() {
-        announce(&[
-            format!("SKIPPED: the seat-row render tier — {BUNDLER} is not installed."),
-            "  Run `npm install`. Nothing below was measured: that the harness".into(),
-            "  picker and the model field actually render, uncrushed and".into(),
-            "  uncut (WP-26 redesign).".into(),
-            "  This machine is running a strictly weaker suite.".into(),
-        ]);
-        return None;
-    }
-
-    let bundle = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("gate_probe-{:?}.cjs", std::thread::current().id()));
-    let built = Command::new(&bundler)
-        .arg(root.join(PROBE))
-        .args(["--bundle", "--platform=node", "--format=cjs", "--jsx=automatic"])
-        .arg(format!("--outfile={}", bundle.display()))
-        .arg("--log-level=warning")
-        .current_dir(&root)
-        .output();
-
-    let built = match built {
-        Ok(out) => out,
-        Err(e) => {
-            announce(&[
-                format!("SKIPPED: the seat-row render tier — could not run {BUNDLER}: {e}."),
-                "  Nothing about SeatRow's markup was measured.".into(),
-            ]);
-            return None;
-        }
-    };
-    assert!(
-        built.status.success(),
-        "bundling {PROBE} failed. The probe imports the real {COMPONENT}, so this is that \
-         component failing to build:\n{}\n{}",
-        String::from_utf8_lossy(&built.stdout),
-        String::from_utf8_lossy(&built.stderr)
-    );
-
-    let ran = match Command::new(RUNTIME).arg(&bundle).current_dir(&root).output() {
-        Ok(out) => out,
-        Err(e) => {
-            announce(&[
-                format!("SKIPPED: the seat-row render tier — no `{RUNTIME}` on PATH ({e})."),
-                "  SeatRow was not rendered, so nothing about it was measured.".into(),
-            ]);
-            return None;
-        }
-    };
-    assert!(
-        ran.status.success(),
-        "{PROBE} did not render. This is the component throwing, not a missing toolchain:\n{}",
-        String::from_utf8_lossy(&ran.stderr)
-    );
-
-    let out = String::from_utf8_lossy(&ran.stdout).to_string();
-    Some(serde_json::from_str(&out).unwrap_or_else(|e| {
-        panic!("{PROBE} must print the renderings as JSON: {e}\n--- stdout ---\n{out}")
-    }))
-}
-
-/// One rendering, by the key the probe printed it under.
-fn markup(all: &serde_json::Value, key: &str) -> String {
-    all.get(key)
-        .and_then(|v| v.as_str())
-        .unwrap_or_else(|| panic!("{PROBE} printed no `{key}`: {all}"))
-        .to_string()
+    render::probe(PROBE, &[PROBE, COMPONENT], "seat-row render")
 }
 
 /// **Every registered harness is an `<option>`, on every row, whoever is
@@ -484,7 +381,8 @@ fn a_harness_this_build_never_registered_gets_its_own_guidance() {
         );
     }
     // The five names are the probe's own, and none of them is registered anywhere.
-    let component = std::fs::read_to_string(repo_root().join(COMPONENT)).expect("component reads");
+    let component =
+        std::fs::read_to_string(render::root().join(COMPONENT)).expect("component reads");
     for invented in ["beta-cli", "gamma-cli", "delta-cli", "epsilon-cli", "zeta-cli"] {
         assert!(
             !component.contains(invented),
@@ -540,7 +438,7 @@ fn no_row_renders_anywhere_to_put_a_credential() {
 /// leave this suite green.
 #[test]
 fn the_probe_supplies_data_and_never_the_markup() {
-    let probe = std::fs::read_to_string(repo_root().join(PROBE)).expect("probe reads");
+    let probe = std::fs::read_to_string(render::root().join(PROBE)).expect("probe reads");
     for phrase in [
         "— not logged in",
         "seat-row__facts",
@@ -563,10 +461,11 @@ fn the_probe_supplies_data_and_never_the_markup() {
 #[test]
 fn the_declarations_this_file_reads_still_exist() {
     for rel in [COMPONENT, PROBE] {
-        let file = repo_root().join(rel);
+        let file = render::root().join(rel);
         assert!(file.is_file(), "{} is read by this file and is gone", file.display());
     }
-    let component = std::fs::read_to_string(repo_root().join(COMPONENT)).expect("component reads");
+    let component =
+        std::fs::read_to_string(render::root().join(COMPONENT)).expect("component reads");
     assert!(
         component.contains("export function SeatRow("),
         "`SeatRow` is no longer an exported function in {COMPONENT} — the probe imports it by \
