@@ -62,11 +62,6 @@ impl Counts {
         };
         *slot += 1;
     }
-
-    /// Whether anything was counted.
-    pub fn is_zero(&self) -> bool {
-        *self == Counts::default()
-    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -130,7 +125,6 @@ pub struct Window {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TaskFinding {
     pub task: u64,
-    pub parent: Option<u64>,
     pub outcome: String,
     /// The seat credited: the one that owned the task when last taken up.
     pub seat: PaneId,
@@ -312,9 +306,11 @@ pub fn tally(
     let mut seats = Vec::new();
     for pane in seen.iter().filter(|p| !p.is_operator()) {
         let mut per_run: HashMap<&str, Counts> = HashMap::new();
+        let mut total = Counts::default();
         for (who, run, what) in &credits {
             if who == pane {
                 per_run.entry(run.as_str()).or_default().add(*what);
+                total.add(*what);
             }
         }
         let runs: Vec<RunCounts> = order
@@ -324,12 +320,6 @@ pub fn tally(
                 counts: per_run.get(run.as_str()).copied().unwrap_or_default(),
             })
             .collect();
-        let mut total = Counts::default();
-        for (who, _, what) in &credits {
-            if who == pane {
-                total.add(*what);
-            }
-        }
         let (harness, model) = labels.get(pane).cloned().unwrap_or((None, None));
         seats.push(SeatRow { pane: *pane, harness, model, total, runs });
     }
@@ -352,7 +342,6 @@ fn replay_task(
     seen: &mut BTreeSet<PaneId>,
     found: &mut Found,
 ) {
-    let mut parent = None;
     let mut outcome = String::new();
     let mut owner: Option<PaneId> = None;
     let mut last_taker: Option<PaneId> = None;
@@ -381,11 +370,7 @@ fn replay_task(
             continue;
         };
         match entry {
-            ChainEntry::Opened { block } => {
-                parent = block.parent;
-                outcome = block.outcome.clone();
-            }
-            ChainEntry::Attached { new, .. } => parent = Some(*new),
+            ChainEntry::Opened { block } => outcome = block.outcome.clone(),
             ChainEntry::Edited { field: crate::task::Field::Outcome, new, .. } => {
                 outcome = new.join("\n");
             }
@@ -407,9 +392,7 @@ fn replay_task(
                 reopen(&mut mine);
                 status = TaskStatus::InProgress;
                 seen.insert(*from);
-                if let Some(open) = windows.last_mut().filter(|w| w.to_ms.is_none()) {
-                    open.to_ms = Some(*at);
-                }
+                close_window(&mut windows, *at);
                 windows.push(Window { seat: *from, from_ms: *at, to_ms: None });
                 owner = Some(*from);
                 last_taker = Some(*from);
@@ -526,7 +509,6 @@ fn replay_task(
         && status != TaskStatus::Dropped;
     found.tasks.push(TaskFinding {
         task: number,
-        parent,
         outcome,
         seat,
         claimed_by: claimed,
@@ -581,122 +563,6 @@ pub fn quotes_task(text: &str, n: u64) -> bool {
         }
     }
     false
-}
-
-/// Input and output tokens as the vendor counted them.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
-pub struct TokenPair {
-    pub input: u64,
-    pub output: u64,
-}
-
-impl TokenPair {
-    fn add(&mut self, o: TokenPair) {
-        self.input += o.input;
-        self.output += o.output;
-    }
-}
-
-/// One model call: when it happened and what it counted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Call {
-    pub at_ms: i64,
-    pub tokens: TokenPair,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct GoalGroup {
-    pub goal: Option<u64>,
-    pub title: Option<String>,
-    pub tasks: u32,
-    pub accepted: u32,
-    pub rework_rounds: u32,
-    pub receipt_only: u32,
-    pub seats: Vec<PaneId>,
-    /// Tokens in the windows of this goal's tasks; `None` when any seat that
-    /// worked on it has no per-call timeline (codex, cursor): unavailable, not zero.
-    pub tokens: Option<TokenPair>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
-pub struct GoalComparison {
-    pub groups: Vec<GoalGroup>,
-    /// Per seat, tokens in no task's window (review work, planning, idle turns).
-    pub unattributed: Vec<(PaneId, TokenPair)>,
-}
-
-/// Group a lineage's tasks by their goal and spread each seat's calls over the
-/// windows it held tasks.
-///
-/// **The approximation:** a call belongs to the window of its seat that contains
-/// it, and where windows overlap, to the one that started last. A seat that
-/// reviews a peer mid-task charges that spend to the task it holds. A call in no
-/// window is unattributed and is reported, never dropped. Groups come in goal
-/// order, no-goal last.
-pub fn by_goal(board: &Scoreboard, timelines: &BTreeMap<PaneId, Vec<Call>>) -> GoalComparison {
-    let mut spent: BTreeMap<u64, TokenPair> = BTreeMap::new();
-    let mut unattributed = Vec::new();
-    for (seat, calls) in timelines {
-        let mut windows: Vec<(u64, &Window)> = board
-            .tasks
-            .iter()
-            .flat_map(|t| t.windows.iter().filter(|w| w.seat == *seat).map(move |w| (t.task, w)))
-            .collect();
-        windows.sort_by_key(|(_, w)| std::cmp::Reverse(w.from_ms));
-        let mut loose = TokenPair::default();
-        for call in calls {
-            let hit = windows.iter().find(|(_, w)| {
-                call.at_ms >= w.from_ms && w.to_ms.is_none_or(|end| call.at_ms < end)
-            });
-            match hit {
-                Some((task, _)) => spent.entry(*task).or_default().add(call.tokens),
-                None => loose.add(call.tokens),
-            }
-        }
-        unattributed.push((*seat, loose));
-    }
-
-    let mut groups: BTreeMap<Option<u64>, GoalGroup> = BTreeMap::new();
-    for t in &board.tasks {
-        let g = groups.entry(t.parent).or_insert_with(|| GoalGroup {
-            goal: t.parent,
-            title: t
-                .parent
-                .and_then(|p| board.goals.iter().find(|g| g.task == p).map(|g| g.outcome.clone())),
-            tasks: 0,
-            accepted: 0,
-            rework_rounds: 0,
-            receipt_only: 0,
-            seats: Vec::new(),
-            tokens: Some(TokenPair::default()),
-        });
-        g.tasks += 1;
-        g.rework_rounds += t.rework_rounds;
-        match t.standing {
-            Standing::Accepted => g.accepted += 1,
-            Standing::ReceiptOnly => g.receipt_only += 1,
-            _ => {}
-        }
-        for seat in &t.claimed_by {
-            if !g.seats.contains(seat) {
-                g.seats.push(*seat);
-            }
-        }
-        let measured = t.claimed_by.iter().all(|s| timelines.contains_key(s));
-        g.tokens = match (g.tokens, measured) {
-            (Some(mut sum), true) => {
-                sum.add(spent.get(&t.task).copied().unwrap_or_default());
-                Some(sum)
-            }
-            _ => None,
-        };
-    }
-    let mut groups: Vec<GoalGroup> = groups.into_values().collect();
-    groups.sort_by_key(|g| (g.goal.is_none(), g.goal));
-    for g in &mut groups {
-        g.seats.sort();
-    }
-    GoalComparison { groups, unattributed }
 }
 
 // --- setups across runs (WP-38, D-204, D-205, D-206) ------------------------------
@@ -781,6 +647,12 @@ pub struct Interventions {
     pub per_task: f64,
     pub k: u32,
     pub n: u32,
+}
+
+impl Interventions {
+    fn of(total: u32, k: u32, n: u32) -> Self {
+        Interventions { total, per_task: per_task(total, n), k, n }
+    }
 }
 
 /// The unit a seat's spend in one run is in. Units are never summed together.
@@ -933,20 +805,13 @@ pub fn setups_filtered<'a>(
     lineages: impl IntoIterator<Item = Lineage<'a>>,
     filter: &Filter,
 ) -> Setups {
-    type Key = (Role, Option<String>, Option<String>);
-    let mut groups: BTreeMap<Key, Tally> = BTreeMap::new();
+    let mut groups: BTreeMap<SetupKey, Tally> = BTreeMap::new();
     let mut repos: BTreeSet<String> = BTreeSet::new();
-    let mut messages: Vec<(Key, u32)> = Vec::new();
+    let mut messages: Vec<(SetupKey, u32)> = Vec::new();
     for (idx, lineage) in lineages.into_iter().enumerate() {
         let Lineage { board, runs, spend } = lineage;
         repos.extend(runs.iter().filter_map(|f| f.repo.clone()));
-        let key_of = |pane: PaneId| -> Key { key_in(board, pane) };
-        let figure = |pane: PaneId, run: &str| {
-            spend
-                .iter()
-                .find(|f| f.pane == pane && f.run == run)
-                .map_or((SpendKind::NotAvailable, None), |f| (f.kind, f.usd))
-        };
+        let key_of = |pane: PaneId| key_in(board, pane);
         let seat_messages = |pane: PaneId, run: &str| {
             board
                 .seats
@@ -979,7 +844,7 @@ pub fn setups_filtered<'a>(
                 g.durations.push((met - t.taken_ms).max(0));
             }
             if g.seen.insert((idx, t.seat, t.run.clone())) {
-                g.figures.push(figure(t.seat, &t.run));
+                g.figures.push(figure_in(spend, t.seat, &t.run));
             }
         }
         for goal in board.goal_findings.iter().filter(|g| filter.keeps(runs, &g.run)) {
@@ -991,7 +856,7 @@ pub fn setups_filtered<'a>(
             g.touched +=
                 u32::from(goal.interventions > 0 || seat_messages(goal.seat, &goal.run) > 0);
             if g.seen.insert((idx, goal.seat, goal.run.clone())) {
-                g.figures.push(figure(goal.seat, &goal.run));
+                g.figures.push(figure_in(spend, goal.seat, &goal.run));
             }
         }
     }
@@ -1015,12 +880,7 @@ pub fn setups_filtered<'a>(
                 confirmed: Measure::of(g.confirmed, g.n),
                 rework: worker.then(|| Measure::of(g.rework, g.n)),
                 check_gap: worker.then(|| Measure::of(g.check_gap, g.n)),
-                interventions: Interventions {
-                    total: g.comments,
-                    per_task: f64::from(g.comments) / f64::from(g.n.max(1)),
-                    k: g.touched,
-                    n: g.n,
-                },
+                interventions: Interventions::of(g.comments, g.touched, g.n),
                 cost: cost_of(&g.figures, g.confirmed),
                 median_ms: if worker { median(g.durations) } else { None },
             }
@@ -1068,21 +928,22 @@ pub struct RunFleet {
 
 const NOT_RECORDED: &str = "not recorded";
 
+fn model_slug(key: &SetupKey) -> String {
+    key.2.clone().or_else(|| key.1.clone()).unwrap_or_else(|| NOT_RECORDED.to_string())
+}
+
 /// A fleet composition's name: the orch part first (`opus orch`), then worker parts
 /// as `N× model`, most seats first and then by name. A part is its model slug (the
 /// harness when no model was recorded), prefixed with the harness only when that slug
 /// runs under two harnesses in this composition. The same fleet names the same in any
 /// seat order.
 pub fn team_name(seats: &[SetupKey]) -> String {
-    let base = |s: &SetupKey| {
-        s.2.clone().or_else(|| s.1.clone()).unwrap_or_else(|| NOT_RECORDED.to_string())
-    };
     let mut harnesses: BTreeMap<String, BTreeSet<&Option<String>>> = BTreeMap::new();
     for s in seats {
-        harnesses.entry(base(s)).or_default().insert(&s.1);
+        harnesses.entry(model_slug(s)).or_default().insert(&s.1);
     }
     let part = |s: &SetupKey| {
-        let slug = base(s);
+        let slug = model_slug(s);
         if harnesses[&slug].len() > 1 {
             format!("{} {slug}", s.1.as_deref().unwrap_or(NOT_RECORDED))
         } else {
@@ -1154,14 +1015,7 @@ pub fn teams_filtered<'a>(
     let mut repos: BTreeSet<String> = BTreeSet::new();
     let mut goal_comments: Vec<(Vec<SetupKey>, u32)> = Vec::new();
     let key_of = |fleet: &RunFleet| -> Vec<SetupKey> {
-        let mut key: Vec<SetupKey> = fleet
-            .seats
-            .iter()
-            .map(|s| {
-                let role = if s.pane.is_orch() { Role::Orch } else { Role::Worker };
-                (role, s.harness.clone(), s.model.clone())
-            })
-            .collect();
+        let mut key: Vec<SetupKey> = fleet.seats.iter().map(fleet_key).collect();
         key.sort();
         key
     };
@@ -1190,12 +1044,7 @@ pub fn teams_filtered<'a>(
             if g.runs.insert((idx, t.run.clone())) {
                 g.comments += messages_in(&t.run, None);
                 for seat in &fleet.seats {
-                    g.figures.push(
-                        spend
-                            .iter()
-                            .find(|f| f.pane == seat.pane && f.run == t.run)
-                            .map_or((SpendKind::NotAvailable, None), |f| (f.kind, f.usd)),
-                    );
+                    g.figures.push(figure_in(spend, seat.pane, &t.run));
                 }
             }
         }
@@ -1221,12 +1070,7 @@ pub fn teams_filtered<'a>(
             enough: g.n >= MIN_N,
             confirmed: Measure::of(g.confirmed, g.n),
             rework: Measure::of(g.rework, g.n),
-            interventions: Interventions {
-                total: g.comments,
-                per_task: f64::from(g.comments) / f64::from(g.n.max(1)),
-                k: g.touched,
-                n: g.n,
-            },
+            interventions: Interventions::of(g.comments, g.touched, g.n),
             cost: cost_of(&g.figures, g.confirmed),
         })
         .collect();
@@ -1244,10 +1088,28 @@ pub type SetupKey = (Role, Option<String>, Option<String>);
 /// is absent is unknown: the repo could not be read or the commit is not in it.
 pub type Trunk = HashMap<(String, String), bool>;
 
+fn role_of(pane: PaneId) -> Role {
+    if pane.is_orch() {
+        Role::Orch
+    } else {
+        Role::Worker
+    }
+}
+
+fn fleet_key(seat: &FleetSeat) -> SetupKey {
+    (role_of(seat.pane), seat.harness.clone(), seat.model.clone())
+}
+
 fn key_in(board: &Scoreboard, pane: PaneId) -> SetupKey {
     let seat = board.seats.iter().find(|s| s.pane == pane);
-    let role = if pane.is_orch() { Role::Orch } else { Role::Worker };
-    (role, seat.and_then(|s| s.harness.clone()), seat.and_then(|s| s.model.clone()))
+    (role_of(pane), seat.and_then(|s| s.harness.clone()), seat.and_then(|s| s.model.clone()))
+}
+
+fn figure_in(spend: &[SpendFigure], pane: PaneId, run: &str) -> (SpendKind, Option<f64>) {
+    spend
+        .iter()
+        .find(|f| f.pane == pane && f.run == run)
+        .map_or((SpendKind::NotAvailable, None), |f| (f.kind, f.usd))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -1461,10 +1323,7 @@ pub fn availability<'a>(
             .fleet
             .seats
             .iter()
-            .filter(|s| {
-                let role = if s.pane.is_orch() { Role::Orch } else { Role::Worker };
-                (role, s.harness.clone(), s.model.clone()) == *key
-            })
+            .filter(|s| fleet_key(s) == *key)
             .map(|s| s.pane.to_string())
             .collect();
         let end = lines.iter().map(|l| l.ts).max().unwrap_or(0);
@@ -1578,12 +1437,10 @@ fn phrase(t: &TaskFinding) -> String {
 }
 
 fn setup_label(key: &SetupKey, other: &SetupKey) -> String {
-    let model =
-        |k: &SetupKey| k.2.clone().or_else(|| k.1.clone()).unwrap_or_else(|| "not recorded".into());
-    if model(key) == model(other) {
+    if model_slug(key) == model_slug(other) {
         [key.1.as_deref(), key.2.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(" ")
     } else {
-        model(key)
+        model_slug(key)
     }
 }
 
@@ -1822,7 +1679,6 @@ mod tests {
         assert_eq!(w1.total.reviews_met, 1);
         assert_eq!(seat(&board, W2).total.reviews_given, 1);
         assert_eq!(board.tasks[0].standing, Standing::Accepted);
-        assert_eq!(board.tasks[0].parent, Some(9));
     }
 
     #[test]
@@ -1970,66 +1826,6 @@ mod tests {
     #[test]
     fn a_log_with_nothing_counted_has_no_seats() {
         assert!(tally(&[], &[], LIN, &one_run()).seats.is_empty());
-    }
-
-    fn at(task: u64, from: PaneId, at: i64, entry: ChainEntry) -> FleetEvent {
-        line(task, from, at, "r1", entry)
-    }
-
-    fn goal_nine() -> FleetEvent {
-        let mut b = block(None);
-        b.kind = Kind::Goal;
-        b.outcome = "one grammar".into();
-        at(9, PaneId::Orch, 0, ChainEntry::Opened { block: b })
-    }
-
-    fn pair(input: u64, output: u64) -> TokenPair {
-        TokenPair { input, output }
-    }
-
-    fn call(at_ms: i64, input: u64) -> Call {
-        Call { at_ms, tokens: pair(input, 1) }
-    }
-
-    /// Calls land in the window of the task the seat held; the most recently taken
-    /// task wins an overlap; a call in no window is unattributed, not dropped.
-    #[test]
-    fn spend_is_spread_over_task_windows_and_the_rest_is_unattributed() {
-        let chain = vec![
-            goal_nine(),
-            at(1, PaneId::Orch, 1, ChainEntry::Opened { block: block(Some(9)) }),
-            at(2, PaneId::Orch, 1, ChainEntry::Opened { block: block(Some(9)) }),
-            at(1, W1, 10, take()),
-            at(2, W1, 15, take()),
-            at(2, W1, 30, release()),
-            at(1, W1, 40, release()),
-        ];
-        let board = tally(&[], &chain, LIN, &one_run());
-        let mut timelines = BTreeMap::new();
-        timelines
-            .insert(W1, vec![call(5, 100), call(12, 1), call(20, 10), call(35, 1000), call(50, 7)]);
-        let cmp = by_goal(&board, &timelines);
-        assert_eq!(cmp.groups.len(), 1);
-        let g = &cmp.groups[0];
-        assert_eq!((g.goal, g.title.as_deref(), g.tasks), (Some(9), Some("one grammar"), 2));
-        // Task 1 is held [10, 40) and task 2 [15, 30); where they overlap the later
-        // take-up wins, so call 20 is task 2's and calls 12 and 35 are task 1's.
-        assert_eq!(g.tokens, Some(pair(1 + 10 + 1000, 3)), "calls 12, 20 and 35 are in windows");
-        assert_eq!(cmp.unattributed, vec![(W1, pair(107, 2))], "calls 5 and 50 are in none");
-    }
-
-    /// A task on a seat with no per-call timeline is unavailable, not zero.
-    #[test]
-    fn a_goal_touching_a_seat_with_no_timeline_has_no_token_figure() {
-        let chain = vec![
-            goal_nine(),
-            at(1, PaneId::Orch, 1, ChainEntry::Opened { block: block(Some(9)) }),
-            at(1, W2, 10, take()),
-        ];
-        let board = tally(&[], &chain, LIN, &one_run());
-        let cmp = by_goal(&board, &BTreeMap::new());
-        assert_eq!(cmp.groups[0].tokens, None);
-        assert_eq!(cmp.groups[0].seats, vec![W2]);
     }
 
     // --- setups (WP-38) ---

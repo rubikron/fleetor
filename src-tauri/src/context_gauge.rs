@@ -520,12 +520,11 @@ mod tests {
                     fn read_spend(
                         &self,
                         dir: &Path,
-                        detail: crate::placement::harness::SpendDetail,
                     ) -> Result<
                         crate::placement::harness::SpendLedger,
                         crate::placement::harness::SpendGap,
                     > {
-                        claude_code().read_spend(dir, detail)
+                        claude_code().read_spend(dir)
                     }
                 }
             };
