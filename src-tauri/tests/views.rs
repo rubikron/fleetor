@@ -82,3 +82,13 @@ fn legacy_views_are_not_in_the_rail() {
         assert!(!rail.iter().any(|v| v == view), "{view} should not be in the rail: {rail:?}");
     }
 }
+
+/// **The Scoreboard is a rail view with a stage behind it** (WP-34): a rail entry
+/// App never mounts is a button that opens a blank page.
+#[test]
+fn the_scoreboard_is_in_the_rail_and_the_stage_mounts_it() {
+    assert!(rail_views().iter().any(|v| v == "scoreboard"), "the rail lost the Scoreboard");
+    let stage = read(STAGE);
+    assert!(stage.contains(r#"view === "scoreboard""#), "{STAGE} no longer shows the Scoreboard");
+    assert!(stage.contains("<Scoreboard"), "{STAGE} no longer mounts the Scoreboard");
+}

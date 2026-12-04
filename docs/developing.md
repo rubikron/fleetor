@@ -30,9 +30,9 @@ member, so it has its own `target/`:
 
 `spawn::fleet_bin_path` knows this and checks four places in order:
 `FLEETOR_FLEET_BIN`, then next to the running executable, then `../target/<profile>/fleet`
-and `./target/<profile>/fleet` relative to the current directory. That last pair is why a
-release binary run from the repo root finds its CLI and the same binary run from elsewhere
-does not — see the README's *Run it* for the supported invocation, and set
+and `./target/<profile>/fleet` relative to the current directory. The sibling rung is what
+finds the CLI in the packaged app (§7); the last pair are dev fallbacks, so a bare
+`fleetor-shell` from `target/release` finds its CLI only from the repo root. Set
 `FLEETOR_FLEET_BIN` if you need another.
 
 ## 2. A run that costs nothing
@@ -136,6 +136,27 @@ The render tier bundles `tests/gate_probe/render.tsx` with the `esbuild` already
 **skips loudly** if `esbuild` or `node` is missing and **fails** if the probe or the
 component is missing, because that is a deletion rather than an absent toolchain.
 
+## 3a. Screenshots
+
+```bash
+scripts/ui-shots.sh <outdir> [view ...]
+scripts/window-shot.sh <out.png>
+```
+
+`ui-shots.sh` builds the frontend into a temp dir, serves it locally and renders
+`<view>-<theme>.png` in headless Chrome for `home terminals feed tasks integration history
+scoreboard task gate`, light and dark. The page's Tauri bridge is replaced by
+`scripts/ui-shots/shim.js`, injected into the copied `index.html` only, which answers each
+command and event from `scripts/ui-shots/fixtures.json`, fixes the clock and time zone, and
+clicks through to the view. No window, no agents, no Screen Recording. Shots are the
+viewport, 1500×1000; set `SHOT_SIZE=1500,1900` for a taller page. A command the shim
+does not answer fails the run naming it; add it to `answers` in the shim. Regenerate the
+fixtures with `bun scripts/ui-shots/gen-fixtures.ts > scripts/ui-shots/fixtures.json`.
+`?integration=conflict|level|detached|none` on the page URL swaps the Integration fixture for that readiness state (`SHOT_QUERY='&integration=conflict' scripts/ui-shots.sh out integration`).
+
+`window-shot.sh` captures the real running app window. When macOS denies Screen Recording it
+prints "screen capture not permitted" and exits 1 without writing a PNG.
+
 ## 4. The vendor tier
 
 ```bash
@@ -178,11 +199,26 @@ Keep that property in anything you add here.
 - **A test that encodes retired behaviour gets reshaped, not deleted.** The property
   underneath usually survives the change that broke the assertion; find it and pin that.
 
-## 7. Releasing
 
-There is no packaged build yet — `bundle.active` is `false` in `src-tauri/tauri.conf.json`
-and no `externalBin` ships the `fleet` CLI beside the shell, so a `.app` would launch
-without the binary its panes need. The README's *Run it* describes the supported way to
-hand this to someone today. Wiring a real bundle means turning the bundle on **and**
-shipping `fleet` next to the executable, which `fleet_bin_path`'s first candidate already
-expects.
+## 7. Packaging and releasing
+
+```bash
+npm run package
+```
+
+builds `fleet` in release, bundles it as the `externalBin` sidecar (`Contents/MacOS/fleet`),
+builds `FLEETOR.app` signed ad hoc, then writes `release/FLEETOR-<git sha>-arm64.dmg` with
+`hdiutil` (the Tauri dmg target drives Finder and fails headless, D-195) and prints the
+app path, the dmg path and its sha256. Apple Silicon only (D-190).
+
+```bash
+sh scripts/smoke-bundle.sh
+```
+
+launches the built app in a Finder-like environment (`env -i`, `PATH=/usr/bin:/bin`,
+`cwd=/`, the fake pane) and checks the bundled `fleet` runs and the shell stays up. It
+spends nothing and cannot start a fleet (D-191).
+
+A downloaded ad-hoc app is quarantined: `xattr -dr com.apple.quarantine
+/Applications/FLEETOR.app`. A locally built one is not. Signed and notarized releases are
+a recipe, not a pipeline yet: see `docs/roadmap/37-install.md`.

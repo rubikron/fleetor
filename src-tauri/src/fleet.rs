@@ -1023,6 +1023,8 @@ struct Fleet {
     /// identical function `Hub::serve_conn` calls after reading a `Hello`, with
     /// the socket the only thing missing.
     hub: Arc<Hub>,
+    /// Records the panes' attention changes until the fleet's panes are torn down.
+    recorder: Option<crate::attention_record::Recorder>,
 }
 
 /// Managed Tauri state: at most one embedded fleet.
@@ -1309,6 +1311,9 @@ fn verdict(
 /// The runtime goes before the hub can unlink its socket, so the socket is
 /// removed here.
 fn teardown(slot: &mut Option<Fleet>, registry: &Arc<PaneRegistry>) {
+    if let Some(fleet) = slot.as_mut() {
+        drop(fleet.recorder.take());
+    }
     crate::pty::kill_all(registry);
     if let Some(fleet) = slot.take() {
         fleet.shutdown.notify_one();
@@ -1468,6 +1473,12 @@ fn build(
         run_id,
         sessions,
         context,
+        recorder: Some(crate::attention_record::Recorder::start(
+            dir.join(crate::attention_record::FILE),
+            registry.clone(),
+            gauges.clone(),
+            std::time::Duration::from_millis(crate::attention_record::ATTENTION_SAMPLE_MS),
+        )),
         gauges,
         app: app_tx,
         layout,
@@ -1906,6 +1917,227 @@ fn task_snapshot(state: &FleetState, layout: &Layout) -> Result<TaskSnapshot, St
     })
 }
 
+/// The messages quoting one task, the commits on its owner's branch in its
+/// window, and the owner's tool calls per stretch, for the task page timeline
+/// (WP-38, D-202). Reads the run log, git and transcripts only; empty with no fleet.
+#[tauri::command(async)]
+pub fn fleet_task_timeline(
+    state: State<'_, FleetState>,
+    task: u64,
+) -> Result<Vec<crate::timeline::Extra>, String> {
+    let (target, chain, shell, gauges, run_id, runs_dir) = {
+        let guard = state.0.lock().map_err(|e| e.to_string())?;
+        let Some(fleet) = guard.as_ref() else { return Ok(Vec::new()) };
+        let chain = match &fleet.tasks {
+            Some(tasks) => tasks.events_since(0).map_err(|e| e.to_string())?,
+            None => Vec::new(),
+        };
+        (
+            fleet.target.get(),
+            chain,
+            fleet.layout.shell(),
+            fleet.gauges.clone(),
+            fleet.run_id.clone(),
+            runs::runs_dir(fleet.layout.root()),
+        )
+    };
+    let events: Vec<FleetEvent> = chain.into_iter().map(|(_, e)| e).collect();
+    let mut extras = match fleetor_db::archive::timed(&shell.join("state.db")) {
+        Ok(log) => crate::timeline::messages(&log, task),
+        Err(_) => Vec::new(),
+    };
+    let record = fleetor_core::task::board(&events).into_iter().find(|r| r.number == task);
+    if let Some(record) = record {
+        if let Some(window) = owner_window(&record) {
+            extras.extend(task_commits(&target, &record, &window));
+            let seat = SeatLocator { gauges: &gauges, run_id: &run_id, runs_dir: &runs_dir };
+            extras.extend(task_actions(&seat, &record, &window, &extras));
+        }
+    }
+    extras.sort_by_key(|e| e.at());
+    Ok(extras)
+}
+
+struct OwnerWindow {
+    slot: u8,
+    from: i64,
+    to: i64,
+}
+
+/// The owner's last take-up to its done or dropped entry, or now while open (D-210).
+fn owner_window(record: &fleetor_core::task::TaskRecord) -> Option<OwnerWindow> {
+    use fleetor_core::task::{ChainEntry, TaskStatus};
+    let owner = record.owner.as_ref()?;
+    let PaneId::Worker(slot) = owner.pane else { return None };
+    let from = record
+        .chain
+        .iter()
+        .rev()
+        .find(|l| l.from == owner.pane && matches!(l.entry, ChainEntry::TakenUp { .. }))
+        .map(|l| l.at)?;
+    let to = match record.status {
+        TaskStatus::Done | TaskStatus::Dropped => record
+            .chain
+            .iter()
+            .rev()
+            .find(
+                |l| matches!(l.entry, ChainEntry::Status { status, .. } if status == record.status),
+            )
+            .map(|l| l.at),
+        _ => None,
+    }
+    .unwrap_or_else(|| {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(i64::MAX / 2000, |d| d.as_millis() as i64)
+    });
+    Some(OwnerWindow { slot, from, to })
+}
+
+fn task_commits(
+    target: &Path,
+    record: &fleetor_core::task::TaskRecord,
+    window: &OwnerWindow,
+) -> Vec<crate::timeline::Extra> {
+    let Some(owner) = &record.owner else { return Vec::new() };
+    let branch = placement::worker_branch(
+        target,
+        &placement::SessionsId::new(owner.lineage.clone()),
+        window.slot,
+    );
+    crate::timeline::commits(target, &branch, &owner.pane.to_string(), window.from, window.to)
+}
+
+struct SeatLocator<'a> {
+    gauges: &'a GaugeSources,
+    run_id: &'a str,
+    runs_dir: &'a Path,
+}
+
+impl SeatLocator<'_> {
+    /// The seat's harness and its transcript directory: the live seat's own while
+    /// its run is this one, the run's archive otherwise.
+    fn find(&self, pane: PaneId, run: &str) -> Option<(&'static dyn placement::Harness, PathBuf)> {
+        if run == self.run_id {
+            let source = self.gauges.source(pane)?;
+            let dir = source.config_dir.join(source.harness.spec().transcript.subdir);
+            return Some((source.harness, dir));
+        }
+        let dir = runs::run_dir(self.runs_dir, run).ok()?;
+        let manifest = runs::manifest_of(&dir)?;
+        let name = manifest["panes"][pane.to_string()]["harness"].as_str()?.to_string();
+        Some((placement::harness::by_name(&name)?, dir.join("transcripts").join(pane.to_string())))
+    }
+}
+
+fn task_actions(
+    seat: &SeatLocator,
+    record: &fleetor_core::task::TaskRecord,
+    window: &OwnerWindow,
+    extras: &[crate::timeline::Extra],
+) -> Vec<crate::timeline::Extra> {
+    use crate::timeline::Extra;
+    let Some(owner) = &record.owner else { return Vec::new() };
+    let by = owner.pane.to_string();
+    let mut bounds: Vec<i64> = record
+        .chain
+        .iter()
+        .filter(|l| l.from == owner.pane)
+        .map(|l| l.at)
+        .chain(extras.iter().filter_map(|x| match x {
+            Extra::Commit { at, by: b, .. } | Extra::Message { at, from: b, .. } if *b == by => {
+                Some(*at)
+            }
+            _ => None,
+        }))
+        .filter(|at| (window.from..=window.to).contains(at))
+        .chain([window.from, window.to])
+        .collect();
+    bounds.sort_unstable();
+    bounds.dedup();
+    let found = seat.find(owner.pane, &owner.run);
+    let name = found.as_ref().map_or("this harness", |(h, _)| h.spec().name).to_string();
+    let calls = found.and_then(|(h, dir)| h.read_actions(&dir));
+    crate::timeline::actions(&by, &name, &bounds, calls)
+}
+
+/// How the live fleet's worker branches stand against trunk and the integration
+/// branch (WP-36). `None` with no fleet. Reads git only; `predict` adds the
+/// conflict prediction, which is the slow part.
+#[tauri::command]
+pub async fn fleet_integration(
+    state: State<'_, FleetState>,
+    receipts: Vec<ReceiptArg>,
+    predict: bool,
+) -> Result<Option<IntegrationRead>, String> {
+    let (target, sessions) = {
+        let guard = state.0.lock().map_err(|e| e.to_string())?;
+        let Some(fleet) = guard.as_ref() else { return Ok(None) };
+        (fleet.target.get(), fleet.sessions.clone())
+    };
+    let layout = layout();
+    tauri::async_runtime::spawn_blocking(move || {
+        let seats = fleetor_core::pane::WORKER_SLOTS
+            .iter()
+            .map(|&slot| (slot, placement::worker_branch(&target, &sessions, slot)))
+            .collect();
+        let receipts: Vec<_> = receipts
+            .into_iter()
+            .map(|r| crate::integration::ReceiptRef { branch: r.branch, commit: r.commit })
+            .collect();
+        let scratch = layout.shell().join("integration-scratch");
+        let snapshot = crate::integration::snapshot(&crate::integration::Query {
+            target: &target,
+            scratch: &scratch,
+            integration_branch: placement::INTEGRATION_BRANCH,
+            seats,
+            receipts: &receipts,
+            predict,
+        });
+        Some(IntegrationRead {
+            session: sessions.to_string(),
+            worktree: layout.integration_worktree().to_string_lossy().into_owned(),
+            snapshot,
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Where each receipt commit stands against the integration branch and trunk
+/// (D-201), one read for a whole view. Empty with no fleet.
+#[tauri::command]
+pub async fn fleet_stage_git(
+    state: State<'_, FleetState>,
+    commits: Vec<String>,
+) -> Result<Vec<crate::integration::StageFact>, String> {
+    let target = {
+        let guard = state.0.lock().map_err(|e| e.to_string())?;
+        let Some(fleet) = guard.as_ref() else { return Ok(Vec::new()) };
+        fleet.target.get()
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::integration::stage_facts(&target, placement::INTEGRATION_BRANCH, &commits)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[derive(Serialize)]
+pub struct IntegrationRead {
+    session: String,
+    worktree: String,
+    #[serde(flatten)]
+    snapshot: crate::integration::IntegrationSnapshot,
+}
+
+/// A task's latest receipt, as the Integration view sends it.
+#[derive(serde::Deserialize)]
+pub struct ReceiptArg {
+    branch: String,
+    commit: String,
+}
+
 /// The full path of the repo the running fleet is working in.
 #[tauri::command]
 pub fn fleet_target(state: State<'_, FleetState>) -> Result<String, String> {
@@ -1938,6 +2170,29 @@ pub fn fleet_roster(state: State<'_, FleetState>) -> Result<Vec<PaneEntry>, Stri
     })?;
     rx.blocking_recv()
         .map_err(|_| "the fleet app took the roster request but never answered".to_string())
+}
+
+/// Each pane's attention, read on demand (WP-35). UI only: not in `fleet roster`,
+/// and nothing on the message path calls it.
+pub fn attention_snapshot(
+    state: &FleetState,
+    registry: &PaneRegistry,
+) -> Vec<crate::attention::PaneAttention> {
+    let gauges = state
+        .0
+        .lock()
+        .ok()
+        .and_then(|guard| guard.as_ref().map(|fleet| fleet.gauges.clone()))
+        .unwrap_or_default();
+    crate::attention::snapshot(registry, &gauges)
+}
+
+#[tauri::command]
+pub fn fleet_attention(
+    state: State<'_, FleetState>,
+    registry: State<'_, Arc<PaneRegistry>>,
+) -> Vec<crate::attention::PaneAttention> {
+    attention_snapshot(&state, &registry)
 }
 
 // --- the operator's own messages (WP-07) --------------------------------------
@@ -2264,6 +2519,180 @@ pub fn run_events(id: String, after: i64) -> Result<Vec<WireEvent>, String> {
         .into_iter()
         .map(|(seq, event)| WireEvent { seq, event })
         .collect())
+}
+
+/// The Scoreboard of the lineage whose newest run is `id` (WP-34, D-160):
+/// counted from the archive, read-only, on demand.
+#[tauri::command(async)]
+pub fn scoreboard_lineage(id: String) -> Result<crate::scoreboard::ScoreboardView, String> {
+    crate::scoreboard::archived(&runs::runs_dir(layout().root()), &id)
+}
+
+fn scoreboard_filter(repo: Option<String>, days: Option<u32>) -> fleetor_core::scoreboard::Filter {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64);
+    fleetor_core::scoreboard::Filter {
+        repo,
+        since_ms: days.map(|d| now - i64::from(d) * 86_400_000),
+    }
+}
+
+/// Runs `read` with the live fleet's lineage and facts when a fleet is up.
+fn with_live_run<R>(
+    state: &State<'_, FleetState>,
+    read: impl FnOnce(Option<crate::scoreboard::LiveRun<'_>>, &std::path::Path) -> R,
+) -> Result<R, String> {
+    let layout = layout();
+    let live = scoreboard_counts(state, &layout)?;
+    let shell = layout.shell();
+    let (started_ms, repo) = runs::live_fact(&shell);
+    let seats_dir = crate::placement::pane_config_run(
+        &shell,
+        &crate::placement::SessionsId::new(
+            live.as_ref().map(|v| v.lineage.clone()).unwrap_or_default(),
+        ),
+    );
+    let attention = shell.join(crate::attention_record::FILE);
+    let live_run = live.as_ref().map(|view| crate::scoreboard::LiveRun {
+        view,
+        seats_dir: &seats_dir,
+        started_ms,
+        repo,
+        attention: &attention,
+    });
+    Ok(read(live_run, &runs::runs_dir(layout.root())))
+}
+
+/// The Scoreboard's rows: setups across every archived lineage and the live run
+/// (WP-38, D-204), read on demand and kept by the repo and the last `days` days.
+#[tauri::command(async)]
+pub fn scoreboard_setups(
+    state: State<'_, FleetState>,
+    repo: Option<String>,
+    days: Option<u32>,
+) -> Result<crate::scoreboard::SetupsView, String> {
+    let filter = scoreboard_filter(repo, days);
+    with_live_run(&state, |live, runs| crate::scoreboard::setups_all(runs, live, &filter))
+}
+
+/// The Scoreboard's Teams rows: worker tasks by the fleet composition their run
+/// launched with (WP-38, D-204), from the same cached lineages as the Setups rows.
+#[tauri::command(async)]
+pub fn scoreboard_teams(
+    state: State<'_, FleetState>,
+    repo: Option<String>,
+    days: Option<u32>,
+) -> Result<crate::scoreboard::TeamsView, String> {
+    let filter = scoreboard_filter(repo, days);
+    with_live_run(&state, |live, runs| crate::scoreboard::teams_all(runs, live, &filter))
+}
+
+/// The evidence behind one Setups row (WP-38, D-204): its tasks, context, record as a
+/// reviewer, guardrail blocks and head-to-head, under the table's own filters. Reads
+/// the stores and git only; nothing here starts or wakes an agent (D-110).
+#[tauri::command(async)]
+pub fn scoreboard_setup_detail(
+    state: State<'_, FleetState>,
+    role: String,
+    harness: Option<String>,
+    model: Option<String>,
+    repo: Option<String>,
+    days: Option<u32>,
+) -> Result<fleetor_core::scoreboard::SetupDetail, String> {
+    use fleetor_core::scoreboard::Role;
+    let role = match role.as_str() {
+        "orch" => Role::Orch,
+        "worker" => Role::Worker,
+        other => return Err(format!("no such role `{other}`")),
+    };
+    let layout = layout();
+    let live = scoreboard_counts(&state, &layout)?;
+    let target = state.0.lock().map_err(|e| e.to_string())?.as_ref().map(|f| f.target.get());
+    let filter = scoreboard_filter(repo, days);
+    let shell = layout.shell();
+    let (started_ms, live_repo) = runs::live_fact(&shell);
+    let seats_dir = crate::placement::pane_config_run(
+        &shell,
+        &crate::placement::SessionsId::new(
+            live.as_ref().map(|v| v.lineage.clone()).unwrap_or_default(),
+        ),
+    );
+    let attention = shell.join(crate::attention_record::FILE);
+    let live_run = live.as_ref().zip(target.as_deref()).map(|(view, target)| {
+        (
+            crate::scoreboard::LiveRun {
+                view,
+                seats_dir: &seats_dir,
+                started_ms,
+                repo: live_repo,
+                attention: &attention,
+            },
+            target,
+        )
+    });
+    Ok(crate::scoreboard::setup_detail_cached(
+        crate::scoreboard::cache(),
+        &runs::runs_dir(layout.root()),
+        live_run,
+        &crate::guardrail::journal_path(&shell),
+        &(role, harness, model),
+        &filter,
+    ))
+}
+
+/// One archived lineage's tasks by goal, with tokens spread over task windows.
+#[tauri::command(async)]
+pub fn scoreboard_goals(id: String) -> Result<crate::scoreboard::GoalView, String> {
+    crate::scoreboard::goals(&runs::runs_dir(layout().root()), &id)
+}
+
+/// The Scoreboard of the fleet that is up (WP-34, D-160), read from the live
+/// run log and the target's task store when the view opens. With no fleet it
+/// answers an empty view, as `fleet_tasks` answers no tasks (D-117).
+#[tauri::command(async)]
+pub fn scoreboard_live(
+    state: State<'_, FleetState>,
+) -> Result<crate::scoreboard::ScoreboardView, String> {
+    scoreboard_snapshot(&state, &layout())
+}
+
+fn scoreboard_snapshot(
+    state: &FleetState,
+    layout: &Layout,
+) -> Result<crate::scoreboard::ScoreboardView, String> {
+    scoreboard_read(state, layout, true).map(Option::unwrap_or_default)
+}
+
+fn scoreboard_counts(
+    state: &FleetState,
+    layout: &Layout,
+) -> Result<Option<crate::scoreboard::ScoreboardView>, String> {
+    scoreboard_read(state, layout, false)
+}
+
+fn scoreboard_read(
+    state: &FleetState,
+    layout: &Layout,
+    with_spend: bool,
+) -> Result<Option<crate::scoreboard::ScoreboardView>, String> {
+    let guard = state.0.lock().map_err(|e| e.to_string())?;
+    let Some(fleet) = guard.as_ref() else { return Ok(None) };
+    let log = fleet.store.events_since(0).map_err(|e| e.to_string())?;
+    let chain = match &fleet.tasks {
+        Some(tasks) => tasks.events_since(0).map_err(|e| e.to_string())?,
+        None => Vec::new(),
+    };
+    let chain: Vec<FleetEvent> = chain.into_iter().map(|(_, event)| event).collect();
+    let read = if with_spend { crate::scoreboard::live } else { crate::scoreboard::live_counts };
+    Ok(Some(read(
+        &runs::runs_dir(layout.root()),
+        &layout.shell(),
+        &fleet.run_id,
+        &fleet.sessions.to_string(),
+        &log,
+        &chain,
+    )))
 }
 
 /// Give a run a name that means something to the operator.
@@ -3061,6 +3490,28 @@ mod tests {
         }
     }
 
+    /// The recorder runs with the fleet and its file goes into the run's archive when the
+    /// next launch ends the fleet (D-207).
+    #[test]
+    fn a_fleet_records_its_panes_attention_and_the_archive_keeps_the_record() {
+        let bench = Bench::new("attention-record");
+        bench.fresh();
+        bench.bring_up_orch("claude-recorded");
+        let live = bench.layout.shell().join(crate::attention_record::FILE);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(12);
+        while !std::fs::read_to_string(&live).unwrap_or_default().contains("\"orch\"") {
+            assert!(std::time::Instant::now() < deadline, "the recorder never sampled orch");
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        bench.fresh();
+        let kept = bench.archives();
+        assert_eq!(kept.len(), 1);
+        let record =
+            std::fs::read_to_string(kept[0].join(crate::attention_record::FILE)).expect("archived");
+        assert!(record.contains("\"pane\":\"orch\""), "{record}");
+        assert!(!live.exists(), "the new fleet starts with no record of the old one");
+    }
+
     /// **The reported bug** (D-099): New fleet while a reopened run is live starts
     /// a fleet on the gate's picks, and the reopened run goes to History.
     #[test]
@@ -3233,6 +3684,30 @@ mod tests {
         assert!(task_snapshot(&bench.state, &bench.layout).unwrap().events.is_empty());
         assert!(!bench.layout.target_dir(&repo_c).exists(), "reading never creates a store");
         assert!(bench.layout.task_store(&repo_b).is_file());
+    }
+
+    /// **The live Scoreboard reads the fleet that is up and nothing else** (WP-34):
+    /// no fleet is an empty view rather than an invented run, a fresh fleet has no
+    /// seats yet, and a reopened fleet's own run stays apart from its parent's.
+    #[test]
+    fn the_live_scoreboard_is_empty_without_a_fleet_and_names_its_own_run() {
+        let bench = Bench::new("scoreboard");
+        let none = scoreboard_snapshot(&bench.state, &bench.layout).unwrap();
+        assert!(!none.live && none.id.is_empty() && none.board.seats.is_empty());
+
+        bench.fresh();
+        bench.bring_up_orch("claude-recorded");
+        let (first, _) = bench.ids();
+        let fresh = scoreboard_snapshot(&bench.state, &bench.layout).unwrap();
+        assert!(fresh.live && fresh.id == first);
+        assert!(fresh.board.seats.is_empty(), "nothing counted yet, so no rows");
+
+        bench.fresh();
+        bench.reopen(&first).expect("a reopen of the run just left");
+        let (second, _) = bench.ids();
+        let reopened = scoreboard_snapshot(&bench.state, &bench.layout).unwrap();
+        let runs: Vec<_> = reopened.runs.iter().map(|r| r.id.clone()).collect();
+        assert_eq!(runs, vec![first, second], "the parent's runs, then this one");
     }
 
     /// **One row, three states** (stories 18, 20, 22, 25): the run a launch

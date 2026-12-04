@@ -4,6 +4,7 @@ import {
   ORCH,
   WORKER_SLOTS,
   workerPane,
+  type AttentionMap,
   type PaneId,
   type PaneIdentityMap,
   type PaneStatus,
@@ -41,6 +42,8 @@ interface TerminalGridProps {
   unreadPanes: Set<PaneId>;
   onRegisterFocus: (pane: PaneId, focus: () => void) => void;
   gauges: ContextGaugeMap;
+  attention: AttentionMap;
+  attentionFailed: boolean;
   messages: MessageEvent[];
   chain: ChainEvent[];
   taskStore: TaskStoreInfo | null;
@@ -60,6 +63,8 @@ export function TerminalGrid({
   unreadPanes,
   onRegisterFocus,
   gauges,
+  attention,
+  attentionFailed,
   messages,
   chain,
   taskStore,
@@ -88,6 +93,7 @@ export function TerminalGrid({
                 onRestart={() => onRestart(pane)}
                 onFocusReady={(focus) => onRegisterFocus(pane, focus)}
                 gauge={gauges[pane]}
+                attention={attention[pane]}
               />
             )}
           </div>
@@ -101,6 +107,8 @@ export function TerminalGrid({
           off={off}
           panes={panes}
           gauges={gauges}
+          attention={attention}
+          attentionFailed={attentionFailed}
           messages={messages}
           chain={chain}
           taskStore={taskStore}

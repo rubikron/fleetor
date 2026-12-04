@@ -399,6 +399,28 @@ pub fn recorded_target(runs: &Path, id: &str) -> Option<PathBuf> {
     Some(PathBuf::from(manifest.get("run")?.get("target")?.as_str()?))
 }
 
+/// A run's start time and the name of the repo it was against, for the Scoreboard's
+/// filters. Either is `None` when the run recorded none.
+pub fn run_fact(runs: &Path, id: &str) -> (Option<i64>, Option<String>) {
+    let repo = recorded_target(runs, id)
+        .and_then(|t| t.file_name().map(|n| n.to_string_lossy().to_string()));
+    let started = read_index(runs).get(id).and_then(|r| r.started_ms).or_else(|| {
+        let dir = run_dir(runs, id).ok()?;
+        archive::digest(&dir.join("state.db")).ok()?.first_ts
+    });
+    (started, repo)
+}
+
+/// The live run's start time and repo name.
+pub fn live_fact(shell: &Path) -> (Option<i64>, Option<String>) {
+    let meta = read_live_meta(shell);
+    let repo = meta
+        .target
+        .as_deref()
+        .and_then(|t| Path::new(t).file_name().map(|n| n.to_string_lossy().to_string()));
+    (meta.started_ms, repo)
+}
+
 /// What each seat of a lineage was placed as (D-095): the harness and model a
 /// reopen brings it back on, whatever the gate is set to now.
 pub fn recorded_panes(runs: &Path, id: &str) -> BTreeMap<String, PaneRecord> {
@@ -537,6 +559,10 @@ pub fn stage(
         if from.is_file() {
             let _ = std::fs::rename(&from, dir.join(format!("state.db{suffix}")));
         }
+    }
+    let attention = shell.join(crate::attention_record::FILE);
+    if attention.is_file() {
+        let _ = std::fs::rename(&attention, dir.join(crate::attention_record::FILE));
     }
     let _ = std::fs::remove_file(live_meta(shell));
     (Some(id), notices)
@@ -1154,7 +1180,7 @@ pub fn events(runs: &Path, id: &str, after: i64) -> Result<Vec<(i64, FleetEvent)
 /// Resolve `id` to a directory, refusing anything that is not a plain name.
 /// The id reaches this module from the webview, so `..` has to die here rather
 /// than be assumed impossible upstream.
-fn run_dir(runs: &Path, id: &str) -> Result<PathBuf, String> {
+pub(crate) fn run_dir(runs: &Path, id: &str) -> Result<PathBuf, String> {
     let plain = !id.is_empty()
         && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == ':');
     if !plain {
@@ -1246,7 +1272,10 @@ fn collapse_lineages(records: Vec<RunRecord>) -> Vec<RunRecord> {
 ///
 /// Bounded by the archives on disk and cycle-guarded, because a hand-edited
 /// manifest could name its own ancestor.
-fn lineage_panes(runs: &Path, id: &str) -> Option<serde_json::Map<String, serde_json::Value>> {
+pub(crate) fn lineage_panes(
+    runs: &Path,
+    id: &str,
+) -> Option<serde_json::Map<String, serde_json::Value>> {
     let mut seen = std::collections::HashSet::new();
     let mut at = Some(id.to_string());
     let mut merged: Option<serde_json::Map<String, serde_json::Value>> = None;
@@ -1292,7 +1321,7 @@ fn lineage_panes(runs: &Path, id: &str) -> Option<serde_json::Map<String, serde_
 /// (D-058) and this is the answer a reopen is actually gated on — a lost index
 /// must cost labels, never the ability to tell a reopenable run from one that
 /// would hang.
-fn manifest_of(dir: &Path) -> Option<serde_json::Value> {
+pub(crate) fn manifest_of(dir: &Path) -> Option<serde_json::Value> {
     serde_json::from_str(&std::fs::read_to_string(dir.join(MANIFEST_JSON)).ok()?).ok()
 }
 
@@ -1442,6 +1471,31 @@ pub fn export(runs: &Path, id: &str, to: &Path) -> Result<(), String> {
         std::fs::write(&source, json).map_err(|e| format!("writing {}: {e}", source.display()))?;
     }
     std::fs::copy(&source, to).map(|_| ()).map_err(|e| format!("writing {}: {e}", to.display()))
+}
+
+/// The run the live fleet was reopened from, if it was.
+pub(crate) fn live_parent(shell: &Path) -> Option<String> {
+    read_live_meta(shell).parent
+}
+
+/// A run's lineage, oldest first and ending at `id`: `id`, its parent, theirs.
+/// Stops at a missing archive and at a cycle.
+pub(crate) fn lineage_runs(runs: &Path, id: &str) -> Vec<String> {
+    let mut chain = vec![id.to_string()];
+    let mut at = id.to_string();
+    while let Some(parent) = run_dir(runs, &at)
+        .ok()
+        .and_then(|dir| manifest_of(&dir))
+        .and_then(|m| m.get("run")?.get("parent")?.as_str().map(str::to_string))
+    {
+        if chain.contains(&parent) {
+            break;
+        }
+        chain.push(parent.clone());
+        at = parent;
+    }
+    chain.reverse();
+    chain
 }
 
 fn read_live_meta(shell: &Path) -> LiveMeta {
@@ -1625,6 +1679,31 @@ mod tests {
         assert_eq!(rebuilt.len(), 1, "the run itself must survive");
         assert_eq!(rebuilt[0].messages, 1);
         assert_eq!(rebuilt[0].label, "take the parser", "only the label is lost");
+    }
+
+    #[test]
+    fn the_attention_record_is_archived_with_its_run_and_leaves_the_live_slot() {
+        let root = scratch("attention-archive");
+        let shell = root.join("_shell");
+        begin(
+            &shell,
+            1_800_000_000_000,
+            Path::new("/tmp/logstat"),
+            &SessionsId::new("run-1"),
+            None,
+        );
+        write_live(&shell, &["take the parser"]);
+        let record = r#"{"ts":1,"pane":"worker-1","word":"working"}"#;
+        std::fs::write(shell.join(crate::attention_record::FILE), record).unwrap();
+        rotate(&shell, &runs_dir(&root), 0);
+
+        let id = list(&runs_dir(&root))[0].id.clone();
+        let dir = run_dir(&runs_dir(&root), &id).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.join(crate::attention_record::FILE)).unwrap(),
+            record
+        );
+        assert!(!shell.join(crate::attention_record::FILE).exists(), "the next run starts clean");
     }
 
     #[test]

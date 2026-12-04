@@ -44,10 +44,15 @@ The Blackboard vision, split into nine session-sized work packages. The vision i
 | 28 | `28-archive-on-quit.md` | The session is archived when you quit | 11, 27 | S | **landed** — D-086; quit verified live 2026-09-11, crash path and `tauri dev` restart unchecked |
 | 29 | `29-codex-history-parity.md` | codex reaches History parity | 27, 28 | M + live spend | **gap 1 landed, five to go** — the second half of D-087. WP-27's S4 plus WP-28's codex half; no new abstraction, the seam already holds both vendors. D-089 fixed the one outright defect (`resume_args` dropped the seat, so a reopened codex worker lost its model and its guardrail); what remains is four measurements and a test that drives codex through the reopen path |
 | 30 | `30-harness-interface.md` | `harness.rs` becomes the interface: one file per harness | 25 | M | **landed** (D-090, D-127) — unblocks WP-24. The seam holds two harnesses but the file layout does not match the trait: `harness.rs` is both the interface and Claude Code's answers, and both vendors' bodies live in shared modules under generic names. Moves each harness's implementation into its own file, puts the machine probe on the trait so the gate stops naming vendors, and points the literals tripwire at the registry so it guards more than one. Spec in [issue #52](https://github.com/rubikron/fleetor/issues/52), decision D-090 |
-| 31 | `31-per-session-worktrees.md` | Worker worktrees belong to a session, not to a repo | 27 | M | **not-started** — R23 was decided 2026-09-11 and never built; R25 records that it was lost because it had no package, which is what this row exists to prevent repeating. Worktrees are still one set per target repo, so a reopened run lands in whatever a later session left there. Carries R15's lineage-scoped delete with it, because `run_delete` already leaks `pane-config/<lineage>/` today and would leak worktrees and branches too. Decisions R23, R25, R27 |
+| 31 | `31-per-session-worktrees.md` | Worker worktrees belong to a session, not to a repo | 27 | M | **not-started** — R23 was decided 2026-09-11 and never built; R25 records that it was lost because it had no package, which is what this row exists to prevent repeating. Worktrees are still one set per target repo, so a reopened run lands in whatever a later session left there. Carries R15's lineage-scoped delete with it, because `run_delete` already leaks `pane-config/<lineage>/` today and would leak worktrees and branches too. Decisions R23, R25, R27. **Also owns the integration-path half** (D-181): a per-session integration branch and worktree, with the `prompts/orch.md` text and the `brief.rs` literal that name them, which WP-36 left as `fleet/integration` |
 | 32 | `32-opencode-tui.md` | opencode as a harness: orch and worker seats | 25, 30 | M | **in progress** — parallel to WP-24. Both spikes done on `opencode v2.2.5` (`opencode-spike-notes.md`): the plugin refuses calls, the agent prompt replaces opencode's base prompt; next is `opencode.rs`. Spec in [issue #79](https://github.com/rubikron/fleetor/issues/79), decisions D-140–D-145 |
 | 33 | (from TEMPLATE) | Skills and agent roles across harnesses | 24 | L | not-started — future feature. Each vendor keeps skills, subagents and role prompts in its own place and format (Claude Code `.claude/skills` and `.claude/agents`, Cursor `.cursor/rules`, codex `AGENTS.md`). FLEETOR should let the operator define a skill or a role once and place it into whichever harness takes the seat, as it already does for the brief (D-130). 32 is taken by the opencode branch |
-| 39 | `39-test-mode.md` | Test mode: an isolated state root, a headless launch, and `off` worker seats | — | M | **landed** (2026-12-01, `feat/wp-39-test-mode`) — requested by fleetor-tester (its PRD, "What fleetor must provide first"). `FLEETOR_TEST_ROOT` relocates everything plus webview storage and orch's integration path, and is hidden from panes; `--launch spec.json` runs the Start button's own launch at boot; `off` worker seats. 34–38 are on unmerged branches. Decisions D-220–D-223 |
+| 34 | `34-scoreboard.md` | The Scoreboard: what each seat did, counted | 11, 27, 30 | L | **landed** (slices 1–5, D-160–D-167; the cache slice was skipped, cold open 0.5 s) — a read-only view of per-seat counts and spend that never grades or ranks (D-160). Derived on demand, nothing persisted (D-163). Mockup: [`wp-34-mockup.html`](../notes/wp-34-mockup.html). |
+| 35 | `35-attention.md` | Attention — which pane needs me | — | M | **in progress** — S1 (working, quiet, exited), S4 (errored, rate-limited from a Claude Code transcript) and S5 (dock bounce) built, D-170–D-176; needs-operator (S2, S3) deferred until dialog strings are measured |
+| 36 | `36-integration-view.md` | The Integration view: worker branches against trunk and the integration branch | 31 (soft) | M | **in progress** — read-only (D-180): ahead/behind, receipt, verdict, predicted conflicts and the "merged, no verdict" flag; orch keeps merging. Slice 3 (per-session integration branch and worktree) deferred to WP-31 (D-181). Decisions D-180–D-185 |
+| 37 | `37-install.md` | Install and first run — the bundle, the DMG, a Finder-launched PATH | — | M | **landed, Finder launch unverified** (slices 1-3) — D-190–D-195. Signed release is a recipe in the doc, not built (D-124) |
+| 38 | `38-readable-operations.md` | Tasks, Integration and Scoreboard, redesigned for reading; the gate's seat hint | 34, 35, 36 | L | **landed** — 2026-12-01 on `feat/production-pass`; D-200–D-219, D-224 |
+| 39 | `39-test-mode.md` | Test mode: an isolated state root, a headless launch, and `off` worker seats | — | M | **landed** (2026-12-01, `feat/wp-39-test-mode`) — requested by fleetor-tester (its PRD, "What fleetor must provide first"). `FLEETOR_TEST_ROOT` relocates everything plus webview storage and orch's integration path, and is hidden from panes; `--launch spec.json` runs the Start button's own launch at boot; `off` worker seats. Decisions D-220–D-223 |
 
 **WP-26 is deliberately absent.** The parked branch `wp-26-view-resume-past-runs` carries
 its own `26-resume-past-runs.md` for an earlier design of the same feature. That work is
@@ -78,14 +83,20 @@ WP-11 ─→ WP-12 (arc) ─┬─→ WP-13
 WP-20 (placement) ─→ WP-25 (the Harness seam lands in placement) ─┬─→ WP-30 (interface-only harness.rs) ─→ WP-24 (cursor)
                                                                  └─→ WP-27 (reopening a run)
 WP-30 ─→ WP-32 (opencode — parallel to WP-24)
+WP-11, WP-27, WP-30 ─→ WP-34 (the Scoreboard)
+
+WP-35 (attention — no dependencies; needs-operator waits on a measurement spike)
 WP-11 (run history) ──────────────────────────────────────────────┘
 
 WP-27 (reopening a run) ─┬─→ WP-29 (codex parity)
-                         └─→ WP-31 (per-session worktrees — R23, with R15's delete cascade)
+                         └─→ WP-31 (per-session worktrees — R23, with R15's delete cascade) ─·→ WP-36 (Integration view; soft — slice 3 deferred to WP-31)
 
 WP-39 (test mode — no dependencies; fleetor-tester waits on it)
 
 rewind harness (separate repo, no WP — fully parallel, no dependencies)
+
+WP-37 (install and first run — no dependencies)
+WP-34, WP-35, WP-36 ─→ WP-38 (readable operations — the redesign)
 ```
 
 - **Serial spine** (mirrors the session-cycle phases in the vision): 01 → 02 → 05 → 06 → 09.

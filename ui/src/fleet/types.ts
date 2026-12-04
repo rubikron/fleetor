@@ -242,6 +242,21 @@ export const DEFAULT_YOUR_LOGIN = "default (your login)";
 /// no name for because an unspawned pane simply is not in its registry.
 export type PaneStatus = "idle" | "live" | "dead";
 
+/// `attention::PaneAttention` (WP-35). A pane with no entry has no signal.
+export type AttentionState = "working" | "quiet" | "rate-limited" | "errored" | "exited";
+
+export interface Attention {
+  pane: PaneId;
+  state: AttentionState;
+  /// Quiet only: ms since the last paint, as of the read.
+  quiet_ms?: number;
+  /// Rate-limited and errored only: the transcript's own error value and text.
+  error?: string;
+  text?: string;
+}
+
+export type AttentionMap = Partial<Record<PaneId, Attention>>;
+
 /// `fleetor_core::task::TaskStatus`. A status is what someone said, never a
 /// verified fact, so nothing renders `done` as a tick.
 /// `removed` is set by a removal only, never typed as a status.
@@ -495,6 +510,75 @@ export interface TaskSnapshot {
   events: ChainEvent[];
 }
 
+/// What `fleet_task_timeline` answers (WP-38): the entries beside a task's chain.
+export type TimelineExtra =
+  | { kind: "message"; seq: number; at: number; from: PaneId; to: PaneId; body: string; accepted: boolean }
+  | { kind: "commit"; at: number; by: PaneId; hash: string; subject: string; added: number; removed: number }
+  | { kind: "actions"; at: number; by: PaneId; harness: string; calls: ActionCall[] | null };
+
+/// One tool call from the owner's transcript; `calls: null` on an entry means the harness's transcript is unreadable.
+export interface ActionCall {
+  at: number;
+  tool: string;
+  what: string;
+}
+
+/// What `fleet_integration` answers (WP-36): git facts per worker branch.
+export interface IntegrationCounts {
+  ahead: number;
+  behind: number;
+}
+
+export type IntegrationPrediction =
+  | { state: "clean" }
+  | { state: "conflict"; paths: string[] }
+  | { state: "unmeasured"; why: string };
+
+export interface IntegrationReceiptFact {
+  commit: string;
+  known: boolean;
+  at_tip: boolean | null;
+  in_integration: boolean | null;
+}
+
+export interface IntegrationBranch {
+  slot: number;
+  branch: string;
+  exists: boolean;
+  tip: string | null;
+  vs_trunk: IntegrationCounts | null;
+  vs_integration: IntegrationCounts | null;
+  in_integration: boolean | null;
+  receipt: IntegrationReceiptFact | null;
+  prediction: IntegrationPrediction | null;
+}
+
+export interface IntegrationRef {
+  name: string;
+  tip: string;
+}
+
+export interface IntegrationRead {
+  session: string;
+  worktree: string;
+  git: boolean;
+  trunk: IntegrationRef | null;
+  detached: boolean;
+  trunk_fallback: boolean;
+  integration: IntegrationRef | null;
+  integration_vs_trunk: IntegrationCounts | null;
+  trunk_merge: IntegrationPrediction | null;
+  rows: IntegrationBranch[];
+}
+
+/// What `fleet_stage_git` answers per receipt commit (D-201).
+export interface StageFact {
+  commit: string;
+  known: boolean;
+  in_integration: boolean | null;
+  in_trunk: boolean | null;
+}
+
 export function isMessage(event: FleetEvent): event is MessageEvent {
   return event.type === "message";
 }
@@ -639,4 +723,275 @@ export interface PaneEntry {
   pane: PaneId;
   state: RosterPaneState;
   context?: ContextGauge;
+}
+
+// --- the Scoreboard (WP-34, D-160) -------------------------------------------
+//
+// Mirrors `src-tauri::scoreboard::ScoreboardView`. Counts only: nothing here is
+// a score, a rank or a verdict (D-092).
+
+export interface ScoreCounts {
+  claimed: number;
+  accepted: number;
+  receipt_only: number;
+  receipts_ok: number;
+  receipts_other: number;
+  reviews_met: number;
+  reviews_rework: number;
+  reviews_given: number;
+  released: number;
+  handoffs: number;
+  sent_clear: number;
+  sent_compact: number;
+}
+
+export interface ScoreSeat {
+  pane: PaneId;
+  harness?: string | null;
+  model?: string | null;
+  total: ScoreCounts;
+  /// One entry per run of the lineage, oldest first.
+  runs: { run: string; counts: ScoreCounts }[];
+}
+
+export interface ScoreTokens {
+  /// The vendor's single total, for one that writes no split (codex); else 0.
+  total: number;
+  input: number;
+  output: number;
+  cache_read: number;
+  cache_write: number;
+  reasoning: number;
+}
+
+/// One amount of spend: the vendor's own price when it wrote one, its token
+/// counts, and why the price is absent when it is (D-054, D-164).
+export interface ScoreMoney {
+  usd: number | null;
+  note: string | null;
+  tokens: ScoreTokens;
+}
+
+export type ScoreSpend = {
+  pane: PaneId;
+  harness: string;
+  model?: string | null;
+} & (
+  | {
+      state: "read";
+      /// The harness's own words for what these figures are.
+      unit: string;
+      /// Whether this vendor writes a price; when not, tokens are the figure.
+      priced: boolean;
+      /// What the figure is not, in the harness's words.
+      note?: string | null;
+      total: ScoreMoney;
+      runs: { run: string; added: ScoreMoney | null }[];
+      /// Compactions the vendor wrote down, beside the ones the fleet sent.
+      compactions: number;
+    }
+  | { state: "gap"; gap: { kind: "unavailable" | "unreadable"; why: string } }
+);
+
+export interface ScoreboardView {
+  /// The newest run of the lineage; empty when there is no fleet.
+  id: string;
+  lineage: string;
+  live: boolean;
+  runs: { id: string; started_ms?: number | null }[];
+  board: { runs: string[]; seats: ScoreSeat[] };
+  spend: ScoreSpend[];
+  errors: { run: string; what: string }[];
+}
+
+export interface TokenPair {
+  input: number;
+  output: number;
+}
+
+export interface GoalGroup {
+  goal: number | null;
+  title: string | null;
+  tasks: number;
+  accepted: number;
+  rework_rounds: number;
+  receipt_only: number;
+  seats: PaneId[];
+  /// Tokens in this goal's task windows; `null` when a seat that worked on it has no
+  /// per-call record.
+  tokens: TokenPair | null;
+}
+
+export interface GoalView {
+  id: string;
+  groups: GoalGroup[];
+  unattributed: { pane: PaneId; tokens: TokenPair }[];
+  errors: { run: string; what: string }[];
+}
+
+// --- Scoreboard · Setups (WP-38, D-204, D-205) --------------------------------
+//
+// Mirrors `src-tauri::scoreboard::SetupsView`. Intervals are Wilson 95%, in percent,
+// present only from n = 5.
+
+export interface SetupInterval {
+  pct: number;
+  lo: number;
+  hi: number;
+}
+
+export interface SetupMeasure {
+  k: number;
+  n: number;
+  interval: SetupInterval | null;
+}
+
+export interface SetupRow {
+  role: "orch" | "worker";
+  harness: string | null;
+  model: string | null;
+  n: number;
+  /// Runs the setup was credited a task or goal in.
+  runs: number;
+  /// n has reached the small-sample threshold.
+  enough: boolean;
+  /// Orch rows: goals met over goals opened.
+  confirmed: SetupMeasure;
+  /// `null` on an orch row.
+  rework: SetupMeasure | null;
+  check_gap: SetupMeasure | null;
+  interventions: SetupInterventions;
+  cost: SetupCost;
+  /// Median milliseconds from taken up to met; null when nothing was confirmed.
+  median_ms: number | null;
+}
+
+/// The operator's messages, comments and flags at a setup's seats or tasks; `k` of
+/// `n` tasks (goals for orch) were touched.
+export interface SetupInterventions {
+  total: number;
+  per_task: number;
+  k: number;
+  n: number;
+}
+
+export type SetupCost =
+  | { state: "priced"; usd: number }
+  | { state: "tokens-only" }
+  | { state: "not-comparable" }
+  | { state: "not-available" };
+
+export interface SetupsView {
+  rows: SetupRow[];
+  /// Every repo any run was against, whatever the filter.
+  repos: string[];
+  /// Worker tasks across all rows.
+  tasks: number;
+  /// Set only when every worker row with enough tasks overlaps on confirmed.
+  overlap: { setups: number; lo: number; hi: number } | null;
+  lineages: number;
+  errors: { run: string; what: string }[];
+}
+
+// --- Scoreboard · Teams (WP-38, D-204) ------------------------------------------
+//
+// Mirrors `src-tauri::scoreboard::TeamsView`: one row per fleet composition.
+
+export interface TeamRow {
+  name: string;
+  seats: number;
+  runs: number;
+  n: number;
+  enough: boolean;
+  confirmed: SetupMeasure;
+  rework: SetupMeasure;
+  interventions: SetupInterventions;
+  cost: SetupCost;
+}
+
+export interface TeamsView {
+  rows: TeamRow[];
+  tasks: number;
+  repos: string[];
+  lineages: number;
+  errors: { run: string; what: string }[];
+}
+
+// --- Scoreboard · a setup's drill-in (WP-38, D-204, D-205) --------------------
+//
+// Mirrors `fleetor_core::scoreboard::SetupDetail`.
+
+export type SetupTaskOutcome =
+  | "confirmed"
+  | "confirmed-after-rework"
+  | "needed-rework"
+  | "dropped"
+  | "goal-met"
+  | "open";
+
+export interface SetupTaskLine {
+  task: number;
+  title: string;
+  outcome: SetupTaskOutcome;
+  run: string;
+  /// A task of the live fleet, which the Tasks view can open.
+  open_in_app: boolean;
+}
+
+export type SetupSurvival = { state: "collecting" } | { state: "reached"; k: number; n: number };
+
+export interface SetupContext {
+  tasks: number;
+  messages: number;
+  messages_per_task: number;
+  clears_compacts: number;
+  clears_compacts_per_task: number;
+  survival: SetupSurvival;
+}
+
+export interface SetupReviewer {
+  gave: number;
+  met: number;
+  contradicted: number;
+  first: { task: number; how: "reopened" | "reworked" | "not-reached-trunk" } | null;
+}
+
+export type SetupGuardrail =
+  | { state: "not-available" }
+  | {
+      state: "read";
+      blocks: number;
+      tasks: number;
+      latest: { task: number | null; what: string; at_ms: number } | null;
+    };
+
+export type SetupAvailability =
+  | { state: "collecting" }
+  | {
+      state: "read";
+      rate_limited_ms: number;
+      errored_ms: number;
+      exited: number;
+      runs: number;
+      share: number | null;
+    };
+
+export interface SetupPairing {
+  task: number;
+  title: string;
+  this: string;
+  other: string;
+  this_what: string;
+  other_what: string;
+}
+
+export interface SetupDetail {
+  n: number;
+  /// Newest first.
+  tasks: SetupTaskLine[];
+  context: SetupContext;
+  reviewer: SetupReviewer;
+  guardrail: SetupGuardrail;
+  availability: SetupAvailability;
+  head_to_head: SetupPairing[];
 }

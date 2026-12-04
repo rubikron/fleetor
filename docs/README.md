@@ -55,6 +55,13 @@ Each is stamped with the Claude Code version it measured; re-measure on a CC upd
 | [`live-baseline.md`](./notes/live-baseline.md) | The checks a new harness must pass in a running fleet — message, commit, guardrail refusals, clean repo, clear/compact/resume — with results per harness | checklist; cursor-agent 2026.10.22-27dcf5f |
 | [`test-mode-notes.md`](./notes/test-mode-notes.md) | Whether a Tauri window on macOS can get its own `localStorage` — `data_store_identifier` yes, `data_directory` no (D-220) | macOS 27.0.1, Tauri 2.11.5 |
 | [`fleetor-working-loop.html`](./notes/fleetor-working-loop.html) | The working-loop design and its UI mockups, which the Tasks screens and the cards follow (D-119–D-121) | mockup, 2026-10 |
+| [`wp-36-mockup.html`](./notes/wp-36-mockup.html) | The read-only Integration view: populated, empty, loading, unavailable, error and non-git states (WP-36, slices 1, 2, 4) | mockup, 2026-12 |
+| [`redesign-mockup.html`](./notes/redesign-mockup.html) | Tasks (Now, By goal, task page), Integration and Scoreboard redesigned for reading, plus the gate's seat hint (WP-38, D-200–D-207); `redesign-mockup-v1.html` is the first draft | mockup, 2026-12 |
+| [`redesign-mockup-critique.md`](./notes/redesign-mockup-critique.md) | The design critique behind the mockup's second draft, with the style departures that need sign-off (WP-38) | critique, 2026-12 |
+| [`team-evaluation-research.md`](./notes/team-evaluation-research.md) | What to measure when choosing seat models: metrics, small-sample rule, difficulty, what to avoid (WP-38, D-205) | research, 2026-12 |
+| [`wp-35-mockup.html`](./notes/wp-35-mockup.html) | The WP-35 attention words on cards, heads and the sidebar, every state, and the questions it raises | mockup, 2026-12 |
+| [`wp-34-mockup.html`](./notes/wp-34-mockup.html) | The WP-34 Scoreboard mockup: eight screens, every state, and the questions it raises | mockup, 2026-12 |
+| [`scoreboard-notes.md`](./notes/scoreboard-notes.md) | What each vendor writes about spend, that Claude Code's cost-state is cumulative across reopens, and the measured cold-open time over every archive (WP-34, D-163–D-166) | 2026-12 |
 
 ## Roadmap (`docs/roadmap/`)
 

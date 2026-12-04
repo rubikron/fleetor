@@ -159,6 +159,25 @@ const GATE: GateState = {
   harnesses_with_a_login: [RUNNABLE.name],
 };
 
+/// First run on a machine with no harness installed (WP-37): every offer is
+/// not-installed and every seat sits on one.
+const MISSING = (name: string): HarnessOffer => ({
+  ...NO_GUIDANCE,
+  name,
+  invoked: name,
+  reason: `\`${name}\` is not on the PATH this app was launched with.`,
+});
+const NONE_INSTALLED = ["eta-cli", "theta-cli", "iota-cli", "kappa-cli"].map(MISSING);
+const GATE_NONE: GateState = {
+  harnesses: NONE_INSTALLED,
+  seats: {
+    orch: { harness: "eta-cli", model: null },
+    workers: NONE_INSTALLED.map((h) => ({ harness: h.name, model: null })),
+  },
+  verdict: { refusals: [], cost: [], fallbacks: [], plan_seats: null },
+  harnesses_with_a_login: [],
+};
+
 const noop = () => {};
 
 /// Wrapped in a `<ul>`: `SeatRow` renders an `<li>`, and `renderToStaticMarkup` on a
@@ -255,6 +274,22 @@ process.stdout.write(
         label: "worker 1",
         gate: GATE,
         seat: { harness: UNREADABLE.name, model: null },
+        sentinel: "default (your login)",
+        onHarness: noop,
+        onModel: noop,
+      }),
+      none_installed_orchestrator: row({
+        label: "orchestrator",
+        gate: GATE_NONE,
+        seat: GATE_NONE.seats.orch,
+        sentinel: "default (your login)",
+        onHarness: noop,
+        onModel: noop,
+      }),
+      none_installed_worker: row({
+        label: "worker 2",
+        gate: GATE_NONE,
+        seat: GATE_NONE.seats.workers[1],
         sentinel: "default (your login)",
         onHarness: noop,
         onModel: noop,

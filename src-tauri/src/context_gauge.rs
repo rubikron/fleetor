@@ -112,13 +112,24 @@ pub struct TranscriptSource {
 /// not yet spawned, or the orchestrator, never recorded here at all —
 /// samples as absent, never a placeholder.
 #[derive(Default)]
-pub struct GaugeSources(Mutex<HashMap<PaneId, TranscriptSource>>);
+pub struct GaugeSources(Mutex<HashMap<PaneId, (TranscriptSource, std::time::SystemTime)>>);
 
 impl GaugeSources {
     pub fn record(&self, pane: PaneId, source: TranscriptSource) {
         if let Ok(mut map) = self.0.lock() {
-            map.insert(pane, source);
+            map.insert(pane, (source, std::time::SystemTime::now()));
         }
+    }
+
+    pub fn source(&self, pane: PaneId) -> Option<TranscriptSource> {
+        Some(self.0.lock().ok()?.get(&pane)?.0.clone())
+    }
+
+    /// What this pane's own transcript says its last turn ended in, if its
+    /// harness reads one (WP-35). Absent for orch, which has no source.
+    pub fn attention(&self, pane: PaneId) -> Option<crate::attention::TranscriptVerdict> {
+        let (source, spawned) = self.0.lock().ok()?.get(&pane).cloned()?;
+        source.harness.read_attention(&source, spawned)
     }
 
     /// Sample this pane's transcript right now, or `None` if it was never
@@ -150,7 +161,7 @@ impl GaugeSources {
     /// D-054 exists to prevent. So [`UsageReading::window_tokens`] is consulted
     /// first and the spec's constant is only the fallback.
     pub fn sample(&self, pane: PaneId) -> Option<ContextGauge> {
-        let source = self.0.lock().ok()?.get(&pane).cloned()?;
+        let source = self.0.lock().ok()?.get(&pane).map(|(s, _)| s.clone())?;
         let gauge = &source.harness.spec().gauge;
         if !gauge.reads_transcript {
             return None;
@@ -505,6 +516,16 @@ mod tests {
                         source: &super::TranscriptSource,
                     ) -> Option<super::UsageReading> {
                         claude_code().read_usage(source)
+                    }
+                    fn read_spend(
+                        &self,
+                        dir: &Path,
+                        detail: crate::placement::harness::SpendDetail,
+                    ) -> Result<
+                        crate::placement::harness::SpendLedger,
+                        crate::placement::harness::SpendGap,
+                    > {
+                        claude_code().read_spend(dir, detail)
                     }
                 }
             };

@@ -10,6 +10,8 @@
 //! A registry that could only be exercised through a GUI would be a registry
 //! nothing tests.
 
+pub mod attention;
+pub mod attention_record;
 pub mod context_gauge;
 pub mod credential_source;
 pub mod deliver;
@@ -18,6 +20,7 @@ pub mod fleet;
 /// the delivery path can read (Tier 1.4; `tests/write_guardrail.rs` is the
 /// tripwire).
 pub mod guardrail;
+pub mod integration;
 pub mod launch_spec;
 mod orphans;
 /// Where a pane is placed (WP-21) — the one module that owns the order a pane
@@ -27,7 +30,9 @@ pub mod placement;
 pub mod prompts;
 pub mod pty;
 pub mod runs;
+pub mod scoreboard;
 pub mod testbed;
+pub mod timeline;
 
 use std::sync::Arc;
 
@@ -108,6 +113,7 @@ pub fn run() {
                 orphans::registry_path(),
             )));
 
+            spawn_attention_watch(app.handle().clone());
             // Built here rather than by the runtime, so a test root gets a webview data
             // store of its own and two instances never share `localStorage` (D-220,
             // docs/notes/test-mode-notes.md).
@@ -154,8 +160,12 @@ pub fn run() {
             fleet::fleet_gate,
             fleet::fleet_set_seats,
             fleet::fleet_roster,
+            fleet::fleet_attention,
             fleet::fleet_send,
             fleet::fleet_tasks,
+            fleet::fleet_integration,
+            fleet::fleet_stage_git,
+            fleet::fleet_task_timeline,
             fleet::fleet_task,
             fleet::startup_tasks_get,
             fleet::startup_tasks_set,
@@ -164,6 +174,12 @@ pub fn run() {
             fleet::run_rename,
             fleet::run_delete,
             fleet::run_export,
+            fleet::scoreboard_lineage,
+            fleet::scoreboard_live,
+            fleet::scoreboard_goals,
+            fleet::scoreboard_setups,
+            fleet::scoreboard_setup_detail,
+            fleet::scoreboard_teams,
             launch_spec::fleet_take_pending_launch,
         ])
         .on_window_event(|window, event| {
@@ -187,6 +203,27 @@ pub fn run() {
                 teardown_fleet(app_handle);
             }
         });
+}
+
+/// One dock bounce when a pane changes into a state that needs the operator and
+/// the window is not focused (WP-35, D-175). Observation only.
+fn spawn_attention_watch(handle: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        let mut tracker = attention::Tracker::default();
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(attention::POLL_MS));
+            let Some(registry) = handle.try_state::<Arc<PaneRegistry>>() else { continue };
+            let snapshot = fleet::attention_snapshot(&handle.state::<FleetState>(), &registry);
+            if !tracker.observe(&snapshot) {
+                continue;
+            }
+            let Some(window) = handle.get_webview_window("main") else { continue };
+            if !window.is_focused().unwrap_or(true) {
+                let _ =
+                    window.request_user_attention(Some(tauri::UserAttentionType::Informational));
+            }
+        }
+    });
 }
 
 /// Panes, then the fleet, then the archive — `fleet::quit` holds the order

@@ -1414,6 +1414,167 @@ pub trait Harness: std::fmt::Debug + Send + Sync + 'static {
         &self,
         source: &crate::context_gauge::TranscriptSource,
     ) -> Option<crate::context_gauge::UsageReading>;
+
+    /// How the pane's last turn ended, when the vendor's own transcript says it
+    /// ended in an error (WP-35, D-174). `None` is both "no error" and "this
+    /// harness has no reader": attention then rests on paint and exit. A
+    /// transcript last written before `spawned` belongs to an earlier process.
+    fn read_attention(
+        &self,
+        _source: &crate::context_gauge::TranscriptSource,
+        _spawned: std::time::SystemTime,
+    ) -> Option<crate::attention::TranscriptVerdict> {
+        None
+    }
+
+    /// **What this harness's vendor wrote about what a seat spent** (WP-34, D-164).
+    ///
+    /// `dir` holds one seat's transcripts: an archive's `transcripts/<seat>/`, or a
+    /// live seat's directory under [`Transcript::subdir`]. Nothing outside it is
+    /// read, nothing is written, and a figure is never estimated or priced from
+    /// tokens (D-054). A harness whose vendor writes no local figure answers
+    /// [`SpendGap::Unavailable`] with the reason, which the view prints.
+    fn read_spend(&self, dir: &Path, detail: SpendDetail) -> Result<SpendLedger, SpendGap>;
+
+    /// **The tool calls one seat's transcripts record, oldest first** (WP-38, D-202).
+    /// `dir` is as for [`read_spend`](Self::read_spend). `None` is "this harness's
+    /// transcript yields no tool calls", never "no calls".
+    fn read_actions(&self, _dir: &Path) -> Option<Vec<Action>> {
+        None
+    }
+}
+
+/// One tool call as a transcript records it: `tool` is `read`, `ran`, `edited`,
+/// `searched`, or the vendor's own tool name for anything else.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Action {
+    pub at: i64,
+    pub tool: String,
+    pub what: String,
+}
+
+impl Action {
+    /// `name` and `input` as either vendor writes them; paths are made relative to `cwd`.
+    pub fn of(at: i64, name: &str, input: &serde_json::Value, cwd: &str) -> Action {
+        let text = |keys: &[&str]| {
+            keys.iter().find_map(|k| input.get(*k).and_then(|v| v.as_str())).unwrap_or_default()
+        };
+        let path = || {
+            let p = text(&["file_path", "filePath", "notebook_path", "path"]);
+            let rel = p.strip_prefix(cwd).map(|r| r.trim_start_matches('/'));
+            rel.filter(|r| !cwd.is_empty() && !r.is_empty()).unwrap_or(p).to_string()
+        };
+        let (tool, what) = match name.to_ascii_lowercase().as_str() {
+            "read" => ("read", path()),
+            "edit" | "multiedit" | "write" | "notebookedit" | "patch" | "apply_patch" => {
+                ("edited", path())
+            }
+            "bash" | "shell" | "fleet" => {
+                ("ran", text(&["command"]).lines().next().unwrap_or_default().to_string())
+            }
+            "glob" | "grep" | "list" => ("searched", text(&["pattern", "path"]).to_string()),
+            _ => (name, String::new()),
+        };
+        Action { at, tool: tool.to_string(), what }
+    }
+}
+
+// --- spend (WP-34, D-164) ---------------------------------------------------
+
+/// Token counts as a vendor wrote them. Fields a vendor does not write stay 0, and
+/// nothing here is summed across harnesses: their units differ (D-165).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
+pub struct Tokens {
+    /// The vendor's single total, for a vendor that writes no split (codex's
+    /// `tokens_used`); 0 for one that does.
+    pub total: u64,
+    pub input: u64,
+    pub output: u64,
+    pub cache_read: u64,
+    pub cache_write: u64,
+    pub reasoning: u64,
+}
+
+impl Tokens {
+    pub fn plus(self, o: Tokens) -> Tokens {
+        Tokens {
+            total: self.total + o.total,
+            input: self.input + o.input,
+            output: self.output + o.output,
+            cache_read: self.cache_read + o.cache_read,
+            cache_write: self.cache_write + o.cache_write,
+            reasoning: self.reasoning + o.reasoning,
+        }
+    }
+
+    /// `self - earlier`, or `None` if any field went down, which a cumulative
+    /// vendor figure never does and so says the two are not the same session.
+    pub fn minus(self, earlier: Tokens) -> Option<Tokens> {
+        Some(Tokens {
+            total: self.total.checked_sub(earlier.total)?,
+            input: self.input.checked_sub(earlier.input)?,
+            output: self.output.checked_sub(earlier.output)?,
+            cache_read: self.cache_read.checked_sub(earlier.cache_read)?,
+            cache_write: self.cache_write.checked_sub(earlier.cache_write)?,
+            reasoning: self.reasoning.checked_sub(earlier.reasoning)?,
+        })
+    }
+}
+
+/// One session's cumulative spend, as the vendor wrote it up to the end of the
+/// transcript read. A reopened session's file carries its earlier work, so a later
+/// archive's figure includes an earlier one's.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct SessionSpend {
+    pub id: String,
+    /// The vendor's own price, never computed from tokens (D-054). `None` with a
+    /// reason in `note` when the vendor wrote none or flagged it unreliable.
+    pub usd: Option<f64>,
+    pub note: Option<String>,
+    pub tokens: Tokens,
+    /// Compactions the vendor itself wrote down, not the ones the fleet sent.
+    pub compactions: u32,
+}
+
+/// One model call with its time, for spreading spend over tasks (slice 5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct CallSpend {
+    pub at_ms: i64,
+    pub tokens: Tokens,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct SpendLedger {
+    /// What a figure here is, in the card's words: the harness says it, so no
+    /// shared code names a vendor's unit.
+    pub unit: &'static str,
+    /// Whether this vendor writes a price at all. When it does not, tokens are the
+    /// figure and an absent price is not a gap.
+    pub priced: bool,
+    /// One line the card shows under each seat of this harness, for what the
+    /// figure is not (codex's total counts re-sent context on every call).
+    pub note: Option<&'static str>,
+    pub sessions: Vec<SessionSpend>,
+    /// Filled only for [`SpendDetail::Timeline`].
+    pub calls: Vec<CallSpend>,
+}
+
+/// Why a seat has no ledger. Both are said in words, neither is a zero.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "kind", content = "why", rename_all = "kebab-case")]
+pub enum SpendGap {
+    /// The vendor wrote nothing to read, or the seat never ran.
+    Unavailable(String),
+    /// Something was there and could not be read.
+    Unreadable(String),
+}
+
+/// How much of a transcript a read walks. `Totals` reads the vendor's own totals
+/// where it keeps them; `Timeline` also walks every call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpendDetail {
+    Totals,
+    Timeline,
 }
 
 // --- the registry -------------------------------------------------------------
