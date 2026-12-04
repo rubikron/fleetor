@@ -429,6 +429,88 @@ impl Harness for OpenCode {
         let window = u32::try_from(current["window"].as_u64()?).ok()?;
         Some(crate::context_gauge::UsageReading { used_tokens: used, window_tokens: Some(window) })
     }
+
+    /// Each session file's `session.step.ended` events: every step's own tokens,
+    /// summed (D-151). The vendor's `cost` field is not read (D-165).
+    fn read_spend(&self, dir: &Path, detail: SpendDetail) -> Result<SpendLedger, SpendGap> {
+        let ext = self.spec().transcript.file_ext;
+        let mut files = crate::runs::transcript_files_for(dir, ext);
+        files.sort();
+        if files.is_empty() {
+            return Err(SpendGap::Unavailable("this seat wrote no session".into()));
+        }
+        let mut sessions = Vec::new();
+        let mut calls = Vec::new();
+        for file in files {
+            let id = file.file_stem().and_then(|s| s.to_str()).unwrap_or_default().to_string();
+            let text = std::fs::read_to_string(&file)
+                .map_err(|e| SpendGap::Unreadable(format!("{id}: {e}")))?;
+            let mut tokens = Tokens::default();
+            for line in text.lines().filter(|l| l.contains("session.step.ended")) {
+                let Ok(event) = serde_json::from_str::<Value>(line) else { continue };
+                if event["type"] != "session.step.ended" {
+                    continue;
+                }
+                let t = &event["data"]["tokens"];
+                let n = |v: &Value| v.as_u64().unwrap_or(0);
+                let step = Tokens {
+                    total: 0,
+                    input: n(&t["input"]),
+                    output: n(&t["output"]),
+                    reasoning: n(&t["reasoning"]),
+                    cache_read: n(&t["cache"]["read"]),
+                    cache_write: n(&t["cache"]["write"]),
+                };
+                tokens = tokens.plus(step);
+                if detail == SpendDetail::Timeline {
+                    if let Some(at_ms) = event["created"].as_i64() {
+                        calls.push(CallSpend { at_ms, tokens: step });
+                    }
+                }
+            }
+            sessions.push(SessionSpend { id, usd: None, note: None, tokens, compactions: 0 });
+        }
+        calls.sort_by_key(|c| c.at_ms);
+        Ok(SpendLedger { unit: "tokens", priced: false, note: None, sessions, calls })
+    }
+
+    /// Each `session.tool.called` event, named by its `session.tool.input.started`.
+    fn read_actions(&self, dir: &Path) -> Option<Vec<Action>> {
+        let mut files = crate::runs::transcript_files_for(dir, self.spec().transcript.file_ext);
+        files.sort();
+        if files.is_empty() {
+            return None;
+        }
+        let mut found = Vec::new();
+        for file in files {
+            let text = std::fs::read_to_string(&file).ok()?;
+            let mut names = std::collections::HashMap::new();
+            for line in text.lines().filter(|l| l.contains("session.tool.")) {
+                let Ok(event) = serde_json::from_str::<Value>(line) else { continue };
+                let data = &event["data"];
+                let id = data["id"].as_str().unwrap_or_default();
+                match event["type"].as_str() {
+                    Some("session.tool.input.started") => {
+                        names.insert(
+                            id.to_string(),
+                            data["name"].as_str().unwrap_or_default().to_string(),
+                        );
+                    }
+                    Some("session.tool.called") => {
+                        let (Some(at), Some(name)) = (event["created"].as_i64(), names.get(id))
+                        else {
+                            continue;
+                        };
+                        let cwd = event["location"]["directory"].as_str().unwrap_or_default();
+                        found.push(Action::of(at, name, &data["input"], cwd));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        found.sort_by_key(|a| a.at);
+        Some(found)
+    }
 }
 
 fn current(seat_dir: &Path) -> Option<Value> {
@@ -615,5 +697,96 @@ mod tests {
     fn a_seat_gets_no_prompt_and_no_auto_flag_in_argv() {
         let args = opencode().command_args(&Seat::new("BRIEF").with_model("p/m"));
         assert_eq!(args, vec!["--standalone"]);
+    }
+
+    // --- spend (WP-34, D-165) ---
+
+    fn step(at: i64, input: u64, output: u64, reasoning: u64, read: u64) -> String {
+        serde_json::json!({
+            "created": at, "type": "session.step.ended",
+            "data": { "cost": 0, "tokens": { "input": input, "output": output,
+                "reasoning": reasoning, "cache": { "read": read, "write": 0 } } },
+        })
+        .to_string()
+    }
+
+    /// Steps are summed per session, other events are ignored, and the timeline is
+    /// only walked when asked.
+    #[test]
+    fn opencode_spend_sums_each_sessions_steps_and_ignores_other_events() {
+        let dir = std::env::temp_dir().join(format!(
+            "fleetor-opencode-spend-{}-{}",
+            std::process::id(),
+            fleetor_core::ids::new_id("t")
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let lines = [
+            r#"{"type":"session.created"}"#.to_string(),
+            step(1_000, 13_266, 22, 19, 0),
+            step(2_000, 76, 1, 737, 13_248),
+        ];
+        std::fs::write(dir.join("ses_a.jsonl"), lines.join("\n")).unwrap();
+
+        let totals = OPENCODE.read_spend(&dir, SpendDetail::Totals).unwrap();
+        let t = totals.sessions[0].tokens;
+        assert_eq!((t.input, t.output, t.reasoning, t.cache_read), (13_342, 23, 756, 13_248));
+        assert!(totals.calls.is_empty() && !totals.priced);
+
+        let timeline = OPENCODE.read_spend(&dir, SpendDetail::Timeline).unwrap();
+        assert_eq!(timeline.calls.iter().map(|c| c.at_ms).collect::<Vec<_>>(), [1_000, 2_000]);
+    }
+
+    #[test]
+    fn opencode_spend_for_a_seat_with_no_session_is_unavailable() {
+        let dir = std::env::temp_dir().join(format!(
+            "fleetor-opencode-spend-none-{}-{}",
+            std::process::id(),
+            fleetor_core::ids::new_id("t")
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(matches!(
+            OPENCODE.read_spend(&dir, SpendDetail::Totals),
+            Err(SpendGap::Unavailable(_))
+        ));
+    }
+
+    #[test]
+    fn a_session_yields_each_called_tool_named_by_its_input_event() {
+        let seat = std::env::temp_dir()
+            .join(format!("fleetor-opencode-actions-{}", fleetor_core::time::now_ms()));
+        std::fs::create_dir_all(seat.join("sessions")).unwrap();
+        std::fs::write(
+            seat.join("sessions/ses_a.jsonl"),
+            include_str!("../../tests/fixtures/actions/opencode.jsonl"),
+        )
+        .unwrap();
+        let got = opencode().read_actions(&seat).expect("a readable session");
+        let shown: Vec<_> = got.iter().map(|a| (a.tool.as_str(), a.what.as_str())).collect();
+        assert_eq!(
+            shown,
+            [
+                ("ran", "fleet task update 10 --status in-progress"),
+                (
+                    "ran",
+                    "printf 'hi' > hello.txt && cat hello.txt && echo \"---\" && wc -c hello.txt"
+                ),
+                ("ran", "git branch --show-current"),
+            ]
+        );
+        assert_eq!(got[0].at, 1_793_919_216_892);
+        assert_eq!(opencode().read_actions(&seat.join("nowhere")), None);
+        let _ = std::fs::remove_dir_all(&seat);
+    }
+
+    #[test]
+    fn file_tools_read_their_path_relative_to_the_seat() {
+        use crate::placement::harness::Action;
+        let at = |name, input| Action::of(1, name, &input, "/work/w1");
+        let got = at("read", json!({ "filePath": "/work/w1/src/a.rs" }));
+        assert_eq!((got.tool.as_str(), got.what.as_str()), ("read", "src/a.rs"));
+        let got = at("edit", json!({ "filePath": "/elsewhere/b.rs" }));
+        assert_eq!((got.tool.as_str(), got.what.as_str()), ("edited", "/elsewhere/b.rs"));
+        let got = at("webfetch", json!({ "url": "x" }));
+        assert_eq!((got.tool.as_str(), got.what.as_str()), ("webfetch", ""));
     }
 }

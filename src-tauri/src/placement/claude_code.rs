@@ -352,6 +352,27 @@ impl Harness for ClaudeCode {
         jsonl_usage(source)
     }
 
+    fn read_attention(
+        &self,
+        source: &crate::context_gauge::TranscriptSource,
+        spawned: std::time::SystemTime,
+    ) -> Option<crate::attention::TranscriptVerdict> {
+        let path =
+            latest_transcript(&project_dir(source), source.harness.spec().transcript.file_ext)?;
+        if std::fs::metadata(&path).and_then(|m| m.modified()).ok()? < spawned {
+            return None;
+        }
+        last_turn_verdict(&read_tail(&path, ATTENTION_TAIL_BYTES)?)
+    }
+
+    fn read_spend(&self, dir: &Path, detail: SpendDetail) -> Result<SpendLedger, SpendGap> {
+        read_spend_under(dir, self.spec().transcript.file_ext, detail)
+    }
+
+    fn read_actions(&self, dir: &Path) -> Option<Vec<Action>> {
+        actions_under(dir, self.spec().transcript.file_ext)
+    }
+
     fn read_operator_login(&self, _operator_home: Option<&Path>) -> Option<OperatorLogin> {
         let out = std::process::Command::new("security")
             .args(["find-generic-password", "-s", KEYCHAIN_SERVICE, "-w"])
@@ -837,6 +858,250 @@ fn last_turn_usage(transcript: &str) -> Option<u32> {
     })
 }
 
+/// How much of a transcript's end a poll reads (D-174).
+const ATTENTION_TAIL_BYTES: u64 = 128 * 1024;
+
+/// The last `max` bytes of a file as text, starting at a line boundary.
+pub(crate) fn read_tail(path: &Path, max: u64) -> Option<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = std::fs::File::open(path).ok()?;
+    let len = file.metadata().ok()?.len();
+    let cut = len > max;
+    if cut {
+        file.seek(SeekFrom::Start(len - max)).ok()?;
+    }
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes).ok()?;
+    let text = String::from_utf8_lossy(&bytes);
+    if !cut {
+        return Some(text.into_owned());
+    }
+    text.split_once('\n').map(|(_, rest)| rest.to_string())
+}
+
+/// The last `assistant` or `user` line decides: an error line there is the
+/// verdict, anything else clears it (D-174).
+pub(crate) fn last_turn_verdict(tail: &str) -> Option<crate::attention::TranscriptVerdict> {
+    let entry = tail.lines().rev().find_map(|line| {
+        let entry: serde_json::Value = serde_json::from_str(line).ok()?;
+        matches!(entry.get("type")?.as_str()?, "assistant" | "user").then_some(entry)
+    })?;
+    if !entry.get("isApiErrorMessage")?.as_bool()? {
+        return None;
+    }
+    let error = entry.get("error").and_then(|v| v.as_str()).unwrap_or_default();
+    let status = entry.get("apiErrorStatus").and_then(|v| v.as_u64());
+    let text =
+        entry.pointer("/message/content/0/text").and_then(|v| v.as_str()).unwrap_or_default();
+    Some(crate::attention::TranscriptVerdict {
+        rate_limited: status == Some(429) || error == "rate_limit",
+        error: error.to_string(),
+        text: text.to_string(),
+    })
+}
+
+// --- spend (WP-34, D-164) ------------------------------------------------------
+
+/// How much of a transcript's end is searched for the `cost-state` lines Claude
+/// Code writes when a session ends, after its last assistant line.
+const COST_TAIL_BYTES: u64 = 64 * 1024;
+
+/// What one pass over a transcript counts.
+#[derive(Default)]
+struct Pass {
+    compactions: u32,
+    calls: Vec<CallSpend>,
+    summed: Tokens,
+}
+
+/// Every session in `dir`, as Claude Code itself priced and counted it.
+///
+/// A session that ended has a `cost-state` near its end: its `totalCostUSD` and
+/// per-model token totals are taken whole, and are cumulative across reopens. A
+/// session that has not ended has no price, so its tokens are the sum of its calls,
+/// each counted once by `message.id`, and its price is absent with the reason.
+/// `hasUnknownModelCost` withholds the price too. Nothing is computed from tokens.
+fn read_spend_under(dir: &Path, ext: &str, detail: SpendDetail) -> Result<SpendLedger, SpendGap> {
+    let mut files = crate::runs::transcript_files_for(dir, ext);
+    files.sort();
+    if files.is_empty() {
+        return Err(SpendGap::Unavailable("this seat wrote no transcript".into()));
+    }
+    let mut sessions = Vec::new();
+    let mut calls = Vec::new();
+    for file in &files {
+        let id = file.file_stem().and_then(|s| s.to_str()).unwrap_or_default().to_string();
+        let cost = cost_state(file).map_err(|e| SpendGap::Unreadable(format!("{}: {e}", id)))?;
+        let tokens_needed = cost.is_none() || detail == SpendDetail::Timeline;
+        let pass =
+            scan(file, tokens_needed).map_err(|e| SpendGap::Unreadable(format!("{}: {e}", id)))?;
+        let (usd, note, tokens) = match cost {
+            Some(cost) if cost.unknown => (
+                None,
+                Some("the vendor flagged this price as unknown (hasUnknownModelCost)".to_string()),
+                cost.tokens,
+            ),
+            Some(cost) => (Some(cost.usd), None, cost.tokens),
+            None => (
+                None,
+                Some("the session had not ended, so no cost-state was written".to_string()),
+                pass.summed,
+            ),
+        };
+        sessions.push(SessionSpend { id, usd, note, tokens, compactions: pass.compactions });
+        calls.extend(pass.calls);
+    }
+    calls.sort_by_key(|c| c.at_ms);
+    let unit = if sessions.iter().all(|s| s.usd.is_some()) {
+        "list price at session end"
+    } else {
+        "list price at session end; tokens while live"
+    };
+    Ok(SpendLedger { unit, priced: true, note: None, sessions, calls })
+}
+
+struct CostState {
+    usd: f64,
+    unknown: bool,
+    tokens: Tokens,
+}
+
+/// The last `cost-state` line in the file's tail, or `None` when there is none.
+fn cost_state(file: &Path) -> std::io::Result<Option<CostState>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::File::open(file)?;
+    let len = f.metadata()?.len();
+    f.seek(SeekFrom::Start(len.saturating_sub(COST_TAIL_BYTES)))?;
+    let mut tail = Vec::new();
+    f.read_to_end(&mut tail)?;
+    let text = String::from_utf8_lossy(&tail);
+    let found = text
+        .lines()
+        .rev()
+        .filter(|l| l.contains("\"type\":\"cost-state\""))
+        .find_map(|l| serde_json::from_str::<serde_json::Value>(l).ok());
+    let Some(line) = found else { return Ok(None) };
+    let mut tokens = Tokens::default();
+    if let Some(models) = line.get("modelUsage").and_then(|m| m.as_object()) {
+        for usage in models.values() {
+            let n = |k: &str| usage.get(k).and_then(|v| v.as_u64()).unwrap_or(0);
+            tokens = tokens.plus(Tokens {
+                total: 0,
+                input: n("inputTokens"),
+                output: n("outputTokens"),
+                cache_read: n("cacheReadInputTokens"),
+                cache_write: n("cacheCreationInputTokens"),
+                reasoning: n("thinkingTokens"),
+            });
+        }
+    }
+    Ok(Some(CostState {
+        usd: line.get("totalCostUSD").and_then(|v| v.as_f64()).unwrap_or(0.0),
+        unknown: line.get("hasUnknownModelCost").and_then(|v| v.as_bool()).unwrap_or(false),
+        tokens,
+    }))
+}
+
+/// One streaming pass: count the vendor's compaction lines, and, when asked, each
+/// assistant call once by `message.id`.
+fn scan(file: &Path, calls: bool) -> std::io::Result<Pass> {
+    use std::io::BufRead;
+    let mut reader = std::io::BufReader::with_capacity(1 << 20, std::fs::File::open(file)?);
+    let mut pass = Pass::default();
+    let mut seen = std::collections::HashSet::new();
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        if reader.read_until(b'\n', &mut line)? == 0 {
+            break;
+        }
+        if contains(&line, b"\"compact_boundary\"") {
+            pass.compactions += 1;
+        } else if calls && contains(&line, b"\"type\":\"assistant\"") {
+            let Ok(entry) = serde_json::from_slice::<serde_json::Value>(&line) else { continue };
+            let Some(message) = entry.get("message") else { continue };
+            let Some(usage) = message.get("usage") else { continue };
+            let n = |k: &str| usage.get(k).and_then(|v| v.as_u64()).unwrap_or(0);
+            let tokens = Tokens {
+                total: 0,
+                input: n("input_tokens"),
+                output: n("output_tokens"),
+                cache_read: n("cache_read_input_tokens"),
+                cache_write: n("cache_creation_input_tokens"),
+                reasoning: 0,
+            };
+            if tokens == Tokens::default() {
+                continue;
+            }
+            if let Some(id) = message.get("id").and_then(|v| v.as_str()) {
+                if !seen.insert(id.to_string()) {
+                    continue;
+                }
+            }
+            pass.summed = pass.summed.plus(tokens);
+            if let Some(at_ms) = entry.get("timestamp").and_then(|v| v.as_str()).and_then(iso_ms) {
+                pass.calls.push(CallSpend { at_ms, tokens });
+            }
+        }
+    }
+    Ok(pass)
+}
+
+/// Each `tool_use` block once by its id, with its line's timestamp.
+fn actions_under(dir: &Path, ext: &str) -> Option<Vec<Action>> {
+    let mut files = crate::runs::transcript_files_for(dir, ext);
+    files.sort();
+    if files.is_empty() {
+        return None;
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut found = Vec::new();
+    for file in files {
+        let text = std::fs::read_to_string(&file).ok()?;
+        for line in text.lines().filter(|l| l.contains("\"tool_use\"")) {
+            let Ok(entry) = serde_json::from_str::<serde_json::Value>(line) else { continue };
+            if entry["type"] != "assistant" {
+                continue;
+            }
+            let Some(at) = entry["timestamp"].as_str().and_then(iso_ms) else { continue };
+            let cwd = entry["cwd"].as_str().unwrap_or_default();
+            let blocks = entry["message"]["content"].as_array().into_iter().flatten();
+            for block in blocks.filter(|b| b["type"] == "tool_use") {
+                let id = block["id"].as_str().unwrap_or_default();
+                if !id.is_empty() && !seen.insert(id.to_string()) {
+                    continue;
+                }
+                let name = block["name"].as_str().unwrap_or_default();
+                found.push(Action::of(at, name, &block["input"], cwd));
+            }
+        }
+    }
+    found.sort_by_key(|a| a.at);
+    Some(found)
+}
+
+fn contains(hay: &[u8], needle: &[u8]) -> bool {
+    hay.windows(needle.len()).any(|w| w == needle)
+}
+
+/// `2026-10-18T02:07:11.123Z` as milliseconds since the epoch.
+fn iso_ms(text: &str) -> Option<i64> {
+    let (date, time) = text.trim_end_matches('Z').split_once('T')?;
+    let mut d = date.split('-').map(|p| p.parse::<i64>().ok());
+    let (y, m, day) = (d.next()??, d.next()??, d.next()??);
+    let (clock, frac) = time.split_once('.').unwrap_or((time, "0"));
+    let mut t = clock.split(':').map(|p| p.parse::<i64>().ok());
+    let (h, mi, s) = (t.next()??, t.next()??, t.next()??);
+    let millis: i64 = format!("{frac:0<3}")[..3].parse().ok()?;
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(((days * 24 + h) * 60 + mi) * 60_000 + s * 1000 + millis)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1156,5 +1421,232 @@ mod tests {
         let transcript = [assistant_line(390, 0, 500_000), assistant_line(0, 0, 0)].join("\n");
         assert_eq!(last_turn_usage(&transcript), Some(500_390));
         assert_eq!(last_turn_usage(&assistant_line(0, 0, 0)), None);
+    }
+
+    /// Shape copied from a line archived under `~/.fleetor/runs` (claude 2.1.302).
+    const AUTH_ERROR: &str = r#"{"type":"assistant","message":{"model":"<synthetic>","role":"assistant","stop_reason":"stop_sequence","usage":{"input_tokens":0,"output_tokens":0},"content":[{"type":"text","text":"OAuth token revoked · Please run /login"}]},"error":"authentication_failed","isApiErrorMessage":true,"apiErrorStatus":401}"#;
+    const END_TURN: &str = r#"{"type":"assistant","message":{"role":"assistant","stop_reason":"end_turn","usage":{"input_tokens":5},"content":[{"type":"text","text":"done"}]}}"#;
+    const TURN_DURATION: &str = r#"{"type":"system","subtype":"turn_duration","durationMs":10}"#;
+
+    #[test]
+    fn an_error_line_as_the_last_turn_is_errored() {
+        let tail = format!("{END_TURN}\n{AUTH_ERROR}\n{TURN_DURATION}\n");
+        let verdict = last_turn_verdict(&tail).expect("verdict");
+        assert!(!verdict.rate_limited);
+        assert_eq!(verdict.error, "authentication_failed");
+        assert_eq!(verdict.text, "OAuth token revoked · Please run /login");
+    }
+
+    #[test]
+    fn an_error_transcript_older_than_the_pane_is_not_read() {
+        let home = std::env::temp_dir().join(format!("wp35-stale-{}", std::process::id()));
+        let source = TranscriptSource {
+            harness: &ClaudeCode,
+            config_dir: home.join("cfg"),
+            cwd: home.join("work"),
+            window_tokens: None,
+        };
+        let dir = project_dir(&source);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("old.jsonl"), format!("{AUTH_ERROR}\n")).unwrap();
+        let before = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+        let after = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
+        assert!(ClaudeCode.read_attention(&source, before).is_some());
+        assert_eq!(ClaudeCode.read_attention(&source, after), None);
+        std::fs::remove_dir_all(&home).ok();
+    }
+
+    #[test]
+    fn a_normal_turn_after_the_error_clears_it() {
+        assert_eq!(last_turn_verdict(&format!("{AUTH_ERROR}\n{END_TURN}\n")), None);
+        assert_eq!(last_turn_verdict(&format!("{END_TURN}\n{TURN_DURATION}\n")), None);
+        assert_eq!(last_turn_verdict(""), None);
+    }
+
+    #[test]
+    fn a_429_or_rate_limit_error_value_is_rate_limited() {
+        let by_status = AUTH_ERROR.replace("401", "429");
+        assert!(last_turn_verdict(&by_status).expect("verdict").rate_limited);
+        let by_value = AUTH_ERROR.replace("authentication_failed", "rate_limit");
+        assert!(last_turn_verdict(&by_value).expect("verdict").rate_limited);
+    }
+
+    #[test]
+    fn the_tail_read_is_bounded_and_starts_on_a_line() {
+        let dir = std::env::temp_dir().join(format!("wp35-tail-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.jsonl");
+        let filler = format!("{END_TURN}\n").repeat(5_000);
+        std::fs::write(&path, format!("{filler}{AUTH_ERROR}\n")).unwrap();
+        let tail = read_tail(&path, 4096).expect("tail");
+        assert!(tail.len() <= 4096 && tail.len() < filler.len());
+        assert!(tail.lines().all(|l| serde_json::from_str::<serde_json::Value>(l).is_ok()));
+        assert!(last_turn_verdict(&tail).is_some());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    // --- spend (WP-34, D-164) ---
+
+    fn spend_dir(name: &str, files: &[(&str, Vec<String>)]) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "fleetor-spend-{}-{name}-{}",
+            std::process::id(),
+            fleetor_core::ids::new_id("t")
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (file, lines) in files {
+            std::fs::write(dir.join(file), lines.join("\n") + "\n").unwrap();
+        }
+        dir
+    }
+
+    fn call(id: &str, at: &str, input: u64, output: u64) -> String {
+        serde_json::json!({
+            "type": "assistant", "timestamp": at,
+            "message": { "id": id, "usage": {
+                "input_tokens": input, "output_tokens": output,
+                "cache_read_input_tokens": 100, "cache_creation_input_tokens": 10 } },
+        })
+        .to_string()
+    }
+
+    fn cost_line(usd: f64, unknown: bool, output: u64) -> String {
+        serde_json::json!({
+            "type": "cost-state", "totalCostUSD": usd, "hasUnknownModelCost": unknown,
+            "modelUsage": { "claude-sonnet-x": { "inputTokens": 7, "outputTokens": output,
+                "cacheReadInputTokens": 500, "cacheCreationInputTokens": 50, "thinkingTokens": 3 } },
+        })
+        .to_string()
+    }
+
+    const BOUNDARY: &str = r#"{"type":"system","subtype":"compact_boundary"}"#;
+
+    /// An ended session is the vendor's own total, taken from its last cost-state,
+    /// with the vendor's compactions counted beside it.
+    #[test]
+    fn an_ended_session_is_priced_from_its_last_cost_state() {
+        let dir = spend_dir(
+            "ended",
+            &[(
+                "s1.jsonl",
+                vec![
+                    call("m1", "2026-10-18T02:07:11.123Z", 2, 5),
+                    BOUNDARY.into(),
+                    BOUNDARY.into(),
+                    cost_line(1.5, false, 90),
+                    cost_line(4.43, false, 100),
+                ],
+            )],
+        );
+        let ledger = ClaudeCode.read_spend(&dir, SpendDetail::Totals).unwrap();
+        let s = &ledger.sessions[0];
+        assert_eq!((s.id.as_str(), s.usd, s.compactions), ("s1", Some(4.43), 2));
+        assert_eq!(
+            s.tokens,
+            Tokens {
+                total: 0,
+                input: 7,
+                output: 100,
+                cache_read: 500,
+                cache_write: 50,
+                reasoning: 3
+            }
+        );
+        assert_eq!(ledger.unit, "list price at session end");
+        assert!(ledger.calls.is_empty(), "totals do not walk calls");
+    }
+
+    /// A price the vendor flagged unknown is withheld, with the tokens kept.
+    #[test]
+    fn an_unknown_model_cost_is_refused_not_shown() {
+        let dir = spend_dir("unknown", &[("s1.jsonl", vec![cost_line(9.9, true, 40)])]);
+        let ledger = ClaudeCode.read_spend(&dir, SpendDetail::Totals).unwrap();
+        let s = &ledger.sessions[0];
+        assert_eq!(s.usd, None);
+        assert!(s.note.as_deref().unwrap().contains("hasUnknownModelCost"));
+        assert_eq!(s.tokens.output, 40);
+    }
+
+    /// A session with no cost-state has no price, and its tokens are the calls
+    /// summed once by message id, which is also the timeline.
+    #[test]
+    fn a_live_session_has_tokens_and_no_price_and_counts_each_call_once() {
+        let dir = spend_dir(
+            "live",
+            &[(
+                "s1.jsonl",
+                vec![
+                    call("m1", "2026-10-18T02:07:11.123Z", 2, 5),
+                    call("m1", "2026-10-18T02:07:11.123Z", 2, 5),
+                    call("m2", "2026-10-18T02:07:12.000Z", 3, 7),
+                ],
+            )],
+        );
+        let ledger = ClaudeCode.read_spend(&dir, SpendDetail::Timeline).unwrap();
+        let s = &ledger.sessions[0];
+        assert_eq!(s.usd, None);
+        assert_eq!((s.tokens.input, s.tokens.output), (5, 12));
+        assert!(s.note.as_deref().unwrap().contains("had not ended"));
+        assert_eq!(ledger.calls.len(), 2);
+        assert_eq!(ledger.calls[0].at_ms, 1_792_289_231_123);
+    }
+
+    /// A seat that never ran has no transcript and says so rather than reading zero.
+    #[test]
+    fn a_seat_with_no_transcript_is_unavailable() {
+        let dir = spend_dir("none", &[]);
+        assert!(matches!(
+            ClaudeCode.read_spend(&dir, SpendDetail::Totals),
+            Err(SpendGap::Unavailable(_))
+        ));
+    }
+
+    #[test]
+    fn iso_timestamps_read_to_epoch_milliseconds() {
+        assert_eq!(iso_ms("2026-10-18T02:07:11.123Z"), Some(1_792_289_231_123));
+        assert_eq!(iso_ms("2024-02-29T23:59:59Z"), Some(1_709_251_199_000));
+        assert_eq!(iso_ms("not a time"), None);
+    }
+
+    fn seat_with(fixture: &str, sub: &str, name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "fleetor-actions-{}-{}",
+            std::process::id(),
+            fleetor_core::time::now_ms()
+        ));
+        std::fs::create_dir_all(dir.join(sub)).unwrap();
+        std::fs::write(dir.join(sub).join(name), fixture).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_transcript_yields_each_tool_call_once_in_order() {
+        let seat = seat_with(
+            include_str!("../../tests/fixtures/actions/claude-code.jsonl"),
+            "p",
+            "s.jsonl",
+        );
+        let got = ClaudeCode.read_actions(&seat).expect("a readable transcript");
+        let shown: Vec<_> = got.iter().map(|a| (a.tool.as_str(), a.what.as_str())).collect();
+        assert_eq!(
+            shown,
+            [
+                ("edited", "docs/mockups/chat-ux.html"),
+                ("read", ".shots/ideal.png"),
+                ("edited", "docs/superpowers/specs/2026-10-17-context-system.md"),
+                ("ran", "fleet task show 50; git status | head -5; git log --oneline | head -3; ls packag"),
+                ("ran", "fleet task update 50 --status in-progress; npm install 2>&1 | tail -2; wc -l pac"),
+            ],
+            "the duplicated assistant line counts once"
+        );
+        assert!(got.windows(2).all(|w| w[0].at <= w[1].at));
+        assert_eq!(got[0].at, iso_ms("2026-10-17T23:50:45.326Z").unwrap());
+        let _ = std::fs::remove_dir_all(&seat);
+    }
+
+    #[test]
+    fn a_seat_with_no_transcript_yields_no_actions_rather_than_none_done() {
+        let empty = std::env::temp_dir().join("fleetor-actions-none");
+        assert_eq!(ClaudeCode.read_actions(&empty), None);
     }
 }

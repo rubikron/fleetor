@@ -308,6 +308,10 @@ pub(crate) fn pane_config_run(shell: &Path, sessions: &SessionsId) -> PathBuf {
 /// it through this constant rather than repeating the literal.
 pub const UNASSIGNED_SESSIONS: &str = "unassigned";
 
+/// The branch orch merges reviewed worker branches into (prompts/orch.md). The
+/// Integration view reads it; per-session naming is WP-31's (D-181).
+pub const INTEGRATION_BRANCH: &str = "fleet/integration";
+
 /// The branch prefix a [`PaneContext`](crate::prompts::PaneContext) carries
 /// before a run has named a target, for [`UNASSIGNED_SESSIONS`]' reason (R26).
 pub const UNASSIGNED_BRANCH_PREFIX: &str = "fleet/unassigned/unassigned";
@@ -400,6 +404,11 @@ pub struct Host {
     pub operator_home: Option<PathBuf>,
     /// The `PATH` the application itself was launched with.
     pub inherited_path: String,
+    /// The operator's login-shell `PATH`, or empty when it could not be resolved (D-192).
+    pub operator_path: String,
+    /// The directory of each harness binary found on the orch PATH: all a worker's
+    /// PATH takes from the operator's tools (D-193).
+    pub harness_dirs: Vec<PathBuf>,
     /// Inherited variable names that look like secrets; no worker gets them (D-131).
     pub inherited_secrets: Vec<String>,
     /// The operator's rustup, or `None` on a machine with no toolchain at all.
@@ -452,11 +461,13 @@ impl Host {
     /// Read this machine. Every field resolved the way the spawn path resolved it
     /// before this value existed, at the same moment it did (D13).
     pub fn discover() -> Self {
-        Self {
+        let mut host = Self {
             fleet_bin: spawn::fleet_bin_path(),
             pane_program: spawn::pane_program(),
             operator_home: std::env::var_os("HOME").map(PathBuf::from),
             inherited_path: std::env::var("PATH").unwrap_or_default(),
+            operator_path: spawn::login_shell_path().unwrap_or_default(),
+            harness_dirs: Vec::new(),
             inherited_secrets: {
                 let mut names: Vec<String> = std::env::vars_os()
                     .filter_map(|(k, _)| k.into_string().ok())
@@ -484,7 +495,20 @@ impl Host {
                         .map(|login| (h.spec().name, login))
                 })
                 .collect(),
-        }
+        };
+        host.harness_dirs = host.harness_dirs_on_orch_path();
+        host
+    }
+
+    fn harness_dirs_on_orch_path(&self) -> Vec<PathBuf> {
+        let path = self.orch_path();
+        let mut dirs: Vec<PathBuf> = harness::registered()
+            .iter()
+            .filter_map(|h| claude_code::first_on_path(&path, h.spec().program.bin))
+            .filter_map(|bin| bin.parent().map(Path::to_path_buf))
+            .collect();
+        dirs.dedup();
+        dirs
     }
 
     /// The operator's login for one harness, or `None` when this machine has none
@@ -547,7 +571,11 @@ impl Host {
     /// own tool dirs, the system dirs, then whatever the app inherited.
     fn orch_path(&self) -> String {
         let home = self.operator_home.as_deref().map(Path::to_string_lossy).unwrap_or_default();
-        spawn::augmented_path_from(self.fleet_bin.as_deref(), &home, &self.inherited_path)
+        let existing = match self.operator_path.as_str() {
+            "" => self.inherited_path.clone(),
+            login => format!("{login}:{}", self.inherited_path),
+        };
+        spawn::augmented_path_from(self.fleet_bin.as_deref(), &home, &existing)
     }
 
     /// The `PATH` a worker runs with (WP-08, the Fence): the `fleet` binary's
@@ -562,6 +590,7 @@ impl Host {
         spawn::worker_augmented_path_from(
             self.fleet_bin.as_deref(),
             cargo_bin,
+            &self.harness_dirs,
             &self.inherited_path,
         )
     }
@@ -1457,6 +1486,30 @@ fn orch_config_dir_notice(config_dir: &Path, spec: &HarnessSpec) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_finder_style_host_still_finds_a_harness_for_orch_and_its_directory_for_workers() {
+        let dir = std::env::temp_dir().join(format!("fleetor-finder-{}", std::process::id()));
+        let bin = dir.join(".opencode/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let name = harness::registered().last().unwrap().spec().program.bin;
+        std::fs::write(bin.join(name), "").unwrap();
+
+        let mut host = Host {
+            operator_home: Some(dir.clone()),
+            inherited_path: "/usr/bin:/bin".into(),
+            operator_path: "/nvm/bin".into(),
+            ..Host::bare()
+        };
+        assert!(host.orch_path().contains("/nvm/bin:/usr/bin:/bin"), "{}", host.orch_path());
+        host.harness_dirs = host.harness_dirs_on_orch_path();
+        assert_eq!(host.harness_dirs, vec![bin.clone()]);
+        let worker = host.worker_path(None);
+        assert!(worker.split(':').any(|r| Path::new(r) == bin), "{worker}");
+        assert!(!worker.contains(".cargo/bin"), "{worker}");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_scratch_layout_derives_everything_under_itself() {

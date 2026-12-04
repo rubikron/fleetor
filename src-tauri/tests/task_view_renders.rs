@@ -129,7 +129,7 @@ fn the_list_groups_tasks_under_their_goal_and_each_row_answers_at_a_glance() {
         "nothing claims completion:\n{list}"
     );
 
-    assert!(rows[1].contains("#2") && rows[1].contains("task__status--done"), "{}", rows[1]);
+    assert!(rows[1].contains("#2") && rows[1].contains("stage-strip"), "{}", rows[1]);
     assert!(rows[1].contains("worker-2"), "the owner: {}", rows[1]);
     assert!(rows[1].contains("marked it done"), "the latest entry: {}", rows[1]);
     assert!(rows[1].contains("1 comment"), "{}", rows[1]);
@@ -148,6 +148,56 @@ fn the_list_groups_tasks_under_their_goal_and_each_row_answers_at_a_glance() {
         "Open is the default tab, and a goal with no open task has no header:\n{open}"
     );
     assert!(open_rows[0].contains(">#4<") && open.contains("No goal"), "{open}");
+}
+
+fn strip_of(markup: &str, number: &str) -> String {
+    let row = rows(markup).into_iter().find(|r| r.contains(&format!(">#{number}<"))).unwrap();
+    let from = row.find("class=\"stage-strip\"").expect("a stage strip");
+    format!("{}</span>", row[from..].split("</span></span></span>").next().unwrap())
+}
+
+fn step<'a>(strip: &'a str, label: &str) -> &'a str {
+    let at =
+        strip.find(&format!(">{label}<")).unwrap_or_else(|| panic!("no step {label}: {strip}"));
+    let head = &strip[..at];
+    &head[head.rfind("<span class=\"stage-strip__step").unwrap()..]
+}
+
+/// A not-met verdict after the receipt is a coral failed step, and nothing past it lights.
+#[test]
+fn a_not_met_review_is_a_failed_step_labelled_so() {
+    let Some(all) = rendered() else { return };
+    let strip = strip_of(&markup(&all, "stripNotMet"), "2");
+    let failed = step(&strip, "review: not met");
+    assert!(failed.contains("is-bad"), "{strip}");
+    assert!(step(&strip, "receipt").contains("is-reached"), "{strip}");
+    for later in ["integration", "trunk"] {
+        assert!(step(&strip, later).contains("is-off"), "{later} stays unlit: {strip}");
+    }
+    let page = markup(&all, "stripPage");
+    let head = page.split("</header>").next().unwrap();
+    assert!(
+        page[head.len()..].contains("stage-strip") && page.contains("review: not met"),
+        "{page}"
+    );
+}
+
+/// A receipt commit that is an ancestor of trunk lights every step; a commit git
+/// cannot find lights none of the git steps.
+#[test]
+fn a_task_that_reached_trunk_lights_every_step_and_a_missing_commit_lights_none_of_git() {
+    let Some(all) = rendered() else { return };
+    let strip = strip_of(&markup(&all, "stripTrunk"), "2");
+    for label in ["claimed", "receipt", "review", "integration", "trunk"] {
+        assert!(step(&strip, label).contains("is-done"), "{label}: {strip}");
+    }
+    assert!(step(&strip, "trunk").contains("is-cur"), "trunk is the current step: {strip}");
+
+    let strip = strip_of(&markup(&all, "stripUnknown"), "2");
+    assert!(step(&strip, "review").contains("is-done"), "{strip}");
+    for git in ["integration", "trunk"] {
+        assert!(step(&strip, git).contains("is-off"), "{git}: {strip}");
+    }
 }
 
 /// The task page shows the current text and the whole chain: who did what,
@@ -186,6 +236,186 @@ fn the_task_page_shows_the_chain_with_edits_and_run_boundaries() {
         entries[4]
     );
     assert!(entries[5].contains("cargo test passes"), "a status keeps its note: {}", entries[5]);
+}
+
+/// Messages quoting the task and commits in its window sit in the timeline in
+/// time order: a message reads "sent", never "delivered", and a commit has its
+/// hash and counts in mono.
+#[test]
+fn the_timeline_interleaves_messages_and_commits_by_time() {
+    let Some(all) = rendered() else { return };
+    let page = markup(&all, "timeline");
+    let page = page.split("<ol class=\"chain\"").nth(1).expect("a timeline");
+    let entries: Vec<&str> = page.split("<li class=\"chain__").skip(1).collect();
+    let kinds: Vec<&str> = entries.iter().map(|e| e.split('"').next().unwrap()).collect();
+    assert_eq!(
+        &kinds[..4],
+        [
+            "entry chain__entry--opened",
+            "entry chain__entry--message",
+            "entry chain__entry--taken-up",
+            "entry chain__entry--commit",
+        ],
+        "by time, among the chain entries"
+    );
+
+    let message = entries[1];
+    assert!(message.contains("take #2, reviewer will be worker-3"), "{message}");
+    assert!(message.contains("worker-2") && message.contains("chain__sent\">sent<"), "{message}");
+    assert!(!message.contains("delivered"), "sent, never delivered: {message}");
+
+    let commit = entries[3];
+    assert!(commit.contains("<code class=\"chain__hash\">0ef0436</code>"), "{commit}");
+    assert!(commit.contains("baseline check") && commit.contains("(+1 −0)"), "{commit}");
+    assert!(commit.contains("committed"), "{commit}");
+}
+
+/// The title row's buttons: Edit, Flag, Remove, Release or Restore.
+fn acts_of(page: &str) -> &str {
+    let from = page.find("<span class=\"task__acts\">").expect("the title row's buttons");
+    page[from..].split("</header>").next().unwrap()
+}
+
+fn criteria(page: &str) -> Vec<&str> {
+    let table = page.split("<div class=\"task-crits\">").nth(1).expect("the criteria table");
+    table.split("<div class=\"task-crit").skip(1).collect()
+}
+
+/// Each criterion carries a mark; a verdict row says met or not met in its own colour
+/// and a not-met one takes the coral wash. A receipt is never a tick (D-108).
+#[test]
+fn criteria_rows_carry_a_mark_and_a_not_met_review_takes_the_wash() {
+    let Some(all) = rendered() else { return };
+    let page = markup(&all, "verdict");
+    let rows = criteria(&page);
+    let of = |kind: &str| {
+        *rows
+            .iter()
+            .find(|r| r.contains(&format!("task-crit__kind\">{kind}<")))
+            .unwrap_or_else(|| panic!("no {kind} row: {page}"))
+    };
+    let review = of("review");
+    assert!(
+        review.trim_start().starts_with("task-crit--bad\""),
+        "the not-met row is washed: {review}"
+    );
+    assert!(review.contains("task-crit__mark--bad\" title=\"not met\">✗<"), "{review}");
+    assert!(review.contains("<b>not met</b>"), "{review}");
+    assert!(of("vision").contains("task-crit__mark--open\" title=\"not yet\">○<"), "{page}");
+    assert!(!of("evidence").contains("✓"), "a receipt is not a verdict");
+
+    let met = markup(&all, "metPage");
+    let review = *criteria(&met).iter().find(|r| r.contains("task-crit__kind\">review<")).unwrap();
+    assert!(
+        review.contains("task-crit__mark--met\" title=\"met\">✓<") && !review.contains("--bad"),
+        "{review}"
+    );
+}
+
+/// A met verdict ticks every technical row; a not-met one leaves them open. A
+/// receipt shows its exit in a chip and is never a tick (D-108, D-224).
+#[test]
+fn a_met_verdict_ticks_the_technical_rows_and_a_receipt_never_does() {
+    let Some(all) = rendered() else { return };
+    let rows_of = |page: &str, kind: &str| -> Vec<String> {
+        criteria(page)
+            .into_iter()
+            .filter(|r| r.contains(&format!("task-crit__kind\">{kind}<")))
+            .map(str::to_string)
+            .collect()
+    };
+    let met = markup(&all, "metPage");
+    let technical = rows_of(&met, "technical");
+    assert!(!technical.is_empty(), "{met}");
+    assert!(
+        technical.iter().all(|r| r.contains("task-crit__mark--met\" title=\"met\">✓<")),
+        "{technical:?}"
+    );
+    let evidence = rows_of(&met, "evidence");
+    assert!(
+        evidence.iter().any(|r| r.contains("task-exit task-exit--ok\">exit 0<")),
+        "{evidence:?}"
+    );
+
+    let not_met = markup(&all, "verdict");
+    let technical = rows_of(&not_met, "technical");
+    assert!(!technical.is_empty(), "{not_met}");
+    assert!(technical.iter().all(|r| r.contains("task-crit__mark--open\"")), "{technical:?}");
+
+    for page in [&met, &not_met] {
+        for row in rows_of(page, "evidence") {
+            assert!(!row.contains('✓'), "a receipt is never a tick: {row}");
+        }
+    }
+}
+
+/// The sidebar's two change links are neutral and muted, never coral (D-208).
+#[test]
+fn the_sidebar_change_links_are_neutral() {
+    let Some(all) = rendered() else { return };
+    let page = markup(&all, "verdict");
+    assert!(page.contains("<label class=\"task-change\">Change reviewer"), "{page}");
+    assert!(page.contains("<label class=\"task-change\">Move to another goal"), "{page}");
+    let css = std::fs::read_to_string(repo_root().join("ui/src/styles.css")).unwrap();
+    let rules: Vec<&str> = css.lines().filter(|l| l.starts_with(".task-change")).collect();
+    assert!(!rules.is_empty() && rules.iter().all(|r| !r.contains("coral")), "{rules:?}");
+}
+
+fn actions_line(page: &str) -> &str {
+    let from =
+        page.find("<li class=\"chain__entry chain__entry--actions").expect("an actions line");
+    page[from..].split("</li>").next().unwrap()
+}
+
+/// A stretch's tool calls are one collapsed line that names the count, the notable
+/// edit and commands, and says "by time window, approximate" (D-202).
+#[test]
+fn the_actions_line_is_collapsed_by_default_and_always_approximate() {
+    let Some(all) = rendered() else { return };
+    let line = actions_line(&markup(&all, "acted")).to_string();
+    assert!(line.contains("aria-expanded=\"false\""), "{line}");
+    assert!(line.contains("6 actions"), "{line}");
+    assert!(line.contains("edited notes/baseline.txt"), "{line}");
+    assert!(line.contains("ran git commit, fleet done"), "{line}");
+    assert!(
+        line.contains("<em class=\"chain__approx\">by time window, approximate</em>"),
+        "{line}"
+    );
+    assert!(!line.contains("chain__calls"), "no call list until it is opened: {line}");
+}
+
+/// Opened, the line lists each call with its time, what it did and to what.
+#[test]
+fn an_open_actions_line_lists_each_call() {
+    let Some(all) = rendered() else { return };
+    let line = markup(&all, "actedOpen");
+    assert!(line.contains("aria-expanded=\"true\""), "{line}");
+    assert_eq!(line.matches("chain__call-tool").count(), 6, "{line}");
+    assert!(line.contains("<span class=\"chain__call-tool\">edited</span><span class=\"chain__call-what\">notes/baseline.txt</span>"), "{line}");
+    assert!(line.contains("by time window, approximate"), "still approximate when open: {line}");
+}
+
+/// Past six calls the list stops and one row names how many more and their verbs;
+/// opening it shows the rest in place.
+#[test]
+fn a_long_actions_list_shows_six_then_a_row_naming_the_rest() {
+    let Some(all) = rendered() else { return };
+    let cut = markup(&all, "manyOpen");
+    assert_eq!(cut.matches("chain__call-tool").count(), 6, "{cut}");
+    assert!(cut.contains("<span>8 more</span><span>ran, read</span>"), "{cut}");
+    assert!(cut.contains("14 actions"), "the count is still all of them: {cut}");
+    let full = markup(&all, "manyAll");
+    assert_eq!(full.matches("chain__call-tool").count(), 14, "{full}");
+    assert!(!full.contains("chain__more"), "{full}");
+}
+
+/// A harness whose transcript cannot be read says so, in place of a list.
+#[test]
+fn a_harness_with_no_readable_transcript_says_actions_are_not_available() {
+    let Some(all) = rendered() else { return };
+    let line = actions_line(&markup(&all, "blind")).to_string();
+    assert!(line.contains("actions not available for cursor"), "{line}");
+    assert!(!line.contains("<button") && !line.contains("approximate"), "{line}");
 }
 
 /// With no fleet running no task is shown, and the view says why (D-117).
@@ -349,7 +579,7 @@ fn a_release_shows_its_four_fields_and_returns_the_task_to_planned() {
     let page = markup(&all, "released");
     let page = page.split("<article class=\"task-page\"").nth(1).expect("an open task page");
     let facts = page.split("<aside class=\"task-facts\">").nth(1).expect("the facts column");
-    assert!(facts.contains("task__status--planned") && facts.contains("unowned"), "{facts}");
+    assert!(facts.contains("pill--quiet\">planned<") && facts.contains("unowned"), "{facts}");
 
     let releases: Vec<&str> =
         page.split("<li class=\"chain__entry chain__entry--released").skip(1).collect();
@@ -395,7 +625,7 @@ fn an_earlier_runs_owner_is_named_counted_and_can_be_released_for() {
     );
 
     let offered = markup(&all, "released");
-    let controls = offered.split("<div class=\"task-controls\">").nth(1).unwrap();
+    let controls = acts_of(&offered);
     assert!(!controls.contains(">Release<"), "an unowned task has nothing to release: {controls}");
 }
 
@@ -421,7 +651,8 @@ fn a_receipt_shows_the_check_its_exit_and_where_it_ran() {
             && receipt.contains("+ uncommitted changes"),
         "{receipt}"
     );
-    assert!(receipt.contains("was not delivered to orch"), "{receipt}");
+    assert!(receipt.contains("to orch was not accepted"), "{receipt}");
+    assert!(!receipt.contains("delivered"), "never delivered (Tier 1.5): {receipt}");
     assert!(
         !receipt.contains("✓") && !receipt.contains("passed"),
         "a receipt asserts nothing: {receipt}"
@@ -523,33 +754,39 @@ fn the_page_shows_the_reviewer_the_evidence_verdicts_and_the_handoff() {
     let page = markup(&all, "verdict");
     let page = page.split("<article class=\"task-page\"").nth(1).expect("an open task page");
     let facts = page.split("<aside class=\"task-facts\">").nth(1).expect("the facts column");
-    assert!(facts.contains("<span class=\"mono\">worker-3</span>, named by"), "{facts}");
+    assert!(facts.contains("worker-3, named by"), "{facts}");
     assert!(
-        page.contains(">evidence<") && page.contains("cargo test -p parser — exit 0 @ a1b2c3d"),
+        page.contains(">evidence<") && page.contains(
+                "cargo test -p parser <span class=\"task-exit task-exit--ok\">exit 0</span> @ a1b2c3d"
+            ),
         "{page}"
     );
     assert!(!page.contains("✓"), "evidence, never a tick");
 
     let verdicts: Vec<&str> = page
-        .split("chain__entry--reviewed\"")
+        .split("chain__entry--reviewed ")
         .skip(1)
         .map(|e| e.split("</li>").next().unwrap())
         .collect();
     assert_eq!(verdicts.len(), 2, "{page}");
     assert!(
-        verdicts[0].contains("worker-4") && verdicts[0].contains("reviewed it (unrequested): met"),
+        verdicts[0].contains("worker-4")
+            && verdicts[0].contains("gave a verdict (unrequested)")
+            && verdicts[0].contains(">met<"),
         "{}",
         verdicts[0]
     );
     assert!(
-        verdicts[1].contains("reviewed it: not met") && verdicts[1].contains("depth 3 still fails"),
+        verdicts[1].contains("gave a verdict")
+            && verdicts[1].contains(">not met<")
+            && verdicts[1].contains("depth 3 still fails"),
         "{}",
         verdicts[1]
     );
 
     // The reviewer control never offers the owner.
     let control = page
-        .split(">reviewer</span>")
+        .split(">Reviewer</span>")
         .nth(1)
         .expect("a reviewer control")
         .split("</select>")
@@ -571,7 +808,7 @@ fn the_page_shows_the_reviewer_the_evidence_verdicts_and_the_handoff() {
         "{handoff}"
     );
     assert!(handoff.contains("tasks still open") && handoff.contains("#3 #5"), "{handoff}");
-    assert!(goal.contains("task__status--done"), "the handoff closed the goal");
+    assert!(goal.contains("pill--ok\">done<"), "the handoff closed the goal");
 
     let form = markup(&all, "reviewerForm");
     assert!(fields(&form).contains(&"Reviewer".to_string()), "{:?}", fields(&form));
@@ -671,7 +908,7 @@ fn a_flagged_task_counts_its_flaggers_and_an_attached_one_joins_its_goal() {
     ] {
         assert!(chain.contains(text), "the chain says {text:?}: {chain}");
     }
-    let controls = page.split("<div class=\"task-controls\">").nth(1).expect("the controls");
+    let controls = acts_of(&page);
     for label in ["Flag", "Remove", "Release"] {
         assert!(controls.contains(&format!(">{label}<")), "a live task offers {label}: {controls}");
     }
@@ -683,7 +920,7 @@ fn a_flagged_task_counts_its_flaggers_and_an_attached_one_joins_its_goal() {
         "{attached}"
     );
     let goal = attached
-        .split("<span class=\"task-fact__k\">goal</span>")
+        .split("<span class=\"task-fact__k\">Goal</span>")
         .nth(1)
         .expect("the goal control");
     assert!(goal.contains("<option value=\"1\" selected=\"\">#1 one grammar"), "{goal}");
@@ -692,6 +929,47 @@ fn a_flagged_task_counts_its_flaggers_and_an_attached_one_joins_its_goal() {
     let rows = rows(&unowned);
     assert_eq!(rows.len(), 2, "the goal and its one unowned task:\n{unowned}");
     assert!(rows[1].contains(">#3<") && unowned.contains("filter tasks by owner"), "{unowned}");
+}
+
+/// A row that needs awareness gets a gold edge and a gold pill, one with a
+/// problem a coral edge and a coral pill (D-208); each pill's shape marker is
+/// drawn by the stylesheet from the variant class.
+#[test]
+fn a_row_shows_its_signal_as_a_pill_and_its_need_as_an_edge() {
+    let Some(all) = rendered() else { return };
+    let curated = markup(&all, "curatedList");
+    let flagged = row(&rows(&curated), "2").to_string();
+    assert!(
+        flagged.starts_with(" rowedge rowedge--warm\""),
+        "gold edge on a flagged row: {flagged}"
+    );
+    assert!(
+        flagged.contains("pill pill--wait task-row__flagged\">flagged by 2<"),
+        "flagged is a gold pill: {flagged}"
+    );
+    assert!(
+        !row(&rows(&curated), "3").contains("rowedge"),
+        "a row with nothing to flag has no edge: {curated}"
+    );
+
+    let answered = markup(&all, "answeredList");
+    let not_met = row(&rows(&answered), "2").to_string();
+    assert!(not_met.starts_with(" rowedge rowedge--hot\""), "coral edge on a problem: {not_met}");
+    assert!(
+        not_met.contains("pill pill--bad\">reviewed: not met<"),
+        "not met is a coral pill: {not_met}"
+    );
+
+    let css = std::fs::read_to_string(repo_root().join("ui/src/styles.css")).expect("styles.css");
+    for marker in [
+        ".pill--bad::before { clip-path: polygon(",
+        ".pill--wait::before { background: none; border: 1.5px solid currentColor;",
+        ".pill--ok::before { border-radius: 50%; }",
+        ".rowedge--hot::before { background: var(--coral); }",
+        ".rowedge--warm::before { background: var(--gold); }",
+    ] {
+        assert!(css.contains(marker), "the stylesheet draws {marker}");
+    }
 }
 
 /// Flag and remove each ask for one reason, and neither can be sent without it.
@@ -753,7 +1031,12 @@ fn a_removed_task_is_hidden_until_asked_for_and_can_be_restored() {
     let restored = markup(&all, "restored");
     let restored_list = markup(&all, "restoredList");
     let back = row(&self::rows(&restored_list), "2").to_string();
-    assert!(back.contains("task__status--in-progress") && back.contains("worker-2"), "{back}");
+    assert!(
+        back.contains("stage-strip")
+            && !back.contains("task__status--removed")
+            && back.contains("worker-2"),
+        "{back}"
+    );
     assert!(restored.contains("restored it") && restored.contains("it was a rename"), "{restored}");
 
     let feed = markup(&all, "curated_activity");
@@ -786,4 +1069,81 @@ fn an_earlier_runs_assignment_is_not_waited_on() {
     let stale = markup(&all, "stale");
     assert!(stale.contains("task-carried") && stale.contains("from run "), "{stale}");
     assert!(!stale.contains("not taken up") && !stale.contains("never taken up"), "{stale}");
+}
+
+/// Now orders open tasks by latest activity, names the stale one, and the
+/// ordering, threshold and landed count hold on timed fixtures (D-200).
+#[test]
+fn now_lists_open_tasks_newest_activity_first_and_marks_the_stale_one() {
+    let Some(all) = rendered() else { return };
+    let pure = &all["pure"];
+    assert_eq!(pure["stale"], 900_000, "the stale threshold is 15 minutes");
+    assert_eq!(
+        pure["order"],
+        serde_json::json!([4, 3, 2]),
+        "newest activity first, not taken up left out"
+    );
+    assert_eq!(pure["workerThree"], serde_json::json!([4]));
+    assert_eq!(
+        pure["staleAt"],
+        serde_json::json!([true, false, false]),
+        "exactly 15 minutes is not stale"
+    );
+    assert_eq!(
+        pure["edge"],
+        serde_json::json!([false, true]),
+        "one millisecond past the threshold is"
+    );
+    assert_eq!(pure["landed"], serde_json::json!([1, 1, 0]), "landed counts the run's own dones");
+    assert_eq!(
+        pure["verdict"],
+        serde_json::json!(["receipt, no verdict from worker-4", null]),
+        "a receipt with no verdict reads as one"
+    );
+
+    let list = markup(&all, "nowList");
+    let rows = rows(&list);
+    assert_eq!(rows.len(), 3, "three tasks in flight:\n{list}");
+    for (row, number) in rows.iter().zip(["#4", "#3", "#2"]) {
+        assert!(
+            row.contains(&format!(">{number}<")) && row.contains("task-row--now"),
+            "{number}: {row}"
+        );
+    }
+    assert!(rows[0].contains("5m ago") && !rows[0].contains("stale"), "{}", rows[0]);
+    assert!(
+        rows[1].contains("receipt, no verdict from worker-4") && rows[1].contains("15m ago"),
+        "{}",
+        rows[1]
+    );
+    assert!(!rows[1].contains("stale"), "15 minutes exactly is not stale: {}", rows[1]);
+    assert!(
+        rows[1].contains("rowedge--warm"),
+        "waiting on a verdict gets the gold edge: {}",
+        rows[1]
+    );
+    assert!(rows[2].contains("stale 30m") && rows[2].contains("rowedge--warm"), "{}", rows[2]);
+    assert!(rows[2].contains("#1 one grammar") && rows[2].contains("stage-strip"), "{}", rows[2]);
+    assert!(list.contains("landed this run (1)"), "{list}");
+    assert!(list.contains(">Now<") && list.contains(">By goal<"), "{list}");
+    assert!(!list.contains("Closed"), "the status tabs belong to By goal:\n{list}");
+}
+
+#[test]
+fn now_with_nothing_in_flight_says_so_and_keeps_the_landed_line() {
+    let Some(all) = rendered() else { return };
+    let empty = markup(&all, "nowEmpty");
+    assert!(empty.contains("nothing in flight"), "{empty}");
+    assert!(empty.contains("every task is closed or not yet taken up"), "{empty}");
+    assert!(empty.contains("landed this run (1)"), "{empty}");
+    assert!(rows(&empty).is_empty(), "no rows:\n{empty}");
+}
+
+#[test]
+fn by_goal_carries_the_tab_bar_and_the_status_tabs() {
+    let Some(all) = rendered() else { return };
+    let tabs = markup(&all, "nowByGoal");
+    assert!(tabs.contains("aria-label=\"Tasks view\""), "{tabs}");
+    assert!(tabs.contains("Open 4") && tabs.contains("Closed 2"), "{tabs}");
+    assert!(!tabs.contains("task-row--now") && !tabs.contains("landed this run"), "{tabs}");
 }

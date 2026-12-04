@@ -54,38 +54,45 @@ Five ptys, one per pane. The `fleet` CLI runs inside a pane's Bash tool and dial
 
 ## Run it
 
-macOS. Everything runs locally; nothing is uploaded anywhere.
+macOS on Apple Silicon. Everything runs locally; nothing is uploaded anywhere.
 
 ### 1. What you need
 
 | | | |
 |---|---|---|
-| **Node** 18+ and **npm** | `node --version` | [nodejs.org](https://nodejs.org) |
-| **Rust** 1.80+ | `rustc --version` | `curl https://sh.rustup.rs -sSf \| sh` |
 | **Xcode command line tools** | `xcode-select -p` | `xcode-select --install` |
-| **At least one agent CLI, logged in** | `claude` and/or `codex` on your PATH | see below |
+| **At least one agent CLI, logged in** | `claude`, `codex`, `cursor-agent` or `opencode` installed | see below |
+| To build it yourself: **Node** 18+ and **Rust** 1.80+ | `node --version`, `rustc --version` | [nodejs.org](https://nodejs.org), `curl https://sh.rustup.rs -sSf \| sh` |
 
 **You do not need an API key.** Every worker seat runs on the plan you are already logged
 into — `claude` then `/login`, or `codex login`.
 
 The orchestrator has always run your own login, and still does.
 
-### 2. Build and run
+### 2. Install and launch
+
+Build the app and its disk image once:
 
 ```bash
 git clone <this repo> && cd fleetor
 npm install
-npm run tauri build
-./src-tauri/target/release/fleetor-shell
+npm run package
 ```
 
-The build takes a few minutes the first time and under two after that.
+It prints the paths of `FLEETOR.app` and `release/FLEETOR-<git sha>-arm64.dmg`, and the
+DMG's sha256. Open the DMG, drag FLEETOR to Applications, and launch it from Finder. The
+`fleet` CLI ships inside the app, so it runs from anywhere, and it finds your agent CLIs
+through your login shell's PATH.
 
-**Run it from the repo root**, as above. There is no `.app` bundle yet, and the shell
-looks for its `fleet` CLI at `./target/release/fleet` — which the build put there, and
-which it can only find if the repo root is your working directory. Anywhere else, panes
-come up looking alive and unable to talk to each other. If you need to launch from
-somewhere else, point `FLEETOR_FLEET_BIN` at that binary.
+The app is signed ad hoc, not with a Developer ID. An app you built yourself opens as is.
+One that was downloaded (a DMG from a teammate or CI) carries a quarantine flag that
+Gatekeeper refuses; clear it once:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/FLEETOR.app
+```
+
+To run from source instead, `npm run tauri dev` (see [`docs/developing.md`](docs/developing.md)).
 
 ### 3. First launch
 
@@ -126,7 +133,8 @@ application code only, only on feature branches — never your trunk, never `CLA
 **On a plan seat, your login is copied into that worker's own config directory** so the
 pane can authenticate at all, and it is thrown away with the pane. The start gate says how
 many seats will spend your plan before you click, because FLEETOR applies no per-pane
-budget and an exhausted plan looks like an idle pane rather than an error.
+budget, and what an exhausted plan looks like has not been measured. A Claude Code worker whose
+last turn ended in an API error shows `errored`; any pane that stops painting shows `quiet`.
 
 ### Working on it
 

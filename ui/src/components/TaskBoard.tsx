@@ -5,16 +5,39 @@
 // tasks are counted by status as text. The list, a task page and the new task
 // form each take the whole view (D-121).
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { fetchTaskTimeline } from "../fleet/api";
 import { byGoal, flaggers, replayBoard, type TaskRecord } from "../fleet/board";
 import { NEVER_TAKEN_UP_MS, assignedAt, elapsed, evidence, monitorFlags } from "../fleet/flags";
-import { WORKER_SLOTS, workerPane, type ChainEvent, type PaneId, type TaskStatus } from "../fleet/types";
+import { ago, awaitingVerdict, inFlight, isStale, landedThisRun, lastActivity, nowList, staleText } from "../fleet/now";
+import { useStageGit, type StageGit } from "../fleet/stages";
+import { WORKER_SLOTS, workerPane, type ChainEvent, type PaneId, type PaneIdentityMap, type StageFact, type TaskStatus, type TimelineExtra } from "../fleet/types";
 import type { TaskStoreInfo } from "../fleet/useFleet";
 import { NewForm } from "./TaskForm";
 import { TaskPage, type Mode } from "./TaskPage";
-import { Chips, NEEDS_FLEET, Status, carriedFrom, clock, earlier, isOpen, runStarts, summary, useNow, type TaskOps } from "./taskKit";
+import { Chips, NEEDS_FLEET, StageStrip, Status, carriedFrom, clock, earlier, isOpen, runStarts, summary, useNow, type TaskOps } from "./taskKit";
 
 export { summary, useNow, type TaskOps };
+
+function useTimelineExtras(task: number | null, entries: number, on: boolean, initial: TimelineExtra[]): TimelineExtra[] {
+  const [extras, setExtras] = useState<TimelineExtra[]>(initial);
+  useEffect(() => {
+    if (task === null || !on) return setExtras([]);
+    let stale = false;
+    const load = () =>
+      fetchTaskTimeline(task).then(
+        (found) => !stale && setExtras(found),
+        () => !stale && setExtras([]),
+      );
+    load();
+    const timer = setInterval(load, 5000);
+    return () => {
+      stale = true;
+      clearInterval(timer);
+    };
+  }, [task, entries, on]);
+  return extras;
+}
 
 /// The list's tabs. `all` leaves out removed tasks, which show only under `removed`.
 export type TaskFilter = "open" | "closed" | "all" | "removed";
@@ -79,39 +102,69 @@ function Latest({ record }: { record: TaskRecord }) {
   );
 }
 
-function Signals({ record, board, now, store }: { record: TaskRecord; board: TaskRecord[]; now: number; store: TaskStoreInfo | null }) {
+type Tone = "bad" | "wait" | "ok";
+type Signal = { key: string; text: string; cls: string; tone?: Tone };
+
+const PILL: Record<Tone, string> = { bad: "pill pill--bad", wait: "pill pill--wait", ok: "pill pill--ok" };
+const pill = (tone: Tone | undefined) => (tone ? ` ${PILL[tone]}` : "");
+
+/// What a row says about its task, each with the tone it earns: coral is a problem, gold needs awareness, green is good.
+function signalsOf(record: TaskRecord, board: TaskRecord[], now: number, store: TaskStoreInfo | null): Signal[] {
   const comments = record.chain.filter((e) => e.entry.entry === "commented").length;
   const { receipt, verdict } = evidence(record);
   const flagged = flaggers(record);
   const assigned = assignedAt(record, store?.lineage);
   const waited = assigned === null ? null : now - assigned;
+  const late = waited !== null && waited >= NEVER_TAKEN_UP_MS;
   // The elapsed time on the row is how "never taken up" shows.
   const flags = monitorFlags(record, board, now, store?.lineage).filter((flag) => flag.kind !== "never-taken-up");
+  const out: Signal[] = [];
+  if (comments > 0) out.push({ key: "comments", cls: "task-row__sig", text: `${comments} comment${comments === 1 ? "" : "s"}` });
+  if (waited !== null) {
+    const tone = late ? "wait" : undefined;
+    out.push({
+      key: "waiting",
+      cls: `task-row__sig${pill(tone)} task-row__waiting ${late ? "is-late" : ""}`,
+      text: `assigned ${elapsed(waited)} ago, not taken up`,
+      tone,
+    });
+  }
+  if (receipt) {
+    const tone = receipt.status === "exit 0" ? undefined : "bad";
+    out.push({ key: "receipt", cls: `task-row__sig${pill(tone)} task-row__receipt`, text: receipt.status, tone });
+  } else if (record.block.kind === "task" && record.status === "in-progress") {
+    out.push({ key: "no-receipt", cls: "task-row__sig", text: "no receipt" });
+  }
+  if (verdict) {
+    const tone = verdict.met ? "ok" : "bad";
+    out.push({
+      key: "verdict",
+      cls: `task-row__sig${pill(tone)}`,
+      text: `reviewed${verdict.requested ? "" : " (unrequested)"}: ${verdict.met ? "met" : "not met"}`,
+      tone,
+    });
+  }
+  if (flagged > 0) {
+    out.push({ key: "flagged", cls: `task-row__sig${pill("wait")} task-row__flagged`, text: `flagged by ${flagged}`, tone: "wait" });
+  }
+  for (const flag of flags) out.push({ key: flag.kind, cls: `${PILL.wait} task-flag`, text: flag.text, tone: "wait" });
+  return out;
+}
+
+/// The row's left edge: coral for a problem, gold for awareness.
+const edgeOf = (signals: Signal[]): string =>
+  signals.some((s) => s.tone === "bad")
+    ? "rowedge rowedge--hot"
+    : signals.some((s) => s.tone === "wait")
+      ? "rowedge rowedge--warm"
+      : "";
+
+function Signals({ signals }: { signals: Signal[] }) {
   return (
     <span className="task-row__signals">
-      {comments > 0 && (
-        <span className="task-row__sig">
-          {comments} comment{comments === 1 ? "" : "s"}
-        </span>
-      )}
-      {waited !== null && (
-        <span className={`task-row__sig task-row__waiting ${waited >= NEVER_TAKEN_UP_MS ? "is-late" : ""}`}>
-          assigned {elapsed(waited)} ago, not taken up
-        </span>
-      )}
-      {receipt && <span className="task-row__sig task-row__receipt">{receipt.status}</span>}
-      {!receipt && record.block.kind === "task" && record.status === "in-progress" && (
-        <span className="task-row__sig">no receipt</span>
-      )}
-      {verdict && (
-        <span className="task-row__sig">
-          reviewed{verdict.requested ? "" : " (unrequested)"}: {verdict.met ? "met" : "not met"}
-        </span>
-      )}
-      {flagged > 0 && <span className="task-row__sig task-row__flagged">flagged by {flagged}</span>}
-      {flags.map((flag) => (
-        <span key={flag.kind} className="task-flag">
-          {flag.text}
+      {signals.map(({ key, cls, text }) => (
+        <span key={key} className={cls}>
+          {text}
         </span>
       ))}
     </span>
@@ -124,24 +177,77 @@ type RowProps = {
   board: TaskRecord[];
   now: number;
   starts: Map<string, number>;
+  git: StageGit;
   onOpen: (number: number) => void;
 };
 
-function Row({ record, store, board, now, starts, onOpen }: RowProps) {
+function Row({ record, store, board, now, starts, git, onOpen }: RowProps) {
   const carried = carriedFrom(record, store, starts);
+  const signals = signalsOf(record, board, now, store);
+  const edge = edgeOf(signals);
   return (
-    <button type="button" className="task-row" onClick={() => onOpen(record.number)}>
+    <button type="button" className={edge ? `task-row ${edge}` : "task-row"} onClick={() => onOpen(record.number)}>
       <span className="mono task-row__number">#{record.number}</span>
       <span className="task-row__main">
         <span className="task-row__outcome">{record.block.outcome}</span>
         {carried && <span className="task-carried"> · {carried}</span>}
         <Latest record={record} />
+        {record.status === "removed" ? <Status status="removed" /> : <StageStrip record={record} git={git} />}
       </span>
-      <Status status={record.status} />
       <span className="task-row__owner">
-        {record.owner ? <span className="mono">{record.owner.pane}</span> : <span className="task-owner--none">unowned</span>}
+        {record.owner ? <span className="task-row__who">{record.owner.pane}</span> : <span className="task-owner--none">unowned</span>}
       </span>
-      <Signals record={record} board={board} now={now} store={store} />
+      <Signals signals={signals} />
+    </button>
+  );
+}
+
+/// The last entry as a sentence, for a Now row.
+function sentence(event: ChainEvent): string {
+  const { entry } = event;
+  const clip = (text: string) => (text.length > 80 ? `${text.slice(0, 79)}…` : text);
+  if (entry.entry === "receipt") return "sent a receipt";
+  if (entry.entry === "reviewed") return `gave a verdict, ${entry.met ? "met" : "not met"}`;
+  if (entry.entry === "commented") return `commented: "${clip(entry.text)}"`;
+  return summary(event);
+}
+
+/// What a Now row's right column shows: the alert pills, then the exit code.
+function nowSignals(record: TaskRecord, board: TaskRecord[], now: number, store: TaskStoreInfo | null): Signal[] {
+  const all = signalsOf(record, board, now, store);
+  const waiting = awaitingVerdict(record);
+  const alerts: Signal[] = [
+    ...(isStale(record, now) ? [{ key: "stale", cls: PILL.wait, text: staleText(record, now), tone: "wait" as Tone }] : []),
+    ...(waiting ? [{ key: "awaiting", cls: PILL.wait, text: waiting, tone: "wait" as Tone }] : []),
+    ...all.filter((s) => s.tone),
+  ];
+  const exit = all.find((s) => s.key === "receipt" && !s.tone);
+  return exit ? [...alerts, exit] : alerts;
+}
+
+function NowRow({ record, store, board, now, git, panes, onOpen }: RowProps & { panes: PaneIdentityMap }) {
+  const signals = nowSignals(record, board, now, store);
+  const edge = edgeOf(signals);
+  const latest = record.chain[record.chain.length - 1];
+  const goal = board.find((r) => r.number === record.block.parent && r.block.kind === "goal");
+  const seat = record.owner?.pane;
+  const identity = seat ? panes[seat] : undefined;
+  return (
+    <button type="button" className={`task-row task-row--now${edge ? ` ${edge}` : ""}`} onClick={() => onOpen(record.number)}>
+      <span className="mono task-row__number">#{record.number}</span>
+      <span className="task-row__main">
+        <span className="task-row__outcome">{record.block.outcome}</span>
+        <span className="task-row__latest">
+          {goal && `#${goal.number} ${goal.block.outcome} · `}
+          {latest.from} {sentence(latest)} · {ago(now - lastActivity(record))}
+        </span>
+        <StageStrip record={record} git={git} />
+      </span>
+      <span className="task-row__owner">
+        {seat ? <span className="task-row__who">{seat}</span> : <span className="task-owner--none">unowned</span>}
+        {identity && <small className="task-row__seat">{[identity.harness, identity.model].filter(Boolean).join(" · ")}</small>}
+      </span>
+      <Signals signals={signals} />
     </button>
   );
 }
@@ -157,7 +263,7 @@ function GoalHead({ record, tasks, ...rest }: RowProps & { tasks: TaskRecord[] }
         <span className="task-row__counts">{counts(tasks, true)}</span>
         {record.status !== "planned" && <Status status={record.status} />}
       </span>
-      <Signals record={record} board={board} now={now} store={store} />
+      <Signals signals={signalsOf(record, board, now, store)} />
     </button>
   );
 }
@@ -172,9 +278,14 @@ export function TaskBoard({
   initialRelease = false,
   initialFilter = "open",
   initialOwner = "any",
+  initialExtras = [],
   initialRun = "any",
   initialMode = null,
   now: fixedNow,
+  stageFacts,
+  panes = {},
+  initialTab = "now",
+  openRequest = null,
 }: {
   chain: ChainEvent[];
   store: TaskStoreInfo | null;
@@ -187,9 +298,17 @@ export function TaskBoard({
   initialFilter?: TaskFilter;
   initialOwner?: OwnerFilter;
   initialRun?: RunFilter;
+  initialExtras?: TimelineExtra[];
   initialMode?: "flag" | "remove" | null;
   /// The clock, fixed; the render probe passes one.
   now?: number;
+  /// The receipt commits' git facts, given; the render probe passes them.
+  stageFacts?: StageFact[];
+  /// What each pane was placed as, for a Now row's harness and model.
+  panes?: PaneIdentityMap;
+  initialTab?: "now" | "goal";
+  /// A task another view asked to open; the nonce lets the same task be asked twice.
+  openRequest?: { number: number; nonce: number } | null;
 }) {
   const now = useNow(fixedNow);
   // With no fleet running, no tasks are shown (D-117).
@@ -198,11 +317,18 @@ export function TaskBoard({
   const board = useMemo(() => replayBoard(events), [events]);
   const starts = useMemo(() => runStarts(events), [events]);
   const groups = useMemo(() => byGoal(board), [board]);
+  const git = useStageGit(board, stageFacts);
   const [open, setOpen] = useState<number | null>(initialOpen);
+  useEffect(() => {
+    if (openRequest) setOpen(openRequest.number);
+  }, [openRequest]);
   const shown = board.find((r) => r.number === open);
+  const extras = useTimelineExtras(shown?.number ?? null, shown?.chain.length ?? 0, !!store?.live, initialExtras);
   const [form, setForm] = useState<"goal" | "task" | null>(initialForm);
   const [filter, setFilter] = useState<TaskFilter>(initialFilter);
   const [owner, setOwner] = useState<OwnerFilter>(initialOwner);
+  const [tab, setTab] = useState<"now" | "goal">(initialTab);
+  const [nowOwner, setNowOwner] = useState<OwnerFilter>("any");
   const thisRun = store?.live ? store.run : null;
   const [runFilter, setRunFilter] = useState<RunFilter>(initialRun);
   const byRun = runFilter === "this" && !!thisRun;
@@ -229,7 +355,15 @@ export function TaskBoard({
   const goals = board.filter((r) => r.block.kind === "goal");
   const carried = board.filter((r) => isOpen(r) && earlier(r, store)).length;
   const narrowed = owner !== "any" || byRun;
-  const rowProps = { store, board, now, starts, onOpen: setOpen };
+  const rowProps = { store, board, now, starts, git, onOpen: setOpen };
+  const flying = nowList(board, nowOwner);
+  const landed = landedThisRun(board, thisRun);
+  const openLanded = () => {
+    setTab("goal");
+    setFilter("closed");
+    setOwner("any");
+    setRunFilter("this");
+  };
 
   if (form && ops && writable) {
     return (
@@ -255,10 +389,13 @@ export function TaskBoard({
         <TaskPage
           key={shown.number}
           record={shown}
+          extras={extras}
+          panes={panes}
           store={store}
           board={board}
           now={now}
           starts={starts}
+          git={git}
           ops={ops}
           writable={writable}
           start={(initialEdit ? "edit" : initialRelease ? "release" : initialMode) as Mode}
@@ -269,10 +406,25 @@ export function TaskBoard({
   }
 
   return (
-    <div className="events-view tasks-view">
+    <div className="events-view tasks-view tasks-view--list">
       <div className="tasks__head">
         <h3>Tasks</h3>
         {board.length > 0 && (
+          <span className="task-tabs task-tabs--view" role="group" aria-label="Tasks view">
+            {(
+              [
+                ["now", "Now", inFlight(board).length],
+                ["goal", "By goal", tally("all")],
+              ] as const
+            ).map(([key, label, n]) => (
+              <button key={key} type="button" className={`task-tab ${tab === key ? "is-on" : ""}`} aria-pressed={tab === key} onClick={() => setTab(key)}>
+                {label}
+                <span className="mono task-tab__n">{n}</span>
+              </button>
+            ))}
+          </span>
+        )}
+        {board.length > 0 && tab === "goal" && (
           <span className="task-tabs" role="group" aria-label="filter tasks by status">
             {TABS.filter(([tab]) => tab !== "removed" || tally("removed") > 0).map(([tab, label]) => (
               <button
@@ -301,6 +453,36 @@ export function TaskBoard({
         <div className="tasks__empty">
           No goals or tasks for this repository yet. Once the vision is confirmed, the orchestrator records it with{" "}
           <span className="mono">fleet task post --goal</span> and cuts tasks under it.
+        </div>
+      ) : tab === "now" ? (
+        <div className="tasks">
+          <div className="tasks__filters">
+            <span className="tasks__filter">
+              <span className="tasks__filter-label">Owner</span>
+              <Chips label="filter tasks by owner" options={OWNERS} value={nowOwner} onChange={setNowOwner} dashed="unowned" />
+            </span>
+          </div>
+          {flying.length === 0 ? (
+            inFlight(board).length === 0 ? (
+              <div className="tasks__none">
+                <strong>nothing in flight</strong>
+                every task is closed or not yet taken up
+              </div>
+            ) : (
+              <div className="tasks__empty">No matching tasks.</div>
+            )
+          ) : (
+            <div className="tasks__now">
+              {flying.map((task) => (
+                <NowRow key={task.number} record={task} panes={panes} {...rowProps} />
+              ))}
+            </div>
+          )}
+          {!!thisRun && (
+            <button type="button" className="tasks__landed" onClick={openLanded}>
+              landed this run ({landed}) ›
+            </button>
+          )}
         </div>
       ) : (
         <div className="tasks">

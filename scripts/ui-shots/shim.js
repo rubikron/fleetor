@@ -1,0 +1,234 @@
+// Stands in for Tauri's bridge: answers every command and event from fixtures.json,
+// then drives the app to the view named in the URL. Runs before the app bundle.
+(function () {
+  const q = new URLSearchParams(location.search);
+  const view = q.get("view") || "home";
+  const theme = q.get("theme") === "light" ? "light" : "dark";
+
+  const xhr = new XMLHttpRequest();
+  xhr.open("GET", "/__fixtures.json", false);
+  xhr.send();
+  const fx = JSON.parse(xhr.responseText);
+
+  const RealDate = Date;
+  class FixedDate extends RealDate {
+    constructor(...a) {
+      if (a.length === 0) super(fx.now);
+      else super(...a);
+    }
+    static now() {
+      return fx.now;
+    }
+  }
+  window.Date = FixedDate;
+
+  try {
+    localStorage.setItem("fleetor:theme", JSON.stringify(theme));
+    localStorage.removeItem("fleetor:window-state");
+  } catch (e) {}
+
+  const unstubbed = new Set();
+  const callbacks = new Map();
+  const listeners = [];
+  let nextId = 1;
+  let launched = false;
+
+  const emit = (event, payload) => {
+    for (const l of listeners.slice()) {
+      if (l.event !== event) continue;
+      const cb = callbacks.get(l.handler);
+      if (cb) cb({ event, id: l.id, payload });
+    }
+  };
+
+  const b64 = (s) => btoa(unescape(encodeURIComponent(s)));
+
+  const taskSet = () => (view === "tasks-empty" ? fx.tasksEmpty : fx.tasks);
+
+  const answers = {
+    fleet_config: () => fx.config,
+    fleet_next_config: () => fx.config,
+    fleet_gate: () => fx.gate,
+    fleet_set_seats: () => fx.gate,
+    fleet_pick_target: () => null,
+    fleet_set_target: (a) => a.path,
+    fleet_roster: () => fx.roster,
+    fleet_attention: () => fx.attention,
+    fleet_tasks: () => (launched ? taskSet() : fx.idleTasks),
+    fleet_integration: () => fx.integrationVariants[q.get("integration")] || fx.integration,
+    fleet_stage_git: (a) => fx.stageGit.filter((f) => (a.commits || []).includes(f.commit)),
+    fleet_task: () => "ok",
+    fleet_task_timeline: (a) => (launched ? fx.timeline[a.task] || [] : []),
+    fleet_send: () => ({ outcome: "accepted", id: "x" }),
+    fleet_launch: () => {
+      setTimeout(() => {
+        for (const e of fx.feed) emit("fleet://event", e);
+        for (const e of taskSet().events) emit("fleet://task", e);
+      }, 50);
+      launched = true;
+      return { latest_seq: fx.feed.length };
+    },
+    runs_list: () => (launched ? fx.runs : fx.runs.filter((r) => r.state !== "running")),
+    run_events: () => [],
+    run_rename: () => null,
+    run_delete: () => null,
+    run_export: () => null,
+    scoreboard_live: () => fx.scoreboard.live,
+    scoreboard_lineage: (a) => fx.scoreboard[a.id] || fx.scoreboard.live,
+    scoreboard_goals: () => fx.goals,
+    scoreboard_setups: () => fx.setups[q.get("state") || "default"],
+    scoreboard_teams: () => fx.teams[q.get("state") || "default"] || fx.teams.default,
+    scoreboard_setup_detail: (a) => fx.setupDetails[a.model] || fx.setupDetails.default,
+    fleet_take_pending_launch: () => false,
+    startup_tasks_get: () => false,
+    startup_tasks_set: (a) => a.on,
+    pty_spawn: (a) => {
+      const key = a.pane;
+      setTimeout(() => {
+        const slot = /^worker-(\d+)$/.exec(key);
+        emit("pty://output/" + (slot ? slot[1] : key), b64(fx.pty[key] || ""));
+      }, 700);
+      return null;
+    },
+    pty_colors: () => null,
+    pty_write: () => null,
+    pty_resize: () => null,
+    pty_kill: () => null,
+    "plugin:window|available_monitors": () => [],
+    "plugin:window|is_maximized": () => false,
+    "plugin:window|outer_size": () => ({ width: 1500, height: 1000 }),
+    "plugin:window|outer_position": () => ({ x: 0, y: 0 }),
+    "plugin:window|scale_factor": () => 1,
+    "plugin:window|show": () => null,
+    "plugin:window|set_size": () => null,
+    "plugin:window|set_position": () => null,
+    "plugin:window|maximize": () => null,
+    "plugin:window|unmaximize": () => null,
+    "plugin:event|listen": (a) => {
+      const id = nextId++;
+      listeners.push({ event: a.event, handler: a.handler, id });
+      return id;
+    },
+    "plugin:event|unlisten": (a) => {
+      const i = listeners.findIndex((l) => l.id === a.eventId);
+      if (i >= 0) listeners.splice(i, 1);
+      return null;
+    },
+  };
+
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
+  window.__TAURI_INTERNALS__ = {
+    metadata: {
+      currentWindow: { label: "main" },
+      currentWebview: { windowLabel: "main", label: "main" },
+    },
+    transformCallback(cb) {
+      const id = nextId++;
+      callbacks.set(id, cb);
+      return id;
+    },
+    unregisterCallback(id) {
+      callbacks.delete(id);
+    },
+    convertFileSrc: (p) => p,
+    invoke(cmd, args) {
+      const fn = answers[cmd];
+      if (!fn) {
+        unstubbed.add(cmd);
+        console.error("UNSTUBBED " + cmd);
+        return Promise.reject(new Error("UNSTUBBED " + cmd));
+      }
+      try {
+        return Promise.resolve(fn(args || {}));
+      } catch (e) {
+        return Promise.reject(e);
+      }
+    },
+  };
+
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (find, what) => {
+    for (let i = 0; i < 100; i++) {
+      const el = find();
+      if (el) return el;
+      await wait(50);
+    }
+    console.error("SHOT-FAILED waiting for " + what);
+    throw new Error(what);
+  };
+  const byText = (sel, text) => [...document.querySelectorAll(sel)].find((e) => e.textContent.trim() === text);
+  const RAIL = {
+    home: "Home",
+    terminals: "Terminals",
+    feed: "Feed",
+    tasks: "Tasks",
+    integration: "Integration",
+    history: "History",
+    scoreboard: "Scoreboard",
+    "tasks-bygoal": "Tasks",
+    "tasks-empty": "Tasks",
+    tasksall: "Tasks",
+    taskdone: "Tasks",
+    "task-actions": "Tasks",
+    "task-cursor": "Tasks",
+    "task-claude": "Tasks",
+  };
+
+  async function drive() {
+    await until(() => document.querySelector(".homepage__start"), "the start gate");
+    if (view !== "gate" && !q.get("focus")) {
+      document.querySelector(".homepage__start").click();
+      await until(() => document.querySelector(".terminal-host"), "launch");
+      await wait(600);
+      const rail = view.startsWith("task-") || view === "task" ? "tasks" : view;
+      const byGoal = view === "tasks-bygoal" || view === "tasksall" || view === "taskdone" || view === "task" || view.startsWith("task-");
+      const allTab = () => byText(".task-tab", "All 6") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("All"));
+      if (rail !== "terminals") {
+        const tab = await until(() => byText(".nav__label", RAIL[rail])?.closest(".nav"), "rail " + rail);
+        tab.click();
+      }
+      if (byGoal) (await until(() => byText(".task-tab", "By goal") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("By goal")), "the By goal tab")).click();
+      if (view === "tasksall" || view === "taskdone") (await until(allTab, "the All tab")).click();
+      if (view === "taskdone") {
+        const row = await until(() => [...document.querySelectorAll(".task-row:not(.task-row--goal)")].find((e) => e.textContent.includes("#2")), "task #2");
+        row.click();
+      }
+      if (view === "task-actions" || view === "task-cursor" || view === "task-claude") {
+        const num = view === "task-cursor" ? "#6" : "#2";
+        (await until(allTab, "the All tab")).click();
+        const row = await until(() => [...document.querySelectorAll(".task-row:not(.task-row--goal)")].find((e) => e.textContent.includes(num)), "task " + num);
+        row.click();
+        if (view === "task-actions") (await until(() => document.querySelector(".chain__acts-line"), "the actions line")).click();
+        else await until(() => document.querySelector(".chain__entry--actions"), "the actions line");
+      }
+      if (view === "task") {
+        const row = await until(() => document.querySelector(".task-row:not(.task-row--goal)"), "a task row");
+        row.click();
+      }
+    }
+    if (q.get("focus")) {
+      (await until(() => document.querySelectorAll(".seat-row__hint-link")[1], "the gate hint link")).click();
+      await until(() => document.querySelector(".sb-chip--focus"), "the setup focus chip");
+    }
+    if (q.get("tab") === "teams") {
+      (await until(() => byText(".task-tab", "Teams"), "the Teams tab")).click();
+      await until(() => document.querySelector(".sb-row--team"), "the team rows");
+    }
+    if (q.get("sort") === "cost") {
+      const head = await until(() => byText(".sb-sort", "cost per accepted"), "the cost header");
+      head.click();
+    }
+    if (q.get("open") === "sonnet") {
+      const row = await until(() => [...document.querySelectorAll(".sb-row--click")].find((e) => e.textContent.includes("sonnet")), "the sonnet row");
+      row.click();
+      await until(() => document.querySelector(".sb-dr__list"), "the drill-in");
+    }
+    await wait(1500);
+    if (unstubbed.size) console.error("SHOT-FAILED unstubbed " + [...unstubbed].join(","));
+    else console.log("SHOT-READY");
+  }
+  window.addEventListener("DOMContentLoaded", () => {
+    document.head.insertAdjacentHTML("beforeend", "<style>html, html * { pointer-events: none !important; }</style>");
+    return drive().catch((e) => console.error("SHOT-FAILED " + e.message));
+  });
+})();

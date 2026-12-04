@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import {
   paneKey,
+  type Attention,
   type BootSnapshot,
   type ChainEvent,
   type FleetConfig,
@@ -14,9 +15,17 @@ import {
   type GateState,
   type PaneEntry,
   type PaneId,
+  type GoalView,
   type RunRecord,
+  type ScoreboardView,
+  type SetupDetail,
+  type SetupsView,
   type TaskAction,
+  type TeamsView,
+  type IntegrationRead,
+  type StageFact,
   type TaskSnapshot,
+  type TimelineExtra,
 } from "./types";
 
 const FLEET_EVENT = "fleet://event";
@@ -112,6 +121,11 @@ export function fetchRoster(): Promise<PaneEntry[]> {
   return invoke<PaneEntry[]>("fleet_roster");
 }
 
+/// What each pane's attention word is right now (WP-35). Observation only.
+export function fetchAttention(): Promise<Attention[]> {
+  return invoke<Attention[]>("fleet_attention");
+}
+
 // --- the operator's own messages (WP-07) --------------------------------------
 
 /// What one composed message did, in the fleet's own three words.
@@ -198,6 +212,44 @@ export function exportRun(id: string): Promise<string | null> {
   return invoke<string | null>("run_export", { id });
 }
 
+/// The Scoreboard of the lineage whose newest run is `id`: read from the archive,
+/// on demand, never pushed (WP-34).
+export function scoreboardLineage(id: string): Promise<ScoreboardView> {
+  return invoke<ScoreboardView>("scoreboard_lineage", { id });
+}
+
+/// The Scoreboard of the fleet that is up, read when the view opens; an empty
+/// view when no fleet is running.
+export function scoreboardLive(): Promise<ScoreboardView> {
+  return invoke<ScoreboardView>("scoreboard_live");
+}
+
+/// The Scoreboard's setup rows across every archived lineage and the live run, kept
+/// by repo name and by the last `days` days.
+export function scoreboardSetups(repo: string | null, days: number | null): Promise<SetupsView> {
+  return invoke<SetupsView>("scoreboard_setups", { repo, days });
+}
+
+/// The evidence behind one Setups row, under the table's own filters. Read-only.
+export function scoreboardSetupDetail(
+  setup: { role: string; harness: string | null; model: string | null },
+  repo: string | null,
+  days: number | null,
+): Promise<SetupDetail> {
+  return invoke<SetupDetail>("scoreboard_setup_detail", { ...setup, repo, days });
+}
+
+/// The Scoreboard's Teams rows: worker tasks by the fleet composition their run launched
+/// with, under the same filters as the Setups rows.
+export function scoreboardTeams(repo: string | null, days: number | null): Promise<TeamsView> {
+  return invoke<TeamsView>("scoreboard_teams", { repo, days });
+}
+
+/// One archived lineage's tasks by goal, with tokens spread over task windows.
+export function scoreboardGoals(id: string): Promise<GoalView> {
+  return invoke<GoalView>("scoreboard_goals", { id });
+}
+
 // --- streams ------------------------------------------------------------------
 
 /// Subscribe to "a launch's verdict passed": the old fleet is down and every
@@ -214,6 +266,25 @@ export function onTaskEvent(handler: (event: ChainEvent) => void): Promise<Unlis
 /// The whole task store: the live fleet's, or the gate target's read-only.
 export function fetchTasks(): Promise<TaskSnapshot> {
   return invoke<TaskSnapshot>("fleet_tasks");
+}
+
+/// Messages quoting a task and commits on its owner's branch in its window (WP-38).
+export function fetchTaskTimeline(task: number): Promise<TimelineExtra[]> {
+  return invoke<TimelineExtra[]>("fleet_task_timeline", { task });
+}
+
+/// How the live fleet's worker branches stand (WP-36); `null` with no fleet.
+/// Reads git only. `predict` adds the conflict prediction, the slow part.
+export function fetchIntegration(
+  receipts: { branch: string; commit: string }[],
+  predict: boolean,
+): Promise<IntegrationRead | null> {
+  return invoke<IntegrationRead | null>("fleet_integration", { receipts, predict });
+}
+
+/// Where each receipt commit stands against the integration branch and trunk (D-201); one read per view.
+export function fetchStageGit(commits: string[]): Promise<StageFact[]> {
+  return invoke<StageFact[]>("fleet_stage_git", { commits });
 }
 
 /// One task change as `operator`. Resolves to the task's number; rejects with

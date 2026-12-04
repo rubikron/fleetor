@@ -35,6 +35,8 @@
 // it's a real, working destination.
 
 import type { ReactNode } from "react";
+import type { AttentionMap } from "../fleet/types";
+import { needYou, needYouTitle } from "../lib/attention";
 
 // The views the rail offers. `src-tauri/tests/views.rs` reads this union.
 export type View =
@@ -42,13 +44,16 @@ export type View =
   | "fleet"
   | "feed"
   | "tasks"
+  | "integration"
   | "history"
+  | "scoreboard"
   | "settings";
 
 interface SidebarProps {
   view: View;
   onSelect: (view: View) => void;
   messageCount: number;
+  attention?: AttentionMap;
   collapsed: boolean;
   onToggleCollapse: () => void;
 }
@@ -98,12 +103,31 @@ const ICONS: Record<View, ReactNode> = {
       <line x1="9.2" y1="11.9" x2="14.2" y2="11.9" />
     </svg>
   ),
+  // two lines joining into one: branches landing
+  integration: (
+    <svg {...ICON_PROPS}>
+      <circle cx="4" cy="3.6" r="1.5" />
+      <circle cx="4" cy="12.4" r="1.5" />
+      <circle cx="12" cy="8" r="1.5" />
+      <path d="M4 5.1v5.8" />
+      <path d="M4 5.6c0 2.2 2 2.4 6.5 2.4" />
+    </svg>
+  ),
   // a clock wound back: past runs
   history: (
     <svg {...ICON_PROPS}>
       <path d="M2.4 8a5.6 5.6 0 1 0 1.7-4" />
       <polyline points="2.1,1.9 2.1,4.5 4.7,4.5" />
       <polyline points="8,4.9 8,8 10.3,9.4" />
+    </svg>
+  ),
+  // three bars of different height: counts side by side
+  scoreboard: (
+    <svg {...ICON_PROPS}>
+      <line x1="2.6" y1="13.4" x2="13.4" y2="13.4" />
+      <rect x="3.4" y="8.2" width="2.4" height="5.2" rx="0.6" />
+      <rect x="6.8" y="3.4" width="2.4" height="10" rx="0.6" />
+      <rect x="10.2" y="6" width="2.4" height="7.4" rx="0.6" />
     </svg>
   ),
   // a gear: preferences
@@ -128,21 +152,26 @@ const WORKSPACE: { view: View; label: string; hint?: string }[] = [
   { view: "fleet", label: "Terminals" },
   { view: "feed", label: "Feed", hint: "Feed — messages and activity in one view" },
   { view: "tasks", label: "Tasks" },
+  { view: "integration", label: "Integration", hint: "Integration — where the worker branches stand" },
   { view: "history", label: "History" },
+  { view: "scoreboard", label: "Scoreboard", hint: "Scoreboard — what each seat did, counted" },
 ];
 
 export function Sidebar({
   view,
   onSelect,
   messageCount,
+  attention = {},
   collapsed,
   onToggleCollapse,
 }: SidebarProps) {
+  const needing = needYou(attention);
   return (
     <nav className={`sidebar ${collapsed ? "sidebar--collapsed" : ""}`}>
       <div className="sidebar__nav" role="tablist" aria-label="Workspace views">
         {WORKSPACE.map((item) => {
           const unread = item.view === "feed" && messageCount > 0;
+          const needs = item.view === "fleet" && needing.length > 0;
           return (
             <button
               key={item.view}
@@ -154,11 +183,17 @@ export function Sidebar({
               // has to survive as a tooltip and as the accessible name.
               // Expanded, a row that has to be told apart from its neighbour
               // says which question it answers instead.
-              title={collapsed ? item.label : item.hint}
+              title={needs ? needYouTitle(needing) : collapsed ? item.label : item.hint}
               aria-label={collapsed ? item.label : undefined}
             >
               <span className="nav__icon">{ICONS[item.view]}</span>
               <span className="nav__label">{item.label}</span>
+              {needs && (
+                <>
+                  <span className="nav__count nav__count--attention">{needing.length}</span>
+                  <span className="nav__dot nav__dot--attention" aria-hidden="true" />
+                </>
+              )}
               {unread && (
                 <>
                   <span className="nav__count">{messageCount}</span>

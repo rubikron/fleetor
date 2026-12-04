@@ -1,0 +1,4230 @@
+{
+ "now": 1796121000000,
+ "config": {
+  "target": "ledgerline",
+  "target_path": "/Users/demo/projects/ledgerline",
+  "branch": "main",
+  "lead_model": "claude-opus-4-7",
+  "gate": "worker work lands on branches; nothing merges without you"
+ },
+ "gate": {
+  "harnesses": [
+   {
+    "name": "claude",
+    "orchestrator": true,
+    "invoked": "claude",
+    "status": "logged-in",
+    "account": "subscription login",
+    "reason": null,
+    "caveat": "A passing check shows a credential exists, not that it has quota left.",
+    "guidance": null,
+    "version": "2.1.4",
+    "provider": null,
+    "models": [
+     {
+      "slug": "opus",
+      "display_name": "Opus 4.7"
+     },
+     {
+      "slug": "sonnet",
+      "display_name": "Sonnet 4.6"
+     }
+    ],
+    "readings_agree": true,
+    "resolved": "/usr/local/bin/claude"
+   },
+   {
+    "name": "codex",
+    "orchestrator": false,
+    "invoked": "codex",
+    "status": "logged-in",
+    "account": "ChatGPT login",
+    "reason": null,
+    "caveat": "A passing check shows a credential exists, not that it has quota left.",
+    "guidance": null,
+    "version": "0.58.0",
+    "provider": null,
+    "models": [
+     {
+      "slug": "gpt-5.1-codex",
+      "display_name": "GPT-5.1 Codex"
+     }
+    ],
+    "readings_agree": true,
+    "resolved": "/usr/local/bin/codex"
+   },
+   {
+    "name": "opencode",
+    "orchestrator": false,
+    "invoked": "opencode",
+    "status": "logged-in",
+    "account": "provider API key",
+    "reason": null,
+    "caveat": "A passing check shows a credential exists, not that it has quota left.",
+    "guidance": null,
+    "version": "1.4.2",
+    "provider": "deepseek",
+    "models": [
+     {
+      "slug": "beam-free",
+      "display_name": "Beam Free"
+     }
+    ],
+    "readings_agree": true,
+    "resolved": "/usr/local/bin/opencode"
+   },
+   {
+    "name": "cursor",
+    "orchestrator": false,
+    "invoked": "cursor",
+    "status": "logged-in",
+    "account": "Cursor login",
+    "reason": null,
+    "caveat": "A passing check shows a credential exists, not that it has quota left.",
+    "guidance": null,
+    "version": "2025.11",
+    "provider": null,
+    "models": [
+     {
+      "slug": "auto",
+      "display_name": "Auto"
+     }
+    ],
+    "readings_agree": true,
+    "resolved": "/usr/local/bin/cursor"
+   }
+  ],
+  "seats": {
+   "orch": {
+    "harness": "claude",
+    "model": "opus"
+   },
+   "workers": [
+    {
+     "harness": "claude",
+     "model": "sonnet"
+    },
+    {
+     "harness": "codex",
+     "model": "gpt-5.1-codex"
+    },
+    {
+     "harness": "opencode",
+     "model": "beam-free"
+    },
+    {
+     "harness": "cursor",
+     "model": "auto"
+    }
+   ]
+  },
+  "verdict": {
+   "refusals": [],
+   "cost": [
+    {
+     "seats": "orchestrator and worker seat 1",
+     "harness": "claude",
+     "sentence": "runs on your subscription plan"
+    },
+    {
+     "seats": "worker seat 2",
+     "harness": "codex",
+     "sentence": "runs on your ChatGPT plan"
+    },
+    {
+     "seats": "worker seat 3",
+     "harness": "opencode",
+     "sentence": "bills your deepseek API key per token"
+    },
+    {
+     "seats": "worker seat 4",
+     "harness": "cursor",
+     "sentence": "runs on your Cursor plan"
+    }
+   ],
+   "fallbacks": [],
+   "plan_seats": "4 seats spend your plans"
+  },
+  "harnesses_with_a_login": [
+   "claude",
+   "codex",
+   "opencode",
+   "cursor"
+  ]
+ },
+ "runs": [
+  {
+   "id": "2026-12-01T09-40-00Z",
+   "label": "",
+   "target": "/Users/demo/projects/ledgerline",
+   "started_ms": 1796118000000,
+   "events": 22,
+   "messages": 6,
+   "tasks": 7,
+   "bytes": 184000,
+   "transcripts": 0,
+   "sessions": "2026-12-01T09-40-00Z",
+   "reopened": 0,
+   "state": "running"
+  },
+  {
+   "id": "2026-11-29T09-15-40Z",
+   "label": "pdf export, second pass",
+   "target": "/Users/demo/projects/ledgerline",
+   "started_ms": 1795930200000,
+   "ended_ms": 1795945800000,
+   "events": 210,
+   "messages": 52,
+   "tasks": 12,
+   "bytes": 184000,
+   "transcripts": 5,
+   "sessions": "2026-11-28T14-02-11Z",
+   "reopened": 0,
+   "state": "archived",
+   "parent": "2026-11-28T14-02-11Z"
+  },
+  {
+   "id": "2026-11-28T14-02-11Z",
+   "label": "pdf export and webhooks",
+   "target": "/Users/demo/projects/ledgerline",
+   "started_ms": 1795831800000,
+   "ended_ms": 1795854600000,
+   "events": 96,
+   "messages": 21,
+   "tasks": 8,
+   "bytes": 184000,
+   "transcripts": 5,
+   "sessions": "2026-11-28T14-02-11Z",
+   "reopened": 1,
+   "state": "archived"
+  },
+  {
+   "id": "2026-11-25T16-30-05Z",
+   "label": "ledger migration",
+   "target": "/Users/demo/projects/ledgerline",
+   "started_ms": 1795602600000,
+   "ended_ms": 1795614000000,
+   "events": 120,
+   "messages": 31,
+   "tasks": 8,
+   "bytes": 184000,
+   "transcripts": 5,
+   "sessions": "2026-11-25T16-30-05Z",
+   "reopened": 0,
+   "state": "archived",
+   "cannot_reopen": "worker-4 ran a harness that is no longer installed"
+  }
+ ],
+ "roster": [
+  {
+   "pane": "orch",
+   "state": "live"
+  },
+  {
+   "pane": "worker-1",
+   "state": "live",
+   "context": {
+    "used_tokens": 96000,
+    "window_tokens": 200000,
+    "pct": 48
+   }
+  },
+  {
+   "pane": "worker-2",
+   "state": "live",
+   "context": {
+    "used_tokens": 61000,
+    "window_tokens": 272000,
+    "pct": 22
+   }
+  },
+  {
+   "pane": "worker-3",
+   "state": "live",
+   "context": {
+    "used_tokens": 142000,
+    "window_tokens": 164000,
+    "pct": 87
+   }
+  },
+  {
+   "pane": "worker-4",
+   "state": "live"
+  },
+  {
+   "pane": "operator",
+   "state": "present"
+  }
+ ],
+ "attention": [
+  {
+   "pane": "orch",
+   "state": "quiet",
+   "quiet_ms": 95000
+  },
+  {
+   "pane": "worker-1",
+   "state": "quiet",
+   "quiet_ms": 310000
+  },
+  {
+   "pane": "worker-2",
+   "state": "working"
+  },
+  {
+   "pane": "worker-3",
+   "state": "working"
+  },
+  {
+   "pane": "worker-4",
+   "state": "rate-limited",
+   "error": "rate_limit",
+   "text": "usage limit reached; resets at 14:00"
+  }
+ ],
+ "feed": [
+  {
+   "seq": 30,
+   "type": "pane-state",
+   "pane": "orch",
+   "from": "spawning",
+   "to": "live",
+   "harness": "claude",
+   "mark": "CC",
+   "model": "claude-opus-4-7"
+  },
+  {
+   "seq": 31,
+   "type": "pane-state",
+   "pane": "worker-1",
+   "from": "spawning",
+   "to": "live",
+   "harness": "claude",
+   "mark": "CC",
+   "model": "claude-sonnet-4-6"
+  },
+  {
+   "seq": 32,
+   "type": "pane-state",
+   "pane": "worker-2",
+   "from": "spawning",
+   "to": "live",
+   "harness": "codex",
+   "mark": "CX",
+   "model": "gpt-5.1-codex"
+  },
+  {
+   "seq": 33,
+   "type": "pane-state",
+   "pane": "worker-3",
+   "from": "spawning",
+   "to": "live",
+   "harness": "opencode",
+   "mark": "OC",
+   "model": "deepseek-v3.2"
+  },
+  {
+   "seq": 34,
+   "type": "pane-state",
+   "pane": "worker-4",
+   "from": "spawning",
+   "to": "live",
+   "harness": "cursor",
+   "mark": "CR",
+   "model": "composer-1"
+  },
+  {
+   "seq": 35,
+   "type": "notice",
+   "level": "info",
+   "text": "working in /Users/demo/projects/ledgerline on branch main"
+  },
+  {
+   "seq": 36,
+   "type": "message",
+   "id": "m1",
+   "from": "operator",
+   "to": "orch",
+   "body": "Two goals today: PDF export and webhook retries. Keep the webhook work off the invoice code.",
+   "accepted": true
+  },
+  {
+   "seq": 37,
+   "type": "message",
+   "id": "m2",
+   "from": "orch",
+   "to": "worker-1",
+   "body": "Task 2: the PDF endpoint. Start from billing/render.rs and do not add a dependency.",
+   "accepted": true
+  },
+  {
+   "seq": 38,
+   "type": "message",
+   "id": "m3",
+   "from": "orch",
+   "to": "worker-2",
+   "body": "Task 3: the Export PDF button. worker-1 owns the endpoint it will call.",
+   "accepted": true
+  },
+  {
+   "seq": 39,
+   "type": "message",
+   "id": "m4",
+   "from": "worker-1",
+   "to": "orch",
+   "body": "Endpoint is on my branch with tests; marked done and asked worker-2 to review.",
+   "accepted": true
+  },
+  {
+   "seq": 40,
+   "type": "message",
+   "id": "m5",
+   "from": "worker-3",
+   "to": "orch",
+   "body": "Backoff schedule passes its tests. Jitter is seeded per delivery.",
+   "accepted": true
+  },
+  {
+   "seq": 41,
+   "type": "message",
+   "id": "m6",
+   "from": "orch",
+   "to": "operator",
+   "body": "Task 3 came back not met: the button stays enabled during the request. worker-2 is fixing it.",
+   "accepted": false
+  }
+ ],
+ "tasks": {
+  "live": true,
+  "target": "/Users/demo/projects/ledgerline",
+  "run": "2026-12-01T09-40-00Z",
+  "lineage": "2026-12-01T09-40-00Z",
+  "events": [
+   {
+    "seq": 1,
+    "type": "chain",
+    "task": 1,
+    "from": "operator",
+    "at": 1796118120000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "goal",
+      "outcome": "An invoice can be exported as a PDF from the API and from the invoice page",
+      "technical": [],
+      "vision": [
+       "The PDF matches what the customer sees on screen",
+       "Export works for invoices with 200 line items"
+      ]
+     }
+    }
+   },
+   {
+    "seq": 2,
+    "type": "chain",
+    "task": 2,
+    "from": "orch",
+    "at": 1796118240000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "GET /invoices/:id/pdf returns a valid PDF for a paid invoice",
+      "technical": [
+       "Use the existing renderer in billing/render.rs",
+       "Content-Type application/pdf"
+      ],
+      "vision": [
+       "A paid invoice downloads and opens in Preview"
+      ],
+      "owner": "worker-1",
+      "parent": 1,
+      "reviewer": "worker-2",
+      "instructions": "Start from the renderer; do not add a new dependency."
+     }
+    }
+   },
+   {
+    "seq": 3,
+    "type": "chain",
+    "task": 3,
+    "from": "orch",
+    "at": 1796118240000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "Invoice page has an Export PDF button that downloads the file",
+      "technical": [
+       "Button in InvoiceHeader",
+       "Disabled while the request is running"
+      ],
+      "vision": [
+       "One click downloads; errors show inline"
+      ],
+      "owner": "worker-2",
+      "parent": 1,
+      "reviewer": "worker-1"
+     }
+    }
+   },
+   {
+    "seq": 4,
+    "type": "chain",
+    "task": 4,
+    "from": "operator",
+    "at": 1796118360000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "goal",
+      "outcome": "Failed webhook deliveries are retried and never lost",
+      "technical": [],
+      "vision": [
+       "A customer endpoint that is down for an hour still receives every event"
+      ]
+     }
+    }
+   },
+   {
+    "seq": 5,
+    "type": "chain",
+    "task": 5,
+    "from": "orch",
+    "at": 1796118420000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "Retries follow an exponential backoff schedule capped at 6 hours",
+      "technical": [
+       "Schedule lives in webhooks/backoff.rs",
+       "Jitter of up to 10 percent"
+      ],
+      "vision": [
+       "Attempt times are predictable and tested"
+      ],
+      "owner": "worker-3",
+      "parent": 4,
+      "reviewer": "worker-1"
+     }
+    }
+   },
+   {
+    "seq": 6,
+    "type": "chain",
+    "task": 6,
+    "from": "orch",
+    "at": 1796118420000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "Deliveries that exhaust their retries land in a dead-letter table",
+      "technical": [
+       "Migration adds webhook_dead_letters"
+      ],
+      "vision": [
+       "Nothing is dropped silently"
+      ],
+      "owner": "worker-4",
+      "parent": 4,
+      "reviewer": "worker-3"
+     }
+    }
+   },
+   {
+    "seq": 7,
+    "type": "chain",
+    "task": 7,
+    "from": "orch",
+    "at": 1796119200000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "Invoice list shows the export state of each invoice",
+      "technical": [],
+      "vision": [
+       "Exported invoices carry a small PDF marker"
+      ],
+      "parent": 1
+     }
+    }
+   },
+   {
+    "seq": 8,
+    "type": "chain",
+    "task": 2,
+    "from": "worker-1",
+    "at": 1796118540000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "taken-up",
+     "note": "reading billing/render.rs first"
+    }
+   },
+   {
+    "seq": 9,
+    "type": "chain",
+    "task": 2,
+    "from": "worker-1",
+    "at": 1796119680000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "receipt",
+     "check": "cargo test -p billing pdf",
+     "status": "exit 0",
+     "branch": "fleet/s-9f3a1c/worker-1",
+     "commit": "a41c9e2",
+     "uncommitted": false,
+     "accepted": true,
+     "tail": "test pdf::paid_invoice_downloads ... ok\ntest pdf::large_invoice_200_lines ... ok\n\ntest result: ok. 7 passed; 0 failed"
+    }
+   },
+   {
+    "seq": 10,
+    "type": "chain",
+    "task": 2,
+    "from": "worker-1",
+    "at": 1796119740000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "done",
+     "note": "endpoint and tests on the branch"
+    }
+   },
+   {
+    "seq": 11,
+    "type": "chain",
+    "task": 2,
+    "from": "worker-2",
+    "at": 1796119920000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "reviewed",
+     "met": true,
+     "reason": "Downloaded a paid and a 200-line invoice; both open.",
+     "requested": true
+    }
+   },
+   {
+    "seq": 12,
+    "type": "chain",
+    "task": 3,
+    "from": "worker-2",
+    "at": 1796118600000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "taken-up",
+     "note": null
+    }
+   },
+   {
+    "seq": 13,
+    "type": "chain",
+    "task": 3,
+    "from": "worker-2",
+    "at": 1796119860000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "receipt",
+     "check": "npm test -- InvoiceHeader",
+     "status": "exit 1",
+     "branch": "fleet/s-9f3a1c/worker-2",
+     "commit": "7be03d1",
+     "uncommitted": false,
+     "accepted": false,
+     "tail": "FAIL InvoiceHeader.test.tsx\n  x button is disabled while the request runs\n    expected disabled, received enabled"
+    }
+   },
+   {
+    "seq": 14,
+    "type": "chain",
+    "task": 3,
+    "from": "worker-2",
+    "at": 1796119980000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "done",
+     "note": "button wired, one test still red"
+    }
+   },
+   {
+    "seq": 15,
+    "type": "chain",
+    "task": 3,
+    "from": "worker-1",
+    "at": 1796120280000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "reviewed",
+     "met": false,
+     "reason": "The button stays enabled during the request, so a double click starts two downloads.",
+     "requested": true
+    }
+   },
+   {
+    "seq": 16,
+    "type": "chain",
+    "task": 3,
+    "from": "orch",
+    "at": 1796120340000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "in-progress",
+     "note": "sent back to worker-2 for the disabled state"
+    }
+   },
+   {
+    "seq": 17,
+    "type": "chain",
+    "task": 5,
+    "from": "worker-3",
+    "at": 1796118720000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "taken-up",
+     "note": "starting with the schedule table"
+    }
+   },
+   {
+    "seq": 18,
+    "type": "chain",
+    "task": 5,
+    "from": "worker-3",
+    "at": 1796120460000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "receipt",
+     "check": "cargo test -p webhooks backoff",
+     "status": "exit 0",
+     "branch": "fleet/s-9f3a1c/worker-3",
+     "commit": "c0d8f55",
+     "uncommitted": false,
+     "accepted": true,
+     "tail": "test backoff::capped_at_six_hours ... ok\n\ntest result: ok. 5 passed; 0 failed"
+    }
+   },
+   {
+    "seq": 19,
+    "type": "chain",
+    "task": 5,
+    "from": "worker-3",
+    "at": 1796120580000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "commented",
+     "text": "Jitter is seeded per delivery so tests stay deterministic."
+    }
+   },
+   {
+    "seq": 20,
+    "type": "chain",
+    "task": 6,
+    "from": "orch",
+    "at": 1796120160000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "planned",
+     "note": "assigned to worker-4"
+    }
+   },
+   {
+    "seq": 21,
+    "type": "chain",
+    "task": 6,
+    "from": "worker-4",
+    "at": 1796120220000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "taken-up",
+     "note": null
+    }
+   },
+   {
+    "seq": 22,
+    "type": "chain",
+    "task": 7,
+    "from": "worker-1",
+    "at": 1796120700000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "flagged",
+     "reason": "Overlaps the PDF button task; the marker needs the export state first."
+    }
+   },
+   {
+    "seq": 23,
+    "type": "chain",
+    "task": 8,
+    "from": "orch",
+    "at": 1796118840000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "Webhook payloads carry a stable event id",
+      "technical": [
+       "Event id is a UUID assigned at enqueue"
+      ],
+      "vision": [
+       "A receiver can deduplicate retries"
+      ],
+      "owner": "worker-1",
+      "parent": 4,
+      "reviewer": "worker-2"
+     }
+    }
+   },
+   {
+    "seq": 24,
+    "type": "chain",
+    "task": 8,
+    "from": "worker-1",
+    "at": 1796118960000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "taken-up",
+     "note": null
+    }
+   },
+   {
+    "seq": 25,
+    "type": "chain",
+    "task": 8,
+    "from": "worker-1",
+    "at": 1796119320000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "receipt",
+     "check": "cargo test -p webhooks event_id",
+     "status": "exit 0",
+     "commit": "5c2e9b4",
+     "uncommitted": false,
+     "accepted": true,
+     "tail": "test event_id::stable_across_retries ... ok\n\ntest result: ok. 3 passed; 0 failed"
+    }
+   },
+   {
+    "seq": 26,
+    "type": "chain",
+    "task": 8,
+    "from": "worker-2",
+    "at": 1796119500000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "reviewed",
+     "met": true,
+     "reason": "Retried deliveries keep the same id.",
+     "requested": true
+    }
+   }
+  ]
+ },
+ "tasksEmpty": {
+  "live": true,
+  "target": "/Users/demo/projects/ledgerline",
+  "run": "2026-12-01T09-40-00Z",
+  "lineage": "2026-12-01T09-40-00Z",
+  "events": [
+   {
+    "seq": 1,
+    "type": "chain",
+    "task": 1,
+    "from": "operator",
+    "at": 1796118120000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "goal",
+      "outcome": "An invoice can be exported as a PDF from the API and from the invoice page",
+      "technical": [],
+      "vision": [
+       "The PDF matches what the customer sees on screen",
+       "Export works for invoices with 200 line items"
+      ]
+     }
+    }
+   },
+   {
+    "seq": 2,
+    "type": "chain",
+    "task": 2,
+    "from": "orch",
+    "at": 1796118240000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "GET /invoices/:id/pdf returns a valid PDF for a paid invoice",
+      "technical": [
+       "Use the existing renderer in billing/render.rs",
+       "Content-Type application/pdf"
+      ],
+      "vision": [
+       "A paid invoice downloads and opens in Preview"
+      ],
+      "owner": "worker-1",
+      "parent": 1,
+      "reviewer": "worker-2",
+      "instructions": "Start from the renderer; do not add a new dependency."
+     }
+    }
+   },
+   {
+    "seq": 3,
+    "type": "chain",
+    "task": 3,
+    "from": "orch",
+    "at": 1796118240000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "Invoice page has an Export PDF button that downloads the file",
+      "technical": [
+       "Button in InvoiceHeader",
+       "Disabled while the request is running"
+      ],
+      "vision": [
+       "One click downloads; errors show inline"
+      ],
+      "owner": "worker-2",
+      "parent": 1,
+      "reviewer": "worker-1"
+     }
+    }
+   },
+   {
+    "seq": 4,
+    "type": "chain",
+    "task": 4,
+    "from": "operator",
+    "at": 1796118360000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "goal",
+      "outcome": "Failed webhook deliveries are retried and never lost",
+      "technical": [],
+      "vision": [
+       "A customer endpoint that is down for an hour still receives every event"
+      ]
+     }
+    }
+   },
+   {
+    "seq": 5,
+    "type": "chain",
+    "task": 5,
+    "from": "orch",
+    "at": 1796118420000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "Retries follow an exponential backoff schedule capped at 6 hours",
+      "technical": [
+       "Schedule lives in webhooks/backoff.rs",
+       "Jitter of up to 10 percent"
+      ],
+      "vision": [
+       "Attempt times are predictable and tested"
+      ],
+      "owner": "worker-3",
+      "parent": 4,
+      "reviewer": "worker-1"
+     }
+    }
+   },
+   {
+    "seq": 6,
+    "type": "chain",
+    "task": 6,
+    "from": "orch",
+    "at": 1796118420000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "Deliveries that exhaust their retries land in a dead-letter table",
+      "technical": [
+       "Migration adds webhook_dead_letters"
+      ],
+      "vision": [
+       "Nothing is dropped silently"
+      ],
+      "owner": "worker-4",
+      "parent": 4,
+      "reviewer": "worker-3"
+     }
+    }
+   },
+   {
+    "seq": 7,
+    "type": "chain",
+    "task": 7,
+    "from": "orch",
+    "at": 1796119200000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "Invoice list shows the export state of each invoice",
+      "technical": [],
+      "vision": [
+       "Exported invoices carry a small PDF marker"
+      ],
+      "parent": 1
+     }
+    }
+   },
+   {
+    "seq": 8,
+    "type": "chain",
+    "task": 2,
+    "from": "worker-1",
+    "at": 1796118540000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "taken-up",
+     "note": "reading billing/render.rs first"
+    }
+   },
+   {
+    "seq": 9,
+    "type": "chain",
+    "task": 2,
+    "from": "worker-1",
+    "at": 1796119680000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "receipt",
+     "check": "cargo test -p billing pdf",
+     "status": "exit 0",
+     "branch": "fleet/s-9f3a1c/worker-1",
+     "commit": "a41c9e2",
+     "uncommitted": false,
+     "accepted": true,
+     "tail": "test pdf::paid_invoice_downloads ... ok\ntest pdf::large_invoice_200_lines ... ok\n\ntest result: ok. 7 passed; 0 failed"
+    }
+   },
+   {
+    "seq": 10,
+    "type": "chain",
+    "task": 2,
+    "from": "worker-1",
+    "at": 1796119740000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "done",
+     "note": "endpoint and tests on the branch"
+    }
+   },
+   {
+    "seq": 11,
+    "type": "chain",
+    "task": 2,
+    "from": "worker-2",
+    "at": 1796119920000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "reviewed",
+     "met": true,
+     "reason": "Downloaded a paid and a 200-line invoice; both open.",
+     "requested": true
+    }
+   },
+   {
+    "seq": 12,
+    "type": "chain",
+    "task": 3,
+    "from": "worker-2",
+    "at": 1796118600000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "taken-up",
+     "note": null
+    }
+   },
+   {
+    "seq": 13,
+    "type": "chain",
+    "task": 3,
+    "from": "worker-2",
+    "at": 1796119860000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "receipt",
+     "check": "npm test -- InvoiceHeader",
+     "status": "exit 1",
+     "branch": "fleet/s-9f3a1c/worker-2",
+     "commit": "7be03d1",
+     "uncommitted": false,
+     "accepted": false,
+     "tail": "FAIL InvoiceHeader.test.tsx\n  x button is disabled while the request runs\n    expected disabled, received enabled"
+    }
+   },
+   {
+    "seq": 14,
+    "type": "chain",
+    "task": 3,
+    "from": "worker-2",
+    "at": 1796119980000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "done",
+     "note": "button wired, one test still red"
+    }
+   },
+   {
+    "seq": 15,
+    "type": "chain",
+    "task": 3,
+    "from": "worker-1",
+    "at": 1796120280000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "reviewed",
+     "met": false,
+     "reason": "The button stays enabled during the request, so a double click starts two downloads.",
+     "requested": true
+    }
+   },
+   {
+    "seq": 16,
+    "type": "chain",
+    "task": 3,
+    "from": "orch",
+    "at": 1796120340000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "in-progress",
+     "note": "sent back to worker-2 for the disabled state"
+    }
+   },
+   {
+    "seq": 17,
+    "type": "chain",
+    "task": 5,
+    "from": "worker-3",
+    "at": 1796118720000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "taken-up",
+     "note": "starting with the schedule table"
+    }
+   },
+   {
+    "seq": 18,
+    "type": "chain",
+    "task": 5,
+    "from": "worker-3",
+    "at": 1796120460000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "receipt",
+     "check": "cargo test -p webhooks backoff",
+     "status": "exit 0",
+     "branch": "fleet/s-9f3a1c/worker-3",
+     "commit": "c0d8f55",
+     "uncommitted": false,
+     "accepted": true,
+     "tail": "test backoff::capped_at_six_hours ... ok\n\ntest result: ok. 5 passed; 0 failed"
+    }
+   },
+   {
+    "seq": 19,
+    "type": "chain",
+    "task": 5,
+    "from": "worker-3",
+    "at": 1796120580000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "commented",
+     "text": "Jitter is seeded per delivery so tests stay deterministic."
+    }
+   },
+   {
+    "seq": 20,
+    "type": "chain",
+    "task": 6,
+    "from": "orch",
+    "at": 1796120160000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "planned",
+     "note": "assigned to worker-4"
+    }
+   },
+   {
+    "seq": 21,
+    "type": "chain",
+    "task": 6,
+    "from": "worker-4",
+    "at": 1796120220000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "taken-up",
+     "note": null
+    }
+   },
+   {
+    "seq": 22,
+    "type": "chain",
+    "task": 7,
+    "from": "worker-1",
+    "at": 1796120700000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "flagged",
+     "reason": "Overlaps the PDF button task; the marker needs the export state first."
+    }
+   },
+   {
+    "seq": 23,
+    "type": "chain",
+    "task": 8,
+    "from": "orch",
+    "at": 1796118840000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "opened",
+     "block": {
+      "kind": "task",
+      "outcome": "Webhook payloads carry a stable event id",
+      "technical": [
+       "Event id is a UUID assigned at enqueue"
+      ],
+      "vision": [
+       "A receiver can deduplicate retries"
+      ],
+      "owner": "worker-1",
+      "parent": 4,
+      "reviewer": "worker-2"
+     }
+    }
+   },
+   {
+    "seq": 24,
+    "type": "chain",
+    "task": 8,
+    "from": "worker-1",
+    "at": 1796118960000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "taken-up",
+     "note": null
+    }
+   },
+   {
+    "seq": 25,
+    "type": "chain",
+    "task": 8,
+    "from": "worker-1",
+    "at": 1796119320000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "receipt",
+     "check": "cargo test -p webhooks event_id",
+     "status": "exit 0",
+     "commit": "5c2e9b4",
+     "uncommitted": false,
+     "accepted": true,
+     "tail": "test event_id::stable_across_retries ... ok\n\ntest result: ok. 3 passed; 0 failed"
+    }
+   },
+   {
+    "seq": 26,
+    "type": "chain",
+    "task": 8,
+    "from": "worker-2",
+    "at": 1796119500000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "reviewed",
+     "met": true,
+     "reason": "Retried deliveries keep the same id.",
+     "requested": true
+    }
+   },
+   {
+    "seq": 27,
+    "type": "chain",
+    "task": 3,
+    "from": "orch",
+    "at": 1796120760000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "done",
+     "note": null
+    }
+   },
+   {
+    "seq": 28,
+    "type": "chain",
+    "task": 5,
+    "from": "orch",
+    "at": 1796120820000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "done",
+     "note": null
+    }
+   },
+   {
+    "seq": 29,
+    "type": "chain",
+    "task": 8,
+    "from": "orch",
+    "at": 1796120880000,
+    "run": "2026-12-01T09-40-00Z",
+    "lineage": "2026-12-01T09-40-00Z",
+    "entry": {
+     "entry": "status",
+     "status": "done",
+     "note": null
+    }
+   }
+  ]
+ },
+ "idleTasks": {
+  "live": false,
+  "target": "/Users/demo/projects/ledgerline",
+  "run": null,
+  "lineage": null,
+  "events": []
+ },
+ "integration": {
+  "session": "s-9f3a1c",
+  "worktree": "/Users/demo/projects/ledgerline/.fleetor/integration",
+  "git": true,
+  "trunk": {
+   "name": "main",
+   "tip": "3d2f6a1000000000000000000000000000000000"
+  },
+  "detached": false,
+  "trunk_fallback": false,
+  "integration": {
+   "name": "fleet/s-9f3a1c/integration",
+   "tip": "8e51b07000000000000000000000000000000000"
+  },
+  "integration_vs_trunk": {
+   "ahead": 5,
+   "behind": 0
+  },
+  "trunk_merge": {
+   "state": "clean"
+  },
+  "rows": [
+   {
+    "slot": 1,
+    "branch": "fleet/s-9f3a1c/worker-1",
+    "exists": true,
+    "tip": "a41c9e2000000000000000000000000000000000",
+    "vs_trunk": {
+     "ahead": 3,
+     "behind": 0
+    },
+    "vs_integration": {
+     "ahead": 0,
+     "behind": 0
+    },
+    "in_integration": true,
+    "receipt": {
+     "commit": "a41c9e2",
+     "known": true,
+     "at_tip": true,
+     "in_integration": true
+    },
+    "prediction": null
+   },
+   {
+    "slot": 2,
+    "branch": "fleet/s-9f3a1c/worker-2",
+    "exists": true,
+    "tip": "7be03d1000000000000000000000000000000000",
+    "vs_trunk": {
+     "ahead": 2,
+     "behind": 1
+    },
+    "vs_integration": {
+     "ahead": 2,
+     "behind": 3
+    },
+    "in_integration": false,
+    "receipt": {
+     "commit": "7be03d1",
+     "known": true,
+     "at_tip": true,
+     "in_integration": false
+    },
+    "prediction": {
+     "state": "conflict",
+     "paths": [
+      "ui/src/InvoiceHeader.tsx",
+      "ui/src/invoice.css"
+     ]
+    }
+   },
+   {
+    "slot": 3,
+    "branch": "fleet/s-9f3a1c/worker-3",
+    "exists": true,
+    "tip": "e5a7310000000000000000000000000000000000",
+    "vs_trunk": {
+     "ahead": 5,
+     "behind": 0
+    },
+    "vs_integration": {
+     "ahead": 1,
+     "behind": 0
+    },
+    "in_integration": false,
+    "receipt": {
+     "commit": "c0d8f55",
+     "known": true,
+     "at_tip": false,
+     "in_integration": true
+    },
+    "prediction": {
+     "state": "clean"
+    }
+   },
+   {
+    "slot": 4,
+    "branch": "fleet/s-9f3a1c/worker-4",
+    "exists": true,
+    "tip": "3d2f6a1000000000000000000000000000000000",
+    "vs_trunk": {
+     "ahead": 0,
+     "behind": 0
+    },
+    "vs_integration": {
+     "ahead": 0,
+     "behind": 3
+    },
+    "in_integration": false,
+    "receipt": null,
+    "prediction": null
+   }
+  ]
+ },
+ "stageGit": [
+  {
+   "commit": "a41c9e2",
+   "known": true,
+   "in_integration": true,
+   "in_trunk": true
+  },
+  {
+   "commit": "7be03d1",
+   "known": true,
+   "in_integration": false,
+   "in_trunk": false
+  },
+  {
+   "commit": "c0d8f55",
+   "known": true,
+   "in_integration": true,
+   "in_trunk": false
+  },
+  {
+   "commit": "5c2e9b4",
+   "known": true,
+   "in_integration": true,
+   "in_trunk": false
+  }
+ ],
+ "integrationVariants": {
+  "ready": {
+   "session": "s-9f3a1c",
+   "worktree": "/Users/demo/projects/ledgerline/.fleetor/integration",
+   "git": true,
+   "trunk": {
+    "name": "main",
+    "tip": "3d2f6a1000000000000000000000000000000000"
+   },
+   "detached": false,
+   "trunk_fallback": false,
+   "integration": {
+    "name": "fleet/s-9f3a1c/integration",
+    "tip": "8e51b07000000000000000000000000000000000"
+   },
+   "integration_vs_trunk": {
+    "ahead": 5,
+    "behind": 0
+   },
+   "trunk_merge": {
+    "state": "clean"
+   },
+   "rows": [
+    {
+     "slot": 1,
+     "branch": "fleet/s-9f3a1c/worker-1",
+     "exists": true,
+     "tip": "a41c9e2000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 3,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "in_integration": true,
+     "receipt": {
+      "commit": "a41c9e2",
+      "known": true,
+      "at_tip": true,
+      "in_integration": true
+     },
+     "prediction": null
+    },
+    {
+     "slot": 2,
+     "branch": "fleet/s-9f3a1c/worker-2",
+     "exists": true,
+     "tip": "7be03d1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 2,
+      "behind": 1
+     },
+     "vs_integration": {
+      "ahead": 2,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": {
+      "commit": "7be03d1",
+      "known": true,
+      "at_tip": true,
+      "in_integration": false
+     },
+     "prediction": {
+      "state": "clean"
+     }
+    },
+    {
+     "slot": 3,
+     "branch": "fleet/s-9f3a1c/worker-3",
+     "exists": true,
+     "tip": "c0d8f55000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 5,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 4,
+      "behind": 0
+     },
+     "in_integration": false,
+     "receipt": {
+      "commit": "c0d8f55",
+      "known": true,
+      "at_tip": true,
+      "in_integration": false
+     },
+     "prediction": {
+      "state": "clean"
+     }
+    },
+    {
+     "slot": 4,
+     "branch": "fleet/s-9f3a1c/worker-4",
+     "exists": true,
+     "tip": "3d2f6a1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": null,
+     "prediction": null
+    }
+   ]
+  },
+  "quiet": {
+   "session": "s-9f3a1c",
+   "worktree": "/Users/demo/projects/ledgerline/.fleetor/integration",
+   "git": true,
+   "trunk": {
+    "name": "main",
+    "tip": "3d2f6a1000000000000000000000000000000000"
+   },
+   "detached": false,
+   "trunk_fallback": false,
+   "integration": {
+    "name": "fleet/s-9f3a1c/integration",
+    "tip": "8e51b07000000000000000000000000000000000"
+   },
+   "integration_vs_trunk": {
+    "ahead": 5,
+    "behind": 0
+   },
+   "trunk_merge": {
+    "state": "clean"
+   },
+   "rows": [
+    {
+     "slot": 1,
+     "branch": "fleet/s-9f3a1c/worker-1",
+     "exists": true,
+     "tip": "a41c9e2000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 3,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "in_integration": true,
+     "receipt": {
+      "commit": "a41c9e2",
+      "known": true,
+      "at_tip": true,
+      "in_integration": true
+     },
+     "prediction": null
+    },
+    {
+     "slot": 4,
+     "branch": "fleet/s-9f3a1c/worker-4",
+     "exists": true,
+     "tip": "3d2f6a1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": null,
+     "prediction": null
+    }
+   ]
+  },
+  "conflict": {
+   "session": "s-9f3a1c",
+   "worktree": "/Users/demo/projects/ledgerline/.fleetor/integration",
+   "git": true,
+   "trunk": {
+    "name": "main",
+    "tip": "3d2f6a1000000000000000000000000000000000"
+   },
+   "detached": false,
+   "trunk_fallback": false,
+   "integration": {
+    "name": "fleet/s-9f3a1c/integration",
+    "tip": "8e51b07000000000000000000000000000000000"
+   },
+   "integration_vs_trunk": {
+    "ahead": 5,
+    "behind": 0
+   },
+   "trunk_merge": {
+    "state": "conflict",
+    "paths": [
+     "billing/render.rs"
+    ]
+   },
+   "rows": [
+    {
+     "slot": 1,
+     "branch": "fleet/s-9f3a1c/worker-1",
+     "exists": true,
+     "tip": "a41c9e2000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 3,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "in_integration": true,
+     "receipt": {
+      "commit": "a41c9e2",
+      "known": true,
+      "at_tip": true,
+      "in_integration": true
+     },
+     "prediction": null
+    },
+    {
+     "slot": 2,
+     "branch": "fleet/s-9f3a1c/worker-2",
+     "exists": true,
+     "tip": "7be03d1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 2,
+      "behind": 1
+     },
+     "vs_integration": {
+      "ahead": 2,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": {
+      "commit": "7be03d1",
+      "known": true,
+      "at_tip": true,
+      "in_integration": false
+     },
+     "prediction": {
+      "state": "conflict",
+      "paths": [
+       "ui/src/InvoiceHeader.tsx",
+       "ui/src/invoice.css"
+      ]
+     }
+    },
+    {
+     "slot": 3,
+     "branch": "fleet/s-9f3a1c/worker-3",
+     "exists": true,
+     "tip": "e5a7310000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 5,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 1,
+      "behind": 0
+     },
+     "in_integration": false,
+     "receipt": {
+      "commit": "c0d8f55",
+      "known": true,
+      "at_tip": false,
+      "in_integration": true
+     },
+     "prediction": {
+      "state": "clean"
+     }
+    },
+    {
+     "slot": 4,
+     "branch": "fleet/s-9f3a1c/worker-4",
+     "exists": true,
+     "tip": "3d2f6a1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": null,
+     "prediction": null
+    }
+   ]
+  },
+  "level": {
+   "session": "s-9f3a1c",
+   "worktree": "/Users/demo/projects/ledgerline/.fleetor/integration",
+   "git": true,
+   "trunk": {
+    "name": "main",
+    "tip": "3d2f6a1000000000000000000000000000000000"
+   },
+   "detached": false,
+   "trunk_fallback": false,
+   "integration": {
+    "name": "fleet/s-9f3a1c/integration",
+    "tip": "8e51b07000000000000000000000000000000000"
+   },
+   "integration_vs_trunk": {
+    "ahead": 0,
+    "behind": 0
+   },
+   "trunk_merge": null,
+   "rows": [
+    {
+     "slot": 1,
+     "branch": "fleet/s-9f3a1c/worker-1",
+     "exists": true,
+     "tip": "a41c9e2000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 3,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "in_integration": true,
+     "receipt": {
+      "commit": "a41c9e2",
+      "known": true,
+      "at_tip": true,
+      "in_integration": true
+     },
+     "prediction": null
+    },
+    {
+     "slot": 2,
+     "branch": "fleet/s-9f3a1c/worker-2",
+     "exists": true,
+     "tip": "7be03d1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 2,
+      "behind": 1
+     },
+     "vs_integration": {
+      "ahead": 2,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": {
+      "commit": "7be03d1",
+      "known": true,
+      "at_tip": true,
+      "in_integration": false
+     },
+     "prediction": {
+      "state": "conflict",
+      "paths": [
+       "ui/src/InvoiceHeader.tsx",
+       "ui/src/invoice.css"
+      ]
+     }
+    },
+    {
+     "slot": 3,
+     "branch": "fleet/s-9f3a1c/worker-3",
+     "exists": true,
+     "tip": "e5a7310000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 5,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 1,
+      "behind": 0
+     },
+     "in_integration": false,
+     "receipt": {
+      "commit": "c0d8f55",
+      "known": true,
+      "at_tip": false,
+      "in_integration": true
+     },
+     "prediction": {
+      "state": "clean"
+     }
+    },
+    {
+     "slot": 4,
+     "branch": "fleet/s-9f3a1c/worker-4",
+     "exists": true,
+     "tip": "3d2f6a1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": null,
+     "prediction": null
+    }
+   ]
+  },
+  "detached": {
+   "session": "s-9f3a1c",
+   "worktree": "/Users/demo/projects/ledgerline/.fleetor/integration",
+   "git": true,
+   "trunk": null,
+   "detached": true,
+   "trunk_fallback": false,
+   "integration": {
+    "name": "fleet/s-9f3a1c/integration",
+    "tip": "8e51b07000000000000000000000000000000000"
+   },
+   "integration_vs_trunk": null,
+   "trunk_merge": null,
+   "rows": [
+    {
+     "slot": 1,
+     "branch": "fleet/s-9f3a1c/worker-1",
+     "exists": true,
+     "tip": "a41c9e2000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 3,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "in_integration": true,
+     "receipt": {
+      "commit": "a41c9e2",
+      "known": true,
+      "at_tip": true,
+      "in_integration": true
+     },
+     "prediction": null
+    },
+    {
+     "slot": 2,
+     "branch": "fleet/s-9f3a1c/worker-2",
+     "exists": true,
+     "tip": "7be03d1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 2,
+      "behind": 1
+     },
+     "vs_integration": {
+      "ahead": 2,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": {
+      "commit": "7be03d1",
+      "known": true,
+      "at_tip": true,
+      "in_integration": false
+     },
+     "prediction": {
+      "state": "conflict",
+      "paths": [
+       "ui/src/InvoiceHeader.tsx",
+       "ui/src/invoice.css"
+      ]
+     }
+    },
+    {
+     "slot": 3,
+     "branch": "fleet/s-9f3a1c/worker-3",
+     "exists": true,
+     "tip": "e5a7310000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 5,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 1,
+      "behind": 0
+     },
+     "in_integration": false,
+     "receipt": {
+      "commit": "c0d8f55",
+      "known": true,
+      "at_tip": false,
+      "in_integration": true
+     },
+     "prediction": {
+      "state": "clean"
+     }
+    },
+    {
+     "slot": 4,
+     "branch": "fleet/s-9f3a1c/worker-4",
+     "exists": true,
+     "tip": "3d2f6a1000000000000000000000000000000000",
+     "vs_trunk": {
+      "ahead": 0,
+      "behind": 0
+     },
+     "vs_integration": {
+      "ahead": 0,
+      "behind": 3
+     },
+     "in_integration": false,
+     "receipt": null,
+     "prediction": null
+    }
+   ]
+  },
+  "none": {
+   "session": "s-9f3a1c",
+   "worktree": "/Users/demo/projects/ledgerline/.fleetor/integration",
+   "git": true,
+   "trunk": {
+    "name": "main",
+    "tip": "3d2f6a1000000000000000000000000000000000"
+   },
+   "detached": false,
+   "trunk_fallback": false,
+   "integration": null,
+   "integration_vs_trunk": null,
+   "trunk_merge": null,
+   "rows": []
+  }
+ },
+ "timeline": {
+  "2": [
+   {
+    "kind": "actions",
+    "at": 1796118540000,
+    "by": "worker-1",
+    "harness": "claude-code",
+    "calls": [
+     {
+      "at": 1796118546000,
+      "tool": "read",
+      "what": "billing/"
+     },
+     {
+      "at": 1796118552000,
+      "tool": "ran",
+      "what": "ls billing"
+     },
+     {
+      "at": 1796118570000,
+      "tool": "read",
+      "what": "billing/render.rs"
+     },
+     {
+      "at": 1796118660000,
+      "tool": "edited",
+      "what": "billing/pdf.rs"
+     },
+     {
+      "at": 1796118720000,
+      "tool": "ran",
+      "what": "cargo check -p billing"
+     },
+     {
+      "at": 1796118780000,
+      "tool": "edited",
+      "what": "billing/pdf.rs"
+     },
+     {
+      "at": 1796118840000,
+      "tool": "edited",
+      "what": "billing/routes.rs"
+     },
+     {
+      "at": 1796118900000,
+      "tool": "ran",
+      "what": "cargo test -p billing pdf"
+     },
+     {
+      "at": 1796118960000,
+      "tool": "read",
+      "what": "billing/tests/pdf.rs"
+     },
+     {
+      "at": 1796119020000,
+      "tool": "edited",
+      "what": "billing/tests/pdf.rs"
+     },
+     {
+      "at": 1796119080000,
+      "tool": "ran",
+      "what": "cargo test -p billing pdf"
+     },
+     {
+      "at": 1796119140000,
+      "tool": "ran",
+      "what": "git add billing"
+     },
+     {
+      "at": 1796119170000,
+      "tool": "ran",
+      "what": "git commit -m \"render the invoice PDF endpoint\""
+     },
+     {
+      "at": 1796119188000,
+      "tool": "ran",
+      "what": "git log --oneline -3"
+     }
+    ]
+   },
+   {
+    "kind": "commit",
+    "at": 1796119200000,
+    "by": "worker-1",
+    "hash": "0ef0436",
+    "subject": "render the invoice PDF endpoint",
+    "added": 61,
+    "removed": 4
+   }
+  ],
+  "3": [
+   {
+    "kind": "message",
+    "seq": 101,
+    "at": 1796118540000,
+    "from": "orch",
+    "to": "worker-2",
+    "body": "take #3, reviewer will be worker-1",
+    "accepted": true
+   },
+   {
+    "kind": "commit",
+    "at": 1796118900000,
+    "by": "worker-2",
+    "hash": "3c91a0e",
+    "subject": "add Export PDF button to InvoiceHeader",
+    "added": 34,
+    "removed": 2
+   },
+   {
+    "kind": "commit",
+    "at": 1796119560000,
+    "by": "worker-2",
+    "hash": "7be03d1",
+    "subject": "disable the button while the request runs",
+    "added": 9,
+    "removed": 1
+   },
+   {
+    "kind": "message",
+    "seq": 102,
+    "at": 1796120040000,
+    "from": "orch",
+    "to": "worker-1",
+    "body": "review #3 on worker-2's branch @ 7be03d1",
+    "accepted": true
+   }
+  ],
+  "6": [
+   {
+    "kind": "actions",
+    "at": 1796120220000,
+    "by": "worker-4",
+    "harness": "cursor",
+    "calls": null
+   },
+   {
+    "kind": "commit",
+    "at": 1796120520000,
+    "by": "worker-4",
+    "hash": "7d2a9b4",
+    "subject": "add webhook_dead_letters migration",
+    "added": 22,
+    "removed": 3
+   }
+  ]
+ },
+ "scoreboard": {
+  "live": {
+   "id": "2026-12-01T09-40-00Z",
+   "lineage": "2026-12-01T09-40-00Z",
+   "live": true,
+   "runs": [
+    {
+     "id": "2026-12-01T09-40-00Z",
+     "started_ms": 1796118000000
+    }
+   ],
+   "board": {
+    "runs": [
+     "2026-12-01T09-40-00Z"
+    ],
+    "seats": [
+     {
+      "pane": "orch",
+      "harness": "claude",
+      "model": "claude-opus-4-7",
+      "total": {
+       "claimed": 0,
+       "accepted": 0,
+       "receipt_only": 0,
+       "receipts_ok": 0,
+       "receipts_other": 0,
+       "reviews_met": 0,
+       "reviews_rework": 0,
+       "reviews_given": 0,
+       "released": 0,
+       "handoffs": 0,
+       "sent_clear": 1,
+       "sent_compact": 0
+      },
+      "runs": [
+       {
+        "run": "2026-12-01T09-40-00Z",
+        "counts": {
+         "claimed": 0,
+         "accepted": 0,
+         "receipt_only": 0,
+         "receipts_ok": 0,
+         "receipts_other": 0,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 1,
+         "sent_compact": 0
+        }
+       }
+      ]
+     },
+     {
+      "pane": "worker-1",
+      "harness": "claude",
+      "model": "claude-sonnet-4-6",
+      "total": {
+       "claimed": 1,
+       "accepted": 1,
+       "receipt_only": 0,
+       "receipts_ok": 1,
+       "receipts_other": 0,
+       "reviews_met": 0,
+       "reviews_rework": 0,
+       "reviews_given": 1,
+       "released": 0,
+       "handoffs": 0,
+       "sent_clear": 0,
+       "sent_compact": 0
+      },
+      "runs": [
+       {
+        "run": "2026-12-01T09-40-00Z",
+        "counts": {
+         "claimed": 1,
+         "accepted": 1,
+         "receipt_only": 0,
+         "receipts_ok": 1,
+         "receipts_other": 0,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 1,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       }
+      ]
+     },
+     {
+      "pane": "worker-2",
+      "harness": "codex",
+      "model": "gpt-5.1-codex",
+      "total": {
+       "claimed": 1,
+       "accepted": 0,
+       "receipt_only": 1,
+       "receipts_ok": 0,
+       "receipts_other": 1,
+       "reviews_met": 1,
+       "reviews_rework": 0,
+       "reviews_given": 1,
+       "released": 0,
+       "handoffs": 0,
+       "sent_clear": 0,
+       "sent_compact": 0
+      },
+      "runs": [
+       {
+        "run": "2026-12-01T09-40-00Z",
+        "counts": {
+         "claimed": 1,
+         "accepted": 0,
+         "receipt_only": 1,
+         "receipts_ok": 0,
+         "receipts_other": 1,
+         "reviews_met": 1,
+         "reviews_rework": 0,
+         "reviews_given": 1,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       }
+      ]
+     },
+     {
+      "pane": "worker-3",
+      "harness": "opencode",
+      "model": "deepseek-v3.2",
+      "total": {
+       "claimed": 1,
+       "accepted": 0,
+       "receipt_only": 1,
+       "receipts_ok": 1,
+       "receipts_other": 0,
+       "reviews_met": 0,
+       "reviews_rework": 0,
+       "reviews_given": 0,
+       "released": 0,
+       "handoffs": 0,
+       "sent_clear": 0,
+       "sent_compact": 0
+      },
+      "runs": [
+       {
+        "run": "2026-12-01T09-40-00Z",
+        "counts": {
+         "claimed": 1,
+         "accepted": 0,
+         "receipt_only": 1,
+         "receipts_ok": 1,
+         "receipts_other": 0,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       }
+      ]
+     },
+     {
+      "pane": "worker-4",
+      "harness": "cursor",
+      "model": "composer-1",
+      "total": {
+       "claimed": 0,
+       "accepted": 0,
+       "receipt_only": 0,
+       "receipts_ok": 0,
+       "receipts_other": 0,
+       "reviews_met": 0,
+       "reviews_rework": 0,
+       "reviews_given": 0,
+       "released": 0,
+       "handoffs": 0,
+       "sent_clear": 0,
+       "sent_compact": 0
+      },
+      "runs": [
+       {
+        "run": "2026-12-01T09-40-00Z",
+        "counts": {
+         "claimed": 0,
+         "accepted": 0,
+         "receipt_only": 0,
+         "receipts_ok": 0,
+         "receipts_other": 0,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "spend": [],
+   "errors": []
+  },
+  "2026-11-28T14-02-11Z": {
+   "id": "2026-11-29T09-15-40Z",
+   "lineage": "2026-11-28T14-02-11Z",
+   "live": false,
+   "runs": [
+    {
+     "id": "2026-11-28T14-02-11Z",
+     "started_ms": 1795831800000
+    },
+    {
+     "id": "2026-11-29T09-15-40Z",
+     "started_ms": 1795930200000
+    }
+   ],
+   "board": {
+    "runs": [
+     "2026-11-28T14-02-11Z",
+     "2026-11-29T09-15-40Z"
+    ],
+    "seats": [
+     {
+      "pane": "orch",
+      "harness": "claude",
+      "model": "claude-opus-4-7",
+      "total": {
+       "claimed": 0,
+       "accepted": 0,
+       "receipt_only": 0,
+       "receipts_ok": 0,
+       "receipts_other": 0,
+       "reviews_met": 0,
+       "reviews_rework": 0,
+       "reviews_given": 1,
+       "released": 0,
+       "handoffs": 2,
+       "sent_clear": 3,
+       "sent_compact": 1
+      },
+      "runs": [
+       {
+        "run": "2026-11-28T14-02-11Z",
+        "counts": {
+         "claimed": 0,
+         "accepted": 0,
+         "receipt_only": 0,
+         "receipts_ok": 0,
+         "receipts_other": 0,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 1,
+         "released": 0,
+         "handoffs": 1,
+         "sent_clear": 2,
+         "sent_compact": 1
+        }
+       },
+       {
+        "run": "2026-11-29T09-15-40Z",
+        "counts": {
+         "claimed": 0,
+         "accepted": 0,
+         "receipt_only": 0,
+         "receipts_ok": 0,
+         "receipts_other": 0,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 0,
+         "handoffs": 1,
+         "sent_clear": 1,
+         "sent_compact": 0
+        }
+       }
+      ]
+     },
+     {
+      "pane": "worker-1",
+      "harness": "claude",
+      "model": "claude-sonnet-4-6",
+      "total": {
+       "claimed": 5,
+       "accepted": 4,
+       "receipt_only": 1,
+       "receipts_ok": 5,
+       "receipts_other": 0,
+       "reviews_met": 2,
+       "reviews_rework": 1,
+       "reviews_given": 3,
+       "released": 0,
+       "handoffs": 0,
+       "sent_clear": 0,
+       "sent_compact": 0
+      },
+      "runs": [
+       {
+        "run": "2026-11-28T14-02-11Z",
+        "counts": {
+         "claimed": 3,
+         "accepted": 2,
+         "receipt_only": 1,
+         "receipts_ok": 3,
+         "receipts_other": 0,
+         "reviews_met": 1,
+         "reviews_rework": 0,
+         "reviews_given": 1,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       },
+       {
+        "run": "2026-11-29T09-15-40Z",
+        "counts": {
+         "claimed": 2,
+         "accepted": 2,
+         "receipt_only": 0,
+         "receipts_ok": 2,
+         "receipts_other": 0,
+         "reviews_met": 1,
+         "reviews_rework": 1,
+         "reviews_given": 2,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       }
+      ]
+     },
+     {
+      "pane": "worker-2",
+      "harness": "codex",
+      "model": "gpt-5.1-codex",
+      "total": {
+       "claimed": 4,
+       "accepted": 2,
+       "receipt_only": 2,
+       "receipts_ok": 3,
+       "receipts_other": 1,
+       "reviews_met": 1,
+       "reviews_rework": 1,
+       "reviews_given": 2,
+       "released": 1,
+       "handoffs": 0,
+       "sent_clear": 0,
+       "sent_compact": 0
+      },
+      "runs": [
+       {
+        "run": "2026-11-28T14-02-11Z",
+        "counts": {
+         "claimed": 2,
+         "accepted": 1,
+         "receipt_only": 1,
+         "receipts_ok": 1,
+         "receipts_other": 1,
+         "reviews_met": 0,
+         "reviews_rework": 1,
+         "reviews_given": 1,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       },
+       {
+        "run": "2026-11-29T09-15-40Z",
+        "counts": {
+         "claimed": 2,
+         "accepted": 1,
+         "receipt_only": 1,
+         "receipts_ok": 2,
+         "receipts_other": 0,
+         "reviews_met": 1,
+         "reviews_rework": 0,
+         "reviews_given": 1,
+         "released": 1,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       }
+      ]
+     },
+     {
+      "pane": "worker-3",
+      "harness": "opencode",
+      "model": "deepseek-v3.2",
+      "total": {
+       "claimed": 5,
+       "accepted": 4,
+       "receipt_only": 1,
+       "receipts_ok": 4,
+       "receipts_other": 1,
+       "reviews_met": 0,
+       "reviews_rework": 0,
+       "reviews_given": 0,
+       "released": 0,
+       "handoffs": 0,
+       "sent_clear": 0,
+       "sent_compact": 1
+      },
+      "runs": [
+       {
+        "run": "2026-11-28T14-02-11Z",
+        "counts": {
+         "claimed": 2,
+         "accepted": 2,
+         "receipt_only": 0,
+         "receipts_ok": 2,
+         "receipts_other": 0,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       },
+       {
+        "run": "2026-11-29T09-15-40Z",
+        "counts": {
+         "claimed": 3,
+         "accepted": 2,
+         "receipt_only": 1,
+         "receipts_ok": 2,
+         "receipts_other": 1,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 1
+        }
+       }
+      ]
+     },
+     {
+      "pane": "worker-4",
+      "harness": "cursor",
+      "model": "composer-1",
+      "total": {
+       "claimed": 3,
+       "accepted": 1,
+       "receipt_only": 2,
+       "receipts_ok": 1,
+       "receipts_other": 1,
+       "reviews_met": 0,
+       "reviews_rework": 0,
+       "reviews_given": 0,
+       "released": 1,
+       "handoffs": 0,
+       "sent_clear": 0,
+       "sent_compact": 0
+      },
+      "runs": [
+       {
+        "run": "2026-11-28T14-02-11Z",
+        "counts": {
+         "claimed": 1,
+         "accepted": 0,
+         "receipt_only": 1,
+         "receipts_ok": 0,
+         "receipts_other": 1,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       },
+       {
+        "run": "2026-11-29T09-15-40Z",
+        "counts": {
+         "claimed": 2,
+         "accepted": 1,
+         "receipt_only": 1,
+         "receipts_ok": 1,
+         "receipts_other": 0,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 1,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "spend": [
+    {
+     "pane": "worker-1",
+     "harness": "claude",
+     "model": "claude-sonnet-4-6",
+     "state": "read",
+     "unit": "USD at the vendor's own price",
+     "priced": true,
+     "note": null,
+     "total": {
+      "usd": 6.82,
+      "note": null,
+      "tokens": {
+       "total": 0,
+       "input": 1240000,
+       "output": 188000,
+       "cache_read": 9400000,
+       "cache_write": 610000,
+       "reasoning": 0
+      }
+     },
+     "runs": [
+      {
+       "run": "2026-11-28T14-02-11Z",
+       "added": {
+        "usd": 3.41,
+        "note": null,
+        "tokens": {
+         "total": 0,
+         "input": 610000,
+         "output": 92000,
+         "cache_read": 4800000,
+         "cache_write": 300000,
+         "reasoning": 0
+        }
+       }
+      },
+      {
+       "run": "2026-11-29T09-15-40Z",
+       "added": {
+        "usd": 3.41,
+        "note": null,
+        "tokens": {
+         "total": 0,
+         "input": 630000,
+         "output": 96000,
+         "cache_read": 4600000,
+         "cache_write": 310000,
+         "reasoning": 0
+        }
+       }
+      }
+     ],
+     "compactions": 1
+    },
+    {
+     "pane": "worker-2",
+     "harness": "codex",
+     "model": "gpt-5.1-codex",
+     "state": "read",
+     "unit": "tokens as the vendor counts them",
+     "priced": false,
+     "note": "codex writes no price, so only tokens are shown",
+     "total": {
+      "usd": null,
+      "note": "no price written",
+      "tokens": {
+       "total": 2960000,
+       "input": 0,
+       "output": 0,
+       "cache_read": 0,
+       "cache_write": 0,
+       "reasoning": 0
+      }
+     },
+     "runs": [
+      {
+       "run": "2026-11-28T14-02-11Z",
+       "added": {
+        "usd": null,
+        "note": "no price written",
+        "tokens": {
+         "total": 1400000,
+         "input": 0,
+         "output": 0,
+         "cache_read": 0,
+         "cache_write": 0,
+         "reasoning": 0
+        }
+       }
+      },
+      {
+       "run": "2026-11-29T09-15-40Z",
+       "added": {
+        "usd": null,
+        "note": "no price written",
+        "tokens": {
+         "total": 1560000,
+         "input": 0,
+         "output": 0,
+         "cache_read": 0,
+         "cache_write": 0,
+         "reasoning": 0
+        }
+       }
+      }
+     ],
+     "compactions": 0
+    },
+    {
+     "pane": "worker-3",
+     "harness": "opencode",
+     "model": "deepseek-v3.2",
+     "state": "read",
+     "unit": "USD at the provider's price",
+     "priced": true,
+     "note": null,
+     "total": {
+      "usd": 1.04,
+      "note": null,
+      "tokens": {
+       "total": 0,
+       "input": 2100000,
+       "output": 240000,
+       "cache_read": 6000000,
+       "cache_write": 0,
+       "reasoning": 90000
+      }
+     },
+     "runs": [
+      {
+       "run": "2026-11-28T14-02-11Z",
+       "added": {
+        "usd": 0.48,
+        "note": null,
+        "tokens": {
+         "total": 0,
+         "input": 900000,
+         "output": 100000,
+         "cache_read": 2600000,
+         "cache_write": 0,
+         "reasoning": 40000
+        }
+       }
+      },
+      {
+       "run": "2026-11-29T09-15-40Z",
+       "added": {
+        "usd": 0.56,
+        "note": null,
+        "tokens": {
+         "total": 0,
+         "input": 1200000,
+         "output": 140000,
+         "cache_read": 3400000,
+         "cache_write": 0,
+         "reasoning": 50000
+        }
+       }
+      }
+     ],
+     "compactions": 0
+    },
+    {
+     "pane": "worker-4",
+     "harness": "cursor",
+     "model": "composer-1",
+     "state": "gap",
+     "gap": {
+      "kind": "unavailable",
+      "why": "cursor does not write a per-call record"
+     }
+    }
+   ],
+   "errors": []
+  },
+  "2026-11-29T09-15-40Z": {
+   "id": "2026-11-29T09-15-40Z",
+   "lineage": "2026-11-28T14-02-11Z",
+   "live": false,
+   "runs": [
+    {
+     "id": "2026-11-28T14-02-11Z",
+     "started_ms": 1795831800000
+    },
+    {
+     "id": "2026-11-29T09-15-40Z",
+     "started_ms": 1795930200000
+    }
+   ],
+   "board": {
+    "runs": [
+     "2026-11-28T14-02-11Z",
+     "2026-11-29T09-15-40Z"
+    ],
+    "seats": [
+     {
+      "pane": "orch",
+      "harness": "claude",
+      "model": "claude-opus-4-7",
+      "total": {
+       "claimed": 0,
+       "accepted": 0,
+       "receipt_only": 0,
+       "receipts_ok": 0,
+       "receipts_other": 0,
+       "reviews_met": 0,
+       "reviews_rework": 0,
+       "reviews_given": 1,
+       "released": 0,
+       "handoffs": 2,
+       "sent_clear": 3,
+       "sent_compact": 1
+      },
+      "runs": [
+       {
+        "run": "2026-11-28T14-02-11Z",
+        "counts": {
+         "claimed": 0,
+         "accepted": 0,
+         "receipt_only": 0,
+         "receipts_ok": 0,
+         "receipts_other": 0,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 1,
+         "released": 0,
+         "handoffs": 1,
+         "sent_clear": 2,
+         "sent_compact": 1
+        }
+       },
+       {
+        "run": "2026-11-29T09-15-40Z",
+        "counts": {
+         "claimed": 0,
+         "accepted": 0,
+         "receipt_only": 0,
+         "receipts_ok": 0,
+         "receipts_other": 0,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 0,
+         "handoffs": 1,
+         "sent_clear": 1,
+         "sent_compact": 0
+        }
+       }
+      ]
+     },
+     {
+      "pane": "worker-1",
+      "harness": "claude",
+      "model": "claude-sonnet-4-6",
+      "total": {
+       "claimed": 5,
+       "accepted": 4,
+       "receipt_only": 1,
+       "receipts_ok": 5,
+       "receipts_other": 0,
+       "reviews_met": 2,
+       "reviews_rework": 1,
+       "reviews_given": 3,
+       "released": 0,
+       "handoffs": 0,
+       "sent_clear": 0,
+       "sent_compact": 0
+      },
+      "runs": [
+       {
+        "run": "2026-11-28T14-02-11Z",
+        "counts": {
+         "claimed": 3,
+         "accepted": 2,
+         "receipt_only": 1,
+         "receipts_ok": 3,
+         "receipts_other": 0,
+         "reviews_met": 1,
+         "reviews_rework": 0,
+         "reviews_given": 1,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       },
+       {
+        "run": "2026-11-29T09-15-40Z",
+        "counts": {
+         "claimed": 2,
+         "accepted": 2,
+         "receipt_only": 0,
+         "receipts_ok": 2,
+         "receipts_other": 0,
+         "reviews_met": 1,
+         "reviews_rework": 1,
+         "reviews_given": 2,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       }
+      ]
+     },
+     {
+      "pane": "worker-2",
+      "harness": "codex",
+      "model": "gpt-5.1-codex",
+      "total": {
+       "claimed": 4,
+       "accepted": 2,
+       "receipt_only": 2,
+       "receipts_ok": 3,
+       "receipts_other": 1,
+       "reviews_met": 1,
+       "reviews_rework": 1,
+       "reviews_given": 2,
+       "released": 1,
+       "handoffs": 0,
+       "sent_clear": 0,
+       "sent_compact": 0
+      },
+      "runs": [
+       {
+        "run": "2026-11-28T14-02-11Z",
+        "counts": {
+         "claimed": 2,
+         "accepted": 1,
+         "receipt_only": 1,
+         "receipts_ok": 1,
+         "receipts_other": 1,
+         "reviews_met": 0,
+         "reviews_rework": 1,
+         "reviews_given": 1,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       },
+       {
+        "run": "2026-11-29T09-15-40Z",
+        "counts": {
+         "claimed": 2,
+         "accepted": 1,
+         "receipt_only": 1,
+         "receipts_ok": 2,
+         "receipts_other": 0,
+         "reviews_met": 1,
+         "reviews_rework": 0,
+         "reviews_given": 1,
+         "released": 1,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       }
+      ]
+     },
+     {
+      "pane": "worker-3",
+      "harness": "opencode",
+      "model": "deepseek-v3.2",
+      "total": {
+       "claimed": 5,
+       "accepted": 4,
+       "receipt_only": 1,
+       "receipts_ok": 4,
+       "receipts_other": 1,
+       "reviews_met": 0,
+       "reviews_rework": 0,
+       "reviews_given": 0,
+       "released": 0,
+       "handoffs": 0,
+       "sent_clear": 0,
+       "sent_compact": 1
+      },
+      "runs": [
+       {
+        "run": "2026-11-28T14-02-11Z",
+        "counts": {
+         "claimed": 2,
+         "accepted": 2,
+         "receipt_only": 0,
+         "receipts_ok": 2,
+         "receipts_other": 0,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       },
+       {
+        "run": "2026-11-29T09-15-40Z",
+        "counts": {
+         "claimed": 3,
+         "accepted": 2,
+         "receipt_only": 1,
+         "receipts_ok": 2,
+         "receipts_other": 1,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 1
+        }
+       }
+      ]
+     },
+     {
+      "pane": "worker-4",
+      "harness": "cursor",
+      "model": "composer-1",
+      "total": {
+       "claimed": 3,
+       "accepted": 1,
+       "receipt_only": 2,
+       "receipts_ok": 1,
+       "receipts_other": 1,
+       "reviews_met": 0,
+       "reviews_rework": 0,
+       "reviews_given": 0,
+       "released": 1,
+       "handoffs": 0,
+       "sent_clear": 0,
+       "sent_compact": 0
+      },
+      "runs": [
+       {
+        "run": "2026-11-28T14-02-11Z",
+        "counts": {
+         "claimed": 1,
+         "accepted": 0,
+         "receipt_only": 1,
+         "receipts_ok": 0,
+         "receipts_other": 1,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       },
+       {
+        "run": "2026-11-29T09-15-40Z",
+        "counts": {
+         "claimed": 2,
+         "accepted": 1,
+         "receipt_only": 1,
+         "receipts_ok": 1,
+         "receipts_other": 0,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 1,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "spend": [
+    {
+     "pane": "worker-1",
+     "harness": "claude",
+     "model": "claude-sonnet-4-6",
+     "state": "read",
+     "unit": "USD at the vendor's own price",
+     "priced": true,
+     "note": null,
+     "total": {
+      "usd": 6.82,
+      "note": null,
+      "tokens": {
+       "total": 0,
+       "input": 1240000,
+       "output": 188000,
+       "cache_read": 9400000,
+       "cache_write": 610000,
+       "reasoning": 0
+      }
+     },
+     "runs": [
+      {
+       "run": "2026-11-28T14-02-11Z",
+       "added": {
+        "usd": 3.41,
+        "note": null,
+        "tokens": {
+         "total": 0,
+         "input": 610000,
+         "output": 92000,
+         "cache_read": 4800000,
+         "cache_write": 300000,
+         "reasoning": 0
+        }
+       }
+      },
+      {
+       "run": "2026-11-29T09-15-40Z",
+       "added": {
+        "usd": 3.41,
+        "note": null,
+        "tokens": {
+         "total": 0,
+         "input": 630000,
+         "output": 96000,
+         "cache_read": 4600000,
+         "cache_write": 310000,
+         "reasoning": 0
+        }
+       }
+      }
+     ],
+     "compactions": 1
+    },
+    {
+     "pane": "worker-2",
+     "harness": "codex",
+     "model": "gpt-5.1-codex",
+     "state": "read",
+     "unit": "tokens as the vendor counts them",
+     "priced": false,
+     "note": "codex writes no price, so only tokens are shown",
+     "total": {
+      "usd": null,
+      "note": "no price written",
+      "tokens": {
+       "total": 2960000,
+       "input": 0,
+       "output": 0,
+       "cache_read": 0,
+       "cache_write": 0,
+       "reasoning": 0
+      }
+     },
+     "runs": [
+      {
+       "run": "2026-11-28T14-02-11Z",
+       "added": {
+        "usd": null,
+        "note": "no price written",
+        "tokens": {
+         "total": 1400000,
+         "input": 0,
+         "output": 0,
+         "cache_read": 0,
+         "cache_write": 0,
+         "reasoning": 0
+        }
+       }
+      },
+      {
+       "run": "2026-11-29T09-15-40Z",
+       "added": {
+        "usd": null,
+        "note": "no price written",
+        "tokens": {
+         "total": 1560000,
+         "input": 0,
+         "output": 0,
+         "cache_read": 0,
+         "cache_write": 0,
+         "reasoning": 0
+        }
+       }
+      }
+     ],
+     "compactions": 0
+    },
+    {
+     "pane": "worker-3",
+     "harness": "opencode",
+     "model": "deepseek-v3.2",
+     "state": "read",
+     "unit": "USD at the provider's price",
+     "priced": true,
+     "note": null,
+     "total": {
+      "usd": 1.04,
+      "note": null,
+      "tokens": {
+       "total": 0,
+       "input": 2100000,
+       "output": 240000,
+       "cache_read": 6000000,
+       "cache_write": 0,
+       "reasoning": 90000
+      }
+     },
+     "runs": [
+      {
+       "run": "2026-11-28T14-02-11Z",
+       "added": {
+        "usd": 0.48,
+        "note": null,
+        "tokens": {
+         "total": 0,
+         "input": 900000,
+         "output": 100000,
+         "cache_read": 2600000,
+         "cache_write": 0,
+         "reasoning": 40000
+        }
+       }
+      },
+      {
+       "run": "2026-11-29T09-15-40Z",
+       "added": {
+        "usd": 0.56,
+        "note": null,
+        "tokens": {
+         "total": 0,
+         "input": 1200000,
+         "output": 140000,
+         "cache_read": 3400000,
+         "cache_write": 0,
+         "reasoning": 50000
+        }
+       }
+      }
+     ],
+     "compactions": 0
+    },
+    {
+     "pane": "worker-4",
+     "harness": "cursor",
+     "model": "composer-1",
+     "state": "gap",
+     "gap": {
+      "kind": "unavailable",
+      "why": "cursor does not write a per-call record"
+     }
+    }
+   ],
+   "errors": []
+  },
+  "2026-11-25T16-30-05Z": {
+   "id": "2026-11-25T16-30-05Z",
+   "lineage": "2026-11-25T16-30-05Z",
+   "live": false,
+   "runs": [
+    {
+     "id": "2026-11-25T16-30-05Z",
+     "started_ms": 1795602600000
+    }
+   ],
+   "board": {
+    "runs": [
+     "2026-11-25T16-30-05Z"
+    ],
+    "seats": [
+     {
+      "pane": "orch",
+      "harness": "claude",
+      "model": "claude-sonnet-4-6",
+      "total": {
+       "claimed": 0,
+       "accepted": 0,
+       "receipt_only": 0,
+       "receipts_ok": 0,
+       "receipts_other": 0,
+       "reviews_met": 0,
+       "reviews_rework": 0,
+       "reviews_given": 0,
+       "released": 0,
+       "handoffs": 1,
+       "sent_clear": 1,
+       "sent_compact": 0
+      },
+      "runs": [
+       {
+        "run": "2026-11-25T16-30-05Z",
+        "counts": {
+         "claimed": 0,
+         "accepted": 0,
+         "receipt_only": 0,
+         "receipts_ok": 0,
+         "receipts_other": 0,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 0,
+         "handoffs": 1,
+         "sent_clear": 1,
+         "sent_compact": 0
+        }
+       }
+      ]
+     },
+     {
+      "pane": "worker-1",
+      "harness": "claude",
+      "model": "claude-sonnet-4-6",
+      "total": {
+       "claimed": 2,
+       "accepted": 1,
+       "receipt_only": 1,
+       "receipts_ok": 2,
+       "receipts_other": 0,
+       "reviews_met": 0,
+       "reviews_rework": 0,
+       "reviews_given": 0,
+       "released": 0,
+       "handoffs": 0,
+       "sent_clear": 0,
+       "sent_compact": 0
+      },
+      "runs": [
+       {
+        "run": "2026-11-25T16-30-05Z",
+        "counts": {
+         "claimed": 2,
+         "accepted": 1,
+         "receipt_only": 1,
+         "receipts_ok": 2,
+         "receipts_other": 0,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       }
+      ]
+     },
+     {
+      "pane": "worker-2",
+      "harness": "claude",
+      "model": "claude-sonnet-4-6",
+      "total": {
+       "claimed": 2,
+       "accepted": 1,
+       "receipt_only": 1,
+       "receipts_ok": 2,
+       "receipts_other": 0,
+       "reviews_met": 0,
+       "reviews_rework": 0,
+       "reviews_given": 0,
+       "released": 0,
+       "handoffs": 0,
+       "sent_clear": 0,
+       "sent_compact": 0
+      },
+      "runs": [
+       {
+        "run": "2026-11-25T16-30-05Z",
+        "counts": {
+         "claimed": 2,
+         "accepted": 1,
+         "receipt_only": 1,
+         "receipts_ok": 2,
+         "receipts_other": 0,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       }
+      ]
+     },
+     {
+      "pane": "worker-3",
+      "harness": "claude",
+      "model": "claude-sonnet-4-6",
+      "total": {
+       "claimed": 2,
+       "accepted": 1,
+       "receipt_only": 1,
+       "receipts_ok": 2,
+       "receipts_other": 0,
+       "reviews_met": 0,
+       "reviews_rework": 0,
+       "reviews_given": 0,
+       "released": 0,
+       "handoffs": 0,
+       "sent_clear": 0,
+       "sent_compact": 0
+      },
+      "runs": [
+       {
+        "run": "2026-11-25T16-30-05Z",
+        "counts": {
+         "claimed": 2,
+         "accepted": 1,
+         "receipt_only": 1,
+         "receipts_ok": 2,
+         "receipts_other": 0,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       }
+      ]
+     },
+     {
+      "pane": "worker-4",
+      "harness": "claude",
+      "model": "claude-sonnet-4-6",
+      "total": {
+       "claimed": 2,
+       "accepted": 1,
+       "receipt_only": 1,
+       "receipts_ok": 2,
+       "receipts_other": 0,
+       "reviews_met": 0,
+       "reviews_rework": 0,
+       "reviews_given": 0,
+       "released": 0,
+       "handoffs": 0,
+       "sent_clear": 0,
+       "sent_compact": 0
+      },
+      "runs": [
+       {
+        "run": "2026-11-25T16-30-05Z",
+        "counts": {
+         "claimed": 2,
+         "accepted": 1,
+         "receipt_only": 1,
+         "receipts_ok": 2,
+         "receipts_other": 0,
+         "reviews_met": 0,
+         "reviews_rework": 0,
+         "reviews_given": 0,
+         "released": 0,
+         "handoffs": 0,
+         "sent_clear": 0,
+         "sent_compact": 0
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "spend": [],
+   "errors": []
+  }
+ },
+ "goals": {
+  "id": "2026-11-29T09-15-40Z",
+  "groups": [
+   {
+    "goal": 1,
+    "title": "An invoice can be exported as a PDF",
+    "tasks": 5,
+    "accepted": 4,
+    "rework_rounds": 1,
+    "receipt_only": 1,
+    "seats": [
+     "worker-1",
+     "worker-2"
+    ],
+    "tokens": {
+     "input": 1900000,
+     "output": 260000
+    }
+   },
+   {
+    "goal": 2,
+    "title": "Failed webhook deliveries are retried",
+    "tasks": 4,
+    "accepted": 2,
+    "rework_rounds": 1,
+    "receipt_only": 2,
+    "seats": [
+     "worker-3",
+     "worker-4"
+    ],
+    "tokens": null
+   },
+   {
+    "goal": null,
+    "title": null,
+    "tasks": 1,
+    "accepted": 1,
+    "rework_rounds": 0,
+    "receipt_only": 0,
+    "seats": [
+     "worker-1"
+    ],
+    "tokens": {
+     "input": 80000,
+     "output": 9000
+    }
+   }
+  ],
+  "unattributed": [
+   {
+    "pane": "orch",
+    "tokens": {
+     "input": 310000,
+     "output": 41000
+    }
+   }
+  ],
+  "errors": []
+ },
+ "setups": {
+  "default": {
+   "rows": [
+    {
+     "role": "orch",
+     "harness": "claude",
+     "model": "opus",
+     "n": 3,
+     "runs": 2,
+     "enough": false,
+     "confirmed": {
+      "k": 2,
+      "n": 3,
+      "interval": null
+     },
+     "rework": null,
+     "check_gap": null,
+     "interventions": {
+      "total": 2,
+      "per_task": 0.6666666666666666,
+      "k": 2,
+      "n": 3
+     },
+     "cost": {
+      "state": "not-available"
+     },
+     "median_ms": null
+    },
+    {
+     "role": "worker",
+     "harness": "claude",
+     "model": "sonnet",
+     "n": 9,
+     "runs": 4,
+     "enough": true,
+     "confirmed": {
+      "k": 7,
+      "n": 9,
+      "interval": {
+       "pct": 77.77777777777779,
+       "lo": 45.25833436728054,
+       "hi": 93.67762376877728
+      }
+     },
+     "rework": {
+      "k": 3,
+      "n": 9,
+      "interval": {
+       "pct": 33.33333333333333,
+       "lo": 12.058159868274293,
+       "hi": 64.58026525009102
+      }
+     },
+     "check_gap": {
+      "k": 1,
+      "n": 9,
+      "interval": {
+       "pct": 11.11111111111111,
+       "lo": 1.9890371327130536,
+       "hi": 43.50062147680601
+      }
+     },
+     "interventions": {
+      "total": 4,
+      "per_task": 0.4444444444444444,
+      "k": 4,
+      "n": 9
+     },
+     "cost": {
+      "state": "priced",
+      "usd": 0.31
+     },
+     "median_ms": 660000
+    },
+    {
+     "role": "worker",
+     "harness": "opencode",
+     "model": "beam-free",
+     "n": 7,
+     "runs": 4,
+     "enough": true,
+     "confirmed": {
+      "k": 4,
+      "n": 7,
+      "interval": {
+       "pct": 57.14285714285714,
+       "lo": 25.04542304090258,
+       "hi": 84.17830777373732
+      }
+     },
+     "rework": {
+      "k": 2,
+      "n": 7,
+      "interval": {
+       "pct": 28.57142857142857,
+       "lo": 8.221716570901549,
+       "hi": 64.10709098517873
+      }
+     },
+     "check_gap": {
+      "k": 0,
+      "n": 7,
+      "interval": {
+       "pct": 0,
+       "lo": 0,
+       "hi": 35.433884297520656
+      }
+     },
+     "interventions": {
+      "total": 5,
+      "per_task": 0.7142857142857143,
+      "k": 5,
+      "n": 7
+     },
+     "cost": {
+      "state": "tokens-only"
+     },
+     "median_ms": 960000
+    },
+    {
+     "role": "worker",
+     "harness": "codex",
+     "model": "gpt-5.6-terra",
+     "n": 5,
+     "runs": 3,
+     "enough": true,
+     "confirmed": {
+      "k": 4,
+      "n": 5,
+      "interval": {
+       "pct": 80,
+       "lo": 37.55282641185388,
+       "hi": 96.37768390302125
+      }
+     },
+     "rework": {
+      "k": 1,
+      "n": 5,
+      "interval": {
+       "pct": 20,
+       "lo": 3.6223160969787447,
+       "hi": 62.44717358814613
+      }
+     },
+     "check_gap": {
+      "k": 1,
+      "n": 5,
+      "interval": {
+       "pct": 20,
+       "lo": 3.6223160969787447,
+       "hi": 62.44717358814613
+      }
+     },
+     "interventions": {
+      "total": 2,
+      "per_task": 0.4,
+      "k": 2,
+      "n": 5
+     },
+     "cost": {
+      "state": "not-comparable"
+     },
+     "median_ms": 540000
+    },
+    {
+     "role": "worker",
+     "harness": "cursor",
+     "model": "auto",
+     "n": 3,
+     "runs": 2,
+     "enough": false,
+     "confirmed": {
+      "k": 2,
+      "n": 3,
+      "interval": null
+     },
+     "rework": {
+      "k": 1,
+      "n": 3,
+      "interval": null
+     },
+     "check_gap": {
+      "k": 0,
+      "n": 3,
+      "interval": null
+     },
+     "interventions": {
+      "total": 1,
+      "per_task": 0.3333333333333333,
+      "k": 1,
+      "n": 3
+     },
+     "cost": {
+      "state": "not-available"
+     },
+     "median_ms": 840000
+    }
+   ],
+   "tasks": 24,
+   "overlap": {
+    "setups": 3,
+    "lo": 45.25833436728054,
+    "hi": 84.17830777373732
+   },
+   "repos": [
+    "dubhacks26",
+    "harness-test"
+   ],
+   "lineages": 4,
+   "errors": []
+  },
+  "early": {
+   "rows": [
+    {
+     "role": "worker",
+     "harness": "claude",
+     "model": "sonnet",
+     "n": 4,
+     "runs": 2,
+     "enough": false,
+     "confirmed": {
+      "k": 3,
+      "n": 4,
+      "interval": null
+     },
+     "rework": {
+      "k": 1,
+      "n": 4,
+      "interval": null
+     },
+     "check_gap": {
+      "k": 0,
+      "n": 4,
+      "interval": null
+     },
+     "interventions": {
+      "total": 2,
+      "per_task": 0.5,
+      "k": 2,
+      "n": 4
+     },
+     "cost": {
+      "state": "priced",
+      "usd": 0.31
+     },
+     "median_ms": 660000
+    },
+    {
+     "role": "worker",
+     "harness": "opencode",
+     "model": "beam-free",
+     "n": 4,
+     "runs": 2,
+     "enough": false,
+     "confirmed": {
+      "k": 2,
+      "n": 4,
+      "interval": null
+     },
+     "rework": {
+      "k": 2,
+      "n": 4,
+      "interval": null
+     },
+     "check_gap": {
+      "k": 0,
+      "n": 4,
+      "interval": null
+     },
+     "interventions": {
+      "total": 1,
+      "per_task": 0.25,
+      "k": 1,
+      "n": 4
+     },
+     "cost": {
+      "state": "tokens-only"
+     },
+     "median_ms": 960000
+    },
+    {
+     "role": "worker",
+     "harness": "cursor",
+     "model": "auto",
+     "n": 3,
+     "runs": 2,
+     "enough": false,
+     "confirmed": {
+      "k": 2,
+      "n": 3,
+      "interval": null
+     },
+     "rework": {
+      "k": 1,
+      "n": 3,
+      "interval": null
+     },
+     "check_gap": {
+      "k": 0,
+      "n": 3,
+      "interval": null
+     },
+     "interventions": {
+      "total": 1,
+      "per_task": 0.3333333333333333,
+      "k": 1,
+      "n": 3
+     },
+     "cost": {
+      "state": "not-available"
+     },
+     "median_ms": 840000
+    }
+   ],
+   "tasks": 11,
+   "overlap": null,
+   "repos": [
+    "dubhacks26",
+    "harness-test"
+   ],
+   "lineages": 4,
+   "errors": []
+  }
+ },
+ "teams": {
+  "default": {
+   "rows": [
+    {
+     "name": "opus orch + 4× sonnet",
+     "seats": 5,
+     "runs": 4,
+     "n": 22,
+     "enough": true,
+     "confirmed": {
+      "k": 17,
+      "n": 22,
+      "interval": {
+       "pct": 77.27272727272727,
+       "lo": 56.55964393704065,
+       "hi": 89.87710920517964
+      }
+     },
+     "rework": {
+      "k": 5,
+      "n": 22,
+      "interval": {
+       "pct": 22.727272727272727,
+       "lo": 10.122890794820357,
+       "hi": 43.44035606295935
+      }
+     },
+     "interventions": {
+      "total": 9,
+      "per_task": 0.4090909090909091,
+      "k": 9,
+      "n": 22
+     },
+     "cost": {
+      "state": "priced",
+      "usd": 0.31
+     }
+    },
+    {
+     "name": "opus orch + 4× beam-free",
+     "seats": 5,
+     "runs": 2,
+     "n": 11,
+     "enough": true,
+     "confirmed": {
+      "k": 7,
+      "n": 11,
+      "interval": {
+       "pct": 63.63636363636363,
+       "lo": 35.37967768916373,
+       "hi": 84.83377638586862
+      }
+     },
+     "rework": {
+      "k": 4,
+      "n": 11,
+      "interval": {
+       "pct": 36.36363636363637,
+       "lo": 15.166223614131383,
+       "hi": 64.62032231083627
+      }
+     },
+     "interventions": {
+      "total": 5.5,
+      "per_task": 0.5,
+      "k": 6,
+      "n": 11
+     },
+     "cost": {
+      "state": "tokens-only"
+     }
+    },
+    {
+     "name": "opus orch + 2× sonnet + 2× codex",
+     "seats": 5,
+     "runs": 1,
+     "n": 4,
+     "enough": false,
+     "confirmed": {
+      "k": 3,
+      "n": 4,
+      "interval": null
+     },
+     "rework": {
+      "k": 1,
+      "n": 4,
+      "interval": null
+     },
+     "interventions": {
+      "total": 2,
+      "per_task": 0.5,
+      "k": 2,
+      "n": 4
+     },
+     "cost": {
+      "state": "not-comparable"
+     }
+    }
+   ],
+   "tasks": 37,
+   "repos": [
+    "dubhacks26",
+    "harness-test"
+   ],
+   "lineages": 4,
+   "errors": []
+  }
+ },
+ "setupDetails": {
+  "sonnet": {
+   "n": 9,
+   "tasks": [
+    {
+     "task": 14,
+     "title": "parser reports unknown keys",
+     "outcome": "confirmed-after-rework",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": true
+    },
+    {
+     "task": 12,
+     "title": "parser: lexer keeps line numbers",
+     "outcome": "confirmed",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": true
+    },
+    {
+     "task": 9,
+     "title": "config loader reads nested tables",
+     "outcome": "confirmed",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": false
+    },
+    {
+     "task": 8,
+     "title": "parser accepts empty arrays",
+     "outcome": "confirmed",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": false
+    },
+    {
+     "task": 6,
+     "title": "parser accepts trailing commas",
+     "outcome": "confirmed",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": false
+    },
+    {
+     "task": 5,
+     "title": "config keys are lowercase",
+     "outcome": "needed-rework",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": false
+    },
+    {
+     "task": 4,
+     "title": "error messages name the file",
+     "outcome": "confirmed-after-rework",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": false
+    },
+    {
+     "task": 3,
+     "title": "drop the legacy flag parser",
+     "outcome": "dropped",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": false
+    },
+    {
+     "task": 2,
+     "title": "cli prints the version",
+     "outcome": "confirmed",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": false
+    }
+   ],
+   "context": {
+    "tasks": 9,
+    "messages": 14,
+    "messages_per_task": 1.5555555555555556,
+    "clears_compacts": 1,
+    "clears_compacts_per_task": 0.1111111111111111,
+    "survival": {
+     "state": "collecting"
+    }
+   },
+   "reviewer": {
+    "gave": 6,
+    "met": 5,
+    "contradicted": 1,
+    "first": {
+     "task": 9,
+     "how": "reopened"
+    }
+   },
+   "guardrail": {
+    "state": "read",
+    "blocks": 2,
+    "tasks": 9,
+    "latest": {
+     "task": 5,
+     "what": "write outside worktree refused",
+     "at_ms": 1796133720000
+    }
+   },
+   "availability": {
+    "state": "read",
+    "rate_limited_ms": 720000,
+    "errored_ms": 0,
+    "exited": 1,
+    "runs": 4,
+    "share": 0.04
+   },
+   "head_to_head": [
+    {
+     "task": 12,
+     "title": "lexer keeps line numbers",
+     "this": "sonnet",
+     "other": "opus",
+     "this_what": "met first review",
+     "other_what": "needed 1 rework"
+    }
+   ]
+  },
+  "default": {
+   "n": 3,
+   "tasks": [
+    {
+     "task": 14,
+     "title": "parser reports unknown keys",
+     "outcome": "confirmed-after-rework",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": true
+    },
+    {
+     "task": 12,
+     "title": "parser: lexer keeps line numbers",
+     "outcome": "confirmed",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": true
+    },
+    {
+     "task": 9,
+     "title": "config loader reads nested tables",
+     "outcome": "confirmed",
+     "run": "2026-12-01T09-40-00Z",
+     "open_in_app": false
+    }
+   ],
+   "context": {
+    "tasks": 9,
+    "messages": 14,
+    "messages_per_task": 1.5555555555555556,
+    "clears_compacts": 1,
+    "clears_compacts_per_task": 0.1111111111111111,
+    "survival": {
+     "state": "collecting"
+    }
+   },
+   "reviewer": {
+    "gave": 6,
+    "met": 5,
+    "contradicted": 1,
+    "first": {
+     "task": 9,
+     "how": "reopened"
+    }
+   },
+   "guardrail": {
+    "state": "not-available"
+   },
+   "availability": {
+    "state": "collecting"
+   },
+   "head_to_head": []
+  }
+ },
+ "pty": {
+  "orch": "\u001b[2m$ claude in /Users/demo/projects/ledgerline\u001b[0m\r\n\r\n\u001b[33m>\u001b[0m Task 3 came back not met. Sending it back to worker-2.\r\n  cargo test -p billing pdf\r\n  \u001b[32mtest result: ok. 7 passed; 0 failed\u001b[0m\r\n",
+  "worker-1": "\u001b[2m$ agent in /Users/demo/projects/ledgerline\u001b[0m\r\n\r\n\u001b[33m>\u001b[0m Running the check before I post a receipt.\r\n  cargo test -p billing pdf\r\n  \u001b[32mtest result: ok. 7 passed; 0 failed\u001b[0m\r\n",
+  "worker-2": "\u001b[2m$ agent in /Users/demo/projects/ledgerline\u001b[0m\r\n\r\n\u001b[33m>\u001b[0m Running the check before I post a receipt.\r\n  cargo test -p billing pdf\r\n  \u001b[32mtest result: ok. 7 passed; 0 failed\u001b[0m\r\n",
+  "worker-3": "\u001b[2m$ agent in /Users/demo/projects/ledgerline\u001b[0m\r\n\r\n\u001b[33m>\u001b[0m Running the check before I post a receipt.\r\n  cargo test -p billing pdf\r\n  \u001b[32mtest result: ok. 7 passed; 0 failed\u001b[0m\r\n",
+  "worker-4": "\u001b[2m$ agent in /Users/demo/projects/ledgerline\u001b[0m\r\n\r\n\u001b[33m>\u001b[0m Running the check before I post a receipt.\r\n  cargo test -p billing pdf\r\n  \u001b[32mtest result: ok. 7 passed; 0 failed\u001b[0m\r\n"
+ }
+}

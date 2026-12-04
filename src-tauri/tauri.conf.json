@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "fleetor-pty-spike",
+  "productName": "FLEETOR",
   "version": "0.0.0",
-  "identifier": "dev.fleetor.pty-spike",
+  "identifier": "dev.fleetor.app",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "FLEETOR — pty spike",
+        "title": "FLEETOR",
         "width": 1024,
         "height": 720,
         "minWidth": 480,

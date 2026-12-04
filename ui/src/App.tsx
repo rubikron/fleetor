@@ -16,15 +16,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TopBar } from "./components/TopBar";
 import { Sidebar, type View } from "./components/Sidebar";
+import { IntegrationView } from "./components/IntegrationView";
 import { TaskBoard } from "./components/TaskBoard";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { TerminalGrid } from "./components/TerminalGrid";
 import { Homepage } from "./components/Homepage";
 import { RunHistory } from "./components/RunHistory";
+import { Scoreboard } from "./components/Scoreboard";
+import { useScoreboard } from "./fleet/useScoreboard";
 import { FeedView } from "./components/FeedView";
 import { useFleet } from "./fleet/useFleet";
 import { useRuns } from "./fleet/useRuns";
 import { useContextGauge } from "./fleet/useContextGauge";
+import { useAttention } from "./fleet/useAttention";
 import { useZoom } from "./ui/useZoom";
 import { useSidebarCollapse } from "./ui/useSidebarCollapse";
 import { usePaneJump } from "./ui/usePaneJump";
@@ -70,12 +74,19 @@ export function App() {
   // stayed invisible until a rename, delete or relaunch.
   const refreshRuns = runs.refresh;
   useEffect(() => {
-    if (view === "history") refreshRuns();
+    if (view === "history" || view === "scoreboard") refreshRuns();
   }, [view, refreshRuns]);
+  const scoreboard = useScoreboard(view === "scoreboard");
+  const [taskRequest, setTaskRequest] = useState<{ number: number; nonce: number } | null>(null);
+  const openTask = useCallback((number: number) => {
+    setTaskRequest({ number, nonce: Date.now() });
+    setView("tasks");
+  }, []);
   // The WP-04 live gauge: polls only once the fleet is actually running —
   // before `started`, no pane exists to sample and every tick would just be
   // an empty roster.
   const gauges = useContextGauge(fleet.ready && started);
+  const attention = useAttention(fleet.ready && started);
   const zoom = useZoom();
   const sidebar = useSidebarCollapse();
   const themeControls = useTheme();
@@ -215,6 +226,7 @@ export function App() {
           view={view}
           onSelect={setView}
           messageCount={fleet.messages.length}
+          attention={attention.map}
           collapsed={sidebar.collapsed}
           onToggleCollapse={sidebar.toggle}
         />
@@ -238,6 +250,8 @@ export function App() {
                 onStatus={onStatus}
                 onRestart={restart}
                 gauges={gauges}
+                attention={attention.map}
+                attentionFailed={attention.failed}
                 messages={fleet.messages}
                 chain={fleet.chain}
                 taskStore={fleet.taskStore}
@@ -253,6 +267,10 @@ export function App() {
                 onOpen={(id) => void launch({ kind: "reopen", id })}
                 onShowFleet={() => setView("fleet")}
                 onTargetChanged={fleet.refreshConfig}
+                onScoreboard={(key) => {
+                  scoreboard.setFocus?.(key);
+                  setView("scoreboard");
+                }}
                 fleet={
                   started
                     ? {
@@ -260,6 +278,8 @@ export function App() {
                         off,
                         panes: fleet.panes,
                         gauges,
+                        attention: attention.map,
+                        attentionFailed: attention.failed,
                         chain: fleet.chain,
                         taskStore: fleet.taskStore,
                         selected: selectedPane,
@@ -281,7 +301,16 @@ export function App() {
             </div>
 
             <div className={`stage-view ${view === "tasks" ? "" : "is-hidden"}`}>
-              <TaskBoard chain={fleet.chain} store={fleet.taskStore} ops={TASK_OPS} />
+              <TaskBoard chain={fleet.chain} store={fleet.taskStore} ops={TASK_OPS} panes={fleet.panes} openRequest={taskRequest} />
+            </div>
+
+            <div className={`stage-view ${view === "integration" ? "" : "is-hidden"}`}>
+              <IntegrationView
+                active={view === "integration"}
+                chain={fleet.chain}
+                store={fleet.taskStore}
+                panes={fleet.panes}
+              />
             </div>
 
             <div className={`stage-view ${view === "history" ? "" : "is-hidden"}`}>
@@ -291,6 +320,10 @@ export function App() {
                 onOpen={(id) => void launch({ kind: "reopen", id })}
                 onShowFleet={() => setView("fleet")}
               />
+            </div>
+
+            <div className={`stage-view ${view === "scoreboard" ? "" : "is-hidden"}`}>
+              <Scoreboard state={scoreboard} onOpenTask={openTask} />
             </div>
 
             <div className={`stage-view ${view === "settings" ? "" : "is-hidden"}`}>

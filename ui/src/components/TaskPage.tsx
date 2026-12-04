@@ -4,13 +4,15 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { byGoal, flaggers, replayBoard, type TaskRecord } from "../fleet/board";
 import { monitorFlags } from "../fleet/flags";
-import { WORKER_SLOTS, workerPane, type ChainEntry, type ChainEvent, type PaneId, type TaskAction } from "../fleet/types";
+import type { StageGit } from "../fleet/stages";
+import { WORKER_SLOTS, workerPane, type ChainEntry, type ChainEvent, type PaneId, type PaneIdentityMap, type TaskAction, type TimelineExtra } from "../fleet/types";
 import type { TaskStoreInfo } from "../fleet/useFleet";
+import { Actions } from "./TaskActions";
 import {
   Field,
   ListInput,
   NEEDS_FLEET,
-  Status,
+  StageStrip,
   carriedFrom,
   clock,
   dayClock,
@@ -238,6 +240,13 @@ const last = <T,>(items: T[], match: (item: T) => boolean): T | undefined => {
 type Receipt = Extract<ChainEntry, { entry: "receipt" }>;
 const place = (r: Receipt) => `${r.branch ?? "no branch"} @ ${r.commit ?? "no commit"}${r.uncommitted ? " + uncommitted changes" : ""}`;
 
+const PILL: Record<string, string> = { planned: "pill--quiet", "in-progress": "pill--wait", done: "pill--ok", dropped: "pill--quiet", removed: "pill--bad" };
+
+const seat = (pane: PaneId, panes: PaneIdentityMap) => {
+  const id = panes[pane];
+  return [pane, id?.harness.replace(/-code$/, ""), id?.model].filter(Boolean).join(" · ");
+};
+
 function Fact({ k, children }: { k: string; children: ReactNode }) {
   return (
     <div className="task-fact">
@@ -256,35 +265,58 @@ function Criteria({ record }: { record: TaskRecord }) {
   };
   const receipts = chain.filter((e) => e.entry.entry === "receipt");
   const verdict = last(chain, (e) => e.entry.entry === "reviewed");
-  const row = (kind: string, value: ReactNode, side: string, key: string) => (
-    <div key={key} className="task-crit">
+  const GLYPH = { met: "✓", open: "○", bad: "✗" };
+  const row = (kind: string, value: ReactNode, side: ReactNode, key: string, mark: keyof typeof GLYPH | null, bad = false) => (
+    <div key={key} className={`task-crit${bad ? " task-crit--bad" : ""}`}>
+      <span className={`task-crit__mark${mark ? ` task-crit__mark--${mark}` : ""}`} title={mark === "met" ? "met" : mark === "bad" ? "not met" : mark ? "not yet" : undefined}>
+        {mark ? GLYPH[mark] : ""}
+      </span>
       <span className="task-crit__kind">{kind}</span>
       <span className="task-crit__v">{value}</span>
       <span className="task-crit__s">{side}</span>
     </div>
   );
+  const review = verdict && verdict.entry.entry === "reviewed" ? verdict.entry : null;
+  // A met verdict judges the whole task, so it ticks every criterion; a receipt never does (D-108, D-224).
+  const judged = task ? (review?.met ? "met" : "open") : null;
   const rows = [
-    ...(block.technical ?? []).map((item, i) => row("technical", <span className="mono">{item}</span>, added(item), `t${i}`)),
-    // Every receipt, none matched to one criterion (D-108).
+    ...(block.technical ?? []).map((item, i) => row("technical", <span className="mono">{item}</span>, added(item), `t${i}`, judged)),
     ...(task
       ? receipts.length > 0
         ? receipts.map((e) => {
             const r = e.entry as Receipt;
-            return row("evidence", <span className="mono">{`${r.check} — ${r.status} @ ${r.commit ?? "no commit"}${r.uncommitted ? " + uncommitted changes" : ""}`}</span>, `${e.from} · ${clock(e.at)}`, `e${e.seq}`);
+            return row(
+              "evidence",
+              <span className="mono">
+                {`${r.check} `}
+                <span className={`task-exit ${r.status === "exit 0" ? "task-exit--ok" : "task-exit--bad"}`}>{r.status}</span>
+                {` @ ${r.commit ?? "no commit"}${r.uncommitted ? " + uncommitted changes" : ""}`}
+              </span>,
+              `${e.from} · ${clock(e.at)}`,
+              `e${e.seq}`,
+              null,
+            );
           })
-        : [row("evidence", <span className="task-crit__none">no receipt recorded</span>, "", "e")]
+        : [row("evidence", <span className="task-crit__none">no receipt recorded</span>, "", "e", "open")]
       : []),
-    ...block.vision.map((item, i) => row("vision", item, "", `v${i}`)),
+    ...block.vision.map((item, i) =>
+      row("vision", item, task && !review ? "no review of the vision yet" : "", `v${i}`, judged),
+    ),
     ...(task
       ? [
-          verdict && verdict.entry.entry === "reviewed"
+          verdict && review
             ? row(
                 "review",
-                `${verdict.entry.met ? "met" : "not met"}${verdict.entry.reason ? ` — ${verdict.entry.reason}` : ""}`,
-                `${verdict.from}${verdict.entry.requested ? "" : " (unrequested)"} · ${clock(verdict.at)}`,
+                `Peer verdict from ${verdict.from}`,
+                <>
+                  <b>{review.met ? "met" : "not met"}</b> · {clock(verdict.at)}
+                  {review.requested ? "" : " · unrequested"}
+                </>,
                 "r",
+                review.met ? "met" : "bad",
+                !review.met,
               )
-            : row("review", <span className="task-crit__none">no review yet</span>, "", "r"),
+            : row("review", <span className="task-crit__none">no review yet</span>, "", "r", "open"),
         ]
       : []),
   ];
@@ -324,11 +356,11 @@ function EditDiff({ entry }: { entry: Extract<ChainEntry, { entry: "edited" }> }
   );
 }
 
-const BOXED = new Set(["commented", "receipt", "released", "handoff"]);
+const BOXED = new Set(["commented", "receipt", "released", "handoff", "reviewed"]);
 
 function Entry({ event, record }: { event: ChainEvent; record: TaskRecord }) {
   const { entry } = event;
-  const who = <span className="mono chain__from">{event.from}</span>;
+  const who = <span className="chain__from">{event.from}</span>;
   const at = <time className="chain__at">{clock(event.at)}</time>;
   const note =
     entry.entry === "taken-up" || entry.entry === "status"
@@ -350,6 +382,13 @@ function Entry({ event, record }: { event: ChainEvent; record: TaskRecord }) {
         </span>
       </>
     );
+  } else if (entry.entry === "reviewed") {
+    head = (
+      <>
+        {who} <span className="chain__what">gave a verdict{entry.requested ? "" : " (unrequested)"}</span>{" "}
+        <span className={`task-exit ${entry.met ? "task-exit--ok" : "task-exit--bad"}`}>{entry.met ? "met" : "not met"}</span> {at}
+      </>
+    );
   } else {
     head = (
       <>
@@ -359,7 +398,7 @@ function Entry({ event, record }: { event: ChainEvent; record: TaskRecord }) {
           {opener && (
             <>
               {" "}
-              and assigned <span className="mono">{opener}</span>
+              and assigned <span className="chain__from">{opener}</span>
             </>
           )}
         </span>{" "}
@@ -368,7 +407,9 @@ function Entry({ event, record }: { event: ChainEvent; record: TaskRecord }) {
     );
   }
   return (
-    <li className={`chain__entry chain__entry--${entry.entry}${BOXED.has(entry.entry) ? " chain__entry--box" : ""}`}>
+    <li
+      className={`chain__entry chain__entry--${entry.entry}${BOXED.has(entry.entry) ? " chain__entry--box" : ""}${entry.entry === "reviewed" && !entry.met ? " chain__entry--bad" : ""}${entry.entry === "receipt" && entry.status !== "exit 0" ? " chain__entry--failed" : ""}`}
+    >
       <div className="chain__head">{head}</div>
       {entry.entry === "commented" && <p className="chain__text">{entry.text}</p>}
       {note && <p className="chain__text">{note}</p>}
@@ -380,7 +421,7 @@ function Entry({ event, record }: { event: ChainEvent; record: TaskRecord }) {
           <code className="chain__check">$ {entry.check}</code>
         ))}
       {entry.entry === "receipt" && !entry.accepted && (
-        <p className="chain__text chain__text--mute">the receipt message was not delivered to orch</p>
+        <p className="chain__text chain__text--mute">the receipt message to orch was not accepted</p>
       )}
       {entry.entry === "handoff" && (
         <dl className="chain__release">
@@ -430,22 +471,65 @@ function Boundary({ record, index, starts }: { record: TaskRecord; index: number
   );
 }
 
+const slotOf = (chain: ChainEvent[], x: TimelineExtra) => {
+  const i = chain.findIndex((e) => e.at > x.at);
+  return i < 0 ? chain.length : i;
+};
+const extraKey = (x: TimelineExtra) => (x.kind === "commit" ? `c${x.hash}` : x.kind === "actions" ? `a${x.by}${x.at}` : `m${x.seq}`);
+const extraRow = (x: TimelineExtra) => <Extra key={extraKey(x)} extra={x} />;
+
+const clip = (text: string) => (text.length > 200 ? `${text.slice(0, 199)}…` : text);
+
+function Extra({ extra }: { extra: TimelineExtra }) {
+  if (extra.kind === "actions") return <Actions by={extra.by} harness={extra.harness} calls={extra.calls} />;
+  const at = <time className="chain__at">{clock(extra.at)}</time>;
+  if (extra.kind === "commit") {
+    return (
+      <li className="chain__entry chain__entry--commit">
+        <div className="chain__head">
+          <span className="chain__from">{extra.by}</span> <span className="chain__what">committed</span>{" "}
+          <code className="chain__hash">{extra.hash}</code> {clip(extra.subject)}{" "}
+          <span className="mono chain__stat">
+            (+{extra.added} −{extra.removed})
+          </span>{" "}
+          {at}
+        </div>
+      </li>
+    );
+  }
+  const refused = !extra.accepted && extra.to !== "operator";
+  return (
+    <li className="chain__entry chain__entry--message">
+      <div className="chain__head">
+        <span className="chain__from">{extra.from}</span> → <span className="chain__from">{extra.to}</span>: {clip(extra.body)} {at}{" "}
+        <span className="chain__sent">{refused ? "refused" : extra.accepted ? "sent" : "recorded"}</span>
+      </div>
+    </li>
+  );
+}
+
 export function TaskPage({
   record,
+  extras = [],
+  panes = {},
   store,
   board,
   now,
   starts,
+  git,
   ops,
   writable,
   start,
   onNavigate,
 }: {
   record: TaskRecord;
+  extras?: TimelineExtra[];
+  panes?: PaneIdentityMap;
   store: TaskStoreInfo | null;
   board: TaskRecord[];
   now: number;
   starts: Map<string, number>;
+  git: StageGit;
   ops: TaskOps | null;
   writable: boolean;
   start: Mode;
@@ -482,6 +566,11 @@ export function TaskPage({
       }
       setMode(null);
     });
+  const head = (label: string, onClick: () => void, hint?: string) => (
+    <button type="button" className="task-btn task-btn--head" disabled={off} title={why ?? hint} onClick={onClick}>
+      {label}
+    </button>
+  );
   const quiet = (label: string, onClick: () => void, hint?: string) => (
     <button type="button" className="task-btn task-btn--quiet" disabled={off} title={why ?? hint} onClick={onClick}>
       {label}
@@ -519,8 +608,21 @@ export function TaskPage({
             <span className="mono task__id">#{record.number}</span> {!isTask && "Goal: "}
             {block.outcome}
           </h3>
-          {record.status !== "removed" && mode !== "edit" && quiet("Edit", () => setMode("edit"))}
+          <span className="task__acts">
+            {record.status !== "removed" && mode !== "edit" && head("Edit", () => setMode("edit"))}
+            {mode === null &&
+              (record.status === "removed" ? (
+                head("Restore", () => run({ action: "restore", task: record.number }))
+              ) : (
+                <>
+                  {head("Flag", () => setMode("flag"), "flag it as not worth doing")}
+                  {head("Remove", () => setMode("remove"))}
+                  {isTask && record.owner && isOpen(record) && head("Release", () => setMode("release"))}
+                </>
+              ))}
+          </span>
         </header>
+        {isTask && record.status !== "removed" && <StageStrip record={record} git={git} />}
 
         {mode === "edit" ? (
           <EditForm record={record} off={off} why={why} onSave={(action) => run(action, () => setMode(null))} onCancel={() => setMode(null)} />
@@ -537,23 +639,16 @@ export function TaskPage({
             onCancel={() => setMode(null)}
           />
         ) : (
-          <div className="task-controls">
-            {record.status === "removed" ? (
-              quiet("Restore", () => run({ action: "restore", task: record.number }))
-            ) : (
-              <>
-                {quiet("Flag", () => setMode("flag"), "flag it as not worth doing")}
-                {quiet("Remove", () => setMode("remove"))}
-                {isTask && record.owner && isOpen(record) && quiet("Release", () => setMode("release"))}
-              </>
-            )}
-            {flagged > 0 && <span className="task-row__flagged">flagged by {flagged}</span>}
-            {monitorFlags(record, board, now, store?.lineage).map((flag) => (
-              <span key={flag.kind} className="task-flag">
-                {flag.text}
-              </span>
-            ))}
-          </div>
+          (flagged > 0 || monitorFlags(record, board, now, store?.lineage).length > 0) && (
+            <div className="task-controls">
+              {flagged > 0 && <span className="task-row__flagged">flagged by {flagged}</span>}
+              {monitorFlags(record, board, now, store?.lineage).map((flag) => (
+                <span key={flag.kind} className="task-flag">
+                  {flag.text}
+                </span>
+              ))}
+            </div>
+          )
         )}
 
         <Criteria record={record} />
@@ -563,9 +658,11 @@ export function TaskPage({
           {chain.map((event, index) => (
             <Fragment key={event.seq}>
               {index > 0 && chain[index - 1].run !== event.run && <Boundary record={record} index={index} starts={starts} />}
+              {extras.filter((x) => slotOf(chain, x) === index).map(extraRow)}
               <Entry event={event} record={record} />
             </Fragment>
           ))}
+          {extras.filter((x) => slotOf(chain, x) === chain.length).map(extraRow)}
         </ol>
 
         <form
@@ -599,27 +696,26 @@ export function TaskPage({
       </div>
 
       <aside className="task-facts">
-        <Fact k="status">
-          <Status status={record.status} />
+        <Fact k="Status">
+          <span className={`pill ${PILL[record.status]}`}>{record.status}</span>
           {setter && (
-            <>
+            <span className="task-fact__by">
               {" "}
-              by <span className="mono">{setter.from}</span> · <span className="mono">{clock(setter.at)}</span>
-            </>
+              by {setter.from} · <span className="mono">{clock(setter.at)}</span>
+            </span>
           )}
         </Fact>
         {isTask && (
-          <Fact k="owner">
-            {record.owner ? <span className="mono">{record.owner.pane}</span> : <span className="task-owner--none">unowned</span>}
+          <Fact k="Owner">
+            {record.owner ? seat(record.owner.pane, panes) : <span className="task-owner--none">unowned</span>}
             {carried && <span className="task-carried"> · {carried}</span>}
           </Fact>
         )}
         {isTask && (
-          <Fact k="reviewer">
+          <Fact k="Reviewer">
             {block.reviewer ? (
               <>
-                <span className="mono">{block.reviewer}</span>, named by{" "}
-                <span className="mono">{named ? named.from : record.creator}</span>
+                {block.reviewer}, named by {named ? named.from : record.creator}
               </>
             ) : (
               "none"
@@ -651,7 +747,7 @@ export function TaskPage({
           </Fact>
         )}
         {isTask && (
-          <Fact k="latest code">
+          <Fact k="Latest code">
             {code?.entry.entry === "receipt" ? (
               <>
                 <span className="mono">{place(code.entry)}</span>, from the receipt
@@ -666,7 +762,7 @@ export function TaskPage({
           </Fact>
         )}
         {isTask && (
-          <Fact k="goal">
+          <Fact k="Goal">
             {goal ? (
               <button type="button" className="task-link" onClick={() => onNavigate(goal.number)}>
                 #{goal.number} {goal.block.outcome}
@@ -699,16 +795,16 @@ export function TaskPage({
           </Fact>
         )}
         {!isTask && (
-          <Fact k="tasks">
+          <Fact k="Tasks">
             {live.length === 0 ? "none yet" : `${live.length} task${live.length === 1 ? "" : "s"}, ${live.filter(isOpen).length} open`}
           </Fact>
         )}
-        <Fact k="converges on">{block.converges_on != null ? <span className="mono">#{block.converges_on}</span> : "none"}</Fact>
-        <Fact k="runs">
+        <Fact k="Converges on">{block.converges_on != null ? <span className="mono">#{block.converges_on}</span> : <span className="task-fact__none">none</span>}</Fact>
+        <Fact k="Runs">
           <span className="mono">{runs.map((r) => runName(r, starts).replace(/^run /, "")).join(" · ")}</span>
         </Fact>
-        <Fact k="opened by">
-          <span className="mono">{record.creator}</span> · {dayClock(chain[0].at)}
+        <Fact k="Opened by">
+          {record.creator} · <span className="mono">{dayClock(chain[0].at)}</span>
         </Fact>
       </aside>
     </article>
