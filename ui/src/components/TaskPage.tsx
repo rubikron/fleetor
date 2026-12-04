@@ -277,16 +277,21 @@ function Criteria({ record }: { record: TaskRecord }) {
     </div>
   );
   const review = verdict && verdict.entry.entry === "reviewed" ? verdict.entry : null;
+  // A met verdict judges the whole task, so it ticks every criterion; a receipt never does (D-108, D-224).
+  const judged = task ? (review?.met ? "met" : "open") : null;
   const rows = [
-    ...(block.technical ?? []).map((item, i) => row("technical", <span className="mono">{item}</span>, added(item), `t${i}`, task ? "open" : null)),
-    // Every receipt, none matched to one criterion, so none ticked (D-108).
+    ...(block.technical ?? []).map((item, i) => row("technical", <span className="mono">{item}</span>, added(item), `t${i}`, judged)),
     ...(task
       ? receipts.length > 0
         ? receipts.map((e) => {
             const r = e.entry as Receipt;
             return row(
               "evidence",
-              <span className="mono">{`${r.check} — ${r.status} @ ${r.commit ?? "no commit"}${r.uncommitted ? " + uncommitted changes" : ""}`}</span>,
+              <span className="mono">
+                {`${r.check} `}
+                <span className={`task-exit ${r.status === "exit 0" ? "task-exit--ok" : "task-exit--bad"}`}>{r.status}</span>
+                {` @ ${r.commit ?? "no commit"}${r.uncommitted ? " + uncommitted changes" : ""}`}
+              </span>,
               `${e.from} · ${clock(e.at)}`,
               `e${e.seq}`,
               null,
@@ -295,7 +300,7 @@ function Criteria({ record }: { record: TaskRecord }) {
         : [row("evidence", <span className="task-crit__none">no receipt recorded</span>, "", "e", "open")]
       : []),
     ...block.vision.map((item, i) =>
-      row("vision", item, task && !review ? "no review of the vision yet" : "", `v${i}`, task ? (review?.met ? "met" : "open") : null),
+      row("vision", item, task && !review ? "no review of the vision yet" : "", `v${i}`, judged),
     ),
     ...(task
       ? [

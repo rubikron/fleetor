@@ -312,6 +312,43 @@ fn criteria_rows_carry_a_mark_and_a_not_met_review_takes_the_wash() {
     );
 }
 
+/// A met verdict ticks every technical row; a not-met one leaves them open. A
+/// receipt shows its exit in a chip and is never a tick (D-108, D-224).
+#[test]
+fn a_met_verdict_ticks_the_technical_rows_and_a_receipt_never_does() {
+    let Some(all) = rendered() else { return };
+    let rows_of = |page: &str, kind: &str| -> Vec<String> {
+        criteria(page)
+            .into_iter()
+            .filter(|r| r.contains(&format!("task-crit__kind\">{kind}<")))
+            .map(str::to_string)
+            .collect()
+    };
+    let met = markup(&all, "metPage");
+    let technical = rows_of(&met, "technical");
+    assert!(!technical.is_empty(), "{met}");
+    assert!(
+        technical.iter().all(|r| r.contains("task-crit__mark--met\" title=\"met\">✓<")),
+        "{technical:?}"
+    );
+    let evidence = rows_of(&met, "evidence");
+    assert!(
+        evidence.iter().any(|r| r.contains("task-exit task-exit--ok\">exit 0<")),
+        "{evidence:?}"
+    );
+
+    let not_met = markup(&all, "verdict");
+    let technical = rows_of(&not_met, "technical");
+    assert!(!technical.is_empty(), "{not_met}");
+    assert!(technical.iter().all(|r| r.contains("task-crit__mark--open\"")), "{technical:?}");
+
+    for page in [&met, &not_met] {
+        for row in rows_of(page, "evidence") {
+            assert!(!row.contains('✓'), "a receipt is never a tick: {row}");
+        }
+    }
+}
+
 /// The sidebar's two change links are neutral and muted, never coral (D-208).
 #[test]
 fn the_sidebar_change_links_are_neutral() {
@@ -719,7 +756,9 @@ fn the_page_shows_the_reviewer_the_evidence_verdicts_and_the_handoff() {
     let facts = page.split("<aside class=\"task-facts\">").nth(1).expect("the facts column");
     assert!(facts.contains("worker-3, named by"), "{facts}");
     assert!(
-        page.contains(">evidence<") && page.contains("cargo test -p parser — exit 0 @ a1b2c3d"),
+        page.contains(">evidence<") && page.contains(
+                "cargo test -p parser <span class=\"task-exit task-exit--ok\">exit 0</span> @ a1b2c3d"
+            ),
         "{page}"
     );
     assert!(!page.contains("✓"), "evidence, never a tick");
