@@ -19,23 +19,30 @@ import { Chips, NEEDS_FLEET, StageStrip, Status, carriedFrom, clock, earlier, is
 
 export { summary, useNow, type TaskOps };
 
-function useTimelineExtras(task: number | null, entries: number, on: boolean, initial: TimelineExtra[]): TimelineExtra[] {
+function useTimelineExtras(task: number | null, entries: number, on: boolean, active: boolean, initial: TimelineExtra[]): TimelineExtra[] {
   const [extras, setExtras] = useState<TimelineExtra[]>(initial);
   useEffect(() => {
     if (task === null || !on) return setExtras([]);
+    if (!active) return;
     let stale = false;
-    const load = () =>
-      fetchTaskTimeline(task).then(
-        (found) => !stale && setExtras(found),
-        () => !stale && setExtras([]),
-      );
+    let busy = false;
+    const load = () => {
+      if (busy) return;
+      busy = true;
+      fetchTaskTimeline(task)
+        .then(
+          (found) => !stale && setExtras(found),
+          () => !stale && setExtras([]),
+        )
+        .finally(() => (busy = false));
+    };
     load();
     const timer = setInterval(load, 5000);
     return () => {
       stale = true;
       clearInterval(timer);
     };
-  }, [task, entries, on]);
+  }, [task, entries, on, active]);
   return extras;
 }
 
@@ -286,6 +293,7 @@ export function TaskBoard({
   panes = {},
   initialTab = "now",
   openRequest = null,
+  active = true,
 }: {
   chain: ChainEvent[];
   store: TaskStoreInfo | null;
@@ -307,6 +315,8 @@ export function TaskBoard({
   /// What each pane was placed as, for a Now row's harness and model.
   panes?: PaneIdentityMap;
   initialTab?: "now" | "goal";
+  /// Whether Tasks is the view on screen; its polls pause while it is hidden.
+  active?: boolean;
   /// A task another view asked to open; the nonce lets the same task be asked twice.
   openRequest?: { number: number; nonce: number } | null;
 }) {
@@ -317,13 +327,13 @@ export function TaskBoard({
   const board = useMemo(() => replayBoard(events), [events]);
   const starts = useMemo(() => runStarts(events), [events]);
   const groups = useMemo(() => byGoal(board), [board]);
-  const git = useStageGit(board, stageFacts);
+  const git = useStageGit(board, stageFacts, active);
   const [open, setOpen] = useState<number | null>(initialOpen);
   useEffect(() => {
     if (openRequest) setOpen(openRequest.number);
   }, [openRequest]);
   const shown = board.find((r) => r.number === open);
-  const extras = useTimelineExtras(shown?.number ?? null, shown?.chain.length ?? 0, !!store?.live, initialExtras);
+  const extras = useTimelineExtras(shown?.number ?? null, shown?.chain.length ?? 0, !!store?.live, active, initialExtras);
   const [form, setForm] = useState<"goal" | "task" | null>(initialForm);
   const [filter, setFilter] = useState<TaskFilter>(initialFilter);
   const [owner, setOwner] = useState<OwnerFilter>(initialOwner);

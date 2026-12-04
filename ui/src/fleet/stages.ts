@@ -54,23 +54,28 @@ export function stageSteps(record: TaskRecord, git: StageGit): Step[] {
 
 /// The receipt commits on a board, read once per change and on a slow poll.
 /// `given` stands in for the read (the render probe passes it).
-export function useStageGit(board: TaskRecord[], given?: StageFact[]): StageGit {
+export function useStageGit(board: TaskRecord[], given?: StageFact[], active = true): StageGit {
   const commits = useMemo(() => [...new Set(board.flatMap((r) => receiptCommit(r) ?? []))].sort(), [board]);
   const key = commits.join(",");
   const [facts, setFacts] = useState<StageFact[]>([]);
   useEffect(() => {
-    if (given || commits.length === 0) return;
+    if (given || commits.length === 0 || !active) return;
     let live = true;
-    const read = () =>
+    let busy = false;
+    const read = () => {
+      if (busy) return;
+      busy = true;
       fetchStageGit(commits)
         .then((f) => live && setFacts(f))
-        .catch(() => live && setFacts([]));
+        .catch(() => live && setFacts([]))
+        .finally(() => (busy = false));
+    };
     read();
     const timer = setInterval(read, POLL_MS);
     return () => {
       live = false;
       clearInterval(timer);
     };
-  }, [key, given]);
+  }, [key, given, active]);
   return useMemo(() => new Map((given ?? facts).map((f) => [f.commit, f])), [given, facts]);
 }
