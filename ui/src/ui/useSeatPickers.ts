@@ -333,12 +333,15 @@ export function useSeatPickers(): SeatPickers {
 /// A remembered harness this build no longer registers is dropped, because there is
 /// no row to show it on.
 function restore(gate: GateState, remembered: Remembered): FleetSeats | null {
+  if (gate.from_spec) return null;
   const known = new Set(gate.harnesses.map((harness) => harness.name));
   let seats = gate.seats;
   let changed = false;
   for (const seat of PICKABLE_SEATS) {
     const harness = remembered.harness[seat];
     if (harness === undefined || !known.has(harness)) continue;
+    const slot = paneSlot(seat);
+    if (slot !== null && seats.workers[slot - 1] === null) continue;
     const was = seatOf(seats, seat);
     const perSeat = remembered.model[seat] ?? {};
     const model = harness in perSeat ? perSeat[harness] : SEAT_DEFAULT;

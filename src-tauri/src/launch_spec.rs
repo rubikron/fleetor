@@ -45,6 +45,7 @@ pub fn apply_file(path: &Path, gate: &GateHold) -> Result<(), String> {
         std::fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
     let spec = parse(&text)?;
     fleet::set_seats(gate, spec.seats)?;
+    gate.mark_from_spec();
     fleet::set_target(gate, &spec.target).map_err(|e| format!("`target`: {e}"))?;
     Ok(())
 }

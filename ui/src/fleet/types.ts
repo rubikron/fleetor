@@ -225,6 +225,8 @@ export interface GateState {
   verdict: StartVerdict;
   /// Which harnesses this machine has a readable operator login for.
   harnesses_with_a_login: string[];
+  /// The seats came from `--launch` (D-221): `restore` leaves them alone.
+  from_spec: boolean;
 }
 
 /// The orchestrator's sentinel, and the one label it wears (M2).
