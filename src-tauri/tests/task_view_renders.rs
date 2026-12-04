@@ -2,111 +2,16 @@
 //! The harness is `history_row_renders.rs`'s; see that file for why it skips
 //! loudly rather than fails when the JS toolchain is absent.
 
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::process::Command;
-
 const COMPONENT: &str = "ui/src/components/TaskBoard.tsx";
 const PROBE: &str = "src-tauri/tests/task_probe/render.tsx";
-const BUNDLER: &str = "node_modules/.bin/esbuild";
-const RUNTIME: &str = "node";
 
-fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("src-tauri has a parent").to_path_buf()
-}
+#[path = "common/render.rs"]
+mod render;
 
-fn announce(lines: &[String]) {
-    let banner = format!(
-        "\n\
-         ┌──────────────────────────────────────────────────────────────────┐\n\
-         {}\n\
-         └──────────────────────────────────────────────────────────────────┘\n",
-        lines.iter().map(|l| format!("│ {l}")).collect::<Vec<_>>().join("\n")
-    );
-    let stderr = std::io::stderr();
-    let mut stderr = stderr.lock();
-    let _ = stderr.write_all(banner.as_bytes());
-    let _ = stderr.flush();
-}
+use render::markup;
 
 fn rendered() -> Option<serde_json::Value> {
-    let root = repo_root();
-
-    for required in [PROBE, COMPONENT] {
-        assert!(
-            root.join(required).is_file(),
-            "{required} is part of this test. It is missing, which is a deleted component or a \
-             deleted probe rather than an absent toolchain (C63). Restore it; do not delete \
-             this test."
-        );
-    }
-
-    let bundler = root.join(BUNDLER);
-    if !bundler.is_file() {
-        announce(&[
-            format!("SKIPPED: the Tasks view render tier — {BUNDLER} is not installed."),
-            "  Run `npm install`. Nothing below was measured: the task list, the".into(),
-            "  task page and its chain, and the no-fleet banner (D-117).".into(),
-            "  This machine is running a strictly weaker suite.".into(),
-        ]);
-        return None;
-    }
-
-    let bundle = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("task_probe-{:?}.cjs", std::thread::current().id()));
-    let built = Command::new(&bundler)
-        .arg(root.join(PROBE))
-        .args(["--bundle", "--platform=node", "--format=cjs", "--jsx=automatic"])
-        .arg(format!("--outfile={}", bundle.display()))
-        .arg("--log-level=warning")
-        .current_dir(&root)
-        .output();
-
-    let built = match built {
-        Ok(out) => out,
-        Err(e) => {
-            announce(&[
-                format!("SKIPPED: the Tasks view render tier — could not run {BUNDLER}: {e}."),
-                "  Nothing about the Tasks view's markup was measured.".into(),
-            ]);
-            return None;
-        }
-    };
-    assert!(
-        built.status.success(),
-        "bundling {PROBE} failed. The probe imports the real {COMPONENT}, so this is that \
-         component failing to build:\n{}\n{}",
-        String::from_utf8_lossy(&built.stdout),
-        String::from_utf8_lossy(&built.stderr)
-    );
-
-    let ran = match Command::new(RUNTIME).arg(&bundle).current_dir(&root).output() {
-        Ok(out) => out,
-        Err(e) => {
-            announce(&[
-                format!("SKIPPED: the Tasks view render tier — no `{RUNTIME}` on PATH ({e})."),
-                "  The view was not rendered, so nothing about it was measured.".into(),
-            ]);
-            return None;
-        }
-    };
-    assert!(
-        ran.status.success(),
-        "{PROBE} did not render. This is the component throwing, not a missing toolchain:\n{}",
-        String::from_utf8_lossy(&ran.stderr)
-    );
-
-    let out = String::from_utf8_lossy(&ran.stdout).to_string();
-    Some(serde_json::from_str(&out).unwrap_or_else(|e| {
-        panic!("{PROBE} must print the renderings as JSON: {e}\n--- stdout ---\n{out}")
-    }))
-}
-
-fn markup(all: &serde_json::Value, key: &str) -> String {
-    all.get(key)
-        .and_then(|v| v.as_str())
-        .unwrap_or_else(|| panic!("{PROBE} printed no `{key}`: {all}"))
-        .to_string()
+    render::probe(PROBE, &[PROBE, COMPONENT], "Tasks view render")
 }
 
 fn rows(list: &str) -> Vec<String> {
@@ -356,7 +261,7 @@ fn the_sidebar_change_links_are_neutral() {
     let page = markup(&all, "verdict");
     assert!(page.contains("<label class=\"task-change\">Change reviewer"), "{page}");
     assert!(page.contains("<label class=\"task-change\">Move to another goal"), "{page}");
-    let css = std::fs::read_to_string(repo_root().join("ui/src/styles.css")).unwrap();
+    let css = std::fs::read_to_string(render::root().join("ui/src/styles.css")).unwrap();
     let rules: Vec<&str> = css.lines().filter(|l| l.starts_with(".task-change")).collect();
     assert!(!rules.is_empty() && rules.iter().all(|r| !r.contains("coral")), "{rules:?}");
 }
@@ -960,7 +865,8 @@ fn a_row_shows_its_signal_as_a_pill_and_its_need_as_an_edge() {
         "not met is a coral pill: {not_met}"
     );
 
-    let css = std::fs::read_to_string(repo_root().join("ui/src/styles.css")).expect("styles.css");
+    let css =
+        std::fs::read_to_string(render::root().join("ui/src/styles.css")).expect("styles.css");
     for marker in [
         ".pill--bad::before { clip-path: polygon(",
         ".pill--wait::before { background: none; border: 1.5px solid currentColor;",
