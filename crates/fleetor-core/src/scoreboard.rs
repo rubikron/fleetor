@@ -306,9 +306,11 @@ pub fn tally(
     let mut seats = Vec::new();
     for pane in seen.iter().filter(|p| !p.is_operator()) {
         let mut per_run: HashMap<&str, Counts> = HashMap::new();
+        let mut total = Counts::default();
         for (who, run, what) in &credits {
             if who == pane {
                 per_run.entry(run.as_str()).or_default().add(*what);
+                total.add(*what);
             }
         }
         let runs: Vec<RunCounts> = order
@@ -318,12 +320,6 @@ pub fn tally(
                 counts: per_run.get(run.as_str()).copied().unwrap_or_default(),
             })
             .collect();
-        let mut total = Counts::default();
-        for (who, _, what) in &credits {
-            if who == pane {
-                total.add(*what);
-            }
-        }
         let (harness, model) = labels.get(pane).cloned().unwrap_or((None, None));
         seats.push(SeatRow { pane: *pane, harness, model, total, runs });
     }
@@ -396,9 +392,7 @@ fn replay_task(
                 reopen(&mut mine);
                 status = TaskStatus::InProgress;
                 seen.insert(*from);
-                if let Some(open) = windows.last_mut().filter(|w| w.to_ms.is_none()) {
-                    open.to_ms = Some(*at);
-                }
+                close_window(&mut windows, *at);
                 windows.push(Window { seat: *from, from_ms: *at, to_ms: None });
                 owner = Some(*from);
                 last_taker = Some(*from);
@@ -655,6 +649,12 @@ pub struct Interventions {
     pub n: u32,
 }
 
+impl Interventions {
+    fn of(total: u32, k: u32, n: u32) -> Self {
+        Interventions { total, per_task: per_task(total, n), k, n }
+    }
+}
+
 /// The unit a seat's spend in one run is in. Units are never summed together.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -805,20 +805,13 @@ pub fn setups_filtered<'a>(
     lineages: impl IntoIterator<Item = Lineage<'a>>,
     filter: &Filter,
 ) -> Setups {
-    type Key = (Role, Option<String>, Option<String>);
-    let mut groups: BTreeMap<Key, Tally> = BTreeMap::new();
+    let mut groups: BTreeMap<SetupKey, Tally> = BTreeMap::new();
     let mut repos: BTreeSet<String> = BTreeSet::new();
-    let mut messages: Vec<(Key, u32)> = Vec::new();
+    let mut messages: Vec<(SetupKey, u32)> = Vec::new();
     for (idx, lineage) in lineages.into_iter().enumerate() {
         let Lineage { board, runs, spend } = lineage;
         repos.extend(runs.iter().filter_map(|f| f.repo.clone()));
-        let key_of = |pane: PaneId| -> Key { key_in(board, pane) };
-        let figure = |pane: PaneId, run: &str| {
-            spend
-                .iter()
-                .find(|f| f.pane == pane && f.run == run)
-                .map_or((SpendKind::NotAvailable, None), |f| (f.kind, f.usd))
-        };
+        let key_of = |pane: PaneId| key_in(board, pane);
         let seat_messages = |pane: PaneId, run: &str| {
             board
                 .seats
@@ -851,7 +844,7 @@ pub fn setups_filtered<'a>(
                 g.durations.push((met - t.taken_ms).max(0));
             }
             if g.seen.insert((idx, t.seat, t.run.clone())) {
-                g.figures.push(figure(t.seat, &t.run));
+                g.figures.push(figure_in(spend, t.seat, &t.run));
             }
         }
         for goal in board.goal_findings.iter().filter(|g| filter.keeps(runs, &g.run)) {
@@ -863,7 +856,7 @@ pub fn setups_filtered<'a>(
             g.touched +=
                 u32::from(goal.interventions > 0 || seat_messages(goal.seat, &goal.run) > 0);
             if g.seen.insert((idx, goal.seat, goal.run.clone())) {
-                g.figures.push(figure(goal.seat, &goal.run));
+                g.figures.push(figure_in(spend, goal.seat, &goal.run));
             }
         }
     }
@@ -887,12 +880,7 @@ pub fn setups_filtered<'a>(
                 confirmed: Measure::of(g.confirmed, g.n),
                 rework: worker.then(|| Measure::of(g.rework, g.n)),
                 check_gap: worker.then(|| Measure::of(g.check_gap, g.n)),
-                interventions: Interventions {
-                    total: g.comments,
-                    per_task: f64::from(g.comments) / f64::from(g.n.max(1)),
-                    k: g.touched,
-                    n: g.n,
-                },
+                interventions: Interventions::of(g.comments, g.touched, g.n),
                 cost: cost_of(&g.figures, g.confirmed),
                 median_ms: if worker { median(g.durations) } else { None },
             }
@@ -940,21 +928,22 @@ pub struct RunFleet {
 
 const NOT_RECORDED: &str = "not recorded";
 
+fn model_slug(key: &SetupKey) -> String {
+    key.2.clone().or_else(|| key.1.clone()).unwrap_or_else(|| NOT_RECORDED.to_string())
+}
+
 /// A fleet composition's name: the orch part first (`opus orch`), then worker parts
 /// as `N× model`, most seats first and then by name. A part is its model slug (the
 /// harness when no model was recorded), prefixed with the harness only when that slug
 /// runs under two harnesses in this composition. The same fleet names the same in any
 /// seat order.
 pub fn team_name(seats: &[SetupKey]) -> String {
-    let base = |s: &SetupKey| {
-        s.2.clone().or_else(|| s.1.clone()).unwrap_or_else(|| NOT_RECORDED.to_string())
-    };
     let mut harnesses: BTreeMap<String, BTreeSet<&Option<String>>> = BTreeMap::new();
     for s in seats {
-        harnesses.entry(base(s)).or_default().insert(&s.1);
+        harnesses.entry(model_slug(s)).or_default().insert(&s.1);
     }
     let part = |s: &SetupKey| {
-        let slug = base(s);
+        let slug = model_slug(s);
         if harnesses[&slug].len() > 1 {
             format!("{} {slug}", s.1.as_deref().unwrap_or(NOT_RECORDED))
         } else {
@@ -1026,14 +1015,7 @@ pub fn teams_filtered<'a>(
     let mut repos: BTreeSet<String> = BTreeSet::new();
     let mut goal_comments: Vec<(Vec<SetupKey>, u32)> = Vec::new();
     let key_of = |fleet: &RunFleet| -> Vec<SetupKey> {
-        let mut key: Vec<SetupKey> = fleet
-            .seats
-            .iter()
-            .map(|s| {
-                let role = if s.pane.is_orch() { Role::Orch } else { Role::Worker };
-                (role, s.harness.clone(), s.model.clone())
-            })
-            .collect();
+        let mut key: Vec<SetupKey> = fleet.seats.iter().map(fleet_key).collect();
         key.sort();
         key
     };
@@ -1062,12 +1044,7 @@ pub fn teams_filtered<'a>(
             if g.runs.insert((idx, t.run.clone())) {
                 g.comments += messages_in(&t.run, None);
                 for seat in &fleet.seats {
-                    g.figures.push(
-                        spend
-                            .iter()
-                            .find(|f| f.pane == seat.pane && f.run == t.run)
-                            .map_or((SpendKind::NotAvailable, None), |f| (f.kind, f.usd)),
-                    );
+                    g.figures.push(figure_in(spend, seat.pane, &t.run));
                 }
             }
         }
@@ -1093,12 +1070,7 @@ pub fn teams_filtered<'a>(
             enough: g.n >= MIN_N,
             confirmed: Measure::of(g.confirmed, g.n),
             rework: Measure::of(g.rework, g.n),
-            interventions: Interventions {
-                total: g.comments,
-                per_task: f64::from(g.comments) / f64::from(g.n.max(1)),
-                k: g.touched,
-                n: g.n,
-            },
+            interventions: Interventions::of(g.comments, g.touched, g.n),
             cost: cost_of(&g.figures, g.confirmed),
         })
         .collect();
@@ -1116,10 +1088,28 @@ pub type SetupKey = (Role, Option<String>, Option<String>);
 /// is absent is unknown: the repo could not be read or the commit is not in it.
 pub type Trunk = HashMap<(String, String), bool>;
 
+fn role_of(pane: PaneId) -> Role {
+    if pane.is_orch() {
+        Role::Orch
+    } else {
+        Role::Worker
+    }
+}
+
+fn fleet_key(seat: &FleetSeat) -> SetupKey {
+    (role_of(seat.pane), seat.harness.clone(), seat.model.clone())
+}
+
 fn key_in(board: &Scoreboard, pane: PaneId) -> SetupKey {
     let seat = board.seats.iter().find(|s| s.pane == pane);
-    let role = if pane.is_orch() { Role::Orch } else { Role::Worker };
-    (role, seat.and_then(|s| s.harness.clone()), seat.and_then(|s| s.model.clone()))
+    (role_of(pane), seat.and_then(|s| s.harness.clone()), seat.and_then(|s| s.model.clone()))
+}
+
+fn figure_in(spend: &[SpendFigure], pane: PaneId, run: &str) -> (SpendKind, Option<f64>) {
+    spend
+        .iter()
+        .find(|f| f.pane == pane && f.run == run)
+        .map_or((SpendKind::NotAvailable, None), |f| (f.kind, f.usd))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -1333,10 +1323,7 @@ pub fn availability<'a>(
             .fleet
             .seats
             .iter()
-            .filter(|s| {
-                let role = if s.pane.is_orch() { Role::Orch } else { Role::Worker };
-                (role, s.harness.clone(), s.model.clone()) == *key
-            })
+            .filter(|s| fleet_key(s) == *key)
             .map(|s| s.pane.to_string())
             .collect();
         let end = lines.iter().map(|l| l.ts).max().unwrap_or(0);
@@ -1450,12 +1437,10 @@ fn phrase(t: &TaskFinding) -> String {
 }
 
 fn setup_label(key: &SetupKey, other: &SetupKey) -> String {
-    let model =
-        |k: &SetupKey| k.2.clone().or_else(|| k.1.clone()).unwrap_or_else(|| "not recorded".into());
-    if model(key) == model(other) {
+    if model_slug(key) == model_slug(other) {
         [key.1.as_deref(), key.2.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(" ")
     } else {
-        model(key)
+        model_slug(key)
     }
 }
 
