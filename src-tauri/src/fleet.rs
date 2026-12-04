@@ -2599,7 +2599,9 @@ pub fn scoreboard_setups(
     days: Option<u32>,
 ) -> Result<crate::scoreboard::SetupsView, String> {
     let filter = scoreboard_filter(repo, days);
-    with_live_run(&state, |live, runs| crate::scoreboard::setups_all(runs, live, &filter))
+    with_live_run(&state, |live, runs| {
+        crate::scoreboard::setups_cached(crate::scoreboard::cache(), runs, live, &filter)
+    })
 }
 
 /// The Scoreboard's Teams rows: worker tasks by the fleet composition their run
@@ -2611,7 +2613,9 @@ pub fn scoreboard_teams(
     days: Option<u32>,
 ) -> Result<crate::scoreboard::TeamsView, String> {
     let filter = scoreboard_filter(repo, days);
-    with_live_run(&state, |live, runs| crate::scoreboard::teams_all(runs, live, &filter))
+    with_live_run(&state, |live, runs| {
+        crate::scoreboard::teams_cached(crate::scoreboard::cache(), runs, live, &filter)
+    })
 }
 
 /// The evidence behind one Setups row (WP-38, D-204): its tasks, context, record as a
@@ -2632,39 +2636,20 @@ pub fn scoreboard_setup_detail(
         "worker" => Role::Worker,
         other => return Err(format!("no such role `{other}`")),
     };
-    let layout = layout();
-    let live = scoreboard_read(&state, &layout)?;
     let target = state.0.lock().map_err(|e| e.to_string())?.as_ref().map(|f| f.target.get());
     let filter = scoreboard_filter(repo, days);
-    let shell = layout.shell();
-    let (started_ms, live_repo) = runs::live_fact(&shell);
-    let seats_dir = crate::placement::pane_config_run(
-        &shell,
-        &crate::placement::SessionsId::new(
-            live.as_ref().map(|v| v.lineage.clone()).unwrap_or_default(),
-        ),
-    );
-    let attention = shell.join(crate::attention_record::FILE);
-    let live_run = live.as_ref().zip(target.as_deref()).map(|(view, target)| {
-        (
-            crate::scoreboard::LiveRun {
-                view,
-                seats_dir: &seats_dir,
-                started_ms,
-                repo: live_repo,
-                attention: &attention,
-            },
-            target,
+    let journal = crate::guardrail::journal_path(&layout().shell());
+    let key = (role, harness, model);
+    with_live_run(&state, |live, runs| {
+        crate::scoreboard::setup_detail_cached(
+            crate::scoreboard::cache(),
+            runs,
+            live.zip(target.as_deref()),
+            &journal,
+            &key,
+            &filter,
         )
-    });
-    Ok(crate::scoreboard::setup_detail_cached(
-        crate::scoreboard::cache(),
-        &runs::runs_dir(layout.root()),
-        live_run,
-        &crate::guardrail::journal_path(&shell),
-        &(role, harness, model),
-        &filter,
-    ))
+    })
 }
 
 fn scoreboard_read(
