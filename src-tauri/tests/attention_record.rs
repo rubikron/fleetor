@@ -110,7 +110,7 @@ fn an_unchanged_word_is_not_written_again() {
         Arc::new(move || base),
     );
     registry.spawn(PaneId::Worker(2), fake_pane(), claude_code().spec(), 24, 80).unwrap();
-    wait_for("working", || !words(&file).is_empty());
+    wait_for("working", || words(&file).iter().any(|l| l.2 == "working"));
     std::thread::sleep(Duration::from_millis(100));
     drop(recorder);
     let lines = words(&file);
