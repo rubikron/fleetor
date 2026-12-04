@@ -1,4 +1,4 @@
-// Stands in for Tauri's bridge: answers every command and event from fixtures.json,
+// Stands in for Tauri's bridge: answers every command and event from the generated fixtures,
 // then drives the app to the view named in the URL. Runs before the app bundle.
 (function () {
   const q = new URLSearchParams(location.search);

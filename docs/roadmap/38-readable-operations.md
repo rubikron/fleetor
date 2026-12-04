@@ -8,7 +8,7 @@ brief-cost: 0 (no prompt text, no verb)
 
 The three operations screens each answer one question, and answer it at a glance. Tasks: what is the work, who did what, where is each task. Integration: what can I land in trunk right now. Scoreboard: which seat setup should I pick next, from evidence — shown in full on its own screen and as one line beside each model picker at the start gate. This is the moneyball thesis made usable: the operator chooses cheaper seats when the record says they hold up.
 
-Designed in the 2026-12-01 grilling; the spec is the mockup `docs/notes/redesign-mockup.html` (v1 kept beside it), its critique `docs/notes/redesign-mockup-critique.md`, and the measures' research `docs/notes/team-evaluation-research.md`. Decisions D-200–D-208. Rendered screens: `scripts/mockup-shots.sh docs/notes/redesign-mockup.html .scratch/readable-operations/shots/mock` (mock index → screen in the PRD).
+Designed in the 2026-12-01 grilling; the spec is the mockup `docs/notes/redesign-mockup.html`, its critique `docs/notes/redesign-mockup-critique.md`, and the measures' research `docs/notes/team-evaluation-research.md`. Decisions D-200–D-208. Rendered screens: `scripts/mockup-shots.sh docs/notes/redesign-mockup.html .scratch/readable-operations/shots/mock` (mock index → screen in the PRD).
 
 ## Performance criteria
 
@@ -50,7 +50,7 @@ Designed in the 2026-12-01 grilling; the spec is the mockup `docs/notes/redesign
 
 ## Design sketch & open questions
 
-Slices, each demoable end to end on archived runs or the fake-pane run. The implementable form is the 14 tickets in `.scratch/readable-operations/` (README first); they supersede this list's order:
+Slices, each demoable end to end on archived runs or the fake-pane run. The implementable form was 14 tickets kept as local working files in `.scratch/readable-operations/` (not committed); they superseded this list's order:
 
 1. Scoreboard · Setups: rows role · harness · model, the seven columns from existing data, the small-n rule, one-column sort.
 2. Start gate hint line from the same fold.
@@ -76,4 +76,4 @@ Open — need the operator before the slice that uses them:
 
 ## How it landed
 
-All 14 tickets in `.scratch/readable-operations/` landed on `feat/production-pass` (2026-12-01), each verified against the mockup with `scripts/ui-shots.sh` (headless, fixtures; ticket 01). Tasks opens on Now with the stage strip (D-201, D-209, D-212); the task page adds messages, commits and worker actions (D-210, D-214) and follows mock 2; Integration leads with the readiness card and one-state incoming rows (D-213); the Scoreboard is Setups and Teams across runs with a drill-in and availability (D-211, D-215, D-217–D-219), and the gate hints each seat's record (D-216). Open: whether D-108 should allow ticks from a receipt (mock 2 draws them; the page follows D-108); per-task cost in the drill-in waits on a per-task spend.
+All 14 tickets landed on `feat/production-pass` (2026-12-01), each verified against the mockup with `scripts/ui-shots.sh` (headless, fixtures; ticket 01). Tasks opens on Now with the stage strip (D-201, D-209, D-212); the task page adds messages, commits and worker actions (D-210, D-214) and follows mock 2; Integration leads with the readiness card and one-state incoming rows (D-213); the Scoreboard is Setups and Teams across runs with a drill-in and availability (D-211, D-215, D-217–D-219), and the gate hints each seat's record (D-216). D-224 settles the task page's ticks: a met verdict ticks every criterion and a receipt never does. Open: per-task cost in the drill-in waits on a per-task spend.
