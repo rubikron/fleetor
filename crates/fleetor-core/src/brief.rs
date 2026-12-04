@@ -93,6 +93,10 @@ const CWD_FOR_VALIDATION: &str = "the pane's working directory";
 /// repository the fleet was pointed at (R26).
 const BRANCH_PREFIX_FOR_VALIDATION: &str = "fleet/the-target";
 
+/// What [`render_orch`] renders the optional `{integration}` as (D-223). The real
+/// path comes from the fleet's layout, which only `render_orch_at`'s caller has.
+const INTEGRATION_FOR_VALIDATION: &str = "the fleet's integration worktree";
+
 // --- the briefs ---------------------------------------------------------------
 
 /// Briefing for the orchestrator pane, from the baked-in template — the operator's
@@ -112,7 +116,15 @@ pub fn worker_brief(me: PaneId, roster: &[PaneId], cwd: &str, branch_prefix: &st
 /// The orchestrator brief from an arbitrary template — the seam the operator's own
 /// `orch.md` comes in through. Validate it first; this renders whatever it is given.
 pub fn render_orch(template: &str, roster: &[PaneId], cwd: &str, branch_prefix: &str) -> String {
-    render_orch_at(template, roster, &[], cwd, branch_prefix, Startup::Ask)
+    render_orch_at(
+        template,
+        roster,
+        &[],
+        cwd,
+        INTEGRATION_FOR_VALIDATION,
+        branch_prefix,
+        Startup::Ask,
+    )
 }
 
 /// What orch is told one worker runs, so it can match tasks to workers (D-123).
@@ -182,6 +194,7 @@ pub fn render_orch_at(
     roster: &[PaneId],
     seats: &[WorkerSeat],
     cwd: &str,
+    integration: &str,
     branch_prefix: &str,
     startup: Startup,
 ) -> String {
@@ -190,6 +203,7 @@ pub fn render_orch_at(
         template,
         &[
             ("cwd", cwd),
+            ("integration", integration),
             ("workers", workers.as_str()),
             ("branch_prefix", branch_prefix),
             ("delivery_contract", DELIVERY_CONTRACT.trim_end()),
@@ -336,6 +350,9 @@ mod tests {
 
     /// What a target's branches are prefixed with, for [`CWD`]'s reason (R26).
     const BRANCH: &str = "fleet/fleetor-test-target-0000";
+
+    /// orch's integration worktree, for [`CWD`]'s reason (D-223).
+    const INTEGRATION: &str = "/tmp/state/_shell/worktrees/integration";
 
     /// A verb rename must not be able to leave the briefs teaching the old one.
     /// Asserted against literals, not `VERBS`, so this test is the tripwire.
@@ -865,7 +882,8 @@ mod tests {
             seat(3, "claude-code", None),
             seat(4, "codex", Some("gpt-5.5-mini")),
         ];
-        let orch = render_orch_at(DEFAULT_ORCH, &roster(), &seats, CWD, BRANCH, Startup::Ask);
+        let orch =
+            render_orch_at(DEFAULT_ORCH, &roster(), &seats, CWD, INTEGRATION, BRANCH, Startup::Ask);
         assert!(orch.contains(
             "worker-1 (codex, gpt-5.5), worker-2 (claude-code, claude-opus-5-5), \
              worker-3 (claude-code, its default model) and worker-4 (codex, gpt-5.5-mini)"
@@ -908,7 +926,17 @@ mod tests {
     /// leave it out.
     #[test]
     fn the_startup_rule_renders_each_way_and_is_optional() {
-        let at = |startup| render_orch_at(DEFAULT_ORCH, &roster(), &[], CWD, BRANCH, startup);
+        let at = |startup| {
+            render_orch_at(
+                DEFAULT_ORCH,
+                &roster(),
+                &[],
+                CWD,
+                INTEGRATION_FOR_VALIDATION,
+                BRANCH,
+                startup,
+            )
+        };
         let (ask, resume) = (at(Startup::Ask), at(Startup::Resume));
         assert_eq!(ask, orch_brief(&roster(), CWD, BRANCH), "asking first is the default");
         assert!(ask.contains("ask the operator whether to resume"), "{ask}");
@@ -1090,6 +1118,19 @@ mod tests {
             "the rule needs whose it is, or it reads as a temporary restriction",
         );
         assert!(brief.contains("git worktree add"), "orch must not switch the operator's checkout");
+    }
+
+    /// D-223: the integration worktree is the layout's, never a literal `~/.fleetor`,
+    /// and an override may drop the placeholder.
+    #[test]
+    fn the_integration_worktree_is_rendered_from_the_layout() {
+        let brief =
+            render_orch_at(DEFAULT_ORCH, &roster(), &[], CWD, INTEGRATION, BRANCH, Startup::Ask);
+        assert!(brief.contains(&format!("I={INTEGRATION}\n")), "{brief}");
+        assert!(!brief.contains("~/.fleetor"));
+        assert!(!brief.contains("{integration}"));
+        let without = DEFAULT_ORCH.replace("{integration}", "/somewhere");
+        assert_eq!(validate_orch(&without), Ok(()));
     }
 
     /// The reviewer is named at assignment time, by orch, in the message that is

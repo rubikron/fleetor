@@ -12,6 +12,7 @@ import {
   type ChainEvent,
 } from "../fleet/types";
 import { replayBoard, type TaskRecord } from "../fleet/board";
+import { outcomeOf } from "../fleet/inbox";
 import { monitorFlags, namedReviewerVerdict } from "../fleet/flags";
 import type { TaskStoreInfo } from "../fleet/useFleet";
 import { summary, useNow } from "./TaskBoard";
@@ -66,6 +67,7 @@ function reviewedTask(board: TaskRecord[], pane: PaneId, lineage: string | null 
 interface WorkerCardProps {
   pane: PaneId;
   status: PaneStatus;
+  off: boolean;
   identity: PaneIdentity | undefined;
   reading: GaugeReading | undefined;
   board: TaskRecord[];
@@ -81,6 +83,7 @@ interface WorkerCardProps {
 function WorkerCard({
   pane,
   status,
+  off,
   identity,
   reading,
   board,
@@ -101,6 +104,22 @@ function WorkerCard({
   const pct = reading?.kind === "sampled" ? reading.gauge.pct : null;
   const review = current || pane === ORCH ? undefined : reviewedTask(board, pane, lineage);
   const idle = !current && !review && pane !== ORCH;
+
+  if (off) {
+    return (
+      <button
+        className={`mc-card mc-card--idle${selected ? " mc-card--selected" : ""}`}
+        data-pane={pane}
+        onClick={onClick}
+        title={`${pane} is off in this fleet`}
+      >
+        <span className="mc-card__top">
+          <span className="mc-card__name mono">{pane}</span>
+          <span className="mc-card__status mono mc-card__status--muted">off</span>
+        </span>
+      </button>
+    );
+  }
 
   return (
     <button
@@ -171,6 +190,8 @@ function WorkerCard({
 
 interface CardsProps {
   statuses: Record<PaneId, PaneStatus>;
+  /// Worker seats this fleet left `off` (D-222).
+  off?: Set<PaneId>;
   panes: PaneIdentityMap;
   gauges: ContextGaugeMap;
   /// The task store's chain, and which session is reading it.
@@ -193,6 +214,7 @@ export function MissionControl({
   selected,
   onSelect,
   statuses,
+  off,
   panes,
   gauges,
   messages,
@@ -211,7 +233,7 @@ export function MissionControl({
   };
 
   const detailMessages = detailPane
-    ? messages.filter((m: MessageEvent) => m.from === detailPane || m.to === detailPane).slice(-5)
+    ? messages.filter((m: MessageEvent) => m.from === detailPane || m.to === detailPane).slice(0, 5)
     : [];
   const detailTasks = detailPane ? ownedBy(board, detailPane, taskStore?.lineage).slice(-5) : [];
 
@@ -223,6 +245,7 @@ export function MissionControl({
             key={pane}
             pane={pane}
             status={statuses[pane] ?? "idle"}
+            off={off?.has(pane) ?? false}
             identity={panes[pane]}
             reading={gauges[pane]}
             board={board}
@@ -254,6 +277,9 @@ export function MissionControl({
                 <p key={m.id} className="mc-detail__line">
                   <span className="mono">{m.from}</span> → <span className="mono">{m.to}</span>:{" "}
                   {m.body.slice(0, 120)}{m.body.length > 120 ? "…" : ""}
+                  {outcomeOf(m.to, m.accepted) === "undelivered" && (
+                    <span className="msg__failure"> · undelivered — {m.detail ?? "refused"}</span>
+                  )}
                 </p>
               ))}
             </div>
@@ -282,6 +308,7 @@ export interface HomeCardsProps extends CardsProps {
 /// Home's grid: orch and the four workers, while a fleet is live (D-120).
 export function HomeCards({
   statuses,
+  off,
   panes,
   gauges,
   chain,
@@ -300,6 +327,7 @@ export function HomeCards({
           key={pane}
           pane={pane}
           status={statuses[pane] ?? "idle"}
+            off={off?.has(pane) ?? false}
           identity={panes[pane]}
           reading={gauges[pane]}
           board={board}

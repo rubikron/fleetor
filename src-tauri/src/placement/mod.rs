@@ -116,20 +116,24 @@ pub use harness::{Harness, HarnessSpec, OperatorLogin, Seed};
 /// **Two real constructors**, so the seam is not hypothetical:
 /// [`Layout::for_operator`] in production and [`Layout::under`] over any directory
 /// a test hands it.
+/// Relocates the whole state root (D-220).
+pub const TEST_ROOT_ENV: &str = "FLEETOR_TEST_ROOT";
+
 #[derive(Clone, Debug)]
 pub struct Layout {
     root: PathBuf,
 }
 
 impl Layout {
-    /// Production: the operator's `~/.fleetor`.
+    /// Production: the operator's `~/.fleetor`, or `$FLEETOR_TEST_ROOT` when set
+    /// (D-220). No pane inherits that variable: `spawn` removes it.
     ///
     /// **The one process-global read in the whole placement story, and it is
-    /// deliberately out here rather than inside [`place`].** A relocatable state
-    /// root is explicitly out of scope for this arc; what the arc needs is the root
-    /// arriving as an argument with one production call site that still computes
-    /// the real one. This is that call site.
+    /// deliberately out here rather than inside [`place`].**
     pub fn for_operator() -> Self {
+        if let Some(root) = std::env::var_os(TEST_ROOT_ENV).filter(|r| !r.is_empty()) {
+            return Self { root: PathBuf::from(root) };
+        }
         let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
         Self { root: PathBuf::from(home).join(".fleetor") }
     }
@@ -240,6 +244,11 @@ impl Layout {
             .join(target_slug(target))
             .join(sessions.as_str())
             .join(format!("worker-{slot}"))
+    }
+
+    /// orch's integration worktree, named in its brief as `{integration}` (D-223).
+    pub fn integration_worktree(&self) -> PathBuf {
+        self.shell().join("worktrees").join("integration")
     }
 }
 
@@ -793,11 +802,13 @@ fn place_orch(
     // whose brief carrier is a config key writes it into the configuration
     // directory in the same pass that writes the rest of the seed (#27, C3). A
     // harness that carries it in argv ignores the field.
+    let integration = layout.integration_worktree();
     let rendered = fleetor_core::brief::render_orch_at(
         &context.orch_template,
-        &fleetor_core::pane::PaneId::roster(&fleetor_core::pane::WORKER_SLOTS),
+        &context.roster(),
         &context.worker_seats,
         &target.display().to_string(),
+        &integration.display().to_string(),
         &worker_branch_prefix(target, &context.sessions),
         context.startup,
     );
@@ -826,6 +837,7 @@ fn place_orch(
         model,
         target,
         &layout.socket(),
+        &integration,
         &config_dir,
         context,
         host.pane_program.as_deref(),
@@ -895,7 +907,11 @@ fn place_worker(
     // nothing, where failing after four filesystem seeds leaves them behind. A
     // seat with no readable login refuses rather than reaching its prompt logged
     // out (D-062).
-    let login = host.operator_login(harness).ok_or_else(|| no_operator_login(harness))?;
+    // A stand-in pane (FLEETOR_PANE_CMD) never reads a login, so none is copied into it.
+    let login = match host.pane_program {
+        Some(_) => None,
+        None => Some(host.operator_login(harness).ok_or_else(|| no_operator_login(harness))?),
+    };
 
     // Its own git worktree — in a target made a repository first if it was not one
     // (D-084) — or the announced fallback to the shared checkout. The notices are
@@ -926,14 +942,17 @@ fn place_worker(
     let rendered = fleetor_core::brief::render_worker(
         &context.worker_template,
         pane,
-        &fleetor_core::pane::PaneId::roster(&fleetor_core::pane::WORKER_SLOTS),
+        &context.roster(),
         &cwd.display().to_string(),
         &worker_branch_prefix(target, &context.sessions),
     );
 
     let config_dir = layout.pane_config(&context.sessions, pane);
     let seed = Seed::new(&config_dir, &cwd, host.operator_home.as_deref()).with_brief(&rendered);
-    let seed = seed.on_the_operators_plan(login);
+    let seed = match login {
+        Some(login) => seed.on_the_operators_plan(login),
+        None => seed,
+    };
     notices.extend(harness.seed_config_dir(&seed)?);
     let brief = &harness.spec().brief;
     if let Some(rel) = brief.worktree_file {
@@ -966,7 +985,7 @@ fn place_worker(
     let rendered = fleetor_core::brief::render_worker(
         &context.worker_template,
         pane,
-        &fleetor_core::pane::PaneId::roster(&fleetor_core::pane::WORKER_SLOTS),
+        &context.roster(),
         &cwd.display().to_string(),
         &worker_branch_prefix(target, &context.sessions),
     );

@@ -1447,12 +1447,8 @@ static CLAUDE_CODE: super::claude_code::ClaudeCode = super::claude_code::ClaudeC
 /// runs one pass per entry, end to end through [`place`](super::place), and it
 /// refuses the answers a half-implemented harness would give — that is what makes
 /// that line the registration and not a declaration.
-static REGISTERED: [&dyn Harness; 4] = [
-    &CLAUDE_CODE,
-    &super::codex::CODEX,
-    &super::cursor::CURSOR,
-    &super::opencode::OPENCODE,
-];
+static REGISTERED: [&dyn Harness; 4] =
+    [&CLAUDE_CODE, &super::codex::CODEX, &super::cursor::CURSOR, &super::opencode::OPENCODE];
 
 /// Every harness a pane may run.
 pub fn registered() -> &'static [&'static dyn Harness] {
