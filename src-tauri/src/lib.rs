@@ -70,12 +70,12 @@ pub fn run() {
         Ok(Some(path)) => match launch_spec::apply_file(&path, &gate) {
             Ok(()) => pending.set(),
             Err(why) => {
-                eprintln!("fleetor-shell --launch {}: {why}", path.display());
+                eprintln!("fLeetor --launch {}: {why}", path.display());
                 std::process::exit(2);
             }
         },
         Err(why) => {
-            eprintln!("fleetor-shell: {why}");
+            eprintln!("fLeetor: {why}");
             std::process::exit(2);
         }
     }
