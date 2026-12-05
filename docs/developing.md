@@ -32,7 +32,7 @@ member, so it has its own `target/`:
 `FLEETOR_FLEET_BIN`, then next to the running executable, then `../target/<profile>/fleet`
 and `./target/<profile>/fleet` relative to the current directory. The sibling rung is what
 finds the CLI in the packaged app (§7); the last pair are dev fallbacks, so a bare
-`fleetor-shell` from `target/release` finds its CLI only from the repo root. Set
+`fLeetor` from `target/release` finds its CLI only from the repo root. Set
 `FLEETOR_FLEET_BIN` if you need another.
 
 ## 2. A run that costs nothing
@@ -65,7 +65,7 @@ reaps the first instance's panes. Outside a repo, a real `claude` pane loads no 
 ```bash
 export FLEETOR_TEST_ROOT="$HOME/harness/.fleetor-roots/$(basename "$(git rev-parse --show-toplevel)")"   # no "test" in the path: panes see paths under it
 FLEETOR_PANE_CMD=$PWD/tests/fake-pane/fake-pane.sh \
-  src-tauri/target/debug/fleetor-shell --launch spec.json
+  src-tauri/target/debug/fLeetor --launch spec.json
 ```
 
 `scripts/test-mode-demo.sh` does all of this in one command (Vite on 5199); add `--side` in
@@ -207,7 +207,7 @@ npm run package
 ```
 
 builds `fleet` in release, bundles it as the `externalBin` sidecar (`Contents/MacOS/fleet`),
-builds `FLEETOR.app` signed ad hoc, then writes `release/FLEETOR-<git sha>-arm64.dmg` with
+builds `fLeetor.app` signed ad hoc, then writes `release/fLeetor-<git sha>-arm64.dmg` with
 `hdiutil` (the Tauri dmg target drives Finder and fails headless, D-195) and prints the
 app path, the dmg path and its sha256. Apple Silicon only (D-190).
 
@@ -220,5 +220,5 @@ launches the built app in a Finder-like environment (`env -i`, `PATH=/usr/bin:/b
 spends nothing and cannot start a fleet (D-191).
 
 A downloaded ad-hoc app is quarantined: `xattr -dr com.apple.quarantine
-/Applications/FLEETOR.app`. A locally built one is not. Signed and notarized releases are
+/Applications/fLeetor.app`. A locally built one is not. Signed and notarized releases are
 a recipe, not a pipeline yet: see `docs/roadmap/37-install.md`.

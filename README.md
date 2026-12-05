@@ -79,7 +79,7 @@ npm install
 npm run package
 ```
 
-It prints the paths of `FLEETOR.app` and `release/FLEETOR-<git sha>-arm64.dmg`, and the
+It prints the paths of `fLeetor.app` and `release/fLeetor-<git sha>-arm64.dmg`, and the
 DMG's sha256. Open the DMG, drag FLEETOR to Applications, and launch it from Finder. The
 `fleet` CLI ships inside the app, so it runs from anywhere, and it finds your agent CLIs
 through your login shell's PATH.
@@ -89,7 +89,7 @@ One that was downloaded (a DMG from a teammate or CI) carries a quarantine flag 
 Gatekeeper refuses; clear it once:
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/FLEETOR.app
+xattr -dr com.apple.quarantine /Applications/fLeetor.app
 ```
 
 To run from source instead, `npm run tauri dev` (see [`docs/developing.md`](docs/developing.md)).

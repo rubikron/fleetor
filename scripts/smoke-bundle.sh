@@ -3,7 +3,7 @@
 # Sends nothing to any pane and starts no fleet: the shell opens on its start gate.
 set -e
 cd "$(dirname "$0")/.."
-app=${1:-src-tauri/target/release/bundle/macos/FLEETOR.app}
+app=${1:-src-tauri/target/release/bundle/macos/fLeetor.app}
 app=$(cd "$app" && pwd)
 fail() { echo "smoke-bundle: $*" >&2; exit 1; }
 
@@ -19,7 +19,7 @@ finder() { (cd / && exec env -i HOME="$tmp/home" PATH=/usr/bin:/bin FLEETOR_PANE
 out=$(finder "$app/Contents/MacOS/fleet" roster 2>&1) && fail "bundled fleet answered with no socket"
 case "$out" in *FLEET_SOCKET*) ;; *) fail "bundled fleet did not refuse by name: $out" ;; esac
 
-(cd / && exec env -i HOME="$tmp/home" PATH=/usr/bin:/bin FLEETOR_PANE_CMD="$tmp/fake-pane.sh" "$app/Contents/MacOS/fleetor-shell" >"$tmp/shell.log" 2>&1) &
+(cd / && exec env -i HOME="$tmp/home" PATH=/usr/bin:/bin FLEETOR_PANE_CMD="$tmp/fake-pane.sh" "$app/Contents/MacOS/fLeetor" >"$tmp/shell.log" 2>&1) &
 pid=$!
 sleep 6
 kill -0 "$pid" 2>/dev/null || fail "the shell exited within 6 s: $(cat "$tmp/shell.log")"
