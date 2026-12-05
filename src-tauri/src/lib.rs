@@ -97,6 +97,15 @@ pub fn run() {
             // session" instead of "forever" (`orphans.rs`).
             orphans::sweep();
 
+            // No login copy outlives a launch, whichever build planted it (D-225).
+            let removed = placement::login_sweep::sweep(&placement::Layout::for_operator());
+            if !removed.is_empty() {
+                eprintln!(
+                    "fleetor: removed {} login copies from pane config dirs (D-225)",
+                    removed.len()
+                );
+            }
+
             // Then freeze what those panes were writing, so the session that just
             // ended is a History row on the start gate rather than only after the
             // next fleet starts (D-085).

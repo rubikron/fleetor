@@ -459,6 +459,9 @@ pub fn seed_reopen(shell: &Path, runs: &Path, id: &str) -> Result<Reopened, Stri
         .and_then(|v| v.as_str())
         .ok_or_else(|| format!("run {id} records no session directory"))?
         .to_string();
+    if !plain_id(&sessions) {
+        return Err(format!("run {id} records {sessions:?}, which is not a session directory"));
+    }
 
     // The board and the message history come with the log, which is the whole
     // reason R1 copies it rather than starting empty.
@@ -1159,7 +1162,7 @@ pub fn delete(runs: &Path, shell: &Path, id: &str) -> Result<(), String> {
     let remaining = list(runs);
     write_index(runs, &remaining).map_err(|e| e.to_string())?;
 
-    if let Some(ref sid) = sessions {
+    if let Some(ref sid) = sessions.filter(|sid| plain_id(sid)) {
         let still_used = remaining.iter().any(|r| r.sessions.as_deref() == Some(sid.as_str()));
         if !still_used {
             let _ = std::fs::remove_dir_all(crate::placement::pane_config_run(
@@ -1180,10 +1183,14 @@ pub fn events(runs: &Path, id: &str, after: i64) -> Result<Vec<(i64, FleetEvent)
 /// Resolve `id` to a directory, refusing anything that is not a plain name.
 /// The id reaches this module from the webview, so `..` has to die here rather
 /// than be assumed impossible upstream.
+/// A run or sessions id that can only name a child directory: no separator, no `..`.
+fn plain_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == ':')
+}
+
 pub(crate) fn run_dir(runs: &Path, id: &str) -> Result<PathBuf, String> {
-    let plain = !id.is_empty()
-        && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == ':');
-    if !plain {
+    if !plain_id(id) {
         return Err(format!("{id:?} is not a run id"));
     }
     let dir = runs.join(id);

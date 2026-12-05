@@ -82,6 +82,7 @@ pub mod spawn;
 /// runs, and this is the form they move onto. See the module's own doc comment for
 /// what that means and what is asserted in the meantime.
 pub mod harness;
+pub mod login_sweep;
 
 /// **Codex — the second harness's answers, and the first non-Claude one** (WP-25
 /// phase 2, #26).
@@ -843,6 +844,7 @@ fn place_orch(
     );
 
     let config_dir = layout.pane_config(&context.sessions, pane);
+    refuse_linked_config(layout, &config_dir)?;
     notices.extend(
         harness.seed_config_dir(
             &Seed::new(&config_dir, target, host.operator_home.as_deref())
@@ -982,6 +984,7 @@ fn place_worker(
         Some(login) => seed.on_the_operators_plan(login),
         None => seed,
     };
+    refuse_linked_config(layout, &config_dir)?;
     notices.extend(harness.seed_config_dir(&seed)?);
     let brief = &harness.spec().brief;
     if let Some(rel) = brief.worktree_file {
@@ -993,6 +996,14 @@ fn place_worker(
     // picker (see [`place`]'s doc comment).
     let home = layout.worker_home(slot);
     spawn::seed_worker_home(&home, slot)?;
+    let isolation = &harness.spec().isolation;
+    if login.is_some() && isolation.private_home && isolation.operator_store_follows_home {
+        let operator_home =
+            host.operator_home.as_deref().ok_or_else(|| no_operator_login(harness))?;
+        spawn::link_operator_keychains(&home, operator_home)?;
+    } else {
+        spawn::unlink_operator_keychains(&home)?;
+    }
 
     // The Fence learns about rustup (D-069). `None` when this machine has no
     // rustup at all, and then the two settings are absent from the command rather
@@ -1445,7 +1456,7 @@ fn no_operator_login(harness: &'static dyn Harness) -> String {
     let spec = harness.spec();
     format!(
         "this seat runs on your {} login, but no {} login was readable on this machine. \
-         Run `{}`{}, then start the fleet again.",
+         Run `{}` in your own terminal{}, then start the fleet again.",
         spec.name,
         spec.name,
         spec.login.command,
@@ -1454,6 +1465,22 @@ fn no_operator_login(harness: &'static dyn Harness) -> String {
             None => String::new(),
         }
     )
+}
+
+/// Refuse a config dir that is, or sits under, a link inside `_shell`: a pane
+/// could have planted one at the operator's own files, and seeding writes and
+/// deletes there.
+fn refuse_linked_config(layout: &Layout, config_dir: &Path) -> Result<(), String> {
+    let shell = layout.shell();
+    for dir in config_dir.ancestors().take_while(|d| d.starts_with(&shell)) {
+        if std::fs::symlink_metadata(dir).is_ok_and(|m| m.file_type().is_symlink()) {
+            return Err(format!(
+                "{} is a link; a pane config dir must be FLEETOR's own",
+                dir.display()
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// What the operator is told when `orch` spawns on its own config dir (WP-14).

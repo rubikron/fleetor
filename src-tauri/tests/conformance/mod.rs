@@ -180,9 +180,12 @@ impl Pass {
         init_repo(&target);
 
         let context = conformance_context();
+        let operator_home = root.join("operator-home");
+        std::fs::create_dir_all(operator_home.join("Library").join("Keychains")).unwrap();
         let host = Host {
             fleet_bin: Some(root.join("fleet")),
             operator_logins: vec![a_login(spec)],
+            operator_home: Some(operator_home),
             ..Host::bare()
         };
 
@@ -356,8 +359,12 @@ impl Pass {
     /// `fleet` binary: the machine's own lines plus the placement's, as `fleet.rs`
     /// emits them. The orchestrator if this harness takes it, else a worker.
     pub fn notices_without_fleet_bin(&self) -> Vec<(NoticeLevel, String)> {
-        let host =
-            Host { fleet_bin: None, operator_logins: vec![a_login(self.spec)], ..Host::bare() };
+        let host = Host {
+            fleet_bin: None,
+            operator_logins: vec![a_login(self.spec)],
+            operator_home: self.host.operator_home.clone(),
+            ..Host::bare()
+        };
         let (pane, spec) = if self.spec.takes_the_operators_seat() {
             (PaneId::Orch, PaneSpec::orch(self.harness))
         } else {
@@ -828,7 +835,7 @@ pub fn pane_of(seat: &str) -> PaneId {
 
 /// A stand-in operator login for one harness, so a worker places.
 fn a_login(spec: &'static HarnessSpec) -> (&'static str, placement::OperatorLogin) {
-    (spec.name, placement::OperatorLogin::new("{}".to_string()))
+    (spec.name, placement::OperatorLogin::new())
 }
 
 /// The briefs and launch values every pass hands in.

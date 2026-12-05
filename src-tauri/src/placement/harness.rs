@@ -515,11 +515,9 @@ pub struct ConfigAndCredentialIsolation {
     /// but *unsearchable* (`plan-worker-notes.md` §2). `false` for codex, whose
     /// `auth.json` is found through [`config_env`](Self::config_env) instead.
     ///
-    /// **What this field decides is not whether a plan seat can work** — C73
-    /// measured that it can, by planting the credential in the pane's own
-    /// configuration directory. It decides whether a fenced pane can reach the
-    /// operator's store *by itself*, which is what the conformance suite asserts
-    /// the failure of.
+    /// With [`private_home`](Self::private_home) also `true`, a worker's private
+    /// `HOME` gets `Library/Keychains` linked to the operator's, so it reaches the
+    /// operator's own store with nothing copied (D-226).
     pub operator_store_follows_home: bool,
     /// Whether a fenced pane of this harness is given a private `HOME` at all.
     /// `true`: the Fence still wants one for `~/.ssh`, shell profiles and the
@@ -925,51 +923,25 @@ impl ProjectIdentityAndTrust {
 /// **`Clone` but no longer `Copy`** (#30). [`main_repository`](Self::main_repository)
 /// is an owned path because it is *derived* from the cwd rather than handed in
 /// alongside it, and there is nowhere for a borrow of it to live.
-/// **The operator's own credential, read once before any pane exists** (C73, C75).
+/// **Proof the operator has a login this harness can reach, and nothing else**
+/// (D-225, D-226). It carries no credential: FLEETOR never reads, copies or holds
+/// one. Each pane reaches the operator's own store by link, so a refresh by any
+/// holder reaches every other.
 ///
-/// An opaque document and nothing more. What it contains is the harness's own
-/// business — Claude Code's is a JSON object, codex's is the contents of an
-/// `auth.json` — and this type deliberately cannot be inspected, only written,
-/// so no code path outside a harness can grow a dependency on one vendor's shape.
-///
-/// **Constructed in exactly one place**, [`Harness::read_operator_login`], which
-/// is reached from `Host::discover_for_the_gate` and from nothing else. That is
-/// the property the whole design rests on: the read happens in an *unfenced*
-/// process, on the operator's own `HOME`, with their login keychain on the search
-/// list — the one moment it is reachable at all (`plan-worker-notes.md` §2).
-///
-/// **It is narrowed by the harness that reads it.** Claude Code's login keychain
-/// item carries more than Claude Code's credential — on a machine with MCP
-/// servers configured it also holds third-party OAuth tokens with their own
-/// refresh tokens and client secrets — so the reader hands over the
-/// `claudeAiOauth` object and never the item (`plan-worker-notes.md` §9).
-///
-/// `Debug` is implemented by hand and prints no bytes: this value ends up on a
-/// [`Seed`], and a `Seed` is `Debug`.
-#[derive(Clone, PartialEq, Eq)]
-pub struct OperatorLogin {
-    document: String,
-}
+/// Constructed only by [`Harness::read_operator_login`], which checks the store
+/// exists without opening its contents.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OperatorLogin(());
 
 impl OperatorLogin {
-    /// Wrap a credential document a harness has just read and narrowed.
-    pub fn new(document: String) -> Self {
-        Self { document }
-    }
-
-    /// The document, for the one caller that writes it into a pane's own
-    /// configuration directory.
-    pub fn document(&self) -> &str {
-        &self.document
+    pub fn new() -> Self {
+        Self(())
     }
 }
 
-impl std::fmt::Debug for OperatorLogin {
-    /// **Says the length and never the bytes.** Every value on a [`Seed`] reaches
-    /// a `{:?}` somewhere eventually — a test failure, a notice, a log line — and
-    /// a credential that formats itself is a credential in a transcript.
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "OperatorLogin({} bytes, redacted)", self.document.len())
+impl Default for OperatorLogin {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -1000,8 +972,8 @@ pub struct Seed<'a> {
     /// A `PaneId` here would read more precisely and would have no safe default at
     /// all under the builder shape C39 settled on.
     pub operators_own_seat: bool,
-    /// The operator's login to plant in this pane's configuration directory.
-    /// `None` on the operator's own seat, which keeps its own.
+    /// Set when this pane runs on the operator's login: the seeder links the pane
+    /// to the operator's own store (D-226). `None` on a stand-in pane.
     pub operator_login: Option<&'a OperatorLogin>,
     /// The pane's own configuration directory. **Every byte this call writes lands
     /// under here**, and a harness that writes anywhere else is the bug this field
@@ -1105,9 +1077,7 @@ impl<'a> Seed<'a> {
         Self { operators_own_seat: true, ..self }
     }
 
-    /// The same seed, running on the operator's own login (C73, C75).
-    ///
-    /// **Takes the credential, so the state cannot be half-set.**
+    /// The same seed, running on the operator's own login (D-226).
     pub fn on_the_operators_plan(self, login: &'a OperatorLogin) -> Self {
         Self { operator_login: Some(login), ..self }
     }
@@ -1259,33 +1229,13 @@ pub trait Harness: std::fmt::Debug + Send + Sync + 'static {
     /// nothing of the operator's is being overridden in it.
     fn seed_config_dir(&self, seed: &Seed<'_>) -> Result<Vec<(NoticeLevel, String)>, String>;
 
-    /// **Read the operator's own credential, so a seat can spend their plan**
-    /// (C73, C75) — or `None` when this harness has no such credential, or this
-    /// machine has no login in it.
+    /// **Whether the operator already has a login this harness's panes can
+    /// reach** (D-225, D-226). Checks the store exists and never opens its
+    /// contents. `None` refuses the seat, naming the login command to run in the
+    /// operator's own terminal: no pane is ever asked to log in.
     ///
-    /// **The one process read in the whole feature, and it is deliberately not in
-    /// [`crate::placement`]'s call graph.** It is reached from
-    /// `Host::discover_for_the_gate` and from nowhere else, which is what
-    /// `tests/placement_reads_nothing.rs` exists to keep true. The timing is the
-    /// mechanism, not a convenience: FLEETOR is unsandboxed when the gate runs, so
-    /// the operator's `HOME` is theirs and their login keychain is on the search
-    /// list. A pane cannot do this for itself — a private `HOME` removes the
-    /// keychain from that list entirely (`plan-worker-notes.md` §2).
-    ///
-    /// `operator_home` is the operator's own `HOME`, the same value
-    /// [`Seed::operator_home`] carries, and `None` on a machine nobody looked at.
-    /// A harness whose credential is a system store rather than a file under that
-    /// home ignores it, as Claude Code's reader does.
-    ///
-    /// **The implementation narrows before it returns.** A vendor's credential
-    /// store may hold credentials that are not this vendor's — Claude Code's
-    /// keychain item carries third-party MCP OAuth tokens on a machine with MCP
-    /// servers configured — and handing those to a fenced pane would leak
-    /// credentials with nothing to do with FLEETOR (`plan-worker-notes.md` §9).
-    ///
-    /// The default is `None`: a harness that has not answered this cannot take a
-    /// plan seat, which fails toward the fleet's key rather than toward a pane
-    /// that looks healthy while logged out.
+    /// Reached from `Host::discover` only, where FLEETOR still has the operator's
+    /// own `HOME`. A harness whose store is a system one ignores `operator_home`.
     fn read_operator_login(
         &self,
         operator_home: Option<&std::path::Path>,
