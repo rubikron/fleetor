@@ -158,10 +158,8 @@ fn branches(repo: &Path) -> Vec<String> {
 fn host_for_worker(fleet_bin: &Path) -> Host {
     Host {
         fleet_bin: Some(fleet_bin.to_path_buf()),
-        operator_logins: vec![(
-            claude_code().spec().name,
-            placement::OperatorLogin::new("{}".to_string()),
-        )],
+        operator_logins: vec![(claude_code().spec().name, placement::OperatorLogin::new())],
+        operator_home: Some(fleet_bin.with_file_name("operator-home")),
         ..Host::bare()
     }
 }
@@ -194,7 +192,11 @@ fn walk(dir: &Path) -> Vec<PathBuf> {
 /// machine has no rustup, no login and no stand-in pane program, and placing `orch`
 /// must not care.
 fn host_with_fleet_bin(at: &Path) -> Host {
-    Host { fleet_bin: Some(at.to_path_buf()), ..Host::bare() }
+    Host {
+        fleet_bin: Some(at.to_path_buf()),
+        operator_home: Some(at.with_file_name("operator-home")),
+        ..Host::bare()
+    }
 }
 
 // --- what the machine is missing ------------------------------------------------

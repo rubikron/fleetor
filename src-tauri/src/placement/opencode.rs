@@ -343,7 +343,7 @@ impl Harness for OpenCode {
 
     /// D-140: the login is opencode's own store, so there is nothing to carry.
     fn read_operator_login(&self, _operator_home: Option<&Path>) -> Option<OperatorLogin> {
-        Some(OperatorLogin::new(String::new()))
+        Some(OperatorLogin::new())
     }
 
     fn diagnose(&self, facts: &MachineFacts<'_>) -> HarnessReadiness {

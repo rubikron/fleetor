@@ -24,9 +24,6 @@ use fleetor_shell::guardrail;
 use fleetor_shell::placement::{self, Host, Layout, PaneSpec, Placed};
 use fleetor_shell::prompts::PaneContext;
 
-/// The stand-in login the bench gives Claude Code, so a worker places by default.
-const BENCH_LOGIN: &str = r#"{"claudeAiOauth":{"accessToken":"bench-stand-in"}}"#;
-
 /// A whole installation in a scratch directory: the four arguments [`place`] takes,
 /// side by side, and the disk they are allowed to touch.
 pub struct Bench {
@@ -66,12 +63,17 @@ impl Bench {
         let target = root.join("repo");
         init_repo(&target);
 
+        // A stand-in operator HOME, so a worker's keychain link has a target (D-226).
+        let operator_home = root.join("operator-home");
+        std::fs::create_dir_all(operator_home.join("Library").join("Keychains")).unwrap();
+
         let host = Host {
             fleet_bin: Some(root.join("fleet")),
             operator_logins: vec![(
                 fleetor_shell::placement::harness::claude_code().spec().name,
-                placement::OperatorLogin::new(BENCH_LOGIN.to_string()),
+                placement::OperatorLogin::new(),
             )],
+            operator_home: Some(operator_home),
             ..Host::bare()
         };
 
@@ -87,19 +89,11 @@ impl Bench {
         dir
     }
 
-    /// **Give this machine an operator login for one harness** (C75), the way
+    /// Give this machine an operator login for one harness, the way
     /// `Host::discover` would on a machine the operator is logged in on.
-    ///
-    /// The document is a stand-in and is never parsed by anything a placement
-    /// reaches: `OperatorLogin` is opaque by construction, and the harnesses write
-    /// it verbatim. What a test asserts is *where it lands and what it replaces*,
-    /// which is exactly what a real credential would be asserted on — so nothing
-    /// here needs the operator's own.
-    pub fn operator_logs_in(&mut self, harness: &'static str, document: &str) {
+    pub fn operator_logs_in(&mut self, harness: &'static str) {
         self.host.operator_logins.retain(|(name, _)| *name != harness);
-        self.host
-            .operator_logins
-            .push((harness, placement::OperatorLogin::new(document.to_string())));
+        self.host.operator_logins.push((harness, placement::OperatorLogin::new()));
     }
 
     /// Place a pane for real, and hand back what a caller would get.

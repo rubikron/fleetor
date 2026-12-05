@@ -292,6 +292,10 @@ def arm_env(name: str, config_dir: Path, home: Path, doc) -> dict:
         # `fenced-creds-file` differs from its control by the planted file
         # alone — nothing is added to its environment, which is the point.
         pass
+    elif name == "fenced-keychain-link":
+        # #90 / D-225: private HOME, but its Library/Keychains links to the
+        # operator's, and the unsuffixed credential namespace is selected as on orch.
+        env["CLAUDE_SECURESTORAGE_CONFIG_DIR"] = ""
     elif name == "fenced-oauth-env":
         oauth = doc.get("claudeAiOauth") or {}
         env["CLAUDE_CODE_OAUTH_TOKEN"] = oauth.get("accessToken") or doc.get("__bare__", "")
@@ -352,6 +356,10 @@ def run_pty_arm(name: str, cwd: Path, work: Path, args, doc) -> dict:
         shutil.rmtree(home)
     seed_worker_home(home)
 
+    if name == "fenced-keychain-link":
+        (home / "Library").mkdir(parents=True, exist_ok=True)
+        (home / "Library" / "Keychains").symlink_to(Path.home() / "Library" / "Keychains")
+
     planted = {"planted": False}
     if name == "fenced-creds-file":
         planted = plant_credentials(config_dir, doc)
@@ -400,6 +408,9 @@ def run_pty_arm(name: str, cwd: Path, work: Path, args, doc) -> dict:
     elif name == "fenced-creds-file":
         ok = bool(plan) and not login
         expectation = "reads a plan if CLAUDE_CONFIG_DIR is a store claude will read (Q3)"
+    elif name == "fenced-keychain-link":
+        ok = bool(plan) and not login and not cred_path.is_file()
+        expectation = "reads a plan from the operator's keychain, nothing copied (#90)"
     else:
         ok = bool(plan) and not login
         expectation = "reads a plan if CLAUDE_CODE_OAUTH_TOKEN takes this credential (Q4)"
@@ -432,7 +443,9 @@ def run_pty_arm(name: str, cwd: Path, work: Path, args, doc) -> dict:
     }
 
 
-ARMS = ["control-unfenced", "control-fenced", "fenced-creds-file", "fenced-oauth-env"]
+ARMS = ["control-unfenced", "control-fenced", "fenced-creds-file", "fenced-oauth-env", "fenced-keychain-link"]
+# These read the login out of the keychain and hand it to the pane (D-225).
+TOKEN_ARMS = ["fenced-creds-file", "fenced-oauth-env"]
 
 
 def main():
@@ -446,11 +459,18 @@ def main():
     p.add_argument("--seconds", type=float, default=12.0)
     p.add_argument("--rows", type=int, default=40)
     p.add_argument("--cols", type=int, default=120)
+    p.add_argument("--copy-token", action="store_true",
+                   help="also run the arms that read and copy the login (D-225 forbids this in FLEETOR)")
     args = p.parse_args()
 
     wanted = ARMS if args.arm == "all" else [args.arm]
+    if not args.copy_token:
+        if args.arm in TOKEN_ARMS:
+            emit(f"REFUSED: {args.arm} copies the operator's login; pass --copy-token to run it.")
+            return 1
+        wanted = [a for a in wanted if a not in TOKEN_ARMS]
 
-    doc = read_credential()
+    doc = read_credential() if any(a in TOKEN_ARMS for a in wanted) else {}
     if doc is None:
         emit("SKIP: no `%s` entry in the login keychain." % KEYCHAIN_SERVICE)
         emit("      Nothing to hand in; this probe measures a credential it did not create.")

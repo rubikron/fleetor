@@ -209,7 +209,7 @@ impl Harness for Cursor {
     /// (D-128), so nothing is planted: the document is empty and only says a
     /// login exists. `authInfo` in `~/.cursor/cli-config.json` is that evidence.
     fn read_operator_login(&self, operator_home: Option<&Path>) -> Option<OperatorLogin> {
-        operator_auth(operator_home?).ok().flatten().map(|_| OperatorLogin::new(String::new()))
+        operator_auth(operator_home?).ok().flatten().map(|_| OperatorLogin::new())
     }
 
     fn diagnose(&self, facts: &MachineFacts<'_>) -> HarnessReadiness {
