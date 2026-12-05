@@ -22,12 +22,12 @@ run in this order.
    default store's (runs 1–5).
 2. **`data_directory` is ignored on macOS.** Run 6 read the default store's value.
 3. **WebKit keys the default store by executable name, not by the bundle identifier.**
-   Stores land in `~/Library/WebKit/<executable>/` (`fleetor-shell` for the debug
+   Stores land in `~/Library/WebKit/<executable>/` (`fLeetor` for the debug
    binary). An identified store is `WebsiteDataStore/<the 16 bytes as a UUID>/` beneath
    it. Two instances of the same binary therefore share the default store whatever their
    `identifier`, which is why test mode needs its own store.
 4. **A store lives outside the test root.** `rm -rf $FLEETOR_TEST_ROOT` leaves
-   `~/Library/WebKit/fleetor-shell/WebsiteDataStore/<uuid>/` behind, as `rm -rf ~/.fleetor`
+   `~/Library/WebKit/fLeetor/WebsiteDataStore/<uuid>/` behind, as `rm -rf ~/.fleetor`
    leaves the default store today. A tester that makes many roots accumulates one small
    directory per root.
 
