@@ -69,7 +69,7 @@ cargo build -q -p fleetor-cli --bin fleet
 (cd src-tauri && TAURI_CONFIG="{\"build\":{\"devUrl\":\"http://localhost:$PORT\"}}" cargo build -q)
 # A name of its own in the Dock and Cmd-Tab.
 BIN=src-tauri/target/debug/fleetor-wp39-$NAME
-cp src-tauri/target/debug/fleetor-shell "$BIN"
+cp src-tauri/target/debug/fLeetor "$BIN"
 
 VITE=
 APP=
@@ -92,7 +92,7 @@ APP=$!
 
 export FLEET_SOCKET="$ROOT/_shell/fleet.sock" FLEETOR_PANE=operator
 until [ -S "$FLEET_SOCKET" ]; do
-  kill -0 "$APP" 2>/dev/null || { echo "fleetor-shell exited early" >&2; exit 1; }
+  kill -0 "$APP" 2>/dev/null || { echo "fLeetor exited early" >&2; exit 1; }
   sleep 0.2
 done
 sleep 3

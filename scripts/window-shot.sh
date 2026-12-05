@@ -12,7 +12,7 @@ if !CGPreflightScreenCaptureAccess() { print("denied"); exit(0) }
 let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
 for w in list {
   let owner = (w[kCGWindowOwnerName as String] as? String ?? "").lowercased()
-  if (owner == "fleetor" || owner == "fleetor-shell"), (w[kCGWindowLayer as String] as? Int) == 0 {
+  if (owner == "fLeetor" || owner == "fleetor" || owner == "fleetor-shell"), (w[kCGWindowLayer as String] as? Int) == 0 {
     print(w[kCGWindowNumber as String] as? Int ?? 0); exit(0)
   }
 }
