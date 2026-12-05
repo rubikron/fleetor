@@ -358,10 +358,7 @@ pub(super) fn worker_command_with(
             cmd.env(var, value);
         }
     }
-    // Checkpoint 4, off the spec: where this pane's own configuration lives. The
-    // credential half of checkpoint 6 is deliberately absent here rather than set
-    // empty — a fenced pane is never handed the key to the operator's login, and
-    // the scrub below is what makes that true against an inherit.
+    // Checkpoint 4, off the spec: where this pane's own configuration lives.
     cmd.env(spec.config_dir.env_var, config_dir);
     cmd.env(spec.isolation.config_env, config_dir);
     // Checkpoint 3's model channel. `None` names nothing and the vendor's own
@@ -373,12 +370,13 @@ pub(super) fn worker_command_with(
     //
     // Not "don't set it" — *unset* it. The worker inherits the operator's
     // environment, and an `ANTHROPIC_API_KEY` sitting in their shell profile is
-    // enough to park the pane on an api-key approval prompt forever (L2). The
-    // same is true of `CLAUDE_SECURESTORAGE_CONFIG_DIR` for a different reason
-    // (WP-14): `orch` sets it, empty, to reach the operator's own Keychain entry,
-    // and removing it here is what stops a fenced pane ever being handed the key
-    // to the operator's login — its login is planted in its own config dir.
+    // enough to park the pane on an api-key approval prompt forever (L2).
     let scrubbed = scrub(&mut cmd, spec.credentials.scrubbed_env);
+    // The operator's own keychain entry, as on `orch` (D-226); reachable because
+    // `link_operator_keychains` put it on the private HOME's search list.
+    if let Some(var) = spec.isolation.credential_env {
+        cmd.env(var, "");
+    }
     for (var, value) in harness.pane_env(&seat) {
         cmd.env(var, value);
     }
@@ -700,9 +698,51 @@ pub(super) fn seed_worker_home(dir: &Path, slot: u8) -> Result<(), String> {
     }
     let text =
         format!("[user]\n\tname = fleet worker-{slot}\n\temail = worker-{slot}@fleetor.local\n");
-    let tmp = dir.join(".gitconfig.tmp");
-    std::fs::write(&tmp, text).map_err(|e| format!("write {}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, &file).map_err(|e| format!("install {}: {e}", file.display()))
+    crate::safe_write::replace(&file, text)
+}
+
+/// Link a worker's private `HOME` to the operator's keychains, so the pane finds
+/// the login the operator already has and nothing is copied (D-226).
+///
+/// Only ever deletes a link. A worker can redirect its own `HOME` or `Library`, so
+/// a real directory or file at the link's path is refused, never removed: it may
+/// be the operator's own keychains.
+pub(super) fn link_operator_keychains(home: &Path, operator_home: &Path) -> Result<(), String> {
+    let target = operator_home.join("Library").join("Keychains");
+    let library = home.join("Library");
+    refuse_symlink(home)?;
+    std::fs::create_dir_all(&library).map_err(|e| format!("create {}: {e}", library.display()))?;
+    refuse_symlink(&library)?;
+    let link = library.join("Keychains");
+    if std::fs::read_link(&link).is_ok_and(|t| t == target) {
+        return Ok(());
+    }
+    unlink_operator_keychains(home)?;
+    std::os::unix::fs::symlink(&target, &link).map_err(|e| format!("link {}: {e}", link.display()))
+}
+
+/// Remove a worker home's keychains link, so a slot reused by a harness that is
+/// not linked cannot reach the operator's keychain. Refuses anything but a link.
+pub(super) fn unlink_operator_keychains(home: &Path) -> Result<(), String> {
+    let link = home.join("Library").join("Keychains");
+    match std::fs::symlink_metadata(&link) {
+        Ok(m) if m.file_type().is_symlink() => {
+            std::fs::remove_file(&link).map_err(|e| format!("remove {}: {e}", link.display()))
+        }
+        Ok(_) => {
+            Err(format!("{} is not a link FLEETOR made; refusing to touch it", link.display()))
+        }
+        Err(_) => Ok(()),
+    }
+}
+
+fn refuse_symlink(path: &Path) -> Result<(), String> {
+    match std::fs::symlink_metadata(path) {
+        Ok(m) if m.file_type().is_symlink() => {
+            Err(format!("{} is a link; a worker home must be FLEETOR's own", path.display()))
+        }
+        _ => Ok(()),
+    }
 }
 
 // --- the Rust toolchain (D-069) -----------------------------------------------
@@ -824,8 +864,7 @@ fn seed_fleet_rustup_home(dir: &Path, operator: &OperatorToolchain) -> Result<()
     if !settings.exists() {
         let source = operator.rustup_home.join("settings.toml");
         if source.is_file() {
-            std::fs::copy(&source, &settings)
-                .map_err(|e| format!("copy {}: {e}", source.display()))?;
+            crate::safe_write::copy(&source, &settings)?;
         }
     }
 
@@ -1437,11 +1476,10 @@ mod tests {
         );
     }
 
-    /// The other direction of the same seam: a worker inherits the app's
-    /// environment, and the app is about to set the variable that unlocks the
-    /// operator's own login. Unset it, the way `ANTHROPIC_API_KEY` is unset.
+    /// A worker reaches the operator's own keychain entry, as `orch` does (D-226),
+    /// whatever value the app inherited.
     #[test]
-    fn a_worker_never_inherits_the_key_to_the_operators_keychain_entry() {
+    fn a_worker_selects_the_operators_keychain_entry() {
         let worker = worker_command(
             1,
             Path::new("/tmp"),
@@ -1451,7 +1489,7 @@ mod tests {
             None,
             &PaneContext::baked(),
         );
-        assert!(worker.get_env(ENV_CC_SECURESTORAGE_DIR).is_none());
+        assert_eq!(worker.get_env(ENV_CC_SECURESTORAGE_DIR), Some(std::ffi::OsStr::new("")));
     }
 
     /// L1 is not worker-only any more. `orch`'s dir is a fleet-owned directory

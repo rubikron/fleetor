@@ -133,7 +133,7 @@ fn stand_in_host() -> Host {
         pane_program: Some(fake_pane_script().display().to_string()),
         operator_logins: vec![(
             claude_code().spec().name,
-            fleetor_shell::placement::OperatorLogin::new("{}".to_string()),
+            fleetor_shell::placement::OperatorLogin::new(),
         )],
         inherited_path: std::env::var("PATH").unwrap_or_default(),
         ..Host::bare()

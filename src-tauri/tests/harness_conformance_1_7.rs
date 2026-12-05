@@ -467,14 +467,18 @@ fn checkpoint_6_configuration_and_credentials_are_isolated_by_the_named_mechanis
                 pass.spec.name,
             );
             assert_eq!(
-                env_on(&pass.worker, cred),
-                None,
-                "{}: a fenced pane is never handed the key to the operator's login",
+                env_on(&pass.worker, cred).as_deref(),
+                Some(""),
+                "{}: a worker reaches the operator's own login, as the attended seat does (D-226)",
                 pass.spec.name,
             );
+        }
+
+        if isolation.private_home && isolation.operator_store_follows_home {
+            let home = env_on(&pass.worker, "HOME").expect("a fenced pane is given a HOME");
             assert!(
-                pass.spec.credentials.scrubbed_env.contains(&cred),
-                "{}: {cred} is removed from a worker's command, so checkpoint 5 has to say so",
+                std::fs::read_link(Path::new(&home).join("Library").join("Keychains")).is_ok(),
+                "{}: the private HOME hides the operator's keychains, so the worker spawns logged out",
                 pass.spec.name,
             );
         }
@@ -501,17 +505,14 @@ fn checkpoint_6_configuration_and_credentials_are_isolated_by_the_named_mechanis
         }
 
         // **C73's second channel, measured rather than declared.** A harness whose
-        // operator store follows `HOME` is claiming that a fenced pane — which has
-        // a private one — cannot reach the operator's login by itself. On macOS
-        // that is the keychain search list, and it is readable in one command, so
-        // the claim is checked instead of believed. This is what makes a plan seat
-        // *need* the credential planted in its config dir: the failure asserted
-        // here is the reason that mechanism exists (`plan-worker-notes.md` §2).
-        // Only a pane given a private HOME is claimed unable to reach the store;
-        // one on the operator's HOME reaches it by design (D-128).
+        // operator store follows `HOME` claims a private HOME without the keychains
+        // link cannot reach the operator's login; that is why the link exists
+        // (D-226, `plan-worker-notes.md` §2). One on the operator's HOME reaches it
+        // by design (D-128).
         if isolation.operator_store_follows_home && isolation.private_home {
-            let home = env_on(&pass.worker, "HOME")
-                .expect("a harness whose store follows HOME must give the Fence one");
+            let home =
+                std::env::temp_dir().join(format!("fleetor-unlinked-home-{}", std::process::id()));
+            std::fs::create_dir_all(&home).unwrap();
             let fenced = std::process::Command::new("security")
                 .arg("list-keychains")
                 .env("HOME", &home)
@@ -529,10 +530,18 @@ fn checkpoint_6_configuration_and_credentials_are_isolated_by_the_named_mechanis
             }
         }
 
+        let installed: Vec<_> = pass
+            .host
+            .operator_home
+            .iter()
+            .flat_map(|home| std::fs::read_dir(home).into_iter().flatten().flatten())
+            .map(|entry| entry.file_name())
+            .filter(|name| name != "Library")
+            .collect();
         assert!(
-            pass.host.operator_home.is_none(),
-            "the pass places against a machine with nothing, which is what the next \
-             assertion is worth anything for",
+            installed.is_empty(),
+            "the pass places against a machine with no installation, which is what the next \
+             assertion is worth anything for: {installed:?}",
         );
         for (seat, placed) in pass.seats() {
             let dir = pass.config_dir(placed);

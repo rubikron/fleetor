@@ -209,7 +209,7 @@ impl Harness for Cursor {
     /// (D-128), so nothing is planted: the document is empty and only says a
     /// login exists. `authInfo` in `~/.cursor/cli-config.json` is that evidence.
     fn read_operator_login(&self, operator_home: Option<&Path>) -> Option<OperatorLogin> {
-        operator_auth(operator_home?).ok().flatten().map(|_| OperatorLogin::new(String::new()))
+        operator_auth(operator_home?).ok().flatten().map(|_| OperatorLogin::new())
     }
 
     fn diagnose(&self, facts: &MachineFacts<'_>) -> HarnessReadiness {
@@ -341,9 +341,7 @@ fn operator_auth(home: &Path) -> Result<Option<serde_json::Value>, String> {
 
 fn write_json(path: &Path, value: &serde_json::Value) -> Result<(), String> {
     let text = serde_json::to_string_pretty(value).map_err(|e| format!("encode: {e}"))?;
-    let tmp = path.with_extension("fleetor-tmp");
-    std::fs::write(&tmp, text).map_err(|e| format!("write {}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("install {}: {e}", path.display()))
+    crate::safe_write::replace(path, text)
 }
 
 /// Now as `YYYY-MM-DDTHH:MM:SS.000Z`, the shape Cursor writes `trustedAt` in.

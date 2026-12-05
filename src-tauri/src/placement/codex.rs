@@ -41,9 +41,8 @@
 //! [`Credentials::scrubbed_env`], applied by `spawn::worker_command_with` and
 //! returned on [`Placed::scrubbed`](super::Placed::scrubbed) so it is assertable
 //! as data rather than as an absence (C27, C30). **Nothing under a fenced pane's
-//! `pane-config/` holds the operator's credential** beyond the login planted by
-//! [`write_operator_login`]: their `auth.json` and provider bearer tokens are kept
-//! out of a worker's snapshot by [`OPERATORS_OWN_ENTRIES`] and
+//! `pane-config/` holds the operator's credential**: `auth.json` is a link to theirs
+//! ([`link_operator_login`], D-226), and provider bearer tokens are struck by
 //! [`strike_provider_credentials`].
 //!
 //! ## The seat decides whose login travels (#44, C9, C43)
@@ -63,14 +62,13 @@
 //!
 //! | | worker (`false`, the default) | orchestrator (`true`) |
 //! |---|---|---|
-//! | `auth.json` | planted from the operator's login | copied — [`OPERATORS_OWN_ENTRIES`] |
+//! | `auth.json` | linked to the operator's | linked to the operator's |
 //! | `[model_providers.*]` credentials | struck | inherited |
 //!
-//! **Copying the credential *in* is not writing *out*.** C6's snapshot-not-symlink
-//! rule is untouched: the pane's `CODEX_HOME` is still never written back, and the
-//! operator's real installation is still never written to — the copy is one-way,
-//! and `the_operators_installation_is_never_written_to` seeds an orchestrator as
-//! well as four workers to say so.
+//! **The login is C6's one exception.** A pane's refresh writes through the
+//! `auth.json` link into the operator's file, as their own terminal would (D-226);
+//! nothing else in the pane's `CODEX_HOME` is ever written back, and seeding writes
+//! nothing into `~/.codex`.
 //!
 //! ## Checkpoint 2 is a file in this directory, not a flag (#27, C3)
 //!
@@ -205,11 +203,8 @@ pub const OPERATOR_DIR: &str = ".codex";
 ///
 /// What is **not** here, and why, measured against a real installation:
 ///
-///  - `auth.json` — the operator's credential, which is **not on every seat's
-///    snapshot and is on the orchestrator's**. It is [`OPERATORS_OWN_ENTRIES`],
-///    below: a worker holds the fleet's credential and never the operator's (C9,
-///    D-062), and the operator's own pane holds their own login because that is
-///    what the seat is (#44, C43).
+///  - `auth.json` — the operator's credential, linked rather than copied by
+///    [`link_operator_login`] (D-226).
 ///  - `packages/` (**275 MB**) — the vendor's own downloaded release binaries.
 ///    Four panes' worth is a gigabyte of the same bytes, and `codex` is on the
 ///    pane's `PATH` already.
@@ -239,61 +234,51 @@ const SNAPSHOT_ENTRIES: &[&str] = &[
     "prompts",
 ];
 
-/// **What the snapshot carries in on the operator's own seat, and on no other**
-/// (#44, C9, C43).
-///
-/// A second list rather than a flag on [`SNAPSHOT_ENTRIES`]'s rows, and rather
-/// than a spec field, for [`WORKER_PROVIDER_SELECTION`]'s reason (C31, C41(b)):
-/// the two lists answer different questions. `SNAPSHOT_ENTRIES` is *what a codex
-/// pane needs to be the operator's pane* — preferences, catalog, skills, prompts —
-/// and it is the same list on every seat. This is *what only the operator's own
-/// seat may hold*, and it is the credential file. Folding them into one list of
-/// `(name, seat)` pairs would make every future preference answer a question it
-/// does not have — which is the shape a spec field would have forced too.
-///
-/// One name today, and a list rather than a constant because the vendor's
-/// credential storage is a directory whose shape it owns: `auth storage mode` is
-/// reported by `codex doctor --json` as `File` on this build, and a build that
-/// splits the file is one name added here rather than a mechanism.
-///
-/// **The direction is the whole safety argument.** This copies *in*; nothing here
-/// or anywhere in this module writes into the operator's installation, so C6's
-/// snapshot-not-symlink rule holds exactly as it did — a pane that refreshes its
-/// own token rewrites its own copy, and the operator's `~/.codex` never learns
-/// about it. Cost, stated: the reverse is also true, so a plan token refreshed
-/// inside the pane is not carried back to the operator's own installation, and a
-/// re-seed overwrites the pane's copy with the operator's again.
-const OPERATORS_OWN_ENTRIES: &[&str] = &["auth.json"];
-
-/// The one entry of [`OPERATORS_OWN_ENTRIES`] a plan-backed seat is given, named
-/// on its own because that seat receives it as a *document* rather than as a copy
-/// (C73, C75).
-///
-/// **Deliberately the same file.** Codex carries configuration and login in one
-/// directory (C6), so there is no second store to plant this in and no variable
-/// that would select one — which is exactly why codex needed no spike where
-/// Claude Code did.
+/// The operator's codex login, inside `~/.codex`. A pane's `auth.json` is a link
+/// to it and never a copy (D-225, D-226).
 const OPERATOR_CREDENTIAL_FILE: &str = "auth.json";
 
-/// Write the operator's login into a pane's own `CODEX_HOME`, at `0600`.
-///
-/// **Truncating rather than merging**, for the reason Claude Code's writer gives:
-/// a credential is one document with one writer, and a surviving stale half is a
-/// pane authenticating as something the operator no longer is.
-///
-/// The "never written back" rule (this module's header) is untouched: this writes
-/// *into* the pane's directory and never towards `~/.codex`.
-fn write_operator_login(dir: &Path, login: &OperatorLogin) -> Result<(), String> {
-    let path = dir.join(OPERATOR_CREDENTIAL_FILE);
-    std::fs::write(&path, login.document())
-        .map_err(|e| format!("write {}: {e}", path.display()))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
-            .map_err(|e| format!("chmod {}: {e}", path.display()))?;
+/// Point a pane's `auth.json` at the operator's own. Codex resolves the link when
+/// it saves (`resolve_auth_file`, 0.167.0), so a refresh in any pane lands in the
+/// operator's file and reaches every other holder: the one write-back C6's
+/// "never written back" gives up (D-226).
+fn link_operator_login(dir: &Path, operator_home: Option<&Path>) -> Result<(), String> {
+    let home = operator_home.ok_or("no operator HOME to find ~/.codex/auth.json in")?;
+    let target = home.join(OPERATOR_DIR).join(OPERATOR_CREDENTIAL_FILE);
+    let link = dir.join(OPERATOR_CREDENTIAL_FILE);
+    if std::fs::read_link(&link).is_ok_and(|t| t == target) {
+        return Ok(());
+    }
+    remove_login(dir)?;
+    std::os::unix::fs::symlink(&target, &link).map_err(|e| format!("link {}: {e}", link.display()))
+}
+
+/// Refuse a pane config dir that is, or resolves to, the operator's own
+/// `~/.codex`: a pane that redirected it must not get the operator's files
+/// overwritten by the snapshot or their login deleted.
+fn refuse_operators_dir(dir: &Path, operator_home: Option<&Path>) -> Result<(), String> {
+    let real = |p: &Path| std::fs::canonicalize(p).ok();
+    let redirected = std::fs::symlink_metadata(dir).is_ok_and(|m| m.file_type().is_symlink())
+        || operator_home
+            .is_some_and(|home| real(dir).is_some() && real(dir) == real(&home.join(OPERATOR_DIR)));
+    if redirected {
+        return Err(format!(
+            "{} is not FLEETOR's own config dir; refusing to touch it",
+            dir.display()
+        ));
     }
     Ok(())
+}
+
+/// Remove a pane's `auth.json`, whether a link or a copy an older run planted.
+fn remove_login(dir: &Path) -> Result<(), String> {
+    let path = dir.join(OPERATOR_CREDENTIAL_FILE);
+    match std::fs::remove_file(&path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            Err(format!("remove {}: {e}", path.display()))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Per-provider keys that carry, or reach, the operator's own credential — struck
@@ -899,7 +884,7 @@ impl Harness for CodexCli {
     fn read_operator_login(&self, operator_home: Option<&Path>) -> Option<OperatorLogin> {
         let home = operator_home?;
         let path = home.join(OPERATOR_DIR).join(OPERATOR_CREDENTIAL_FILE);
-        std::fs::read_to_string(path).ok().map(OperatorLogin::new)
+        path.is_file().then(OperatorLogin::new)
     }
 
     fn spec(&self) -> &'static HarnessSpec {
@@ -1062,6 +1047,7 @@ fn install(
     let dir = seed.config_dir;
     let seat = seat_label(dir);
     let mut notices = Vec::new();
+    refuse_operators_dir(dir, seed.operator_home)?;
     std::fs::create_dir_all(dir)
         .map_err(|e| format!("create config dir {}: {e}", dir.display()))?;
 
@@ -1074,26 +1060,13 @@ fn install(
         for entry in SNAPSHOT_ENTRIES {
             copy_into(&source.join(entry), &dir.join(entry))?;
         }
-        if seed.operators_own_seat {
-            for entry in OPERATORS_OWN_ENTRIES {
-                copy_into(&source.join(entry), &dir.join(entry))?;
-            }
-        }
     }
 
-    // 1b. **The operator's login, on a fenced seat that spends their plan**
-    // (C73, C75). The same file `OPERATORS_OWN_ENTRIES` carries above, arriving
-    // by a different road on purpose: that copy reads the operator's directory at
-    // seed time, and this one writes a document `Host::discover` already read — so
-    // a plan seat works on a machine where `operator_home` is unknown, and there
-    // is exactly one moment the credential is taken.
-    //
-    // **Not folded into the branch above.** They answer different questions —
-    // *is this the operator's own pane* and *whose usage does this seat spend* —
-    // and C75 split them precisely because a plan-backed worker is the
-    // combination the single boolean could not spell.
-    if let Some(login) = seed.operator_login {
-        write_operator_login(dir, login)?;
+    // 1b. The operator's login, by link on every seat that runs on it (D-226).
+    if seed.operators_own_seat || seed.operator_login.is_some() {
+        link_operator_login(dir, seed.operator_home)?;
+    } else {
+        remove_login(dir)?;
     }
 
     // 2. The base document.
@@ -1158,10 +1131,7 @@ fn install(
     refuse_home_relative(&doc)?;
 
     // 5. Temp file, then rename.
-    let tmp = installed.with_extension("toml.tmp");
-    std::fs::write(&tmp, doc.to_string()).map_err(|e| format!("write {}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, &installed)
-        .map_err(|e| format!("install {}: {e}", installed.display()))?;
+    crate::safe_write::replace(&installed, doc.to_string())?;
     Ok(notices)
 }
 
@@ -1692,7 +1662,7 @@ fn copy_into(from: &Path, to: &Path) -> Result<(), String> {
             std::fs::create_dir_all(parent)
                 .map_err(|e| format!("create {}: {e}", parent.display()))?;
         }
-        std::fs::copy(from, to).map_err(|e| format!("copy {}: {e}", from.display()))?;
+        crate::safe_write::copy(from, to)?;
         return Ok(());
     }
     if !meta.is_dir() {
@@ -1774,9 +1744,7 @@ fn install_brief(dir: &Path, brief: &str) -> Result<String, String> {
         ));
     }
     let at = dir.join(BRIEF_FILE);
-    let tmp = at.with_extension("md.tmp");
-    std::fs::write(&tmp, brief).map_err(|e| format!("write {}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, &at).map_err(|e| format!("install {}: {e}", at.display()))?;
+    crate::safe_write::replace(&at, brief)?;
     Ok(at.to_string_lossy().into_owned())
 }
 

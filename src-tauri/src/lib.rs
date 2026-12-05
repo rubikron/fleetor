@@ -30,6 +30,7 @@ pub mod placement;
 pub mod prompts;
 pub mod pty;
 pub mod runs;
+pub mod safe_write;
 pub mod scoreboard;
 pub mod testbed;
 pub mod timeline;
@@ -96,6 +97,15 @@ pub fn run() {
             // gets a chance to — this is what bounds a missed teardown to "one
             // session" instead of "forever" (`orphans.rs`).
             orphans::sweep();
+
+            // No login copy outlives a launch, whichever build planted it (D-225).
+            let removed = placement::login_sweep::sweep(&placement::Layout::for_operator());
+            if !removed.is_empty() {
+                eprintln!(
+                    "fleetor: removed {} login copies from pane config dirs (D-225)",
+                    removed.len()
+                );
+            }
 
             // Then freeze what those panes were writing, so the session that just
             // ended is a History row on the start gate rather than only after the
