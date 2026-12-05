@@ -698,9 +698,7 @@ pub(super) fn seed_worker_home(dir: &Path, slot: u8) -> Result<(), String> {
     }
     let text =
         format!("[user]\n\tname = fleet worker-{slot}\n\temail = worker-{slot}@fleetor.local\n");
-    let tmp = dir.join(".gitconfig.tmp");
-    std::fs::write(&tmp, text).map_err(|e| format!("write {}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, &file).map_err(|e| format!("install {}: {e}", file.display()))
+    crate::safe_write::replace(&file, text)
 }
 
 /// Link a worker's private `HOME` to the operator's keychains, so the pane finds
@@ -866,8 +864,7 @@ fn seed_fleet_rustup_home(dir: &Path, operator: &OperatorToolchain) -> Result<()
     if !settings.exists() {
         let source = operator.rustup_home.join("settings.toml");
         if source.is_file() {
-            std::fs::copy(&source, &settings)
-                .map_err(|e| format!("copy {}: {e}", source.display()))?;
+            crate::safe_write::copy(&source, &settings)?;
         }
     }
 

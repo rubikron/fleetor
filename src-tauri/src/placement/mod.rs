@@ -1315,9 +1315,7 @@ pub(crate) fn write_into_checkout(cwd: &Path, rel: &str, text: &str) -> Result<(
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
     }
-    let tmp = path.with_extension("fleetor-tmp");
-    std::fs::write(&tmp, text).map_err(|e| format!("write {}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, &path).map_err(|e| format!("install {}: {e}", path.display()))?;
+    crate::safe_write::replace(&path, text)?;
     exclude_from_git(cwd, rel)
 }
 
@@ -1348,7 +1346,7 @@ fn exclude_from_git(cwd: &Path, rel: &str) -> Result<(), String> {
     }
     text.push_str(&line);
     text.push('\n');
-    std::fs::write(&exclude, text).map_err(|e| format!("write {}: {e}", exclude.display()))
+    crate::safe_write::replace(&exclude, text)
 }
 
 /// What the operator is told when the `fleet` binary is nowhere. Pinned by a test

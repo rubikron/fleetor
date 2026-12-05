@@ -168,9 +168,7 @@ fn set_path(root: &mut Value, dotted: &str, value: Value) {
 }
 
 fn write_atomically(file: &Path, text: &str) -> Result<(), String> {
-    let tmp = file.with_extension("tmp");
-    std::fs::write(&tmp, text).map_err(|e| format!("write {}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, file).map_err(|e| format!("install {}: {e}", file.display()))
+    crate::safe_write::replace(file, text)
 }
 
 /// The guardrail plugin (D-142): shapes opencode's tool input into what
@@ -316,8 +314,7 @@ impl Harness for OpenCode {
         };
 
         let brief = dir.join(BRIEF_FILE);
-        std::fs::write(&brief, seed.brief)
-            .map_err(|e| format!("write {}: {e}", brief.display()))?;
+        crate::safe_write::replace(&brief, seed.brief)?;
         let seat = seat_config(&format!("{{file:{}}}", brief.display()), None);
         for (key, value) in seat.as_object().expect("an object") {
             root[key] = value.clone();

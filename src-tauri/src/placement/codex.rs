@@ -1131,10 +1131,7 @@ fn install(
     refuse_home_relative(&doc)?;
 
     // 5. Temp file, then rename.
-    let tmp = installed.with_extension("toml.tmp");
-    std::fs::write(&tmp, doc.to_string()).map_err(|e| format!("write {}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, &installed)
-        .map_err(|e| format!("install {}: {e}", installed.display()))?;
+    crate::safe_write::replace(&installed, doc.to_string())?;
     Ok(notices)
 }
 
@@ -1665,7 +1662,7 @@ fn copy_into(from: &Path, to: &Path) -> Result<(), String> {
             std::fs::create_dir_all(parent)
                 .map_err(|e| format!("create {}: {e}", parent.display()))?;
         }
-        std::fs::copy(from, to).map_err(|e| format!("copy {}: {e}", from.display()))?;
+        crate::safe_write::copy(from, to)?;
         return Ok(());
     }
     if !meta.is_dir() {
@@ -1747,9 +1744,7 @@ fn install_brief(dir: &Path, brief: &str) -> Result<String, String> {
         ));
     }
     let at = dir.join(BRIEF_FILE);
-    let tmp = at.with_extension("md.tmp");
-    std::fs::write(&tmp, brief).map_err(|e| format!("write {}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, &at).map_err(|e| format!("install {}: {e}", at.display()))?;
+    crate::safe_write::replace(&at, brief)?;
     Ok(at.to_string_lossy().into_owned())
 }
 
