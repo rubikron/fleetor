@@ -66,10 +66,8 @@ pub(super) fn seed_json_document(harness: &dyn Harness, seed: &Seed<'_>) -> Resu
 
     // Write via a sibling temp file: a half-written seed file is a pane that boots
     // into onboarding, which is the failure this whole function exists to prevent.
-    let tmp = file.with_extension("json.tmp");
     let text = serde_json::to_string_pretty(&root).map_err(|e| format!("encode config: {e}"))?;
-    std::fs::write(&tmp, text).map_err(|e| format!("write {}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, &file).map_err(|e| format!("install {}: {e}", file.display()))
+    crate::safe_write::replace(&file, text)
 }
 
 fn json_object() -> serde_json::Value {
