@@ -189,7 +189,7 @@ pub fn prepare(
     // Overwritten on every spawn, unlike the gitconfig seed: this file ships
     // with the binary and a stale copy from an older build would be a guardrail
     // enforcing last version's rules.
-    std::fs::write(&script, HOOK_SCRIPT).map_err(|e| format!("write {}: {e}", script.display()))?;
+    crate::safe_write::replace(&script, HOOK_SCRIPT)?;
 
     let command = hook_command(&script, spec, at);
 
@@ -224,9 +224,7 @@ pub fn install_document(
         return crate::placement::write_into_checkout(at.cwd, spec.settings_file, text);
     }
     let settings = at.config_dir.join(spec.settings_file);
-    let tmp = at.config_dir.join(format!("{}.tmp", spec.settings_file));
-    std::fs::write(&tmp, text).map_err(|e| format!("write {}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, &settings).map_err(|e| format!("install {}: {e}", settings.display()))
+    crate::safe_write::replace(&settings, text)
 }
 
 /// This pane's existing settings document, if it has one.
@@ -320,7 +318,7 @@ impl Journal {
     /// Start a run's journal empty. Refusals from a previous run belong to that
     /// run's archived log, not to this one's feed.
     pub fn fresh(path: PathBuf) -> Self {
-        let _ = std::fs::write(&path, "");
+        let _ = crate::safe_write::replace(&path, "");
         Self { path, offset: 0 }
     }
 

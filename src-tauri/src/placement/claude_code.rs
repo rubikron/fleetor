@@ -110,16 +110,14 @@ pub const CLAUDE_CODE_SPEC: HarnessSpec = HarnessSpec {
             "ANTHROPIC_API_KEY",
             "ANTHROPIC_DEFAULT_OPUS_MODEL",
             "ANTHROPIC_DEFAULT_SONNET_MODEL",
-            "CLAUDE_SECURESTORAGE_CONFIG_DIR",
             // **A D-062 hole found while measuring #49, and fixed independently of
             // it** (C74). This variable overrides `/login` — the vendor's own
             // `/login` warns when it is set — so an operator carrying one in a
             // shell profile authenticates every fenced worker on their personal
             // account, silently and without the plan seat being chosen. It is
             // scrubbed for `ANTHROPIC_API_KEY`'s reason and not for this ticket's:
-            // a plan seat's credential arrives as a file in checkpoint 4's
-            // directory, never in the environment, so removing this name costs the
-            // feature nothing.
+            // a worker reads the operator's keychain item (D-226), never a token in
+            // the environment, so removing this name costs the feature nothing.
             "CLAUDE_CODE_OAUTH_TOKEN",
         ],
     },
@@ -227,33 +225,18 @@ pub const CLAUDE_CODE_SPEC: HarnessSpec = HarnessSpec {
 /// only [`ClaudeCode::read_operator_login`] ever opens.
 const KEYCHAIN_SERVICE: &str = "Claude Code-credentials";
 
-/// The file Claude Code reads a credential out of, inside its configuration
-/// directory (C73, `plan-worker-notes.md` §12).
-const CREDENTIALS_FILE: &str = ".credentials.json";
+/// The copy FLEETOR used to plant in a pane's config dir. D-225 forbids it, so
+/// a reused config dir from an older run has it removed at seed.
+const STALE_CREDENTIALS_FILE: &str = ".credentials.json";
 
-/// Write the operator's login where this pane can read it, at `0600`.
-///
-/// **The mode is the vendor's own**, matching what its file store chmods its
-/// writes to — and it is the whole of the protection this file gets. The
-/// directory is fleet-owned and disposable, which is what makes that acceptable:
-/// a refreshed credential the pane writes back lands in the same place and is
-/// thrown away with the pane.
-///
-/// **Truncating rather than merging.** A credential is one document with one
-/// writer; merging would mean a stale half surviving a re-seed, which is the
-/// shape that produces a pane authenticating as something the operator no longer
-/// is.
-fn write_operator_login(config_dir: &Path, login: &OperatorLogin) -> Result<(), String> {
-    let path = config_dir.join(CREDENTIALS_FILE);
-    std::fs::write(&path, login.document())
-        .map_err(|e| format!("write {}: {e}", path.display()))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
-            .map_err(|e| format!("chmod {}: {e}", path.display()))?;
+fn remove_stale_login(config_dir: &Path) -> Result<(), String> {
+    let path = config_dir.join(STALE_CREDENTIALS_FILE);
+    match std::fs::remove_file(&path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            Err(format!("remove {}: {e}", path.display()))
+        }
+        _ => Ok(()),
     }
-    Ok(())
 }
 
 /// Claude Code's literals: every distinctive string its spec owns. `program.bin`,
@@ -320,27 +303,12 @@ impl Harness for ClaudeCode {
             "this seeder writes one document; a harness whose trust file differs needs its own",
         );
         super::json_seed::seed_json_document(self, seed)?;
-        // **Checkpoint 6's plan-seat half** (C73, C75). The credential goes here
-        // and only here: a fenced pane has no login keychain on its search list,
-        // and its own configuration directory is the one store it can still read.
-        // Measured, not assumed — `plan-worker-notes.md` §12.
-        if let Some(login) = seed.operator_login {
-            write_operator_login(seed.config_dir, login)?;
-        }
+        // The login is the operator's keychain item, reached through the worker's
+        // Keychains link (D-226); nothing is written here.
+        remove_stale_login(seed.config_dir)?;
         Ok(Vec::new())
     }
 
-    /// **Claude Code's login is a macOS login-keychain item**, not a file, which
-    /// is why `operator_home` goes unread here (C73).
-    ///
-    /// **Narrowed to `claudeAiOauth` before it returns, and that is not caution
-    /// for its own sake.** The item is a JSON document holding more than this
-    /// vendor's credential: on a machine with MCP servers configured it also
-    /// carries their OAuth access tokens, refresh tokens and client secrets
-    /// (`plan-worker-notes.md` §9). Handing the *item* to a fenced pane would put
-    /// credentials with nothing to do with FLEETOR inside an unattended worktree.
-    ///
-    /// Read-only: `find-generic-password -w` does not modify the item.
     fn diagnose(&self, facts: &MachineFacts<'_>) -> HarnessReadiness {
         claude_code_diagnose(facts.home, facts.path)
     }
@@ -373,23 +341,17 @@ impl Harness for ClaudeCode {
         actions_under(dir, self.spec().transcript.file_ext)
     }
 
+    /// Without `-w`, `security` reports the item's attributes and never its
+    /// secret (D-225).
     fn read_operator_login(&self, _operator_home: Option<&Path>) -> Option<OperatorLogin> {
-        let out = std::process::Command::new("security")
-            .args(["find-generic-password", "-s", KEYCHAIN_SERVICE, "-w"])
-            .output()
-            .ok()?;
-        if !out.status.success() {
-            return None;
-        }
-        let raw = String::from_utf8(out.stdout).ok()?;
-        let item: serde_json::Value = serde_json::from_str(raw.trim()).ok()?;
-        let oauth = item.get("claudeAiOauth")?;
-        if !oauth.is_object() {
-            return None;
-        }
-        let mut narrowed = serde_json::Map::new();
-        narrowed.insert("claudeAiOauth".to_string(), oauth.clone());
-        serde_json::to_string(&serde_json::Value::Object(narrowed)).ok().map(OperatorLogin::new)
+        let found = std::process::Command::new("security")
+            .args(["find-generic-password", "-s", KEYCHAIN_SERVICE])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .ok()?
+            .success();
+        found.then(OperatorLogin::new)
     }
 
     /// Claude Code's settings document: JSON, a top-level `hooks` object keyed by
