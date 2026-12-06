@@ -209,3 +209,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-228](D-228.md) | release | alive | every worker runs in a macOS sandbox profile blocking credential reads and limiting network to vendor hosts; spike first |
 | [D-229](D-229.md) | release | alive | headline claim is value per dollar: cheaper team beats pricier solo on the same past tasks, hidden tests; design deferred |
 | [D-230](D-230.md) | #95 | alive | FLEETOR refuses to `git init` HOME, its ancestors and its dot-directories, and keeps secret files out of the initial commit |
+| [D-231](D-231.md) | #96 | alive | the fleet cargo bin is the worker PATH's last rung, and release builds drop the cwd-relative fleet rungs |
