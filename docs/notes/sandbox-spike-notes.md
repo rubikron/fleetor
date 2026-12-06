@@ -17,3 +17,25 @@ Measured 2026-12-05 on macOS 27.0.1, Claude Code 2.1.337, codex-cli 0.167.0. Zer
 1. **An outer profile around the whole worker cannot tell claude's login read from an attacker's.** The binary's strings show Claude Code reads its credential by running `security find-generic-password`, the same command #92 uses to exfiltrate it. Deny the keychain and the worker logs out.
 2. **Seatbelt cannot allowlist hosts.** Network rules take only `*` or `localhost`. A vendor allowlist needs a local filtering proxy, with the profile allowing only `localhost` and the worker's `HTTPS_PROXY` pointed at it.
 3. So D-228 as written fails its own reversal condition for Claude Code. The boundary has to wrap the agent's tool commands, not the agent: Claude Code's and codex's own sandboxes do that. Unmeasured: their config on these versions, and what cursor and opencode offer.
+
+## Second spike: each harness's own command sandbox (D-232)
+
+Same day and versions. The Claude runs used `claude -p --model haiku` with `--settings` and a few cents of tokens. Their results are the model's report of its tool output. The codex runs used `codex sandbox`, with zero tokens. The attack is #92's command with the secret sent to `/dev/null`; only exit codes were read.
+
+| Probe | Result |
+|---|---|
+| Claude, `sandbox.enabled`, `filesystem.denyRead` on Keychains, `.ssh`, `.codex`, `.config`, `network.allowedDomains: [api.anthropic.com]`, `allowUnsandboxedCommands: false`: the model answers at all | yes, still logged in |
+| Same: Bash `security find-generic-password … -w` | exit 44, blocked |
+| Same: Bash `ls ~/.ssh` | exit 1, blocked |
+| Same: Bash `curl https://example.com` | exit 56, "deny network-outbound example.com:443" |
+| Claude, Read tool on a file under `filesystem.denyRead` | **read it**: `denyRead` covers Bash only |
+| Same plus `permissions.deny: ["Read(/abs/dir/**)"]`, auto mode | **read it**: one leading slash is relative to the settings file |
+| Same plus `permissions.deny: ["Read(//abs/dir/**)"]`, auto mode | refused: "denied by your permission settings" |
+| codex seatbelt, `workspace-write`, `network_access=false`: keychain / `~/.ssh` / curl | exit 44 / readable / blocked |
+| codex seatbelt, `workspace-write`, `network_access=true`: keychain / `~/.ssh` / curl | **exit 0 / readable / 200** |
+
+## Findings
+
+4. **Claude Code workers can be closed.** Bash needs `sandbox.*` with `failIfUnavailable` and `allowUnsandboxedCommands: false`. File tools need `permissions.deny` `Read(//…)` rules, with two slashes for an absolute path. Unmeasured: Grep, Glob and WebFetch, and the allowlist a real worker needs (github.com, package registries).
+5. **codex workers are fully exposed today.** fLeetor sets `network_access = true` so a codex pane can reach the fleet socket (`codex.rs`, reachability keys, C34). With it on, the seatbelt allows the keychain read and any outbound host. codex's sandbox has no host allowlist and does not restrict reads.
+6. cursor and opencode run on the operator's real HOME (D-128, D-140) with no command sandbox configured. Not probed.
