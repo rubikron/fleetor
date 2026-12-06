@@ -206,3 +206,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-225](D-225.md) | #90 | alive | FLEETOR stores no login token anywhere; a lost login is fixed by logging in from any terminal, never a FLEETOR pane |
 | [D-226](D-226.md) | #90 | alive | every pane reaches the operator's existing login by link: Claude workers get a Keychains link in their private HOME, codex panes an auth.json link |
 | [D-230](D-230.md) | #95 | alive | FLEETOR refuses to `git init` HOME, its ancestors and its dot-directories, and keeps secret files out of the initial commit |
+| [D-231](D-231.md) | #96 | alive | the fleet cargo bin is the worker PATH's last rung, and release builds drop the cwd-relative fleet rungs |

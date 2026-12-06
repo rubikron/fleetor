@@ -546,7 +546,8 @@ pub(super) fn augmented_path_from(fleet_bin: Option<&Path>, home: &str, existing
 ///
 /// `cargo_bin` is the fleet's own `_shell/cargo/bin` (D-069), or `None` when this
 /// machine has no rustup — in which case the result is byte-for-byte what it was
-/// before that decision. It is a rung and not merely two env vars because
+/// before that decision. It is the last rung because workers can write there
+/// (D-231). It is a rung and not merely two env vars because
 /// **neither `/opt/homebrew/bin` nor `/usr/local/bin` holds a `cargo`**: the only
 /// cargo on this machine is `~/.cargo/bin/cargo`, inside the operator's HOME, so
 /// a worker launched with anything but the operator's login PATH inherited gets
@@ -572,16 +573,15 @@ pub(super) fn worker_augmented_path_from(
         prefix.push_str(&dir.to_string_lossy());
         prefix.push(':');
     }
-    if let Some(dir) = cargo_bin {
-        prefix.push_str(&dir.to_string_lossy());
-        prefix.push(':');
-    }
     prefix.push_str("/opt/homebrew/bin:/usr/local/bin:");
     for dir in harness_dirs {
         prefix.push_str(&dir.to_string_lossy());
         prefix.push(':');
     }
-    format!("{prefix}{existing}")
+    match cargo_bin {
+        Some(dir) => format!("{prefix}{existing}:{}", dir.to_string_lossy()),
+        None => format!("{prefix}{existing}"),
+    }
 }
 
 /// Where the `fleet` binary is, if it exists — an explicit ladder, checked for
@@ -598,17 +598,20 @@ pub(super) fn fleet_bin_path() -> Option<PathBuf> {
         std::env::current_exe().ok(),
         std::env::current_dir().ok(),
         if cfg!(debug_assertions) { "debug" } else { "release" },
+        cfg!(debug_assertions),
     )
 }
 
 /// The ladder with its inputs handed in (D-190): the explicit override alone when set,
-/// else the executable's sibling (where a bundle's sidecar lands), then two cwd-relative
-/// target dirs for `tauri dev` and a bare `cargo run`.
+/// else the executable's sibling (where a bundle's sidecar lands), then, when
+/// `with_cwd_rungs` (debug builds only, D-231), two cwd-relative target dirs for
+/// `tauri dev` and a bare `cargo run`.
 pub(super) fn fleet_bin_path_from(
     explicit: Option<PathBuf>,
     exe: Option<PathBuf>,
     cwd: Option<PathBuf>,
     profile: &str,
+    with_cwd_rungs: bool,
 ) -> Option<PathBuf> {
     if let Some(explicit) = explicit {
         return explicit.is_file().then_some(explicit);
@@ -617,7 +620,7 @@ pub(super) fn fleet_bin_path_from(
     if let Some(dir) = exe.as_deref().and_then(Path::parent) {
         candidates.push(dir.join("fleet"));
     }
-    if let Some(cwd) = cwd {
+    if let Some(cwd) = cwd.filter(|_| with_cwd_rungs) {
         candidates.push(cwd.join("..").join("target").join(profile).join("fleet"));
         candidates.push(cwd.join("target").join(profile).join("fleet"));
     }
@@ -1292,6 +1295,11 @@ mod tests {
         let fleet_cargo_bin = PathBuf::from("/Users/operator/.fleetor/_shell/cargo/bin");
         let worker_path = worker_augmented_path(Some(&fleet_cargo_bin));
         let rungs: Vec<&str> = worker_path.split(':').collect();
+        assert_eq!(
+            rungs.last(),
+            Some(&"/Users/operator/.fleetor/_shell/cargo/bin"),
+            "{worker_path}"
+        );
 
         for forbidden in [
             "/Users/operator/.local/bin",
@@ -1358,12 +1366,33 @@ mod tests {
     #[test]
     fn a_worker_path_takes_only_the_harness_directories_from_the_operator() {
         let dirs = [PathBuf::from("/Users/operator/.opencode/bin")];
-        let path = worker_augmented_path_from(None, None, &dirs, "/usr/bin:/bin");
+        let cargo = PathBuf::from("/fleet/_shell/cargo/bin");
+        let path = worker_augmented_path_from(None, Some(&cargo), &dirs, "/usr/bin:/bin");
         let rungs: Vec<&str> = path.split(':').collect();
         assert!(rungs.contains(&"/Users/operator/.opencode/bin"), "{path}");
         assert!(!rungs.contains(&"/Users/operator/.local/bin"), "{path}");
         assert!(!rungs.contains(&"/Users/operator/.cargo/bin"), "{path}");
-        assert!(path.ends_with(":/usr/bin:/bin"), "{path}");
+        assert!(path.ends_with(":/usr/bin:/bin:/fleet/_shell/cargo/bin"), "{path}");
+    }
+
+    #[test]
+    fn the_fleet_cargo_bin_cannot_shadow_any_other_rung() {
+        let dirs = [PathBuf::from("/Users/operator/.local/bin")];
+        let cargo = PathBuf::from("/fleet/_shell/cargo/bin");
+        let path = worker_augmented_path_from(None, Some(&cargo), &dirs, "/usr/bin:/bin");
+        let rungs: Vec<&str> = path.split(':').collect();
+        let at = |r: &str| rungs.iter().position(|x| *x == r).unwrap();
+        let cargo_at = at("/fleet/_shell/cargo/bin");
+        for other in [
+            "/opt/homebrew/bin",
+            "/usr/local/bin",
+            "/Users/operator/.local/bin",
+            "/usr/bin",
+            "/bin",
+        ] {
+            assert!(at(other) < cargo_at, "{other} must precede the cargo bin in {path}");
+        }
+        assert_eq!(cargo_at, rungs.len() - 1, "{path}");
     }
 
     fn fake_shell(tag: &str, body: &str) -> String {
@@ -1399,18 +1428,34 @@ mod tests {
         let exe = dir.join("fleetor-shell");
         let root = Some(PathBuf::from("/"));
 
-        let found = fleet_bin_path_from(None, Some(exe.clone()), root.clone(), "release");
+        let found = fleet_bin_path_from(None, Some(exe.clone()), root.clone(), "release", false);
         assert_eq!(found, Some(dir.join("fleet")));
 
         let nowhere = temp_dir("bundle-empty");
-        let found = fleet_bin_path_from(None, Some(nowhere.join("fleetor-shell")), root, "release");
+        let found =
+            fleet_bin_path_from(None, Some(nowhere.join("fleetor-shell")), root, "release", false);
         assert_eq!(found, None);
 
         let explicit = dir.join("elsewhere");
-        assert_eq!(fleet_bin_path_from(Some(explicit), Some(exe), None, "release"), None);
+        assert_eq!(fleet_bin_path_from(Some(explicit), Some(exe), None, "release", false), None);
 
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(&nowhere);
+    }
+
+    #[test]
+    fn a_release_ladder_skips_the_cwd_rungs_and_a_debug_one_keeps_them() {
+        let cwd = temp_dir("cwd-rungs");
+        let target = cwd.join("target").join("release");
+        std::fs::create_dir_all(&target).unwrap();
+        std::fs::write(target.join("fleet"), "").unwrap();
+
+        assert_eq!(fleet_bin_path_from(None, None, Some(cwd.clone()), "release", false), None);
+        assert_eq!(
+            fleet_bin_path_from(None, None, Some(cwd.clone()), "release", true),
+            Some(target.join("fleet"))
+        );
+        let _ = std::fs::remove_dir_all(&cwd);
     }
 
     // --- WP-14: orch's own config dir ------------------------------------------
