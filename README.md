@@ -130,8 +130,11 @@ rm -rf ~/.fleetor && git worktree prune
 leaves your repo as it was, minus any feature branches you chose to keep. FLEETOR writes
 application code only, only on feature branches — never your trunk, never `CLAUDE.md`.
 
-**On a plan seat, your login is copied into that worker's own config directory** so the
-pane can authenticate at all, and it is thrown away with the pane. The start gate says how
+**FLEETOR stores no login token anywhere** (D-225). Each worker reaches the login you
+already have by a link: a Claude Code worker's private HOME links your Keychains, a codex
+pane links your `auth.json` (D-226). If a login expires, log in again from any terminal;
+the panes pick it up. Until the worker sandbox lands (D-228, #92), a worker can read
+anything your login can. The start gate says how
 many seats will spend your plan before you click, because FLEETOR applies no per-pane
 budget, and what an exhausted plan looks like has not been measured. A Claude Code worker whose
 last turn ended in an API error shows `errored`; any pane that stops painting shows `quiet`.
