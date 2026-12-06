@@ -852,7 +852,16 @@ fn place_orch(
                 .for_the_operator(),
         )?,
     );
-    notices.extend(guardrail_notices(harness, layout, pane, &config_dir, target, context, true)?);
+    notices.extend(guardrail_notices(
+        harness,
+        layout,
+        pane,
+        &config_dir,
+        target,
+        context,
+        true,
+        None,
+    )?);
 
     // One Activity line per pane launch (WP-04's spawn-time "Loadout" counter):
     // the size of the brief this pane was just handed, estimated from text already
@@ -1019,7 +1028,17 @@ fn place_worker(
         None => None,
     };
 
-    notices.extend(guardrail_notices(harness, layout, pane, &config_dir, &cwd, context, false)?);
+    let sandbox = worker_sandbox(layout, host, target, &cwd, &home, isolation, context);
+    notices.extend(guardrail_notices(
+        harness,
+        layout,
+        pane,
+        &config_dir,
+        &cwd,
+        context,
+        false,
+        Some(&sandbox),
+    )?);
 
     // The WP-04 spawn-time "Loadout" counter, from text already in memory.
     let rendered = fleetor_core::brief::render_worker(
@@ -1458,6 +1477,7 @@ pub fn machine_notices(host: &Host, pane: PaneId) -> Vec<(NoticeLevel, String)> 
 ///
 /// **Private**: the rule lives here, has no second spelling, and is reached from a
 /// test the only way production reaches it — through [`place`].
+#[allow(clippy::too_many_arguments)]
 fn guardrail_notices(
     harness: &'static dyn Harness,
     layout: &Layout,
@@ -1466,6 +1486,7 @@ fn guardrail_notices(
     cwd: &Path,
     context: &PaneContext,
     operators_own_seat: bool,
+    sandbox: Option<&guardrail::WorkerSandbox>,
 ) -> Result<Vec<(NoticeLevel, String)>, String> {
     let shell = layout.shell();
     let roots = guardrail::roots_for(cwd, &shell, &context.launch.fence_allow);
@@ -1488,7 +1509,50 @@ fn guardrail_notices(
         roots: &roots,
         policy: &guardrail::policy_dir(&shell),
         journal: &guardrail::journal_path(&shell),
+        sandbox,
     })
+}
+
+/// A worker's command sandbox (D-232, D-233): the operator's credential paths
+/// denied, plus the private HOME's keychain link where there is one (D-226).
+fn worker_sandbox(
+    layout: &Layout,
+    host: &Host,
+    target: &Path,
+    cwd: &Path,
+    home: &Path,
+    isolation: &harness::ConfigAndCredentialIsolation,
+    context: &PaneContext,
+) -> guardrail::WorkerSandbox {
+    let mut deny_dirs = Vec::new();
+    let mut deny_files = Vec::new();
+    if let Some(operator) = host.operator_home.as_deref() {
+        deny_dirs.extend([
+            operator.join("Library").join("Keychains"),
+            operator.join(".ssh"),
+            operator.join(".config"),
+        ]);
+        deny_files.push(operator.join(".codex").join("auth.json"));
+    }
+    if isolation.private_home && isolation.operator_store_follows_home {
+        deny_dirs.push(home.join("Library").join("Keychains"));
+    }
+    let git = target.join(".git");
+    let mut hosts: Vec<String> = guardrail::WORKER_HOSTS.iter().map(|h| h.to_string()).collect();
+    for extra in &context.launch.fence_hosts {
+        if !hosts.contains(extra) {
+            hosts.push(extra.clone());
+        }
+    }
+    guardrail::WorkerSandbox {
+        deny_dirs,
+        deny_files,
+        target_git: std::fs::canonicalize(&git).unwrap_or(git),
+        worktree_git: worktree_git(cwd),
+        shell: layout.shell(),
+        hosts,
+        socket: layout.socket(),
+    }
 }
 
 /// What a worker seat is refused with when this machine has no login for its

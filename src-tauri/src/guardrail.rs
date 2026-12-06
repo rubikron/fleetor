@@ -15,13 +15,8 @@
 //! that difference is why the installer could not stay one shared function
 //! pretending to be general.
 //!
-//! **Writes only, and that is the operator's decision, not an omission.** Reads
-//! stay open. A shell command a hook allows can read anything internally, so
-//! read-blocking is friction wearing enforcement's clothes — and its allowlist
-//! would have to cover every toolchain path, which wedges a pane in the way that
-//! looks exactly like a healthy pane. `docs/roadmap/17-write-guardrail.md` §Scope
-//! records the read denylist and the read+write allowlist as considered and
-//! rejected.
+//! **The hook guards writes only.** A worker's reads and network are bounded by
+//! its harness's own command sandbox instead ([`WorkerSandbox`], D-232).
 //!
 //! [`Harness`]: crate::placement::harness::Harness
 //!
@@ -115,6 +110,54 @@ pub fn roots_for(cwd: &Path, shell: &Path, extra: &[String]) -> Vec<PathBuf> {
     roots
 }
 
+/// Hosts every worker's commands may reach (D-233); the harness adds its own API
+/// host and `[fence] host` adds more.
+pub const WORKER_HOSTS: &[&str] = &[
+    "registry.npmjs.org",
+    "registry.yarnpkg.com",
+    "crates.io",
+    "index.crates.io",
+    "static.crates.io",
+    "static.rust-lang.org",
+    "pypi.org",
+    "files.pythonhosted.org",
+    "formulae.brew.sh",
+    "ghcr.io",
+    "pkg-containers.githubusercontent.com",
+];
+
+/// A worker's command sandbox (D-232): what its commands may not read, where they
+/// may write beyond the cwd, and what they may reach. Absent on orch.
+#[derive(Debug, Clone, Default)]
+pub struct WorkerSandbox {
+    /// Directories no command may read: the operator's credentials.
+    pub deny_dirs: Vec<PathBuf>,
+    /// Files no command may read.
+    pub deny_files: Vec<PathBuf>,
+    /// The target repository's `.git`, where a worktree's commits land.
+    pub target_git: PathBuf,
+    /// The linked worktree's git dirs, for a harness that writes D-115's four
+    /// commit roots rather than the whole `.git`.
+    pub worktree_git: Option<crate::placement::harness::WorktreeGit>,
+    /// `_shell`: the fleet's cargo and rustup homes and the private HOMEs.
+    pub shell: PathBuf,
+    /// [`WORKER_HOSTS`] plus `[fence] host`, without the harness's own.
+    pub hosts: Vec<String>,
+    /// The fleet socket, which `fleet` dials from inside the sandbox.
+    pub socket: PathBuf,
+}
+
+impl WorkerSandbox {
+    /// The hosts with `api_host` added, deduplicated in order.
+    pub fn hosts_with(&self, api_host: &str) -> Vec<String> {
+        let mut hosts = self.hosts.clone();
+        if !hosts.iter().any(|h| h == api_host) {
+            hosts.push(api_host.to_string());
+        }
+        hosts
+    }
+}
+
 /// Everything installing one pane's guardrail is allowed to look at.
 ///
 /// **A struct rather than five arguments, for [`crate::placement::harness::Seed`]'s
@@ -161,6 +204,8 @@ pub struct GuardrailPlacement<'a> {
     pub policy: &'a Path,
     /// Where a refusal is appended for the Activity feed.
     pub journal: &'a Path,
+    /// The worker's command sandbox; `None` on orch (D-232).
+    pub sandbox: Option<&'a WorkerSandbox>,
 }
 
 /// Write the hook script and build the command line that runs it — everything
@@ -399,6 +444,7 @@ mod tests {
             roots,
             policy: &policy_dir(shell),
             journal: &journal_path(shell),
+            sandbox: None,
         })
         .unwrap()
     }
