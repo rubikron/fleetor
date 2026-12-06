@@ -369,7 +369,8 @@ impl Harness for ClaudeCode {
         &self,
         at: &crate::guardrail::GuardrailPlacement<'_>,
     ) -> Result<Vec<(NoticeLevel, String)>, String> {
-        install_json_settings(&self.spec().guardrail, at, |root| {
+        let flags: &[&str] = if at.sandbox.is_some() { &[NO_EXTRA_HOSTS] } else { &[] };
+        install_json_settings(&self.spec().guardrail, at, flags, |root| {
             if let Some(sandbox) = at.sandbox {
                 add_sandbox(root, sandbox);
             }
@@ -478,16 +479,17 @@ pub(super) fn install_json_hooks(
     spec: &GuardrailInstall,
     at: &crate::guardrail::GuardrailPlacement<'_>,
 ) -> Result<Vec<(NoticeLevel, String)>, String> {
-    install_json_settings(spec, at, |_| {})
+    install_json_settings(spec, at, &[], |_| {})
 }
 
 /// [`install_json_hooks`], then `extra` on the document before it is written.
 fn install_json_settings(
     spec: &GuardrailInstall,
     at: &crate::guardrail::GuardrailPlacement<'_>,
+    flags: &[&str],
     extra: impl FnOnce(&mut serde_json::Map<String, serde_json::Value>),
 ) -> Result<Vec<(NoticeLevel, String)>, String> {
-    let (command, notices) = guardrail::prepare(spec, at)?;
+    let (command, notices) = guardrail::prepare_with(spec, at, flags)?;
 
     let mut root = guardrail::existing_document(spec, at)
         .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
@@ -520,6 +522,10 @@ fn install_json_settings(
     Ok(notices)
 }
 
+/// The hook flag refusing a Bash call's `allowed_domains`: in auto mode only the
+/// classifier would approve it, widening the sandbox's allowlist (D-233).
+const NO_EXTRA_HOSTS: &str = "--no-extra-hosts";
+
 /// Claude Code's API host, which every worker's sandbox allows (D-233).
 const API_HOST: &str = "api.anthropic.com";
 
@@ -532,6 +538,8 @@ fn add_sandbox(
     let path = |p: &PathBuf| p.to_string_lossy().into_owned();
     let deny_read: Vec<String> =
         sandbox.deny_dirs.iter().chain(&sandbox.deny_files).map(path).collect();
+    let allow_write: Vec<String> =
+        [&sandbox.target_git, &sandbox.shell].into_iter().chain(&sandbox.allow).map(path).collect();
     root.insert(
         "sandbox".into(),
         serde_json::json!({
@@ -541,7 +549,7 @@ fn add_sandbox(
             "allowUnsandboxedCommands": false,
             "filesystem": {
                 "denyRead": deny_read,
-                "allowWrite": [path(&sandbox.target_git), path(&sandbox.shell)],
+                "allowWrite": allow_write,
             },
             "network": {
                 "allowedDomains": sandbox.hosts_with(API_HOST),
