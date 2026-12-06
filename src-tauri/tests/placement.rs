@@ -1137,6 +1137,7 @@ fn a_claude_worker_gets_the_command_sandbox_and_orch_does_not() {
     let operator = fleet.with_file_name("operator-home");
     let mut context = PaneContext::baked();
     context.launch.fence_hosts.push("example.dev".to_string());
+    context.launch.fence_allow.push("/Volumes/shared-scratch".to_string());
 
     placement::place(
         PaneSpec::orch(claude_code()),
@@ -1187,7 +1188,12 @@ fn a_claude_worker_gets_the_command_sandbox_and_orch_does_not() {
     let dot_git = std::fs::canonicalize(scratch.target.join(".git")).unwrap();
     assert_eq!(
         allow_write,
-        vec![dot_git.display().to_string(), scratch.layout.shell().display().to_string()]
+        vec![
+            dot_git.display().to_string(),
+            scratch.layout.shell().display().to_string(),
+            "/Volumes/shared-scratch".to_string(),
+        ],
+        "the target .git, _shell and every [fence] allow root"
     );
 
     let domains = strings(&sandbox["network"]["allowedDomains"]);
@@ -1222,7 +1228,8 @@ fn a_codex_worker_gets_the_permission_profile_and_orch_does_not() {
         operator_logins: vec![(codex().spec().name, placement::OperatorLogin::new())],
         ..host_for_worker(&fleet)
     };
-    let context = PaneContext::baked();
+    let mut context = PaneContext::baked();
+    context.launch.fence_allow.push("/Volumes/shared-scratch".to_string());
 
     placement::place(PaneSpec::orch(codex()), &scratch.layout, &host, &scratch.target, &context)
         .expect("orch");
@@ -1266,6 +1273,7 @@ fn a_codex_worker_gets_the_permission_profile_and_orch_does_not() {
         assert_eq!(fs[key.as_str()].as_str(), Some("write"), "D-115 commit root {root}: {text}");
     }
     assert!(fs.get(common.display().to_string().as_str()).is_none(), "never the whole .git");
+    assert_eq!(fs["/Volumes/shared-scratch"].as_str(), Some("write"), "[fence] allow: {text}");
 
     let net = &worker["permissions"]["fleet"]["network"];
     assert_eq!(net["enabled"].as_bool(), Some(true));

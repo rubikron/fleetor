@@ -1281,7 +1281,7 @@ fn install_permission_profile(
         filesystem.insert(&path(denied), toml_edit::value("deny"));
     }
     let commit = sandbox.worktree_git.as_ref().map(commit_roots).unwrap_or_default();
-    for root in commit.iter().chain([&sandbox.shell]) {
+    for root in commit.iter().chain([&sandbox.shell]).chain(&sandbox.allow) {
         filesystem.insert(&path(root), toml_edit::value("write"));
     }
     let mut workspace = Table::new();

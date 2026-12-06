@@ -1550,6 +1550,7 @@ fn worker_sandbox(
         target_git: std::fs::canonicalize(&git).unwrap_or(git),
         worktree_git: worktree_git(cwd),
         shell: layout.shell(),
+        allow: context.launch.fence_allow.iter().map(PathBuf::from).collect(),
         hosts,
         socket: layout.socket(),
     }
