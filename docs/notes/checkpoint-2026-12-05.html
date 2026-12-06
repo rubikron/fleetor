@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fLeetor checkpoint, December 2026</title>
+<style>
+/* VOICE work: a status document for the team, conclusion first
+   IDEA the working-loop mockups' look (D-119, D-208): warm ground, coral for attention, gold for awareness, green for done
+   PICTURE the core loop as one route of stations, each lit by how far it has got
+   COLOUR cream ground, ink, coral, gold, green; night is the same at dark
+   TYPE system sans for prose and names, mono only for verbs and paths
+   LAYOUT title and finding across the top, the loop full width under it, then problems as a two-column grid; one column on a phone */
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f2ea,#1b1813);--surface:light-dark(#efe7d8,#201d18);--surface2:light-dark(#e9dfcd,#29251e);
+--ink:light-dark(#2b2318,#e9e7e2);--dim:light-dark(#453c30,#c2baae);--mute:light-dark(#5a5244,#b6aa96);
+--coral:light-dark(#a84c2a,#d97757);--gold:light-dark(#93691f,#c69a4e);--green:light-dark(#4f7a3d,#7fa36a);
+--line:light-dark(#d9c9a8,#383229);--soft:light-dark(#e3d6b9,#2c2720);
+--sans:system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+h1,h2,h3,p,ul,ol{margin:0}
+ul{padding:0;list-style:none}
+code{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
+a{color:var(--coral)}
+.page{max-width:1180px;margin-inline:auto;padding:40px max(4vw,16px) 72px;display:flex;flex-direction:column;gap:56px}
+section{display:flex;flex-direction:column;gap:18px}
+h1{font-size:clamp(32px,4.6vw,46px);line-height:1.05;letter-spacing:-.02em;text-wrap:balance;max-width:22ch}
+h2{font-size:24px;line-height:1.2;letter-spacing:-.01em;text-wrap:balance}
+h3{font-size:17px;line-height:1.3}
+.lede{font-size:18px;color:var(--dim);max-width:68ch}
+.prose{color:var(--dim);max-width:68ch}
+.small{font-size:14px;color:var(--mute)}
+.nav{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;padding-block:10px;border-block:1px solid var(--line)}
+.nav a{text-decoration:none;color:var(--dim)}
+.nav a:hover{color:var(--coral)}
+@media(min-width:900px){.nav{position:sticky;top:0;background:var(--bg);z-index:2}}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:12px}
+.fig-n{background:var(--surface);border:1px solid var(--soft);border-radius:10px;padding:14px 16px}
+.fig-n b{display:block;font-size:clamp(28px,3.4vw,36px);line-height:1.1;font-variant-numeric:tabular-nums}
+.fig-n span{font-size:14px;color:var(--mute)}
+.loop{background:var(--surface);border:1px solid var(--soft);border-radius:14px;padding:22px clamp(14px,2.4vw,28px);display:flex;flex-direction:column;gap:16px}
+.route{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));position:relative}
+.route::before{content:"";position:absolute;left:7%;right:7%;top:19px;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,var(--gold) 0 10px,transparent 10px 16px)}
+.stn{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding-inline:4px}
+.dot{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;color:#fff;border:4px solid var(--surface)}
+.stn h3{font-size:15px}
+.stn code{font-size:12.5px;color:var(--mute)}
+.stn p{font-size:13.5px;color:var(--dim);line-height:1.35}
+.gap-note{display:flex;gap:10px;align-items:flex-start;font-size:15px;color:var(--dim);border-top:1px dashed var(--line);padding-top:14px}
+.gap-note b{color:var(--coral)}
+@media(max-width:760px){.route{grid-template-columns:minmax(0,1fr);gap:14px}.route::before{left:19px;right:auto;top:20px;bottom:20px;width:4px;height:auto;background:repeating-linear-gradient(180deg,var(--gold) 0 10px,transparent 10px 16px)}.stn{flex-direction:row;align-items:flex-start;text-align:left;gap:12px}.stn>div{display:flex;flex-direction:column;gap:2px}.dot{flex:none}}
+.ok{background:var(--green)}.part{background:var(--gold)}.no{background:var(--coral)}
+.chip{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap;color:var(--ink)}
+.chip.ok{background:color-mix(in srgb,var(--green) 22%,transparent)}
+.chip.part{background:color-mix(in srgb,var(--gold) 24%,transparent)}
+.chip.no{background:color-mix(in srgb,var(--coral) 22%,transparent)}
+.probs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:760px){.probs{grid-template-columns:minmax(0,1fr)}}
+.prob{background:var(--surface);border:1px solid var(--soft);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.prob .head{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.prob .pain{font-size:14.5px;color:var(--mute)}
+.prob .how{font-size:15px;color:var(--dim)}
+.prob .feat{font-size:13.5px;color:var(--mute);border-top:1px solid var(--soft);padding-top:8px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--soft);vertical-align:top}
+th{font-size:13.5px;color:var(--mute);font-weight:600}
+td.c,th.c{text-align:center}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.path{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:700px){.path{grid-template-columns:minmax(0,1fr)}}
+.leg{background:var(--surface);border:1px solid var(--soft);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.leg.now{border-color:var(--gold)}
+.wp{display:flex;height:30px;border-radius:8px;overflow:hidden;border:1px solid var(--soft)}
+.wp div{display:grid;place-items:center;font-size:13px;font-weight:600;color:#fff;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--dim)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+ol.dec{padding-left:1.3em;display:flex;flex-direction:column;gap:8px;color:var(--dim)}
+ol.dec b{color:var(--ink)}
+@media(max-width:600px){table{font-size:13.5px}th,td{padding:7px 5px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--soft)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<section>
+<p class="small">Internal checkpoint · 5 December 2026 · master @ 40ccd1c</p>
+<h1>The product works in code. It isn't yet safe or proven enough for strangers.</h1>
+<p class="lede">fLeetor turns one AI coding agent into a coordinated team of five, running on plans you already pay for, in a repo you already have. Every step of the core loop is built. The loop has never run end to end, and a hijacked worker can still read your credentials. Those two gaps stand between today and an invite-only beta.</p>
+<div class="figs" id="figs"></div>
+</section>
+
+<section class="loop" aria-label="The core loop">
+<h2>The core loop: one goal, through five agents, to reviewed code</h2>
+<div class="route" id="route"></div>
+<p class="gap-note"><b>Gap</b><span>Each station works on its own and has been run by hand. The full route, from goal to handoff, has never been run in one sitting. That is the remaining half of WP-09's shakedown, and the operator runs it next, on fLeetor's own repo.</span></p>
+</section>
+
+<nav class="nav scroll" aria-label="Sections">
+<a href="#problems">Problems solved</a><a href="#harnesses">Harnesses</a><a href="#release">Release path</a><a href="#security">Security</a><a href="#roadmap">Roadmap</a><a href="#decisions">Decided today</a><a href="#next">Next</a>
+</nav>
+
+<section id="problems">
+<h2>Thirteen problems fLeetor solves, and how far each one has got</h2>
+<p class="prose">Each card starts with the pain a developer feels, then what fLeetor does about it, and ends with the features that carry it. Status comes from a read of the code on master. Green means built and in use, gold means built with gaps, coral means not solved yet.</p>
+<div class="probs" id="probs"></div>
+</section>
+
+<section id="harnesses">
+<h2>All four harnesses ship, but they aren't equal yet</h2>
+<p class="prose">D-227 puts Claude Code, codex, cursor and opencode in the beta. Claude Code is the reference. The others lose some of the panels that tell you what a pane is doing. This is from a code read; nothing was run.</p>
+<div class="scroll"><table id="hx"></table></div>
+</section>
+
+<section id="release">
+<h2>Release path: invite-only beta first, public download later</h2>
+<div class="path">
+<div class="leg now"><h3>Today</h3><p class="small">Public repo with no license. Ad-hoc DMG built by <code>npm run package</code>. CI green on the last five merges to master.</p></div>
+<div class="leg"><h3>Invite-only beta</h3><p class="small">Ad-hoc DMG plus its sha256, shared directly with people you pick. Testers approve it once in Privacy &amp; Security (D-227).</p></div>
+<div class="leg"><h3>Public download</h3><p class="small">Developer ID signed and notarized. Needs an Apple Developer account, which we don't have yet.</p></div>
+</div>
+<div class="two">
+<div><h3>Blocks the beta</h3><div class="scroll"><table class="stack" id="beta"></table></div></div>
+<div><h3>Blocks the public download, on top of the beta list</h3><div class="scroll"><table class="stack" id="pub"></table></div></div>
+</div>
+</section>
+
+<section id="security">
+<h2>Seven open security issues from the #90 audit; four block the beta</h2>
+<p class="prose">The repo stays public until launch (D-227), so these write-ups are readable by anyone. Under D-228, every worker will run inside a macOS sandbox that blocks credential reads and limits network to its vendor. That closes #92 for all four harnesses, and a one-day spike comes first.</p>
+<div class="scroll"><table class="stack" id="sec"></table></div>
+</section>
+
+<section id="roadmap">
+<h2>Roadmap: 19 of 38 work packages landed</h2>
+<div class="wp" id="wpbar" role="img" aria-label="Work package status"></div>
+<div class="legend" id="wpleg"></div>
+<div class="scroll"><table class="stack" id="wip"></table></div>
+</section>
+
+<section id="decisions">
+<h2>Decided in today's grilling</h2>
+<ol class="dec">
+<li><b>Release path.</b> The goal is a public download. v1 is an invite-only beta, shared directly (D-227).</li>
+<li><b>Repo.</b> It stays public until the launch is finished (D-227).</li>
+<li><b>Harnesses.</b> All four ship in the beta, so WP-24 and WP-32 become blockers (D-227).</li>
+<li><b>Worker sandbox.</b> A macOS sandbox profile around every worker, spike first (D-228).</li>
+<li><b>Security scope.</b> #92, #94, #95 and #96 block the beta. #93, #97 and #98 block only the public download.</li>
+<li><b>Signing.</b> No Developer ID for the beta. The ad-hoc DMG ships with its sha256 (D-227).</li>
+<li><b>Headline claim.</b> Value per dollar: a cheaper team beats a pricier solo model on the same past tasks, scored by hidden tests. Design deferred (D-229).</li>
+<li><b>Core loop proof.</b> The operator runs it end to end on fLeetor's own repo before the first tester.</li>
+</ol>
+</section>
+
+<section id="next">
+<h2>Next</h2>
+<p class="prose">Run the D-228 sandbox spike and P0 of the stress test (<code>docs/notes/beta-stress-test.md</code>) side by side. The spike shows whether the beta's biggest security fix is possible. P0 shows whether the loop holds. Everything else on the beta list is known, bounded work.</p>
+</section>
+
+</main>
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const chip=(k,t)=>`<span class="chip ${k}">${esc(t)}</span>`;
+const L={ok:"built",part:"gaps",no:"not solved"};
+
+const figs=[["5","agents per fleet: your orchestrator and four workers"],["4","harnesses: Claude Code, codex, cursor, opencode"],["9","fleet verbs, the whole agent-facing surface"],["19 / 38","work packages landed"],["7","open security issues, 4 block the beta"]];
+document.getElementById("figs").innerHTML=figs.map(([n,t])=>`<div class="fig-n"><b>${esc(n)}</b><span>${esc(t)}</span></div>`).join("");
+
+const route=[
+["ok","Goal","you → orch","Orch asks what the goal is for before splitting it (D-055)."],
+["ok","Tasks","fleet task post","Each block has an outcome plus test and spec criteria."],
+["ok","Work","fleet send","Workers build in their own worktrees, on your plan."],
+["ok","Compact","fleet cmd","Context is pruned between tasks, and the reason is logged."],
+["ok","Receipt","fleet done","The check runs in the worker's tree, and the evidence goes to orch."],
+["part","Review","task review","A peer reads the named commit. The merge is still orch's by hand."],
+["ok","Handoff","fleet handoff","Orch claims the goal is met and attaches its evidence."]];
+document.getElementById("route").innerHTML=route.map(([k,n,v,p],i)=>`<div class="stn"><span class="dot ${k}">${i+1}</span><div><h3>${esc(n)}</h3><code>${esc(v)}</code><p>${esc(p)}</p></div></div>`).join("");
+
+const probs=[
+["no","You can't prove a team beats a bigger model","Teams of agents cost more and nobody can show they are worth it.","The headline claim (D-229): a team of cheaper models beats a pricier solo model on the same past tasks, for less money, scored by hidden tests. The Scoreboard counts uncontrolled runs and has no solo baseline, so it cannot show this yet.","Scoreboard and Teams exist; the controlled comparison is not designed (D-229)"],
+["ok","One agent is a bottleneck","Big changes wait on a single terminal, one task at a time.","Five real agent TUIs work in parallel, each in its own git worktree, on the plans you already pay for. No API key.","Start gate, seat pickers, five-pane terminal grid, Cmd+1–5"],
+["ok","Agents in separate terminals can't talk","You copy and paste between windows and become the message bus.","Agents message each other with one command, typed straight into the target terminal where you watch it land. Nothing delays, drops or reorders a message (D-034).","fleet send, broadcast, reply, roster, whoami; Feed"],
+["ok","Agents build the wrong thing","A fast agent solves the literal request instead of the real goal.","The orchestrator asks what the goal is for before splitting it into work. Every task carries an outcome and criteria anyone can check.","Vision brief, fleet task, Tasks · Now and By goal"],
+["ok","“Done” from an agent means nothing","An agent says it finished; you discover it didn't.","A receipt runs the task's own check in the worker's tree and sends the exit code and commit. A peer reviews, and the orchestrator's handoff must cite its evidence.","fleet done, task review, fleet handoff, stage strip"],
+["part","Parallel work collides","Four agents on one repo means conflicts, and unreviewed code on trunk.","Worktrees keep workers apart. Reviewed work merges to fleet/integration, never your trunk. The Integration view predicts conflicts before they happen.","Integration view (read-only); the merge itself is still orch by hand"],
+["ok","Long sessions rot","Context fills up and quality falls off without anyone noticing.","Agents clear or compact their own context between tasks and must say why. A live gauge shows each worker's real usage.","fleet cmd /clear, /compact --why; context gauge"],
+["part","You can't tell which pane needs you","Five terminals, and one has been stuck for ten minutes.","Each pane shows working, quiet, rate-limited, errored or exited. A sidebar badge and a dock bounce pull you to it.","Attention words, needs-you badge. A pane stuck on a dialog still reads quiet (WP-35)"],
+["ok","You steer without becoming the bottleneck","Directing five agents means typing into five places.","You are a participant: message any pane, read what's addressed to you, and post or edit tasks from the app.","Operator composer, operator inbox, task controls"],
+["part","A fleet's work evaporates when you close it","Close the window and the context of who did what is gone.","Every session is archived on quit, browsable in History, and can be reopened with each agent's own session.","History, reopen. codex is partial (WP-29); worktrees are shared per repo (WP-31)"],
+["ok","You don't know which model is worth its cost","Picking a model per seat is guesswork.","The Scoreboard counts what each setup and team actually did, and the start gate shows a one-line hint beside each model picker.","Scoreboard, drill-in, setup hint (D-204)"],
+["no","Agents loose on your machine are risky","An agent with a shell can read anything you can.","Workers get a private HOME, a write guardrail and a scrubbed environment, and fLeetor stores no login token. But a hijacked worker can still read your keychain (#92).","Fence, write guardrail, env scrub, login link. D-228 sandbox not built"],
+["ok","Trying it shouldn't risk your project","A new tool that writes to your repo is a leap of faith.","With no folder chosen it runs in a built-in testbed. Everything it owns lives in ~/.fleetor, and it writes code only to feature branches.","Testbed, ~/.fleetor state root, test mode for scripted runs"]];
+document.getElementById("probs").innerHTML=probs.map(([k,h,pain,how,f])=>`<article class="prob"><div class="head"><h3>${esc(h)}</h3>${chip(k,L[k])}</div><p class="pain">${esc(pain)}</p><p class="how">${esc(how)}</p><p class="feat">${esc(f)}</p></article>`).join("");
+
+const Y="✓",N="—";
+const hx=[["Takes the orchestrator seat","yes","yes","unconfirmed","unconfirmed"],["Private HOME (Fence)",Y,Y,"no (D-128)","no (D-140)"],["Write guardrail installed",Y,Y,Y,Y],["Context gauge",Y,Y,N,"unread"],["Errored / rate-limited warnings",Y,N,N,N],["Spend on Scoreboard",Y,Y,N,Y],["Worker actions on task page",Y,N,N,Y],["Reopen a past run",Y,"partial",Y,Y],["Roadmap","landed","landed","WP-24 in progress","WP-32 in progress"]];
+document.getElementById("hx").innerHTML=`<thead><tr><th></th><th class="c">Claude Code</th><th class="c">codex</th><th class="c">cursor</th><th class="c">opencode</th></tr></thead><tbody>`+hx.map(r=>`<tr><td>${esc(r[0])}</td>${r.slice(1).map(c=>`<td class="c">${esc(c)}</td>`).join("")}</tr>`).join("")+"</tbody>";
+
+const tbl=(id,rows)=>{document.getElementById(id).innerHTML=`<thead><tr><th>Item</th><th>State</th></tr></thead><tbody>`+rows.map(([t,k,s])=>`<tr><td data-l="Item">${esc(t)}</td><td data-l="State">${chip(k,s)}</td></tr>`).join("")+"</tbody>"};
+tbl("beta",[["Worker sandbox (D-228, closes #92)","no","spike next"],["#94 a worker can pose as operator","no","open"],["#95 git add -A can commit secrets","no","open"],["#96 planted binaries on worker PATH","no","open"],["Core loop end to end (WP-09)","part","operator runs it"],["cursor lands (WP-24)","part","in progress"],["opencode lands (WP-32, #79)","part","in progress"],["Finder launch verified (WP-37)","part","unverified"],["README says the login is copied; it's linked (D-226)","part","stale doc"]]);
+tbl("pub",[["Apple Developer ID, signing, notarization","no","no account"],["#93, #97, #98","no","open"],["A license","no","none in repo"],["Per-session worktrees (WP-31)","no","not started"],["Needs-you state for dialogs (WP-35 S2/S3)","no","deferred"],["Versioning and auto-update","no","out of WP-37"]]);
+
+const sec=[["#92","A hijacked worker can read and exfiltrate your keychain item","beta","D-228 sandbox"],["#94","Any pane can message orch as operator","beta","bind identity to the connection"],["#95","A non-repo target gets git add -A, secrets included","beta","refuse HOME ancestors; .gitignore secrets"],["#96","Workers can plant binaries on the shared worker PATH","beta","fleet cargo bin last; absolute harness paths"],["#93","Codex seeding race can act on ~/.codex","public","O_NOFOLLOW dir fd or temp-and-rename"],["#97","Env scrub is a deterrent; pattern has gaps","public","say so in D-131; add patterns"],["#98","Archives world-readable; harvest follows links","public","0600/0700; skip symlinks"]];
+document.getElementById("sec").innerHTML=`<thead><tr><th>Issue</th><th>Problem</th><th>Blocks</th><th>Planned fix</th></tr></thead><tbody>`+sec.map(([n,p,b,f])=>`<tr><td data-l="Issue"><a href="https://github.com/rubikron/fleetor/issues/${n.slice(1)}">${esc(n)}</a></td><td data-l="Problem">${esc(p)}</td><td data-l="Blocks">${chip(b==="beta"?"no":"part",b)}</td><td data-l="Planned fix">${esc(f)}</td></tr>`).join("")+"</tbody>";
+
+const wp=[["Landed",19,"var(--green)"],["In progress",7,"var(--gold)"],["Not started",5,"var(--coral)"],["Design arcs",2,"var(--mute)"],["Removed",5,"color-mix(in srgb,var(--mute) 45%,transparent)"]];
+const tot=wp.reduce((a,w)=>a+w[1],0);
+document.getElementById("wpbar").innerHTML=wp.map(([n,c,col])=>`<div style="width:${c/tot*100}%;background:${col}" title="${esc(n)}">${c}</div>`).join("");
+document.getElementById("wpleg").innerHTML=wp.map(([n,c,col])=>`<span><i style="background:${col}"></i>${esc(n)} ${c}</span>`).join("");
+const wip=[["WP-09","Live shakedown","budget half landed; the end-to-end run is pending"],["WP-24","cursor as a harness","re-measuring on the current cursor build"],["WP-27","Reopening a run","Claude Code only; S4 split to WP-29"],["WP-29","codex History parity","1 of 6 gaps closed"],["WP-32","opencode as a harness","spikes done; opencode.rs next"],["WP-35","Attention","needs-you from dialogs deferred"],["WP-36","Integration view","read-only; per-session branch deferred to WP-31"]];
+document.getElementById("wip").innerHTML=`<thead><tr><th>Package</th><th>Name</th><th>Where it stands</th></tr></thead><tbody>`+wip.map(([a,b,c])=>`<tr><td data-l="Package">${esc(a)}</td><td data-l="Name">${esc(b)}</td><td data-l="Where it stands">${esc(c)}</td></tr>`).join("")+"</tbody>";
+}
+</script>
+</body>
+</html>

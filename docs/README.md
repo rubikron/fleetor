@@ -61,6 +61,9 @@ Each is stamped with the Claude Code version it measured; re-measure on a CC upd
 | [`team-evaluation-research.md`](./notes/team-evaluation-research.md) | What to measure when choosing seat models: metrics, small-sample rule, difficulty, what to avoid (WP-38, D-205) | research, 2026-12 |
 | [`wp-35-mockup.html`](./notes/wp-35-mockup.html) | The WP-35 attention words on cards, heads and the sidebar, every state, and the questions it raises | mockup, 2026-12 |
 | [`wp-34-mockup.html`](./notes/wp-34-mockup.html) | The WP-34 Scoreboard mockup: eight screens, every state, and the questions it raises | mockup, 2026-12 |
+| [`checkpoint-2026-12-05.html`](./notes/checkpoint-2026-12-05.html) | Release checkpoint: problems solved, harness parity, beta and public blockers, security issues, roadmap state (D-227, D-228) | snapshot, 2026-12-05 |
+| [`beta-stress-test.md`](./notes/beta-stress-test.md) | What to break before the first beta tester: core loop, harness parity, safety, resilience, views | checklist, 2026-12-05 |
+| [`sandbox-spike-notes.md`](./notes/sandbox-spike-notes.md) | Whether a macOS profile around a worker can block its keychain read and limit hosts (D-228, #92) | macOS 27.0.1, CC 2.1.337 |
 | [`scoreboard-notes.md`](./notes/scoreboard-notes.md) | What each vendor writes about spend, that Claude Code's cost-state is cumulative across reopens, and the measured cold-open time over every archive (WP-34, D-163–D-166) | 2026-12 |
 
 ## Roadmap (`docs/roadmap/`)
