@@ -46,6 +46,8 @@ pub struct LaunchConfig {
     /// per line), empty by default, and absolute-only — a relative root would
     /// resolve against each pane's own cwd and mean four different directories.
     pub fence_allow: Vec<String>,
+    /// Hosts a worker's commands may reach, on top of the defaults (D-233).
+    pub fence_hosts: Vec<String>,
 }
 
 /// The baked-in `prompts/launch.conf`, parsed at startup. Shipping the file *and*
@@ -62,6 +64,7 @@ impl Default for LaunchConfig {
             worker_permission_mode: "auto".to_string(),
             fence_posture: "open".to_string(),
             fence_allow: Vec::new(),
+            fence_hosts: Vec::new(),
         }
     }
 }
@@ -290,6 +293,12 @@ fn apply_conf(base: &LaunchConfig, text: &str) -> (LaunchConfig, Vec<String>) {
                 Ok(root) => config.fence_allow.push(root),
                 Err(why) => complaints.push(format!("line {at}: `fence.allow = {value}` {why}")),
             },
+            ("fence", "host") => match host_name(&value) {
+                Some(host) => config.fence_hosts.push(host),
+                None => complaints.push(format!(
+                    "line {at}: `fence.host = {value}` is not a hostname — use `example.com` or `*.example.com`"
+                )),
+            },
             ("", _) => complaints.push(format!("line {at}: `{key}` is before any [section] header")),
             _ => complaints.push(format!("line {at}: `[{section}] {key}` is not a setting")),
         }
@@ -318,6 +327,19 @@ fn absolute_root(value: &str) -> Result<String, &'static str> {
         return Err("is not an absolute path — a relative root would mean a different directory in every pane");
     }
     Ok(expanded)
+}
+
+/// One `[fence] host` value, lowercased: a bare hostname or `*.` and one.
+fn host_name(value: &str) -> Option<String> {
+    let host = value.to_ascii_lowercase();
+    let bare = host.strip_prefix("*.").unwrap_or(&host);
+    let label_ok = |l: &str| {
+        !l.is_empty()
+            && !l.starts_with('-')
+            && !l.ends_with('-')
+            && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    };
+    bare.split('.').all(label_ok).then_some(host)
 }
 
 /// `~/.fleetor/prompts` — where the operator puts their own copies.
@@ -561,6 +583,28 @@ mod tests {
         assert_eq!(complaints.len(), 1);
         assert!(complaints[0].contains("scratch"), "{complaints:#?}");
         assert!(complaints[0].contains("absolute"), "{complaints:#?}");
+    }
+
+    #[test]
+    fn fence_host_is_repeatable_and_accepts_a_wildcard_prefix() {
+        let (config, complaints) = apply_conf(
+            &LaunchConfig::default(),
+            "[fence]\nhost = Example.com\nhost = *.githubusercontent.com\n",
+        );
+        assert!(complaints.is_empty(), "{complaints:#?}");
+        assert_eq!(config.fence_hosts, vec!["example.com", "*.githubusercontent.com"]);
+        assert!(LaunchConfig::default().fence_hosts.is_empty());
+    }
+
+    #[test]
+    fn a_fence_host_that_is_not_a_hostname_is_a_complaint() {
+        let (config, complaints) = apply_conf(
+            &LaunchConfig::default(),
+            "[fence]\nhost = https://example.com\nhost = a.*.com\nhost = ok.dev\n",
+        );
+        assert_eq!(config.fence_hosts, vec!["ok.dev"]);
+        assert_eq!(complaints.len(), 2, "{complaints:#?}");
+        assert!(complaints[0].contains("https://example.com"), "{complaints:#?}");
     }
 
     /// A posture this parser doesn't implement must not read as if it took

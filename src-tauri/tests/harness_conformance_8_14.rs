@@ -101,8 +101,11 @@ fn checkpoint_8_every_seat_is_given_the_fleets_own_socket_and_a_fleet_binary_to_
         // Whatever a harness does name has to have been written where the pane will
         // read it, or the reachability it buys is a claim rather than a fact. The
         // discipline checkpoint 3 applies to `sandbox_keys`, for the same reason.
+        // Since D-232 a worker reaches the socket through its command sandbox, which
+        // names it, and the spec keys are orch's.
         for (key, value) in outbound.reachability_keys {
-            let dir = pass.config_dir(&pass.worker);
+            let Some(orch) = &pass.orch else { continue };
+            let dir = pass.config_dir(orch);
             assert!(
                 config_states(&dir, key, value).is_some(),
                 "{}: reachability key {key} = {value} is in the spec and not in {}",
@@ -110,8 +113,21 @@ fn checkpoint_8_every_seat_is_given_the_fleets_own_socket_and_a_fleet_binary_to_
                 dir.display(),
             );
         }
-
         let socket = pass.layout.socket();
+        if !outbound.reachability_keys.is_empty() {
+            let dir = pass.config_dir(&pass.worker);
+            let names_socket = std::fs::read_dir(&dir).unwrap().flatten().any(|entry| {
+                std::fs::read_to_string(entry.path())
+                    .is_ok_and(|text| text.contains(&*socket.to_string_lossy()))
+            });
+            assert!(
+                names_socket,
+                "{}: the worker's sandbox does not name the fleet socket in {}",
+                pass.spec.name,
+                dir.display(),
+            );
+        }
+
         for (seat, placed) in pass.seats() {
             let named = env_on(placed, "FLEET_SOCKET").unwrap_or_else(|| {
                 panic!(

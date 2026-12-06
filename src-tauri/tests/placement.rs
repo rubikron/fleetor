@@ -1120,3 +1120,160 @@ fn the_briefs_name_only_the_live_workers() {
     assert!(worker.contains("your peers: orch and worker-3."), "{worker}");
     let _ = std::fs::remove_dir_all(&bench.root);
 }
+
+// --- the worker command sandbox (D-232, D-233) ------------------------------------
+
+fn sessions() -> fleetor_shell::placement::SessionsId {
+    fleetor_shell::placement::SessionsId::new(fleetor_shell::placement::UNASSIGNED_SESSIONS)
+}
+
+/// A Claude worker's settings carry the sandbox and `Read(//…)` deny rules beside
+/// the guardrail hook; orch's carry neither.
+#[test]
+fn a_claude_worker_gets_the_command_sandbox_and_orch_does_not() {
+    let scratch = Scratch::new("cc-sandbox");
+    init_repo(&scratch.target);
+    let fleet = scratch.root.join("fleet");
+    let operator = fleet.with_file_name("operator-home");
+    let mut context = PaneContext::baked();
+    context.launch.fence_hosts.push("example.dev".to_string());
+
+    placement::place(
+        PaneSpec::orch(claude_code()),
+        &scratch.layout,
+        &host_with_fleet_bin(&fleet),
+        &scratch.target,
+        &context,
+    )
+    .expect("orch");
+    placement::place(
+        PaneSpec::worker(1, claude_code()),
+        &scratch.layout,
+        &host_for_worker(&fleet),
+        &scratch.target,
+        &context,
+    )
+    .expect("worker");
+
+    let read = |pane| -> serde_json::Value {
+        let path = scratch.layout.pane_config(&sessions(), pane).join("settings.json");
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    };
+    let orch = read(PaneId::Orch);
+    assert!(orch.get("sandbox").is_none(), "orch is the operator's own session: {orch:#}");
+    assert!(orch.pointer("/permissions/deny").is_none(), "{orch:#}");
+
+    let worker = read(PaneId::Worker(1));
+    assert!(worker["hooks"]["PreToolUse"][0]["hooks"][0]["command"].is_string(), "hook kept");
+    let sandbox = &worker["sandbox"];
+    for key in ["enabled", "failIfUnavailable", "autoAllowBashIfSandboxed"] {
+        assert_eq!(sandbox[key], true, "{key}: {worker:#}");
+    }
+    assert_eq!(sandbox["allowUnsandboxedCommands"], false);
+
+    let strings = |v: &serde_json::Value| -> Vec<String> {
+        v.as_array().unwrap().iter().map(|s| s.as_str().unwrap().to_string()).collect()
+    };
+    let op = operator.display().to_string();
+    let deny_read = strings(&sandbox["filesystem"]["denyRead"]);
+    for path in ["Library/Keychains", ".ssh", ".config", ".codex/auth.json"] {
+        assert!(deny_read.contains(&format!("{op}/{path}")), "{path}: {deny_read:?}");
+    }
+    let private_keychains = scratch.layout.worker_home(1).join("Library").join("Keychains");
+    assert!(deny_read.contains(&private_keychains.display().to_string()), "{deny_read:?}");
+    assert!(!deny_read.iter().any(|p| p.ends_with("/.codex")), "codex lives in ~/.codex");
+
+    let allow_write = strings(&sandbox["filesystem"]["allowWrite"]);
+    let dot_git = std::fs::canonicalize(scratch.target.join(".git")).unwrap();
+    assert_eq!(
+        allow_write,
+        vec![dot_git.display().to_string(), scratch.layout.shell().display().to_string()]
+    );
+
+    let domains = strings(&sandbox["network"]["allowedDomains"]);
+    for host in ["api.anthropic.com", "registry.npmjs.org", "crates.io", "example.dev"] {
+        assert!(domains.contains(&host.to_string()), "{host}: {domains:?}");
+    }
+    assert!(!domains.contains(&"github.com".to_string()));
+    assert_eq!(
+        strings(&sandbox["network"]["allowUnixSockets"]),
+        vec![scratch.layout.socket().display().to_string()]
+    );
+
+    let deny = strings(&worker["permissions"]["deny"]);
+    assert!(deny.contains(&format!("Read(/{op}/.ssh/**)")), "{deny:?}");
+    assert!(deny.contains(&format!("Read(/{op}/.codex/auth.json)")), "{deny:?}");
+    assert!(deny.iter().all(|r| r.starts_with("Read(//")), "two slashes, absolute: {deny:?}");
+}
+
+/// A codex worker's config holds the `fleet` profile and no `network_access`; a
+/// codex orch keeps the socket lever and gets no profile.
+#[test]
+fn a_codex_worker_gets_the_permission_profile_and_orch_does_not() {
+    use fleetor_shell::placement::codex::codex;
+
+    let scratch = Scratch::new("codex-sandbox");
+    init_repo(&scratch.target);
+    let fleet = scratch.root.join("fleet");
+    let operator = fleet.with_file_name("operator-home");
+    std::fs::create_dir_all(operator.join(".codex")).unwrap();
+    std::fs::write(operator.join(".codex").join("auth.json"), "{}").unwrap();
+    let host = Host {
+        operator_logins: vec![(codex().spec().name, placement::OperatorLogin::new())],
+        ..host_for_worker(&fleet)
+    };
+    let context = PaneContext::baked();
+
+    placement::place(PaneSpec::orch(codex()), &scratch.layout, &host, &scratch.target, &context)
+        .expect("orch");
+    placement::place(
+        PaneSpec::worker(1, codex()),
+        &scratch.layout,
+        &host,
+        &scratch.target,
+        &context,
+    )
+    .expect("worker");
+
+    let read = |pane| -> toml_edit::DocumentMut {
+        let path = scratch.layout.pane_config(&sessions(), pane).join("config.toml");
+        std::fs::read_to_string(path).unwrap().parse().unwrap()
+    };
+    let orch = read(PaneId::Orch);
+    assert!(orch.get("default_permissions").is_none(), "{orch}");
+    assert!(orch.get("permissions").is_none(), "{orch}");
+    assert_eq!(orch["sandbox_workspace_write"]["network_access"].as_bool(), Some(true));
+
+    let worker = read(PaneId::Worker(1));
+    let text = worker.to_string();
+    assert_eq!(worker["default_permissions"].as_str(), Some("fleet"));
+    assert_eq!(worker["features"]["network_proxy"].as_bool(), Some(true));
+    assert!(!text.contains("network_access"), "{text}");
+
+    let fs = &worker["permissions"]["fleet"]["filesystem"];
+    assert_eq!(fs[":minimal"].as_str(), Some("read"));
+    assert_eq!(fs[":root"].as_str(), Some("read"));
+    let op = operator.display().to_string();
+    for path in ["Library/Keychains", ".ssh", ".config", ".codex/auth.json"] {
+        assert_eq!(fs[format!("{op}/{path}").as_str()].as_str(), Some("deny"), "{path}: {text}");
+    }
+    assert!(fs.get(format!("{op}/.codex").as_str()).is_none(), "codex lives in ~/.codex");
+    assert_eq!(fs[":workspace_roots"]["."].as_str(), Some("write"));
+    assert_eq!(fs[scratch.layout.shell().display().to_string().as_str()].as_str(), Some("write"));
+    let common = std::fs::canonicalize(scratch.target.join(".git")).unwrap();
+    for root in ["objects", "refs", "logs"] {
+        let key = common.join(root).display().to_string();
+        assert_eq!(fs[key.as_str()].as_str(), Some("write"), "D-115 commit root {root}: {text}");
+    }
+    assert!(fs.get(common.display().to_string().as_str()).is_none(), "never the whole .git");
+
+    let net = &worker["permissions"]["fleet"]["network"];
+    assert_eq!(net["enabled"].as_bool(), Some(true));
+    assert_eq!(net["allow_local_binding"].as_bool(), Some(false));
+    for host in ["api.openai.com", "registry.npmjs.org", "static.rust-lang.org"] {
+        assert_eq!(net["domains"][host].as_str(), Some("allow"), "{host}: {text}");
+    }
+    assert!(net["domains"].get("github.com").is_none());
+    let socket = scratch.layout.socket().display().to_string();
+    assert_eq!(net["unix_sockets"][socket.as_str()].as_str(), Some("allow"), "{text}");
+}
