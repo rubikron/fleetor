@@ -1122,7 +1122,9 @@ fn shared_checkout_warning(slot: u8, why: &str, target: &Path) -> String {
 ///
 /// `Ok(None)` when the target is already inside a repository — including one with
 /// no commits, which is the operator's and is left alone. Refused for the
-/// operator's home directory and `/`, where `git add -A` would commit a machine.
+/// operator's home directory, `/`, any ancestor of home and home's dot-directories,
+/// where `git add -A` would commit a machine or its credentials (D-230). Secret-like
+/// files are kept out of the commit through `.git/info/exclude`.
 fn ensure_repository(
     target: &Path,
     operator_home: Option<&Path>,
@@ -1131,10 +1133,22 @@ fn ensure_repository(
         return Ok(None);
     }
     let canonical = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
-    let refuse = if operator_home.is_some_and(|home| canonical(home) == canonical(target)) {
+    let target_c = canonical(target);
+    let home_c = operator_home.map(canonical);
+    let refuse = if home_c.as_ref().is_some_and(|h| *h == target_c) {
         Some("your home directory")
-    } else if canonical(target).parent().is_none() {
+    } else if target_c.parent().is_none() {
         Some("the filesystem root")
+    } else if home_c.as_ref().is_some_and(|h| h.starts_with(&target_c)) {
+        Some("a parent of your home directory")
+    } else if home_c.as_ref().is_some_and(|h| {
+        target_c
+            .strip_prefix(h)
+            .ok()
+            .and_then(|rest| rest.components().next())
+            .is_some_and(|c| c.as_os_str().to_string_lossy().starts_with('.'))
+    }) {
+        Some("inside a dot-directory of your home directory")
     } else {
         None
     };
@@ -1148,6 +1162,12 @@ fn ensure_repository(
     if !git(target, &["init", "-q"]) {
         return Err(format!(
             "{} is not a git repository and `git init` failed there",
+            target.display()
+        ));
+    }
+    if let Err(e) = exclude_secrets(target) {
+        return Err(format!(
+            "FLEETOR ran `git init` in {} but could not exclude secret files from it: {e}",
             target.display()
         ));
     }
@@ -1192,6 +1212,37 @@ fn ensure_repository(
         "{} was not a git repository, so FLEETOR ran `git init` there and made {what} \u{2014} each worker branches from that.",
         target.display()
     )))
+}
+
+const SECRET_PATTERNS: &[&str] = &[
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    "*.p12",
+    "*.pfx",
+    "id_rsa*",
+    "id_ed25519*",
+    "id_ecdsa*",
+    ".npmrc",
+    ".pypirc",
+    ".netrc",
+    ".git-credentials",
+    "credentials*",
+    "*.keychain*",
+];
+
+/// Keep secret-like files out of the initial commit, inside `.git` only (D-230).
+fn exclude_secrets(target: &Path) -> std::io::Result<()> {
+    use std::io::Write;
+    let file = target.join(".git/info/exclude");
+    std::fs::create_dir_all(file.parent().expect("under .git"))?;
+    let mut out = std::fs::OpenOptions::new().create(true).append(true).open(file)?;
+    writeln!(out, "\n# fleetor: secrets stay out of the initial commit (D-230)")?;
+    for p in SECRET_PATTERNS {
+        writeln!(out, "{p}")?;
+    }
+    Ok(())
 }
 
 /// A worker's own checkout, created if it is not already there.
@@ -1747,6 +1798,53 @@ mod tests {
             .expect_err("`git add -A` in a home commits a machine");
         assert!(why.contains("your home directory"), "{why}");
         assert!(!dir.join(".git").exists(), "refused before anything was written");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_ancestor_of_home_is_never_made_a_repository() {
+        let parent = loose_dir("ancestor");
+        let home = parent.join("me");
+        std::fs::create_dir_all(&home).unwrap();
+        let why = ensure_repository(&parent, Some(&home)).expect_err("a parent of home");
+        assert!(why.contains("a parent of your home directory"), "{why}");
+        assert!(!parent.join(".git").exists());
+        let _ = std::fs::remove_dir_all(&parent);
+    }
+
+    #[test]
+    fn a_dot_directory_of_home_or_inside_one_is_never_made_a_repository() {
+        let root = loose_dir("dotdir");
+        let home = root.join("me");
+        let inner = home.join(".codex/x");
+        std::fs::create_dir_all(&inner).unwrap();
+        for target in [home.join(".codex"), inner] {
+            let why = ensure_repository(&target, Some(&home)).expect_err("a dot-directory");
+            assert!(why.contains("dot-directory"), "{why}");
+            assert!(!target.join(".git").exists());
+        }
+        let project = home.join("project");
+        std::fs::create_dir_all(&project).unwrap();
+        assert!(ensure_repository(&project, Some(&home)).is_ok(), "a normal folder is fine");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn secret_files_stay_out_of_the_initial_commit_and_the_tree_gets_no_new_file() {
+        let dir = loose_dir("secrets");
+        std::fs::write(dir.join(".env"), "TOKEN=1").unwrap();
+        std::fs::write(dir.join("server.pem"), "key").unwrap();
+        std::fs::write(dir.join("main.rs"), "fn main() {}").unwrap();
+        ensure_repository(&dir, None).expect("a repository");
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&dir)
+            .args(["ls-files"])
+            .output()
+            .unwrap();
+        let tracked = String::from_utf8_lossy(&out.stdout).to_string();
+        assert_eq!(tracked.trim(), "main.rs", "{tracked}");
+        assert!(!dir.join(".gitignore").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
