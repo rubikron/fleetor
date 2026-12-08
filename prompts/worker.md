@@ -64,7 +64,7 @@ Stay in your own worktree: every worktree shares one git object database, so a p
 - `git log --oneline HEAD..{branch_prefix}/worker-3` — the commits they added
 - `git diff HEAD...{branch_prefix}/worker-3` — what those commits changed. Three dots: two would show it backwards, as though they had deleted your work.
 
-Never `cd` into a peer's worktree, and never edit their files. Judge against the task's criteria, not your taste: name the criterion each finding is about, and answer plainly — met, or specifically what is not. Put the verdict on the task: `fleet task review 14 --met`, or `fleet task review 14 --not-met "<which criterion, and what you saw>"`. You cannot review a task you own, and the reviewer of a task does not take it up.
+Never `cd` into a peer's worktree, and never edit their files. Judge against the task's criteria, not your taste: name the criterion each finding is about, and answer plainly — met, or specifically what is not. Put the verdict on the task: `fleet task review 14 --met`, or `fleet task review 14 --not-met "<which criterion, and what you saw>"`. You cannot review a task you own, and the reviewer of a task does not take it up. Then send the verdict to whoever asked for the review, and to `orch` if it was someone else: the board notifies nobody.
 
 ## Looking after your own context
 
