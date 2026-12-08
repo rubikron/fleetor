@@ -184,6 +184,28 @@ impl Pane {
             .map(|h| h["permissionDecisionReason"].as_str().unwrap_or_default().to_string())
     }
 
+    /// The raw answer: exit code, stdout and stderr.
+    fn run(&self, tool: &str, input: serde_json::Value) -> (Option<i32>, String, String) {
+        let payload = serde_json::json!({
+            "hook_event_name": "PreToolUse",
+            "cwd": self.cwd.display().to_string(),
+            "tool_name": tool,
+            "tool_input": input,
+        });
+        let mut child = Command::new("sh")
+            .arg("-c")
+            .arg(&self.command)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the hook command must be runnable");
+        child.stdin.take().unwrap().write_all(payload.to_string().as_bytes()).unwrap();
+        let out = child.wait_with_output().unwrap();
+        let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+        (out.status.code(), text(&out.stdout), text(&out.stderr))
+    }
+
     fn bash(&self, command: &str) -> Option<String> {
         self.ask("Bash", serde_json::json!({ "command": command }))
     }
@@ -418,4 +440,33 @@ fn the_two_unnamed_writes_a_pane_cannot_work_without_are_allowed() {
     // The same operation aimed somewhere it *does* name is refused, which is the
     // whole distinction this package rests on.
     assert!(pane.bash("git -C /Users/somebody/repo commit -am wip").is_some());
+}
+
+/// D-233: a Claude worker's Bash call may not widen its sandbox with
+/// `allowed_domains`; auto mode would approve it on the classifier alone.
+#[test]
+fn a_claude_worker_may_not_add_hosts_and_orch_may() {
+    let bench = common::Bench::new("extra-hosts");
+    let worker = bench.pane(PaneSpec::worker(1, claude_code()));
+    let asking = serde_json::json!({
+        "command": "curl -s https://example.com",
+        "allowed_domains": ["example.com"],
+    });
+
+    let (code, _, stderr) = worker.run("Bash", asking.clone());
+    assert_eq!(code, Some(2), "exit 2 blocks the call: {stderr}");
+    assert!(stderr.contains("[fence] host") && stderr.contains("D-233"), "{stderr}");
+    let journal = std::fs::read_to_string(&worker.journal).unwrap();
+    assert!(journal.contains("\"hosts\": [\"example.com\"]"), "{journal}");
+
+    assert_eq!(
+        worker.ask("Bash", serde_json::json!({ "allowed_domains": [] , "command": "ls" })),
+        None
+    );
+    assert_eq!(worker.bash("curl -s https://registry.npmjs.org"), None, "unchanged without it");
+
+    let orch = bench.pane(PaneSpec::orch(claude_code()));
+    let (code, stdout, stderr) = orch.run("Bash", asking);
+    assert_eq!(code, Some(0), "orch is the operator's own session: {stderr}");
+    assert!(!stdout.contains("deny"), "{stdout}");
 }

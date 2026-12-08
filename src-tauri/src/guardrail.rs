@@ -15,13 +15,8 @@
 //! that difference is why the installer could not stay one shared function
 //! pretending to be general.
 //!
-//! **Writes only, and that is the operator's decision, not an omission.** Reads
-//! stay open. A shell command a hook allows can read anything internally, so
-//! read-blocking is friction wearing enforcement's clothes — and its allowlist
-//! would have to cover every toolchain path, which wedges a pane in the way that
-//! looks exactly like a healthy pane. `docs/roadmap/17-write-guardrail.md` §Scope
-//! records the read denylist and the read+write allowlist as considered and
-//! rejected.
+//! **The hook guards writes only.** A worker's reads and network are bounded by
+//! its harness's own command sandbox instead ([`WorkerSandbox`], D-232).
 //!
 //! [`Harness`]: crate::placement::harness::Harness
 //!
@@ -115,6 +110,56 @@ pub fn roots_for(cwd: &Path, shell: &Path, extra: &[String]) -> Vec<PathBuf> {
     roots
 }
 
+/// Hosts every worker's commands may reach (D-233); the harness adds its own API
+/// host and `[fence] host` adds more.
+pub const WORKER_HOSTS: &[&str] = &[
+    "registry.npmjs.org",
+    "registry.yarnpkg.com",
+    "crates.io",
+    "index.crates.io",
+    "static.crates.io",
+    "static.rust-lang.org",
+    "pypi.org",
+    "files.pythonhosted.org",
+    "formulae.brew.sh",
+    "ghcr.io",
+    "pkg-containers.githubusercontent.com",
+];
+
+/// A worker's command sandbox (D-232): what its commands may not read, where they
+/// may write beyond the cwd, and what they may reach. Absent on orch.
+#[derive(Debug, Clone, Default)]
+pub struct WorkerSandbox {
+    /// Directories no command may read: the operator's credentials.
+    pub deny_dirs: Vec<PathBuf>,
+    /// Files no command may read.
+    pub deny_files: Vec<PathBuf>,
+    /// The target repository's `.git`, where a worktree's commits land.
+    pub target_git: PathBuf,
+    /// The linked worktree's git dirs, for a harness that writes D-115's four
+    /// commit roots rather than the whole `.git`.
+    pub worktree_git: Option<crate::placement::harness::WorktreeGit>,
+    /// `_shell`: the fleet's cargo and rustup homes and the private HOMEs.
+    pub shell: PathBuf,
+    /// `[fence] allow` roots, so the sandbox and the write guardrail agree.
+    pub allow: Vec<PathBuf>,
+    /// [`WORKER_HOSTS`] plus `[fence] host`, without the harness's own.
+    pub hosts: Vec<String>,
+    /// The fleet socket, which `fleet` dials from inside the sandbox.
+    pub socket: PathBuf,
+}
+
+impl WorkerSandbox {
+    /// The hosts with `api_host` added, deduplicated in order.
+    pub fn hosts_with(&self, api_host: &str) -> Vec<String> {
+        let mut hosts = self.hosts.clone();
+        if !hosts.iter().any(|h| h == api_host) {
+            hosts.push(api_host.to_string());
+        }
+        hosts
+    }
+}
+
 /// Everything installing one pane's guardrail is allowed to look at.
 ///
 /// **A struct rather than five arguments, for [`crate::placement::harness::Seed`]'s
@@ -161,6 +206,8 @@ pub struct GuardrailPlacement<'a> {
     pub policy: &'a Path,
     /// Where a refusal is appended for the Activity feed.
     pub journal: &'a Path,
+    /// The worker's command sandbox; `None` on orch (D-232).
+    pub sandbox: Option<&'a WorkerSandbox>,
 }
 
 /// Write the hook script and build the command line that runs it — everything
@@ -182,6 +229,15 @@ pub fn prepare(
     spec: &GuardrailInstall,
     at: &GuardrailPlacement<'_>,
 ) -> Result<(String, Vec<(NoticeLevel, String)>), String> {
+    prepare_with(spec, at, &[])
+}
+
+/// [`prepare`], with `flags` appended to the hook command.
+pub fn prepare_with(
+    spec: &GuardrailInstall,
+    at: &GuardrailPlacement<'_>,
+    flags: &[&str],
+) -> Result<(String, Vec<(NoticeLevel, String)>), String> {
     std::fs::create_dir_all(at.config_dir)
         .map_err(|e| format!("create config dir {}: {e}", at.config_dir.display()))?;
 
@@ -191,7 +247,7 @@ pub fn prepare(
     // enforcing last version's rules.
     crate::safe_write::replace(&script, HOOK_SCRIPT)?;
 
-    let command = hook_command(&script, spec, at);
+    let command = hook_command(&script, spec, at, flags);
 
     let mut notices = Vec::new();
     if !Path::new(INTERPRETER).exists() {
@@ -252,7 +308,12 @@ pub fn is_our_command(command: &str, spec: &GuardrailInstall) -> bool {
 /// Everything variable is an argument, so `write_guardrail.py` is byte-identical
 /// in every pane and the *policy* is the command line — one place per pane where
 /// what that pane may write is written down in full.
-fn hook_command(script: &Path, spec: &GuardrailInstall, at: &GuardrailPlacement<'_>) -> String {
+fn hook_command(
+    script: &Path,
+    spec: &GuardrailInstall,
+    at: &GuardrailPlacement<'_>,
+    flags: &[&str],
+) -> String {
     let mut parts = vec![
         quote(INTERPRETER),
         quote(&script.to_string_lossy()),
@@ -282,6 +343,7 @@ fn hook_command(script: &Path, spec: &GuardrailInstall, at: &GuardrailPlacement<
     parts.push(quote(&at.policy.to_string_lossy()));
     parts.push("--journal".into());
     parts.push(quote(&at.journal.to_string_lossy()));
+    parts.extend(flags.iter().map(|f| (*f).to_string()));
     parts.join(" ")
 }
 
@@ -357,6 +419,17 @@ fn notice_for(line: &str) -> Option<(NoticeLevel, String)> {
             ),
         ));
     }
+    if let Some(hosts) = record.get("hosts").and_then(|h| h.as_array()) {
+        let hosts: Vec<&str> = hosts.iter().filter_map(|h| h.as_str()).collect();
+        return Some((
+            NoticeLevel::Warn,
+            format!(
+                "{pane}: the guardrail refused a {tool} call asking its sandbox for {} — add a \
+                 host with `[fence] host` in launch.conf if workers need it (D-233).",
+                hosts.join(", "),
+            ),
+        ));
+    }
     Some((
         NoticeLevel::Warn,
         format!(
@@ -399,6 +472,7 @@ mod tests {
             roots,
             policy: &policy_dir(shell),
             journal: &journal_path(shell),
+            sandbox: None,
         })
         .unwrap()
     }
@@ -588,6 +662,14 @@ mod tests {
     /// The guardrail failing is a different event from the guardrail working,
     /// and the operator has to be able to tell them apart: one is a pane being
     /// corrected, the other is a pane that cannot proceed.
+    #[test]
+    fn a_refused_host_request_names_fence_host() {
+        let line = r#"{"pane":"worker-1","tool":"Bash","paths":[],"hosts":["example.com"],"level":"warn"}"#;
+        let (level, text) = notice_for(line).unwrap();
+        assert_eq!(level, NoticeLevel::Warn);
+        assert!(text.contains("example.com") && text.contains("[fence] host"), "{text}");
+    }
+
     #[test]
     fn a_guardrail_of_its_own_failure_is_an_error_not_a_warning() {
         let dir = temp_dir("journal-error");

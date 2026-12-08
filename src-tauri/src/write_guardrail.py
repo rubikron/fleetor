@@ -403,6 +403,29 @@ def deny(event_name, reason):
     }
 
 
+def refuse_extra_hosts(args, tool, hosts):
+    """D-233: a Bash call's `allowed_domains` would widen the sandbox's allowlist
+    with only the auto-mode classifier's approval. Exit 2 blocks the call."""
+    journal(
+        args.journal,
+        {
+            "ts": int(time.time() * 1000),
+            "pane": args.pane,
+            "tool": tool,
+            "paths": [],
+            "hosts": [str(h) for h in hosts] if isinstance(hosts, list) else [str(hosts)],
+            "level": "warn",
+        },
+    )
+    sys.stderr.write(
+        f"FLEETOR guardrail: {args.pane} may not add hosts to its sandbox with "
+        "`allowed_domains`. Run the command without it. If the work needs that host, ask "
+        "the operator with `fleet send operator` to add it as `[fence] host` in launch.conf "
+        "(D-233).\n"
+    )
+    sys.exit(2)
+
+
 def main():
     parser = argparse.ArgumentParser(description="FLEETOR write guardrail (WP-17)")
     parser.add_argument("--pane", required=True)
@@ -411,6 +434,7 @@ def main():
     parser.add_argument("--root", action="append", default=[])
     parser.add_argument("--deny", action="append", default=[])
     parser.add_argument("--journal", default="")
+    parser.add_argument("--no-extra-hosts", action="store_true")
     args = parser.parse_args()
 
     raw = sys.stdin.read()
@@ -422,6 +446,10 @@ def main():
 
         if tool not in args.tool:
             return {}
+
+        hosts = tool_input.get("allowed_domains") if tool == "Bash" else None
+        if args.no_extra_hosts and hosts:
+            refuse_extra_hosts(args, tool, hosts)
 
         roots = [resolve(r, cwd) for r in args.root]
         denied = [resolve(d, cwd) for d in args.deny]

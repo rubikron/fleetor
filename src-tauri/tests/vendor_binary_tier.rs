@@ -1810,6 +1810,7 @@ fn a_fleet_seeded_codex_worker_is_refused_a_write_outside_its_worktree() {
                 roots: &roots,
                 policy: &fleetor_shell::guardrail::policy_dir(&shell),
                 journal: &journal,
+                sandbox: None,
             })
             .expect("installing a worker's guardrail");
 
