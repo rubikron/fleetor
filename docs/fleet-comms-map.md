@@ -53,7 +53,7 @@ Nine verbs: `send`, `broadcast`, `reply`, `cmd`, `task`, `done`, `handoff`, `ros
 
 Three of them carry a message. **`cmd` reaches a terminal without being one** (§3a), **`task` never reaches a terminal at all** (§3b), **`done` runs a check locally and then travels as an ordinary send** (§3d), and **`handoff` is the other one that only ever reaches the log** (§3e).
 
-Identity comes from `FLEETOR_PANE`, set by the spawn path. There is no anonymous connection: `Hello` carries a `PaneId`, not an `Option<PaneId>`, so a message from nobody cannot be constructed. `fleet reply` routes on who last got through, which is only meaningful because of that.
+Identity comes from `FLEETOR_PANE`, set by the spawn path, but it is only a claim: the hub checks it against the pane the connecting process descends from (kernel peer pid, D-235) and refuses a mismatch. There is no anonymous connection: `Hello` carries a `PaneId`, not an `Option<PaneId>`, so a message from nobody cannot be constructed. `fleet reply` routes on who last got through, which is only meaningful because of that.
 
 Exit codes are a contract both briefs state verbatim: **non-zero means it did not arrive.** Zero means the bytes reached a live terminal, and explicitly not that anyone read them.
 
