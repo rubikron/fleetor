@@ -214,3 +214,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-233](D-233.md) | #92 | alive | worker commands reach only package registries and their harness API host; `[fence] host` adds more; not github.com |
 | [D-234](D-234.md) | release | alive | headline is verification (proof, not self-report), backed by coordination across vendors; four draft selling points; software only (supersedes D-229) |
 | [D-235](D-235.md) | #94 | alive | the hub binds each socket connection to the pane its process descends from; `Hello.pane` is only a claim; release builds refuse operator over the socket |
+| [D-242](D-242.md) | #96 | alive | a codex worker runs commands without a login shell (`allow_login_shell = false`), so they keep the pane's PATH |
