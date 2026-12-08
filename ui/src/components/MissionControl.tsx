@@ -111,7 +111,9 @@ function WorkerCard({
   const idle = !current && !review && pane !== ORCH;
 
   const detail =
-    pane === ORCH && attention ? (
+    attention?.state === "idle" ? (
+      "last turn ended · from the transcript"
+    ) : pane === ORCH && attention ? (
       "paint and exit only"
     ) : attention?.error !== undefined ? (
       <>

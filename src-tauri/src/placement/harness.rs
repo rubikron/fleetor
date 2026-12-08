@@ -1366,14 +1366,15 @@ pub trait Harness: std::fmt::Debug + Send + Sync + 'static {
     ) -> Option<crate::context_gauge::UsageReading>;
 
     /// How the pane's last turn ended, when the vendor's own transcript says it
-    /// ended in an error (WP-35, D-174). `None` is both "no error" and "this
-    /// harness has no reader": attention then rests on paint and exit. A
+    /// ended in an error (WP-35, D-174) or ended normally (D-237). `None` is
+    /// "nothing known" and "this harness has no reader": attention then rests
+    /// on paint and exit. A
     /// transcript last written before `spawned` belongs to an earlier process.
     fn read_attention(
         &self,
         _source: &crate::context_gauge::TranscriptSource,
         _spawned: std::time::SystemTime,
-    ) -> Option<crate::attention::TranscriptVerdict> {
+    ) -> Option<crate::attention::TranscriptTurn> {
         None
     }
 
