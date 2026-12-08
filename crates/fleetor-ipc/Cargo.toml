@@ -12,6 +12,7 @@ serde_json.workspace = true
 anyhow.workspace = true
 tokio.workspace = true
 async-trait.workspace = true
+libc = "0.2"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
