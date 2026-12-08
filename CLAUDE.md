@@ -107,6 +107,8 @@ These bind all future work. Read the decision before designing anything near the
 
 - **D-110: nothing starts an agent at launch.** The app never prompts or wakes an
   agent by itself; an agent acts only after a message someone sent it.
+- **This repo is public.** Strategy, competitive analysis and business notes never
+  go in it; ask where they belong.
 
 ## Coding Style
 
