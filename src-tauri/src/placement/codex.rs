@@ -597,6 +597,13 @@ pub const CODEX_SPEC: HarnessSpec = HarnessSpec {
         // narrowed their sandbox's network access would get a fleet of panes that
         // cannot reach the fleet socket, which is a pane that looks alive and
         // cannot talk.
+        //
+        // **Orch's lever only, since D-232.** A worker's `fleet` permission profile
+        // supersedes the trio, reaches the socket through `unix_sockets`, and has
+        // this key removed (`install_permission_profile`). The profile's paths are
+        // per pane, so like D-115's commit roots it is not a spec row, and the gate's
+        // posture rows read back orch's trio. Measured on 0.167.0, `doctor` resolves
+        // the profile to the same three words plus `denied-read rules`.
         reachability_keys: &[("sandbox_workspace_write.network_access", "true")],
     },
 
@@ -1226,9 +1233,86 @@ fn install_guardrail(
     } else {
         notices.extend(fleet_owns_the_hook_table(&mut doc, install, &command, &seat));
     }
+    if let Some(sandbox) = at.sandbox {
+        install_permission_profile(&mut doc, sandbox, &seat, &mut notices);
+    }
 
     crate::guardrail::install_document(install, at, &doc.to_string())?;
     Ok(notices)
+}
+
+// --- a worker's permission profile (D-232) ------------------------------------
+
+/// Codex's API host, which every worker's profile allows (D-233).
+const API_HOST: &str = "api.openai.com";
+
+/// The profile a worker's commands run under. It supersedes `sandbox_mode`.
+const PROFILE: &str = "fleet";
+
+/// Without it codex ignores the profile's domain list, silently.
+const NETWORK_PROXY_FEATURE: [&str; 2] = ["features", "network_proxy"];
+
+const PROFILE_WHY: &str =
+    "a worker's commands run under the fleet's permission profile, which denies your \
+     credentials and allowlists hosts (D-232)";
+
+/// Write the `fleet` profile and make it the default (D-232, D-233). The socket
+/// is reached through `unix_sockets`, so `network_access` goes. Git writes are
+/// D-115's four commit roots: measured on 0.167.0, the whole `.git` fails the
+/// commit and opens `hooks/` and `config`.
+fn install_permission_profile(
+    doc: &mut DocumentMut,
+    sandbox: &crate::guardrail::WorkerSandbox,
+    seat: &str,
+    notices: &mut Vec<(NoticeLevel, String)>,
+) {
+    set_owned(doc, &["default_permissions"], Value::from(PROFILE), seat, PROFILE_WHY, notices);
+    set_owned(doc, &NETWORK_PROXY_FEATURE, Value::from(true), seat, PROFILE_WHY, notices);
+    let [table, _] = WRITABLE_ROOTS;
+    if let Some(sww) = doc.get_mut(table).and_then(Item::as_table_like_mut) {
+        sww.remove("network_access");
+    }
+
+    let path = |p: &PathBuf| p.to_string_lossy().into_owned();
+    let mut filesystem = Table::new();
+    filesystem.insert(":minimal", toml_edit::value("read"));
+    filesystem.insert(":root", toml_edit::value("read"));
+    for denied in sandbox.deny_dirs.iter().chain(&sandbox.deny_files) {
+        filesystem.insert(&path(denied), toml_edit::value("deny"));
+    }
+    let commit = sandbox.worktree_git.as_ref().map(commit_roots).unwrap_or_default();
+    for root in commit.iter().chain([&sandbox.shell]).chain(&sandbox.allow) {
+        filesystem.insert(&path(root), toml_edit::value("write"));
+    }
+    let mut workspace = Table::new();
+    workspace.insert(".", toml_edit::value("write"));
+    filesystem.insert(":workspace_roots", Item::Table(workspace));
+
+    let mut domains = Table::new();
+    for host in sandbox.hosts_with(API_HOST) {
+        domains.insert(&host, toml_edit::value("allow"));
+    }
+    let mut sockets = Table::new();
+    sockets.insert(&path(&sandbox.socket), toml_edit::value("allow"));
+    let mut network = Table::new();
+    network.insert("enabled", toml_edit::value(true));
+    network.insert("allow_local_binding", toml_edit::value(false));
+    network.insert("domains", Item::Table(domains));
+    network.insert("unix_sockets", Item::Table(sockets));
+
+    let mut profile = Table::new();
+    profile.set_implicit(true);
+    profile.insert("filesystem", Item::Table(filesystem));
+    profile.insert("network", Item::Table(network));
+    let permissions = doc.entry("permissions").or_insert_with(|| {
+        let mut fresh = Table::new();
+        fresh.set_implicit(true);
+        Item::Table(fresh)
+    });
+    if !permissions.is_table() {
+        *permissions = Item::Table(Table::new());
+    }
+    permissions.as_table_mut().expect("just made it a table").insert(PROFILE, Item::Table(profile));
 }
 
 // --- FLEETOR owns a worker's hook table (#46, C49) ------------------------------
@@ -1935,7 +2019,9 @@ fn narrowing_notice(
             .to_string()
     } else {
         format!(
-            "This pane runs on your own codex login, so it spends your plan. Four default-on features are off here — {} — because the \
+            "This pane runs on your own codex login, so it spends your plan, and its commands run \
+             under the fleet permission profile in place of the sandbox mode and network key (D-232). Four \
+             default-on features are off here — {} — because the \
              sandbox does not bound a pane driving a browser or a desktop, or one fanning out \
              into threads the run manifest never sees.",
             WORKER_FEATURE_OVERRIDES
@@ -4466,6 +4552,7 @@ writable_roots = [{:?}, {:?}]
                     roots,
                     policy: &self.root.join("_shell").join("pane-config"),
                     journal: &self.root.join("_shell").join("guardrail.jsonl"),
+                    sandbox: None,
                 })
                 .expect("installing the guardrail")
         }

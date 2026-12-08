@@ -369,7 +369,12 @@ impl Harness for ClaudeCode {
         &self,
         at: &crate::guardrail::GuardrailPlacement<'_>,
     ) -> Result<Vec<(NoticeLevel, String)>, String> {
-        install_json_hooks(&self.spec().guardrail, at)
+        let flags: &[&str] = if at.sandbox.is_some() { &[NO_EXTRA_HOSTS] } else { &[] };
+        install_json_settings(&self.spec().guardrail, at, flags, |root| {
+            if let Some(sandbox) = at.sandbox {
+                add_sandbox(root, sandbox);
+            }
+        })
     }
 
     /// Claude Code's model channel is [`Posture::model_env`], so
@@ -474,7 +479,17 @@ pub(super) fn install_json_hooks(
     spec: &GuardrailInstall,
     at: &crate::guardrail::GuardrailPlacement<'_>,
 ) -> Result<Vec<(NoticeLevel, String)>, String> {
-    let (command, notices) = guardrail::prepare(spec, at)?;
+    install_json_settings(spec, at, &[], |_| {})
+}
+
+/// [`install_json_hooks`], then `extra` on the document before it is written.
+fn install_json_settings(
+    spec: &GuardrailInstall,
+    at: &crate::guardrail::GuardrailPlacement<'_>,
+    flags: &[&str],
+    extra: impl FnOnce(&mut serde_json::Map<String, serde_json::Value>),
+) -> Result<Vec<(NoticeLevel, String)>, String> {
+    let (command, notices) = guardrail::prepare_with(spec, at, flags)?;
 
     let mut root = guardrail::existing_document(spec, at)
         .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
@@ -500,10 +515,74 @@ pub(super) fn install_json_hooks(
         "matcher": spec.write_tools.join("|"),
         "hooks": [{ "type": "command", "command": command }],
     }));
+    extra(object);
 
     let text = serde_json::to_string_pretty(&root).map_err(|e| format!("encode settings: {e}"))?;
     guardrail::install_document(spec, at, &text)?;
     Ok(notices)
+}
+
+/// The hook flag refusing a Bash call's `allowed_domains`: in auto mode only the
+/// classifier would approve it, widening the sandbox's allowlist (D-233).
+const NO_EXTRA_HOSTS: &str = "--no-extra-hosts";
+
+/// Claude Code's API host, which every worker's sandbox allows (D-233).
+const API_HOST: &str = "api.anthropic.com";
+
+/// A worker's command sandbox (D-232). `denyRead` covers Bash only, so the file
+/// tools get `Read(//…)` deny rules; one slash would be relative to this file.
+fn add_sandbox(
+    root: &mut serde_json::Map<String, serde_json::Value>,
+    sandbox: &crate::guardrail::WorkerSandbox,
+) {
+    let path = |p: &PathBuf| p.to_string_lossy().into_owned();
+    let deny_read: Vec<String> =
+        sandbox.deny_dirs.iter().chain(&sandbox.deny_files).map(path).collect();
+    let allow_write: Vec<String> =
+        [&sandbox.target_git, &sandbox.shell].into_iter().chain(&sandbox.allow).map(path).collect();
+    root.insert(
+        "sandbox".into(),
+        serde_json::json!({
+            "enabled": true,
+            "failIfUnavailable": true,
+            "autoAllowBashIfSandboxed": true,
+            "allowUnsandboxedCommands": false,
+            "filesystem": {
+                "denyRead": deny_read,
+                "allowWrite": allow_write,
+            },
+            "network": {
+                "allowedDomains": sandbox.hosts_with(API_HOST),
+                "allowUnixSockets": [path(&sandbox.socket)],
+            },
+        }),
+    );
+
+    let rules = sandbox
+        .deny_dirs
+        .iter()
+        .map(|d| format!("Read(/{}/**)", d.display()))
+        .chain(sandbox.deny_files.iter().map(|f| format!("Read(/{})", f.display())));
+    let permissions = root
+        .entry("permissions")
+        .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()));
+    if !permissions.is_object() {
+        *permissions = serde_json::Value::Object(serde_json::Map::new());
+    }
+    let deny = permissions
+        .as_object_mut()
+        .expect("just ensured it is an object")
+        .entry("deny")
+        .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+    if !deny.is_array() {
+        *deny = serde_json::Value::Array(Vec::new());
+    }
+    let deny = deny.as_array_mut().expect("just ensured it is an array");
+    for rule in rules {
+        if !deny.iter().any(|have| have.as_str() == Some(rule.as_str())) {
+            deny.push(serde_json::Value::String(rule));
+        }
+    }
 }
 
 /// Is this `PreToolUse` entry one of ours, from a previous launch?

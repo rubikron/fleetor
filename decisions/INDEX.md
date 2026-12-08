@@ -206,7 +206,9 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-225](D-225.md) | #90 | alive | FLEETOR stores no login token anywhere; a lost login is fixed by logging in from any terminal, never a FLEETOR pane |
 | [D-226](D-226.md) | #90 | alive | every pane reaches the operator's existing login by link: Claude workers get a Keychains link in their private HOME, codex panes an auth.json link |
 | [D-227](D-227.md) | release | alive | release path: invite-only beta shared directly, then public download; repo stays public; all four harnesses ship |
-| [D-228](D-228.md) | release | alive | every worker runs in a macOS sandbox profile blocking credential reads and limiting network to vendor hosts; spike first |
+| [D-228](D-228.md) | release | superseded by D-232 | every worker runs in a macOS sandbox profile blocking credential reads and limiting network to vendor hosts; spike first |
 | [D-229](D-229.md) | release | alive | headline claim is value per dollar: cheaper team beats pricier solo on the same past tasks, hidden tests; design deferred |
 | [D-230](D-230.md) | #95 | alive | FLEETOR refuses to `git init` HOME, its ancestors and its dot-directories, and keeps secret files out of the initial commit |
 | [D-231](D-231.md) | #96 | alive | the fleet cargo bin is the worker PATH's last rung, and release builds drop the cwd-relative fleet rungs |
+| [D-232](D-232.md) | release | alive | #92 is closed per harness by its own command sandbox: Claude Code settings and a codex permission profile; cursor and opencode open |
+| [D-233](D-233.md) | #92 | alive | worker commands reach only package registries and their harness API host; `[fence] host` adds more; not github.com |
