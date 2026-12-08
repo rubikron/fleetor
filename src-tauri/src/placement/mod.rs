@@ -410,7 +410,7 @@ pub struct Host {
     /// The directory of each harness binary found on the orch PATH: all a worker's
     /// PATH takes from the operator's tools (D-193).
     pub harness_dirs: Vec<PathBuf>,
-    /// The canonical absolute path of each harness binary, by [`HarnessSpec::name`],
+    /// The absolute path of each harness binary, as found on the orch PATH, by [`HarnessSpec::name`] (not canonicalized: vendors retarget and prune the symlink target),
     /// resolved once at discovery on the orch PATH. A pane launches this path, never
     /// the bare name, so a binary planted earlier on a later worker PATH cannot
     /// hijack it (#96, D-240).
@@ -544,8 +544,8 @@ impl Host {
         harness::registered()
             .iter()
             .filter_map(|h| {
-                let (_, real) = self.resolve_on_orch_path(h.spec().program.bin)?;
-                Some((h.spec().name, real))
+                let (found, _) = self.resolve_on_orch_path(h.spec().program.bin)?;
+                Some((h.spec().name, found))
             })
             .collect()
     }
@@ -1700,7 +1700,7 @@ mod tests {
     }
 
     #[test]
-    fn discovery_records_the_canonical_path_and_skips_a_binary_in_the_fleet_root() {
+    fn discovery_records_the_found_path_and_skips_a_binary_in_the_fleet_root() {
         let dir = std::env::temp_dir().join(format!("fleetor-absbin-{}", std::process::id()));
         let real = dir.join("real");
         let link = dir.join("links");
@@ -1714,14 +1714,22 @@ mod tests {
         std::fs::write(real.join(name), "").unwrap();
         std::os::unix::fs::symlink(real.join(name), link.join(name)).unwrap();
         std::fs::write(planted.join(name), "").unwrap();
+        let into_root = dir.join("into-root");
+        std::fs::create_dir_all(&into_root).unwrap();
+        std::os::unix::fs::symlink(planted.join(name), into_root.join(name)).unwrap();
 
         let host = Host {
-            inherited_path: format!("{}:{}", planted.display(), link.display()),
+            inherited_path: format!(
+                "{}:{}:{}",
+                planted.display(),
+                into_root.display(),
+                link.display()
+            ),
             fleet_root: Some(root.clone()),
             ..Host::bare()
         };
         let bins = host.harness_bins_on_orch_path();
-        let expect = real.join(name).canonicalize().unwrap();
+        let expect = link.join(name);
         assert_eq!(bins.iter().find(|(n, _)| *n == h.spec().name).map(|(_, p)| p), Some(&expect));
         assert_eq!(host.harness_dirs_on_orch_path(), vec![link.clone()]);
 
