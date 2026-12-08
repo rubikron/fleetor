@@ -46,10 +46,10 @@ delivery path and UI are all real; only the agents are not. **Use this for anyth
 is not specifically about agent behaviour** — it is faster than the real thing and spends
 nothing.
 
-Drive it from another terminal:
+Drive it from another terminal (debug builds only; the hub refuses `operator` over the socket in release builds, and any pane claim from outside that pane, D-235):
 
 ```bash
-export FLEET_SOCKET=~/.fleetor/_shell/fleet.sock FLEETOR_PANE=orch
+export FLEET_SOCKET=~/.fleetor/_shell/fleet.sock FLEETOR_PANE=operator
 ./target/debug/fleet send 2 "hello worker two"
 ./target/debug/fleet roster
 ```

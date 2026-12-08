@@ -45,6 +45,7 @@ use tokio::sync::{mpsc, oneshot, Notify};
 
 use crate::context_gauge::GaugeSources;
 use crate::credential_source::{Gap, PlanOffer};
+use crate::peers::PaneAncestry;
 use crate::placement::{self, harness, Host, Layout, PaneSpec};
 use crate::prompts::PaneContext;
 use crate::pty::PaneRegistry;
@@ -1457,6 +1458,7 @@ fn build(
         tasks.clone().map(|t| (t, ctx)),
         app_tx.clone(),
         layout.socket(),
+        registry.clone(),
     );
 
     // The write guardrail's own feed (WP-17), started with the run and emptied by it.
@@ -1793,6 +1795,7 @@ fn spawn_hub(
     tasks: Option<(Arc<dyn Store>, TaskContext)>,
     app: mpsc::UnboundedSender<AppCommand>,
     sock: PathBuf,
+    registry: Arc<PaneRegistry>,
 ) -> (Arc<Hub>, Arc<Notify>) {
     let _ = std::fs::remove_file(&sock); // clear a stale socket from a prior run
     let transport = Arc::new(UnixTransport::new(&sock));
@@ -1803,7 +1806,8 @@ fn spawn_hub(
     let hub = match tasks {
         Some((tasks, ctx)) => Hub::with_tasks(store, app, tasks, ctx),
         None => Hub::new(store, app),
-    };
+    }
+    .verify_peers(Arc::new(PaneAncestry::new(registry)), cfg!(debug_assertions));
     let serving = hub.clone();
     rt.spawn(async move {
         let hub = serving;
@@ -3032,16 +3036,17 @@ mod tests {
         let registry = Arc::new(PaneRegistry::new(Arc::new(|_, _| {}), dir.join("panes.pids")));
         deliver::spawn_delivery(
             &rt,
-            registry,
+            registry.clone(),
             app_rx,
             store.clone(),
             Arc::new(GaugeSources::default()),
         );
-        let (_hub, shutdown) = spawn_hub(&rt, store.clone(), None, app_tx, sock.clone());
+        let (_hub, shutdown) = spawn_hub(&rt, store.clone(), None, app_tx, sock.clone(), registry);
 
         let result = rt.block_on(async {
             let transport = UnixTransport::new(&sock);
-            let mut client = connect(&transport, PaneId::Orch).await.expect("hub never came up");
+            let mut client =
+                connect(&transport, PaneId::Operator).await.expect("hub never came up");
             client
                 .call(Op::Send { to: PaneId::Worker(1), text: "take T-4".into() })
                 .await

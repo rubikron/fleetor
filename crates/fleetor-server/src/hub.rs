@@ -39,7 +39,7 @@ use fleetor_core::wire::{Hello, Op, OpResult, Request, Response, TaskAction};
 use fleetor_core::{ids, Store};
 use fleetor_ipc::{Conn, Transport};
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use tokio::sync::{mpsc, oneshot};
 
 /// What the hub asks the fleet app to do on its behalf. The hub routes,
@@ -101,6 +101,17 @@ pub struct Hub {
     store: Arc<dyn Store>,
     app: mpsc::UnboundedSender<AppCommand>,
     tasks: Option<TaskSide>,
+    peers: OnceLock<PeerCheck>,
+}
+
+/// Which pane a connecting process belongs to, by what the kernel says about it.
+pub trait PeerIdentity: Send + Sync {
+    fn pane_of(&self, pid: i32) -> Option<PaneId>;
+}
+
+struct PeerCheck {
+    identity: Arc<dyn PeerIdentity>,
+    allow_unverified_operator: bool,
 }
 
 /// The run and lineage every chain entry this hub writes is stamped with.
@@ -131,6 +142,7 @@ impl Hub {
             store,
             app,
             tasks: None,
+            peers: OnceLock::new(),
         })
     }
 
@@ -146,7 +158,32 @@ impl Hub {
             store,
             app,
             tasks: Some(TaskSide { store: tasks, ctx, write: Mutex::new(()) }),
+            peers: OnceLock::new(),
         })
+    }
+
+    /// Bind each socket connection to the pane its process belongs to (#94):
+    /// `Hello.pane` becomes a claim checked against `identity`.
+    pub fn verify_peers(
+        self: Arc<Self>,
+        identity: Arc<dyn PeerIdentity>,
+        allow_unverified_operator: bool,
+    ) -> Arc<Self> {
+        let _ = self.peers.set(PeerCheck { identity, allow_unverified_operator });
+        self
+    }
+
+    /// `Some(reason)` when this connection may not speak as `claimed`.
+    fn refusal(&self, claimed: PaneId, peer: Option<i32>) -> Option<String> {
+        let check = self.peers.get()?;
+        match peer.and_then(|pid| check.identity.pane_of(pid)) {
+            Some(real) if real == claimed => None,
+            Some(real) => {
+                Some(format!("refused: this connection belongs to {real}, not {claimed} (#94)"))
+            }
+            None if claimed == PaneId::Operator && check.allow_unverified_operator => None,
+            None => Some("refused: this process is not inside a fleet pane (#94)".into()),
+        }
     }
 
     /// Bind the transport, then serve until cancelled.
@@ -183,9 +220,13 @@ impl Hub {
             Some(h) => h,
             None => return Ok(()), // client hung up before saying hello
         };
+        let refusal = self.refusal(hello.pane, conn.peer_pid());
         while let Some(req) = conn.read_json::<Request>().await? {
             let id = req.id.clone();
-            let result = self.handle(hello.pane, req.op).await;
+            let result = match &refusal {
+                Some(message) => OpResult::Error { message: message.clone() },
+                None => self.handle(hello.pane, req.op).await,
+            };
             conn.write_json(&Response::new(id, result)).await?;
         }
         Ok(())

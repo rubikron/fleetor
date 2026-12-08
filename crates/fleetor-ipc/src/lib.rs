@@ -17,9 +17,16 @@ pub struct Conn {
     reader: BufReader<Box<dyn AsyncRead + Unpin + Send>>,
     writer: Box<dyn AsyncWrite + Unpin + Send>,
     line: String,
+    peer_pid: Option<i32>,
 }
 
 impl Conn {
+    /// The pid the kernel reports for the process that connected, when the
+    /// transport can say (#94). `None` is a refusal for the caller, not a guess.
+    pub fn peer_pid(&self) -> Option<i32> {
+        self.peer_pid
+    }
+
     fn new<R, W>(reader: R, writer: W) -> Self
     where
         R: AsyncRead + Unpin + Send + 'static,
@@ -29,6 +36,7 @@ impl Conn {
             reader: BufReader::new(Box::new(reader)),
             writer: Box::new(writer),
             line: String::new(),
+            peer_pid: None,
         }
     }
 
@@ -64,9 +72,38 @@ impl Listener {
     /// Accept the next client connection.
     pub async fn accept(&self) -> Result<Conn> {
         let (stream, _addr) = self.inner.accept().await.context("accepting connection")?;
+        let peer_pid = peer_pid(&stream);
         let (r, w) = stream.into_split();
-        Ok(Conn::new(r, w))
+        let mut conn = Conn::new(r, w);
+        conn.peer_pid = peer_pid;
+        Ok(conn)
     }
+}
+
+/// `getsockopt(SOL_LOCAL, LOCAL_PEERPID)`: the connecting process, as the kernel
+/// knows it rather than as it says.
+#[cfg(target_os = "macos")]
+fn peer_pid(stream: &UnixStream) -> Option<i32> {
+    use std::os::fd::AsRawFd;
+    const SOL_LOCAL: libc::c_int = 0;
+    const LOCAL_PEERPID: libc::c_int = 2;
+    let mut pid: libc::pid_t = 0;
+    let mut len = std::mem::size_of::<libc::pid_t>() as libc::socklen_t;
+    let rc = unsafe {
+        libc::getsockopt(
+            stream.as_raw_fd(),
+            SOL_LOCAL,
+            LOCAL_PEERPID,
+            &mut pid as *mut _ as *mut libc::c_void,
+            &mut len,
+        )
+    };
+    (rc == 0 && pid > 0).then_some(pid)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn peer_pid(_: &UnixStream) -> Option<i32> {
+    None
 }
 
 /// The seam: how a client connects and how the server binds. One impl now
