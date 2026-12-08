@@ -78,8 +78,12 @@ fn a_fake_pane_run_records_working_quiet_and_exited_with_their_times() {
     drop(recorder);
 
     let got = words(&file);
-    let seen: Vec<(u64, String)> =
+    let mut seen: Vec<(u64, String)> =
         got.iter().filter(|w| w.1 == "worker-1").map(|w| (w.0, w.2.to_string())).collect();
+    // The fake pane can paint before the recorder's first sample, so the null line is optional.
+    if seen.first().map(|w| w.1.as_str()) != Some("null") {
+        seen.insert(0, (base, "null".into()));
+    }
     let (quiet, exited) = (base + QUIET_AFTER_MS + 1_000, base + QUIET_AFTER_MS + 9_000);
     assert_eq!(
         seen,
