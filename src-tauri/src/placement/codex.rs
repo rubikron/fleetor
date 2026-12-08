@@ -4323,6 +4323,7 @@ writable_roots = [{:?}, {:?}]
             None,
             &context,
             None,
+            None,
             "/usr/bin",
             &[],
         );
@@ -4345,6 +4346,7 @@ writable_roots = [{:?}, {:?}]
             Path::new("/tmp/integration"),
             Path::new("/tmp/cfg-orch"),
             &context,
+            None,
             None,
             "/usr/bin",
         );

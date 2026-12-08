@@ -201,6 +201,7 @@ pub(super) fn orch_command_with(
     config_dir: &Path,
     ctx: &PaneContext,
     program: Option<&str>,
+    bin: Option<&Path>,
     path: &str,
 ) -> CommandBuilder {
     // Checkpoints 1, 2 and 3, off the spec (WP-25): the program, the base
@@ -231,7 +232,8 @@ pub(super) fn orch_command_with(
         Some(model) => seat.with_model(model),
         None => seat,
     };
-    let mut cmd = base_command_with(harness, program, &args_for(harness, &seat, PaneId::Orch, ctx));
+    let mut cmd =
+        base_command_with(harness, program, bin, &args_for(harness, &seat, PaneId::Orch, ctx));
     cmd.cwd(cwd);
     apply_pane_env(&mut cmd, PaneId::Orch, socket, path.to_string());
     // Checkpoint 3's other model channel, for the one attended seat that may now
@@ -291,6 +293,7 @@ pub(super) fn worker_command_with(
     toolchain: Option<&FleetToolchain>,
     ctx: &PaneContext,
     program: Option<&str>,
+    bin: Option<&Path>,
     path: &str,
     inherited_secrets: &[String],
 ) -> Worker {
@@ -317,7 +320,7 @@ pub(super) fn worker_command_with(
         Some(model) => seat.with_model(model),
         None => seat,
     };
-    let mut cmd = base_command_with(harness, program, &args_for(harness, &seat, pane, ctx));
+    let mut cmd = base_command_with(harness, program, bin, &args_for(harness, &seat, pane, ctx));
     cmd.cwd(cwd);
     // Removed before anything is set, so the fleet's own variables still win (D-131).
     for name in inherited_secrets {
@@ -446,6 +449,7 @@ fn scrub(cmd: &mut CommandBuilder, names: &'static [&'static str]) -> &'static [
 fn base_command_with(
     harness: &'static dyn Harness,
     program: Option<&str>,
+    bin: Option<&Path>,
     args: &[String],
 ) -> CommandBuilder {
     let mut cmd = match program.map(str::trim).filter(|s| !s.is_empty()) {
@@ -455,7 +459,10 @@ fn base_command_with(
             // base arguments are already at the head of `args` — `Harness::command_args`
             // puts them there, before anything per-seat — so there is one place that
             // decides argument order rather than one per pane kind.
-            let mut cmd = CommandBuilder::new(harness.spec().program.bin);
+            let mut cmd = CommandBuilder::new(match bin {
+                Some(abs) => abs.as_os_str().to_os_string(),
+                None => harness.spec().program.bin.into(),
+            });
             for arg in args {
                 cmd.arg(arg);
             }
@@ -938,6 +945,33 @@ mod tests {
     }
 
     #[test]
+    fn a_harness_launches_by_its_absolute_path_not_a_bare_name_on_the_worker_path() {
+        let abs = Path::new("/opt/real/claude");
+        let ctx = crate::prompts::PaneContext::baked();
+        let run = |program: Option<&str>, bin: Option<&Path>| {
+            worker_command_with(
+                crate::placement::harness::claude_code(),
+                1,
+                Path::new("/tmp"),
+                Path::new("/tmp/home"),
+                Path::new("/tmp/cfg"),
+                Path::new("/tmp/s.sock"),
+                None,
+                None,
+                &ctx,
+                program,
+                bin,
+                "/planted:/usr/bin",
+                &[],
+            )
+            .command
+        };
+        assert_eq!(run(None, Some(abs)).get_argv()[0], abs.as_os_str());
+        assert_eq!(run(None, None).get_argv()[0], "claude");
+        assert_eq!(run(Some("/bin/cat"), Some(abs)).get_argv()[0], "/bin/cat");
+    }
+
+    #[test]
     fn a_worker_never_carries_a_withheld_name() {
         let worker = worker_command_with(
             crate::placement::harness::claude_code(),
@@ -949,6 +983,7 @@ mod tests {
             None,
             None,
             &crate::prompts::PaneContext::baked(),
+            None,
             None,
             "/usr/bin",
             &["USER".to_string()],
@@ -1002,6 +1037,7 @@ mod tests {
             config_dir,
             ctx,
             pane_program().as_deref(),
+            None,
             &augmented_path(),
         )
     }
@@ -1028,6 +1064,7 @@ mod tests {
             toolchain,
             ctx,
             pane_program().as_deref(),
+            None,
             &worker_augmented_path(cargo_bin.as_deref()),
             &[],
         )
