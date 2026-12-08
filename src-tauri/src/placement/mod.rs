@@ -93,7 +93,6 @@ pub mod login_sweep;
 /// own header for which checkpoints are answered and which are still their own
 /// ticket's.
 pub mod codex;
-pub mod cursor;
 
 /// Claude Code's answers: its spec, its `Harness` impl, its diagnostic and its formats.
 pub mod claude_code;

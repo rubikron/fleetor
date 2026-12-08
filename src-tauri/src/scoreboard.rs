@@ -1154,7 +1154,7 @@ mod tests {
     fn a_seat_with_no_ledger_has_no_figure_and_a_run_that_did_not_subtract_is_not_available() {
         let gap = SeatSpend {
             pane: PaneId::Worker(1),
-            harness: "cursor".into(),
+            harness: "gone".into(),
             model: None,
             spend: SeatSpendState::Gap { gap: SpendGap::Unavailable("none".into()) },
         };

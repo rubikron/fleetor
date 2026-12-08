@@ -49,7 +49,7 @@ const ROWS = [
   row("worker", "claude", "claude-sonnet-4-6", 9, 7, 3, 1, { touched: 4, total: 4, cost: { state: "priced", usd: 0.31 }, min: 11 }),
   row("worker", "opencode", "beam-free", 7, 4, 2, 0, { touched: 5, total: 5, cost: { state: "tokens-only" }, min: 65 }),
   row("worker", "codex", "gpt-5.6-terra", 5, 4, 1, 1, { touched: 2, total: 2, cost: { state: "not-comparable" }, min: 9 }),
-  row("worker", "cursor", "auto", 3, 2, 1, 0, { touched: 1, total: 1, min: 14 }),
+  row("worker", "opencode", "auto", 3, 2, 1, 0, { touched: 1, total: 1, min: 14 }),
 ];
 
 // Small rows that would come first under every sort if the divider did not hold.
@@ -58,7 +58,7 @@ const SORTY = [
   row("worker", "claude", "mid-a", 8, 4, 2, 2, { touched: 4, total: 8, cost: { state: "priced", usd: 0.5 }, min: 30 }),
   row("worker", "opencode", "low-b", 6, 5, 1, 1, { touched: 1, total: 1, cost: { state: "priced", usd: 0.2 }, min: 10 }),
   row("worker", "codex", "none-c", 5, 3, 3, 3, { touched: 5, total: 20, cost: { state: "tokens-only" }, min: null }),
-  row("worker", "cursor", "tiny-d", 3, 3, 0, 0, { touched: 0, total: 0, cost: { state: "priced", usd: 0.01 }, min: 1 }),
+  row("worker", "opencode", "tiny-d", 3, 3, 0, 0, { touched: 0, total: 0, cost: { state: "priced", usd: 0.01 }, min: 1 }),
 ];
 const KEYS: SortKey[] = ["confirmed", "rework", "check_gap", "interventions", "cost", "median"];
 const OVERLAP = { setups: 3, lo: 45, hi: 84 };
@@ -66,13 +66,13 @@ const OVERLAP = { setups: 3, lo: 45, hi: 84 };
 const APART = [
   row("worker", "claude", "claude-sonnet-4-6", 9, 9, 0, 0),
   row("worker", "opencode", "beam-free", 7, 0, 2, 0),
-  row("worker", "cursor", "auto", 3, 2, 1, 0),
+  row("worker", "opencode", "auto", 3, 2, 1, 0),
 ];
 
 const EARLY = [
   row("worker", "claude", "claude-sonnet-4-6", 4, 3, 1, 0),
   row("worker", "opencode", "beam-free", 4, 2, 2, 0),
-  row("worker", "cursor", "auto", 3, 2, 1, 0),
+  row("worker", "opencode", "auto", 3, 2, 1, 0),
 ];
 
 const team = (
