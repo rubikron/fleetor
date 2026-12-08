@@ -301,7 +301,7 @@ fn paint_and_bring_up(root: &std::path::Path, line: &str) -> BroughtUp {
     cmd.arg(format!(
         "printf '\\033[2J\\033[H'; i=10; for w in {line}; do \
          printf '\\033[%d;1H%s ' \"$i\" \"$w\"; i=$((i+1)); done; \
-         printf '\\033[30;1H> 1. Yes, continue   2. No, quit'; printf '\\033[31;1HOpenAI Codex'; sleep 30"
+         printf '\\033[30;1H> 1. Yes, continue   2. No, quit'; printf '\\033]7501;state=idle\\033\\\\'; sleep 30"
     ));
     cmd.cwd(&cwd);
     cmd.env("CODEX_HOME", &home);
@@ -354,11 +354,14 @@ fn a_pane_that_paints_the_trust_gate_is_refused_rather_than_answered() {
     std::fs::remove_dir_all(&root).ok();
 }
 
-/// **A pane that goes quiet before it paints the ready words is not announced** (#108).
+/// **A pane that has drawn its frame and gone quiet is not announced until it says it
+/// is ready** (#108).
 ///
-/// A shell stands in for codex blocked in startup: a mode-setting byte, silence for
-/// two seconds, then the words split by an escape the way the vendor repaints them.
-/// Quiet alone announced it after about 0.5 s and a message sent then was lost.
+/// A shell stands in for a live codex session start (measured on 0.167.0): mode
+/// setting, the first frame with its composer, silence, and only about a second later
+/// the status OSC that marks the session as configured. Quiet alone announced it
+/// inside that silence, and input written there is discarded. The sequence is split
+/// across two writes, as a pty read can split it.
 #[test]
 fn a_pane_that_goes_quiet_before_it_is_ready_is_not_announced() {
     let root = scratch("not-ready");
@@ -369,7 +372,10 @@ fn a_pane_that_goes_quiet_before_it_is_ready_is_not_announced() {
 
     let mut cmd = CommandBuilder::new("/bin/sh");
     cmd.arg("-c");
-    cmd.arg("printf '\\033[?2004h'; sleep 2; printf 'OpenAI\\033[0m Codex'; sleep 30");
+    cmd.arg(
+        "printf '\\033[?2004h> OpenAI Codex   Ask Codex to do anything'; sleep 2; \
+         printf '\\033]7501;sta'; sleep 0.1; printf 'te=idle:app=codex\\033\\\\'; sleep 30",
+    );
     cmd.env("TERM", "xterm-256color");
 
     let started = Instant::now();
@@ -377,11 +383,11 @@ fn a_pane_that_goes_quiet_before_it_is_ready_is_not_announced() {
     let took = started.elapsed();
 
     assert!(
-        took >= Duration::from_millis(1900),
-        "the pane was announced after {took:?}, before it had painted the ready words: it was \
-         quiet, not ready, and a message sent then is accepted and lost (#108)"
+        took >= Duration::from_millis(2000),
+        "the pane was announced after {took:?}, before it had said it was ready: it had \
+         painted and gone quiet, and a message sent then is accepted and lost (#108)"
     );
-    assert!(painted.screen().contains("OpenAICodex"), "announced without the ready words");
+    assert!(painted.carries(b"\x1b]7501;state=idle"), "announced without the ready sequence");
     assert!(registry.write_paste(pane, "addressable").is_ok(), "an announced pane takes a write");
 
     registry.kill_all();

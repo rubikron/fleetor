@@ -672,10 +672,10 @@ pub enum BringUp {
     /// answer a pane nobody has spawned gives, and an honest one, where a message
     /// swallowed by a splash gets a green `accepted` (Tier 1.5).
     ///
-    /// **Quiet is not ready** (#108). `ready` is words the pane paints only once
-    /// it reads input; a pane that has painted and gone quiet without them is
+    /// **Quiet is not ready** (#108). `ready` is a byte sequence the pane emits only once
+    /// it reads input; a pane that has painted and gone quiet without it is
     /// still starting, and is not announced.
-    AfterWaking { ready: &'static str },
+    AfterWaking { ready: &'static [u8] },
 }
 
 /// **Checkpoint 9 — typing profile.**
