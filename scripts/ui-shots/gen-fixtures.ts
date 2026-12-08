@@ -377,7 +377,7 @@ const roster = [
 
 const attention = [
   { pane: "orch", state: "quiet", quiet_ms: 95_000 },
-  { pane: "worker-1", state: "quiet", quiet_ms: 310_000 },
+  { pane: "worker-1", state: "idle" },
   { pane: "worker-2", state: "working" },
   { pane: "worker-3", state: "working" },
   { pane: "worker-4", state: "rate-limited", error: "rate_limit", text: "usage limit reached; resets at 14:00" },

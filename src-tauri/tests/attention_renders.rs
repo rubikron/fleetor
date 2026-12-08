@@ -44,6 +44,22 @@ fn the_head_states_each_attention_word_in_the_status_slot() {
 }
 
 #[test]
+fn an_idle_pane_reads_idle_and_never_as_a_fault() {
+    let Some(all) = rendered() else { return };
+    let head = markup(&all, "head_idle");
+    assert!(head.contains(">idle<") && head.contains("pane__status--muted"), "{head}");
+    assert!(!head.contains("attention__for"), "idle carries a duration:\n{head}");
+    for key in ["cards_idle", "card_orch_idle"] {
+        let card = markup(&all, key);
+        assert!(card.contains(">idle<"), "{key} lost its word:\n{card}");
+        assert!(card.contains("last turn ended · from the transcript"), "{key}:\n{card}");
+        for bad in ["cause not known", "no paint", "paint and exit only", "mc-card--attention"] {
+            assert!(!card.contains(bad), "{key} reads as a fault ({bad}):\n{card}");
+        }
+    }
+}
+
+#[test]
 fn a_pane_with_no_signal_keeps_todays_status_word() {
     let Some(all) = rendered() else { return };
     let live = markup(&all, "head_none_live");

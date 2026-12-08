@@ -5,6 +5,7 @@ export type Tone = "green" | "red" | "muted" | "coral";
 
 const TONE: Record<AttentionState, Tone> = {
   working: "green",
+  idle: "muted",
   quiet: "muted",
   "rate-limited": "coral",
   errored: "red",

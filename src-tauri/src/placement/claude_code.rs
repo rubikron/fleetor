@@ -324,13 +324,17 @@ impl Harness for ClaudeCode {
         &self,
         source: &crate::context_gauge::TranscriptSource,
         spawned: std::time::SystemTime,
-    ) -> Option<crate::attention::TranscriptVerdict> {
+    ) -> Option<crate::attention::TranscriptTurn> {
         let path =
             latest_transcript(&project_dir(source), source.harness.spec().transcript.file_ext)?;
         if std::fs::metadata(&path).and_then(|m| m.modified()).ok()? < spawned {
             return None;
         }
-        last_turn_verdict(&read_tail(&path, ATTENTION_TAIL_BYTES)?)
+        let tail = read_tail(&path, ATTENTION_TAIL_BYTES)?;
+        match last_turn_verdict(&tail) {
+            Some(verdict) => Some(crate::attention::TranscriptTurn::Failed(verdict)),
+            None => last_turn_ended(&tail).then_some(crate::attention::TranscriptTurn::Ended),
+        }
     }
 
     fn read_spend(&self, dir: &Path) -> Result<SpendLedger, SpendGap> {
@@ -934,6 +938,22 @@ pub(crate) fn last_turn_verdict(tail: &str) -> Option<crate::attention::Transcri
     })
 }
 
+/// The last main-thread `assistant` or `user` line is an assistant line that
+/// stopped on `end_turn`: the turn is over and nothing has been sent since (D-237).
+pub(crate) fn last_turn_ended(tail: &str) -> bool {
+    let last = tail.lines().rev().find_map(|line| {
+        let entry: serde_json::Value = serde_json::from_str(line).ok()?;
+        let kind = entry.get("type")?.as_str()?;
+        (matches!(kind, "assistant" | "user")
+            && entry.get("isSidechain").and_then(|v| v.as_bool()) != Some(true))
+        .then_some(entry)
+    });
+    last.is_some_and(|entry| {
+        entry.get("type").and_then(|v| v.as_str()) == Some("assistant")
+            && entry.pointer("/message/stop_reason").and_then(|v| v.as_str()) == Some("end_turn")
+    })
+}
+
 // --- spend (WP-34, D-164) ------------------------------------------------------
 
 /// How much of a transcript's end is searched for the `cost-state` lines Claude
@@ -1480,6 +1500,26 @@ mod tests {
         assert!(ClaudeCode.read_attention(&source, before).is_some());
         assert_eq!(ClaudeCode.read_attention(&source, after), None);
         std::fs::remove_dir_all(&home).ok();
+    }
+
+    const USER_LINE: &str = r#"{"type":"user","message":{"role":"user","content":"next"}}"#;
+    const TOOL_USE: &str = r#"{"type":"assistant","message":{"role":"assistant","stop_reason":"tool_use","content":[]}}"#;
+
+    #[test]
+    fn a_last_line_that_stopped_on_end_turn_is_an_ended_turn() {
+        assert!(last_turn_ended(&format!("{END_TURN}\n{TURN_DURATION}\n")));
+        assert!(!last_turn_ended(&format!("{END_TURN}\n{USER_LINE}\n")), "a new prompt reopens it");
+        assert!(!last_turn_ended(&format!("{END_TURN}\n{TOOL_USE}\n")), "mid-turn is not ended");
+        assert!(!last_turn_ended(&format!("{END_TURN}\n{AUTH_ERROR}\n")), "an error is not ended");
+        assert!(!last_turn_ended(""));
+    }
+
+    #[test]
+    fn a_sidechain_line_is_not_the_main_threads_last_turn() {
+        let side = r#"{"isSidechain":true,"type":"assistant","message":{"stop_reason":"tool_use"}}"#;
+        assert!(last_turn_ended(&format!("{END_TURN}\n{side}\n")));
+        let side_end = END_TURN.replace(r#"{"type""#, r#"{"isSidechain":true,"type""#);
+        assert!(!last_turn_ended(&format!("{side_end}\n")));
     }
 
     #[test]
