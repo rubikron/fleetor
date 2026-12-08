@@ -61,7 +61,7 @@ macOS on Apple Silicon. Everything runs locally; nothing is uploaded anywhere.
 | | | |
 |---|---|---|
 | **Xcode command line tools** | `xcode-select -p` | `xcode-select --install` |
-| **At least one agent CLI, logged in** | `claude`, `codex`, `cursor-agent` or `opencode` installed | see below |
+| **At least one agent CLI, logged in** | `claude`, `codex` or `opencode` installed | see below |
 | To build it yourself: **Node** 18+ and **Rust** 1.80+ | `node --version`, `rustc --version` | [nodejs.org](https://nodejs.org), `curl https://sh.rustup.rs -sSf \| sh` |
 
 **You do not need an API key.** Every worker seat runs on the plan you are already logged

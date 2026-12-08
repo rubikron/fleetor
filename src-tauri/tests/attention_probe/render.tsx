@@ -80,6 +80,9 @@ process.stdout.write(
   JSON.stringify(
     {
       head_working: head("live", at("worker-2", { state: "working" })),
+      head_idle: head("live", at("worker-2", { state: "idle" })),
+      card_orch_idle: orchCard({ state: "idle" }),
+      cards_idle: cards({ "worker-2": at("worker-2", { state: "idle" }) }),
       head_quiet: head("live", at("worker-2", { state: "quiet", quiet_ms: 240_000 })),
       head_rate_limited: head("live", at("worker-2", { state: "rate-limited", error: "e", text: "t" })),
       head_errored: head("live", at("worker-2", { state: "errored", error: "e", text: "t" })),

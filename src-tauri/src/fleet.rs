@@ -153,6 +153,9 @@ impl FleetSeats {
             return Err(format!("a fleet has {expected} worker seats, not {}", self.workers.len()));
         }
         for seat in std::iter::once(&self.orch).chain(self.workers.iter().flatten()) {
+            if seat.harness == "cursor" {
+                return Err("cursor is no longer supported (D-238)".into());
+            }
             if harness::by_name(&seat.harness).is_none() {
                 let registered: Vec<&str> =
                     harness::registered().iter().map(|h| h.spec().name).collect();

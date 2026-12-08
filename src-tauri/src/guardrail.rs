@@ -158,6 +158,168 @@ impl WorkerSandbox {
         }
         hosts
     }
+
+    /// Where a worker may commit: D-115's four roots in a linked worktree, else the
+    /// target's `.git`.
+    pub fn git_write_roots(&self) -> Vec<PathBuf> {
+        match &self.worktree_git {
+            Some(git) => vec![
+                git.git_dir.clone(),
+                git.common_dir.join("objects"),
+                git.common_dir.join("refs"),
+                git.common_dir.join("logs"),
+            ],
+            None => vec![self.target_git.clone()],
+        }
+    }
+
+    /// fLeetor's own seatbelt profile, for a harness whose command sandbox cannot
+    /// both deny the keychain and reach the fleet socket (D-239). Reads of
+    /// the credential paths are denied; writes go only to the cwd, the commit
+    /// roots, `_shell`, `[fence] allow` and temp; the policy dir, and anything named
+    /// in `protect_names` at any depth, stay read-only; the only network is the
+    /// fleet socket. Seatbelt takes no host
+    /// names, so [`Self::hosts`] is not honoured here.
+    pub fn sbpl_profile(
+        &self,
+        cwd: &Path,
+        policy: &Path,
+        protect_names: &[&str],
+    ) -> Result<String, String> {
+        let rules = |verb: &str, kind: &str, paths: &[PathBuf]| -> Result<String, String> {
+            let mut out = Vec::new();
+            for path in paths {
+                for form in real_forms(path) {
+                    out.push(format!("({kind} {})", sbpl_string(&form)?));
+                }
+            }
+            Ok(if out.is_empty() { String::new() } else { format!("({verb} {})\n", out.join(" ")) })
+        };
+        let mut writable = vec![cwd.to_path_buf()];
+        writable.extend(self.git_write_roots());
+        writable.push(self.shell.clone());
+        writable.extend(self.allow.iter().cloned());
+        writable.extend(["/private/tmp", "/private/var/folders", "/dev"].map(PathBuf::from));
+
+        let mut sb = String::from("(version 1)\n(allow default)\n");
+        sb += &rules("deny file-read*", "subpath", &self.deny_dirs)?;
+        sb += &rules("deny file-read*", "literal", &self.deny_files)?;
+        sb += "(deny file-write*)\n";
+        sb += &rules("allow file-write*", "subpath", &writable)?;
+        sb += &rules("deny file-write*", "subpath", &[policy.to_path_buf()])?;
+        if !protect_names.is_empty() {
+            let names: Vec<String> = protect_names
+                .iter()
+                .map(|n| format!("(regex #\"/{}(/|$)\")", regex_literal(n)))
+                .collect();
+            sb += &format!("(deny file-write* {})\n", names.join(" "));
+        }
+        // The cwd itself: renaming it away would take the hook settings with it.
+        sb += &rules("deny file-write*", "literal", &[cwd.to_path_buf()])?;
+        sb += "(deny network*)\n";
+        let socket = real_forms(&self.socket)
+            .iter()
+            .map(|s| Ok(format!("(remote unix-socket (path-literal {}))", sbpl_string(s)?)))
+            .collect::<Result<Vec<_>, String>>()?;
+        sb += &format!("(allow network-outbound {})\n", socket.join(" "));
+        // A lookup carries data in the name even with every socket closed.
+        sb += "(deny mach-lookup (global-name \"com.apple.dnssd.service\") \
+               (global-name \"com.apple.mDNSResponder\"))\n";
+        Ok(sb)
+    }
+}
+
+/// What a wrapped command runs under, by absolute path.
+pub const SANDBOX_EXEC: &str = "/usr/bin/sandbox-exec";
+/// The shell a wrapped command runs in.
+pub const WRAPPED_SHELL: &str = "/bin/zsh";
+/// The profile's name in the pane's config dir, which the guardrail write-protects.
+pub const PROFILE_FILE: &str = "fleet-sandbox.sb";
+
+/// Write the worker's profile into its config dir and return its path; a notice
+/// says what the commands run under. `None` when the machine has no `sandbox-exec`,
+/// with an error notice: the worker then runs unsandboxed and the operator is told.
+pub fn install_profile(
+    at: &GuardrailPlacement<'_>,
+    sandbox: &WorkerSandbox,
+    protect_names: &[&str],
+    decision: &str,
+    notices: &mut Vec<(NoticeLevel, String)>,
+) -> Result<Option<PathBuf>, String> {
+    if !Path::new(SANDBOX_EXEC).exists() {
+        notices.push((
+            NoticeLevel::Error,
+            format!(
+                "{}: {SANDBOX_EXEC} is missing, so this worker's commands run UNSANDBOXED — they \
+                 can read your keychain, ~/.ssh and ~/.config and reach any host ({decision}).",
+                at.pane
+            ),
+        ));
+        return Ok(None);
+    }
+    std::fs::create_dir_all(at.config_dir)
+        .map_err(|e| format!("create config dir {}: {e}", at.config_dir.display()))?;
+    let profile = at.config_dir.join(PROFILE_FILE);
+    crate::safe_write::replace(&profile, sandbox.sbpl_profile(at.cwd, at.policy, protect_names)?)?;
+    notices.push((
+        NoticeLevel::Info,
+        format!(
+            "{}: this worker's shell commands run under fLeetor's sandbox profile: your \
+             credentials are unreadable and the only network is the fleet socket, so package \
+             registries are unreachable from its commands ({decision}).",
+            at.pane
+        ),
+    ));
+    if !sandbox.hosts.iter().all(|h| WORKER_HOSTS.contains(&h.as_str())) {
+        notices.push((
+            NoticeLevel::Warn,
+            format!(
+                "{}: `[fence] host` is not honoured on this harness — its commands reach no host \
+                 ({decision}).",
+                at.pane
+            ),
+        ));
+    }
+    Ok(Some(profile))
+}
+
+/// The path as written and as the kernel resolves it (`/tmp` is `/private/tmp`).
+/// A path that does not exist yet resolves through its parent.
+fn real_forms(path: &Path) -> Vec<String> {
+    let real = std::fs::canonicalize(path).ok().or_else(|| {
+        let parent = std::fs::canonicalize(path.parent()?).ok()?;
+        Some(parent.join(path.file_name()?))
+    });
+    let mut forms = vec![path.to_string_lossy().into_owned()];
+    if let Some(real) = real {
+        let real = real.to_string_lossy().into_owned();
+        if real != forms[0] {
+            forms.push(real);
+        }
+    }
+    forms
+}
+
+/// `name` as a seatbelt regex matching only itself.
+fn regex_literal(name: &str) -> String {
+    name.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                c.to_string()
+            } else {
+                format!("\\{c}")
+            }
+        })
+        .collect()
+}
+
+/// A seatbelt string literal. A control character is refused rather than escaped:
+/// a profile that parses differently from what was meant is worse than no pane.
+fn sbpl_string(raw: &str) -> Result<String, String> {
+    if raw.chars().any(char::is_control) {
+        return Err(format!("{raw:?} holds a control character; no sandbox profile names it"));
+    }
+    Ok(format!("\"{}\"", raw.replace('\\', "\\\\").replace('"', "\\\"")))
 }
 
 /// Everything installing one pane's guardrail is allowed to look at.
@@ -236,7 +398,7 @@ pub fn prepare(
 pub fn prepare_with(
     spec: &GuardrailInstall,
     at: &GuardrailPlacement<'_>,
-    flags: &[&str],
+    flags: &[String],
 ) -> Result<(String, Vec<(NoticeLevel, String)>), String> {
     std::fs::create_dir_all(at.config_dir)
         .map_err(|e| format!("create config dir {}: {e}", at.config_dir.display()))?;
@@ -312,7 +474,7 @@ fn hook_command(
     script: &Path,
     spec: &GuardrailInstall,
     at: &GuardrailPlacement<'_>,
-    flags: &[&str],
+    flags: &[String],
 ) -> String {
     let mut parts = vec![
         quote(INTERPRETER),
@@ -343,13 +505,13 @@ fn hook_command(
     parts.push(quote(&at.policy.to_string_lossy()));
     parts.push("--journal".into());
     parts.push(quote(&at.journal.to_string_lossy()));
-    parts.extend(flags.iter().map(|f| (*f).to_string()));
+    parts.extend(flags.iter().cloned());
     parts.join(" ")
 }
 
 /// Single-quote for `sh`. Paths under `~/.fleetor` are ours, but the target repo
 /// is the operator's and may contain anything a macOS path can.
-fn quote(raw: &str) -> String {
+pub(crate) fn quote(raw: &str) -> String {
     format!("'{}'", raw.replace('\'', r"'\''"))
 }
 
@@ -777,5 +939,54 @@ mod tests {
 
         // And the one carve-out still applies to config, not to the toolchain.
         assert_eq!(policy_dir(&shell), shell.join("pane-config"));
+    }
+
+    // --- the fleet's seatbelt profile (D-239) -------------------------------------
+
+    #[test]
+    fn a_profile_string_escapes_quotes_and_refuses_control_characters() {
+        assert_eq!(sbpl_string(r#"/a "b"\c"#).unwrap(), r#""/a \"b\"\\c""#);
+        assert!(sbpl_string("/a\nb").is_err());
+        assert!(sbpl_string("/a\u{7f}b").is_err());
+    }
+
+    #[test]
+    fn a_profile_names_both_the_written_and_the_resolved_path() {
+        let forms = real_forms(Path::new("/tmp/fleetor-no-such-file"));
+        assert_eq!(forms, vec!["/tmp/fleetor-no-such-file", "/private/tmp/fleetor-no-such-file"]);
+        assert_eq!(real_forms(Path::new("/usr")), vec!["/usr"]);
+    }
+
+    /// Last match wins in seatbelt: the locked paths come after the writable roots.
+    #[test]
+    fn a_profile_locks_the_policy_after_allowing_shell() {
+        let sandbox = WorkerSandbox {
+            deny_dirs: vec![PathBuf::from("/Users/op/.ssh")],
+            deny_files: vec![PathBuf::from("/Users/op/.codex/auth.json")],
+            target_git: PathBuf::from("/repo/.git"),
+            shell: PathBuf::from("/fleet/_shell"),
+            socket: PathBuf::from("/fleet/_shell/fleet.sock"),
+            ..WorkerSandbox::default()
+        };
+        let sb = sandbox
+            .sbpl_profile(
+                Path::new("/fleet/_shell/wt"),
+                Path::new("/fleet/_shell/pane-config"),
+                &[".opencode", "opencode.json"],
+            )
+            .unwrap();
+        let at = |needle: &str| sb.find(needle).unwrap_or_else(|| panic!("{needle}: {sb}"));
+        assert!(at("(allow default)") < at("(deny file-read* (subpath \"/Users/op/.ssh\"))"));
+        assert!(at("(deny file-write*)\n") < at("(subpath \"/fleet/_shell\")"));
+        assert!(at("(subpath \"/fleet/_shell\")") < at("(subpath \"/fleet/_shell/pane-config\")"));
+        assert!(sb.contains("(subpath \"/repo/.git\")"), "no worktree: the whole .git");
+        assert!(
+            sb.contains(
+                r#"(deny file-write* (regex #"/\.opencode(/|$)") (regex #"/opencode\.json(/|$)"))"#
+            ),
+            "{sb}"
+        );
+        assert!(sb.contains("(deny file-write* (literal \"/fleet/_shell/wt\"))"));
+        assert!(at("(deny network*)") < at("(path-literal \"/fleet/_shell/fleet.sock\")"));
     }
 }

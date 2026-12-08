@@ -262,16 +262,16 @@ mod tests {
 
     #[test]
     fn a_harness_with_no_actions_reader_says_not_available_once_for_the_window() {
-        let cursor = crate::placement::harness::by_name("cursor").expect("cursor is registered");
-        let calls = cursor.read_actions(&std::env::temp_dir());
+        let codex = crate::placement::harness::by_name("codex").expect("codex is registered");
+        let calls = codex.read_actions(&std::env::temp_dir());
         assert_eq!(calls, None);
-        let got = actions("worker-4", "cursor", &[10, 20, 30], calls);
+        let got = actions("worker-4", "codex", &[10, 20, 30], calls);
         assert_eq!(
             got,
             [Extra::Actions {
                 at: 10,
                 by: "worker-4".into(),
-                harness: "cursor".into(),
+                harness: "codex".into(),
                 calls: None
             }]
         );

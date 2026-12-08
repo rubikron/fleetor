@@ -68,7 +68,7 @@ fn interval_rows_plot_and_small_rows_show_pips_under_the_divider() {
     }
     assert_eq!(below.matches("<i class=\"f\"></i>").count(), 5, "{below}");
     assert_eq!(below.matches("<i class=\"\"></i>").count(), 7, "{below}");
-    let (orch, worker) = below.split_once("cursor").expect("cursor row");
+    let (orch, worker) = below.split_once("opencode").expect("opencode row");
     assert!(orch.contains("claude-opus-4-7") && !worker.contains("claude-opus-4-7"), "orch first");
 }
 
@@ -193,7 +193,7 @@ fn the_new_columns_render_each_cost_wording_and_the_time() {
     assert_eq!(html.matches("list price").count(), 1, "only the priced setup has a price");
     assert_eq!(html.matches('$').count(), 1, "{html}");
     assert_eq!(html.matches("tokens only").count(), 1, "{html}");
-    assert!(html.matches("not available").count() >= 3, "cursor and orch say why: {html}");
+    assert!(html.matches("not available").count() >= 3, "opencode and orch say why: {html}");
     assert!(html.contains("—"), "an orch row has no median time");
 }
 

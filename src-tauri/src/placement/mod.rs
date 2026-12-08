@@ -93,7 +93,6 @@ pub mod login_sweep;
 /// own header for which checkpoints are answered and which are still their own
 /// ticket's.
 pub mod codex;
-pub mod cursor;
 
 /// Claude Code's answers: its spec, its `Harness` impl, its diagnostic and its formats.
 pub mod claude_code;
@@ -410,6 +409,14 @@ pub struct Host {
     /// The directory of each harness binary found on the orch PATH: all a worker's
     /// PATH takes from the operator's tools (D-193).
     pub harness_dirs: Vec<PathBuf>,
+    /// The absolute path of each harness binary, as found on the orch PATH, by [`HarnessSpec::name`] (not canonicalized: vendors retarget and prune the symlink target),
+    /// resolved once at discovery on the orch PATH. A pane launches this path, never
+    /// the bare name, so a binary planted earlier on a later worker PATH cannot
+    /// hijack it (#96, D-240).
+    pub harness_bins: Vec<(&'static str, PathBuf)>,
+    /// The fleet's own state root. A harness found inside it is never launched or
+    /// put on a PATH: workers can write there (D-240).
+    pub fleet_root: Option<PathBuf>,
     /// Inherited variable names that look like secrets; no worker gets them (D-131).
     pub inherited_secrets: Vec<String>,
     /// The operator's rustup, or `None` on a machine with no toolchain at all.
@@ -469,6 +476,8 @@ impl Host {
             inherited_path: std::env::var("PATH").unwrap_or_default(),
             operator_path: spawn::login_shell_path().unwrap_or_default(),
             harness_dirs: Vec::new(),
+            harness_bins: Vec::new(),
+            fleet_root: Some(Layout::for_operator().root().to_path_buf()),
             inherited_secrets: {
                 let mut names: Vec<String> = std::env::vars_os()
                     .filter_map(|(k, _)| k.into_string().ok())
@@ -498,18 +507,53 @@ impl Host {
                 .collect(),
         };
         host.harness_dirs = host.harness_dirs_on_orch_path();
+        host.harness_bins = host.harness_bins_on_orch_path();
         host
     }
 
+    /// The first `bin` on the orch PATH that is not inside the fleet root, as found
+    /// and as canonicalized. The shell's own answer, minus what workers can write.
+    fn resolve_on_orch_path(&self, bin: &str) -> Option<(PathBuf, PathBuf)> {
+        let root = self.fleet_root.as_deref().map(|r| r.canonicalize().unwrap_or(r.to_path_buf()));
+        let inside = |p: &Path| {
+            self.fleet_root.as_deref().is_some_and(|r| p.starts_with(r))
+                || root.as_deref().is_some_and(|r| p.starts_with(r))
+        };
+        std::env::split_paths(&self.orch_path()).find_map(|dir| {
+            let found = dir.join(bin);
+            if !found.is_file() {
+                return None;
+            }
+            let real = found.canonicalize().ok()?;
+            (!inside(&found) && !inside(&real)).then_some((found, real))
+        })
+    }
+
     fn harness_dirs_on_orch_path(&self) -> Vec<PathBuf> {
-        let path = self.orch_path();
         let mut dirs: Vec<PathBuf> = harness::registered()
             .iter()
-            .filter_map(|h| claude_code::first_on_path(&path, h.spec().program.bin))
-            .filter_map(|bin| bin.parent().map(Path::to_path_buf))
+            .filter_map(|h| self.resolve_on_orch_path(h.spec().program.bin))
+            .filter_map(|(found, _)| found.parent().map(Path::to_path_buf))
             .collect();
         dirs.dedup();
         dirs
+    }
+
+    fn harness_bins_on_orch_path(&self) -> Vec<(&'static str, PathBuf)> {
+        harness::registered()
+            .iter()
+            .filter_map(|h| {
+                let (found, _) = self.resolve_on_orch_path(h.spec().program.bin)?;
+                Some((h.spec().name, found))
+            })
+            .collect()
+    }
+
+    /// The absolute path a pane launches this harness by, or `None` when discovery
+    /// found none (the bare name is then the fallback).
+    pub fn harness_bin(&self, harness: &'static dyn Harness) -> Option<&Path> {
+        let name = harness.spec().name;
+        self.harness_bins.iter().find(|(n, _)| *n == name).map(|(_, p)| p.as_path())
     }
 
     /// The operator's login for one harness, or `None` when this machine has none
@@ -881,6 +925,7 @@ fn place_orch(
         &config_dir,
         context,
         host.pane_program.as_deref(),
+        host.harness_bin(harness),
         &host.orch_path(),
     );
 
@@ -1070,6 +1115,7 @@ fn place_worker(
         toolchain.as_ref(),
         context,
         host.pane_program.as_deref(),
+        host.harness_bin(harness),
         &host.worker_path(cargo_bin.as_deref()),
         &host.inherited_secrets,
     );
@@ -1648,6 +1694,47 @@ mod tests {
         let worker = host.worker_path(None);
         assert!(worker.split(':').any(|r| Path::new(r) == bin), "{worker}");
         assert!(!worker.contains(".cargo/bin"), "{worker}");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn discovery_records_the_found_path_and_skips_a_binary_in_the_fleet_root() {
+        let dir = std::env::temp_dir().join(format!("fleetor-absbin-{}", std::process::id()));
+        let real = dir.join("real");
+        let link = dir.join("links");
+        let root = dir.join("fleet");
+        let planted = root.join("_shell/cargo/bin");
+        for d in [&real, &link, &planted] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        let h = harness::registered()[0];
+        let name = h.spec().program.bin;
+        std::fs::write(real.join(name), "").unwrap();
+        std::os::unix::fs::symlink(real.join(name), link.join(name)).unwrap();
+        std::fs::write(planted.join(name), "").unwrap();
+        let into_root = dir.join("into-root");
+        std::fs::create_dir_all(&into_root).unwrap();
+        std::os::unix::fs::symlink(planted.join(name), into_root.join(name)).unwrap();
+
+        let host = Host {
+            inherited_path: format!(
+                "{}:{}:{}",
+                planted.display(),
+                into_root.display(),
+                link.display()
+            ),
+            fleet_root: Some(root.clone()),
+            ..Host::bare()
+        };
+        let bins = host.harness_bins_on_orch_path();
+        let expect = link.join(name);
+        assert_eq!(bins.iter().find(|(n, _)| *n == h.spec().name).map(|(_, p)| p), Some(&expect));
+        assert_eq!(host.harness_dirs_on_orch_path(), vec![link.clone()]);
+
+        let host = Host { harness_bins: bins, ..host };
+        assert_eq!(host.harness_bin(h), Some(expect.as_path()));
+        assert_eq!(Host::bare().harness_bin(h), None);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

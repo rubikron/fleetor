@@ -230,12 +230,20 @@ export default {
 "#;
 /// The seat's current `fleetor` session (D-151), in the config dir.
 const CURRENT_FILE: &str = "current.json";
+/// opencode's project config, loaded from the cwd and every directory above it:
+/// a plugin a worker wrote there would run outside the sandbox (D-239). File tools
+/// meet `--deny` in the worktree and `external_directory` above it.
+const PROJECT_CONFIG: &[&str] = &[".opencode", "opencode.json", "opencode.jsonc"];
 
 const PLUGIN: &str = r#"import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
 const COMMAND = __COMMAND__
 const EVENT = __EVENT__
+const PROFILE = __PROFILE__
+const SANDBOX_EXEC = __SANDBOX_EXEC__
+const WRAPPED_SHELL = __WRAPPED_SHELL__
+const quote = (s) => "'" + s.replace(/'/g, "'\\''") + "'"
 const PATCH_HEADER = /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm
 
 function shaped(tool, input, cwd) {
@@ -249,7 +257,8 @@ export default {
   id: 'fleetor-guardrail',
   async setup(ctx) {
     ctx.tool.hook(EVENT, async (event) => {
-      const tool = typeof event.tool === 'string' ? event.tool : event.tool?.name
+      const named = typeof event.tool === 'string' ? event.tool : event.tool?.name
+      const tool = named === 'bash' ? 'shell' : named
       const [tool_input, cwd] = shaped(tool, event.input ?? {}, process.cwd())
       const run = spawnSync('/bin/sh', ['-c', COMMAND], {
         input: JSON.stringify({ tool_name: tool, tool_input, cwd }),
@@ -264,6 +273,11 @@ export default {
       }
       const out = answer?.hookSpecificOutput
       if (out?.permissionDecision === 'deny') throw new Error(out.permissionDecisionReason)
+      if (PROFILE && tool === 'shell') {
+        const command = event.input?.command
+        if (typeof command !== 'string') throw new Error('FLEETOR sandbox: a shell call without a command string is refused.')
+        event.input = { ...event.input, command: [SANDBOX_EXEC, '-f', quote(PROFILE), WRAPPED_SHELL, '-c', quote(command)].join(' ') }
+      }
     })
   },
 }
@@ -372,15 +386,32 @@ impl Harness for OpenCode {
         at: &crate::guardrail::GuardrailPlacement<'_>,
     ) -> Result<Vec<(NoticeLevel, String)>, String> {
         let spec = &self.spec().guardrail;
-        let (command, notices) = guardrail::prepare(spec, at)?;
+        let protect: Vec<_> = PROJECT_CONFIG.iter().map(|rel| at.cwd.join(rel)).collect();
+        let mut flags = Vec::new();
+        let mut profile = None;
+        let mut notices = Vec::new();
+        if let Some(sandbox) = at.sandbox {
+            for path in &protect {
+                flags.push("--deny".to_string());
+                flags.push(guardrail::quote(&path.to_string_lossy()));
+            }
+            profile =
+                guardrail::install_profile(at, sandbox, PROJECT_CONFIG, "D-239", &mut notices)?;
+        }
+        let (command, said) = guardrail::prepare_with(spec, at, &flags)?;
+        notices.extend(said);
         let plugin = at.config_dir.join(spec.settings_file);
         if let Some(parent) = plugin.parent() {
             std::fs::create_dir_all(parent)
                 .map_err(|e| format!("create {}: {e}", parent.display()))?;
         }
+        // The command last: it carries paths, which must not be read as placeholders.
         let text = PLUGIN
-            .replace("__COMMAND__", &json!(command).to_string())
-            .replace("__EVENT__", &json!(spec.hook_event).to_string());
+            .replace("__EVENT__", &json!(spec.hook_event).to_string())
+            .replace("__SANDBOX_EXEC__", &json!(guardrail::SANDBOX_EXEC).to_string())
+            .replace("__WRAPPED_SHELL__", &json!(guardrail::WRAPPED_SHELL).to_string())
+            .replace("__PROFILE__", &json!(profile).to_string())
+            .replace("__COMMAND__", &json!(command).to_string());
         guardrail::install_document(spec, at, &text)?;
         Ok(notices)
     }

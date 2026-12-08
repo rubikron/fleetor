@@ -1285,3 +1285,113 @@ fn a_codex_worker_gets_the_permission_profile_and_orch_does_not() {
     let socket = scratch.layout.socket().display().to_string();
     assert_eq!(net["unix_sockets"][socket.as_str()].as_str(), Some("allow"), "{text}");
 }
+
+/// An opencode worker gets fLeetor's seatbelt profile, and its plugin wraps
+/// shell calls in it; orch gets neither (D-239).
+#[test]
+fn an_opencode_worker_gets_the_fleet_profile_and_orch_does_not() {
+    use fleetor_shell::placement::opencode::opencode;
+
+    let scratch = Scratch::new("opencode-sandbox");
+    init_repo(&scratch.target);
+    let fleet = scratch.root.join("fleet");
+    let operator = fleet.with_file_name("operator-home");
+    let host = Host {
+        operator_logins: vec![(opencode().spec().name, placement::OperatorLogin::new())],
+        ..host_for_worker(&fleet)
+    };
+    let mut context = PaneContext::baked();
+    context.launch.fence_allow.push("/Volumes/shared-scratch".to_string());
+    context.launch.fence_hosts.push("example.dev".to_string());
+
+    placement::place(PaneSpec::orch(opencode()), &scratch.layout, &host, &scratch.target, &context)
+        .expect("orch");
+    let worker = placement::place(
+        PaneSpec::worker(1, opencode()),
+        &scratch.layout,
+        &host,
+        &scratch.target,
+        &context,
+    )
+    .expect("worker");
+
+    let config = |pane| scratch.layout.pane_config(&sessions(), pane);
+    let plugin =
+        |pane| std::fs::read_to_string(config(pane).join("plugins/fleetor-guardrail.js")).unwrap();
+    assert!(plugin(PaneId::Orch).contains("const PROFILE = null"), "{}", plugin(PaneId::Orch));
+    assert!(!config(PaneId::Orch).join("fleet-sandbox.sb").exists());
+
+    let profile_path = config(PaneId::Worker(1)).join("fleet-sandbox.sb");
+    let js = plugin(PaneId::Worker(1));
+    assert!(
+        js.contains(&format!("const PROFILE = {}", serde_json::json!(profile_path))),
+        "the plugin names the profile: {js}"
+    );
+    assert!(js.contains("const SANDBOX_EXEC = \"/usr/bin/sandbox-exec\""), "{js}");
+    assert!(js.contains("named === 'bash' ? 'shell' : named"), "the alias is wrapped too");
+    for rel in [".opencode", "opencode.json", "opencode.jsonc"] {
+        assert!(js.contains(&format!("/{rel}'")), "{rel} is write-refused: {js}");
+    }
+
+    let sb = std::fs::read_to_string(&profile_path).unwrap();
+    let op = operator.display().to_string();
+    for dir in ["Library/Keychains", ".ssh", ".config"] {
+        assert!(sb.contains(&format!("(subpath \"{op}/{dir}\")")), "{dir}: {sb}");
+    }
+    assert!(sb.contains(&format!("(literal \"{op}/.codex/auth.json\")")), "{sb}");
+    assert!(sb.contains("(deny file-write*)\n"), "{sb}");
+    assert!(sb.contains("(deny network*)\n"), "{sb}");
+    let socket = scratch.layout.socket().display().to_string();
+    assert!(sb.contains(&format!("(remote unix-socket (path-literal \"{socket}\"))")), "{sb}");
+    let common = std::fs::canonicalize(scratch.target.join(".git")).unwrap();
+    for root in ["objects", "refs", "logs"] {
+        assert!(sb.contains(&format!("\"{}\"", common.join(root).display())), "{root}: {sb}");
+    }
+    assert!(!sb.contains(&format!("(subpath \"{}\")", common.display())), "never all of .git");
+    assert!(sb.contains("(subpath \"/Volumes/shared-scratch\")"), "[fence] allow: {sb}");
+    assert!(sb.contains("com.apple.dnssd.service"), "{sb}");
+    assert!(sb.contains(r#"(regex #"/\.opencode(/|$)")"#), "project config at any depth: {sb}");
+    assert!(sb.contains(r#"(regex #"/opencode\.jsonc(/|$)")"#), "{sb}");
+
+    let said: Vec<&str> = worker.notices.iter().map(|(_, text)| text.as_str()).collect();
+    assert!(said.iter().any(|t| t.contains("fLeetor's sandbox profile") && t.contains("D-239")));
+    assert!(
+        worker
+            .notices
+            .iter()
+            .any(|(level, text)| *level == NoticeLevel::Warn && text.contains("[fence] host")),
+        "{said:?}"
+    );
+}
+
+/// Places an opencode worker under `FLEETOR_PROBE_ROOT` on the real HOME and
+/// leaves it, for the D-239 live probe. Not part of the suite.
+#[test]
+#[ignore]
+fn probe_place_opencode_worker() {
+    use fleetor_shell::placement::opencode::opencode;
+
+    let Ok(root) = std::env::var("FLEETOR_PROBE_ROOT") else { return };
+    let root = PathBuf::from(root);
+    let target = root.join("repo");
+    std::fs::create_dir_all(&target).unwrap();
+    init_repo(&target);
+    let layout = Layout::under(root.join("state"));
+    let host = Host {
+        fleet_bin: Some(root.join("fleet")),
+        operator_logins: vec![(opencode().spec().name, placement::OperatorLogin::new())],
+        operator_home: std::env::var_os("HOME").map(PathBuf::from),
+        ..Host::bare()
+    };
+    let placed = placement::place(
+        PaneSpec::worker(1, opencode()),
+        &layout,
+        &host,
+        &target,
+        &PaneContext::baked(),
+    )
+    .expect("worker");
+    println!("config {}", layout.pane_config(&sessions(), PaneId::Worker(1)).display());
+    println!("socket {}", layout.socket().display());
+    println!("{:?}", placed.command);
+}

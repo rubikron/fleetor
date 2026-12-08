@@ -398,6 +398,10 @@ const TRUST_AFFIRMATIVE: &str = "trusted";
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct CodexCli;
 
+/// The status OSC codex emits once its session is configured, and not before. Input
+/// written earlier is discarded (#108; `docs/notes/codex-ready-notes.md`).
+pub const READY: &[u8] = b"\x1b]7501;state=idle";
+
 /// Codex's fourteen answers, every one of them from a measurement in
 /// `docs/notes/codex-spike-notes.md` against `codex-cli 0.153.4`.
 pub const CODEX_SPEC: HarnessSpec = HarnessSpec {
@@ -425,7 +429,7 @@ pub const CODEX_SPEC: HarnessSpec = HarnessSpec {
     // prompt: read off the wire, the request's `instructions` went from the
     // built-in 17,730 characters to the sentinel file's 50 and "You are Codex" was
     // absent from the whole body. It is a config key rather than an argv flag, so
-    // unlike cursor's `.mdc` nothing is written into the pane's checkout and there
+    // nothing is written into the pane's checkout and there
     // is no `.git/info/exclude` line to keep `git status` honest. C37 measured
     // that it survives `/clear`. The key is written and the file it names is
     // installed by `install_brief`, out of `Seed::brief` (#27).
@@ -617,7 +621,7 @@ pub const CODEX_SPEC: HarnessSpec = HarnessSpec {
 
     // Bring-up (#42). A fresh pane opens on a splash that ends on a keypress and
     // discards what it is sent until then, so it is woken before it is announced.
-    bring_up: super::harness::BringUp::AfterWaking,
+    bring_up: super::harness::BringUp::AfterWaking { ready: READY },
 
     // 9 — typing profile (C22, C26; #32). A bracketed paste followed by CR into a
     // real pty submits the turn, and **one paste is one turn**: a three-line body
@@ -675,7 +679,7 @@ pub const CODEX_SPEC: HarnessSpec = HarnessSpec {
     gauge: GaugeSource { reads_transcript: true, window_tokens: None },
 
     // 12 — orphan-sweep names (C11). A native binary, so one word — no interpreter
-    // to match around, which is the whole of cursor's difficulty here.
+    // to match around.
     orphans: OrphanNames { comm_suffixes: &["codex"] },
 
     // 13 — transcript location and format (C12). `thread_history_1.sqlite` inside
@@ -1823,7 +1827,7 @@ fn isolation_keys(spec: &'static HarnessSpec, pane_dir: &Path) -> Vec<(&'static 
 /// varies. What is this module's is *where it lands and how it is named*, and the
 /// answer is the pane's own `CODEX_HOME`: nothing is written into the pane's
 /// checkout, so there is no `.git/info/exclude` line and no story about keeping
-/// `git status` honest. That whole class of cost is cursor's alone (M5).
+/// `git status` honest.
 ///
 /// **An empty brief is refused rather than installed**, for the reason
 /// [`refuse_home_relative`] exists: a codex pane whose carrier key is absent runs
@@ -3150,7 +3154,7 @@ args = ["--root", "~/notes"]
     /// them.
     #[test]
     fn codex_is_registered_beside_the_others() {
-        assert_eq!(registered().len(), 4);
+        assert_eq!(registered().len(), 3);
         assert!(
             registered().iter().any(|h| h.spec().name == CODEX_SPEC.name),
             "codex is registered — the pin is inverted rather than deleted, so a later \
@@ -4323,6 +4327,7 @@ writable_roots = [{:?}, {:?}]
             None,
             &context,
             None,
+            None,
             "/usr/bin",
             &[],
         );
@@ -4345,6 +4350,7 @@ writable_roots = [{:?}, {:?}]
             Path::new("/tmp/integration"),
             Path::new("/tmp/cfg-orch"),
             &context,
+            None,
             None,
             "/usr/bin",
         );

@@ -165,6 +165,9 @@ struct Waking {
     /// Set by the pump the moment [`TRUST_GATE`] reaches the pty (#47). Read by
     /// [`wake`] before every press, so the answer is *stop*, not *press on*.
     gate: Arc<AtomicBool>,
+    /// Set by the pump once the pane has emitted [`BringUp::AfterWaking`]'s
+    /// `ready` sequence (#108). [`wake`] announces nothing until it is.
+    ready: Arc<AtomicBool>,
     /// What a refusal has to be able to name. Taken off the [`CommandBuilder`]
     /// before it is consumed, because after `spawn_command` the cwd and the
     /// configuration directory are only knowable from the child.
@@ -343,6 +346,35 @@ impl GateScanner {
         if self.window.len() == self.needle.len() && self.window.iter().eq(self.needle.iter()) {
             self.seen.store(true, Ordering::Relaxed);
         }
+    }
+}
+
+/// Watches a pane's raw paint for a byte sequence and raises a flag (#108).
+///
+/// Raw rather than [`GateScanner`]'s stripped text, because what it looks for is an
+/// escape sequence the pane emits about itself. Holds one needle's length of
+/// history so a sequence split between two reads is still one sequence.
+struct ReadyScanner {
+    needle: &'static [u8],
+    tail: Vec<u8>,
+    seen: Arc<AtomicBool>,
+}
+
+impl ReadyScanner {
+    fn watching(needle: &'static [u8], seen: Arc<AtomicBool>) -> Self {
+        Self { needle, tail: Vec::new(), seen }
+    }
+
+    fn feed(&mut self, batch: &[u8]) {
+        if self.seen.load(Ordering::Relaxed) {
+            return;
+        }
+        self.tail.extend_from_slice(batch);
+        if self.tail.windows(self.needle.len()).any(|w| w == self.needle) {
+            self.seen.store(true, Ordering::Relaxed);
+        }
+        let keep = self.tail.len().saturating_sub(self.needle.len() - 1);
+        self.tail.drain(..keep);
     }
 }
 
@@ -565,9 +597,13 @@ impl PaneRegistry {
         // question "is this pane parked on a dialog my keypress would answer" is
         // asked by the wake and by nothing else (#47).
         let gate = Arc::new(AtomicBool::new(false));
-        let watch = match harness.bring_up {
-            BringUp::AfterWaking => Some(GateScanner::watching(TRUST_GATE, gate.clone())),
-            BringUp::AtOnce => None,
+        let ready = Arc::new(AtomicBool::new(false));
+        let (watch, ready_scan) = match harness.bring_up {
+            BringUp::AfterWaking { ready: signal } => (
+                Some(GateScanner::watching(TRUST_GATE, gate.clone())),
+                Some(ReadyScanner::watching(signal, ready.clone())),
+            ),
+            BringUp::AtOnce => (None, None),
         };
         // The channel names are computed once, here, and moved into the pump —
         // the reader thread must not `format!` per read.
@@ -580,6 +616,7 @@ impl PaneRegistry {
             painted.clone(),
             last_paint.clone(),
             watch,
+            ready_scan,
             ColorQueries::answering(self.colors.clone(), writer.clone()),
         );
 
@@ -592,12 +629,13 @@ impl PaneRegistry {
                 record_live_pids(&panes, &waking, &self.registry_path);
                 Ok(None)
             }
-            BringUp::AfterWaking => {
+            BringUp::AfterWaking { .. } => {
                 let handle = Waking {
                     writer: entry.writer.clone(),
                     painted: entry.painted.clone(),
                     state: entry.state.clone(),
                     gate,
+                    ready,
                     context,
                 };
                 waking.insert(pane, entry);
@@ -912,6 +950,7 @@ fn spawn_pump(
     painted: Arc<AtomicU64>,
     last_paint: Arc<AtomicU64>,
     mut watch: Option<GateScanner>,
+    mut ready_scan: Option<ReadyScanner>,
     mut colors: ColorQueries,
 ) {
     let (tx, rx) = mpsc::channel::<Vec<u8>>();
@@ -962,6 +1001,9 @@ fn spawn_pump(
             if let Some(scanner) = watch.as_mut() {
                 scanner.feed(&batch);
             }
+            if let Some(scanner) = ready_scan.as_mut() {
+                scanner.feed(&batch);
+            }
             colors.feed(&batch);
             emit(&out_channel, STANDARD.encode(&batch));
             last_paint.store(crate::attention::now_ms(), Ordering::Relaxed);
@@ -995,6 +1037,12 @@ fn spawn_pump(
 /// separates a process that has not yet become a terminal from one that has
 /// gone quiet — without it every pane is "settled" the instant it is spawned.
 /// Equal counts across [`QUIET_SAMPLE`] is the silence itself.
+///
+/// **Quiet alone is not ready** (#108). A codex pane draws its first frame, with the
+/// composer, about 0.3 s in and then sits quiet for most of a second while its
+/// session starts; input written into that silence is discarded. So the settle also
+/// requires the harness's `ready` sequence ([`BringUp::AfterWaking`]), and a pane
+/// that is quiet without it is waited on, never pressed.
 ///
 /// **A pane that never settles is never announced, and that is the honest
 /// failure** (D-034). The alternative is a deadline, which would announce a pane
@@ -1034,10 +1082,14 @@ fn wake(pane: PaneId, waking: &Waking) -> Result<(), String> {
             return Err(gate_refusal(pane, &waking.context));
         }
         let after = waking.painted.load(Ordering::Relaxed);
-        if before > 0 && after == before {
-            return Ok(());
-        }
         if after == 0 {
+            continue;
+        }
+        if after == before {
+            if waking.ready.load(Ordering::Relaxed) {
+                return Ok(());
+            }
+            // Quiet without the ready words is a pane still starting: wait, never press.
             continue;
         }
         noisy += 1;
@@ -1359,6 +1411,26 @@ mod tests {
             let mut scanner = GateScanner::watching(TRUST_GATE, seen.clone());
             scanner.feed(painted.as_bytes());
             assert_eq!(seen.load(Ordering::Relaxed), expected, "{painted:?}");
+        }
+    }
+
+    /// The ready sequence is found whole, split across reads, and not mistaken for the
+    /// state that follows it (#108).
+    #[test]
+    fn the_ready_scanner_finds_codex_s_idle_status_and_only_that() {
+        let ready = crate::placement::codex::READY;
+        for (reads, expected) in [
+            (vec![&b"\x1b]7501;state=idle:app=codex\x1b\\"[..]], true),
+            (vec![&b"frame\x1b]7501;sta"[..], &b"te=idle:app=codex\x1b\\"[..]], true),
+            (vec![&b"\x1b]7501;state=working:app=codex\x1b\\"[..]], false),
+            (vec![&b"\x1b]0;worker-1\x07"[..]], false),
+        ] {
+            let seen = Arc::new(AtomicBool::new(false));
+            let mut scanner = ReadyScanner::watching(ready, seen.clone());
+            for read in &reads {
+                scanner.feed(read);
+            }
+            assert_eq!(seen.load(Ordering::Relaxed), expected, "{reads:?}");
         }
     }
 

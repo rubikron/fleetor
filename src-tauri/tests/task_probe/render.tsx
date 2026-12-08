@@ -195,7 +195,7 @@ const MANY = [
   ...Array.from({ length: 8 }, (_, i) => ({ at: T0 + (5.2 + i / 10) * 60_000, tool: i % 2 ? "read" : "ran", what: `step ${i}` })),
 ];
 const ACTED: TimelineExtra[] = [{ kind: "actions", at: T0 + 4.5 * 60_000, by: "worker-2", harness: "claude-code", calls: CALLS }];
-const BLIND: TimelineExtra[] = [{ kind: "actions", at: T0 + 4.5 * 60_000, by: "worker-2", harness: "cursor", calls: null }];
+const BLIND: TimelineExtra[] = [{ kind: "actions", at: T0 + 4.5 * 60_000, by: "worker-2", harness: "opencode", calls: null }];
 
 const OPS: TaskOps = { run: async () => "1", message: async () => {} };
 

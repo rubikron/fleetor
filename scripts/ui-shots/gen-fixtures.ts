@@ -17,7 +17,7 @@ const SEATS = [
   { pane: "worker-1", harness: "claude", mark: "CC", model: "claude-sonnet-4-6" },
   { pane: "worker-2", harness: "codex", mark: "CX", model: "gpt-5.1-codex" },
   { pane: "worker-3", harness: "opencode", mark: "OC", model: "deepseek-v3.2" },
-  { pane: "worker-4", harness: "cursor", mark: "CR", model: "composer-1" },
+  { pane: "worker-4", harness: "opencode", mark: "OC", model: "beam-free" },
 ];
 
 let seq = 0;
@@ -263,7 +263,6 @@ const gate = {
     harness("claude", { account: "subscription login", version: "2.1.4", models: [model("opus", "Opus 4.7"), model("sonnet", "Sonnet 4.6")] }),
     harness("codex", { account: "ChatGPT login", version: "0.58.0", models: [model("gpt-5.1-codex", "GPT-5.1 Codex")] }),
     harness("opencode", { account: "provider API key", version: "1.4.2", provider: "deepseek", models: [model("beam-free", "Beam Free")] }),
-    harness("cursor", { account: "Cursor login", version: "2025.11", models: [model("auto", "Auto")] }),
   ],
   seats: {
     orch: { harness: "claude", model: "opus" },
@@ -271,7 +270,7 @@ const gate = {
       { harness: "claude", model: "sonnet" },
       { harness: "codex", model: "gpt-5.1-codex" },
       { harness: "opencode", model: "beam-free" },
-      { harness: "cursor", model: "auto" },
+      { harness: "opencode", model: "beam-free" },
     ],
   },
   verdict: {
@@ -280,12 +279,12 @@ const gate = {
       { seats: "orchestrator and worker seat 1", harness: "claude", sentence: "runs on your subscription plan" },
       { seats: "worker seat 2", harness: "codex", sentence: "runs on your ChatGPT plan" },
       { seats: "worker seat 3", harness: "opencode", sentence: "bills your deepseek API key per token" },
-      { seats: "worker seat 4", harness: "cursor", sentence: "runs on your Cursor plan" },
+      { seats: "worker seat 4", harness: "opencode", sentence: "bills your deepseek API key per token" },
     ],
     fallbacks: [],
     plan_seats: "4 seats spend your plans",
   },
-  harnesses_with_a_login: ["claude", "codex", "opencode", "cursor"],
+  harnesses_with_a_login: ["claude", "codex", "opencode"],
 };
 
 const config = {
@@ -378,7 +377,7 @@ const roster = [
 
 const attention = [
   { pane: "orch", state: "quiet", quiet_ms: 95_000 },
-  { pane: "worker-1", state: "quiet", quiet_ms: 310_000 },
+  { pane: "worker-1", state: "idle" },
   { pane: "worker-2", state: "working" },
   { pane: "worker-3", state: "working" },
   { pane: "worker-4", state: "rate-limited", error: "rate_limit", text: "usage limit reached; resets at 14:00" },
@@ -412,7 +411,7 @@ const timeline = {
     { kind: "commit", at: ago(30), by: "worker-1", hash: "0ef0436", subject: "render the invoice PDF endpoint", added: 61, removed: 4 },
   ],
   6: [
-    { kind: "actions", at: ago(13), by: "worker-4", harness: "cursor", calls: null },
+    { kind: "actions", at: ago(13), by: "worker-4", harness: "opencode", calls: null },
     { kind: "commit", at: ago(8), by: "worker-4", hash: "7d2a9b4", subject: "add webhook_dead_letters migration", added: 22, removed: 3 },
   ],
   3: [
@@ -495,12 +494,12 @@ const setups = setupsOf([
   setupRow("worker", "claude", "sonnet", 9, 7, 3, 1, 4, 4, { state: "priced", usd: 0.31 }, 11),
   setupRow("worker", "opencode", "beam-free", 7, 4, 2, 0, 5, 5, { state: "tokens-only" }, 16),
   setupRow("worker", "codex", "gpt-5.6-terra", 5, 4, 1, 1, 2, 2, { state: "not-comparable" }, 9),
-  setupRow("worker", "cursor", "auto", 3, 2, 1, 0, 1, 1, { state: "not-available" }, 14),
+  setupRow("worker", "opencode", "tiny-d", 3, 2, 1, 0, 1, 1, { state: "not-available" }, 14),
 ]);
 const setupsEarly = setupsOf([
   setupRow("worker", "claude", "sonnet", 4, 3, 1, 0, 2, 2, { state: "priced", usd: 0.31 }, 11),
   setupRow("worker", "opencode", "beam-free", 4, 2, 2, 0, 1, 1, { state: "tokens-only" }, 16),
-  setupRow("worker", "cursor", "auto", 3, 2, 1, 0, 1, 1, { state: "not-available" }, 14),
+  setupRow("worker", "opencode", "tiny-d", 3, 2, 1, 0, 1, 1, { state: "not-available" }, 14),
 ]);
 
 const teamRow = (

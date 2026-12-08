@@ -23,6 +23,7 @@ pub const QUIET_AFTER_MS: u64 = 30_000;
 #[serde(rename_all = "kebab-case")]
 pub enum AttentionState {
     Working,
+    Idle,
     Quiet,
     RateLimited,
     Errored,
@@ -36,6 +37,12 @@ impl AttentionState {
 }
 
 /// What a harness's own transcript says its last turn ended in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TranscriptTurn {
+    Failed(TranscriptVerdict),
+    Ended,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TranscriptVerdict {
     pub rate_limited: bool,
@@ -54,7 +61,7 @@ pub struct Observed {
 pub struct PaneSignals {
     pub now_ms: u64,
     pub observed: Observed,
-    pub transcript: Option<TranscriptVerdict>,
+    pub transcript: Option<TranscriptTurn>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -86,7 +93,10 @@ pub fn fold(signals: &PaneSignals) -> Option<Attention> {
     if signals.observed.exited {
         return Some(Attention::of(AttentionState::Exited));
     }
-    if let Some(verdict) = &signals.transcript {
+    if let Some(TranscriptTurn::Ended) = signals.transcript {
+        return Some(Attention::of(AttentionState::Idle));
+    }
+    if let Some(TranscriptTurn::Failed(verdict)) = &signals.transcript {
         let state = if verdict.rate_limited {
             AttentionState::RateLimited
         } else {
@@ -111,8 +121,7 @@ pub fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
-/// Every pane the registry holds, folded; a pane with no signal is `None`. The
-/// orchestrator has no transcript source, so it gets paint and exit only.
+/// Every pane the registry holds, folded; a pane with no signal is `None`.
 pub fn sample(registry: &PaneRegistry, gauges: &GaugeSources) -> Vec<(PaneId, Option<Attention>)> {
     sample_at(registry, gauges, now_ms())
 }
@@ -173,8 +182,12 @@ mod tests {
         PaneSignals { now_ms: NOW, observed: Observed { last_paint_ms, exited }, transcript: None }
     }
 
-    fn verdict(rate_limited: bool) -> TranscriptVerdict {
-        TranscriptVerdict { rate_limited, error: "e".into(), text: "t".into() }
+    fn verdict(rate_limited: bool) -> TranscriptTurn {
+        TranscriptTurn::Failed(TranscriptVerdict {
+            rate_limited,
+            error: "e".into(),
+            text: "t".into(),
+        })
     }
 
     fn state(s: &PaneSignals) -> Option<AttentionState> {
@@ -197,6 +210,19 @@ mod tests {
         let quiet = fold(&signals(Some(NOW - QUIET_AFTER_MS - 1), false)).unwrap();
         assert_eq!(quiet.state, AttentionState::Quiet);
         assert_eq!(quiet.quiet_ms, Some(QUIET_AFTER_MS + 1));
+    }
+
+    #[test]
+    fn an_ended_turn_is_idle_whatever_the_paint_says() {
+        for painted in [Some(NOW), Some(NOW - QUIET_AFTER_MS - 1), None] {
+            let mut s = signals(painted, false);
+            s.transcript = Some(TranscriptTurn::Ended);
+            let a = fold(&s).unwrap();
+            assert_eq!((a.state, a.quiet_ms), (AttentionState::Idle, None));
+        }
+        let mut s = signals(Some(NOW), true);
+        s.transcript = Some(TranscriptTurn::Ended);
+        assert_eq!(state(&s), Some(AttentionState::Exited), "exit still wins");
     }
 
     #[test]

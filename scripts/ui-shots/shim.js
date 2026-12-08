@@ -167,7 +167,7 @@
     tasksall: "Tasks",
     taskdone: "Tasks",
     "task-actions": "Tasks",
-    "task-cursor": "Tasks",
+    "task-blind": "Tasks",
     "task-claude": "Tasks",
   };
 
@@ -190,8 +190,8 @@
         const row = await until(() => [...document.querySelectorAll(".task-row:not(.task-row--goal)")].find((e) => e.textContent.includes("#2")), "task #2");
         row.click();
       }
-      if (view === "task-actions" || view === "task-cursor" || view === "task-claude") {
-        const num = view === "task-cursor" ? "#6" : "#2";
+      if (view === "task-actions" || view === "task-blind" || view === "task-claude") {
+        const num = view === "task-blind" ? "#6" : "#2";
         (await until(allTab, "the All tab")).click();
         const row = await until(() => [...document.querySelectorAll(".task-row:not(.task-row--goal)")].find((e) => e.textContent.includes(num)), "task " + num);
         row.click();
