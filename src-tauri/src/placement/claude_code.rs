@@ -1523,7 +1523,8 @@ mod tests {
 
     #[test]
     fn a_sidechain_line_is_not_the_main_threads_last_turn() {
-        let side = r#"{"isSidechain":true,"type":"assistant","message":{"stop_reason":"tool_use"}}"#;
+        let side =
+            r#"{"isSidechain":true,"type":"assistant","message":{"stop_reason":"tool_use"}}"#;
         assert!(last_turn_ended(&format!("{END_TURN}\n{side}\n")));
         let side_end = END_TURN.replace(r#"{"type""#, r#"{"isSidechain":true,"type""#);
         assert!(!last_turn_ended(&format!("{side_end}\n")));
