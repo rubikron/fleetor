@@ -753,6 +753,18 @@ impl PaneRegistry {
         live || self.waking.lock().map(|waking| !waking.is_empty()).unwrap_or(true)
     }
 
+    /// The pid of every pane process, announced or still waking.
+    pub fn pane_pids(&self) -> Vec<(PaneId, i32)> {
+        let (Ok(panes), Ok(waking)) = (self.panes.lock(), self.waking.lock()) else {
+            return Vec::new();
+        };
+        panes
+            .iter()
+            .chain(waking.iter())
+            .filter_map(|(pane, p)| Some((*pane, p.child.process_id()? as i32)))
+            .collect()
+    }
+
     /// Reap every pane. Called on window close — best-effort and deliberately
     /// silent, because there is nowhere left to report to.
     pub fn kill_all(&self) {

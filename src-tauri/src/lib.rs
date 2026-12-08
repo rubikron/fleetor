@@ -23,6 +23,7 @@ pub mod guardrail;
 pub mod integration;
 pub mod launch_spec;
 mod orphans;
+pub mod peers;
 /// Where a pane is placed (WP-21) — the one module that owns the order a pane
 /// is brought up in. `placement::spawn`, which shapes the process itself, is its
 /// child rather than its sibling since D-075.

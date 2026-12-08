@@ -221,6 +221,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "fleetor-core",
+ "libc",
  "serde",
  "serde_json",
  "tokio",
