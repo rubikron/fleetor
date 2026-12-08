@@ -175,6 +175,7 @@ mod tests {
                 GOOD.replace(", \"model\": \"claude-sonnet-5-5\"", ""),
                 "`workers[0]` is missing `model`",
             ),
+            (GOOD.replace("\"codex\"", "\"cursor\""), "cursor is no longer supported (D-238)"),
             ("[]".into(), "JSON object"),
             ("{".into(), "not valid JSON"),
         ];

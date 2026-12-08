@@ -417,7 +417,7 @@ pub const CODEX_SPEC: HarnessSpec = HarnessSpec {
     // prompt: read off the wire, the request's `instructions` went from the
     // built-in 17,730 characters to the sentinel file's 50 and "You are Codex" was
     // absent from the whole body. It is a config key rather than an argv flag, so
-    // unlike cursor's `.mdc` nothing is written into the pane's checkout and there
+    // nothing is written into the pane's checkout and there
     // is no `.git/info/exclude` line to keep `git status` honest. C37 measured
     // that it survives `/clear`. The key is written and the file it names is
     // installed by `install_brief`, out of `Seed::brief` (#27).
@@ -667,7 +667,7 @@ pub const CODEX_SPEC: HarnessSpec = HarnessSpec {
     gauge: GaugeSource { reads_transcript: true, window_tokens: None },
 
     // 12 — orphan-sweep names (C11). A native binary, so one word — no interpreter
-    // to match around, which is the whole of cursor's difficulty here.
+    // to match around.
     orphans: OrphanNames { comm_suffixes: &["codex"] },
 
     // 13 — transcript location and format (C12). `thread_history_1.sqlite` inside
@@ -1805,7 +1805,7 @@ fn isolation_keys(spec: &'static HarnessSpec, pane_dir: &Path) -> Vec<(&'static 
 /// varies. What is this module's is *where it lands and how it is named*, and the
 /// answer is the pane's own `CODEX_HOME`: nothing is written into the pane's
 /// checkout, so there is no `.git/info/exclude` line and no story about keeping
-/// `git status` honest. That whole class of cost is cursor's alone (M5).
+/// `git status` honest.
 ///
 /// **An empty brief is refused rather than installed**, for the reason
 /// [`refuse_home_relative`] exists: a codex pane whose carrier key is absent runs
@@ -3132,7 +3132,7 @@ args = ["--root", "~/notes"]
     /// them.
     #[test]
     fn codex_is_registered_beside_the_others() {
-        assert_eq!(registered().len(), 4);
+        assert_eq!(registered().len(), 3);
         assert!(
             registered().iter().any(|h| h.spec().name == CODEX_SPEC.name),
             "codex is registered — the pin is inverted rather than deleted, so a later \

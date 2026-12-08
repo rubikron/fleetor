@@ -298,7 +298,7 @@ pub struct BriefCarrier {
     /// `git status` and has to be excluded.
     pub writes_into_worktree: bool,
     /// The file, relative to the pane's cwd, the brief is written into, for a
-    /// harness that reads it from its checkout (Cursor's rules, D-130). Placement
+    /// harness that reads it from its checkout. Placement
     /// writes it and excludes it from git.
     pub worktree_file: Option<&'static str>,
     /// Written before the brief in [`worktree_file`](Self::worktree_file): what
@@ -406,7 +406,7 @@ pub struct Posture {
     /// empty [`Self::verified_as`].
     pub verified_against_schema: Option<&'static str>,
     /// Whether an unattended pane's only bound is the write guardrail (checkpoint
-    /// 7): no permission flag, no sandbox keys. Cursor's answer (D-129).
+    /// 7): no permission flag, no sandbox keys.
     pub bounded_by_guardrail: bool,
 }
 
@@ -591,7 +591,7 @@ pub struct GuardrailInstall {
     /// because the policy is the fleet's rather than the vendor's.
     pub hook_file: &'static str,
     /// Whether [`settings_file`](Self::settings_file) is relative to the pane's
-    /// cwd rather than its config dir (Cursor, D-129). The script stays in the
+    /// cwd rather than its config dir. The script stays in the
     /// config dir either way.
     pub settings_in_worktree: bool,
 }
@@ -820,7 +820,7 @@ pub struct Transcript {
     /// cannot be declared without the harvest being made to implement it.
     pub transport: Transport,
     /// How many directory levels below [`subdir`](Self::subdir) a transcript may
-    /// sit. Claude Code and codex: 1. Cursor keeps `chats/<cwd hash>/<chat>/store.db`: 2.
+    /// sit. Every registered harness: 1.
     pub depth: u8,
 }
 
@@ -1541,8 +1541,8 @@ static CLAUDE_CODE: super::claude_code::ClaudeCode = super::claude_code::ClaudeC
 /// runs one pass per entry, end to end through [`place`](super::place), and it
 /// refuses the answers a half-implemented harness would give — that is what makes
 /// that line the registration and not a declaration.
-static REGISTERED: [&dyn Harness; 4] =
-    [&CLAUDE_CODE, &super::codex::CODEX, &super::cursor::CURSOR, &super::opencode::OPENCODE];
+static REGISTERED: [&dyn Harness; 3] =
+    [&CLAUDE_CODE, &super::codex::CODEX, &super::opencode::OPENCODE];
 
 /// Every harness a pane may run.
 pub fn registered() -> &'static [&'static dyn Harness] {
@@ -2394,8 +2394,8 @@ mod tests {
     #[test]
     fn the_registry_holds_three_distinct_harnesses_and_names_resolve() {
         let all = registered();
-        assert_eq!(all.len(), 4, "cursor joined at WP-24, opencode at WP-32");
-        assert!(all.iter().any(|h| h.spec().name == "cursor"), "cursor is registered");
+        assert_eq!(all.len(), 3);
+        assert!(all.iter().all(|h| h.spec().name != "cursor"), "cursor is not supported (D-238)");
         assert!(all.iter().any(|h| h.spec().name == "opencode"), "opencode is registered");
         assert!(
             all.iter().any(|h| h.spec().name == "claude-code"),

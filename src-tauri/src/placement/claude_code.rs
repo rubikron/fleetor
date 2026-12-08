@@ -474,15 +474,8 @@ impl Harness for ClaudeCode {
 
 /// Merge the fleet's hook into a Claude Code-shaped settings document: a
 /// top-level `hooks` object keyed by event, each an array of
-/// `{matcher, hooks:[{type, command}]}`. Cursor reads the same shape (D-129).
-pub(super) fn install_json_hooks(
-    spec: &GuardrailInstall,
-    at: &crate::guardrail::GuardrailPlacement<'_>,
-) -> Result<Vec<(NoticeLevel, String)>, String> {
-    install_json_settings(spec, at, &[], |_| {})
-}
-
-/// [`install_json_hooks`], then `extra` on the document before it is written.
+/// `{matcher, hooks:[{type, command}]}`, then `extra` on the document before it
+/// is written.
 fn install_json_settings(
     spec: &GuardrailInstall,
     at: &crate::guardrail::GuardrailPlacement<'_>,

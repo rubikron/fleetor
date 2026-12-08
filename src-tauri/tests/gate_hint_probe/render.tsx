@@ -37,7 +37,7 @@ const VIEW: SetupsView = {
     row("worker", "opencode", "beam-free", 7, 4, 4, { state: "tokens-only" }),
     row("worker", "codex", "gpt-5.6-terra", 5, 4, 3, { state: "not-comparable" }),
     row("worker", "claude", "claude-haiku-4-5", 5, 3, 2, { state: "not-available" }),
-    row("worker", "cursor", "auto", 3, 2, 2, { state: "not-available" }),
+    row("worker", "opencode", "auto", 3, 2, 2, { state: "not-available" }),
   ],
   repos: ["dubhacks26"], tasks: 29, overlap: { setups: 3, lo: 45, hi: 84 }, lineages: 3, errors: [],
 };
@@ -48,7 +48,7 @@ const HARNESS = (name: string): HarnessOffer => ({
   orchestrator: true, resolved: null,
 });
 const GATE: GateState = {
-  harnesses: ["claude", "opencode", "codex", "cursor"].map(HARNESS),
+  harnesses: ["claude", "opencode", "codex"].map(HARNESS),
   seats: { orch: { harness: "claude", model: null }, workers: [] },
   verdict: { refusals: [], cost: [], fallbacks: [], plan_seats: null },
   harnesses_with_a_login: ["claude"],
@@ -83,7 +83,7 @@ process.stdout.write(
     tokens_only: seat("opencode", "beam-free", VIEW),
     not_comparable: seat("codex", "gpt-5.6-terra", VIEW),
     not_available: seat("claude", "claude-haiku-4-5", VIEW),
-    few: seat("cursor", "auto", VIEW),
+    few: seat("opencode", "auto", VIEW),
     none: seat("codex", "gpt-9", VIEW),
     orch_few: seat("claude", "claude-opus-4-7", VIEW, "orch"),
     orch_enough: seat("claude", "claude-opus-5", VIEW, "orch"),

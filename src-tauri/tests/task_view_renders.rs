@@ -319,7 +319,7 @@ fn a_long_actions_list_shows_six_then_a_row_naming_the_rest() {
 fn a_harness_with_no_readable_transcript_says_actions_are_not_available() {
     let Some(all) = rendered() else { return };
     let line = actions_line(&markup(&all, "blind")).to_string();
-    assert!(line.contains("actions not available for cursor"), "{line}");
+    assert!(line.contains("actions not available for opencode"), "{line}");
     assert!(!line.contains("<button") && !line.contains("approximate"), "{line}");
 }
 

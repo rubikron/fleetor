@@ -1,3 +1,5 @@
+**Dropped (D-238):** cursor is not a supported harness; this file stays as the record.
+
 # WP-24 — Multi-TUI: harness and model per pane (Claude Code + Cursor)
 
 status: in-progress size: M
