@@ -398,6 +398,10 @@ const TRUST_AFFIRMATIVE: &str = "trusted";
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct CodexCli;
 
+/// What codex paints in its first frame, header and composer together, and not
+/// before (#108; `docs/notes/codex-ready-notes.md`).
+pub const READY: &str = "OpenAI Codex";
+
 /// Codex's fourteen answers, every one of them from a measurement in
 /// `docs/notes/codex-spike-notes.md` against `codex-cli 0.153.4`.
 pub const CODEX_SPEC: HarnessSpec = HarnessSpec {
@@ -617,7 +621,7 @@ pub const CODEX_SPEC: HarnessSpec = HarnessSpec {
 
     // Bring-up (#42). A fresh pane opens on a splash that ends on a keypress and
     // discards what it is sent until then, so it is woken before it is announced.
-    bring_up: super::harness::BringUp::AfterWaking,
+    bring_up: super::harness::BringUp::AfterWaking { ready: READY },
 
     // 9 — typing profile (C22, C26; #32). A bracketed paste followed by CR into a
     // real pty submits the turn, and **one paste is one turn**: a three-line body

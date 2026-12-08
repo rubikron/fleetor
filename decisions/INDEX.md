@@ -214,6 +214,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-233](D-233.md) | #92 | alive | worker commands reach only package registries and their harness API host; `[fence] host` adds more; not github.com |
 | [D-234](D-234.md) | release | alive | headline is verification (proof, not self-report), backed by coordination across vendors; four draft selling points; software only (supersedes D-229) |
 | [D-235](D-235.md) | #94 | alive | the hub binds each socket connection to the pane its process descends from; `Hello.pane` is only a claim; release builds refuse operator over the socket |
+| [D-236](D-236.md) | #108 | alive | a codex pane is announced only after it has painted its header words, not merely gone quiet; quiet without them is waited on, never pressed |
 | [D-238](D-238.md) | release | alive | cursor is not a supported harness; fLeetor ships Claude Code, codex and opencode (amends D-227; supersedes D-128, D-129, D-130) |
 | [D-240](D-240.md) | #96 | alive | each harness is launched by the absolute path discovery resolved, never by bare name; candidates inside the fleet root are skipped |
 | [D-242](D-242.md) | release | alive | a codex worker runs commands without a login shell (`allow_login_shell = false`), so they keep the pane's PATH |
