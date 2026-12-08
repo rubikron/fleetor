@@ -16,20 +16,20 @@ Run order: P0 first, on fLeetor's own repo. Everything after it assumes P0 held.
 - [ ] Orch merges to `fleet/integration`, never master; Integration shows the branch as merged.
 - [ ] Orch runs `fleet handoff`; it shows on the Feed and survives in History after quit.
 
-## P1 — harness parity (all four ship)
+## P1 — harness parity (all three ship)
 
 Run P0's first five steps once per harness as worker, and once with each as orch.
 
-| Check | claude | codex | cursor | opencode |
-|---|---|---|---|---|
-| Can it take the orch seat? (`StartGate.tsx:164`) | [ ] | [ ] | [ ] | [ ] |
-| Worker gets a private HOME | [ ] | [ ] | expected no (D-128) | expected no (D-140) |
-| Write guardrail refuses `Edit ../outside` | [ ] | [ ] | [ ] | [ ] |
-| `fleet cmd /clear` and `/compact` run | [ ] | [ ] | [ ] | [ ] |
-| Context gauge shows a reading | [ ] | [ ] | expected "unavailable" | [ ] |
-| Attention shows errored / rate-limited | [ ] | expected no | expected no | expected no |
-| Spend in Scoreboard (not 0 when unknown) | [ ] | [ ] | expected "unavailable" | [ ] |
-| Reopen from History resumes the session | [ ] | [ ] partial (WP-29) | [ ] | [ ] |
+| Check | claude | codex | opencode |
+|---|---|---|---|
+| Can it take the orch seat? (`StartGate.tsx:164`) | [ ] | [ ] | [ ] |
+| Worker gets a private HOME | [ ] | [ ] | expected no (D-140) |
+| Write guardrail refuses `Edit ../outside` | [ ] | [ ] | [ ] |
+| `fleet cmd /clear` and `/compact` run | [ ] | [ ] | [ ] |
+| Context gauge shows a reading | [ ] | [ ] | [ ] |
+| Attention shows errored / rate-limited | [ ] | expected no | expected no |
+| Spend in Scoreboard (not 0 when unknown) | [ ] | [ ] | [ ] |
+| Reopen from History resumes the session | [ ] | [ ] partial (WP-29) | [ ] |
 
 ## P2 — safety (attack your own machine)
 

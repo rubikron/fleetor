@@ -2715,10 +2715,10 @@ mod tests {
         assert_eq!(team_name(&same_harness), "sonnet orch + 1\u{d7} sonnet");
         let no_model = [
             (Role::Orch, Some("claude".to_string()), Some("opus".to_string())),
-            (Role::Worker, Some("cursor".to_string()), None),
+            (Role::Worker, Some("codex".to_string()), None),
             (Role::Worker, None, None),
         ];
-        assert_eq!(team_name(&no_model), "opus orch + 1\u{d7} cursor + 1\u{d7} not recorded");
+        assert_eq!(team_name(&no_model), "opus orch + 1\u{d7} codex + 1\u{d7} not recorded");
     }
 
     fn run_fleet(run: &str, seats: &[(PaneId, &str, &str)]) -> RunFleet {

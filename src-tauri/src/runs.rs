@@ -911,8 +911,7 @@ struct Location {
 }
 
 /// The name a transcript is archived under. Its own file name at depth 1; deeper,
-/// its parent directory's name, since a harness that nests that far (Cursor's
-/// `<chat id>/store.db`) names every file the same.
+/// its parent directory's name, since a harness that nests that far names every file the same.
 fn archived_name(root: &Path, from: &Path, depth: u8) -> Option<std::ffi::OsString> {
     let file_name = from.file_name()?;
     let nested = from.strip_prefix(root).ok()?.components().count() > 2;
