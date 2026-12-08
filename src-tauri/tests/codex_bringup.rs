@@ -91,7 +91,7 @@ fn deliver_into_a_fresh_pane(
     message: &str,
 ) -> (bool, Arc<Painted>) {
     let tag = match spec.bring_up {
-        BringUp::AfterWaking => "woken",
+        BringUp::AfterWaking { .. } => "woken",
         BringUp::AtOnce => "control",
     };
     let pane = CodexPane::brought_up(vendor, spec, tag);
@@ -301,7 +301,7 @@ fn paint_and_bring_up(root: &std::path::Path, line: &str) -> BroughtUp {
     cmd.arg(format!(
         "printf '\\033[2J\\033[H'; i=10; for w in {line}; do \
          printf '\\033[%d;1H%s ' \"$i\" \"$w\"; i=$((i+1)); done; \
-         printf '\\033[30;1H> 1. Yes, continue   2. No, quit'; sleep 30"
+         printf '\\033[30;1H> 1. Yes, continue   2. No, quit'; printf '\\033[31;1HOpenAI Codex'; sleep 30"
     ));
     cmd.cwd(&cwd);
     cmd.env("CODEX_HOME", &home);
@@ -351,6 +351,40 @@ fn a_pane_that_paints_the_trust_gate_is_refused_rather_than_answered() {
     assert!(!roster.contains(&up.pane), "a refused pane is not on the fleet's roster");
 
     up.registry.kill_all();
+    std::fs::remove_dir_all(&root).ok();
+}
+
+/// **A pane that goes quiet before it paints the ready words is not announced** (#108).
+///
+/// A shell stands in for codex blocked in startup: a mode-setting byte, silence for
+/// two seconds, then the words split by an escape the way the vendor repaints them.
+/// Quiet alone announced it after about 0.5 s and a message sent then was lost.
+#[test]
+fn a_pane_that_goes_quiet_before_it_is_ready_is_not_announced() {
+    let root = scratch("not-ready");
+    std::fs::create_dir_all(&root).expect("a scratch dir");
+    let pane = PaneId::Worker(5);
+    let painted = Painted::watching(pane);
+    let registry = PaneRegistry::new(painted.emitter(), root.join("panes.pids"));
+
+    let mut cmd = CommandBuilder::new("/bin/sh");
+    cmd.arg("-c");
+    cmd.arg("printf '\\033[?2004h'; sleep 2; printf 'OpenAI\\033[0m Codex'; sleep 30");
+    cmd.env("TERM", "xterm-256color");
+
+    let started = Instant::now();
+    registry.spawn(pane, cmd, &CODEX_SPEC, 24, 80).expect("the pane comes up");
+    let took = started.elapsed();
+
+    assert!(
+        took >= Duration::from_millis(1900),
+        "the pane was announced after {took:?}, before it had painted the ready words: it was \
+         quiet, not ready, and a message sent then is accepted and lost (#108)"
+    );
+    assert!(painted.screen().contains("OpenAICodex"), "announced without the ready words");
+    assert!(registry.write_paste(pane, "addressable").is_ok(), "an announced pane takes a write");
+
+    registry.kill_all();
     std::fs::remove_dir_all(&root).ok();
 }
 

@@ -165,6 +165,9 @@ struct Waking {
     /// Set by the pump the moment [`TRUST_GATE`] reaches the pty (#47). Read by
     /// [`wake`] before every press, so the answer is *stop*, not *press on*.
     gate: Arc<AtomicBool>,
+    /// Set by the pump once the pane has painted [`BringUp::AfterWaking`]'s
+    /// `ready` words (#108). [`wake`] announces nothing until it is.
+    ready: Arc<AtomicBool>,
     /// What a refusal has to be able to name. Taken off the [`CommandBuilder`]
     /// before it is consumed, because after `spawn_command` the cwd and the
     /// configuration directory are only knowable from the child.
@@ -565,9 +568,13 @@ impl PaneRegistry {
         // question "is this pane parked on a dialog my keypress would answer" is
         // asked by the wake and by nothing else (#47).
         let gate = Arc::new(AtomicBool::new(false));
+        let ready = Arc::new(AtomicBool::new(false));
         let watch = match harness.bring_up {
-            BringUp::AfterWaking => Some(GateScanner::watching(TRUST_GATE, gate.clone())),
-            BringUp::AtOnce => None,
+            BringUp::AfterWaking { ready: words } => vec![
+                GateScanner::watching(TRUST_GATE, gate.clone()),
+                GateScanner::watching(words, ready.clone()),
+            ],
+            BringUp::AtOnce => Vec::new(),
         };
         // The channel names are computed once, here, and moved into the pump —
         // the reader thread must not `format!` per read.
@@ -592,12 +599,13 @@ impl PaneRegistry {
                 record_live_pids(&panes, &waking, &self.registry_path);
                 Ok(None)
             }
-            BringUp::AfterWaking => {
+            BringUp::AfterWaking { .. } => {
                 let handle = Waking {
                     writer: entry.writer.clone(),
                     painted: entry.painted.clone(),
                     state: entry.state.clone(),
                     gate,
+                    ready,
                     context,
                 };
                 waking.insert(pane, entry);
@@ -911,7 +919,7 @@ fn spawn_pump(
     state: Arc<AtomicU8>,
     painted: Arc<AtomicU64>,
     last_paint: Arc<AtomicU64>,
-    mut watch: Option<GateScanner>,
+    mut watch: Vec<GateScanner>,
     mut colors: ColorQueries,
 ) {
     let (tx, rx) = mpsc::channel::<Vec<u8>>();
@@ -959,7 +967,7 @@ fn spawn_pump(
             // same reason the counter is: this is where a *frame* is, and the
             // scanner carries its escape state across frames so a dialog split
             // between two reads is still one dialog.
-            if let Some(scanner) = watch.as_mut() {
+            for scanner in &mut watch {
                 scanner.feed(&batch);
             }
             colors.feed(&batch);
@@ -995,6 +1003,12 @@ fn spawn_pump(
 /// separates a process that has not yet become a terminal from one that has
 /// gone quiet — without it every pane is "settled" the instant it is spawned.
 /// Equal counts across [`QUIET_SAMPLE`] is the silence itself.
+///
+/// **Quiet alone is not ready** (#108). A codex pane that blocks in startup paints
+/// a few mode-setting bytes, then nothing until its first frame, and a message
+/// written into that silence is lost. So the settle also requires the harness's
+/// `ready` words to have been painted ([`BringUp::AfterWaking`]), and a pane that
+/// is quiet without them is waited on, never pressed.
 ///
 /// **A pane that never settles is never announced, and that is the honest
 /// failure** (D-034). The alternative is a deadline, which would announce a pane
@@ -1034,10 +1048,14 @@ fn wake(pane: PaneId, waking: &Waking) -> Result<(), String> {
             return Err(gate_refusal(pane, &waking.context));
         }
         let after = waking.painted.load(Ordering::Relaxed);
-        if before > 0 && after == before {
-            return Ok(());
-        }
         if after == 0 {
+            continue;
+        }
+        if after == before {
+            if waking.ready.load(Ordering::Relaxed) {
+                return Ok(());
+            }
+            // Quiet without the ready words is a pane still starting: wait, never press.
             continue;
         }
         noisy += 1;

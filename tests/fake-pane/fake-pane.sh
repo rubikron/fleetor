@@ -6,6 +6,8 @@
 # Selected by setting FLEETOR_PANE_CMD to this script's path; `src-tauri/spawn.rs`
 # drops the `claude` flags when it is set, so this needs no argument handling.
 echo "fake-pane ${FLEETOR_PANE:-unnamed} ready"
+# The words a codex pane is held for before it is announced (placement/codex.rs READY).
+echo "OpenAI Codex"
 while IFS= read -r line; do
   echo "echo: $line"
 done
