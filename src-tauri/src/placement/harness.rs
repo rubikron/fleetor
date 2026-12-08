@@ -671,7 +671,11 @@ pub enum BringUp {
     /// refused for want of a pane and comes back `accepted: false` — the same
     /// answer a pane nobody has spawned gives, and an honest one, where a message
     /// swallowed by a splash gets a green `accepted` (Tier 1.5).
-    AfterWaking,
+    ///
+    /// **Quiet is not ready** (#108). `ready` is words the pane paints only once
+    /// it reads input; a pane that has painted and gone quiet without them is
+    /// still starting, and is not announced.
+    AfterWaking { ready: &'static str },
 }
 
 /// **Checkpoint 9 — typing profile.**
