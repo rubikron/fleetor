@@ -390,9 +390,9 @@ const TRUST_AFFIRMATIVE: &str = "trusted";
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct CodexCli;
 
-/// What codex paints in its first frame, header and composer together, and not
-/// before (#108; `docs/notes/codex-ready-notes.md`).
-pub const READY: &str = "OpenAI Codex";
+/// The status OSC codex emits once its session is configured, and not before. Input
+/// written earlier is discarded (#108; `docs/notes/codex-ready-notes.md`).
+pub const READY: &[u8] = b"\x1b]7501;state=idle";
 
 /// Codex's fourteen answers, every one of them from a measurement in
 /// `docs/notes/codex-spike-notes.md` against `codex-cli 0.153.4`.
