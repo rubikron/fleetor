@@ -341,6 +341,14 @@ const WORKER_FEATURE_OVERRIDES: &[(&str, &str)] = &[
     ("features.in_app_local_automation", "false"),
 ];
 
+/// Codex runs a command as `zsh -lc` unless this is false, and a login shell on a
+/// private `HOME` has no `.zprofile`, so `/etc/zprofile` reorders the pane's `PATH` (D-242).
+const NO_LOGIN_SHELL: &str = "allow_login_shell";
+
+const LOGIN_SHELL_WHY: &str =
+    "a worker's commands keep the PATH the pane was given instead of the one a login \
+     shell on its private HOME rebuilds (D-242)";
+
 /// The file `CODEX_HOME` is read from — checkpoint 4's seed file, and checkpoint
 /// 14's trust file, which for this harness are the same document.
 const CONFIG_FILE: &str = "config.toml";
@@ -1106,6 +1114,16 @@ fn install(
             let path: Vec<&str> = key.split('.').collect();
             set_owned(&mut doc, &path, toml_value(value), &seat, FEATURES_WHY, &mut notices);
         }
+    }
+    if !seed.operators_own_seat {
+        set_owned(
+            &mut doc,
+            &[NO_LOGIN_SHELL],
+            Value::from(false),
+            &seat,
+            LOGIN_SHELL_WHY,
+            &mut notices,
+        );
     }
     // Per-pane paths, so written here and not as a spec row (D-115).
     if let (false, Some(git)) = (seed.operators_own_seat, &seed.worktree_git) {
@@ -3923,6 +3941,17 @@ writable_roots = [{:?}, {:?}]
         }
         // Four features, five rows: `browser_use` carries its full-CDP companion.
         assert_eq!(WORKER_FEATURE_OVERRIDES.len(), 5);
+    }
+
+    #[test]
+    fn a_worker_runs_commands_without_a_login_shell_and_the_orchestrator_keeps_the_default() {
+        let machine = Machine::new("login-shell");
+        a_full_installation(&machine);
+        machine.seed("worker-1").expect("seed");
+        machine.seed_for_the_operator("orch").expect("seed");
+
+        assert_eq!(machine.seeded("worker-1")[NO_LOGIN_SHELL].as_bool(), Some(false));
+        assert!(machine.seeded("orch").get(NO_LOGIN_SHELL).is_none());
     }
 
     #[test]
