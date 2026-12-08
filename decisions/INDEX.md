@@ -210,12 +210,13 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-229](D-229.md) | release | superseded by D-234 | headline claim is value per dollar: cheaper team beats pricier solo on the same past tasks, hidden tests; design deferred |
 | [D-230](D-230.md) | #95 | alive | FLEETOR refuses to `git init` HOME, its ancestors and its dot-directories, and keeps secret files out of the initial commit |
 | [D-231](D-231.md) | #96 | alive | the fleet cargo bin is the worker PATH's last rung, and release builds drop the cwd-relative fleet rungs |
-| [D-232](D-232.md) | release | alive | #92 is closed per harness by its own command sandbox: Claude Code settings and a codex permission profile; cursor and opencode open |
+| [D-232](D-232.md) | release | amended by D-239 | #92 is closed per harness by its own command sandbox: Claude Code settings and a codex permission profile; cursor and opencode open |
 | [D-233](D-233.md) | #92 | alive | worker commands reach only package registries and their harness API host; `[fence] host` adds more; not github.com |
 | [D-234](D-234.md) | release | alive | headline is verification (proof, not self-report), backed by coordination across vendors; four draft selling points; software only (supersedes D-229) |
 | [D-235](D-235.md) | #94 | alive | the hub binds each socket connection to the pane its process descends from; `Hello.pane` is only a claim; release builds refuse operator over the socket |
 | [D-236](D-236.md) | #108 | alive | a codex pane is announced only after it emits its idle status OSC, not merely when it goes quiet; quiet without it is waited on, never pressed |
 | [D-237](D-237.md) | #109 | alive | idle is a pane whose transcript says its last turn ended; it replaces working and quiet, and nothing else does (amends D-171) |
 | [D-238](D-238.md) | release | alive | cursor is not a supported harness; fLeetor ships Claude Code, codex and opencode (amends D-227; supersedes D-128, D-129, D-130) |
+| [D-239](D-239.md) | #92 | alive | an opencode worker's shell calls run under fLeetor's seatbelt profile, wrapped by the guardrail plugin; its only network is the fleet socket (amends D-232) |
 | [D-240](D-240.md) | #96 | alive | each harness is launched by the absolute path discovery resolved, never by bare name; candidates inside the fleet root are skipped |
 | [D-242](D-242.md) | release | alive | a codex worker runs commands without a login shell (`allow_login_shell = false`), so they keep the pane's PATH |

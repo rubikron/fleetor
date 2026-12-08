@@ -373,8 +373,9 @@ impl Harness for ClaudeCode {
         &self,
         at: &crate::guardrail::GuardrailPlacement<'_>,
     ) -> Result<Vec<(NoticeLevel, String)>, String> {
-        let flags: &[&str] = if at.sandbox.is_some() { &[NO_EXTRA_HOSTS] } else { &[] };
-        install_json_settings(&self.spec().guardrail, at, flags, |root| {
+        let flags =
+            if at.sandbox.is_some() { vec![NO_EXTRA_HOSTS.to_string()] } else { Vec::new() };
+        install_json_settings(&self.spec().guardrail, at, &flags, |root| {
             if let Some(sandbox) = at.sandbox {
                 add_sandbox(root, sandbox);
             }
@@ -483,7 +484,7 @@ impl Harness for ClaudeCode {
 fn install_json_settings(
     spec: &GuardrailInstall,
     at: &crate::guardrail::GuardrailPlacement<'_>,
-    flags: &[&str],
+    flags: &[String],
     extra: impl FnOnce(&mut serde_json::Map<String, serde_json::Value>),
 ) -> Result<Vec<(NoticeLevel, String)>, String> {
     let (command, notices) = guardrail::prepare_with(spec, at, flags)?;
