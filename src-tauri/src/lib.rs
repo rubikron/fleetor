@@ -10,6 +10,7 @@
 //! A registry that could only be exercised through a GUI would be a registry
 //! nothing tests.
 
+pub mod app_log;
 pub mod attention;
 pub mod attention_record;
 pub mod context_gauge;
@@ -63,6 +64,7 @@ fn webview_store() -> Option<[u8; 16]> {
 }
 
 pub fn run() {
+    app_log::redirect_stderr(&placement::Layout::for_operator().shell());
     let gate = Arc::new(GateHold::default());
     let pending = launch_spec::PendingLaunch::default();
     // A spec is applied before the window exists, so a bad one never opens it (D-221).

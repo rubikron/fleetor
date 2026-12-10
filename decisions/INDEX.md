@@ -220,3 +220,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-239](D-239.md) | #92 | alive | an opencode worker's shell calls run under fLeetor's seatbelt profile, wrapped by the guardrail plugin; its only network is the fleet socket (amends D-232) |
 | [D-240](D-240.md) | #96 | alive | each harness is launched by the absolute path discovery resolved, never by bare name; candidates inside the fleet root are skipped |
 | [D-242](D-242.md) | release | alive | a codex worker runs commands without a login shell (`allow_login_shell = false`), so they keep the pane's PATH |
+| [D-243](D-243.md) | release | alive | a Finder-launched app writes its stderr to `~/.fleetor/_shell/logs/fleetor.log` (0600, rotated at 2 MB), so testers have a log to send |

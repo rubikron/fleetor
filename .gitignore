@@ -24,6 +24,8 @@
 /src-tauri/binaries
 /release
 
-# WP-38 working tickets and generated screenshot fixtures (local only)
-/.scratch/readable-operations/
+# Local working notes, never committed
+/.scratch/
+
+# Generated screenshot fixtures (local only)
 /scripts/ui-shots/fixtures.json

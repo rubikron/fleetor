@@ -133,11 +133,36 @@ application code only, only on feature branches — never your trunk, never `CLA
 **FLEETOR stores no login token anywhere** (D-225). Each worker reaches the login you
 already have by a link: a Claude Code worker's private HOME links your Keychains, a codex
 pane links your `auth.json` (D-226). If a login expires, log in again from any terminal;
-the panes pick it up. Until the worker sandbox lands (D-228, #92), a worker can read
-anything your login can. The start gate says how
-many seats will spend your plan before you click, because FLEETOR applies no per-pane
-budget, and what an exhausted plan looks like has not been measured. A Claude Code worker whose
-last turn ended in an API error shows `errored`; any pane that stops painting shows `quiet`.
+the panes pick it up.
+
+**Workers run their commands in a sandbox** (D-232, D-239). A worker cannot read your
+Keychains, `~/.ssh`, `~/.config` or `~/.codex/auth.json`, and writes only inside its own
+worktree. Network differs by harness:
+
+- **Claude Code and codex workers** reach only package registries (npm, crates.io, PyPI,
+  Homebrew, ghcr.io) and their own API host (D-233). `[fence] host` in `launch.conf` adds one.
+- **opencode workers** reach nothing but the fleet socket, so `npm install` and the like
+  fail there.
+
+Orch is not sandboxed: it is your own session.
+
+**What leaves your machine.** FLEETOR has no telemetry and uploads nothing itself. Each pane
+is the vendor's own CLI, which sends your code and prompts to that vendor and spends your
+plan. The start gate says how many seats will spend it before you click; FLEETOR applies no
+per-pane budget.
+
+### 5. Reporting a bug
+
+Send these:
+
+- `~/.fleetor/_shell/logs/fleetor.log`: the app's own log (D-243). When you start it from a
+  terminal, the log goes to the terminal instead.
+- For a crash, the newest `fLeetor-*.ips` in `~/Library/Logs/DiagnosticReports/`.
+- What you did, the harness for each seat, and `claude --version`, `codex --version` or
+  `opencode --version`.
+
+Run archives under `~/.fleetor/runs/` hold your code and transcripts, so send one only if
+you are happy to share them.
 
 ### Working on it
 
@@ -172,17 +197,18 @@ State lives in `~/.fleetor/`: `config.json` (your target), `testbed/` (the fallb
 
 ## Status
 
-**The pivot is complete and merged, and the Blackboard packages landed on top of it.** FLEETOR previously ran one TUI orchestrator plus four *headless* `claude -p` workers under a sync supervisor, reached through an MCP shim, wrapped in a ticket board with gates and peer review. All of it is gone — see `docs/archive/tui-pivot-plan.md` for why, and D-030 through D-039 in `decisions.md` for each decision. What came after — prompts as files, the command channel, the context gauge, task blocks, receipts and review, the operator as participant, the Fence — is WP-01..09 in `docs/roadmap/00-index.md`, with D-042 through D-056 behind them.
+**Invite-only beta** (D-227). A fleet seats Claude Code, codex and opencode, alone or mixed
+(cursor was dropped, D-238). The full loop (goal, one task per worker, receipts, review by a
+different worker, merge to `fleet/integration`) ran live end to end on 2026-12-08 with all
+three harnesses, and again with opencode as orch.
 
-Verified: 226 workspace tests and 442 shell tests, a dozen of them driving five **real ptys**; `tsc --noEmit` clean and `npm run tauri build` producing a running release binary. And the thing no test can prove — five live `claude` TUIs messaging each other through the socket — has been run by hand.
+Known gaps:
 
-Known gaps, in rough priority order:
-
-- **Broadcast amplification (L5) is mitigated by prompt text, not by a limiter.** Five peers that all answer broadcasts is a token fire. The worker brief says *never reply to a broadcast unless it names you*; there is deliberately no hub-side token bucket, because that is the one mitigation that would sit in the delivery path and refuse sends. It returns only if a real fountain is observed, sized against that measurement.
-- **A pane mid-turn still queues messages inside Claude Code**, where we have no visibility. The serial per-pane writer (D-039) fixed the part that was ours; this residual is why `accepted` is the weaker claim.
-- The live shakedown (WP-09's second half) is under way but unfinished — one finding closed (D-055); the full loop (vision → task blocks → `/compact` with a logged why → receipt → review → merge) has not yet run end to end. `docs/notes/blackboard-shakedown.md` is the log.
-- The coalescing window (~16 ms / 64 KB) is a reasoned guess, not a measurement. No chunks/sec instrument yet.
-- `kill_all`'s process-group teardown has not been checked with `ps` after a window close.
+- The DMG is ad-hoc signed, so macOS asks you to approve it once in Privacy & Security
+  (#119 tracks notarization).
+- Open security issues: #93, #97, #98.
+- Two messages that reach an opencode pane within about 70 ms arrive as one.
+- Apple Silicon only.
 
 ## Reading order
 
@@ -192,7 +218,7 @@ Known gaps, in rough priority order:
 4. **`docs/fleet-comms-map.md`** — how a message actually gets from `fleet send` to a terminal; §8 is the walk through the code.
 5. **`docs/README.md`** — the index of everything else under `docs/`: the as-built maps, the measurement notes, the roadmap, the archive.
 6. **`docs/roadmap/00-index.md`** — the live roadmap: what landed, what's pending, how new work gets filed.
-7. **`decisions.md`** — the running log of where defaults lost, and why. Navigate it with `grep "^## D-"`.
+7. **`decisions/INDEX.md`** — one row per decision; each links to its own file.
 
 Documents under `docs/archive/` describe superseded systems or moments that have passed. They are kept as the record behind decisions that are still in force, not as a description of the code.
 
