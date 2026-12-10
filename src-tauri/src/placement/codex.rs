@@ -1064,11 +1064,135 @@ fn install(
     seed: &Seed<'_>,
 ) -> Result<Vec<(NoticeLevel, String)>, String> {
     let dir = seed.config_dir;
+    refuse_operators_dir(dir, seed.operator_home)?;
+    let staged = Staged::begin(dir)?;
+    match seed_into(spec, project_key, seed, staged.path()) {
+        Ok(notices) => {
+            staged.commit()?;
+            Ok(notices)
+        }
+        Err(e) => {
+            staged.abandon();
+            Err(e)
+        }
+    }
+}
+
+/// A fresh private directory beside the final one, so the swap is one rename on one
+/// filesystem and no write ever follows a link planted at the final path (#93).
+struct Staged {
+    final_dir: PathBuf,
+    stage: PathBuf,
+    aside: Option<PathBuf>,
+}
+
+impl Staged {
+    fn begin(final_dir: &Path) -> Result<Staged, String> {
+        use std::os::unix::fs::DirBuilderExt;
+        let parent = final_dir.parent().ok_or("config dir has no parent")?;
+        std::fs::create_dir_all(parent).map_err(|e| format!("create {}: {e}", parent.display()))?;
+        let stage = sibling(final_dir, "seed");
+        std::fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&stage)
+            .map_err(|e| format!("create {}: {e}", stage.display()))?;
+        let mut staged = Staged { final_dir: final_dir.to_path_buf(), stage, aside: None };
+        if let Err(e) = staged.take_existing() {
+            staged.abandon();
+            return Err(e);
+        }
+        Ok(staged)
+    }
+
+    /// Move an earlier seed out of the way, so what is copied from it is ours alone.
+    fn take_existing(&mut self) -> Result<(), String> {
+        match std::fs::symlink_metadata(&self.final_dir) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(format!("stat {}: {e}", self.final_dir.display())),
+            Ok(m) if m.file_type().is_symlink() || !m.is_dir() => {
+                return Err(format!(
+                    "{} is not FLEETOR's own config dir; refusing to touch it",
+                    self.final_dir.display()
+                ));
+            }
+            Ok(_) => {}
+        }
+        let aside = sibling(&self.final_dir, "old");
+        std::fs::rename(&self.final_dir, &aside)
+            .map_err(|e| format!("move {} aside: {e}", self.final_dir.display()))?;
+        self.aside = Some(aside.clone());
+        // Swapped for a link between the check and the move: the link is what moved.
+        if std::fs::symlink_metadata(&aside).is_ok_and(|m| !m.file_type().is_dir()) {
+            let _ = std::fs::remove_file(&aside);
+            self.aside = None;
+            return Err(format!(
+                "{} is not FLEETOR's own config dir; refusing to touch it",
+                self.final_dir.display()
+            ));
+        }
+        let entries =
+            std::fs::read_dir(&aside).map_err(|e| format!("read {}: {e}", aside.display()))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| format!("read {}: {e}", aside.display()))?;
+            if entry.file_name() == OPERATOR_CREDENTIAL_FILE {
+                continue;
+            }
+            copy_into(&entry.path(), &self.stage.join(entry.file_name()))?;
+        }
+        Ok(())
+    }
+
+    fn path(&self) -> &Path {
+        &self.stage
+    }
+
+    fn commit(self) -> Result<(), String> {
+        if let Err(e) = std::fs::rename(&self.stage, &self.final_dir) {
+            let msg = format!("install {}: {e}", self.final_dir.display());
+            self.abandon();
+            return Err(msg);
+        }
+        if let Some(aside) = &self.aside {
+            let _ = std::fs::remove_dir_all(aside);
+        }
+        Ok(())
+    }
+
+    fn abandon(self) {
+        let _ = std::fs::remove_dir_all(&self.stage);
+        if let Some(aside) = &self.aside {
+            if std::fs::symlink_metadata(&self.final_dir).is_err() {
+                let _ = std::fs::rename(aside, &self.final_dir);
+            }
+        }
+    }
+}
+
+fn sibling(dir: &Path, tag: &str) -> PathBuf {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static N: AtomicU64 = AtomicU64::new(0);
+    let name = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    dir.with_file_name(format!(
+        ".{name}.{tag}.{}.{nanos}.{}",
+        std::process::id(),
+        N.fetch_add(1, Ordering::Relaxed)
+    ))
+}
+
+/// Everything [`install`] writes, into `stage`; paths written into the config name
+/// the final dir.
+fn seed_into(
+    spec: &'static HarnessSpec,
+    project_key: &str,
+    seed: &Seed<'_>,
+    stage: &Path,
+) -> Result<Vec<(NoticeLevel, String)>, String> {
+    let dir = seed.config_dir;
     let seat = seat_label(dir);
     let mut notices = Vec::new();
-    refuse_operators_dir(dir, seed.operator_home)?;
-    std::fs::create_dir_all(dir)
-        .map_err(|e| format!("create config dir {}: {e}", dir.display()))?;
 
     let source = seed.operator_home.map(|home| home.join(OPERATOR_DIR)).filter(|d| d.is_dir());
 
@@ -1077,24 +1201,24 @@ fn install(
     // replaces (C6), so a seat that does not carry it has none at all (#44, C43).
     if let Some(source) = &source {
         for entry in SNAPSHOT_ENTRIES {
-            copy_into(&source.join(entry), &dir.join(entry))?;
+            copy_into(&source.join(entry), &stage.join(entry))?;
         }
     }
 
     // 1b. The operator's login, by link on every seat that runs on it (D-226).
     if seed.operators_own_seat || seed.operator_login.is_some() {
-        link_operator_login(dir, seed.operator_home)?;
+        link_operator_login(stage, seed.operator_home)?;
     } else {
-        remove_login(dir)?;
+        remove_login(stage)?;
     }
 
     // 2. The base document.
-    let installed = dir.join(spec.config_dir.seed_file);
+    let installed = stage.join(spec.config_dir.seed_file);
     let mut doc = match (spec.config_dir.seed_merges, std::fs::read_to_string(&installed)) {
         (true, Ok(text)) => text
             .parse::<DocumentMut>()
             .map_err(|e| format!("parse {}: {e}", installed.display()))?,
-        _ => seeded_document(source.as_deref(), dir, seed.operators_own_seat)?,
+        _ => seeded_document(source.as_deref(), dir, stage, seed.operators_own_seat)?,
     };
 
     // 3. FLEETOR's keys, last so they win.
@@ -1102,7 +1226,7 @@ fn install(
         set_owned(&mut doc, &[key], Value::from(value), &seat, ISOLATION_WHY, &mut notices);
     }
     if let Some(key) = spec.brief.config_key {
-        set_path(&mut doc, &[key], Value::from(install_brief(dir, seed.brief)?));
+        set_path(&mut doc, &[key], Value::from(install_brief(stage, dir, seed.brief)?));
     }
     for (key, value) in checkpoint_keys(spec) {
         let path: Vec<&str> = key.split('.').collect();
@@ -1679,6 +1803,7 @@ pub(super) static CODEX: CodexCli = CodexCli;
 fn seeded_document(
     source: Option<&Path>,
     pane_dir: &Path,
+    stage: &Path,
     operators_own_seat: bool,
 ) -> Result<DocumentMut, String> {
     let Some(source) = source else {
@@ -1698,7 +1823,7 @@ fn seeded_document(
 
     let operator_home = source.parent().map(Path::to_path_buf);
     rewrite_item(doc.as_item_mut(), &|raw| {
-        relocate(raw, operator_home.as_deref(), source, pane_dir)
+        relocate(raw, operator_home.as_deref(), source, pane_dir, stage)
     });
 
     Ok(doc)
@@ -1738,6 +1863,7 @@ fn relocate(
     operator_home: Option<&Path>,
     operator_dir: &Path,
     pane_dir: &Path,
+    stage: &Path,
 ) -> Option<String> {
     let expanded = match (raw.strip_prefix("~/"), raw == "~", operator_home) {
         (Some(rest), _, Some(home)) => Some(home.join(rest)),
@@ -1749,8 +1875,8 @@ fn relocate(
     let relocated = expanded
         .strip_prefix(operator_dir)
         .ok()
+        .filter(|rest| stage.join(rest).exists())
         .map(|rest| pane_dir.join(rest))
-        .filter(|inside| inside.exists())
         .unwrap_or(expanded);
 
     let text = relocated.to_string_lossy().into_owned();
@@ -1839,7 +1965,7 @@ fn isolation_keys(spec: &'static HarnessSpec, pane_dir: &Path) -> Vec<(&'static 
 /// Temp file and rename, for `install`'s reason one line down: the vendor reads
 /// this file at startup and again after a `/clear` (C37), and a torn brief is a
 /// pane briefed with half a document.
-fn install_brief(dir: &Path, brief: &str) -> Result<String, String> {
+fn install_brief(stage: &Path, dir: &Path, brief: &str) -> Result<String, String> {
     if brief.trim().is_empty() {
         return Err(format!(
             "the codex seed for {} carries no brief. The carrier is a config key naming a \
@@ -1849,9 +1975,8 @@ fn install_brief(dir: &Path, brief: &str) -> Result<String, String> {
             dir.display()
         ));
     }
-    let at = dir.join(BRIEF_FILE);
-    crate::safe_write::replace(&at, brief)?;
-    Ok(at.to_string_lossy().into_owned())
+    crate::safe_write::replace(&stage.join(BRIEF_FILE), brief)?;
+    Ok(dir.join(BRIEF_FILE).to_string_lossy().into_owned())
 }
 
 /// **The one reader of the key lists** (C36), in checkpoint order.
@@ -3389,6 +3514,43 @@ args = ["--root", "~/notes"]
             contents(&machine.operator_dir()),
             "seeding wrote into the operator's own installation",
         );
+    }
+
+    #[test]
+    fn a_config_dir_swapped_for_a_link_is_refused_and_its_target_untouched() {
+        let machine = Machine::new("swapped-link");
+        a_full_installation(&machine);
+        let victim = machine.root.join("victim");
+        std::fs::create_dir_all(&victim).expect("victim");
+        std::fs::write(victim.join("auth.json"), "SECRET-LOGIN").expect("auth");
+        std::fs::write(victim.join("config.toml"), "model = \"mine\"\n").expect("config");
+        let before = contents(&victim);
+        let pane = machine.pane_dir("worker-1");
+        std::fs::create_dir_all(pane.parent().expect("parent")).expect("panes");
+        std::os::unix::fs::symlink(&victim, &pane).expect("link");
+
+        let refused = machine.seed("worker-1").expect_err("a linked config dir is refused");
+        assert!(refused.contains("refusing"), "{refused}");
+        assert_eq!(before, contents(&victim));
+    }
+
+    #[test]
+    fn reseeding_over_an_existing_real_dir_replaces_it_and_keeps_its_state() {
+        let machine = Machine::new("reseed");
+        a_full_installation(&machine);
+        let dir = machine.seed("worker-1").expect("first seed");
+        std::fs::write(dir.join("session.log"), "kept").expect("state");
+        std::fs::write(dir.join("stale.txt"), "x").expect("stale");
+
+        machine.seed("worker-1").expect("reseed");
+        assert!(dir.join(BRIEF_FILE).is_file());
+        assert!(dir.join(CONFIG_FILE).is_file());
+        assert_eq!(std::fs::read_to_string(dir.join("session.log")).expect("state"), "kept");
+        let leftovers: Vec<_> = std::fs::read_dir(dir.parent().expect("parent"))
+            .expect("panes")
+            .map(|e| e.expect("entry").file_name())
+            .collect();
+        assert_eq!(leftovers.len(), 1, "no staging or aside dir remains: {leftovers:?}");
     }
 
     #[test]

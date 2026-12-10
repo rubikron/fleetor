@@ -223,3 +223,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-243](D-243.md) | release | alive | a Finder-launched app writes its stderr to `~/.fleetor/_shell/logs/fleetor.log` (0600, rotated at 2 MB), so testers have a log to send |
 | [D-244](D-244.md) | #98 | alive | run archives are private (files 0600, directories 0700) and the transcript harvest never follows symlinks |
 | [D-245](D-245.md) | #97 | alive | the env scrub is a deterrent, not a boundary (`ps -E` reads other processes' env); it also withholds `PGPASSWORD`, `MYSQL_PWD`, `OP_SESSION_*`, `BW_SESSION`, npm `authToken`, `*_PAT` and `DATABASE_URL` |
+| [D-246](D-246.md) | #93 | alive | codex seeding writes into a private staging dir and renames it into place, so a swapped config dir cannot redirect it |
