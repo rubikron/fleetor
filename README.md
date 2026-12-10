@@ -84,14 +84,6 @@ DMG's sha256. Open the DMG, drag FLEETOR to Applications, and launch it from Fin
 `fleet` CLI ships inside the app, so it runs from anywhere, and it finds your agent CLIs
 through your login shell's PATH.
 
-The app is signed ad hoc, not with a Developer ID. An app you built yourself opens as is.
-One that was downloaded (a DMG from a teammate or CI) carries a quarantine flag that
-Gatekeeper refuses; clear it once:
-
-```bash
-xattr -dr com.apple.quarantine /Applications/fLeetor.app
-```
-
 To run from source instead, `npm run tauri dev` (see [`docs/developing.md`](docs/developing.md)).
 
 ### 3. First launch
@@ -204,8 +196,6 @@ three harnesses, and again with opencode as orch.
 
 Known gaps:
 
-- The DMG is ad-hoc signed, so macOS asks you to approve it once in Privacy & Security
-  (#119 tracks notarization).
 - Open security issues: #93, #97, #98.
 - Two messages that reach an opencode pane within about 70 ms arrive as one.
 - Apple Silicon only.
