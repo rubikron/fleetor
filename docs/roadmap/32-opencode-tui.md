@@ -1,6 +1,6 @@
 # WP-32 — opencode as a harness: orch and worker seats
 
-status: in-progress size: M
+status: landed size: M
 depends-on: 25, 30 (the seam and its file layout, both landed) blocks: —
 brief-cost: 0 — the briefs do not change (D-042). Only the carrier varies (D-145).
 
@@ -51,7 +51,11 @@ Number new decisions from D-152 (WP-24 owns D-128 onward).
 
 ## Session exit checklist
 
-- [ ] A decision for every default that moved, cited in the commit subject.
-- [ ] Spike notes appended, stamped `opencode v2.2.5` or the build measured.
-- [ ] The hub and CLI suites pass unchanged.
-- [ ] This doc: status → landed, "How it landed" appended; `00-index.md` updated last.
+- [x] A decision for every default that moved, cited in the commit subject.
+- [x] Spike notes appended, stamped `opencode v2.2.5` or the build measured.
+- [x] The hub and CLI suites pass unchanged.
+- [x] This doc: status → landed, "How it landed" appended; `00-index.md` updated last.
+
+## How it landed
+
+`placement/opencode.rs` joined `REGISTERED` with D-140–D-151, and the worker sandbox followed in D-239. Verified live on 2026-12-08 on `opencode v2.2.5`: an opencode worker fixed, reviewed and merged beside Claude Code and codex workers, and a fleet with opencode as orch ran the same loop to handoff in 120 s. Known gaps: opencode workers have no network but the fleet socket (D-239), and two messages that reach an opencode pane within about 70 ms arrive as one.
