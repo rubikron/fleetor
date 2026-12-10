@@ -221,4 +221,5 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-240](D-240.md) | #96 | alive | each harness is launched by the absolute path discovery resolved, never by bare name; candidates inside the fleet root are skipped |
 | [D-242](D-242.md) | release | alive | a codex worker runs commands without a login shell (`allow_login_shell = false`), so they keep the pane's PATH |
 | [D-243](D-243.md) | release | alive | a Finder-launched app writes its stderr to `~/.fleetor/_shell/logs/fleetor.log` (0600, rotated at 2 MB), so testers have a log to send |
+| [D-244](D-244.md) | #98 | alive | run archives are private (files 0600, directories 0700) and the transcript harvest never follows symlinks |
 | [D-245](D-245.md) | #97 | alive | the env scrub is a deterrent, not a boundary (`ps -E` reads other processes' env); it also withholds `PGPASSWORD`, `MYSQL_PWD`, `OP_SESSION_*`, `BW_SESSION`, npm `authToken`, `*_PAT` and `DATABASE_URL` |

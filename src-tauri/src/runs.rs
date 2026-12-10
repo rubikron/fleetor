@@ -233,6 +233,57 @@ pub(crate) fn runs_dir(fleetor: &Path) -> PathBuf {
     fleetor.join("runs")
 }
 
+fn private_dir(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    std::fs::DirBuilder::new().mode(0o700).create(path)
+}
+
+fn private_dir_all(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(path)
+}
+
+fn set_mode(path: &Path, mode: u32) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+}
+
+fn write_private(path: &Path, contents: impl AsRef<[u8]>) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path)?;
+    file.write_all(contents.as_ref())?;
+    set_mode(path, 0o600)
+}
+
+/// Copy a regular file, refusing a symlink source.
+fn copy_regular(from: &Path, to: &Path) -> std::io::Result<()> {
+    if std::fs::symlink_metadata(from)?.file_type().is_symlink() {
+        return Err(std::io::Error::other(format!("{} is a symlink", from.display())));
+    }
+    std::fs::copy(from, to)?;
+    set_mode(to, 0o600)
+}
+
+/// Make everything under a staged run private before it appears in `runs/`.
+fn lock_down(dir: &Path) {
+    let _ = set_mode(dir, 0o700);
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let Ok(kind) = entry.file_type() else { continue };
+        if kind.is_dir() {
+            lock_down(&entry.path());
+        } else if kind.is_file() {
+            let _ = set_mode(&entry.path(), 0o600);
+        }
+    }
+}
+
 /// The `_shell/` beside an archive root — [`runs_dir`]'s inverse, for the one
 /// reader handed only the archive root that needs a seat directory: the reopen
 /// gate, asking whether a recorded session is still on disk (R19).
@@ -324,7 +375,7 @@ fn begin_run(
         panes: BTreeMap::new(),
     };
     if let Ok(text) = serde_json::to_string_pretty(&meta) {
-        let _ = std::fs::write(live_meta(shell), text);
+        let _ = write_private(&live_meta(shell), text);
     }
 }
 
@@ -356,7 +407,7 @@ pub fn record_pane(shell: &Path, pane: &str, harness: &'static HarnessSpec, mode
         },
     );
     if let Ok(text) = serde_json::to_string_pretty(&meta) {
-        let _ = std::fs::write(live_meta(shell), text);
+        let _ = write_private(&live_meta(shell), text);
     }
 }
 
@@ -551,7 +602,7 @@ pub fn stage(
 
     let staged = serde_json::to_string_pretty(&meta)
         .map_err(|e| e.to_string())
-        .and_then(|text| std::fs::write(dir.join(RUN_JSON), text).map_err(|e| e.to_string()))
+        .and_then(|text| write_private(&dir.join(RUN_JSON), text).map_err(|e| e.to_string()))
         .and_then(|()| std::fs::rename(&live, dir.join("state.db")).map_err(|e| e.to_string()));
     if let Err(e) = staged {
         let _ = std::fs::remove_dir_all(&dir);
@@ -563,6 +614,7 @@ pub fn stage(
             let _ = std::fs::rename(&from, dir.join(format!("state.db{suffix}")));
         }
     }
+    lock_down(&dir);
     let attention = shell.join(crate::attention_record::FILE);
     if attention.is_file() {
         let _ = std::fs::rename(&attention, dir.join(crate::attention_record::FILE));
@@ -637,6 +689,7 @@ pub fn finish(shell: &Path, runs: &Path, id: &str) -> Vec<(NoticeLevel, String)>
         }
     };
 
+    lock_down(&dir);
     if let Err(e) = std::fs::rename(&dir, &dest) {
         notices.push((
             NoticeLevel::Warn,
@@ -710,8 +763,8 @@ fn archive_tasks(shell: &Path, dest: &Path, run_id: &str, target: &Path) -> Resu
         .filter(|record| record.chain.iter().any(|line| line.run == run_id))
         .collect();
     let json = serde_json::json!({ "run": run_id, "target": target, "tasks": touched });
-    std::fs::write(
-        dest.join(TASKS_JSON),
+    write_private(
+        &dest.join(TASKS_JSON),
         serde_json::to_string_pretty(&json).map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())
@@ -731,7 +784,7 @@ fn archived_task_count(dir: &Path) -> Option<i64> {
 /// How a file is read is the *harness's* answer, which is all this branches on.
 fn take_transcript(from: &Path, to: &Path, transport: Transport) -> bool {
     match transport {
-        Transport::Rename => std::fs::copy(from, to).is_ok(),
+        Transport::Rename => copy_regular(from, to).is_ok(),
         Transport::SqliteBackup => sqlite_backup(from, to).is_ok(),
     }
 }
@@ -756,7 +809,7 @@ fn sqlite_backup(from: &Path, to: &Path) -> Result<(), String> {
     let conn =
         rusqlite::Connection::open(from).map_err(|e| format!("open {}: {e}", from.display()))?;
     conn.execute("VACUUM INTO ?1", [to]).map_err(|e| format!("VACUUM INTO {to}: {e}"))?;
-    Ok(())
+    set_mode(Path::new(to), 0o600).map_err(|e| e.to_string())
 }
 
 /// Copy one run's seat transcripts into `dest/transcripts/<seat>/` (WP-27, R3, R4).
@@ -785,7 +838,7 @@ fn walk_transcripts(shell: &Path, sessions: &SessionsId, dest: &Path) -> u32 {
             let root = pane.path().join(at.subdir);
             for from in transcript_files_within(&root, at.file_ext, at.depth) {
                 let Some(file_name) = archived_name(&root, &from, at.depth) else { continue };
-                if std::fs::create_dir_all(&into).is_err() {
+                if private_dir_all(&into).is_err() {
                     continue;
                 }
                 if take_transcript(&from, &into.join(&file_name), at.transport) {
@@ -844,7 +897,11 @@ pub(crate) fn transcript_files_within(root: &Path, file_ext: &str, depth: u8) ->
     let Ok(entries) = std::fs::read_dir(root) else { return found };
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.is_dir() {
+        let Ok(kind) = entry.file_type() else { continue };
+        if kind.is_symlink() {
+            continue;
+        }
+        if kind.is_dir() {
             if depth > 0 {
                 found.extend(transcript_files_within(&path, file_ext, depth - 1));
             }
@@ -937,7 +994,7 @@ fn write_agent_view(
 ) -> std::io::Result<()> {
     let json = fleetor_db::archive::to_json(&dest.join("state.db"))
         .map_err(|e| std::io::Error::other(e.to_string()))?;
-    std::fs::write(dest.join(EVENTS_JSON), json)?;
+    write_private(&dest.join(EVENTS_JSON), json)?;
 
     let manifest = serde_json::json!({
         "run": record,
@@ -951,8 +1008,8 @@ fn write_agent_view(
         },
         "reading_this": READING_THIS,
     });
-    std::fs::write(
-        dest.join(MANIFEST_JSON),
+    write_private(
+        &dest.join(MANIFEST_JSON),
         serde_json::to_string_pretty(&manifest)
             .map_err(|e| std::io::Error::other(e.to_string()))?,
     )
@@ -969,12 +1026,12 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
 /// that did not move — and silently merging them would lose one.
 fn reserve(shell: &Path, runs: &Path, id: &str) -> std::io::Result<PathBuf> {
     let staging = staging_dir(shell);
-    std::fs::create_dir_all(&staging)?;
+    private_dir_all(&staging)?;
     for name in variants(id) {
         if runs.join(&name).exists() {
             continue;
         }
-        match std::fs::create_dir(staging.join(&name)) {
+        match private_dir(&staging.join(&name)) {
             Ok(()) => return Ok(staging.join(&name)),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e),
@@ -985,7 +1042,7 @@ fn reserve(shell: &Path, runs: &Path, id: &str) -> std::io::Result<PathBuf> {
 
 /// Where a staged run lands in `runs/`: its own id, which [`reserve`] kept free.
 fn free_archive(runs: &Path, id: &str) -> std::io::Result<PathBuf> {
-    std::fs::create_dir_all(runs)?;
+    private_dir_all(runs)?;
     variants(id)
         .map(|name| runs.join(name))
         .find(|dir| !dir.exists())
@@ -1441,10 +1498,10 @@ fn upsert(runs: &Path, record: RunRecord) -> std::io::Result<()> {
 }
 
 fn write_index(runs: &Path, records: &[RunRecord]) -> std::io::Result<()> {
-    std::fs::create_dir_all(runs)?;
+    private_dir_all(runs)?;
     let text =
         serde_json::to_string_pretty(records).map_err(|e| std::io::Error::other(e.to_string()))?;
-    std::fs::write(index_path(runs), text)
+    write_private(&index_path(runs), text)
 }
 
 /// Everything under the run, transcripts included — the figure the History list
@@ -1474,7 +1531,7 @@ pub fn export(runs: &Path, id: &str, to: &Path) -> Result<(), String> {
     if !source.is_file() {
         let json =
             fleetor_db::archive::to_json(&dir.join("state.db")).map_err(|e| e.to_string())?;
-        std::fs::write(&source, json).map_err(|e| format!("writing {}: {e}", source.display()))?;
+        write_private(&source, json).map_err(|e| format!("writing {}: {e}", source.display()))?;
     }
     std::fs::copy(&source, to).map(|_| ()).map_err(|e| format!("writing {}: {e}", to.display()))
 }
@@ -1625,6 +1682,63 @@ mod tests {
         assert_eq!(runs[0].target.as_deref(), Some("/tmp/logstat"));
         assert_eq!(runs[0].label, "logstat — take the parser");
         assert!(runs[0].bytes > 0);
+    }
+
+    #[test]
+    fn a_fresh_archive_is_private_to_its_owner() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = scratch("private");
+        let shell = root.join("_shell");
+        begin(
+            &shell,
+            1_800_000_000_000,
+            Path::new("/tmp/logstat"),
+            &SessionsId::new("run-1"),
+            None,
+        );
+        write_live(&shell, &["secret"]);
+        rotate(&shell, &runs_dir(&root), 1_800_000_100_000);
+
+        let runs = runs_dir(&root);
+        let run = std::fs::read_dir(&runs)
+            .unwrap()
+            .flatten()
+            .find(|e| e.path().is_dir())
+            .expect("an archived run")
+            .path();
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&runs), 0o700);
+        assert_eq!(mode(&run), 0o700);
+        assert_eq!(mode(&runs.join("index.json")), 0o600);
+        for name in ["state.db", EVENTS_JSON, MANIFEST_JSON] {
+            assert_eq!(mode(&run.join(name)), 0o600, "{name}");
+        }
+    }
+
+    #[test]
+    fn the_harvest_skips_symlinked_files_and_directories() {
+        let root = scratch("symlinks");
+        let outside = root.join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(outside.join("auth.jsonl"), "token").unwrap();
+        std::fs::write(outside.join("real.jsonl"), "x").unwrap();
+
+        let projects = root.join("projects");
+        std::fs::create_dir_all(projects.join("p")).unwrap();
+        std::fs::write(projects.join("p/ok.jsonl"), "{}").unwrap();
+        std::os::unix::fs::symlink(outside.join("auth.jsonl"), projects.join("p/planted.jsonl"))
+            .unwrap();
+        std::os::unix::fs::symlink(&outside, projects.join("linked-dir")).unwrap();
+
+        let found: Vec<String> = transcript_files_within(&projects, "jsonl", 1)
+            .iter()
+            .map(|p| p.file_name().unwrap().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(found, ["ok.jsonl"]);
+
+        let to = root.join("copy.jsonl");
+        assert!(copy_regular(&projects.join("p/planted.jsonl"), &to).is_err());
+        assert!(!to.exists());
     }
 
     #[test]
