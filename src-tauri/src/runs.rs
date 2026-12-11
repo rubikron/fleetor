@@ -249,16 +249,7 @@ fn set_mode(path: &Path, mode: u32) -> std::io::Result<()> {
 }
 
 fn write_private(path: &Path, contents: impl AsRef<[u8]>) -> std::io::Result<()> {
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(path)?;
-    file.write_all(contents.as_ref())?;
-    set_mode(path, 0o600)
+    crate::safe_write::replace_private(path, contents).map_err(std::io::Error::other)
 }
 
 /// Copy a regular file, refusing a symlink source.
