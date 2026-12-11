@@ -5,6 +5,16 @@
 use std::path::Path;
 
 pub fn replace(path: &Path, bytes: impl AsRef<[u8]>) -> Result<(), String> {
+    replace_with_mode(path, bytes.as_ref(), 0o666)
+}
+
+/// [`replace`], readable by the owner only (D-244).
+pub fn replace_private(path: &Path, bytes: impl AsRef<[u8]>) -> Result<(), String> {
+    replace_with_mode(path, bytes.as_ref(), 0o600)
+}
+
+fn replace_with_mode(path: &Path, bytes: &[u8], mode: u32) -> Result<(), String> {
+    use std::os::unix::fs::OpenOptionsExt;
     let dir = path.parent().ok_or_else(|| format!("{} has no parent", path.display()))?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let stamp = std::time::SystemTime::now()
@@ -13,12 +23,13 @@ pub fn replace(path: &Path, bytes: impl AsRef<[u8]>) -> Result<(), String> {
         .unwrap_or(0);
     for attempt in 0..16u128 {
         let tmp = dir.join(format!(".{name}.{}.{}.tmp", std::process::id(), stamp + attempt));
-        let mut file = match std::fs::OpenOptions::new().append(true).create_new(true).open(&tmp) {
-            Ok(file) => file,
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(format!("create {}: {e}", tmp.display())),
-        };
-        let written = std::io::copy(&mut bytes.as_ref(), &mut file).and_then(|_| file.sync_all());
+        let mut file =
+            match std::fs::OpenOptions::new().append(true).create_new(true).mode(mode).open(&tmp) {
+                Ok(file) => file,
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(format!("create {}: {e}", tmp.display())),
+            };
+        let written = std::io::copy(&mut &bytes[..], &mut file).and_then(|_| file.sync_all());
         drop(file);
         let installed = written.and_then(|()| std::fs::rename(&tmp, path));
         if let Err(e) = installed {
