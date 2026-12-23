@@ -421,11 +421,17 @@ pub fn looks_like_a_secret(name: &str) -> bool {
         "CREDENTIALS",
         "APIKEY",
         "AUTH",
+        "AUTHTOKEN",
         "KEY",
+        "PAT",
     ];
+    const EXACT: &[&str] = &["PGPASSWORD", "MYSQL_PWD", "BW_SESSION", "DATABASE_URL"];
     const KEPT: &[&str] = &["SSH_AUTH_SOCK"];
     let upper = name.to_ascii_uppercase();
-    !KEPT.contains(&upper.as_str()) && upper.split('_').any(|s| SEGMENTS.contains(&s))
+    !KEPT.contains(&upper.as_str())
+        && (EXACT.contains(&upper.as_str())
+            || upper.starts_with("OP_SESSION_")
+            || upper.split('_').any(|s| SEGMENTS.contains(&s)))
 }
 
 fn scrub(cmd: &mut CommandBuilder, names: &'static [&'static str]) -> &'static [&'static str] {
@@ -930,6 +936,15 @@ mod tests {
             "AWS_SECRET_ACCESS_KEY",
             "OPENAI_API_KEY",
             "npm_config_authtoken_key",
+            "PGPASSWORD",
+            "MYSQL_PWD",
+            "OP_SESSION_my",
+            "BW_SESSION",
+            "npm_config__authToken",
+            "NPM_CONFIG__AUTH_TOKEN",
+            "GITHUB_PAT",
+            "pat",
+            "DATABASE_URL",
         ] {
             assert!(looks_like_a_secret(name), "{name}");
         }
@@ -939,6 +954,11 @@ mod tests {
             "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
             "PATH",
             "KEYCHAIN_PATH_X",
+            "PWD",
+            "OLDPWD",
+            "PATTERN_FILE",
+            "XPC_SERVICE_NAME",
+            "OP_SESSIONS",
         ] {
             assert!(!looks_like_a_secret(name), "{name}");
         }
