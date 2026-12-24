@@ -1868,11 +1868,23 @@ const LIMIT_TICK_SECS: u64 = 30;
 fn spawn_limits(rt: &Runtime, w: LimitWatch) {
     rt.spawn(async move {
         let mut raised: std::collections::HashSet<String> = Default::default();
+        let mut order_mark: Option<String> = None;
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(LIMIT_TICK_SECS));
         loop {
             tokio::select! {
                 _ = tick.tick() => {}
                 _ = w.live.wake.notified() => {}
+            }
+            if let Ok(events) = w.store.events_since(0) {
+                let view = fleetor_core::order::fold(events.iter().map(|(_, e)| e));
+                if let Some((mark, order)) =
+                    crate::limits::order_update(&view, order_mark.as_deref())
+                {
+                    if let Ok(mut l) = w.live.limits.lock() {
+                        *l = crate::limits::with_order(*l, &order);
+                    }
+                    order_mark = Some(mark);
+                }
             }
             let Ok(limits) = w.live.limits.lock().map(|l| *l) else { continue };
             let found = crate::limits::breaches(&limits, &limit_reading(&w));

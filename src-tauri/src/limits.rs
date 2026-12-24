@@ -251,6 +251,30 @@ pub fn on_resolved(r: &crate::needs_you::Resolution) {
     }
 }
 
+/// The order's limits to apply when its approval or an accepted amendment is newer than
+/// `applied`, with the mark to remember. `None` before approval or when nothing changed.
+pub fn order_update(
+    view: &fleetor_core::order::OrderView,
+    applied: Option<&str>,
+) -> Option<(String, fleetor_core::order::Limits)> {
+    use fleetor_core::order::{AmendmentStatus, OrderStatus};
+    if view.status != OrderStatus::Approved {
+        return None;
+    }
+    let accepted = view.amendments.iter().filter(|a| a.status == AmendmentStatus::Accepted);
+    let mark = format!("{}:{}", view.approved.as_ref().map_or(0, |a| a.draft), accepted.count());
+    (applied != Some(mark.as_str())).then(|| (mark, view.body.limits.clone().unwrap_or_default()))
+}
+
+/// The order's limits over `current`: a limit the order leaves out keeps its value (D-367).
+pub fn with_order(current: Limits, order: &fleetor_core::order::Limits) -> Limits {
+    Limits {
+        spend_usd: order.spend_usd.or(current.spend_usd),
+        time_min: order.time_min.or(current.time_min),
+        attempts: order.attempts.or(current.attempts),
+    }
+}
+
 /// Failed receipts per (task, seat) in `run`: any status other than `exit 0`.
 pub fn failed_attempts(records: &[TaskRecord], run: &str) -> Vec<(u64, PaneId, u32)> {
     let mut out: Vec<(u64, PaneId, u32)> = Vec::new();
@@ -392,6 +416,39 @@ mod tests {
         sync_halts(&shell, &[]).unwrap();
         assert!(!dir.join("worker-2").exists());
         let _ = std::fs::remove_dir_all(&shell);
+    }
+
+    #[test]
+    fn the_approved_order_sets_the_limits_it_names_once_per_change() {
+        use fleetor_core::order::{Amendment, AmendmentStatus, Approval, OrderStatus, OrderView};
+        let mut view = OrderView::default();
+        assert_eq!(order_update(&view, None), None, "no order, no change");
+
+        view.status = OrderStatus::Approved;
+        view.approved = Some(Approval { draft: 2, at: 1 });
+        view.body.limits = Some(fleetor_core::order::Limits {
+            spend_usd: Some(15.0),
+            time_min: None,
+            attempts: None,
+        });
+        let (mark, order) = order_update(&view, None).expect("the approval applies");
+        assert_eq!(order_update(&view, Some(&mark)), None, "applied once");
+        let l = with_order(Limits { time_min: Some(300), ..Limits::default() }, &order);
+        assert_eq!((l.spend_usd, l.time_min, l.attempts), (Some(15.0), Some(300), Some(3)));
+
+        view.amendments.push(Amendment {
+            n: 1,
+            from: "orch".into(),
+            seats: vec![],
+            note: String::new(),
+            status: AmendmentStatus::Pending,
+            at: 2,
+            body: None,
+            intent: None,
+        });
+        assert_eq!(order_update(&view, Some(&mark)), None, "a pending amendment changes nothing");
+        view.amendments[0].status = AmendmentStatus::Accepted;
+        assert!(order_update(&view, Some(&mark)).is_some(), "an accepted one applies again");
     }
 
     #[test]
