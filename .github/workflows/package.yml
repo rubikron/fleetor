@@ -47,11 +47,11 @@ jobs:
             .
             src-tauri
       - run: npm ci
-      - run: npm run package | tee package.log
+      - run: npm run package | tee "$RUNNER_TEMP/package.log"
       - name: Record the sha256
         run: |
           dmg=$(ls release/fLeetor-*-arm64.dmg)
-          sed -n 's/^sha256: //p' package.log > "$dmg.sha256"
+          sed -n 's/^sha256: //p' "$RUNNER_TEMP/package.log" > "$dmg.sha256"
           test -s "$dmg.sha256"
       # The DMG carries the app; an uploaded .app directory loses its executable bits.
       - uses: actions/upload-artifact@v4
