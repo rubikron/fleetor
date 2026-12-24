@@ -311,3 +311,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-451](D-451.md) | WP-46 | alive | a launch spec can reopen an archived run, {"reopen": "<run id>"}, through the same launch a History click uses |
 | [D-452](D-452.md) | WP-29 | alive | a codex orchestrator gets no fLeetor write hook, and a pane stopped at `Hooks need review` is refused by name |
 | [D-453](D-453.md) | WP-44 | alive | a Claude Code seat's open permission dialog is seen through a seeded PermissionRequest hook and raised as a pane item until the transcript records an answer |
+| [D-454](D-454.md) | WP-44 | alive | a webview that reloads mid-run reattaches to the live fleet from fleet_current, and a pending --launch never runs over it |

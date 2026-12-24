@@ -3368,6 +3368,37 @@ pub fn quit(state: &FleetState, registry: &Arc<PaneRegistry>, gate: &GateHold) {
     });
 }
 
+/// What a webview that reloaded mid-run needs to show the live fleet again.
+#[derive(Serialize)]
+pub struct Reattach {
+    #[serde(flatten)]
+    boot: BootSnapshot,
+    /// The run's log so far, oldest first, as `fleet://event` carried it.
+    events: Vec<WireEvent>,
+}
+
+/// The live fleet, or `None` before a launch and after a stop: orch's pane is
+/// up exactly while one runs. Reads only; nothing reaches a pane (D-110).
+#[tauri::command]
+pub fn fleet_current(
+    state: State<'_, FleetState>,
+    registry: State<'_, Arc<crate::pty::PaneRegistry>>,
+) -> Result<Option<Reattach>, String> {
+    if !registry.is_up(PaneId::Orch)? {
+        return Ok(None);
+    }
+    let guard = state.0.lock().map_err(|e| e.to_string())?;
+    let Some(fleet) = guard.as_ref() else { return Ok(None) };
+    let events = fleet
+        .store
+        .events_since(0)
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .map(|(seq, event)| WireEvent { seq, event })
+        .collect();
+    Ok(Some(Reattach { boot: snapshot(fleet)?, events }))
+}
+
 /// **Stop fleet** on the running screen (D-381): quitting's teardown and archive,
 /// with the app left open. Nothing is sent to a pane first (D-110).
 #[tauri::command]

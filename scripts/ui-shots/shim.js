@@ -64,6 +64,12 @@
     fleet_task: () => "ok",
     fleet_task_timeline: (a) => (launched ? fx.timeline[a.task] || [] : []),
     fleet_send: () => ({ outcome: "accepted", id: "x" }),
+    // `&reload=1`: the webview reloaded mid-run; the fleet is already up (D-454).
+    fleet_current: () => {
+      if (!q.get("reload")) return null;
+      launched = true;
+      return { latest_seq: fx.feed.length, off: [], seats: ["orch", "worker-1", "worker-2", "worker-3", "worker-4"], events: fx.feed };
+    },
     fleet_launch: () => {
       setTimeout(() => {
         for (const e of fx.feed) emit("fleet://event", e);
@@ -82,7 +88,7 @@
     run_review: () => fx.review,
     land_preview: () => fx.landStates[q.get("land") || (view === "review-land" ? "conflict" : "ready")],
     standing_orders_list: () => fx.standing,
-    runs_list: () => (launched ? fx.runs : fx.runs.filter((r) => r.state !== "running")),
+    runs_list: () => (q.get("norun") ? [] : launched ? fx.runs : fx.runs.filter((r) => r.state !== "running")),
     run_events: () => [],
     run_rename: () => null,
     run_delete: () => null,
@@ -291,6 +297,18 @@
   };
 
   async function drive() {
+    if (q.get("norun")) {
+      await until(() => document.querySelector(".rail__run--none"), "the empty rail");
+      await wait(1500);
+      console.log("SHOT-READY");
+      return;
+    }
+    if (q.get("reload")) {
+      await until(() => document.querySelector(".seats .seat:not(.seat--head)"), "the reattached fleet");
+      await wait(1500);
+      console.log("SHOT-READY");
+      return;
+    }
     // A returning user lands on Home's card (D-445); New goal opens the start gate.
     await until(() => document.querySelector(".returning-home .last-run"), "Home's last-run card");
     if (view !== "returning") {
@@ -378,6 +396,10 @@
       const row = await until(() => [...document.querySelectorAll(".sb-row--click")].find((e) => e.textContent.includes("sonnet")), "the sonnet row");
       row.click();
       await until(() => document.querySelector(".sb-dr__list"), "the drill-in");
+    }
+    if (q.get("stop")) {
+      (await until(() => byText(".btn", "Stop fleet"), "Stop fleet")).click();
+      await until(() => document.querySelector(".stop-confirm"), "the stop card");
     }
     if (q.get("compose")) {
       const sel = view === "terminals" ? ".canvas .composer__input" : ".sheet .composer__input";

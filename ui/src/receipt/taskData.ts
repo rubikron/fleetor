@@ -6,8 +6,8 @@ import type { ChainEvent, PaneIdentityMap } from "../fleet/types";
 import type { TaskStoreInfo } from "../fleet/useFleet";
 import type { TaskCardData } from "./card";
 
-const HARNESS: Record<string, string> = { "claude-code": "Claude Code" };
-export const harnessName = (id: string) => HARNESS[id] ?? id;
+import { harnessName } from "../lib/names";
+export { harnessName };
 
 /// Null when the task has no receipt.
 export function taskCardData(

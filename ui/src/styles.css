@@ -2557,6 +2557,8 @@ button.homepage__run:disabled { cursor: default; }
   text-overflow: ellipsis;
 }
 .rail__project:hover { background: var(--hover); }
+.rail__wordmark { font-weight: 650; font-size: 1.08rem; letter-spacing: -0.02em; padding: 0.13rem 0.54rem 0.81rem; color: var(--fg); }
+.rail__run.rail__run--none { cursor: default; }
 .rail__label { font-size: 0.74rem; color: var(--fg-mute); padding: 0.54rem 0.54rem 0.27rem; }
 .rail__runs { display: flex; flex-direction: column; gap: 1px; padding-bottom: 0.5rem; }
 .rail__run {
@@ -2612,6 +2614,7 @@ button.homepage__run:disabled { cursor: default; }
 }
 .sidebar--collapsed .rail__tile { display: grid; }
 .sidebar--collapsed .rail__project,
+.sidebar--collapsed .rail__wordmark,
 .sidebar--collapsed .rail__label,
 .sidebar--collapsed .rail__runs { display: none; }
 .sidebar--collapsed .nav__count--attention { opacity: 0; }
@@ -2807,8 +2810,10 @@ button.homepage__run:disabled { cursor: default; }
 .need__acts { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 0.4rem; }
 .needs__calm { margin: 0; color: var(--fg-mute); font-size: var(--t-small); }
 .needs__error { margin: 0.27rem 0 0; font-size: var(--t-small); color: var(--fg); }
-.stop-confirm { display: flex; align-items: center; gap: 0.54rem; flex-wrap: wrap; padding: 0.34rem 0.54rem; margin: 0 0 0.27rem; border-left: 2px solid var(--fg); background: color-mix(in srgb, var(--fg) 9%, transparent); font-size: var(--t-small); }
-.stop-confirm span { flex: 1; min-width: 12rem; }
+.stop-confirm { display: grid; grid-template-columns: 1fr auto; gap: 0.27rem 0.81rem; align-items: center; padding: 0.54rem 0.67rem; border: 1px solid var(--border); border-radius: 0.34rem; background: var(--raised); margin: 0 0 0.4rem; }
+.stop-confirm__title { font-weight: 600; color: var(--fg); }
+.stop-confirm__body { margin: 0; font-size: 0.81rem; color: var(--fg-dim); }
+.stop-confirm__acts { grid-row: 1 / 3; grid-column: 2; display: flex; gap: 0.4rem; }
 
 .lanes { position: relative; display: grid; grid-template-columns: 3.9rem minmax(0, 1fr); gap: 0.34rem 0.54rem; align-items: center; font: 0.71rem var(--mono); color: var(--fg-mute); }
 .lanes__lane { position: relative; height: 0.67rem; }

@@ -22,8 +22,10 @@ import {
   onTaskEvent,
   type LaunchFailure,
   type LaunchSource,
+  currentFleet,
 } from "./api";
 import { stopListening } from "./listeners";
+import { reattachFleet } from "./reattach";
 import {
   isCommand,
   isMessage,
@@ -93,6 +95,8 @@ export interface FleetView {
   /// them — so a refused launch resets nothing. Rejects with the backend's
   /// `LaunchFailure`. Resolves with the seats this fleet left `off` (D-222).
   launch: (source: LaunchSource, onVerdictPassed: () => void) => Promise<{ off: PaneId[]; seats: PaneId[] }>;
+  /// After a webview reload: the running fleet's seats, its log replayed; null when none runs.
+  reattach: () => Promise<{ off: PaneId[]; seats: PaneId[] } | null>;
   /// Workers orch added mid-run, in arrival order (D-247).
   added: PaneId[];
 }
@@ -127,6 +131,8 @@ export function useFleet(): FleetView {
   // The last run-log seq seen, and the one each task entry arrived after.
   const lastRunSeq = useRef(0);
   const arrivedAfter = useRef(new Map<number, number>());
+  // The log a reattach replayed; live events at or below it are already shown.
+  const replayedTo = useRef(0);
 
   // Task state on a launch (D-099, Coordination A): clear, then the new fleet's
   // store arrives on `fleet://task` and through `loadTasks`.
@@ -161,6 +167,7 @@ export function useFleet(): FleetView {
     const onVerdictPassed = owedReset.current;
     if (!onVerdictPassed) return;
     owedReset.current = null;
+    replayedTo.current = 0;
     setReady(false);
     setFeed([]);
     setMessages([]);
@@ -195,6 +202,33 @@ export function useFleet(): FleetView {
     [reset, resetTasks],
   );
 
+  const take = useCallback((event: FleetEvent) => {
+    lastRunSeq.current = Math.max(lastRunSeq.current, event.seq);
+    setFeed((f) => [event, ...f].slice(0, MAX_FEED));
+    if (isMessage(event)) setMessages((m) => [event, ...m]);
+    if (isCommand(event)) setCommands((c) => [event, ...c]);
+    if (isTask(event)) setTasks((t) => [event, ...t]);
+    // Only a spawn carries a harness; every other transition leaves the
+    // pane's identity exactly as it was rather than clearing it, so a pane
+    // that has died still says what it ran.
+    if (event.type === "seat-added") setAdded((a) => (a.includes(event.pane) ? a : [...a, event.pane]));
+    if (event.type === "pane-state" && event.harness) {
+      const { pane, harness, mark, model } = event;
+      setPanes((p) => ({ ...p, [pane]: { harness, mark, model } }));
+    }
+  }, []);
+
+  // A webview reload mid-run: the live fleet's seats, and its log replayed
+  // through the listener's own path (D-454).
+  const reattach = useCallback(async () => {
+    const live = await reattachFleet(currentFleet, take);
+    if (!live) return null;
+    replayedTo.current = live.replayedTo;
+    setReady(true);
+    setConfigNonce((n) => n + 1);
+    return { off: live.off, seats: live.seats };
+  }, [take]);
+
   // Attach the event listener on mount — before any launch, so events emitted
   // during one are captured.
   useEffect(() => {
@@ -206,19 +240,8 @@ export function useFleet(): FleetView {
     (async () => {
       try {
         unlisten = await onFleetEvent((event) => {
-          lastRunSeq.current = Math.max(lastRunSeq.current, event.seq);
-          setFeed((f) => [event, ...f].slice(0, MAX_FEED));
-          if (isMessage(event)) setMessages((m) => [event, ...m]);
-          if (isCommand(event)) setCommands((c) => [event, ...c]);
-          if (isTask(event)) setTasks((t) => [event, ...t]);
-          // Only a spawn carries a harness; every other transition leaves the
-          // pane's identity exactly as it was rather than clearing it, so a pane
-          // that has died still says what it ran.
-          if (event.type === "seat-added") setAdded((a) => (a.includes(event.pane) ? a : [...a, event.pane]));
-          if (event.type === "pane-state" && event.harness) {
-            const { pane, harness, mark, model } = event;
-            setPanes((p) => ({ ...p, [pane]: { harness, mark, model } }));
-          }
+          if (event.seq <= replayedTo.current) return;
+          take(event);
         });
         unlistenLaunching = await onFleetLaunching(reset);
         unlistenTasks = await onTaskEvent((event) => {
@@ -246,7 +269,7 @@ export function useFleet(): FleetView {
       stopListening(unlistenLaunching, "fleet launching");
       stopListening(unlistenTasks, "task events");
     };
-  }, [reset]);
+  }, [reset, take]);
 
   // The store on screen: the live fleet's once one is up, otherwise the gate
   // target's, re-read whenever the gate's target may have moved.
@@ -302,6 +325,7 @@ export function useFleet(): FleetView {
     panes,
     refreshConfig: () => setConfigNonce((n) => n + 1),
     launch,
+    reattach,
     added,
   };
 }

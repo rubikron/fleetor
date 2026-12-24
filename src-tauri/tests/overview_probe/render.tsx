@@ -81,6 +81,7 @@ console.log(
     {
       order: items.map((i) => i.key),
       empty: renderToStaticMarkup(<NeedsYouStrip items={[]} act={act} />),
+      empty_stopping: renderToStaticMarkup(<NeedsYouStrip items={[]} act={act} notice={<div className="stop-confirm" />} />),
       plans: PLANS.map((i) => ({ key: i.key, text: i.text, detail: i.detail, seat: i.seat })),
       plan_strip: renderToStaticMarkup(<NeedsYouStrip items={PLANS} act={act} />),
       overlap_seats: renderToStaticMarkup(

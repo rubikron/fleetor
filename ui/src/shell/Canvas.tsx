@@ -7,6 +7,7 @@ import { Sheet } from "./sheets";
 import { ChatInput, ChatView, ModeToggle, type PaneMode } from "./ChatView";
 import { useChat } from "../fleet/chat";
 import { WorktreeViewer } from "../viewer/WorktreeViewer";
+import { seatLabel } from "../lib/names";
 import { ORCH, type PaneId, type PaneIdentity } from "../fleet/types";
 
 export interface PaneModes {
@@ -48,7 +49,7 @@ export function OrchColumn({ modes, identity }: { modes: PaneModes; identity?: P
     <section className="orch-column" aria-label="orch">
       <header className="pane-bar">
         <span className="pane-bar__name mono">orch</span>
-        {identity && <span className="pane-bar__meta">{[identity.harness, identity.model].filter(Boolean).join(" · ")}</span>}
+        {identity && <span className="pane-bar__meta">{seatLabel(identity.harness, identity.model)}</span>}
         <span className="pane-bar__grow" />
         {toggle}
       </header>
@@ -80,7 +81,7 @@ interface SeatSheetProps {
 }
 
 export function SeatSheet({ pane, identity, task, off, backLabel, onBack, modes }: SeatSheetProps) {
-  const meta = [identity?.harness, identity?.model, task].filter(Boolean).join(" · ") || undefined;
+  const meta = [seatLabel(identity?.harness, identity?.model), task].filter(Boolean).join(" · ") || undefined;
   if (off) {
     return (
       <Sheet width="seat" title={<span className="mono">{pane}</span>} meta={meta} backLabel={backLabel} onBack={onBack}>
@@ -110,21 +111,36 @@ function LiveSeatSheet({ pane, meta, backLabel, onBack, modes }: { pane: PaneId;
 
 interface StopConfirmProps {
   stopping: boolean;
+  /// Blocks not yet accepted, which the review will list as open.
+  openBlocks: number;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-/// Stop fleet asks once, in place, in the needs-you head's row (D-384); nothing is sent to an agent (D-110).
-export function StopConfirm({ stopping, onConfirm, onCancel }: StopConfirmProps) {
+/// Stop fleet asks once, in place, under the needs-you head (D-384); nothing is sent to an agent (D-110).
+const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+
+/// The prototype's confirm card (D-305): what stops, what is kept, and what the review will show.
+export function StopConfirm({ stopping, openBlocks, onConfirm, onCancel }: StopConfirmProps) {
+  const open =
+    openBlocks > 0
+      ? ` ${WORDS[openBlocks] ?? openBlocks} open block${openBlocks === 1 ? "" : "s"} appear${openBlocks === 1 ? "s" : ""} in the review as open, not failed.`
+      : "";
   return (
     <div className="stop-confirm" role="group" aria-label="Stop the fleet">
-      <span>Stop the fleet? Every seat stops; branches, worktrees and receipts are kept.</span>
-      <button type="button" className="btn btn--primary" onClick={onConfirm} disabled={stopping}>
-        {stopping ? "Stopping…" : "Stop and review"}
-      </button>
-      <button type="button" className="btn" onClick={onCancel} disabled={stopping}>
-        Keep running
-      </button>
+      <b className="stop-confirm__title">Stop the fleet?</b>
+      <p className="stop-confirm__body">
+        Every seat stops. Branches, worktrees and receipts are kept in the fleet&apos;s clone; your folder is untouched until you land.
+        {open}
+      </p>
+      <span className="stop-confirm__acts">
+        <button type="button" className="btn btn--primary" onClick={onConfirm} disabled={stopping}>
+          {stopping ? "Stopping…" : "Stop and review"}
+        </button>
+        <button type="button" className="btn" onClick={onCancel} disabled={stopping}>
+          Keep running
+        </button>
+      </span>
     </div>
   );
 }

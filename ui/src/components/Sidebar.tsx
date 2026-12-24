@@ -183,6 +183,7 @@ export function Sidebar({
         {(project ?? "f").charAt(0).toUpperCase()}
         {needCount > 0 && <span className="rail__badge">{needCount}</span>}
       </button>
+      <div className="rail__wordmark">fLeetor</div>
       <div className="rail__label">Project</div>
       <button
         type="button"
@@ -221,15 +222,17 @@ export function Sidebar({
             {run.cannot_reopen && <span className="rail__run-why">{run.cannot_reopen}</span>}
           </button>
         ))}
-        {runs.length > 0 && (
+        {runs.length > 0 ? (
           <button type="button" className="rail__all" onClick={() => onSelect("history")}>
             All runs
           </button>
+        ) : (
+          <div className="rail__run rail__run--none">No runs yet</div>
         )}
       </div>
 
       <div className="sidebar__nav" role="tablist" aria-label="Views">
-        {VIEWS.map((item) =>
+        {VIEWS.filter((item) => runs.length > 0 || item.view === "scoreboard").map((item) =>
           navButton(
             item,
             item.view === "feed" && messageCount > 0 ? (

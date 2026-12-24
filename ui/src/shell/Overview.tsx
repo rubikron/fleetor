@@ -7,6 +7,7 @@ import { paneWord, quietFor } from "../lib/attention";
 import { stageSteps, type StageGit } from "../fleet/stages";
 import type { TaskRecord } from "../fleet/board";
 import { overlaps } from "../fleet/overlap";
+import { seatLabel } from "../lib/names";
 import type { NeedsYouItem } from "../fleet/needsYou";
 import {
   OPERATOR,
@@ -108,7 +109,7 @@ export function NeedsYouStrip({ items, actions, notice, act }: { items: NeedsYou
       </header>
       {notice}
       {items.length === 0 ? (
-        <p className="needs__calm">Nothing is waiting on you.</p>
+        !notice && <p className="needs__calm">Nothing is waiting on you.</p>
       ) : (
         <ul className="needs">
           {items.map((item, i) => (
@@ -219,7 +220,7 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, gi
               <span className="seat__who">
                 <span>{seat}</span>
                 {identity && (
-                  <span className="seat__harness">{[identity.harness, identity.model].filter(Boolean).join(" · ")}</span>
+                  <span className="seat__harness">{seatLabel(identity.harness, identity.model)}</span>
                 )}
               </span>
               <Word status={statuses[seat] ?? "idle"} attention={attention[seat]} />
