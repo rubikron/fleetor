@@ -1658,7 +1658,7 @@ fn the_opencode_profile_still_builds_rust_with_the_real_home_fenced() {
     let out = std::process::Command::new("/usr/bin/sandbox-exec")
         .arg("-f")
         .arg(&profile)
-        .args(["/bin/zsh", "-f", "-c", "cargo build --offline -q && ./target/debug/probe"])
+        .args(["/bin/zsh", "-f", "-c", "cargo build --offline && ./target/debug/probe"])
         .current_dir(&worktree)
         .env("HOME", scratch.layout.worker_home(1))
         .env("CARGO_HOME", shell.join("cargo"))
@@ -1666,6 +1666,37 @@ fn the_opencode_profile_still_builds_rust_with_the_real_home_fenced() {
         .env("PATH", format!("{}:/usr/bin:/bin", shell.join("cargo").join("bin").display()))
         .output()
         .unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{:?}\nstdout: {}\nstderr: {}\nsandbox denials:\n{}\nprofile:\n{}",
+        out.status,
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr),
+        sandbox_denials(),
+        std::fs::read_to_string(&profile).unwrap_or_default(),
+    );
     let _ = std::fs::remove_dir_all(&scratch.root);
+}
+
+/// The kernel's sandbox refusals from the last two minutes, for a failure message.
+#[cfg(target_os = "macos")]
+fn sandbox_denials() -> String {
+    let out = std::process::Command::new("/usr/bin/log")
+        .args([
+            "show",
+            "--last",
+            "2m",
+            "--style",
+            "compact",
+            "--predicate",
+            "sender == \"Sandbox\"",
+        ])
+        .output();
+    let text = out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    let ours = |l: &&str| {
+        l.contains("deny")
+            && ["file-read", "file-write", "process-exec"].iter().any(|k| l.contains(k))
+    };
+    let denials: Vec<&str> = text.lines().filter(ours).collect();
+    denials[denials.len().saturating_sub(40)..].join("\n")
 }

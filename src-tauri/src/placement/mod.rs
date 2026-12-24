@@ -1744,6 +1744,23 @@ const CREDENTIAL_FILES: &[&str] = &[
     ".bash_history",
 ];
 
+/// Where the fleet's toolchain mirror really leads (D-336): `rustup` and the
+/// operator's toolchains, each also as the path its symlinks resolve to, read off
+/// this machine rather than assumed.
+fn toolchain_reads(operator: &spawn::OperatorToolchain) -> Vec<PathBuf> {
+    let toolchains = operator.rustup_home.join("toolchains");
+    let mut out = vec![operator.rustup_bin.clone(), toolchains.clone()];
+    let entries = std::fs::read_dir(&toolchains).into_iter().flatten().flatten();
+    for path in std::iter::once(operator.rustup_bin.clone()).chain(entries.map(|e| e.path())) {
+        if let Ok(real) = std::fs::canonicalize(&path) {
+            if !out.contains(&real) {
+                out.push(real);
+            }
+        }
+    }
+    out
+}
+
 /// The worker PATH's directories under the operator's HOME, as reads (D-336). A
 /// `bin` at least two levels down also opens its parent, where a toolchain keeps
 /// its libraries (`~/.nvm/versions/node/v22`); a shallow one opens only itself,
@@ -1815,8 +1832,7 @@ fn worker_sandbox(
     read_allow.push(home.to_path_buf());
     read_allow.extend(host.fleet_bin.clone());
     if let Some(operator) = &host.toolchain {
-        read_allow.push(operator.rustup_bin.clone());
-        read_allow.push(operator.rustup_home.join("toolchains"));
+        read_allow.extend(toolchain_reads(operator));
     }
     if let Some(operator) = host.operator_home.as_deref() {
         let path = host.worker_path(cargo_bin.as_deref());
