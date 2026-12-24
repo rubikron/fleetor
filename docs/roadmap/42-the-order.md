@@ -77,6 +77,6 @@ Landed in #132 (the order, verb, panel, viewer), #135 (gate-2 restyle) and #144 
 Open, by owner:
 
 - **S5:** mount `OrderPanel` (via `useOrder`) in the right-panel slot and `WorktreeViewer` in the Chat side slot; until then both live on `?dev=order` and `?dev=viewer`. Shelve calls S5's `fleet_stop`. Pending amendments are `amend:<n>` needs-you items (D-348).
-- **S8:** reopen does not carry the order forward; a continued run starts a new one.
+- **S8:** a reopen keeps the approved order (D-441); `order.md` is rewritten when the reopened fleet starts.
 - **Unverified:** the panel and viewer against a live fleet in the app's own webview (fixtures and the hub tests only), and the CSP block inside WKWebView rather than Safari.
 

@@ -196,6 +196,7 @@ impl Hub {
     /// Where `order.md` is regenerated and standing orders are read (WP-42).
     pub fn with_order(self: Arc<Self>, paths: OrderPaths) -> Arc<Self> {
         let _ = self.order.paths.set(paths);
+        self.order.write_existing(self.store.as_ref());
         self
     }
 
