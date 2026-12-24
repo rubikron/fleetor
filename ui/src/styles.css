@@ -2524,8 +2524,8 @@ button.homepage__run:disabled { cursor: default; }
 .sitting p { margin: var(--space-2) 0 0; font-size: var(--t-small); color: var(--fg-dim); }
 .returning-home__history { margin-top: var(--space-6); }
 .returning-home__history h3 { margin: 0 0 var(--space-2); font-size: var(--t-label); font-weight: 400; color: var(--fg-mute); }
-.returning-home__history ul { list-style: none; margin: 0; padding: 0; }
-.history-row { display: grid; grid-template-columns: minmax(0, 1fr) 6rem 7.5rem 9rem; gap: var(--space-4); align-items: center; box-sizing: border-box; min-height: calc(var(--control-h) + 2 * var(--space-3)); padding: var(--space-3) 0; border-top: 1px solid var(--border); font-size: var(--t-small); }
+.returning-home__history ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: var(--space-5); }
+.history-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; box-sizing: border-box; min-height: calc(var(--control-h) + 2 * var(--space-3)); padding: var(--space-3) 0; border-top: 1px solid var(--border); font-size: var(--t-small); }
 .history-row__title { color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-row--closed .history-row__title { color: var(--fg-mute); }
 .history-row__meta { font-size: var(--t-label); color: var(--fg-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2536,6 +2536,7 @@ button.homepage__run:disabled { cursor: default; }
 .history-row__quiet button:hover, .returning-home__delete-last button:hover { color: var(--fg); }
 .returning-home__delete-last { margin: 0; }
 .returning-home__error { margin: 0; color: var(--needs-you); font-size: var(--t-small); }
+.history-row--confirm + .history-row { border-top: 0; }
 .history-row--confirm { display: block; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
 .delete-confirm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2) var(--space-5); align-items: center; font-size: var(--t-small); }
 .delete-confirm p { margin: 0; }
