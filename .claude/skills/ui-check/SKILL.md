@@ -20,7 +20,8 @@ Follow `docs/ui-testing.md` (D-308). In short:
    - Look with `app_screenshot` on `dev.fleetor.app`. Ask the operator for that grant once, at the start.
    - Never type into a terminal pane in the background.
    - Finish with `scripts/real-app.sh stop`.
-5. **Write the PR:**
+5. **Look closely before you ask for review.** Shoot at `SHOT_SCALE=2`, cut tiles with `scripts/ui-tiles.py`, and compare each tile with the spec's: alignment, balanced padding, one control height per row, a clear border or gap between elements that do different things. S1's review does this with `docs/notes/design/review-brief.md`.
+6. **Write the PR:**
    - a table of state | spec screen › state | layer (code, shots, real, fixture only) | screenshot;
    - before and after in dark and light, uploaded to your session's screens branch;
    - the unverified states, one line each;
