@@ -182,9 +182,8 @@ fn resolve_vendor(invoked: &Path) -> PathBuf {
         .output()
         .unwrap_or_else(|e| panic!("could not run {}: {e}", invoked.display()));
     fs::remove_dir_all(&home).ok();
-    let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|e| {
-        panic!("`{VENDOR_BIN} doctor --json` stopped emitting JSON ({e})")
-    });
+    let report: serde_json::Value = serde_json::from_slice(&out.stdout)
+        .unwrap_or_else(|e| panic!("`{VENDOR_BIN} doctor --json` stopped emitting JSON ({e})"));
     let named = report["checks"]["runtime.provenance"]["details"]["current executable"]
         .as_str()
         .map(PathBuf::from)

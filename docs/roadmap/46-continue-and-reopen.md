@@ -1,6 +1,6 @@
 # WP-46 — Continue: the returning user and reopen
 
-status: not-started size: L
+status: landed (shell mount, S6 findings, worker-5 pending) size: L
 depends-on: 29, 31; 45 (accepted findings, stub until landed); 44 (home slot, stub) blocks: —
 brief-cost: 0
 session: S8 in [launch-sessions.md](launch-sessions.md)
@@ -13,14 +13,14 @@ A returning user lands on their last run and continues the same fleet: same seat
 
 ### Technical
 
-- [ ] Home (D-257): last-run card with the handoff, a link to its review (WP-45), **Continue this goal** and **New goal**; history below.
-- [ ] Continue reopens the same fleet into ideation, seeded with open items and accepted findings; orch can compact panes with a carry-forward (D-152).
-- [ ] WP-29 closed: codex reopen's remaining gaps (four measurements and a test that drives codex through reopen).
-- [ ] WP-31 closed: worktrees belong to a session, not a repo; lineage-scoped delete (R15) included.
-- [ ] R12 backend enforcement closed.
-- [ ] opencode reopen verified live through the reopen path (D-151).
+- [x] Home (D-257): last-run card with the handoff, a link to its review (WP-45), **Continue this goal** and **New goal**; history below.
+- [x] Continue reopens the same fleet into ideation, seeded with open items and accepted findings; orch can compact panes with a carry-forward (D-152).
+- [x] WP-29 closed: codex reopen's remaining gaps (four measurements and a test that drives codex through reopen).
+- [x] WP-31 closed: worktrees belong to a session, not a repo; lineage-scoped delete (R15) included.
+- [x] R12 backend enforcement closed.
+- [x] opencode reopen verified live through the reopen path (D-151).
 - [ ] Reopen restores every seat the run ended with, including seats orch added (D-247).
-- [ ] Tests: reopen per harness; a reopened pane keeps every posture argument a fresh one gets (D-089).
+- [x] Tests: reopen per harness; a reopened pane keeps every posture argument a fresh one gets (D-089).
 
 ### Semantic
 
@@ -51,9 +51,9 @@ Start with WP-31 and WP-29 (no UI dependency). Live harness runs need the operat
 
 ## Session exit checklist
 
-- [ ] Decision file for every default that moved.
-- [ ] WP-29, WP-31 docs: status → landed, "How it landed".
-- [ ] This doc: status → landed, "How it landed"; `00-index.md` rows updated last.
+- [x] Decision file for every default that moved.
+- [x] WP-29, WP-31 docs: status → landed, "How it landed".
+- [x] This doc: status → landed, "How it landed"; `00-index.md` rows updated last.
 
 ## Plan (agreed 2026-12-23)
 
@@ -78,3 +78,18 @@ Slices, in order:
 6. Home card, Continue and the draft on a dev route (`ui/src/dev/`) until S5's shell lands; S4 owns `Homepage.tsx`.
 7. The live run: codex trust and `resume_cwd`, quit archive, reopened guardrail, opencode reopen, vendor-tier codex arms.
 8. Exit checklist.
+
+## How it landed
+
+PR #129, merging after S4's #123. Decisions D-440 to D-451.
+
+- **Continue** (D-440, D-441): `continueRun(id, { open, setDraft })` reads the lineage's card, reopens, and leaves a draft in orch's message box: the goal, open tasks, and accepted findings once S6 has them. Nothing reaches a pane until the operator sends it. A reopened seat comes back exactly as it was left.
+- **Home** (D-445): `continuing::card` gives orch's last message to the operator, the newest goal, counts, open tasks and seats. `LastRunCard` (normal, can't-continue and running states), `ReturningHome` and `DeleteSheet` are render-tested (`continue_renders.rs`) and shown on `?dev=continue`. Mockup: `docs/notes/wp-46-mockup.html`. S1's hi-fi (`prototype.html`, D-305) is the visual spec.
+- **Reopen:** an older sitting is refused in the backend (R12). Reopen places the seats the lineage recorded, whatever the gate holds (D-443). A reopen names the same integration tree as its first launch (D-442). A spec can reopen a run (D-451).
+- **WP-29 and WP-31:** see their "How it landed". Live: `reopen-live-notes.md` (D-444).
+
+**Pending, each with its owner:**
+- Mount `ReturningHome` in S5's shell (#125) and swap the rail's `onOpenRun` for `continueRun`.
+- Feed S6's accepted findings into `RunCard.findings`.
+- Un-ignore `a_seat_orch_added_comes_back` once S2's #130 merges.
+- The codex orch startup hang (WP-29), which needs an operator decision.

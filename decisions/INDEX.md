@@ -199,7 +199,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-218](D-218.md) | WP-38 | alive | a team is a run's recorded seats; its name lists orch then workers by count; Teams counts worker tasks and draws the overlap line between adjacent rows |
 | [D-219](D-219.md) | WP-38 | alive | the attention record closes each pane with its last word; seat time ends at a pane's first exited line; availability's share is rate-limited plus errored over seat time |
 | [D-220](D-220.md) | WP-39 | alive | test mode: `FLEETOR_TEST_ROOT` is the state root; panes never see it; webview storage and the integration path move too |
-| [D-221](D-221.md) | WP-39 | alive | `fleetor-shell --launch <spec.json>` sets target and seats, then the UI runs the Start button's own launch at boot |
+| [D-221](D-221.md) | WP-39 | amended by D-451 | `fleetor-shell --launch <spec.json>` sets target and seats, then the UI runs the Start button's own launch at boot |
 | [D-222](D-222.md) | WP-39 | alive | a worker seat can be `off`: not spawned, skipped by the gate, not named in briefs; hub unchanged |
 | [D-223](D-223.md) | WP-39 | amended by D-362 | orch's integration worktree path is rendered from `Layout` via `{integration}` |
 | [D-224](D-224.md) | WP-38 | amended by D-253 | a met verdict ticks every criterion on the task page; a receipt shows its exit in a chip and never ticks |
@@ -257,3 +257,6 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-446](D-446.md) | WP-46 | alive | deleting a lineage removes its archives, sessions, worktrees and branches, but keeps branches with unlanded work unless the operator ticks a box |
 | [D-447](D-447.md) | WP-46 | alive | a lineage made before D-362's per-fleet clone does not reopen; its History row says so |
 | [D-448](D-448.md) | WP-29 | alive | codex workers also turn off the features 0.167.0 enables by default: in-app and external browser, browser annotation, apps, multi_agent_v2 and the daemon |
+| [D-449](D-449.md) | WP-29 | alive | a codex worker's guardrail runs only with --dangerously-bypass-hook-trust, so a reopened worker keeps it (answers D-089's open question) |
+| [D-450](D-450.md) | WP-29 | alive | C22's fast-typing negative control is dropped: codex 0.167.0 submits typed text at every startup delay measured |
+| [D-451](D-451.md) | WP-46 | alive | a launch spec can reopen an archived run, {"reopen": "<run id>"}, through the same launch a History click uses |

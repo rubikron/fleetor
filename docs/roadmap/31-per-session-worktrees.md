@@ -1,6 +1,6 @@
 # WP-31 — Worker worktrees belong to a session, not to a repo
 
-status: not-started size: M
+status: landed size: M
 depends-on: 27 blocks: —
 brief-cost: 0 — R26 already added `{branch}` and `{branch_prefix}`, and this package changes what they *render as*, not the template. If a notice or a new placeholder is added, this number changes with it.
 
@@ -24,34 +24,34 @@ construction, so only a test or a directory listing finds it.
 
 ### Technical
 
-- [ ] `Layout::worktree` takes the lineage's `SessionsId` and the target, and a
+- [x] `Layout::worktree` takes the lineage's `SessionsId` and the target, and a
       reopened run resolves to its **lineage root's** worktrees — the same unit R4
       uses for seat directories, not the new run's id.
-- [ ] `ensure_worktree` creates per-session branches. Git refuses one branch in
+- [x] `ensure_worktree` creates per-session branches. Git refuses one branch in
       two worktrees, so this is forced by the layout change rather than chosen:
       `worker_branch`/`worker_branch_prefix` gain the session level and stay the
       only spelling.
-- [ ] A test proves two sessions on the same target get different worktree paths
+- [x] A test proves two sessions on the same target get different worktree paths
       **and** different branches, and that reopening the first returns to the
       first's path — driven through `ensure_worktree`, not asserted as literals.
-- [ ] R26's agreement test still passes: the brief names the branch the worktree
+- [x] R26's agreement test still passes: the brief names the branch the worktree
       is actually on. It is the regression net for this whole change.
-- [ ] **Delete cascades** (R15). `run_delete` removes the lineage's
+- [x] **Delete cascades** (R15). `run_delete` removes the lineage's
       `pane-config/<lineage>/`, its worktrees (`git worktree remove`) and its
       branches, not only `runs/<id>/`. The doc comment claiming no cascade is
       needed is deleted with the behaviour it describes.
-- [ ] Deleting a lineage leaves `git worktree list` clean in the target — no
+- [x] Deleting a lineage leaves `git worktree list` clean in the target — no
       prunable stale entries.
-- [ ] A pre-R23 lineage does not reopen, and the History row says so (R27),
+- [x] A pre-R23 lineage does not reopen, and the History row says so (R27),
       reusing R10's existing refusal rather than a new concept.
-- [ ] `cargo test --no-fail-fast` green apart from `vendor_binary_tier`'s two
+- [x] `cargo test --no-fail-fast` green apart from `vendor_binary_tier`'s two
       known arms (R29, R30).
 
 ### Semantic
 
 - [ ] An operator who reopens a two-week-old session sees their own files, and
       nothing in the UI has to explain why.
-- [ ] The disk cost is visible rather than discovered: whatever grows per session
+- [x] The disk cost is visible rather than discovered: whatever grows per session
       is named somewhere the operator can read.
 
 ## Invariant guardrails
@@ -180,11 +180,20 @@ prove something, say so and stop — a directory listing found every fact in thi
 
 ## Session exit checklist
 
-- [ ] `decisions.md` entry for every Tier 2 default that moved, citing the
+- [x] `decisions.md` entry for every Tier 2 default that moved, citing the
       R-number in the commit subject; R23 gets a "how it landed" note.
-- [ ] `docs/runtime-layout.md` and `docs/context-architecture.md` updated — both
+- [x] `docs/runtime-layout.md` and `docs/context-architecture.md` updated — both
       still document `worktrees/<target-slug>/worker-N` on branch `fleet/worker-N`,
       which was already wrong before this package and will be wronger after.
-- [ ] R27's refusal visible in History, not only in the backend.
-- [ ] This doc: status → landed, "How it landed" appended.
-- [ ] `00-index.md` status column updated — the last act of the session.
+- [x] R27's refusal visible in History, not only in the backend.
+- [x] This doc: status → landed, "How it landed" appended.
+- [x] `00-index.md` status column updated — the last act of the session.
+
+## How it landed
+
+In three steps.
+- **September** (`6ab8451`, `2312bd1`): per-session worktrees and branches, and the `pane-config/` cascade.
+- **D-362 (S4, #123):** moved every fleet into fLeetor's own clone at `projects/<slug>/`, with `worktrees/<sessions>/{orch,integration,worker-N}`, so the operator's folder gets no branch until landing. That also made the integration worktree per session (D-442).
+- **S8 (#129):** delete is lineage-scoped. `runs::delete` removes every sitting and `pane-config/<sessions>/`, and `lineage::delete` removes the lineage's worktrees (`git worktree remove`, `prune` as fallback) and branches from S4's `lineage_footprint`. Branches holding unlanded work, and dirty worktrees, are kept unless the operator ticks a box (D-446), because in the clone they are the only copy. A lineage from before the clone does not reopen, and its row says why (D-447, extending R27). Delete also cleans the old `_shell/worktrees` layout and its branches in the operator's repo. Tests: the R15 lineage test, keep-unless-taken, nothing-left-when-taken and the operator's folder untouched.
+
+The disk cost is visible: the delete sheet names what goes and what stays. The clone is kept as a cache when a project's last lineage goes.
