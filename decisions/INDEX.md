@@ -54,7 +54,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-044](D-044.md) | meta | alive | the orchestrator becomes a vision partner, and the workers get a culture |
 | [D-045](D-045.md) | meta | alive | `fleet cmd`: a command channel that is not the message path |
 | [D-046](D-046.md) | WP-04 | amended by D-125 | WP-04: the context gauge is `AppCommand::Roster`'s job, not a new channel; the window is our own 128k, not CC's 200k guess; the live gauge never estimates |
-| [D-047](D-047.md) | WP-05 | amended by D-100, D-252 | WP-05: the task board is a fold over the event log, and the one arm that never reaches a terminal |
+| [D-047](D-047.md) | WP-05 | amended by D-100, D-252, D-330 | WP-05: the task board is a fold over the event log, and the one arm that never reaches a terminal |
 | [D-048](D-048.md) | WP-06 | alive | WP-06: the worktrees stay, because the object database was already shared |
 | [D-049](D-049.md) | WP-06 | amended by D-108, D-252, D-253 | WP-06: the reviewer is named in the assignment message, not in a field on the block |
 | [D-050](D-050.md) | WP-06 | alive | WP-06: `fleet done` runs the check locally, and its exit code still means delivery |
@@ -248,7 +248,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-268](D-268.md) | launch | alive | CI runs off arm64 macOS: crates and shell on macos-15-intel, frontend on ubuntu-latest |
 | [D-300](D-300.md) | launch | alive | design tokens are role names in ui/src/tokens.css; names land before values, so sessions code against them once |
 | [D-301](D-301.md) | launch | alive | the app and website use system fonts only: SF Pro, SF Mono, and New York for the order's typeset accents |
-| [D-302](D-302.md) | launch | alive | the visual direction is IDE density on the warm palette, with the typeset look kept for the order; the rail collapses while a fleet runs and a status bar holds plan usage |
+| [D-302](D-302.md) | launch | amended by D-384 | the visual direction is IDE density on the warm palette, with the typeset look kept for the order; the rail collapses while a fleet runs and a status bar holds plan usage |
 | [D-303](D-303.md) | launch | alive | the wordmark is "fLeetor" typeset in ink: SF Pro semibold in the app, New York semibold allowed on the website hero; the icon stays |
 | [D-304](D-304.md) | launch | alive | plan usage per harness is shown while a fleet runs: grey normally, gold near the limit, coral at the limit, where it also becomes a needs-you item |
 | [D-305](D-305.md) | launch | alive | the launch screens' look follows docs/notes/design/prototype.html; each screen's owner keeps its behaviour |
@@ -261,7 +261,9 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-326](D-326.md) | WP-41 | alive | workers never merge: a worker asks orch to integrate, and orch merges its branch into the fleet's integration worktree |
 | [D-327](D-327.md) | WP-41 | alive | the briefs carry `<!-- section:NAME -->` markers for order, limits and diagrams; render drops the marker lines |
 | [D-328](D-328.md) | WP-41 | alive | the stage strip is claimed › receipt › integration › trunk in ink; Integration states drop review; a task page never ticks criteria |
-| [D-329](D-329.md) | WP-40 | alive | `fleet seat add` is orch's tenth verb; the app appends slot len+1 up to the ceiling; an added seat copies the last live worker until `pick_seat` lands |
+| [D-329](D-329.md) | WP-40 | amended by D-331 | `fleet seat add` is orch's tenth verb; the app appends slot len+1 up to the ceiling; an added seat copies the last live worker until `pick_seat` lands |
+| [D-330](D-330.md) | WP-41 | alive | a release whose kill criterion tripped raises needs-you `kill:<task>`, withdrawn when the task is taken again; an added seat raises `seat:<pane>` (amends D-047) |
+| [D-331](D-331.md) | WP-40 | alive | `fleet seat add` picks with D-248's `pick_seat` over what the gate read at launch; the copy of the last worker is the fallback only |
 | [D-340](D-340.md) | WP-42 | alive | the order's record is the run's event log; order.md is regenerated from it and written as Markdown with a typed TOML header |
 | [D-341](D-341.md) | WP-42 | alive | `fleet order` has three subcommands: draft replaces the whole draft, amend proposes a numbered amendment naming seats, show prints the order; no agent can approve |
 | [D-342](D-342.md) | WP-42 | alive | an amendment waits for the operator's Accept or Reject; only an accepted amendment changes the order's body and limits |

@@ -34,6 +34,7 @@ use fleetor_core::command::Command;
 use fleetor_core::event::FleetEvent;
 use fleetor_core::handoff::Handoff;
 use fleetor_core::message::Message;
+use fleetor_core::needs_you::{self, Choice, Item, Link};
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState};
 use fleetor_core::task::{self, ChainEntry, Kind, TaskBlock, TaskRecord, TaskStatus};
 use fleetor_core::wire::{Hello, Op, OpResult, Request, Response, SeatAction, TaskAction};
@@ -305,6 +306,7 @@ impl Hub {
         }
         match rx.await {
             Ok(Ok(seat)) => {
+                let item = seat_item(&seat, asked_by, &reason);
                 self.emit(FleetEvent::SeatAdded {
                     pane: seat.pane,
                     requested_by: from,
@@ -313,6 +315,7 @@ impl Hub {
                     harness: seat.harness,
                     model: seat.model,
                 });
+                let _ = self.app.send(AppCommand::RaiseNeedsYou { item });
                 OpResult::Recorded { record_id: seat.pane.to_string() }
             }
             Ok(Err(why)) => error(why),
@@ -397,15 +400,21 @@ impl Hub {
 
     /// `fleet task …` — goals and tasks in the target's task store (D-100).
     ///
-    /// Not `async` and never touches `self.app`: task operations ask the app
-    /// for nothing. A failed append fails the op, because the store is the
-    /// deliverable.
+    /// Not `async`: task operations wait on the app for nothing. The one thing
+    /// they tell it is a needs-you change, after the append (D-330). A failed
+    /// append fails the op, because the store is the deliverable.
     fn task(&self, from: PaneId, action: TaskAction) -> OpResult {
         let Some(side) = &self.tasks else {
             return OpResult::Error { message: NO_TASK_STORE.to_string() };
         };
+        let notice = side.notice(from, &action);
         match side.serve(from, action) {
-            Ok(result) => result,
+            Ok(result) => {
+                if let Some(command) = notice {
+                    let _ = self.app.send(command);
+                }
+                result
+            }
             Err(message) => OpResult::Error { message },
         }
     }
@@ -698,6 +707,28 @@ impl Hub {
 }
 
 impl TaskSide {
+    /// The needs-you change `action` makes once written (D-330): a release whose
+    /// kill criterion tripped raises `kill:<task>`; taking that task up again
+    /// withdraws it.
+    fn notice(&self, from: PaneId, action: &TaskAction) -> Option<AppCommand> {
+        let task = match action {
+            TaskAction::Release { task, why, killed: true, .. } => {
+                return Some(AppCommand::RaiseNeedsYou { item: kill_item(from, *task, why) });
+            }
+            TaskAction::Take { task, .. } => *task,
+            TaskAction::Update { task, status: TaskStatus::InProgress, .. } => *task,
+            _ => return None,
+        };
+        let board = self.board().ok()?;
+        let killed =
+            find(&board, task).ok()?.chain.iter().rev().find_map(|line| match &line.entry {
+                ChainEntry::Released { killed, .. } => Some(*killed),
+                ChainEntry::TakenUp { .. } => Some(false),
+                _ => None,
+            })?;
+        killed.then(|| AppCommand::WithdrawNeedsYou { key: format!("kill:{task}") })
+    }
+
     fn serve(&self, from: PaneId, action: TaskAction) -> Result<OpResult, String> {
         match action {
             TaskAction::Post {
@@ -780,7 +811,6 @@ impl TaskSide {
                          (`fleet task show {task}` and `git branch -a` help find it)"
                     ));
                 };
-                // TODO(S5): raise needs-you `kill:<task>` once AppCommand::RaiseNeedsYou lands.
                 let entry = ChainEntry::release(&why, &done, &left, &place, on_behalf_of, killed)?;
                 self.append(task, from, entry)
             }
@@ -853,6 +883,44 @@ impl TaskSide {
             .map_err(|e| {
                 format!("the task store could not be written to, so nothing was recorded: {e}")
             })
+    }
+}
+
+fn kill_item(from: PaneId, task: u64, why: &str) -> Item {
+    let why = why.trim();
+    Item {
+        key: format!("kill:{task}"),
+        kind: needs_you::Kind::Trigger,
+        seat: Some(from),
+        text: format!("{from} dropped task {task}: its kill criterion tripped — {why}"),
+        ask: None,
+        choices: vec![
+            Choice {
+                id: "replan".into(),
+                label: "Ask orch to re-plan".into(),
+                draft: Some(format!(
+                    "Task {task} hit its kill criterion ({why}). How do we re-plan it?"
+                )),
+            },
+            Choice { id: "ok".into(), label: "Got it".into(), draft: None },
+        ],
+        link: Some(Link::Task { number: task }),
+        raised_ms: 0,
+    }
+}
+
+fn seat_item(seat: &AddedSeat, asked_by: Option<PaneId>, reason: &str) -> Item {
+    let model = seat.model.as_deref().map(|m| format!(" · {m}")).unwrap_or_default();
+    let asked = asked_by.map(|p| format!(", asked by {p}")).unwrap_or_default();
+    Item {
+        key: format!("seat:{}", seat.pane),
+        kind: needs_you::Kind::Trigger,
+        seat: Some(seat.pane),
+        text: format!("orch added {} ({}{model}){asked}: {reason}", seat.pane, seat.harness),
+        ask: None,
+        choices: Vec::new(),
+        link: Some(Link::Terminal { seat: seat.pane }),
+        raised_ms: 0,
     }
 }
 

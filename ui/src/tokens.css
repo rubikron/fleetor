@@ -8,11 +8,11 @@
   --titlebar: #1b1813;
   --canvas: #201d18;
   --panel: #24201a;
-  --sheet: #2b2620;
+  --sheet: #2b2620; /* retired by D-384: drill-ins are full views; removed once unused */
   --raised: #2b2620; /* cards, inputs and rows lifted off a panel */
   --hover: var(--bg-2);
   --active: var(--bg-3);
-  --scrim: color-mix(in srgb, var(--bg-0) 55%, transparent);
+  --scrim: color-mix(in srgb, var(--bg-0) 55%, transparent); /* retired by D-384 */
 
   /* Signals: colour means needs-you (D-258). --needs-you is the only eye-catch. */
   --needs-you: var(--accent);
@@ -43,15 +43,16 @@
 
   /* Elevation (D-302): tone and hairlines, no shadows. */
   --elev-panel: none;
-  --elev-sheet: -1px 0 0 var(--border);
+  --elev-sheet: -1px 0 0 var(--border); /* retired by D-384 */
 
   /* Layout of the shell (S5 builds it; these fix the shared measures). */
   --rail-w: 13rem;
   --rail-w-collapsed: 3.5rem; /* while a fleet runs (D-302) */
   --status-h: 1.5rem; /* the status bar: plan usage and fleet totals (D-302, D-304) */
   --orch-w: 42%;
-  --sheet-w: 60%; /* a seat's sheet; orch stays readable */
-  --sheet-w-wide: calc(100% - 5.5rem); /* rail views and the review; a sliver of orch stays */
+  /* --sheet-w, --sheet-w-wide, --z-scrim, --z-sheet, --dur-sheet: retired by D-384, removed once unused. */
+  --sheet-w: 60%;
+  --sheet-w-wide: calc(100% - 5.5rem);
   --z-scrim: 30;
   --z-sheet: 40;
 
