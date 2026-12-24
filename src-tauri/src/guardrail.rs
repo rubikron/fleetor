@@ -136,7 +136,13 @@ pub const WORKER_HOSTS: &[&str] = &[
 /// may write beyond the cwd, and what they may reach. Absent on orch.
 #[derive(Debug, Clone, Default)]
 pub struct WorkerSandbox {
-    /// Directories no command may read: the operator's credentials.
+    /// The operator's HOME: no command reads under it but [`Self::read_allow`] (D-336).
+    pub home_fence: Option<PathBuf>,
+    /// What a command may read under [`Self::home_fence`]: its worktree, the clone,
+    /// its own `_shell` paths, the socket, the fleet binary and its toolchains.
+    pub read_allow: Vec<PathBuf>,
+    /// Directories no command may read, even inside [`Self::read_allow`]: the
+    /// operator's credentials.
     pub deny_dirs: Vec<PathBuf>,
     /// Files no command may read.
     pub deny_files: Vec<PathBuf>,
@@ -211,6 +217,12 @@ impl WorkerSandbox {
         writable.extend(["/private/tmp", "/private/var/folders", "/dev"].map(PathBuf::from));
 
         let mut sb = String::from("(version 1)\n(allow default)\n");
+        if let Some(home) = &self.home_fence {
+            sb += &rules("deny file-read*", "subpath", std::slice::from_ref(home))?;
+            // Path lookups stat each parent; contents and listings stay closed.
+            sb += &rules("allow file-read-metadata", "subpath", std::slice::from_ref(home))?;
+            sb += &rules("allow file-read*", "subpath", &self.read_allow)?;
+        }
         sb += &rules("deny file-read*", "subpath", &self.deny_dirs)?;
         sb += &rules("deny file-read*", "literal", &self.deny_files)?;
         sb += "(deny file-write*)\n";
@@ -260,7 +272,7 @@ pub fn install_profile(
             NoticeLevel::Error,
             format!(
                 "{}: {SANDBOX_EXEC} is missing, so this worker's commands run UNSANDBOXED — they \
-                 can read your keychain, ~/.ssh and ~/.config and reach any host ({decision}).",
+                 can read everything in your home folder and reach any host ({decision}).",
                 at.pane
             ),
         ));
@@ -273,9 +285,10 @@ pub fn install_profile(
     notices.push((
         NoticeLevel::Info,
         format!(
-            "{}: this worker's shell commands run under fLeetor's sandbox profile: your \
-             credentials are unreadable and the only network is the fleet socket, so package \
-             registries are unreachable from its commands ({decision}).",
+            "{}: this worker's shell commands run under fLeetor's sandbox profile: they read \
+             nothing in your home folder but its own worktree, the fleet's files and its \
+             toolchains, and the only network is the fleet socket, so package registries are \
+             unreachable from its commands ({decision}).",
             at.pane
         ),
     ));
