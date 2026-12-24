@@ -2487,6 +2487,22 @@ mod tests {
         );
         write_live(&shell, &["take the parser"]);
 
+        // Each seat's session planted where its harness keeps it, so rotation's
+        // checkpoint 15 reader records an id per vendor (WP-29 gap 3).
+        let seats = shell.join("pane-config/run-1");
+        let project = seats.join("orch/projects/-tmp-logstat");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(project.join("sess-claude.jsonl"), r#"{"type":"user"}"#).unwrap();
+        std::fs::create_dir_all(seats.join("worker-1")).unwrap();
+        let conn =
+            rusqlite::Connection::open(seats.join("worker-1/thread_history_1.sqlite")).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE thread_items (thread_id TEXT, created_at_ms INTEGER, item_json TEXT);
+             INSERT INTO thread_items VALUES ('thread-codex', 1, '{}');",
+        )
+        .unwrap();
+        drop(conn);
+
         // Two seats placed as two different harnesses — the run the old sentence
         // could not describe. Recorded through the production path, so what is
         // asserted is what a spawn writes.
@@ -2507,6 +2523,8 @@ mod tests {
             "the attended seat runs the operator's login, and a guessed model name is worse \
              than an absent one",
         );
+        assert_eq!(manifest["panes"]["orch"]["session_id"], "sess-claude");
+        assert_eq!(manifest["panes"]["worker-1"]["session_id"], "thread-codex");
         assert_eq!(manifest["panes"]["worker-1"]["harness"], "codex");
         assert_eq!(manifest["panes"]["worker-1"]["model"], "a-model");
         assert_eq!(

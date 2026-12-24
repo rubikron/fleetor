@@ -1042,6 +1042,41 @@ fn a_reopened_seat_is_placed_with_its_own_recorded_session() {
     );
 }
 
+/// The codex arm of the test above (WP-29 gap 3): the spawn path asks codex to
+/// resume its recorded thread, not only that codex can answer checkpoint 15.
+#[test]
+fn a_reopened_codex_seat_is_placed_with_its_own_recorded_session() {
+    use fleetor_shell::placement::codex::codex;
+
+    let scratch = Scratch::new("reopen-codex-argv");
+    let host = host_with_fleet_bin(&scratch.root.join("fleet"));
+    let argv_of = |context: &PaneContext| -> Vec<String> {
+        placement::place(PaneSpec::orch(codex()), &scratch.layout, &host, &scratch.target, context)
+            .expect("the orchestrator is placed")
+            .command
+            .get_argv()
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect()
+    };
+
+    let mut reopening = PaneContext::baked();
+    reopening.resume.insert("orch".to_string(), "THREAD-ORCH".to_string());
+    reopening.startup = fleetor_core::brief::Startup::ReopenedAsk;
+    let argv = argv_of(&reopening);
+    assert!(
+        argv.windows(2).any(|w| w[0] == "resume" && w[1] == "THREAD-ORCH"),
+        "codex was not asked to resume its recorded thread: {argv:?}",
+    );
+    assert!(
+        argv.windows(2).any(|w| w[0] == "-c" && w[1] == "tui.resume_cwd=current"),
+        "a cwd mismatch would raise a picker nobody answers (R13): {argv:?}",
+    );
+
+    let fresh = argv_of(&PaneContext::baked());
+    assert!(!fresh.iter().any(|a| a == "resume"), "no record means a fresh pane: {fresh:?}");
+}
+
 /// A reopened codex pane runs under this launch's brief: its carrier is a config
 /// key, and placement re-seeds the pane's `config.toml` on a reopen too.
 #[test]
