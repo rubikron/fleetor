@@ -21,7 +21,7 @@ import { RunReview } from "./components/RunReview";
 import { RunShareCard } from "./receipt/RunShareCard";
 import { Scoreboard } from "./components/Scoreboard";
 import { useScoreboard } from "./fleet/useScoreboard";
-import { FeedView } from "./components/FeedView";
+import { MessageFeed } from "./components/MessageFeed";
 import { useFleet } from "./fleet/useFleet";
 import { bootFleet } from "./fleet/reattach";
 import { useRuns } from "./fleet/useRuns";
@@ -34,14 +34,16 @@ import { useTheme } from "./ui/useTheme";
 import { FleetPanes } from "./shell/FleetPanes";
 import { Panel, SeatView, StopConfirm, type PaneModes } from "./shell/Canvas";
 import { Frame, PanelIcon, useFrame } from "./shell/Frame";
-import { CentreTabs, CentreTop } from "./shell/Centre";
+import { CentreTabs, CentreTop, homeMeta } from "./shell/Centre";
 import { BottomStrip, RightPanel, type PanelTabId, type StripTabId } from "./shell/RightPanel";
 import { PaneSlot } from "./shell/PaneHost";
 import { WorktreeViewer } from "./viewer/WorktreeViewer";
 import { harnessName } from "./lib/names";
 import { NeedsYouStrip, SeatRows, type NeedsYouActions } from "./shell/Overview";
 import { ActivityLanes, GoalTiles, goalTiles, tileState, useActivity } from "./shell/Pictures";
-import { StatusBar, usePlanUsage } from "./shell/StatusBar";
+import { UsageRow, totalsLine, usePlanUsage } from "./shell/usage";
+import { useRunMessages } from "./fleet/runFeed";
+import { LimitsLine } from "./shell/LimitsLine";
 import { OrderPanel } from "./order/OrderPanel";
 import { useOrder } from "./order/useOrder";
 import { useNow } from "./components/TaskBoard";
@@ -49,7 +51,7 @@ import { planItems, useNeedsYou, type NeedsYouItem } from "./fleet/needsYou";
 import { setDraft } from "./fleet/composerDraft";
 import { replayBoard } from "./fleet/board";
 import { useStageGit } from "./fleet/stages";
-import { Sheet, SheetsProvider, useEscapeToPop, useSheetStack, type DocTab, type SheetEntry, type SheetView } from "./shell/sheets";
+import { DocHeadSlot, Sheet, SheetsProvider, useEscapeToPop, useSheetStack, type DocTab, type SheetEntry, type SheetView } from "./shell/sheets";
 import {
   killPane,
   resolveNeedsYou,
@@ -105,6 +107,7 @@ export function App() {
   const [selectedPane, setSelectedPane] = useState<PaneId>(ORCH);
   const [unreadPanes, setUnreadPanes] = useState<Set<PaneId>>(() => new Set());
   const frame = useFrame();
+  const [docSlot, setDocSlot] = useState<HTMLElement | null>(null);
   const [panelTab, setPanelTab] = useState<PanelTabId>("overview");
   const [stripTab, setStripTab] = useState<StripTabId>("activity");
   const fleet = useFleet();
@@ -383,6 +386,15 @@ export function App() {
     setReviewAfter(undefined);
     openSheet({ kind: "review", run: lastArchived.id, label: lastArchived.label });
   }, [reviewAfter, stopped, lastArchived, openSheet]);
+  const shownDoc = sheets.docs.find((d) => d.id === sheets.active);
+  // A past run's review or card is shown: the panel and strip follow that run (D-307).
+  const pastRun = shownDoc && shownDoc.entry.kind !== "view" ? shownDoc.entry.run : null;
+  const pastFeed = useRunMessages(pastRun);
+  useEffect(() => {
+    if (pastRun) setPanelTab("landing");
+  }, [pastRun]);
+  const running = runs.runs.find((r) => r.state === "running");
+  const runTitle = running?.label || order?.intent.purpose || "Running fleet";
   // The Order tab comes forward until the order is approved, then the overview; a pending amendment brings it back (D-350).
   useEffect(() => {
     setPanelTab((t) => (showOrder ? "order" : t === "order" ? "overview" : t));
@@ -392,7 +404,9 @@ export function App() {
     setPanelTab("overview");
     setFrame({ rpOff: false });
   };
-  const overview = stopped ? (
+  const overview = pastRun ? (
+    <p className="pbody__note">This run has ended. Its review is open in the centre.</p>
+  ) : stopped ? (
     <Panel title="Run stopped">
       <p className="panel__note">Every pane was stopped and the run is archived.</p>
       {lastArchived && (
@@ -463,21 +477,28 @@ export function App() {
       ) : (
         <p className="pbody__note">A worker&apos;s tab shows its files here.</p>
       ),
-    landing: <IntegrationView active={panelTab === "landing"} chain={fleet.chain} store={fleet.taskStore} panes={fleet.panes} />,
+    // S6's Landing panel mounts here; it traces `pastRun` when one is shown, else the live run.
+    landing: pastRun ? (
+      <p className="pbody__note">This run&apos;s path to your main shows here.</p>
+    ) : (
+      <IntegrationView active={panelTab === "landing"} chain={fleet.chain} store={fleet.taskStore} panes={fleet.panes} />
+    ),
   };
   const stripBodies: Record<StripTabId, ReactNode> = {
-    terminal:
-      started && !off.has(selectedPane) ? <PaneSlot pane={selectedPane} /> : <p className="pbody__note">No terminal: no fleet is running.</p>,
-    activity: <ActivityLanes activity={activity} seats={seats} now={now} />,
-    feed: <FeedView messages={fleet.messages} commands={fleet.commands} feed={fleet.feed} taskFeed={fleet.taskFeed} roster={roster} />,
+    terminal: started && !off.has(selectedPane) ? <PaneSlot pane={selectedPane} /> : <p className="pbody__note">No fleet is running.</p>,
+    activity: started ? <ActivityLanes activity={activity} seats={seats} now={now} /> : <p className="pbody__note">No fleet is running.</p>,
+    feed: pastRun ? (
+      <MessageFeed messages={pastFeed.messages} commands={pastFeed.commands} roster={roster} />
+    ) : (
+      <MessageFeed messages={fleet.messages} commands={fleet.commands} roster={roster} />
+    ),
   };
 
   const renderView = (v: SheetView): ReactNode => {
     switch (v) {
       case "feed":
-        return (
-          <FeedView messages={fleet.messages} commands={fleet.commands} feed={fleet.feed} taskFeed={fleet.taskFeed} roster={roster} />
-        );
+        // Messages only: the strip's Activity tab carries the event lanes (D-307).
+        return <MessageFeed messages={fleet.messages} commands={fleet.commands} roster={roster} />;
       case "tasks":
         return (
           <TaskBoard chain={fleet.chain} store={fleet.taskStore} ops={TASK_OPS} panes={fleet.panes} openRequest={taskRequest} active />
@@ -502,7 +523,6 @@ export function App() {
   };
 
   const docLabel = (doc: DocTab) => entryLabel(doc.entry);
-  const shownDoc = sheets.docs.find((d) => d.id === sheets.active);
   const opener = shownDoc ? sheets.docs.find((d) => d.id === shownDoc.from) : undefined;
   const backLabel = opener ? docLabel(opener) : view === "fleet" && started ? selectedPane : "Home";
   const renderDoc = (entry: SheetEntry): ReactNode =>
@@ -529,7 +549,6 @@ export function App() {
     );
 
   const fleetShown = view === "fleet" && started;
-  const running = runs.runs.find((r) => r.state === "running");
   const home = returning ? (
     <ReturningHome
       runs={runs}
@@ -561,8 +580,9 @@ export function App() {
   const centre = (
     <>
       <CentreTop
-        title={(fleetShown && running?.label) || fleet.config?.target || "fLeetor"}
-        id={fleetShown && running?.started_ms ? `run ${hhmm(running.started_ms)}` : undefined}
+        title={started ? runTitle : (fleet.config?.target ?? "fLeetor")}
+        id={started && running?.started_ms ? `run ${hhmm(running.started_ms)}` : homeMeta(fleet.config?.target_path, runs.runs)}
+        docSlot={shownDoc ? setDocSlot : undefined}
         lead={frame.state.sbOff && <PanelIcon side="left" onClick={() => frame.toggle("sbOff")} label="Show sidebar (⌘B)" />}
         actions={
           <>
@@ -577,8 +597,10 @@ export function App() {
         trail={<PanelIcon side="right" onClick={() => frame.toggle("rpOff")} label={frame.state.rpOff ? "Show panel" : "Hide panel"} />}
       />
       <CentreTabs
-        seats={fleetShown ? roster.map((pane) => ({ pane, hint: harnessName(fleet.panes[pane]?.harness ?? ""), hot: hotSeats.has(pane) })) : []}
-        selected={selectedPane}
+        seats={started ? roster.map((pane) => ({ pane, hint: harnessName(fleet.panes[pane]?.harness ?? ""), hot: hotSeats.has(pane) })) : []}
+        selected={fleetShown ? selectedPane : null}
+        home={!started || view === "home"}
+        onHome={() => onRail("home")}
         docs={sheets.docs}
         active={sheets.active}
         docLabel={docLabel}
@@ -588,7 +610,7 @@ export function App() {
       />
       <div className="cbody">
         {shownDoc ? (
-          renderDoc(shownDoc.entry)
+          <DocHeadSlot.Provider value={docSlot}>{renderDoc(shownDoc.entry)}</DocHeadSlot.Provider>
         ) : fleetShown ? (
           <SeatView key={selectedPane} pane={selectedPane} off={off.has(selectedPane)} modes={modes} />
         ) : (
@@ -615,24 +637,38 @@ export function App() {
                 title: `${needs.length} waiting on you: ${needs.map((i) => (i.seat ? `${i.seat} ${i.kind}` : i.kind)).join(", ")}`,
               }}
               onHide={() => frame.toggle("sbOff")}
+              onNewFleet={() => {
+                onRail("home");
+                setStartingNew(true);
+              }}
               project={fleet.config?.target}
               runs={runs.runs}
+              liveTitle={runTitle}
+              shownRun={pastRun ?? undefined}
+              taskCount={started ? taskRecords.length : 0}
               onOpenRun={continueLineage}
+              usage={usage.map((u) => (
+                <UsageRow key={u.harness} u={u} />
+              ))}
+              totals={started ? totalsLine(seats.length, acceptedCount, taskRecords.length, running?.started_ms, now) : undefined}
             />
           }
           centre={centre}
           panel={
             <RightPanel
               status={
-                needs.length > 0 ? (
+                pastRun || (stopped && !started) ? (
+                  <span className="rtop__calm">Ended</span>
+                ) : needs.length > 0 ? (
                   <span className="rtop__need">{needs.length} need you</span>
                 ) : (
-                  <span className="rtop__calm">{started ? "Nothing waiting on you" : stopped ? "Ended" : "No fleet"}</span>
+                  <span className="rtop__calm">{started ? "Nothing waiting on you" : "No fleet"}</span>
                 )
               }
+              limits={started && !pastRun ? <LimitsLine limits={order?.body.limits} startedMs={running?.started_ms} now={now} /> : undefined}
               tab={panelTab}
               onTab={setPanelTab}
-              counts={{ overview: { n: needs.length, hot: true } }}
+              counts={pastRun ? {} : { overview: { n: needs.length, hot: true } }}
               bodies={panelBodies}
             />
           }
@@ -645,7 +681,7 @@ export function App() {
               }}
               folded={frame.state.rbFolded}
               onFold={() => frame.toggle("rbFolded")}
-              who={started ? selectedPane : undefined}
+              who={started && !pastRun ? selectedPane : undefined}
               bodies={stripBodies}
             />
           }
@@ -666,16 +702,6 @@ export function App() {
           gauges={gauges}
           attention={attention.map}
         />
-        {started && (
-          <StatusBar
-            usage={usage}
-            workers={seats.length}
-            accepted={acceptedCount}
-            tasks={taskRecords.length}
-            startedMs={running?.started_ms}
-            now={now}
-          />
-        )}
       </div>
     </SheetsProvider>
   );
@@ -685,3 +711,4 @@ const hhmm = (ms: number) => {
   const d = new Date(ms);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
+

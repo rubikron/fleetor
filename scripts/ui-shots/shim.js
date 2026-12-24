@@ -305,7 +305,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function drive() {
     if (q.get("norun")) {
-      await until(() => document.querySelector(".rail__run--none"), "the empty rail");
+      await until(() => document.querySelector(".side__none"), "the empty sidebar");
       await wait(1500);
       console.log("SHOT-READY");
       return;
@@ -341,8 +341,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const rail = view.startsWith("task-") || view === "task" ? "tasks" : view.startsWith("review") ? "history" : view;
       const byGoal = view === "tasks-bygoal" || view === "tasksall" || view === "taskdone" || view === "task" || view.startsWith("task-");
       const allTab = () => byText(".task-tab", "All 6") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("All"));
-      if (rail === "home") (await until(() => document.querySelector(".rail__project"), "the project row")).click();
-      else if (rail === "history") (await until(() => document.querySelector(".rail__all"), "All runs")).click();
+      if (rail === "home") (await until(() => byText(".side__text", "Home")?.closest("button"), "the Home row")).click();
+      else if (rail === "history") (await until(() => document.querySelector(".side__all"), "All runs")).click();
       else if (rail === "seat") {
         const want = q.get("seatpane") || "worker-1";
         (await until(() => [...document.querySelectorAll(".ctab")].find((e) => e.textContent.trim().startsWith(want)), "the seat tab " + want)).click();
@@ -352,7 +352,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
       else if (rail !== "terminals") {
-        const tab = await until(() => byText(".nav__label", RAIL[rail])?.closest(".nav"), "rail " + rail);
+        const tab = await until(() => byText(".side__text", RAIL[rail])?.closest(".side__row"), "sidebar " + rail);
         tab.click();
       }
       if (byGoal) (await until(() => byText(".task-tab", "By goal") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("By goal")), "the By goal tab")).click();

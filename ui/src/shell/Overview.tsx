@@ -103,7 +103,6 @@ export function NeedsYouStrip({ items, actions, notice, act }: { items: NeedsYou
     <section className="ov-section" aria-label="Needs you">
       <header className="ov-head">
         <h2 className="ov-title">Needs you</h2>
-        <span className="ov-count mono">{items.length}</span>
         <span className="ov-grow" />
         {actions}
       </header>

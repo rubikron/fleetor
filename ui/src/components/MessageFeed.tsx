@@ -200,7 +200,6 @@ export function MessageFeed({
   return (
     <div className="events-view">
       <div className="events-view__head">
-        <h3>Messages</h3>
         <span className="label">
           everything the fleet has said and every command it ran · newest first
         </span>

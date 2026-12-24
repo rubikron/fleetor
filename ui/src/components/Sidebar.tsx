@@ -1,15 +1,15 @@
-// The rail (D-381): the current project, its runs, then the views that open as
-// sheets. Secondary chrome: small type, one row height, active is a quiet surface
-// step. The live run's row counts the panes that need the operator, so a sheet
-// over the overview never hides that.
+// The sidebar (D-307): the project row, Home and New fleet; the runs; the views;
+// plan usage and the fleet's totals in its foot. Every row is one component on
+// two left edges: icons and labels, then text. The live run's row counts what
+// needs the operator, so a document tab never hides that.
 
 import type { ReactNode } from "react";
 import type { AttentionMap, RunRecord } from "../fleet/types";
 import { needYou, needYouTitle } from "../lib/attention";
 import { PanelIcon } from "../shell/Frame";
 
-// Where the operator can be. `home` and `fleet` are canvases, the rest open as
-// sheets. `src-tauri/tests/views.rs` reads this union.
+// Where the operator can be. `home` and `fleet` are the centre's own tabs; the
+// rest open as document tabs. `src-tauri/tests/views.rs` reads this union.
 export type View =
   | "home"
   | "fleet"
@@ -20,106 +20,113 @@ export type View =
   | "scoreboard"
   | "settings";
 
-type RailView = Exclude<View, "home" | "fleet">;
+type RailView = "tasks" | "feed" | "integration" | "scoreboard";
 
-/// How many past runs the rail lists before "All runs".
+/// How many past runs the sidebar lists before "All runs".
 export const RAIL_RUNS = 6;
 
 interface SidebarProps {
   view: View;
   onSelect: (view: View) => void;
   messageCount: number;
+  taskCount?: number;
   attention?: AttentionMap;
-  /// Every open needs-you item (D-380); without it the rail counts panes from `attention`.
+  /// Every open needs-you item (D-380); without it the sidebar counts panes from `attention`.
   needs?: { count: number; title: string };
-  /// Hides the sidebar (D-307); it no longer collapses to icons.
   onHide: () => void;
+  onNewFleet?: () => void;
   /// The target folder's name.
   project?: string;
   runs: RunRecord[];
-  /// A past run's row; S8's Continue replaces today's reopen behind it.
+  /// The live run's title when its record has none, e.g. the order's purpose.
+  liveTitle?: string;
+  /// A past run shown in a document tab; its row is the selected one (D-307).
+  shownRun?: string;
   onOpenRun: (id: string) => void;
+  /// Plan usage rows, under the foot's hairline.
+  usage?: ReactNode;
+  /// The fleet's totals, beside the settings gear, e.g. "orch + 3 live · 2 of 5 accepted".
+  totals?: string;
 }
 
-/// 16×16, stroke-only, `currentColor`. Distinct silhouettes matter more than
-/// detail — at this size the shape is the whole signal.
-const ICON_PROPS = {
+const ICON = {
   viewBox: "0 0 16 16",
   fill: "none",
   stroke: "currentColor",
-  strokeWidth: 1.4,
+  strokeWidth: 1.6,
   strokeLinecap: "round" as const,
   strokeLinejoin: "round" as const,
   "aria-hidden": true,
 };
 
-const ICONS: Record<RailView, ReactNode> = {
-  // a pulse trace + envelope: merged messages + activity
-  feed: (
-    <svg {...ICON_PROPS}>
-      <polyline points="1.6,6 4,6 5.6,3 7.6,9 9.2,6 11.2,6" />
-      <rect x="3.6" y="9" width="8.8" height="5" rx="1" />
-      <polyline points="4,10 8,12.4 12,10" />
-    </svg>
-  ),
-  // a checklist: the task board
+const GLYPH = {
+  folder: <path d="M2 4.5h4l1.5 1.5H14V12H2z" />,
+  home: <path d="M2.5 7.5 8 3l5.5 4.5V13h-11z" />,
+  plus: <path d="M8 3v10M3 8h10" />,
+  run: <path d="M3 4h10M3 8h10M3 12h6" />,
   tasks: (
-    <svg {...ICON_PROPS}>
-      <rect x="1.8" y="2.6" width="5" height="5" rx="1.2" />
-      <rect x="1.8" y="9.4" width="5" height="5" rx="1.2" />
-      <line x1="9.2" y1="5.1" x2="14.2" y2="5.1" />
-      <line x1="9.2" y1="11.9" x2="14.2" y2="11.9" />
-    </svg>
+    <>
+      <rect x="2.5" y="3" width="3" height="3" rx=".6" />
+      <path d="M8 4.5h5.5" />
+      <rect x="2.5" y="10" width="3" height="3" rx=".6" />
+      <path d="M8 11.5h5.5" />
+    </>
   ),
-  // two lines joining into one: branches landing
+  feed: <path d="M3 3h10v7H7l-3 3v-3H3z" />,
   integration: (
-    <svg {...ICON_PROPS}>
-      <circle cx="4" cy="3.6" r="1.5" />
-      <circle cx="4" cy="12.4" r="1.5" />
+    <>
+      <circle cx="4" cy="4" r="1.5" />
+      <circle cx="4" cy="12" r="1.5" />
       <circle cx="12" cy="8" r="1.5" />
-      <path d="M4 5.1v5.8" />
-      <path d="M4 5.6c0 2.2 2 2.4 6.5 2.4" />
-    </svg>
+      <path d="M4 5.5v5M5.5 4H8a2.5 2.5 0 0 1 2.5 2.5V8" />
+    </>
   ),
-  // a clock wound back: past runs
-  history: (
-    <svg {...ICON_PROPS}>
-      <path d="M2.4 8a5.6 5.6 0 1 0 1.7-4" />
-      <polyline points="2.1,1.9 2.1,4.5 4.7,4.5" />
-      <polyline points="8,4.9 8,8 10.3,9.4" />
-    </svg>
-  ),
-  // three bars of different height: counts side by side
-  scoreboard: (
-    <svg {...ICON_PROPS}>
-      <line x1="2.6" y1="13.4" x2="13.4" y2="13.4" />
-      <rect x="3.4" y="8.2" width="2.4" height="5.2" rx="0.6" />
-      <rect x="6.8" y="3.4" width="2.4" height="10" rx="0.6" />
-      <rect x="10.2" y="6" width="2.4" height="7.4" rx="0.6" />
-    </svg>
-  ),
-  // a gear: preferences
-  settings: (
-    <svg {...ICON_PROPS}>
-      <circle cx="8" cy="8" r="3.1" />
-      <circle cx="8" cy="8" r="1.1" />
-      <line x1="11.1" y1="8" x2="14.4" y2="8" />
-      <line x1="10.2" y1="10.2" x2="12.5" y2="12.5" />
-      <line x1="8" y1="11.1" x2="8" y2="14.4" />
-      <line x1="5.8" y1="10.2" x2="3.5" y2="12.5" />
-      <line x1="4.9" y1="8" x2="1.6" y2="8" />
-      <line x1="5.8" y1="5.8" x2="3.5" y2="3.5" />
-      <line x1="8" y1="4.9" x2="8" y2="1.6" />
-      <line x1="10.2" y1="5.8" x2="12.5" y2="3.5" />
-    </svg>
+  scoreboard: <path d="M3 13V8M8 13V3M13 13V6" />,
+  chev: <path d="m4 6 4 4 4-4" />,
+  gear: (
+    <>
+      <circle cx="8" cy="8" r="2.2" />
+      <path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M3.8 12.2l1.1-1.1M11.1 4.9l1.1-1.1" />
+    </>
   ),
 };
+export type Glyph = keyof typeof GLYPH;
+
+export const Icon = ({ name }: { name: Glyph }) => <svg {...ICON}>{GLYPH[name]}</svg>;
+
+/// The one row: an icon, the text, and right-aligned meta.
+function Row({ icon, text, meta, on, muted, title, disabled, onClick, className = "" }: {
+  icon?: Glyph;
+  text: ReactNode;
+  meta?: ReactNode;
+  on?: boolean;
+  muted?: boolean;
+  title?: string;
+  disabled?: boolean;
+  onClick?: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={`side__row ${on ? "side__row--on" : ""} ${muted ? "side__row--mute" : ""} ${className}`.replace(/\s+/g, " ").trim()}
+      aria-current={on || undefined}
+      title={title}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <span className="side__icon">{icon && <Icon name={icon} />}</span>
+      <span className="side__text">{text}</span>
+      {meta}
+    </button>
+  );
+}
 
 const VIEWS: { view: RailView; label: string; hint?: string }[] = [
-  { view: "feed", label: "Feed", hint: "Feed — messages and activity in one view" },
   { view: "tasks", label: "Tasks" },
-  { view: "integration", label: "Integration", hint: "Integration — where the worker branches stand" },
-  { view: "scoreboard", label: "Scoreboard", hint: "Scoreboard — what each seat did, counted" },
+  { view: "feed", label: "Feed", hint: "Feed: messages between the seats" },
+  { view: "integration", label: "Integration", hint: "Integration: where the worker branches stand" },
+  { view: "scoreboard", label: "Scoreboard", hint: "Scoreboard: what each seat did, counted" },
 ];
 
 const hhmm = (ms?: number) => {
@@ -128,7 +135,7 @@ const hhmm = (ms?: number) => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
-/// A past run's time as the rail shows it: today's clock, this week's day, else the date.
+/// A past run's time as the sidebar shows it: today's clock, this week's day, else the date.
 export function railWhen(ms: number | undefined, now = Date.now()): string {
   if (!ms) return "";
   const d = new Date(ms);
@@ -143,102 +150,106 @@ export function Sidebar({
   view,
   onSelect,
   messageCount,
+  taskCount = 0,
   attention = {},
   needs,
   onHide,
+  onNewFleet,
   project,
   runs,
+  liveTitle,
+  shownRun,
   onOpenRun,
+  usage,
+  totals,
 }: SidebarProps) {
   const live = runs.find((r) => r.state === "running");
   const panes = needYou(attention);
   const needCount = needs?.count ?? panes.length;
   const needTitle = needs?.title ?? (panes.length > 0 ? needYouTitle(panes) : undefined);
   const past = runs.filter((r) => r.state !== "running").slice(0, RAIL_RUNS);
-  const navButton = (item: { view: RailView; label: string; hint?: string }, extra?: ReactNode) => (
-    <button
-      key={item.view}
-      role="tab"
-      aria-selected={view === item.view}
-      className={`nav ${view === item.view ? "nav--active" : ""}`}
-      onClick={() => onSelect(item.view)}
-      title={item.hint}
-    >
-      <span className="nav__icon">{ICONS[item.view]}</span>
-      <span className="nav__label">{item.label}</span>
-      {extra}
-    </button>
-  );
+  const count = (n: number, hot = false) =>
+    n > 0 ? <span className={hot ? "nav__count nav__count--attention" : "nav__count"}>{n}</span> : undefined;
+  const meta = (text: string) => (text ? <span className="side__meta">{text}</span> : undefined);
 
   return (
     <nav className="sidebar">
-      <div className="rail__top" data-tauri-drag-region="deep">
-        <div className="rail__wordmark">fLeetor</div>
+      <div className="side__top" data-tauri-drag-region="deep">
+        <div className="rail__wordmark" aria-label="fLeetor">
+          f<em>L</em>eetor
+        </div>
         <PanelIcon side="left" onClick={onHide} label="Hide sidebar (⌘B)" />
       </div>
-      <div className="rail__label">Project</div>
-      <button
-        type="button"
-        className={`rail__project ${view === "home" ? "rail__project--on" : ""}`}
-        onClick={() => onSelect("home")}
-        title="Home"
-      >
-        {project ?? "fleetor"}
-      </button>
+      <div className="side__body">
+        <Row
+          icon="folder"
+          className="side__project"
+          text={project ?? "No folder"}
+          meta={
+            <span className="side__chev">
+              <Icon name="chev" />
+            </span>
+          }
+          onClick={() => onSelect("home")}
+          title={project}
+        />
+        <Row icon="home" text="Home" on={view === "home" && !shownRun} onClick={() => onSelect("home")} />
+        {onNewFleet && <Row icon="plus" text="New fleet" onClick={onNewFleet} />}
+        <div className="side__hair" />
 
-      <div className="rail__runs" aria-label="Runs">
+        <div className="side__label">Runs</div>
         {live && (
-          <button
-            type="button"
-            className={`rail__run rail__run--live ${view === "fleet" ? "rail__run--on" : ""}`}
-            onClick={() => onSelect("fleet")}
+          <Row
+            icon="run"
+            className="side__run--live"
+            text={live.label || liveTitle || "Running fleet"}
+            meta={needCount > 0 ? count(needCount, true) : meta(hhmm(live.started_ms))}
+            on={view === "fleet" && !shownRun}
             title={needCount > 0 ? needTitle : undefined}
-          >
-            <span className="rail__live-dot" aria-hidden="true" />
-            <span className="rail__run-label">Now</span>
-            <span className="rail__run-time mono">{hhmm(live.started_ms)}</span>
-            {needCount > 0 && <span className="nav__count nav__count--attention">{needCount}</span>}
-          </button>
+            onClick={() => onSelect("fleet")}
+          />
         )}
         {past.map((run) => (
-          <button
+          <Row
             key={run.id}
-            type="button"
-            className={`rail__run ${run.cannot_reopen ? "rail__run--closed" : ""}`}
+            icon="run"
+            text={run.label}
+            meta={meta(railWhen(run.started_ms))}
+            on={run.id === shownRun}
+            muted={!!run.cannot_reopen}
             disabled={!!run.cannot_reopen}
-            title={run.cannot_reopen ?? run.label}
+            title={run.cannot_reopen ? `${run.label}: ${run.cannot_reopen}` : run.label}
             onClick={() => onOpenRun(run.id)}
-          >
-            <span className="rail__run-label">{run.label}</span>
-            <span className="rail__run-time mono">{railWhen(run.started_ms)}</span>
-            {run.cannot_reopen && <span className="rail__run-why">{run.cannot_reopen}</span>}
-          </button>
+            className={run.cannot_reopen ? "side__run--closed" : ""}
+          />
         ))}
         {runs.length > 0 ? (
-          <button type="button" className="rail__all" onClick={() => onSelect("history")}>
-            All runs
-          </button>
+          <Row icon="run" text="All runs" muted on={view === "history"} onClick={() => onSelect("history")} className="side__all" />
         ) : (
-          <div className="rail__run rail__run--none">No runs yet</div>
+          <div className="side__none">No runs yet</div>
         )}
-      </div>
 
-      <div className="sidebar__nav" role="tablist" aria-label="Views">
-        {VIEWS.filter((item) => runs.length > 0 || item.view === "scoreboard").map((item) =>
-          navButton(
-            item,
-            item.view === "feed" && messageCount > 0 ? (
-              <>
-                <span className="nav__count">{messageCount}</span>
-                <span className="nav__dot" aria-hidden="true" />
-              </>
-            ) : undefined,
-          ),
-        )}
+        <div className="side__label">Views</div>
+        {VIEWS.filter((item) => runs.length > 0 || item.view === "scoreboard").map((item) => (
+          <Row
+            key={item.view}
+            icon={item.view}
+            text={item.label}
+            title={item.hint}
+            on={view === item.view}
+            meta={item.view === "feed" ? count(messageCount) : item.view === "tasks" ? count(taskCount) : undefined}
+            onClick={() => onSelect(item.view)}
+          />
+        ))}
       </div>
-
-      <div className="sidebar__footer">
-        {navButton({ view: "settings", label: "Settings" })}
+      <div className="side__foot">
+        {usage}
+        <div className="side__totals">
+          <span className="side__totals-text">{totals}</span>
+          <button type="button" className="ghost" onClick={() => onSelect("settings")} title="Settings" aria-label="Settings">
+            <Icon name="gear" />
+          </button>
+        </div>
       </div>
     </nav>
   );

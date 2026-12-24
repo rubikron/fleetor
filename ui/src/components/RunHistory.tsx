@@ -232,7 +232,6 @@ export function RunHistory({
   return (
     <div className="events-view">
       <div className="events-view__head">
-        <h3>History</h3>
         <span className="label">your sessions · newest first</span>
         <span style={{ flex: "1 1 auto" }} />
         <span className="label">

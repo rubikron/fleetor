@@ -438,7 +438,6 @@ export function TaskBoard({
   return (
     <div className="events-view tasks-view tasks-view--list">
       <div className="tasks__head">
-        <h3>Tasks</h3>
         {board.length > 0 && (
           <span className="task-tabs task-tabs--view" role="group" aria-label="Tasks view">
             {(
