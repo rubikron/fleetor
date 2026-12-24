@@ -14,7 +14,7 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # arm64 macOS hosted runners are capacity-limited; only the shell job needs them.
+  # Hosted arm64 macOS runners are capacity-limited and leave jobs unacquired.
   crates:
     runs-on: macos-15-intel
     steps:
@@ -28,7 +28,7 @@ jobs:
       - run: cargo test --workspace --locked
 
   shell:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.95.0
