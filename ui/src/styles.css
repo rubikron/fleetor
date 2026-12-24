@@ -2313,7 +2313,7 @@ button.homepage__run:disabled { cursor: default; }
 .sb-row--head small { font: 400 0.66rem var(--mono); display: flex; justify-content: space-between; }
 .sb-row--head i { font-style: normal; }
 .sb-setup { display: flex; flex-direction: column; gap: 0.2rem; line-height: 1.25; min-width: 0; }
-.sb-setup b { font-size: 0.92rem; font-weight: 700; overflow-wrap: anywhere; }
+.sb-setup b { font-size: var(--t-body); font-weight: 600; overflow-wrap: anywhere; }
 .sb-setup .role { color: var(--fg-mute); font-size: 0.72rem; }
 .sb-row--small .sb-setup b { font-weight: 600; color: var(--fg-dim); }
 .sb-nn { color: var(--fg-mute); text-align: right; font-family: var(--mono); font-size: 0.8rem; }
@@ -2473,7 +2473,7 @@ button.homepage__run:disabled { cursor: default; }
 .sb-car { color: var(--fg-mute); margin-right: 5px; }
 .sb-dr { background: var(--panel); border-radius: 8px; padding: 1.25rem 1.5rem; margin: 0.25rem 0 0.9rem; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.25rem 2rem; font-family: var(--sans); font-size: 0.82rem; line-height: 1.45; }
 .sb-dr--wait { display: block; color: var(--fg-mute); }
-.sb-dr__h { font-weight: 700; font-size: 0.9rem; display: flex; gap: 0.5rem; align-items: baseline; margin-bottom: 0.4rem; }
+.sb-dr__h { font-weight: 400; font-size: var(--t-small); color: var(--fg-mute); display: flex; gap: 0.5rem; align-items: baseline; margin-bottom: 0.4rem; }
 .sb-dr__h span { font-weight: 400; font-size: 0.74rem; color: var(--fg-mute); }
 .sb-dr__note { display: block; color: var(--fg-mute); font-size: 0.74rem; }
 .sb-dr__full { grid-column: 1 / -1; border-top: 1px solid var(--border-soft); padding-top: 0.8rem; }
@@ -2482,8 +2482,8 @@ button.homepage__run:disabled { cursor: default; }
 .sb-dr__list li { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) max-content; column-gap: 0.85rem; padding: 0.55rem 0; border-top: 1px solid var(--border-soft); align-items: baseline; }
 .sb-dr__list li:first-child { border-top: 0; }
 .sb-dr__id { font-family: var(--mono); color: var(--fg-mute); }
-.sb-dr__title { font-weight: 600; }
-.sb-dr__link { all: unset; cursor: pointer; font-weight: 600; color: var(--fg); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; min-width: 0; }
+.sb-dr__title { font-weight: 400; }
+.sb-dr__link { all: unset; cursor: pointer; font-weight: 400; color: var(--fg); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; min-width: 0; }
 .sb-dr__link:hover, .sb-dr__link:focus-visible { text-decoration-color: var(--fg-dim); }
 .sb-dr__link--mute { color: var(--fg-mute); font-weight: 400; text-decoration: none; }
 .sb-dr__more { color: var(--fg-mute); }
@@ -2494,7 +2494,6 @@ button.homepage__run:disabled { cursor: default; }
 
 /* WP-38 ticket 06 */
 .score-setups .sb-row.sb-row--team { grid-template-columns: minmax(12rem, 1.6fr) 2.8rem 2.8rem repeat(2, minmax(9.5rem, 1.4fr)) 8.6rem 7.6rem; }
-.sb-nodiff { color: var(--fg-mute); font-size: 0.76rem; padding: 0 0.75rem 0.9rem; }
 
 /* WP-46 Continue: the last goal as its sittings, other goals in fixed columns, delete asked in place (D-445, D-446, D-384, D-307). */
 .returning-home { display: flex; flex-direction: column; gap: var(--space-5); width: 100%; max-width: 44rem; box-sizing: border-box; padding: var(--space-6) var(--space-7); }
@@ -3140,3 +3139,9 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
   .score-setups .sb-row--head.sb-row--team > :nth-child(n + 6) small { display: none; }
   .score-setups .sb-row--head.sb-row--team .sb-sort:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
+/* the drill-in's outcomes are coloured text (D-307); the default order's column reads as sorted */
+.sb-dr__out { justify-self: end; white-space: nowrap; font-size: var(--t-small); color: var(--fg-dim); }
+.sb-dr__out--confirmed-after-rework, .sb-dr__out--needed-rework { color: var(--aware); }
+.sb-dr__out--dropped, .sb-dr__out--open { color: var(--fg-mute); }
+.sb-row--head .sb-default { display: block; white-space: nowrap; }
+.sb-row--head .sb-default.is-sorted { color: var(--fg); font-weight: 700; }
