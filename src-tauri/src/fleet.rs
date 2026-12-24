@@ -3219,7 +3219,10 @@ pub fn run_delete(id: String, take_unlanded: Option<bool>) -> Result<(), String>
 /// Home's last-run card and Continue's seed for a lineage's newest sitting (D-445).
 #[tauri::command(async)]
 pub fn run_card(id: String) -> Result<crate::continuing::RunCard, String> {
-    crate::continuing::card(&runs::runs_dir(layout().root()), &id)
+    let mut card = crate::continuing::card(&runs::runs_dir(layout().root()), &id)?;
+    card.findings =
+        crate::continuing::findings(&layout(), card.target.as_deref().map(std::path::Path::new));
+    Ok(card)
 }
 
 /// History rows' task counts (D-305's home).
