@@ -38,6 +38,7 @@ pub mod placement;
 pub mod plan_usage;
 pub mod prompts;
 pub mod pty;
+pub mod review;
 pub mod runs;
 pub mod safe_write;
 pub mod scoreboard;
@@ -216,6 +217,7 @@ pub fn run() {
             fleet::startup_tasks_set,
             fleet::runs_list,
             fleet::run_events,
+            fleet::run_review,
             fleet::run_rename,
             fleet::run_delete,
             fleet::run_delete_plan,

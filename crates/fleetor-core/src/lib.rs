@@ -28,6 +28,7 @@ pub mod message;
 pub mod needs_you;
 pub mod order;
 pub mod pane;
+pub mod review;
 pub mod scoreboard;
 pub mod store;
 pub mod task;

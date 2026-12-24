@@ -353,6 +353,7 @@ export function App() {
   const panel = stopped ? (
     <Panel title="Run stopped">
       <p className="panel__note">Every pane was stopped and the run is archived. Its review will appear here.</p>
+
     </Panel>
   ) : showOrder && order ? (
     <OrderPanel
@@ -417,6 +418,7 @@ export function App() {
             launching={launching}
             onOpen={continueLineage}
             onShowFleet={() => onRail("fleet")}
+            onReview={() => {}}
           />
         );
       case "scoreboard":

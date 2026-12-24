@@ -2989,6 +2989,12 @@ fn history(state: &FleetState, layout: &Layout) -> Vec<runs::RunRecord> {
     runs::list_all(&layout.shell(), &runs::runs_dir(layout.root()), live_tasks)
 }
 
+/// The after-run review of one archived run (WP-45): counts and facts, written by no agent.
+#[tauri::command(async)]
+pub fn run_review(id: String) -> Result<fleetor_core::review::Review, String> {
+    crate::review::archived_review(&runs::runs_dir(layout().root()), &id)
+}
+
 /// Replay one archived run's log, for the read-only History views.
 #[tauri::command]
 pub fn run_events(id: String, after: i64) -> Result<Vec<WireEvent>, String> {

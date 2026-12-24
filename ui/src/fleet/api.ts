@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { NeedsYouItem } from "./needsYou";
 import type { ChatAnswer, ChatCursor } from "./chat";
+import type { Review } from "./review";
 import {
   paneKey,
   type Attention,
@@ -264,6 +265,11 @@ export function listRuns(): Promise<RunRecord[]> {
 /// does, so the History views can be fed by the identical splitting logic.
 export function runEvents(id: string, after = 0): Promise<FleetEvent[]> {
   return invoke<FleetEvent[]>("run_events", { id, after });
+}
+
+/// The after-run review of one archived run (WP-45): counts and facts, written by no agent.
+export function runReview(id: string): Promise<Review> {
+  return invoke<Review>("run_review", { id });
 }
 
 /// Give a run a name that means something. The only mutable thing about an archive.
