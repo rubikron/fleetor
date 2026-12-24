@@ -300,3 +300,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-449](D-449.md) | WP-29 | alive | a codex worker's guardrail runs only with --dangerously-bypass-hook-trust, so a reopened worker keeps it (answers D-089's open question) |
 | [D-450](D-450.md) | WP-29 | alive | C22's fast-typing negative control is dropped: codex 0.167.0 submits typed text at every startup delay measured |
 | [D-451](D-451.md) | WP-46 | alive | a launch spec can reopen an archived run, {"reopen": "<run id>"}, through the same launch a History click uses |
+| [D-452](D-452.md) | WP-29 | alive | a codex orchestrator gets no fLeetor write hook, and a pane stopped at `Hooks need review` is refused by name |
