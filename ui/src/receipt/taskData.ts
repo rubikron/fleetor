@@ -31,7 +31,7 @@ export function taskCardData(
     title: record.block.outcome,
     repo: store?.target.split("/").filter(Boolean).pop() ?? null,
     goal: goal?.block.outcome ?? null,
-    seat: event.from.replace(/^worker-/, "w"),
+    seat: event.from,
     harness: pane ? (HARNESS[pane.harness] ?? pane.harness) : null,
     model: pane?.model ?? null,
     at: event.at,
@@ -42,6 +42,6 @@ export function taskCardData(
     uncommitted: !!receipt.uncommitted,
     claimedAt: claimed?.at ?? null,
     doneAt: record.status === "done" ? (done?.at ?? null) : null,
-    accepted: receipt.status === "exit 0" && (fact?.in_integration === true || fact?.in_trunk === true),
+    accepted: receipt.status === "exit 0" && !receipt.uncommitted && (fact?.in_integration === true || fact?.in_trunk === true),
   };
 }
