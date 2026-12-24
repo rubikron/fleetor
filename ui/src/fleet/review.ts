@@ -50,7 +50,8 @@ export interface ReviewCounts {
 export interface Order {
   purpose: string;
   end_state: string;
-  check: string;
+  check: string | null;
+  shelved: boolean;
   predicted: string | null;
   blocks: string[];
   amendments: string[];

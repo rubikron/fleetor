@@ -16,10 +16,33 @@ pub const SILENT_MS: i64 = 20 * 60 * 1000;
 pub struct Order {
     pub purpose: String,
     pub end_state: String,
-    pub check: String,
+    pub check: Option<String>,
+    pub shelved: bool,
     pub predicted: Option<String>,
     pub blocks: Vec<String>,
     pub amendments: Vec<String>,
+}
+
+/// The order the run's log folds to (S3's `order::fold`), or `None` when it had none.
+pub fn order_of(view: &crate::order::OrderView) -> Option<Order> {
+    use crate::order::{AmendmentStatus, OrderStatus};
+    if view.status == OrderStatus::None {
+        return None;
+    }
+    Some(Order {
+        purpose: view.intent.purpose.clone().unwrap_or_default(),
+        end_state: view.intent.end_state.clone().unwrap_or_default(),
+        check: view.body.check.clone().filter(|c| !c.trim().is_empty()),
+        shelved: view.status == OrderStatus::Shelved,
+        predicted: view.body.predicted.clone(),
+        blocks: view.body.blocks.iter().map(|b| b.outcome.clone()).collect(),
+        amendments: view
+            .amendments
+            .iter()
+            .filter(|a| a.status == AmendmentStatus::Accepted)
+            .map(|a| format!("#{} {}", a.n, a.note))
+            .collect(),
+    })
 }
 
 pub struct Input<'a> {
@@ -396,23 +419,25 @@ pub fn review(input: &Input) -> Review {
     let mut rows = Vec::new();
     match input.order {
         Some(order) => {
-            let ran: Vec<ReceiptFact> = by_number
-                .values()
-                .flat_map(|f| f.receipts.clone())
-                .filter(|r| r.check.trim() == order.check.trim())
-                .collect();
-            let check_passed = ran.iter().any(|r| passed(&r.status));
-            rows.push(Row {
-                id: "check".into(),
-                label: "The order's own check".into(),
-                tasks: ran.iter().map(|r| r.task).collect(),
-                missing: (!check_passed)
-                    .then(|| "No receipt ran this exact command and passed.".to_string()),
-                receipts: ran,
-                outcome: if check_passed { Outcome::Passed } else { Outcome::NotRun },
-                process: Vec::new(),
-                lucky: false,
-            });
+            if let Some(check) = order.check.as_deref() {
+                let ran: Vec<ReceiptFact> = by_number
+                    .values()
+                    .flat_map(|f| f.receipts.clone())
+                    .filter(|r| r.check.trim() == check.trim())
+                    .collect();
+                let check_passed = ran.iter().any(|r| passed(&r.status));
+                rows.push(Row {
+                    id: "check".into(),
+                    label: "The order's own check".into(),
+                    tasks: ran.iter().map(|r| r.task).collect(),
+                    missing: (!check_passed)
+                        .then(|| "No receipt ran this exact command and passed.".to_string()),
+                    receipts: ran,
+                    outcome: if check_passed { Outcome::Passed } else { Outcome::NotRun },
+                    process: Vec::new(),
+                    lucky: false,
+                });
+            }
             let mut matched = BTreeSet::new();
             for (i, block) in order.blocks.iter().enumerate() {
                 let members: Vec<u64> = work
@@ -641,7 +666,8 @@ mod tests {
         let order = Order {
             purpose: "p".into(),
             end_state: "e".into(),
-            check: "cargo test --all".into(),
+            check: Some("cargo test --all".into()),
+            shelved: false,
             predicted: None,
             blocks: vec!["trailing commas parse".into(), "duplicate keys are reported".into()],
             amendments: vec![],

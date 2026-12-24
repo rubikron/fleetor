@@ -197,15 +197,21 @@ export function ReviewContent({
       {review && (
         <div className="rv-body">
           <section className="rv-sec">
-            <h4>The order</h4>
+            <h4>
+              The order{review.order?.shelved && <span className="rv-h-sub">Shelved before building.</span>}
+            </h4>
             {review.order ? (
               <dl className="rv-order">
                 <dt>Purpose</dt>
                 <dd>{review.order.purpose}</dd>
                 <dt>End state</dt>
                 <dd>{review.order.end_state}</dd>
-                <dt>Check</dt>
-                <dd className="rv-mono">{review.order.check}</dd>
+                {review.order.check && (
+                  <>
+                    <dt>Check</dt>
+                    <dd className="rv-mono">{review.order.check}</dd>
+                  </>
+                )}
                 {review.order.predicted && (
                   <>
                     <dt>Predicted</dt>

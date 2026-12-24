@@ -6,6 +6,7 @@ export const withOrder: Review = {
     purpose: "Config files stop failing on hand-written JSON.",
     end_state: "A config with trailing commas, comments or duplicate keys either loads, or fails with a file and line.",
     check: "cargo test -p parser && ./scripts/config-smoke.sh",
+    shelved: false,
     predicted: "Three parser changes, no API change. Only error.rs is shared.",
     blocks: ["Trailing commas and comments parse", "Errors name the file and line", "Duplicate keys are reported"],
     amendments: ["YAML support dropped", "duplicate keys moved to worker-4"],

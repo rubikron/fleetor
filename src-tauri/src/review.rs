@@ -7,7 +7,7 @@ use std::process::Command;
 
 use fleetor_core::event::FleetEvent;
 use fleetor_core::pane::PaneId;
-use fleetor_core::review::{review, Input, Review};
+use fleetor_core::review::{self, review, Input, Review};
 use fleetor_core::scoreboard::{parse_attention_line, AttentionLine};
 use fleetor_core::task::{ChainEntry, TaskRecord};
 
@@ -110,11 +110,14 @@ pub fn archived_review(runs_dir: &Path, id: &str) -> Result<Review, String> {
     let files = runs::manifest_of(&dir)
         .and_then(|m| repo_of(&m))
         .and_then(|repo| files_by_seat(&repo, &tasks, id));
+    let order = runs::events(runs_dir, id, 0)
+        .ok()
+        .and_then(|all| review::order_of(&fleetor_core::order::fold(all.iter().map(|(_, e)| e))));
     Ok(review(&Input {
         run: id,
         ended_ms,
         tasks: &tasks,
-        order: None,
+        order: order.as_ref(),
         attention: &attention,
         operator_messages,
         resolved_needs_you: resolved(&lines_of(&dir.join(NEEDS_YOU))),
@@ -338,6 +341,60 @@ mod tests {
         assert_eq!(r.rows.len(), 1);
         assert_eq!(r.rows[0].outcome, Outcome::Passed);
         assert!(r.rows[0].lucky, "passed, but two seats changed the same file");
+    }
+
+    #[test]
+    fn an_archived_order_is_read_from_the_log_and_its_blocks_matched_to_tasks() {
+        use fleetor_core::order::{Block, OrderBody};
+        let root = scratch("order");
+        let runs = root.join("runs");
+        archive(&runs, "a", None, &root.join("missing"), 1);
+        let store = SqliteStore::open(&runs.join("a/state.db")).unwrap();
+        let block = |o: &str| Block { outcome: o.into(), check: None, kill: None };
+        let body = OrderBody {
+            check: Some("cargo test".into()),
+            blocks: vec![block("outcome 2"), block("outcome 9")],
+            ..OrderBody::default()
+        };
+        store
+            .append_event(&FleetEvent::OrderIntent {
+                from: PaneId::Operator,
+                at: 1,
+                purpose: Some("p".into()),
+                end_state: Some("e".into()),
+            })
+            .unwrap();
+        store
+            .append_event(&FleetEvent::OrderDrafted { draft: 1, from: PaneId::Orch, at: 2, body })
+            .unwrap();
+        store
+            .append_event(&FleetEvent::OrderApproved { draft: 1, from: PaneId::Operator, at: 3 })
+            .unwrap();
+        drop(store);
+        let tasks = vec![record(
+            2,
+            Kind::Task,
+            None,
+            TaskStatus::Done,
+            "a",
+            vec![(PaneId::Worker(1), 4, receipt("exit 0", "abc"))],
+        )];
+        std::fs::write(
+            runs.join("a/tasks.json"),
+            serde_json::json!({ "run": "a", "tasks": tasks }).to_string(),
+        )
+        .unwrap();
+
+        let r = archived_review(&runs, "a").unwrap();
+        let order = r.order.expect("the log holds an order");
+        assert_eq!((order.purpose.as_str(), order.check.as_deref()), ("p", Some("cargo test")));
+        let rows: Vec<(&str, Outcome)> =
+            r.rows.iter().map(|r| (r.id.as_str(), r.outcome)).collect();
+        assert_eq!(
+            rows,
+            [("check", Outcome::Passed), ("B1", Outcome::Passed), ("B2", Outcome::Gap)]
+        );
+        assert_eq!(r.counts.outside_the_order, Some(0));
     }
 
     #[test]
