@@ -1,6 +1,6 @@
 # WP-43 — Goal-first start, scouts, seats and limits
 
-status: in review (PR #123) size: L
+status: landed (#123, #155, #156, #157) size: L
 depends-on: 41 (prompt sections `scout`, `limits`); 42's approval event (stub until it lands) blocks: —
 brief-cost: + two sections
 session: S4 in [launch-sessions.md](launch-sessions.md)
@@ -56,11 +56,11 @@ First checkpoint: the scout-mode spike per harness, spike-first (building.md §4
 
 - [x] Spike notes committed, version-stamped, indexed in `docs/README.md`.
 - [x] Decision file for every default that moved.
-- [ ] This doc: status → landed, "How it landed"; `00-index.md` row updated last.
+- [x] This doc: status → landed, "How it landed"; `00-index.md` row updated last.
 
 ## How it landed
 
-Six slices on `s4/goal-first-start`, PR #123. The operator changed the plan three times while it was built, each recorded:
+Six slices on `s4/goal-first-start` (#123), then three follow-ups (#155–#157). The operator changed the plan three times while it was built, each recorded:
 
 - **D-360:** the goal is the operator's first message in orch's chat, not a field on the first screen; the app sends nothing at Start.
 - **D-361:** no scout mode. Workers write from Start in their own worktrees, so the scout spike and the approval switch were dropped.
@@ -68,12 +68,17 @@ Six slices on `s4/goal-first-start`, PR #123. The operator changed the plan thre
 
 What shipped:
 
-- **First screen** (S1's hi-fi, D-305): folder row with Choose and New folder, one fleet line, Start with ⌘↩ and its plain-words line, the dirty-folder note, "Logged in:", and the no-CLI state in place of Start (D-194 render test kept). "change" opens a sheet with seats, a worker stepper (default 3, D-247), models on request, network and limits.
+- **First screen** (S1's hi-fi, D-305): folder row with Choose and New folder, one fleet line, Start with ⌘↩ and its plain-words line, the dirty-folder note, "Logged in:", and the no-CLI state in place of Start (D-194 render test kept). "change" opens the fleet panel inline under the fleet line (no overlay, D-384), with seats, a worker stepper from 1 to 8 (default 3, D-247), models on request, network and limits. Colours come from `tokens.css` only (D-300, #157).
 - **Seat pre-fill** (D-248): `seat_pick::pick_seat` takes the best confirmed rate among Scoreboard rows with `enough`, ties to lower rework then lower cost; otherwise it spreads seats round-robin across logged-in plans, orch only on a harness that may take its seat. Overrides are remembered per folder and win over the pick, and each seat shows a "why" line. Each run's `run.json` records `picked` beside `panes`, so D-248's reverse condition can be counted. `fleet seat add` (WP-40) reuses `pick_seat`.
 - **Limits** (D-259, D-363): $25 / 4 h / 3 failed attempts per task by default; a breach halts panes at their next tool call, every tool but `fleet`. Verified live.
 - **Network at setup** (D-263): hosts per run join `[fence] host`. No browser tool: headless Chrome runs in none of the sandboxes (D-365, `browser-access-notes.md`).
 - **Plan usage** for S5 (D-304, D-364): Claude Code status-line and codex rollout `rate_limits`; opencode exposes nothing (`plan-usage-notes.md`).
 - **Measured:** about 11 s of machine time from app open to orch's first turn (`first-turn-timing-notes.md`).
 
-Limit breaches are needs-you items (D-366): raise the limit or keep the pause. The approved order's limits replace the first screen's where the order names one (D-367). The worker stepper reaches S2's ceiling of 8 on `s4/stepper`. `codex_trust_gate` and `vendor_binary_tier` fail on codex drift (recorded against 0.153.4, this machine 0.167.0), not on this work.
+- **Needs-you** (#155, D-366): a limit breach raises an item: raise the limit or keep the pause. Halts follow the breaches at every check.
+- **The order's limits** (#155, D-367): at approval and each accepted amendment, the limits the order names replace the run's.
+- **Network for launch** (D-368): opencode workers stay offline; loopback binding is off on every harness; a filtering proxy waits until after launch.
+- **Eight workers** (#156): the stepper and pre-fill reach `SEAT_CEILING`; spend and plan usage read every slot.
+
+Not run live: the breach→needs-you and order-limits paths have unit tests only. `codex_trust_gate` and `vendor_binary_tier` fail on codex drift (recorded against 0.153.4, this machine 0.167.0), not on this work.
 
