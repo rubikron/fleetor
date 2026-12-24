@@ -106,12 +106,27 @@ impl OrderSide {
         for command in needs_you(&current, &event) {
             let _ = app.send(command);
         }
+        self.write_file(&view);
+        Ok(view)
+    }
+
+    /// A reopened run's log already holds its order (D-441): write `order.md` at
+    /// start rather than waiting for the next order act.
+    pub(crate) fn write_existing(&self, store: &dyn Store) {
+        let _guard = self.write.lock().unwrap_or_else(|e| e.into_inner());
+        match self.view(store) {
+            Ok(view) if view.status != OrderStatus::None => self.write_file(&view),
+            Ok(_) => {}
+            Err(e) => eprintln!("hub: order.md not written: {e}"),
+        }
+    }
+
+    fn write_file(&self, view: &OrderView) {
         if let Some(paths) = self.paths.get() {
-            if let Err(e) = write_private(&paths.file, &order::render(&view)) {
+            if let Err(e) = write_private(&paths.file, &order::render(view)) {
                 eprintln!("hub: order.md not written: {e}");
             }
         }
-        Ok(view)
     }
 
     fn view(&self, store: &dyn Store) -> Result<OrderView, String> {

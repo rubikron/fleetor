@@ -330,3 +330,31 @@ async fn a_pending_amendment_is_a_needs_you_item_until_superseded_or_decided() {
     act(&f, PaneId::Operator, OrderAction::Shelve).await.unwrap();
     assert_eq!(drained(&mut f._app), ["withdraw amend:4"]);
 }
+
+#[tokio::test]
+async fn a_reopened_log_gets_its_order_md_at_start() {
+    let dir = temp_dir("reopen");
+    let store = Arc::new(SqliteStore::open_in_memory().unwrap());
+    let (tx, _rx) = mpsc::unbounded_channel();
+    let first = Fixture {
+        hub: Hub::new(store.clone(), tx.clone()),
+        store: store.clone(),
+        _app: mpsc::unbounded_channel().1,
+    };
+    approved(&first).await;
+
+    let file = dir.join("order.md");
+    assert!(!file.exists());
+    let _reopened =
+        Hub::new(store.clone(), tx).with_order(OrderPaths { file: file.clone(), standing: None });
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(text.contains("approved"), "{text}");
+    assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
+
+    let empty = temp_dir("fresh").join("order.md");
+    let (tx2, _rx2) = mpsc::unbounded_channel();
+    let _fresh = Hub::new(Arc::new(SqliteStore::open_in_memory().unwrap()), tx2)
+        .with_order(OrderPaths { file: empty.clone(), standing: None });
+    assert!(!empty.exists(), "a run with no order writes no file");
+    let _ = std::fs::remove_dir_all(&dir);
+}
