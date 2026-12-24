@@ -344,7 +344,7 @@ def refusal(pane, hits, roots, denied):
         + "\n\nYou may write anywhere under:\n"
         + allowed
         + off_limits
-        + "\n\nReading is not restricted — only writing. Redo the write inside one of those "
+        + "\n\nThis check is about writes only. Redo the write inside one of those "
         "roots, or if the work genuinely belongs outside them, say so to the operator with "
         "`fleet send operator` and stop. Retrying the same path will be refused again."
     )

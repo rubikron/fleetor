@@ -401,8 +401,13 @@ impl Harness for OpenCode {
                 flags.push("--deny".to_string());
                 flags.push(guardrail::quote(&path.to_string_lossy()));
             }
-            profile =
-                guardrail::install_profile(at, sandbox, PROJECT_CONFIG, "D-239", &mut notices)?;
+            profile = guardrail::install_profile(
+                at,
+                sandbox,
+                PROJECT_CONFIG,
+                "D-239, D-336",
+                &mut notices,
+            )?;
         }
         let (command, said) = guardrail::prepare_with(spec, at, &flags)?;
         notices.extend(said);
