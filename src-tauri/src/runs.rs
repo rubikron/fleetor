@@ -137,6 +137,29 @@ pub struct RunRecord {
     /// [`list_all`] time from where its folder is, never trusted from the index.
     #[serde(default)]
     pub state: RunState,
+    /// The operator's Land of this run, read from its `landed.json` on every list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landed: Option<Landed>,
+}
+
+/// What a Land merged (D-456): written to the run's folder when the merge commits.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Landed {
+    pub into: String,
+    pub before: String,
+    pub after: String,
+    pub commits: u32,
+    pub at_ms: i64,
+}
+
+pub const LANDED: &str = "landed.json";
+
+pub fn landed_of(dir: &Path) -> Option<Landed> {
+    serde_json::from_str(&std::fs::read_to_string(dir.join(LANDED)).ok()?).ok()
+}
+
+pub fn write_landed(dir: &Path, landed: &Landed) -> std::io::Result<()> {
+    std::fs::write(dir.join(LANDED), serde_json::to_vec_pretty(landed)?)
 }
 
 /// One row, three states: the run id is the same through all of them.
@@ -1163,6 +1186,7 @@ fn archived(runs: &Path) -> Vec<RunRecord> {
             .as_ref()
             .and_then(|m| m.get("run")?.get("parent")?.as_str().map(str::to_string));
         record.cannot_reopen = reopen_blocker(runs, &id);
+        record.landed = landed_of(&dir);
         record.state = RunState::Archived;
         out.push(record);
     }
@@ -1229,6 +1253,7 @@ fn bare_record(id: &str, meta: &LiveMeta) -> RunRecord {
         reopened: 0,
         cannot_reopen: None,
         state: RunState::Archived,
+        landed: None,
     }
 }
 
@@ -1353,6 +1378,7 @@ fn digest_record(db: &Path, id: &str, target: Option<&str>) -> Result<RunRecord,
         reopened: 0,
         cannot_reopen: None,
         state: RunState::Archived,
+        landed: None,
     })
 }
 

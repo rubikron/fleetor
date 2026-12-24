@@ -372,7 +372,25 @@ pub fn land(runs_dir: &Path, scratch: &Path, id: &str, seen: &Seen) -> LandState
         });
     }
     let after = git(&f.folder, &["rev-parse", "HEAD"]).unwrap_or_default();
-    LandState::Landed { into, before: into_tip, after, commits: commits.len() as u32 }
+    let landed = runs::Landed {
+        into,
+        before: into_tip,
+        after,
+        commits: commits.len() as u32,
+        at_ms: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as i64),
+    };
+    // The merge has committed; a record that fails to write loses only Home's line.
+    if let Ok(dir) = runs::run_dir(runs_dir, id) {
+        let _ = runs::write_landed(&dir, &landed);
+    }
+    LandState::Landed {
+        into: landed.into,
+        before: landed.before,
+        after: landed.after,
+        commits: landed.commits,
+    }
 }
 
 #[cfg(test)]
@@ -751,7 +769,15 @@ mod tests {
             }
             other => panic!("{other:?}"),
         };
-        assert!(matches!(land(&runs_dir, &scratch, &id, &seen), LandState::Landed { .. }));
+        let LandState::Landed { after, .. } = land(&runs_dir, &scratch, &id, &seen) else {
+            panic!("not landed")
+        };
+        let record = runs::list(&runs_dir).into_iter().find(|r| r.id == id).unwrap();
+        let landed = record.landed.expect("a landed record");
+        assert_eq!(
+            (landed.after.as_str(), landed.commits, landed.into.as_str()),
+            (after.as_str(), 1, "main")
+        );
         assert_eq!(std::fs::read_to_string(target.join("fleet.txt")).unwrap(), "from the fleet\n");
         assert_eq!(
             sh(&target, &["log", "-1", "--format=%s"]),

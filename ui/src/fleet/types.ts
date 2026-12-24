@@ -683,7 +683,12 @@ export interface RunRecord {
   /// Where the run is on its way into History (D-099). One row keeps its id
   /// through all three.
   state: RunState;
+  /// The operator's Land of this run, when there was one (D-456).
+  landed?: Landed;
 }
+
+/// What a Land merged, from the run's `landed.json` (D-456).
+export type Landed = { into: string; before: string; after: string; commits: number; at_ms: number };
 
 export type RunState = "running" | "archiving" | "archived";
 
