@@ -134,7 +134,7 @@ section { display: flex; flex-direction: column; gap: 14px; }
           <h4>History</h4>
           <div class="row"><span class="t">Fuzz target runs nightly in CI<small>billing-api · 3 done · 0 open</small></span><span class="m">Dec 18 · 52m</span><span class="m">reopened 2×</span><span class="a"><span>Open</span><span>Export</span><span>Delete</span></span></div>
           <div class="row"><span class="t">Invoices round to the cent<small>billing-api · 5 done · 1 open</small></span><span class="m">Dec 9 · 1h 30m</span><span class="m"></span><span class="a"><span>Open</span><span>Export</span><span>Delete</span></span></div>
-          <div class="row closed"><span class="t">Release 3.3.0 smoke run<small>can’t reopen: archived before each session had its own worktrees. Its log and transcripts are intact.</small></span><span class="m">Sep 10 · 40m</span><span class="m"></span><span class="a"><span>Export</span><span>Delete</span></span></div>
+          <div class="row closed"><span class="t">Release 3.3.0 smoke run<small>can’t reopen: made before fleets ran in their own copy of the repo. Its log and transcripts are intact.</small></span><span class="m">Sep 10 · 40m</span><span class="m"></span><span class="a"><span>Export</span><span>Delete</span></span></div>
         </div>
       </div>
     </div>
@@ -206,7 +206,7 @@ Let's plan the next round.</pre>
 <!-- 4 -->
 <section>
   <div class="cap"><span class="label">Screen 4 · Delete a lineage</span>
-    <p>Delete removes the whole conversation (R15): every archived sitting, its sessions, and its worktrees and branches in your repo. Branches with commits that aren't in trunk are kept by default and listed by name. One unchecked box deletes them too. Commits in your repository are never destroyed without you naming them.</p></div>
+    <p>Delete removes the whole conversation (R15): every archived sitting, its sessions, and its worktrees and branches in fLeetor’s copy of the repo (D-362). Branches holding work that was never landed in your trunk are kept by default and listed by name. One unchecked box deletes them too. Unlanded work is never destroyed without you naming it.</p></div>
   <div style="overflow-x:auto"><div class="mock">
     <div class="bar"><i></i><i></i><i></i><span>fleetor · History</span></div>
     <div class="sheet-wrap">
@@ -214,13 +214,13 @@ Let's plan the next round.</pre>
         <h4>Delete “Fuzz target runs nightly in CI”?</h4>
         <ul>
           <li>3 archived sittings and their sessions</li>
-          <li>4 worktrees under ~/.fleetor, plus the integration worktree</li>
-          <li>4 branches in ~/code/billing-api that are already in trunk</li>
+          <li>4 worktrees and the integration worktree in fLeetor’s copy of billing-api</li>
+          <li>4 branches there that are already in your trunk</li>
         </ul>
         <div class="keep">
-          <span>Kept, because these have commits that aren’t in <span class="mono">main</span>:</span>
-          <span class="mono">fleet/billing-api-3f1c/2026-12-18T09-12Z/worker-2 · 3 commits</span>
-          <span class="mono">fleet/billing-api-3f1c/2026-12-18T09-12Z/integration · 5 commits</span>
+          <span>Kept, because these hold work that was never landed in your <span class="mono">main</span>. This is the only copy:</span>
+          <span class="mono">fleet/2026-12-18T09-12Z/worker-2 · 3 commits</span>
+          <span class="mono">fleet/2026-12-18T09-12Z/integration · 5 commits</span>
           <span class="check"><i></i>Delete these 2 branches too</span>
         </div>
         <div class="actions" style="justify-content:flex-end"><span class="btn">Cancel</span><span class="btn danger">Delete</span></div>

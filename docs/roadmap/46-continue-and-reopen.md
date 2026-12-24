@@ -63,18 +63,18 @@ Decisions, numbered from S8's block D-440–D-459 (operator's allocation, launch
 
 - Continue reopens the same panes and pre-fills orch's message box with a draft built from the goal, open tasks and accepted findings. Nothing reaches a pane until the operator sends it (D-110). Once S3's order file exists, the same seed fills its standing-orders field. Amends D-257's "into ideation".
 - A reopened seat comes back exactly as left, posture included. Continue does not start a new order round or switch workers to scouts.
-- The integration worktree and branch are per-session: `worktrees/<slug>/<sessions>/integration`, `fleet/<slug>/<sessions>/integration`. Every pane gets `FLEETOR_INTEGRATION_BRANCH` and `FLEETOR_INTEGRATION_WORKTREE` at spawn. S2 owns `{integration_branch}` and `fleet merge`'s use of the env vars.
+- The integration worktree and branch are per-session. Since D-362 (S4), every fleet lives in a fleetor-owned clone at `projects/<repo-slug>/`, with branches `fleet/<session>/worker-N` and `fleet/<session>/integration`. S4 builds the layout, S8 consumes it. Every pane gets `FLEETOR_INTEGRATION_BRANCH` and `FLEETOR_INTEGRATION_WORKTREE` at spawn; S2 owns `{integration_branch}` and `fleet merge`'s use of them.
+- Lineages made before D-362 don't reopen; the History row says so (extends R27). Delete still removes their old worktrees and branches.
 - Reopen places the seats the lineage recorded, whatever the gate has switched on or off. A worker-5 fixture test waits on S2's dynamic slots (WP-40).
 - Live checks run as one combined mixed fleet in test mode after the backend work lands, with the agent sending messages as operator over the dev socket. Models and spend are named for approval before it runs.
 - Home: the handoff is orch's last message to the operator plus counts from the log. Opening a History row is Continue on that lineage. New goal opens S4's first screen with the folder filled in. Delete keeps branches with commits not in trunk unless the operator ticks a box. Mockup: `docs/notes/wp-46-mockup.html`.
 
 Slices, in order:
 
-1. Per-session integration and its env vars: the contract S2 consumes.
-2. Lineage delete: worktrees (`git worktree remove`, `prune` fallback), branches (unmerged kept by default), and the confirm in History. The R15 lineage test from WP-27.
-3. R12 refused in the backend; R27's row for pre-R23 lineages.
-4. Reopen places recorded seats.
-5. WP-29 at zero spend: codex placement test, mixed manifest `session_id`, C39 measurement notes.
+1. R12 refused in the backend.
+2. Reopen places recorded seats.
+3. WP-29 at zero spend: codex placement test, mixed manifest `session_id`, C39 measurement notes.
+4. After S4's Layout API: lineage delete inside the clone and for the old layout (`git worktree remove`, `prune` fallback; branches not in the operator's trunk kept by default), the confirm in History, and the R15 test from WP-27. The pre-D-362 refusal row. The test that a reopen respawns with the same integration env vars.
 6. Home card, Continue and the draft on a dev route (`ui/src/dev/`) until S5's shell lands; S4 owns `Homepage.tsx`.
 7. The live run: codex trust and `resume_cwd`, quit archive, reopened guardrail, opencode reopen, vendor-tier codex arms.
 8. Exit checklist.
