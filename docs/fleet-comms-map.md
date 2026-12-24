@@ -49,7 +49,7 @@ Two things about that diagram are load-bearing.
 
 ## 2. `fleet` — the agent surface
 
-Nine verbs: `send`, `broadcast`, `reply`, `cmd`, `task`, `done`, `handoff`, `roster`, `whoami`. It is a Bash command, not an MCP server, and that is deliberate — a model that can run `ls` can run `fleet send`, and it reads its own exit code and stderr, so a refusal is self-correcting in a way a tool result is not.
+Ten verbs: `send`, `broadcast`, `reply`, `cmd`, `task`, `done`, `handoff`, `seat`, `roster`, `whoami`. It is a Bash command, not an MCP server, and that is deliberate — a model that can run `ls` can run `fleet send`, and it reads its own exit code and stderr, so a refusal is self-correcting in a way a tool result is not.
 
 Three of them carry a message. **`cmd` reaches a terminal without being one** (§3a), **`task` never reaches a terminal at all** (§3b), **`done` runs a check locally and then travels as an ordinary send** (§3d), and **`handoff` is the other one that only ever reaches the log** (§3e).
 
@@ -149,6 +149,10 @@ What the operator is not: spawnable (`spawn_pane` refuses by name), killable, a 
 ---
 
 **Two verbs pair a board entry with a message**, both from the CLI and both after the hub has answered: `fleet task take` records the claim, then sends the backbrief as an ordinary `Op::Broadcast` (D-322); `fleet done` sends its line, then records the receipt (§3d). Neither adds anything between `fleet send` and a pty.
+
+## 3c′. `fleet seat add` — a seat, not a message (WP-40, D-247)
+
+`fleet seat add --reason "…"` is orch's alone; the hub refuses anyone else before the app hears of it. The hub sends `AppCommand::AddSeat`; the app appends the next slot to the running fleet's seats (up to `SEAT_CEILING`) and answers with the pane, harness and model. Only then does the hub log `seat-added` and answer `recorded worker-N` — `recorded`, because no terminal was written to. The pane's pty starts when the UI mounts it, through `spawn_pane` like every other seat, so it gets its brief and nothing else until orch messages it (D-110). Nothing on the message path reads a seat event back.
 
 ## 3d. `fleet done` — the receipt (WP-06, D-321)
 

@@ -2,29 +2,31 @@
 
 *(working name)*
 
-A local desktop app that runs five agent terminals against a git repo you already have, and lets them talk to each other. One is your own login, as orchestrator. Four are workers, each in its own git worktree — running on the plan you are already logged into. All five are **real, interactive TUIs** (`claude`, `codex`) — chat, plan mode, skills and slash commands all work, because each one genuinely is the vendor's own binary.
+A local desktop app that runs agent terminals against a git repo you already have, and lets them talk to each other. One is your own login, as orchestrator. The rest are workers — three to start, more when the orchestrator adds them — each in its own git worktree, running on the plan you are already logged into. All of them are **real, interactive TUIs** (`claude`, `codex`) — chat, plan mode, skills and slash commands all work, because each one genuinely is the vendor's own binary.
 
 They coordinate through one command:
 
 ```
-fleet send 2 "take the parser, I have the CLI"
+fleet send 2 "the parser needs the grammar note first"
 fleet broadcast "rebasing onto master"
 fleet reply "on it"
 fleet cmd self "/compact keep the parser design" --why "task block done; the rest is stale"
-fleet task post --to 2 --outcome "the parser accepts nested groups" --crit-t "cargo test -p parser" --crit-s "one grammar, end to end"
-fleet done task-3 "cargo test -p parser"
+fleet task post --outcome "the parser accepts nested groups" --crit-t "cargo test -p parser"
+fleet task take 3 --files src/parser/ --approach "extend the list rule"
+fleet done 3 "cargo test -p parser"
 fleet handoff --built "the parser accepts nested groups" --evidence "cargo test -p parser"
+fleet seat add --reason "two parsers to write in parallel"
 fleet roster
 fleet whoami
 ```
 
-That's the whole agent-facing surface — nine verbs. A message is typed straight into the target terminal — you watch it land.
+That's the whole agent-facing surface — ten verbs. A message is typed straight into the target terminal — you watch it land.
 
 `fleet cmd` is the one verb that is not a message: it runs `/clear` or `/compact` — and nothing else — in a pane's own terminal, so a worker can prune its own context between tasks. `--why` is required, because the record of *why* the fleet cleared or compacted is the point of the verb (D-045).
 
 `fleet task` is the shared board: the decomposition the fleet agreed on, with each block's outcome and its performance criteria, visible to every pane and to you. It is **a diary, not a dispatcher** — posting a block assigns nobody, nothing is scheduled from it, and a `done` on it is a claim its author made. Assignment is still an ordinary `fleet send` (D-047).
 
-`fleet done` is the receipt: it runs the block's check in the worker's own worktree and sends the orchestrator the evidence — exit code, branch @ commit, output tail — as an ordinary message. A failing check is still a receipt; the judgement belongs to the peer who reviews the named commit, and reviewed work merges to `fleet/integration`, never your trunk (D-048..D-050).
+Workers claim tasks themselves and tell everyone what they are about to touch. `fleet done` is the receipt: it runs the task's check in the worker's own worktree, records the exit code, branch @ commit and output tail on the task, and sends the orchestrator one line. A failing check is still a receipt. When a worker has code to land, it asks the orchestrator, who merges it into the fleet's integration branch, never your trunk (D-253, D-326).
 
 `fleet handoff` is the orchestrator's, and only the orchestrator's: it says the whole goal you confirmed is met, with what was built, how you could check it, and what it knows is still open. It reaches the log and nothing else — you read it on the Activity feed, and it stays in the archived run as the moment the fleet believed it was finished. Nothing verifies a word of it; the evidence is required so you can (D-064).
 
@@ -97,8 +99,8 @@ The start gate opens before anything spawns, and states what a click will cost.
 2. **Choose each seat's harness and model.** Every seat spends your own plan. A seat on a
    harness this machine has no login for is refused by name, and **Start fleet** stays
    disabled until you fix it.
-3. **Start fleet.** Five processes spawn: your own login as orchestrator in the target
-   repo, four workers in per-slot git worktrees under
+3. **Start fleet.** Your own login spawns as orchestrator in the target repo, and three
+   workers (more when the orchestrator adds them) in per-slot git worktrees under
    `~/.fleetor/_shell/worktrees/<target-slug>/`.
 
 To see it work, ask the orchestrator:
