@@ -10,7 +10,7 @@
 //! checkpoints that **fail by looking healthy**. An artifact assertion proves
 //! that FLEETOR wrote a config key; nothing it can observe proves the vendor
 //! honoured it. Reading the literal request body off the wire proves it, and
-//! `examples/codex-spike/probe.py` already does exactly that — eight arms in one
+//! `examples/codex-spike/probe.py` already does exactly that — seven arms in one
 //! command, exit code equal to the number of failed arms, against a local
 //! capture server that answers every request with `data: [DONE]` so nothing ever
 //! reaches a real endpoint. That probe is suite infrastructure per C13, not a
@@ -54,7 +54,7 @@
 //!
 //! On a machine with the vendor binary the two probes add roughly **85 s** to
 //! `cargo test` — `probe.py`'s ~46 s (two non-interactive turns, three sandboxed
-//! commands, two real pty sessions) plus `probe_clear.py`'s ~39 s (two more pty
+//! commands, one real pty session) plus `probe_clear.py`'s ~39 s (two more pty
 //! sessions, each driven through a turn, a `/clear` and another turn), all
 //! bounded by the probes' own per-subprocess timeouts. That is up from the ~47 s
 //! D-081 stated, and the increase is the whole of #43's second half: the
@@ -85,19 +85,10 @@ use std::process::Command;
 /// header. `grep -rn "codex" src-tauri/src/` is expected to find nothing.
 const VENDOR_BIN: &str = "codex";
 
-/// **The vendor binary, resolved absolutely** (C47).
-///
-/// The `codex` on PATH here is a cmux shim that injects flags, and #31 found the
-/// case where the two verdicts differ absolutely. So any arm measuring hooks, flags
-/// or config precedence takes both readings, and this is the one that can be
-/// reasoned about. Absent on a machine installed elsewhere, in which case the PATH
-/// reading is the only one and the arm says so.
-const VENDOR_ABSOLUTE: &str = "/opt/homebrew/bin/codex";
-
 /// The interpreter the probe is written in.
 const INTERPRETER: &str = "python3";
 
-/// The probe, relative to the repository root. One command, eight arms.
+/// The probe, relative to the repository root. One command, seven arms.
 const PROBE: &str = "examples/codex-spike/probe.py";
 
 /// **Its sibling**, relative to the repository root. One command, five arms: the
@@ -105,7 +96,7 @@ const PROBE: &str = "examples/codex-spike/probe.py";
 ///
 /// C37 landed it runnable but ungated and said so as a stated cost, which is the
 /// decoration C13 warns about — an ungated probe stops being re-checkable and
-/// becomes folklore dated to one build. It is a sibling rather than a ninth arm
+/// becomes folklore dated to one build. It is a sibling rather than an eighth arm
 /// of [`PROBE`] because it needs a capture server that numbers every request.
 const CLEAR_PROBE: &str = "examples/codex-spike/probe_clear.py";
 
@@ -114,7 +105,7 @@ const PROBES: [&str; 2] = [PROBE, CLEAR_PROBE];
 
 /// The vendor build every arm was recorded against, spelled the way both the
 /// probe and the spike notes spell it.
-const RECORDED_BUILD: &str = "codex-cli 0.153.4";
+const RECORDED_BUILD: &str = "codex-cli 0.167.0";
 
 /// The notes that carry the measurements, version-stamped to [`RECORDED_BUILD`].
 const NOTES: &str = "docs/notes/codex-spike-notes.md";
@@ -159,28 +150,48 @@ fn announce(lines: &[String]) {
     }
 }
 
-/// **The binary an arm runs when it wants one reading** (C47, #43).
+/// **The binary an arm runs when it wants one reading** (C47, #43): the vendor's
+/// own, not a PATH wrapper such as the cmux shim, which injects hooks and a
+/// hook-trust bypass into what it runs.
 ///
-/// Not the `codex` on PATH, which on this machine is the cmux shim. Two reasons,
-/// and the second is why this landed with the concurrency work:
-///
-///  - the shim injects six `-c hooks.*` flags and a hook-trust bypass, so an arm
-///    that runs it measures the vendor **plus six injected hooks** — a confound
-///    in every arm that did not ask for one, and it fires the operator's desktop
-///    notifications on every pane a probe opens;
-///  - its path is a per-session temporary under `TMPDIR`, and it can be swept
-///    while a run is in flight. That was observed here as
-///    `could not run …/cmux-cli-shims/…/codex: No such file or directory` —
-///    a red arm with the vendor's name on it and nothing to do with the vendor.
-///
-/// The two arms that take **both** readings on purpose — the write-guardrail arm
-/// and the gate probe — resolve their own binaries and do not call this.
+/// The vendor names it (`doctor --json`, `runtime.provenance`), as `probe.py`'s
+/// `resolve_vendor` does. `None` only when there is no `codex` on PATH.
 fn the_vendor_binary() -> Option<PathBuf> {
-    let absolute = Path::new(VENDOR_ABSOLUTE);
-    if absolute.is_file() {
-        return Some(absolute.to_path_buf());
-    }
-    on_path(VENDOR_BIN)
+    static RESOLVED: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    let invoked = on_path(VENDOR_BIN)?;
+    Some(RESOLVED.get_or_init(|| resolve_vendor(&invoked)).clone())
+}
+
+fn resolve_vendor(invoked: &Path) -> PathBuf {
+    let home = std::env::temp_dir().join(scratch_name("resolve"));
+    fs::create_dir_all(&home).expect("a scratch CODEX_HOME");
+    // Loopback, so `doctor`'s reachability check dials nothing.
+    fs::write(
+        home.join("config.toml"),
+        "model_provider = \"probe\"\n\
+         [model_providers.probe]\n\
+         name = \"probe\"\n\
+         base_url = \"http://127.0.0.1:9\"\n\
+         wire_api = \"responses\"\n\
+         experimental_bearer_token = \"sk-probe\"\n",
+    )
+    .expect("a loopback provider");
+    let out = Command::new(invoked)
+        .args(["doctor", "--json"])
+        .env("CODEX_HOME", &home)
+        .output()
+        .unwrap_or_else(|e| panic!("could not run {}: {e}", invoked.display()));
+    fs::remove_dir_all(&home).ok();
+    let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|e| {
+        panic!("`{VENDOR_BIN} doctor --json` stopped emitting JSON ({e})")
+    });
+    let named = report["checks"]["runtime.provenance"]["details"]["current executable"]
+        .as_str()
+        .map(PathBuf::from)
+        .filter(|path| path.is_file());
+    named.unwrap_or_else(|| {
+        panic!("`doctor` no longer names the vendor binary behind {}", invoked.display())
+    })
 }
 
 /// A scratch name no concurrent run can also choose, and no longer than that.
@@ -265,7 +276,7 @@ fn the_vendor_binary_tier_runs_the_probes_or_announces_their_absence() {
             format!("  Recorded against {RECORDED_BUILD}. Nothing below was measured:"),
             "    brief-replaces, brief-rejected, agents-md, fence,".into(),
             "    socket-refused-by-default, socket-lifted-by-network-access,".into(),
-            "    typing-fast-does-not-submit, typing-tuned-submits,".into(),
+            "    typing-tuned-submits,".into(),
             "    clear-brief-before, clear-actually-cleared, clear-brief-survives,".into(),
             "    clear-brief-identical, clear-brief-survives-via-flag".into(),
             "  The artifact tier still proves FLEETOR wrote its keys. It cannot prove".into(),
@@ -1734,19 +1745,19 @@ fn a_fleet_seeded_codex_worker_is_refused_a_write_outside_its_worktree() {
 
     // **The two readings C47 requires**, resolved rather than assumed: whatever
     // `codex` means on PATH, and the vendor binary behind it. On a machine where
-    // they are the same file this measures it twice and says so.
-    let vendor_abs = Path::new(VENDOR_ABSOLUTE).to_path_buf();
+    // they are the same file it is measured once.
+    let vendor = the_vendor_binary();
     // `true` marks the reading taken through the resolved vendor binary — the one
     // the negative control below can attribute a refusal on. A wrapper cannot be
     // attributed on, and C48 measured why.
     let mut binaries: Vec<(PathBuf, bool)> = Vec::new();
-    if vendor_abs.is_file() {
-        binaries.push((vendor_abs.clone(), true));
+    if let Some(vendor) = &vendor {
+        binaries.push((vendor.clone(), true));
     }
     if let Some(on) = on_path(VENDOR_BIN) {
-        if !binaries.iter().any(|(p, _)| *p == on) {
-            let is_vendor = binaries.is_empty();
-            binaries.push((on, is_vendor));
+        let same = |p: &PathBuf| fs::canonicalize(p).ok() == fs::canonicalize(&on).ok();
+        if !binaries.iter().any(|(p, _)| same(p)) {
+            binaries.push((on, false));
         }
     }
     if binaries.is_empty() {
@@ -1920,7 +1931,7 @@ fn a_fleet_seeded_codex_worker_is_refused_a_write_outside_its_worktree() {
             // attributed on the vendor binary, which is the other reading.
             format!(
                 "negative control inconclusive: this binary is a wrapper that injects \
-                 {BYPASS} of its own (C47, C48), so the refusal is attributed on {VENDOR_ABSOLUTE}"
+                 {BYPASS} of its own (C47, C48), so the refusal is attributed on the vendor binary"
             )
         };
         fs::remove_file(&outside).ok();
