@@ -13,6 +13,7 @@
 pub mod app_log;
 pub mod attention;
 pub mod attention_record;
+pub mod card;
 pub mod context_gauge;
 pub mod credential_source;
 pub mod deliver;
@@ -170,6 +171,7 @@ pub fn run() {
             fleet::fleet_target,
             fleet::fleet_next_config,
             fleet::fleet_pick_target,
+            card::fleet_save_card,
             fleet::fleet_set_target,
             fleet::fleet_gate,
             fleet::fleet_set_seats,
