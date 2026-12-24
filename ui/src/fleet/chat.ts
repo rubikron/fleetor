@@ -10,6 +10,7 @@ export type ChatBody =
   | { kind: "fleet"; from: PaneId; to_all: boolean; text: string }
   | { kind: "assistant"; text: string }
   | { kind: "tool"; name: string; what: string }
+  | { kind: "tool_what"; what: string }
   | { kind: "tool_done"; failed: boolean; output: string }
   | { kind: "ask"; question: string }
   | { kind: "divider"; text: string }
@@ -33,7 +34,7 @@ export type ChatAnswer = ({ state: "page" } & ChatPage) | { state: "no_reader" }
 
 /// What the view draws: a tool or question carries its result once it arrives.
 export type ShownItem =
-  | Exclude<ChatItem, { kind: "tool" | "ask" | "tool_done" }>
+  | Exclude<ChatItem, { kind: "tool" | "ask" | "tool_done" | "tool_what" }>
   | ({ id: string; kind: "tool"; name: string; what: string } & { done?: { failed: boolean; output: string } })
   | ({ id: string; kind: "ask"; question: string } & { done?: { failed: boolean; output: string } });
 
@@ -42,6 +43,12 @@ export function mergeChat(shown: ShownItem[], incoming: ChatItem[]): ShownItem[]
   const out = [...shown];
   const at = new Map(out.map((item, i) => [item.id, i]));
   for (const item of incoming) {
+    if (item.kind === "tool_what") {
+      const i = at.get(item.id);
+      const target = i === undefined ? undefined : out[i];
+      if (target?.kind === "tool") out[i!] = { ...target, what: item.what };
+      continue;
+    }
     if (item.kind === "tool_done") {
       const i = at.get(item.id);
       const target = i === undefined ? undefined : out[i];
@@ -51,7 +58,9 @@ export function mergeChat(shown: ShownItem[], incoming: ChatItem[]): ShownItem[]
       continue;
     }
     const i = at.get(item.id);
-    if (i !== undefined) out[i] = item;
+    const prior = i === undefined ? undefined : out[i];
+    if (i !== undefined && prior?.kind === "tool" && item.kind === "tool") out[i] = { ...item, what: item.what || prior.what, done: prior.done };
+    else if (i !== undefined) out[i] = item;
     else {
       at.set(item.id, out.length);
       out.push(item);

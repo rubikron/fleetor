@@ -1,6 +1,6 @@
 //! opencode: its spec, its `Harness` impl, its probe and its seat config (WP-32, D-140–D-150).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use fleetor_core::event::NoticeLevel;
 use serde_json::{json, Map, Value};
@@ -494,6 +494,24 @@ impl Harness for OpenCode {
         Ok(SpendLedger { unit: "tokens", priced: false, note: None, sessions })
     }
 
+    fn has_chat(&self) -> bool {
+        true
+    }
+
+    /// The current session's event file, as fLeetor's plugin writes it (D-151).
+    fn chat_file(&self, source: &crate::context_gauge::TranscriptSource) -> Option<PathBuf> {
+        let session = self.session_id(&source.config_dir)?;
+        let file = source
+            .config_dir
+            .join(self.spec().transcript.subdir)
+            .join(format!("{session}.{}", self.spec().transcript.file_ext));
+        file.is_file().then_some(file)
+    }
+
+    fn chat_items(&self, line: &str, id: &str, cwd: &str) -> Vec<crate::chat::ChatItem> {
+        chat_items(line, id, cwd)
+    }
+
     /// Each `session.tool.called` event, named by its `session.tool.input.started`.
     fn read_actions(&self, dir: &Path) -> Option<Vec<Action>> {
         let mut files = crate::runs::transcript_files_for(dir, self.spec().transcript.file_ext);
@@ -802,5 +820,163 @@ mod tests {
         assert_eq!((got.tool.as_str(), got.what.as_str()), ("edited", "/elsewhere/b.rs"));
         let got = at("webfetch", json!({ "url": "x" }));
         assert_eq!((got.tool.as_str(), got.what.as_str()), ("webfetch", ""));
+    }
+}
+
+// --- chat (D-383, docs/notes/chat-view-notes.md) ---------------------------------
+
+/// The plugin's prefix for a carry-forward after compaction (`command.rs`).
+const COMPACTED: &str = "Your context was just compacted.";
+
+fn chat_items(line: &str, id: &str, cwd: &str) -> Vec<crate::chat::ChatItem> {
+    use crate::chat::{clip, Body, ChatItem};
+    if !line.contains(r#""type":"session."#) {
+        return Vec::new();
+    }
+    let Ok(event) = serde_json::from_str::<Value>(line) else { return Vec::new() };
+    let data = &event["data"];
+    let str_of = |v: &Value| v.as_str().unwrap_or_default().to_string();
+    let call = str_of(&data["id"]);
+    match event["type"].as_str().unwrap_or_default() {
+        "session.inbox.enqueued" => {
+            let text = data["item"]["payload"]["text"].as_str().unwrap_or_default();
+            if text.starts_with(COMPACTED) {
+                return vec![ChatItem::new(id, Body::Divider { text: "Context compacted".into() })];
+            }
+            crate::chat::split_frames(text, id)
+        }
+        "session.text.ended" => {
+            let text = data["text"].as_str().unwrap_or_default().trim();
+            if text.is_empty() {
+                return Vec::new();
+            }
+            let key = format!("{}.{}", str_of(&data["assistantMessageID"]), data["ordinal"]);
+            vec![ChatItem::new(key, Body::Assistant { text: text.to_string() })]
+        }
+        "session.tool.input.started" if !call.is_empty() => {
+            let name = data["name"].as_str().unwrap_or_default();
+            let tool = Action::of(0, name, &Value::Null, cwd).tool;
+            vec![ChatItem::new(call, Body::Tool { name: tool, what: String::new() })]
+        }
+        "session.tool.called" if !call.is_empty() => {
+            vec![ChatItem::new(
+                call,
+                Body::ToolWhat { what: crate::chat::what_of(&data["input"], cwd) },
+            )]
+        }
+        "session.tool.success" if !call.is_empty() => {
+            let output = data["content"]
+                .as_array()
+                .map(|parts| {
+                    parts.iter().filter_map(|p| p["text"].as_str()).collect::<Vec<_>>().join("\n")
+                })
+                .unwrap_or_default();
+            vec![ChatItem::new(call, Body::ToolDone { failed: false, output: clip(&output) })]
+        }
+        "session.tool.failed" if !call.is_empty() => {
+            let output = data["error"]["message"].as_str().unwrap_or("the tool failed");
+            vec![ChatItem::new(call, Body::ToolDone { failed: true, output: clip(output) })]
+        }
+        "session.step.failed" => {
+            let error = &data["error"];
+            let text = error["message"]
+                .as_str()
+                .or_else(|| error["type"].as_str())
+                .unwrap_or("the step failed");
+            vec![ChatItem::new(id, Body::Error { text: text.to_string() })]
+        }
+        "session.execution.interrupted" => {
+            vec![ChatItem::new(id, Body::Divider { text: "Interrupted".into() })]
+        }
+        _ => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod chat_tests {
+    use super::chat_items;
+    use crate::chat::Body;
+
+    fn one(line: &str) -> Vec<(String, Body)> {
+        chat_items(line, "9", "/w").into_iter().map(|i| (i.id, i.body)).collect()
+    }
+
+    #[test]
+    fn events_become_chat_items() {
+        assert_eq!(
+            one(
+                r#"{"type":"session.inbox.enqueued","data":{"item":{"type":"user","payload":{"text":"[fleet · orch] take #5"}}}}"#
+            ),
+            vec![(
+                "9:f0".into(),
+                Body::Fleet { from: "orch".into(), to_all: false, text: "take #5".into() }
+            )]
+        );
+        assert_eq!(
+            one(
+                r#"{"type":"session.text.ended","data":{"assistantMessageID":"m1","ordinal":0,"text":" Done. "}}"#
+            ),
+            vec![("m1.0".into(), Body::Assistant { text: "Done.".into() })]
+        );
+        assert_eq!(
+            one(r#"{"type":"session.tool.input.started","data":{"id":"t1","name":"shell"}}"#),
+            vec![("t1".into(), Body::Tool { name: "ran".into(), what: String::new() })]
+        );
+        assert_eq!(
+            one(
+                r#"{"type":"session.tool.called","data":{"id":"t1","input":{"command":"cargo test\nmore"}}}"#
+            ),
+            vec![("t1".into(), Body::ToolWhat { what: "cargo test".into() })]
+        );
+        assert_eq!(
+            one(
+                r#"{"type":"session.tool.success","data":{"id":"t1","content":[{"type":"text","text":"ok"}]}}"#
+            ),
+            vec![("t1".into(), Body::ToolDone { failed: false, output: "ok".into() })]
+        );
+        assert_eq!(
+            one(
+                r#"{"type":"session.step.failed","data":{"error":{"type":"provider.go-limit","message":"limit reached"}}}"#
+            ),
+            vec![("9".into(), Body::Error { text: "limit reached".into() })]
+        );
+        assert_eq!(
+            one(
+                r#"{"type":"session.inbox.enqueued","data":{"item":{"payload":{"text":"Your context was just compacted. Carry forward: x"}}}}"#
+            ),
+            vec![("9".into(), Body::Divider { text: "Context compacted".into() })]
+        );
+    }
+
+    #[test]
+    fn noise_is_skipped() {
+        for line in [
+            r#"{"type":"session.reasoning.ended","data":{"text":"thinking"}}"#,
+            r#"{"type":"session.instructions.updated","data":{"delta":"x"}}"#,
+            r#"{"type":"session.text.ended","data":{"text":"   "}}"#,
+            "not json",
+        ] {
+            assert!(one(line).is_empty(), "{line}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod chat_smoke {
+    /// `CHAT_SMOKE=<session.jsonl> cargo test --lib opencode::chat_smoke -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn counts_a_real_session() {
+        let Ok(path) = std::env::var("CHAT_SMOKE") else { return };
+        let page = crate::chat::read_page(std::path::Path::new(&path), None, |l, id| {
+            super::chat_items(l, id, "")
+        })
+        .unwrap();
+        let mut counts = std::collections::BTreeMap::<String, usize>::new();
+        for item in &page.items {
+            let kind = serde_json::to_value(item).unwrap()["kind"].as_str().unwrap().to_string();
+            *counts.entry(kind).or_default() += 1;
+        }
+        println!("{counts:?}");
     }
 }

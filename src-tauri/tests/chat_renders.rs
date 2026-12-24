@@ -87,3 +87,12 @@ fn an_empty_transcript_and_a_harness_without_chat() {
     assert!(chat.contains("disabled"), "Chat is clickable with nothing to read:\n{toggle}");
     assert!(toggle.contains("seg__opt seg__opt--on\">Terminal<"), "{toggle}");
 }
+
+#[test]
+fn a_call_named_before_its_input_gets_its_target_and_result() {
+    let Some(all) = rendered() else { return };
+    let filled = all["filled"].as_array().unwrap();
+    assert_eq!(filled.len(), 1, "{filled:?}");
+    assert_eq!(filled[0]["what"], "cargo test");
+    assert_eq!(filled[0]["done"]["output"], "ok");
+}
