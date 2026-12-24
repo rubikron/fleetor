@@ -22,6 +22,7 @@ The map a fresh session reads instead of launching explore agents. Every documen
 | [`runtime-layout.md`](./runtime-layout.md) | What lives under `~/.fleetor` and what bites? | current |
 | [`developing.md`](./developing.md) | How do I run the dev loop, the zero-token run, the tests and the probes? | current |
 | [`release-signing.md`](./release-signing.md) | How do I ship a Developer ID-signed, notarized DMG? (L1) | checklist, 2026-12 |
+| [`ui-testing.md`](./ui-testing.md) | How do I verify a UI change against the spec, state by state, without stalling on permissions? (D-308) | protocol, 2026-12 |
 | [`CLAUDE.template.md`](./CLAUDE.template.md) | What goes in a project's `CLAUDE.md` to make a session a collaborator rather than an executor? A template to copy. | template |
 
 `prompts/README.md` (beside the prompt files, not here) is the account of the briefs themselves. The `ui/` frontend has no map yet — that is WP-10 on the roadmap.
@@ -86,7 +87,7 @@ Each is stamped with the Claude Code version it measured; re-measure on a CC upd
 | [`design/brief.md`](./notes/design/brief.md) | The launch design brief: the user, each screen's jobs, the principles and constraints (D-258) | brief, 2026-12 |
 | [`design/wireframes.html`](./notes/design/wireframes.html) | Greyscale layout of the five launch screens and the drill-in sheet, agreed with their owners | wireframes, 2026-12 |
 | [`design/style-tiles.html`](./notes/design/style-tiles.html) | The three visual directions the operator picked from (D-302) | style tiles, 2026-12 |
-| [`design/prototype.html`](./notes/design/prototype.html) | Hi-fi of the launch screens in dark and light, and the clickable new-user and returning-user flows; the visual spec (D-305) | hi-fi, 2026-12 |
+| [`design/prototype.html`](./notes/design/prototype.html) | Every launch screen and state in dark and light, resizable and clickable; the visual spec (D-307) | hi-fi, 2026-12 |
 | [`design/receipt-card.html`](./notes/design/receipt-card.html) | The shareable task and run receipt cards and their rules (L12) | design, 2026-12 |
 | [`checkpoint-2026-12-05.html`](./notes/checkpoint-2026-12-05.html) | Release checkpoint: problems solved, harness parity, beta and public blockers, security issues, roadmap state (D-227, D-228) | snapshot, 2026-12-05 |
 | [`beta-stress-test.md`](./notes/beta-stress-test.md) | What to break before the first beta tester: core loop, harness parity, safety, resilience, views | checklist, 2026-12-05 |

@@ -9,6 +9,7 @@
   --canvas: #201d18;
   --panel: #24201a;
   --raised: #2b2620; /* cards, inputs and rows lifted off a panel */
+  --paper: #fbf8f3; /* the worktree viewer's page: light in both themes, as agent HTML assumes */
   --hover: #29251e;
   --active: #312c25;
 

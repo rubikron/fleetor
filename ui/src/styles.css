@@ -1242,7 +1242,7 @@ button.homepage__run:disabled { cursor: default; }
   cursor: pointer;
   font-weight: 600;
 }
-.pane-gate__go:hover { background: color-mix(in srgb, var(--needs-you) 88%, #fff); }
+.pane-gate__go:hover { background: color-mix(in srgb, var(--needs-you) 88%, white); }
 .pane-gate__alt {
   font-size: var(--t-small);
   color: var(--fg-dim);
@@ -1360,7 +1360,7 @@ button.homepage__run:disabled { cursor: default; }
 .seat-row__howto .mono {
   padding: 0 0.25rem;
   border-radius: 3px;
-  background: var(--bg-raise, rgba(127, 127, 127, 0.16));
+  background: var(--raised);
   user-select: all;
 }
 .seat-row__harness,
@@ -1874,7 +1874,7 @@ button.homepage__run:disabled { cursor: default; }
   line-height: 1.5;
 }
 .line:hover { background: var(--hover); }
-.line--rail { border-left-color: var(--needs-you); background: rgba(217, 119, 87, 0.06); }
+.line--rail { border-left-color: var(--needs-you); background: var(--needs-you-wash); }
 .line__seq { font-family: var(--mono); color: var(--fg-mute); font-size: var(--t-small); min-width: 2.125rem; text-align: right; font-variant-numeric: tabular-nums; }
 .line__kind {
   font-size: var(--t-label);

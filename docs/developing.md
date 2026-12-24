@@ -144,6 +144,8 @@ component is missing, because that is a deletion rather than an absent toolchain
 
 ## 3a. Screenshots
 
+For a UI change, follow [`ui-testing.md`](./ui-testing.md): which states to shoot, the pixel diff against master, and the real-app launcher.
+
 ```bash
 scripts/ui-shots.sh <outdir> [view ...]
 scripts/window-shot.sh <out.png>

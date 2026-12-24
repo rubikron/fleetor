@@ -1,5 +1,12 @@
 // Stands in for Tauri's bridge: answers every command and event from the generated fixtures,
 // then drives the app to the view named in the URL. Runs before the app bundle.
+// A blinking caret would make identical runs differ (docs/ui-testing.md).
+document.addEventListener("DOMContentLoaded", () => {
+  const style = document.createElement("style");
+  style.textContent = "* { caret-color: transparent !important; }";
+  document.head.appendChild(style);
+});
+
 (function () {
   const q = new URLSearchParams(location.search);
   const view = q.get("view") || "home";
