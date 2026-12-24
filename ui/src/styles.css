@@ -3077,3 +3077,14 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .bbody[hidden] { display: none; }
 .bbody > .pane-slot { flex: 1; margin: 0; border: 0; border-radius: 0; }
 .bbody .pane__head { display: none; }
+
+/* The Landing tab (D-307): three boxes joined by the step between them. */
+.lp { display: flex; flex-direction: column; padding: 0.7778rem 0.8889rem; font-size: 0.7222rem; color: var(--fg); }
+.lp__note { margin: 0; padding: 0.7778rem 0.8889rem; color: var(--fg-dim); font-size: 0.7222rem; }
+.lp__box { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5556rem 0.6667rem; display: flex; flex-direction: column; gap: 0.3333rem; }
+.lp__box h4 { margin: 0; font-size: var(--t-label); color: var(--fg-mute); font-weight: 500; }
+.lp__r { display: flex; justify-content: space-between; gap: 0.4444rem; border-top: 1px solid var(--border); padding-top: 0.3333rem; }
+.lp__v { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-dim); }
+.lp__none { color: var(--fg-mute); }
+.lp__down { text-align: center; color: var(--fg-mute); padding: 0.2222rem 0; }
+.lp__v.rv-aware { color: var(--aware); }

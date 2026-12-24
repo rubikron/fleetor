@@ -68,7 +68,7 @@ export function RunReview({
     if (land?.state !== "ready") return;
     setLanding(true);
     landRun(run, { into: land.into, into_tip: land.into_tip, from_tip: land.from_tip })
-      .then(setLand, (e) => setLand({ state: "refused", why: String(e), paths: [] }))
+      .then(setLand, (e) => setLand({ state: "refused", why: String(e), paths: [], conflict: false }))
       .finally(() => setLanding(false));
   };
   useEffect(() => {
