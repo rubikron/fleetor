@@ -169,24 +169,34 @@ impl FleetSeats {
         Ok(self)
     }
 
-    /// This selection with every seat a past run recorded put back on what it ran
-    /// (D-095). A seat the run never placed, or one on a harness this build lacks,
-    /// keeps the gate's pick.
+    /// The seats a past run ended with, each on what it ran (D-095, D-443). A
+    /// worker the run never placed comes back off, and a recorded one comes back
+    /// even if the gate has since switched it off. A seat on a harness this build
+    /// lacks keeps the gate's pick, and the reopen gate refuses it anyway. An
+    /// empty record changes nothing.
     fn with_recorded(
         mut self,
         recorded: &std::collections::BTreeMap<String, runs::PaneRecord>,
     ) -> Self {
-        let slots = fleetor_core::pane::WORKER_SLOTS.iter().map(|&slot| PaneId::Worker(slot));
-        let seats = std::iter::once(Some(&mut self.orch))
-            .chain(self.workers.iter_mut().map(Option::as_mut));
-        for (pane, seat) in std::iter::once(PaneId::Orch).chain(slots).zip(seats) {
-            let Some(seat) = seat else { continue };
-            let Some(rec) = recorded.get(&pane.to_string()) else { continue };
-            if harness::by_name(&rec.harness).is_none() {
-                continue;
-            }
-            seat.harness = rec.harness.clone();
-            seat.model = rec.model.clone();
+        if recorded.is_empty() {
+            return self;
+        }
+        let placeable = |pane: PaneId| {
+            recorded
+                .get(&pane.to_string())
+                .filter(|rec| harness::by_name(&rec.harness).is_some())
+                .map(|rec| SeatChoice { harness: rec.harness.clone(), model: rec.model.clone() })
+        };
+        if let Some(orch) = placeable(PaneId::Orch) {
+            self.orch = orch;
+        }
+        for (&slot, seat) in fleetor_core::pane::WORKER_SLOTS.iter().zip(self.workers.iter_mut()) {
+            let pane = PaneId::Worker(slot);
+            *seat = match placeable(pane) {
+                Some(choice) => Some(choice),
+                None if recorded.contains_key(&pane.to_string()) => seat.take(),
+                None => None,
+            };
         }
         self
     }
@@ -3452,7 +3462,7 @@ mod tests {
             let fleet = slot.as_ref()?;
             Some((
                 fleet.seats.orch.model.clone(),
-                fleet.seats.workers[0].as_ref().unwrap().model.clone(),
+                fleet.seats.workers[0].as_ref().and_then(|w| w.model.clone()),
                 fleet.target.get(),
             ))
         }
@@ -3563,11 +3573,7 @@ mod tests {
             Some("claude-recorded"),
             "a reopen places what the run recorded"
         );
-        assert_eq!(
-            workers.as_deref(),
-            Some("claude-gate"),
-            "a seat with no record keeps the gate's pick"
-        );
+        assert_eq!(workers, None, "the run never placed a worker, so none comes back (D-443)");
         assert_eq!(target, repo_a);
         assert_eq!(
             bench.gate.seats().orch.model,
@@ -3613,7 +3619,13 @@ mod tests {
         bench.reopen(&first).expect("the first run reopens");
         assert_eq!(startup(), Startup::ReopenedResume, "a reopen follows the setting");
         assert_eq!(set_startup_tasks_at(&config, false), Ok(false));
-        bench.reopen(&first).expect("the first run reopens again");
+        bench.fresh();
+        let newest = runs::list(&bench.runs_dir())
+            .into_iter()
+            .find(|r| r.reopened > 0)
+            .expect("the reopened lineage")
+            .id;
+        bench.reopen(&newest).expect("the lineage reopens again from its newest sitting");
         assert_eq!(startup(), Startup::ReopenedAsk);
 
         std::fs::write(&config, r#"{"startup_tasks":"true"}"#).unwrap();
@@ -3853,12 +3865,18 @@ mod tests {
             "config is not written"
         );
 
+        bench.fresh();
+        let newest = runs::list(&bench.runs_dir())
+            .into_iter()
+            .find(|r| r.reopened > 0)
+            .expect("repo A's lineage")
+            .id;
         std::fs::remove_dir_all(&repo_a).unwrap();
-        let gone = bench.reopen(&on_a).expect_err("its folder is gone");
+        let gone = bench.reopen(&newest).expect_err("its folder is gone");
         assert!(!gone.torn_down && gone.reason.contains("no longer a folder"), "{gone:?}");
         assert_eq!(
             bench.placing().unwrap().2,
-            repo_a,
+            repo_b,
             "the live fleet is the one that was running"
         );
     }
@@ -3926,23 +3944,17 @@ mod tests {
         );
     }
 
-    /// **A reopen places what the run recorded** (D-095): harness and model come
-    /// from the record; a seat with no record, or on a harness
-    /// this build lacks, keeps the gate's pick.
+    /// **A reopen places the seats the run ended with** (D-095, D-443): harness
+    /// and model come from the record, an unrecorded worker comes back off, and a
+    /// seat on a harness this build lacks keeps the gate's pick.
     #[test]
     fn recorded_seats_replace_the_gates_pick() {
         let claude = harness::claude_code().spec().name;
         let codex = crate::placement::codex::codex().spec().name;
-        let record = |harness: &str, model: Option<&str>| runs::PaneRecord {
-            harness: harness.to_string(),
-            model: model.map(str::to_string),
-            transcript_format: String::new(),
-            session_id: None,
-        };
         let recorded = std::collections::BTreeMap::from([
-            ("orch".to_string(), record(codex, Some("gpt-x"))),
-            ("worker-1".to_string(), record(codex, None)),
-            ("worker-2".to_string(), record("gamma-cli", Some("g"))),
+            ("orch".to_string(), pane_record(codex, Some("gpt-x"))),
+            ("worker-1".to_string(), pane_record(codex, None)),
+            ("worker-2".to_string(), pane_record("gamma-cli", Some("g"))),
         ]);
 
         let seats = seats_on(claude, claude).with_recorded(&recorded);
@@ -3953,8 +3965,50 @@ mod tests {
         );
         let w1 = seats.workers[0].as_ref().unwrap();
         assert_eq!((w1.harness.as_str(), w1.model.as_deref()), (codex, None));
-        for kept in seats.workers[1..].iter().flatten() {
-            assert_eq!((kept.harness.as_str(), kept.model.as_deref()), (claude, Some("m")));
+        let w2 = seats.workers[1].as_ref().expect("an unplaceable record keeps the gate's pick");
+        assert_eq!((w2.harness.as_str(), w2.model.as_deref()), (claude, Some("m")));
+        assert_eq!(seats.workers[2..], [None, None], "the run never placed worker-3 or worker-4");
+    }
+
+    /// A seat switched off in the gate after the run still comes back (D-443).
+    #[test]
+    fn a_recorded_seat_the_gate_has_since_switched_off_comes_back() {
+        let claude = harness::claude_code().spec().name;
+        let mut gate = seats_on(claude, claude);
+        gate.workers[2] = None;
+        let recorded = std::collections::BTreeMap::from([
+            ("orch".to_string(), pane_record(claude, None)),
+            ("worker-3".to_string(), pane_record(claude, Some("sonnet"))),
+        ]);
+
+        let seats = gate.with_recorded(&recorded);
+
+        let w3 = seats.workers[2].as_ref().expect("worker-3 was in the run");
+        assert_eq!(w3.model.as_deref(), Some("sonnet"));
+    }
+
+    /// A seat orch added mid-run comes back too (D-247). Waits on WP-40's
+    /// dynamic slots: `WORKER_SLOTS` has no fifth worker yet.
+    #[test]
+    #[ignore = "waits on WP-40 (S2): worker slots are fixed at four"]
+    fn a_seat_orch_added_comes_back() {
+        let claude = harness::claude_code().spec().name;
+        let recorded = std::collections::BTreeMap::from([
+            ("orch".to_string(), pane_record(claude, None)),
+            ("worker-5".to_string(), pane_record(claude, None)),
+        ]);
+
+        let seats = seats_on(claude, claude).with_recorded(&recorded);
+
+        assert!(seats.workers.get(4).is_some_and(Option::is_some), "worker-5 was in the run");
+    }
+
+    fn pane_record(harness: &str, model: Option<&str>) -> runs::PaneRecord {
+        runs::PaneRecord {
+            harness: harness.to_string(),
+            model: model.map(str::to_string),
+            transcript_format: String::new(),
+            session_id: None,
         }
     }
 
