@@ -132,7 +132,7 @@ section>h2{font-size:18px;margin:0 0 4px}
 <!-- 1 FIRST LAUNCH -->
 <section id="s1">
 <h2>1 · First launch</h2>
-<p class="owner">Behaviour: S4 (WP-43). Decisions: D-250, D-110.</p>
+<p class="owner">Behaviour: S4 (WP-43). Decisions: D-250, D-360, D-110.</p>
 <div class="row">
 <div class="win">
   <div class="title"><span class="lights"><i></i><i></i><i></i></span>fleetor</div>
@@ -146,9 +146,8 @@ section>h2{font-size:18px;margin:0 0 4px}
     </aside>
     <main class="start">
       <div class="startcard">
-        <h3><span class="c">1</span>What are you taking on?</h3>
+        <h3><span class="c">1</span>Open a folder</h3>
         <div style="display:flex;gap:8px"><div class="field mono" style="flex:1"><span class="c">2</span>~/code/my-repo</div><span class="btn">Choose folder…</span><span class="btn">New folder</span></div>
-        <div class="field goal">Describe the goal in your own words…</div>
         <div class="fleetline"><span class="c">3</span>Fleet: orch <span class="mono">claude-code</span> · 3 workers <span class="mono">claude-code, codex, opencode</span> · network: defaults <a>change</a></div>
         <div style="display:flex;align-items:center;gap:10px"><span class="btn p" style="height:36px;padding:0 22px"><span class="c" style="background:#fff;color:var(--ink)">4</span>Start</span><span style="font-size:12px;color:var(--g5)">Workers read the repo, but write nothing until you approve the order.</span></div>
       </div>
@@ -156,9 +155,9 @@ section>h2{font-size:18px;margin:0 0 4px}
   </div>
 </div>
 <div class="notes"><ol>
-<li><b>One question, centred on the canvas.</b> No rail content yet, no panels. The rail is present so the next screen does not jump.</li>
+<li><b>One step, centred on the canvas.</b> No goal box: the goal is the operator's first message to orch after Start (D-360). No rail content yet, no panels; the rail is present so the next screen does not jump. Heading copy is S4's.</li>
 <li><b>Folder row:</b> native picker plus "New folder"; the path is mono.</li>
-<li><b>One collapsed fleet line.</b> Orch's seat pick (D-248) and network (D-263) behind "change", which opens a sheet. No model picker unless asked for.</li>
+<li><b>One collapsed fleet line.</b> "change" opens a sheet with orch's seat pick (D-248), network (D-263) and per-run limits (D-259). No model picker unless asked for.</li>
 <li><b>Start is the only primary action.</b> The line under it states the scout rule in plain words. If no CLI is logged in, this area becomes the setup message (D-194 state).</li>
 </ol></div>
 </div>
@@ -184,7 +183,7 @@ section>h2{font-size:18px;margin:0 0 4px}
       <div class="orch">
         <div class="ph"><span class="c">1</span><b>orch</b><span class="mono">claude-code · opus</span><span class="tog"><span class="on">Chat</span><span>Terminal</span></span></div>
         <div class="chat">
-          <div class="msg me"><div class="who">you</div>Add a per-tenant rate limiter to the API gateway.</div>
+          <div class="msg me"><div class="who">you · first message</div>Add a per-tenant rate limiter to the API gateway.</div>
           <div class="msg"><div class="who">orch</div><div class="ln l"></div><div class="ln m"></div></div>
           <div class="tool">fleet order --section situation</div>
           <div class="msg"><div class="who">orch</div><div class="ln l"></div><div class="ln s"></div></div>
@@ -206,7 +205,7 @@ section>h2{font-size:18px;margin:0 0 4px}
   </div>
 </div>
 <div class="notes"><ol>
-<li><b>Orch column, left, the same on every run screen.</b> Chat | Terminal toggle in its head (D-255); composer at the foot. Its width is shared by ideation and the overview so approval does not move it.</li>
+<li><b>Orch column, left, the same on every run screen.</b> Chat | Terminal toggle in its head (D-255); composer at the foot. After Start the operator lands here, and the composer's placeholder asks "What are you taking on?"; their first message is the goal (D-360). Its width is shared by ideation and the overview so approval does not move it.</li>
 <li><b>Scouts as one quiet line</b>, not panes. Drilling in opens a sheet (3b).</li>
 <li><b>The order is the right panel</b>, typeset (the only typeset surface). Intent is the one field the operator writes; the rest renders from orch's file. Section list follows S3's schema pick.</li>
 <li><b>Approve is pinned</b> at the panel's foot. At approval the panel swaps to the overview in place.</li>
@@ -395,7 +394,7 @@ section>h2{font-size:18px;margin:0 0 4px}
 <div class="notes"><ol>
 <li><b>The last run leads</b>, as one card on the canvas; no orch column because no fleet is running. States S8 owns: normal, "can't continue" (reason line, New goal primary), and "running now" (only "Go to the fleet").</li>
 <li><b>The handoff</b> is orch's last message to the operator, quoted.</li>
-<li><b>Continue is the primary action</b>; it lands on ideation (screen 2) with an unsent draft in orch's composer, outlined in the aware colour (gold), since nothing is sent until the operator sends it.</li>
+<li><b>Continue is the primary action</b>; it lands on the phase the run was left in (screen 2 or 3), with an unsent draft in orch's composer, outlined in the aware colour (gold), since nothing is sent until the operator sends it.</li>
 <li><b>History below</b>, one row per lineage; rows that cannot reopen say why and offer no Open. Deleting confirms in a sheet.</li>
 </ol></div>
 </div>

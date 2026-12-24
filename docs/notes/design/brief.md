@@ -12,8 +12,8 @@ Each screen has things to consume, things to act on, and things it deliberately 
 
 | Screen (owner) | Consume | Act | Not here |
 |---|---|---|---|
-| First launch (S4) | folder, goal box, one collapsed fleet line | pick folder, type goal, Start; "change" for seats and network | model pickers by default, settings, history |
-| Ideation (S3) | orch's conversation, the live order, a quiet scouts line | talk to orch, write the intent, Approve, Shelve | worker terminals, tasks, diffs |
+| First launch (S4) | folder, one collapsed fleet line | pick folder, Start; "change" for seats, network and limits | model pickers by default, settings, history |
+| Ideation (S3) | orch's conversation, the live order, a quiet scouts line | send the goal as the first message, talk to orch, write the intent, Approve, Shelve | worker terminals, tasks, diffs |
 | Running overview (S5) | needs-you, goal progress, one row per seat, who talks to whom | message orch, resolve needs-you, drill in, stop | live scrolling terminals, interrupts, the full feed, diffs, model picking, settings |
 | After-run review (S6) | order against outcome, receipts, rework, interventions, open blocks, failure modes | accept a finding as a standing order, land to trunk | grades, agent-written verdicts |
 | Returning home (S8) | last-run card (goal, handoff, counts, seats), history | Continue this goal, New goal, read the review | run controls, stats |
