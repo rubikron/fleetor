@@ -31,8 +31,11 @@ pub struct Reading {
     /// Priced spend so far; harnesses that report no price add nothing.
     pub spent_usd: f64,
     pub elapsed_min: u64,
-    /// Failed `fleet done` receipts per task and seat in this run.
+    /// Failed `fleet done` receipts per task and seat in this run, less any the
+    /// operator allowed past.
     pub failed: Vec<(u64, PaneId, u32)>,
+    /// The same, counting every failure; differs from `failed` after an Allow.
+    pub total_failed: Vec<(u64, PaneId, u32)>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -59,7 +62,8 @@ pub fn breaches(limits: &Limits, r: &Reading) -> Vec<Breach> {
             key: "limit:spend".into(),
             seat: None,
             task: None,
-            text: format!("Spend reached ${:.2} of the ${cap:.2} limit.", r.spent_usd),
+            // `+ 0.0` turns the empty sum's -0.0 into 0.0, so it never prints "$-0.00".
+            text: format!("Spend reached ${:.2} of the ${cap:.2} limit.", r.spent_usd + 0.0),
         });
     }
     if let Some(cap) = limits.time_min.filter(|cap| r.elapsed_min >= *cap) {
@@ -79,13 +83,18 @@ pub fn breaches(limits: &Limits, r: &Reading) -> Vec<Breach> {
             }
         }
         for (task, (pane, n)) in tasks {
+            let total =
+                r.total_failed.iter().find(|(t, p, _)| *t == task && *p == pane).map_or(n, |f| f.2);
+            let failed = if total > n {
+                format!("failed {n} more times since you allowed more ({total} in all)")
+            } else {
+                format!("failed {n} times")
+            };
             out.push(Breach {
                 key: format!("limit:attempts:{task}"),
                 seat: Some(pane),
                 task: Some(task),
-                text: format!(
-                    "{pane}'s check on task #{task} failed {n} times, the limit is {cap}."
-                ),
+                text: format!("{pane}'s check on task #{task} {failed}, the limit is {cap}."),
             });
         }
     }
@@ -319,11 +328,19 @@ mod tests {
     #[test]
     fn each_limit_breaches_at_its_cap_and_not_before() {
         let l = Limits::default();
-        let under =
-            Reading { spent_usd: 24.99, elapsed_min: 239, failed: vec![(7, PaneId::Worker(2), 2)] };
+        let under = Reading {
+            spent_usd: 24.99,
+            elapsed_min: 239,
+            failed: vec![(7, PaneId::Worker(2), 2)],
+            ..Default::default()
+        };
         assert!(breaches(&l, &under).is_empty());
-        let over =
-            Reading { spent_usd: 25.0, elapsed_min: 240, failed: vec![(7, PaneId::Worker(2), 3)] };
+        let over = Reading {
+            spent_usd: 25.0,
+            elapsed_min: 240,
+            failed: vec![(7, PaneId::Worker(2), 3)],
+            ..Default::default()
+        };
         let keys: Vec<_> = breaches(&l, &over).into_iter().map(|b| (b.scope(), b.key)).collect();
         assert_eq!(
             keys,
@@ -338,8 +355,12 @@ mod tests {
     #[test]
     fn an_absent_limit_never_breaches() {
         let none = Limits { spend_usd: None, time_min: None, attempts: None };
-        let r =
-            Reading { spent_usd: 1e9, elapsed_min: u64::MAX, failed: vec![(1, PaneId::Orch, 99)] };
+        let r = Reading {
+            spent_usd: 1e9,
+            elapsed_min: u64::MAX,
+            failed: vec![(1, PaneId::Orch, 99)],
+            ..Default::default()
+        };
         assert!(breaches(&none, &r).is_empty());
     }
 
@@ -449,6 +470,21 @@ mod tests {
         assert_eq!(order_update(&view, Some(&mark)), None, "a pending amendment changes nothing");
         view.amendments[0].status = AmendmentStatus::Accepted;
         assert!(order_update(&view, Some(&mark)).is_some(), "an accepted one applies again");
+    }
+
+    #[test]
+    fn an_empty_spend_prints_zero_and_an_allow_says_more_times() {
+        let none = Reading { spent_usd: -0.0, ..Default::default() };
+        let spend = breaches(&Limits { spend_usd: Some(0.0), ..Limits::default() }, &none);
+        assert_eq!(spend[0].text, "Spend reached $0.00 of the $0.00 limit.");
+
+        let allowed = Reading {
+            failed: vec![(7, PaneId::Worker(1), 3)],
+            total_failed: vec![(7, PaneId::Worker(1), 6)],
+            ..Default::default()
+        };
+        let text = &breaches(&Limits::default(), &allowed)[0].text;
+        assert!(text.contains("failed 3 more times since you allowed more (6 in all)"), "{text}");
     }
 
     #[test]
