@@ -42,6 +42,7 @@ pub mod scoreboard;
 pub mod seat_pick;
 pub mod testbed;
 pub mod timeline;
+pub mod worktree_docs;
 
 use std::sync::Arc;
 
@@ -206,6 +207,9 @@ pub fn run() {
             fleet::fleet_stage_git,
             fleet::fleet_task_timeline,
             fleet::fleet_task,
+            fleet::fleet_order,
+            fleet::worktree_docs,
+            fleet::worktree_doc,
             fleet::startup_tasks_get,
             fleet::startup_tasks_set,
             fleet::runs_list,

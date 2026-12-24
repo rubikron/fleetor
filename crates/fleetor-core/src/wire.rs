@@ -15,6 +15,7 @@
 //! `Assign` and `FleetStatus` in particular were not kept "just in case": they
 //! are the seed of the ticket system growing back.
 
+use crate::order::OrderView;
 use crate::pane::{PaneEntry, PaneId};
 use crate::task::{TaskRecord, TaskStatus};
 use serde::{Deserialize, Serialize};
@@ -107,6 +108,9 @@ pub enum Op {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         goal: Option<u64>,
     },
+    /// `fleet order …` and the operator's order acts (WP-42). Reaches the run
+    /// log and never a terminal. → [`OpResult::Order`].
+    Order { action: OrderAction },
     /// `fleet roster` — every pane and its state. → [`OpResult::Roster`].
     Roster,
     /// `fleet seat add --reason "…"` — orch only (D-247). → [`OpResult::Recorded`]
@@ -122,6 +126,41 @@ pub enum SeatAction {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         asked_by: Option<PaneId>,
     },
+}
+
+/// What `fleet order` does. `Intent`, `Approve` and `Shelve` are the
+/// operator's alone (D-341); the hub refuses them from any pane.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum OrderAction {
+    /// Replace the whole draft with this file's text.
+    Draft {
+        text: String,
+    },
+    Show,
+    Intent {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        purpose: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end_state: Option<String>,
+    },
+    /// Propose a numbered change to the approved order: the whole new body.
+    Amend {
+        seats: Vec<PaneId>,
+        note: String,
+        text: String,
+    },
+    /// The operator's Accept (`accept: true`) or Reject of amendment `n`.
+    Decide {
+        n: u64,
+        accept: bool,
+    },
+    /// Approve the latest draft; `draft` must name it when given.
+    Approve {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        draft: Option<u64>,
+    },
+    Shelve,
 }
 
 /// Which of the three things `fleet task` does. Nested under [`Op::Task`] rather
@@ -240,14 +279,14 @@ pub enum TaskAction {
 }
 
 /// The server→client reply to one [`Request`]. `id` echoes the request's id.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Response {
     pub id: String,
     #[serde(flatten)]
     pub result: OpResult,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "result", rename_all = "snake_case")]
 pub enum OpResult {
     /// The outcome of a send/broadcast/reply. `accepted` is true when the target
@@ -299,6 +338,8 @@ pub enum OpResult {
     },
     /// Every pane and its state (`Roster`).
     Roster { panes: Vec<PaneEntry> },
+    /// The order as it stands after the op.
+    Order { order: Box<OrderView> },
     /// The op could not be served (unknown pane, nothing to reply to, no app).
     Error { message: String },
 }

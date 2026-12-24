@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WP-42 — the order: picks and mockups</title>
+<style>
+:root {
+  --bg: #f7f2ea; --surface: #efe7d8; --surface-2: #e9dfcd;
+  --fg: #2b2318; --fg-dim: #453c30; --fg-mute: #5a5244;
+  --coral: #a84c2a; --gold: #93691f; --green: #4f7a3d;
+  --border: #d9c9a8; --border-soft: #e3d6b9;
+  --term: #201d18; --term-fg: #e9e7e2; --term-mute: #b6aa96;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --serif: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
+  --t-label: 0.72rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1813; --surface: #201d18; --surface-2: #29251e;
+    --fg: #e9e7e2; --fg-dim: #c2baae; --fg-mute: #b6aa96;
+    --coral: #d97757; --gold: #c69a4e; --green: #7fa36a;
+    --border: #383229; --border-soft: #2c2720; --term: #161410;
+    color-scheme: dark;
+  }
+}
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 1rem; line-height: 1.55; }
+.page { max-width: 72rem; margin-inline: auto; padding: 40px 20px 80px; display: flex; flex-direction: column; gap: 64px; }
+section { display: flex; flex-direction: column; gap: 18px; }
+h1, h2, h3, h4, p, ul, ol { margin: 0; }
+h1 { font-size: 2rem; line-height: 1.15; }
+h2 { font-size: 1.3rem; }
+h3 { font-size: 1rem; }
+.prose { max-width: 68ch; color: var(--fg-dim); }
+.label { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-mute); }
+code, .mono { font-family: var(--mono); font-size: 0.9em; }
+.ask { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 14px; }
+.ask div { border-top: 2px solid var(--fg); padding-top: 8px; font-size: 0.9rem; color: var(--fg-dim); }
+.ask b { display: block; color: var(--fg); }
+.rec { font-family: var(--mono); font-size: var(--t-label); text-transform: uppercase; letter-spacing: 0.06em; color: var(--green); border: 1px solid var(--green); border-radius: 999px; padding: 1px 8px; margin-left: 8px; vertical-align: 2px; }
+.opt { border: 1px solid var(--border); border-radius: 8px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; background: var(--surface); }
+.opt.is-rec { border-color: var(--green); }
+.opt-cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; }
+.pc { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; font-size: 0.88rem; color: var(--fg-dim); }
+.pc p::before { font-family: var(--mono); margin-right: 6px; }
+.pc .pro::before { content: "+"; color: var(--green); }
+.pc .con::before { content: "−"; color: var(--coral); }
+pre { margin: 0; font-family: var(--mono); font-size: 0.76rem; line-height: 1.5; background: var(--bg); border: 1px solid var(--border-soft); border-radius: 6px; padding: 10px 12px; overflow-x: auto; white-space: pre; color: var(--fg-dim); }
+pre .k { color: var(--gold); }
+pre .h { color: var(--fg); font-weight: 600; }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th { text-align: left; font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-mute); border-bottom: 2px solid var(--fg); padding: 6px 8px; }
+td { border-bottom: 1px solid var(--border-soft); padding: 7px 8px; vertical-align: top; color: var(--fg-dim); }
+td:first-child { color: var(--fg); white-space: nowrap; }
+
+/* app frame */
+.mock { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bg); min-width: 880px; }
+.mock-wrap { overflow-x: auto; }
+.mock-bar { display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.mock-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--border); }
+.mock-bar span { margin-left: 8px; }
+.canvas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); min-height: 520px; }
+.tui { background: var(--term); color: var(--term-fg); font-family: var(--mono); font-size: 0.74rem; line-height: 1.6; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.tui .who { color: var(--term-mute); }
+.tui .op { color: #d97757; }
+.tui .dim { color: var(--term-mute); }
+.tui .grow { flex: 1; }
+.tui .prompt { border: 1px solid #383229; border-radius: 4px; padding: 6px 8px; color: var(--term-mute); }
+.state-cap { font-size: 0.88rem; color: var(--fg-dim); max-width: 70ch; }
+.state-cap b { color: var(--fg); }
+
+/* the order: typeset */
+.order { display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--bg); min-width: 0; }
+.o-scroll { padding: 22px 30px 18px; display: flex; flex-direction: column; gap: 18px; flex: 1; font-family: var(--serif); font-size: 0.95rem; line-height: 1.55; color: var(--fg); }
+.o-head { display: flex; align-items: baseline; gap: 10px; font-family: var(--sans); }
+.o-head .grow { flex: 1; }
+.o-meta { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.o-title { font-family: var(--serif); font-size: 1.45rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.005em; }
+.o-sec { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: 0 6px; }
+.o-sec > .n { font-family: var(--serif); color: var(--fg-mute); font-variant-numeric: oldstyle-nums; padding-top: 1px; }
+.o-sec h4 { font-family: var(--sans); font-size: var(--t-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--fg-mute); font-weight: 600; margin-bottom: 4px; }
+.o-sec p + p { margin-top: 4px; }
+.o-sec ol, .o-sec ul { display: flex; flex-direction: column; gap: 5px; }
+.o-sec ol { list-style: decimal; padding-left: 1.2rem; }
+.o-sec ul { list-style: none; }
+.o-sec ul li::before { content: "— "; color: var(--fg-mute); }
+.o-check { display: block; font-family: var(--mono); font-size: 0.74rem; color: var(--fg-mute); }
+.o-check b { font-weight: 400; color: var(--fg-dim); }
+.o-term { font-style: italic; color: var(--fg-dim); }
+.o-intent { border: 1px dashed var(--border); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.o-intent .row { display: grid; grid-template-columns: 5.8rem minmax(0, 1fr); gap: 8px; }
+.o-intent .key { font-family: var(--sans); font-size: 0.78rem; color: var(--fg-mute); padding-top: 2px; }
+.you { font-family: var(--mono); font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--fg-mute); border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; margin-left: 6px; }
+.suggest { font-family: var(--sans); font-size: 0.82rem; color: var(--fg-dim); border-left: 2px solid var(--border); padding-left: 8px; }
+.suggest .lnk { font-weight: 600; color: var(--fg); text-decoration: underline; text-underline-offset: 3px; margin-left: 6px; }
+.limits { display: flex; gap: 18px; font-family: var(--sans); font-size: 0.85rem; color: var(--fg-dim); }
+.limits b { font-family: var(--serif); font-size: 1rem; color: var(--fg); font-weight: 600; margin-right: 4px; }
+.from-last { font-family: var(--mono); font-size: 0.68rem; color: var(--fg-mute); margin-left: 6px; }
+.o-foot { border-top: 1px solid var(--border); padding: 10px 30px; display: flex; align-items: center; gap: 10px; font-size: 0.82rem; color: var(--fg-mute); background: var(--surface); }
+.o-foot .grow { flex: 1; }
+.btn { border: 1px solid var(--border); border-radius: 5px; padding: 5px 12px; color: var(--fg); background: var(--bg); white-space: nowrap; font-size: 0.85rem; }
+.btn.ink { background: var(--fg); border-color: var(--fg); color: var(--bg); font-weight: 600; }
+.btn.danger { border-color: var(--fg); font-weight: 600; }
+.status { font-family: var(--mono); font-size: var(--t-label); text-transform: uppercase; letter-spacing: 0.08em; }
+.status.ok { color: var(--green); }
+.amend { border: 1px solid var(--coral); border-left-width: 3px; border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-family: var(--sans); font-size: 0.86rem; color: var(--fg-dim); }
+.amend .top { display: flex; align-items: baseline; gap: 8px; }
+.amend .top b { color: var(--coral); font-family: var(--mono); font-size: var(--t-label); text-transform: uppercase; letter-spacing: 0.08em; }
+.amend .top .grow { flex: 1; }
+.seat { font-family: var(--mono); font-size: 0.7rem; border: 1px solid var(--border); border-radius: 999px; padding: 0 7px; color: var(--fg); }
+.ins { text-decoration: underline; text-decoration-color: var(--coral); text-underline-offset: 3px; }
+.del { text-decoration: line-through; color: var(--fg-mute); }
+.mark { font-family: var(--mono); font-size: 0.66rem; color: var(--coral); margin-left: 4px; vertical-align: 1px; }
+.amend-old { font-family: var(--sans); font-size: 0.8rem; color: var(--fg-mute); }
+
+/* viewer */
+.pane-head { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+.pane-head .grow { flex: 1; }
+.tabs { display: flex; gap: 2px; border: 1px solid var(--border); border-radius: 6px; padding: 2px; font-size: 0.8rem; }
+.tabs span { padding: 2px 10px; border-radius: 4px; color: var(--fg-mute); }
+.tabs .on { background: var(--surface-2); color: var(--fg); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); min-height: 470px; }
+.chat { padding: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 0.86rem; }
+.msg { border: 1px solid var(--border-soft); border-radius: 6px; padding: 8px 10px; color: var(--fg-dim); background: var(--surface); }
+.msg .from { font-family: var(--mono); font-size: 0.7rem; color: var(--fg-mute); display: block; margin-bottom: 2px; }
+.tool { font-family: var(--mono); font-size: 0.74rem; color: var(--fg-mute); border-left: 2px solid var(--border); padding-left: 8px; }
+.chat .grow { flex: 1; }
+.composer { border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; color: var(--fg-mute); font-size: 0.82rem; }
+.side { border-left: 1px solid var(--border); display: grid; grid-template-rows: auto auto 1fr; background: var(--surface); min-width: 0; }
+.side-head { display: flex; align-items: baseline; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--border-soft); }
+.side-head .grow { flex: 1; }
+.files { display: flex; flex-direction: column; padding: 4px 6px; border-bottom: 1px solid var(--border-soft); }
+.file { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 4px 6px; border-radius: 4px; font-size: 0.82rem; }
+.file.on { background: var(--surface-2); }
+.file .kind { font-family: var(--mono); font-size: 0.66rem; color: var(--fg-mute); }
+.file .path { font-family: var(--mono); font-size: 0.76rem; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file .age { font-family: var(--mono); font-size: 0.68rem; color: var(--fg-mute); }
+.frame-wrap { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
+.frame-cap { font-family: var(--mono); font-size: 0.66rem; color: var(--fg-mute); }
+.frame { border: 1px solid var(--border); border-radius: 6px; background: #fbf8f3; color: #2b2318; padding: 16px; flex: 1; display: flex; flex-direction: column; gap: 12px; font-size: 0.8rem; }
+.frame h5 { margin: 0; font-size: 0.9rem; }
+.flow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.box { border: 1.5px solid #2b2318; border-radius: 6px; padding: 6px 10px; background: #fff; }
+.arrow { color: #5a5244; }
+.box.hl { border-color: #a84c2a; }
+.note-s { color: #5a5244; font-size: 0.74rem; }
+</style>
+</head>
+<body>
+<main class="page">
+
+<section>
+  <span class="label">WP-42 · S3 · for approval</span>
+  <h1>The order: four things I need from you</h1>
+  <p class="prose">This page has everything that's expensive to reverse in one place. Decisions already made are listed at the bottom for reference. Reply with your picks, for example "1: option 1, 2: ok, 3: ok, 4: option 1", plus any changes.</p>
+  <div class="ask">
+    <div><b>1 · Pick the order's file syntax</b>What orch writes, what <code>order.md</code> looks like, what S4–S7 parse.</div>
+    <div><b>2 · Approve the order panel</b>Four states: drafting, a small fix, a pending amendment, Shelve.</div>
+    <div><b>3 · Approve the worktree viewer</b>The side panel beside a worker's chat.</div>
+    <div><b>4 · Pick the Markdown library</b>A new UI dependency, shared by the panel and the viewer.</div>
+  </div>
+</section>
+
+<!-- ============================== 1 ============================== -->
+<section id="pick-1">
+  <span class="label">1 · Pick</span>
+  <h2>The order's file syntax</h2>
+  <p class="prose">The fields are the same in every option; the field list is in <code>docs/notes/order-schema.md</code>. Only three fields are required: purpose, end state and check. That's the three-line order for a small fix. Each option shows the same large goal on the left and the small fix on the right.</p>
+
+  <div class="opt is-rec">
+    <h3>Option 1 · Markdown with a typed header <span class="rec">recommended</span></h3>
+    <div class="opt-cols">
+<pre><span class="k">+++</span>
+check = "npm test -- reports/export"
+triggers = [
+  "An assumption's check fails.",
+  "Export turns out to need a server endpoint.",
+]
+
+<span class="k">[intent]</span>
+purpose   = "Let analysts take report data into a spreadsheet."
+end_state = "Every report table has Export CSV, which downloads exactly the rows on screen."
+
+<span class="k">[[assumptions]]</span>
+text  = "All seven reports render through ReportTable."
+check = "rg -l '&lt;table' src/reports | wc -l   # 1"
+
+<span class="k">[[assumptions]]</span>
+text = "Filtered rows are already in the client."
+
+<span class="k">[[blocks]]</span>
+outcome = "ReportTable exposes its visible rows as data."
+check   = "npm test -- ReportTable"
+
+<span class="k">[[blocks]]</span>
+outcome = "Export CSV downloads the visible rows."
+check   = "npm test -- reports/export"
+kill    = "Still failing after two attempts: stop and report."
+
+<span class="k">[limits]</span>
+spend_usd = 15
+time_min  = 90
+attempts  = 3
+<span class="k">+++</span>
+
+<span class="h">## Situation</span>
+Scouts found one table component, `ReportTable`, used by all seven
+reports. Filtering is client-side in `useReportRows`. `papaparse`
+is already a dependency.
+
+<span class="h">## Approach</span>
+Build the CSV in the browser from rows ReportTable already holds.
+- **Chosen:** client-side with papaparse's `unparse`.
+- Considered: a server endpoint. Rejected; the rows are in memory.
+
+<span class="h">## Predicted result</span>
+Two small commits, no backend change, export test green within
+two attempts.</pre>
+<pre><span class="k">+++</span>
+check = "cargo test -p core paths_with_spaces"
+
+<span class="k">[intent]</span>
+purpose   = "Fix the crash when a project path has a space."
+end_state = "Opening a project at a path with spaces works."
+<span class="k">+++</span></pre>
+    </div>
+    <div class="pc">
+      <p class="pro">Everything a machine reads (limits, triggers, checks, blocks) is strictly typed; a bad draft gets a precise error naming the field.</p>
+      <p class="con">The file is split in two: the header comes first, so the file's order isn't reading order. The panel is unaffected.</p>
+      <p class="pro">Prose stays prose, written the way agents write Markdown.</p>
+      <p class="con">Adds the <code>toml</code> crate (none in the workspace today).</p>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h3>Option 2 · All Markdown, fixed headings</h3>
+    <div class="opt-cols">
+<pre><span class="h"># Order</span>
+
+<span class="h">## Intent</span>
+**Purpose.** Let analysts take report data into a spreadsheet.
+**End state.** Every report table has Export CSV, which downloads
+exactly the rows on screen.
+**Check.** `npm test -- reports/export`
+
+<span class="h">## Situation</span>
+Scouts found one table component, `ReportTable`, …
+
+<span class="h">## Assumptions</span>
+- All seven reports render through ReportTable.
+  — check: `rg -l '&lt;table' src/reports | wc -l`
+- Filtered rows are already in the client.
+
+<span class="h">## Approach</span>
+…
+
+<span class="h">## Blocks</span>
+1. ReportTable exposes its visible rows as data.
+   — check: `npm test -- ReportTable`
+2. Export CSV downloads the visible rows.
+   — check: `npm test -- reports/export`
+   — kill: Still failing after two attempts: stop and report.
+
+<span class="h">## Predicted result</span>
+…
+
+<span class="h">## Limits</span>
+- spend: $15 · time: 90 min · attempts: 3
+
+<span class="h">## What needs the operator</span>
+- An assumption's check fails.</pre>
+<pre><span class="h">## Intent</span>
+**Purpose.** Fix the crash when a project
+path has a space.
+**End state.** Opening a project at a path
+with spaces works.
+**Check.** `cargo test -p core paths_with_spaces`</pre>
+    </div>
+    <div class="pc">
+      <p class="pro">The file reads exactly like the rendered order. Nicest to <code>cat</code>.</p>
+      <p class="con">Structure lives in conventions (<code>— check:</code>, <code>— kill:</code>). Drift is likely, and errors are fuzzy: "couldn't read bullet 3 of Blocks".</p>
+      <p class="pro">Agents write it with no syntax to learn.</p>
+      <p class="con">Limits as prose are fragile for S4, which enforces them.</p>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h3>Option 3 · One TOML document</h3>
+    <div class="opt-cols">
+<pre>check = "npm test -- reports/export"
+triggers = ["An assumption's check fails.", …]
+
+situation = """
+Scouts found one table component, `ReportTable`,
+used by all seven reports. …
+"""
+
+approach = """
+Build the CSV in the browser …
+"""
+
+predicted = "Two small commits, no backend change, …"
+
+<span class="k">[intent]</span>
+purpose   = "Let analysts take report data into a spreadsheet."
+…
+
+<span class="k">[[blocks]]</span>
+…</pre>
+<pre>check = "cargo test -p core paths_with_spaces"
+
+<span class="k">[intent]</span>
+purpose   = "Fix the crash when a project path has a space."
+end_state = "Opening a project at a path with spaces works."</pre>
+    </div>
+    <div class="pc">
+      <p class="pro">One strict parser, one format, simplest code.</p>
+      <p class="con">Long prose inside <code>"""</code> strings: agents escape quotes and backslashes poorly, and every slip rejects the whole draft.</p>
+      <p class="pro">Same strictness as option 1 for the typed fields.</p>
+      <p class="con">The least readable file for you and for the next run's agents.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 2 ============================== -->
+<section id="approve-2">
+  <span class="label">2 · Approve</span>
+  <h2>The order panel</h2>
+  <p class="prose">Orch's TUI stays on the left and the order sits on the right; this lives in S5's right-panel slot once the app shell lands. The order alone gets the typeset look (D-258): a serif body, numbered sections, no cards. Colour appears only when something needs you, which here means a pending amendment. Approve is ink, not coral.</p>
+
+  <p class="state-cap"><b>State A: drafting a large goal.</b> The purpose comes from your Start goal. The intent block is the only part you edit (dashed box). Orch has suggested an end state; nothing is written until you click "Use this", which counts as your edit. Everything else renders from orch's latest <code>fleet order draft</code>. Approve names the draft it approves; if draft 4 arrives first, the button changes and the old approval is refused.</p>
+  <div class="mock-wrap"><div class="mock">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fleetor — reports-app</span></div>
+    <div class="canvas">
+      <div class="tui">
+        <span class="who">operator</span>
+        <span class="op">Add CSV export to the reports page.</span>
+        <span class="who">orch</span>
+        <span>Scouts are reading the reports code. worker-1 found a single ReportTable used everywhere, which makes this small. I drafted the order on the right; the main open question is whether exports must match the on-screen filter.</span>
+        <span class="dim">⏺ fleet order draft /tmp/order.md → draft 3</span>
+        <span class="who">operator</span>
+        <span class="op">Yes, exactly what's on screen.</span>
+        <span class="who">orch</span>
+        <span>Updated the end state suggestion to say so. Approve when it reads right.</span>
+        <span class="grow"></span>
+        <span class="prompt">&gt; </span>
+      </div>
+      <div class="order">
+        <div class="o-scroll">
+          <div class="o-head"><span class="label">Order</span><span class="grow"></span><span class="o-meta">draft 3 · 14:02</span></div>
+          <p class="o-title">Let analysts take report data into a spreadsheet.</p>
+
+          <div class="o-sec"><span class="n">1</span><div>
+            <h4>Intent <span class="you">yours</span></h4>
+            <div class="o-intent">
+              <div class="row"><span class="key">Purpose</span><span>Let analysts take report data into a spreadsheet.</span></div>
+              <div class="row"><span class="key">End state</span><span class="o-term">Not set yet.</span></div>
+              <div class="row"><span class="key"></span><span class="suggest">orch suggests: “Every report table has Export CSV, which downloads exactly the rows on screen.” <span class="lnk">Use this</span></span></div>
+              <div class="row"><span class="key">Check</span><span class="mono">npm test -- reports/export</span></div>
+            </div>
+          </div></div>
+
+          <div class="o-sec"><span class="n">2</span><div>
+            <h4>Situation</h4>
+            <p>Scouts found one table component, <span class="mono">ReportTable</span>, used by all seven reports. Filtering is client-side in <span class="mono">useReportRows</span>; <span class="mono">papaparse</span> is already a dependency.</p>
+          </div></div>
+
+          <div class="o-sec"><span class="n">3</span><div>
+            <h4>Assumptions</h4>
+            <ul>
+              <li>All seven reports render through ReportTable. <span class="o-check">check <b>rg -l '&lt;table' src/reports | wc -l</b></span></li>
+              <li>Filtered rows are already in the client.</li>
+            </ul>
+          </div></div>
+
+          <div class="o-sec"><span class="n">4</span><div>
+            <h4>Approach</h4>
+            <p>Build the CSV in the browser from rows ReportTable already holds, with papaparse's <span class="mono">unparse</span>. <span class="o-term">Considered and rejected: a server endpoint; the rows are already in memory.</span></p>
+          </div></div>
+
+          <div class="o-sec"><span class="n">5</span><div>
+            <h4>Blocks</h4>
+            <ol>
+              <li>ReportTable exposes its visible rows as data. <span class="o-check">check <b>npm test -- ReportTable</b></span></li>
+              <li>Export CSV downloads the visible rows. <span class="o-check">check <b>npm test -- reports/export</b> · kill: still failing after two attempts, stop and report</span></li>
+            </ol>
+          </div></div>
+
+          <div class="o-sec"><span class="n">6</span><div>
+            <h4>Predicted result</h4>
+            <p>Two small commits, no backend change, export test green within two attempts.</p>
+          </div></div>
+
+          <div class="o-sec"><span class="n">7</span><div>
+            <h4>Limits</h4>
+            <div class="limits"><span><b>$15</b>spend</span><span><b>90 min</b>time</span><span><b>3</b>attempts per block</span></div>
+          </div></div>
+
+          <div class="o-sec"><span class="n">8</span><div>
+            <h4>What needs you</h4>
+            <ul><li>An assumption's check fails.</li><li>Export turns out to need a server endpoint.</li></ul>
+          </div></div>
+
+          <div class="o-sec"><span class="n">9</span><div>
+            <h4>Standing orders</h4>
+            <ul><li>Run <span class="mono">npm run lint</span> before every <span class="mono">fleet done</span>. <span class="from-last">from the last run's review</span></li></ul>
+          </div></div>
+        </div>
+        <div class="o-foot">
+          <span>Approving tells all four seats to start building.</span><span class="grow"></span>
+          <span class="btn">Shelve</span><span class="btn ink">Approve draft 3</span>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <p class="state-cap"><b>State B: a small fix.</b> The same panel with only the required fields. No empty headings render.</p>
+  <div class="mock-wrap"><div class="mock">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fleetor — fleetor</span></div>
+    <div class="canvas" style="min-height: 300px">
+      <div class="tui">
+        <span class="who">operator</span>
+        <span class="op">Opening a project whose path has a space crashes.</span>
+        <span class="who">orch</span>
+        <span>worker-2 reproduced it: the path is split on whitespace in placement. Small fix, so a three-line order.</span>
+        <span class="dim">⏺ fleet order draft /tmp/order.md → draft 1</span>
+        <span class="grow"></span>
+        <span class="prompt">&gt; </span>
+      </div>
+      <div class="order">
+        <div class="o-scroll">
+          <div class="o-head"><span class="label">Order</span><span class="grow"></span><span class="o-meta">draft 1 · 09:41</span></div>
+          <p class="o-title">Fix the crash when a project path has a space.</p>
+          <div class="o-sec"><span class="n">1</span><div>
+            <h4>Intent <span class="you">yours</span></h4>
+            <div class="o-intent">
+              <div class="row"><span class="key">Purpose</span><span>Fix the crash when a project path has a space.</span></div>
+              <div class="row"><span class="key">End state</span><span>Opening a project at a path with spaces works.</span></div>
+              <div class="row"><span class="key">Check</span><span class="mono">cargo test -p core paths_with_spaces</span></div>
+            </div>
+          </div></div>
+        </div>
+        <div class="o-foot">
+          <span>Approving tells all four seats to start building.</span><span class="grow"></span>
+          <span class="btn">Shelve</span><span class="btn ink">Approve draft 1</span>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <p class="state-cap"><b>State C: approved, with an amendment pending.</b> Orch ran <code>fleet order amend</code>. The amendment waits for you and raises a needs-you item (coral). Its changes show inline, marked A1, until you decide. Accept sends one message to orch and to the seats it names; Reject records the refusal and the order stays as it was. Work and messages carry on either way.</p>
+  <div class="mock-wrap"><div class="mock">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fleetor — reports-app</span></div>
+    <div class="canvas" style="min-height: 420px">
+      <div class="tui">
+        <span class="who">worker-3 → orch</span>
+        <span>Export of the 50k-row audit report freezes the tab for ~8s. Needs a streaming writer, which is its own block.</span>
+        <span class="who">orch</span>
+        <span>Agreed. Proposing an amendment so the order says so.</span>
+        <span class="dim">⏺ fleet order amend --seats worker-2,worker-3 /tmp/a1.md → amendment 1 (pending)</span>
+        <span class="grow"></span>
+        <span class="prompt">&gt; </span>
+      </div>
+      <div class="order">
+        <div class="o-scroll">
+          <div class="o-head"><span class="label">Order</span><span class="status ok">approved</span><span class="grow"></span><span class="o-meta">draft 3 · approved 14:10</span></div>
+          <div class="amend">
+            <div class="top"><b>Amendment 1 · needs you</b><span class="grow"></span><span class="seat">worker-2</span><span class="seat">worker-3</span></div>
+            <span>Large reports freeze the tab. Add a streaming-export block for worker-3; worker-2's block 2 now covers small reports only.</span>
+            <div class="top"><span class="grow"></span><span class="btn">Reject</span><span class="btn ink">Accept</span></div>
+          </div>
+          <p class="o-title">Let analysts take report data into a spreadsheet.</p>
+          <div class="o-sec"><span class="n">5</span><div>
+            <h4>Blocks</h4>
+            <ol>
+              <li>ReportTable exposes its visible rows as data.</li>
+              <li>Export CSV downloads the visible rows<span class="ins"> for reports under 10k rows</span>.<span class="mark">A1</span></li>
+              <li class="ins">Reports over 10k rows export through a streaming writer without freezing the page.<span class="mark">A1</span> <span class="o-check">check <b>npm test -- reports/export-large</b></span></li>
+            </ol>
+          </div></div>
+          <p class="amend-old">Sections 1–4 and 6–9 are unchanged.</p>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <p class="state-cap"><b>State D: Shelve, confirmed inline.</b> Shelve ends the run, so the footer asks once. There's no browser dialog. Confirming records the order as shelved, stops the panes and archives the run.</p>
+  <div class="mock-wrap"><div class="mock" style="min-width: 0; max-width: 40rem">
+    <div class="o-foot" style="border-top: 0">
+      <span><b style="color: var(--fg)">Shelve this goal?</b> The fleet stops and the run is archived as shelved. Reopen can bring it back.</span><span class="grow"></span>
+      <span class="btn">Keep</span><span class="btn danger">Shelve and stop</span>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============================== 3 ============================== -->
+<section id="approve-3">
+  <span class="label">3 · Approve</span>
+  <h2>The worktree viewer</h2>
+  <p class="prose">This sits in S5's side-panel slot of a pane's Chat view. It lists every <code>.html</code> and <code>.md</code> file in that worker's worktree, newest first, skipping <code>.git</code>, <code>node_modules</code> and <code>target</code>. Markdown renders with the same renderer as the order. HTML renders in a sandboxed frame. Scripts may run inside it, but the frame has no network, no same-origin access and no reach into the app (D-264). Files are read by a Tauri command that only resolves paths inside that pane's worktree. It refuses symlinks that lead out, and files over 1 MB. The panel collapses to a thin strip.</p>
+  <div class="mock-wrap"><div class="mock">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fleetor — reports-app</span></div>
+    <div class="pane-head"><b>worker-3</b><span class="mono" style="color: var(--fg-mute)">claude · sonnet</span><span class="grow"></span><span class="tabs"><span class="on">Chat</span><span>Terminal</span></span></div>
+    <div class="split">
+      <div class="chat">
+        <div class="msg"><span class="from">orch</span>Amendment 1 accepted. You own the streaming export; sketch it before you build.</div>
+        <div class="tool">⏺ Write docs/export-flow.html</div>
+        <div class="msg"><span class="from">worker-3</span>Sketched the flow in <span class="mono">docs/export-flow.html</span>: rows are chunked through a worker thread, then streamed to a Blob. Starting on the writer.</div>
+        <div class="tool">⏺ Edit src/reports/exportLarge.ts</div>
+        <span class="grow"></span>
+        <div class="composer">Message worker-3…</div>
+      </div>
+      <div class="side">
+        <div class="side-head"><span class="label">Worktree files</span><span class="grow"></span><span class="mono" style="font-size: 0.7rem; color: var(--fg-mute)">collapse ›</span></div>
+        <div class="files">
+          <div class="file on"><span class="kind">HTML</span><span class="path">docs/export-flow.html</span><span class="age">2m</span></div>
+          <div class="file"><span class="kind">MD</span><span class="path">NOTES.md</span><span class="age">9m</span></div>
+          <div class="file"><span class="kind">MD</span><span class="path">README.md</span><span class="age">3d</span></div>
+        </div>
+        <div class="frame-wrap">
+          <span class="frame-cap">sandboxed · no network · can't reach the app</span>
+          <div class="frame">
+            <h5>Large export flow</h5>
+            <div class="flow"><span class="box">useReportRows</span><span class="arrow">→</span><span class="box hl">chunk 5k rows</span><span class="arrow">→</span><span class="box hl">Web Worker: unparse</span><span class="arrow">→</span><span class="box">Blob stream</span><span class="arrow">→</span><span class="box">download</span></div>
+            <p class="note-s">Highlighted: new in block 3. Main thread only receives progress events.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+  <p class="state-cap">There are two edge states, not drawn. With no files: "No HTML or Markdown files in this worktree yet." With a file over 1 MB: the row stays listed and shows "too large to preview".</p>
+</section>
+
+<!-- ============================== 4 ============================== -->
+<section id="pick-4">
+  <span class="label">4 · Pick</span>
+  <h2>The Markdown library</h2>
+  <p class="prose">The UI has no Markdown renderer today. The order's prose fields and the viewer's <code>.md</code> files both need one. I haven't measured bundle sizes; I'd check before adding.</p>
+  <table>
+    <tr><th>Option</th><th>How it renders</th><th>Safety</th><th>Cost</th></tr>
+    <tr><td>1 · react-markdown + remark-gfm <span class="rec">recommended</span></td><td>Markdown to React elements, with tables and task lists via GFM.</td><td>Raw HTML in Markdown is not rendered by default, so no sanitizer is needed and nothing goes through innerHTML.</td><td>The heaviest of the three, since it pulls in the unified/remark tree.</td></tr>
+    <tr><td>2 · marked + DOMPurify</td><td>Markdown to an HTML string, injected with innerHTML.</td><td>Safe only while the sanitizer config is right. Agent-written files are untrusted input.</td><td>Small and fast.</td></tr>
+    <tr><td>3 · No library for now</td><td>The order's prose shows as plain text; <code>.md</code> files show as monospace text.</td><td>Nothing to get wrong.</td><td>Free, but headings, lists and code in prose don't format.</td></tr>
+  </table>
+</section>
+
+<!-- ============================== settled ============================== -->
+<section id="settled">
+  <span class="label">For reference</span>
+  <h2>Already decided</h2>
+  <table>
+    <tr><th>Topic</th><th>Decision</th></tr>
+    <tr><td>Record</td><td>The event log in <code>_shell/state.db</code> is the record; the order is folded from it like the task board. <code>_shell/order.md</code> is regenerated on every write and archived into <code>runs/&lt;id&gt;/</code>.</td></tr>
+    <tr><td>Verb</td><td><code>fleet order draft &lt;path&gt;</code> (whole draft), <code>fleet order amend --seats … &lt;path&gt;</code>, <code>fleet order show</code>. The hub rejects a draft that changes the intent or lacks a check; Approve also needs purpose and end state.</td></tr>
+    <tr><td>Operator-only</td><td>Intent edits, Approve, Accept and Reject, and Shelve go through Tauri commands only. No verb exists for them, and the hub refuses them from any pane.</td></tr>
+    <tr><td>Approve</td><td>Records <code>OrderApproved { draft }</code>; stale drafts are refused. Then one operator broadcast goes to every seat through the existing <code>sendAsOperator("all")</code>, so the D-110 guard counts don't move. S4 listens to the event to switch scouts to building.</td></tr>
+    <tr><td>Amendments</td><td>Numbered by the hub, naming seats, pending until you Accept or Reject. Accept messages orch and the named seats. An intent edit after approval is recorded as your own amendment, accepted at once.</td></tr>
+    <tr><td>Shelve</td><td>Records <code>OrderShelved</code>, then the existing teardown stops the fleet and archives the run.</td></tr>
+    <tr><td>Blocks vs board</td><td>Blocks stay text in the order; the hub never creates board tasks from them. Agents post tasks themselves (S2: the board is for visibility).</td></tr>
+    <tr><td>Standing orders</td><td>App-owned like intent, filled from S6's per-project store once it exists. Orch can't edit them.</td></tr>
+    <tr><td>Needs-you</td><td>A pending amendment shows in the panel now. It maps to S5's needs-you item once <code>docs/notes/needs-you.md</code> lands.</td></tr>
+    <tr><td>Dev route</td><td><code>?dev=order</code> in <code>main.tsx</code> renders <code>ui/src/dev/OrderDev.tsx</code> until S5's shell lands.</td></tr>
+    <tr><td>Decision numbers</td><td>S3 uses D-340 to D-359, the block you assigned per session.</td></tr>
+  </table>
+</section>
+
+<section id="plan">
+  <span class="label">After your picks</span>
+  <h2>Build order: vertical slices</h2>
+  <table>
+    <tr><th>Slice</th><th>Demo at the end</th></tr>
+    <tr><td>1 · Walking skeleton</td><td><code>fleet order draft</code> → hub event → fold → <code>order.md</code> → Tauri event → panel on the dev route. Tests: verb parse, file round-trip.</td></tr>
+    <tr><td>2 · Operator acts</td><td>Intent edit, Approve with broadcast, Shelve with teardown. Tests: approval event, stale-draft refusal, pane refusal.</td></tr>
+    <tr><td>3 · Amendments</td><td><code>fleet order amend</code>, pending, Accept and Reject. Tests: numbering, seats, accept folds into the body.</td></tr>
+    <tr><td>4 · Archive and brief</td><td><code>order.md</code> and the manifest entry in <code>runs/&lt;id&gt;/</code>; the <code>section:order</code> text in both prompts, after S2's markers reach master. Verb, prompts, <code>VERBS</code>, clap enum and pinned tests go in one commit.</td></tr>
+    <tr><td>5 · Worktree viewer</td><td>Spike first: does WKWebView honour a CSP inside a sandboxed <code>srcdoc</code> frame (<code>csp</code> is null in tauri.conf today)? Then the list and read commands and the side panel.</td></tr>
+  </table>
+</section>
+
+</main>
+</body>
+</html>
