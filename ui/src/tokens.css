@@ -1,29 +1,27 @@
 /* Design tokens: role names (D-300). Components read these, never raw values.
-   Names are final; values follow the gate-1 direction (D-302). Colours not
-   set here point at the D-208 ramp in styles.css. Kept by S1. */
+   Names are final; values follow the gate-1 direction (D-302) and the D-208
+   warm palette, no blue. Kept by S1. */
 
 :root {
-  /* Depths (D-258, D-302): rail darkest, then canvas, panel, sheet. */
+  /* Depths (D-258, D-302): rail darkest, then canvas, panel, raised. */
   --rail: #1b1813;
   --titlebar: #1b1813;
   --canvas: #201d18;
   --panel: #24201a;
-  --sheet: #2b2620; /* retired by D-384: drill-ins are full views; removed once unused */
   --raised: #2b2620; /* cards, inputs and rows lifted off a panel */
-  --hover: var(--bg-2);
-  --active: var(--bg-3);
-  --scrim: color-mix(in srgb, var(--bg-0) 55%, transparent); /* retired by D-384 */
+  --hover: #29251e;
+  --active: #312c25;
 
   /* Signals: colour means needs-you (D-258). --needs-you is the only eye-catch. */
-  --needs-you: var(--accent);
-  --needs-you-wash: var(--coral-w);
-  --aware: var(--gold);
-  --aware-wash: var(--gold-w);
+  --needs-you: #d97757;
+  --needs-you-wash: color-mix(in srgb, var(--needs-you) 13%, transparent);
+  --aware: #c69a4e;
+  --aware-wash: color-mix(in srgb, var(--aware) 14%, transparent);
   --passed: var(--fg); /* passed states are ink, not green (D-382) */
   --passed-wash: color-mix(in srgb, var(--fg) 8%, transparent);
-  --error: var(--red);
-  --on-signal: var(--on-accent);
-  --focus-ring: var(--accent);
+  --error: #d66f66;
+  --on-signal: #1b1813; /* text on a filled signal; dark in both themes */
+  --focus-ring: var(--needs-you);
 
   /* Text and lines keep their names: --fg, --fg-dim, --fg-mute, --border,
      --border-soft. Type keeps --sans, --mono and the --t-* scale. */
@@ -39,38 +37,37 @@
   --space-7: 2rem;
   --space-8: 3rem;
 
-  --radius-lg: 0.5rem; /* sheets and cards; --radius and --radius-sm stay */
+  --radius-lg: 0.5rem; /* panels and cards; --radius and --radius-sm stay */
 
   /* Elevation (D-302): tone and hairlines, no shadows. */
   --elev-panel: none;
-  --elev-sheet: -1px 0 0 var(--border); /* retired by D-384 */
 
   /* Layout of the shell (S5 builds it; these fix the shared measures). */
   --rail-w: 13rem;
   --rail-w-collapsed: 3.5rem; /* while a fleet runs (D-302) */
   --status-h: 1.5rem; /* the status bar: plan usage and fleet totals (D-302, D-304) */
   --orch-w: 42%;
-  /* --sheet-w, --sheet-w-wide, --z-scrim, --z-sheet, --dur-sheet: retired by D-384, removed once unused. */
-  --sheet-w: 60%;
-  --sheet-w-wide: calc(100% - 5.5rem);
-  --z-scrim: 30;
-  --z-sheet: 40;
+  --z-sheet: 40; /* full views over the workspace (D-384) */
 
   /* Motion: transform and opacity only; durations collapse under reduced motion. */
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --dur-fast: 80ms;
   --dur-base: 140ms;
-  --dur-sheet: 220ms;
 }
 
+/* Signals are deepened, not reused: each is also text, and must pass AA on cream. */
 :root[data-theme="light"] {
   --rail: #efe7d8;
   --titlebar: #efe7d8;
   --canvas: #f7f2ea;
   --panel: #fffaf2;
-  --sheet: #ffffff;
   --raised: #ffffff;
+  --hover: #e9dfcd;
+  --active: #ded1b6;
+  --needs-you: #a84c2a;
+  --aware: #93691f;
+  --error: #b23f39;
 }
 
 /* Registered so the theme switch morphs them with the rest (styles.css, THEME MORPH). */
@@ -78,13 +75,16 @@
 @property --titlebar { syntax: "<color>"; inherits: true; initial-value: #1b1813; }
 @property --canvas { syntax: "<color>"; inherits: true; initial-value: #201d18; }
 @property --panel { syntax: "<color>"; inherits: true; initial-value: #24201a; }
-@property --sheet { syntax: "<color>"; inherits: true; initial-value: #2b2620; }
 @property --raised { syntax: "<color>"; inherits: true; initial-value: #2b2620; }
+@property --hover { syntax: "<color>"; inherits: true; initial-value: #29251e; }
+@property --active { syntax: "<color>"; inherits: true; initial-value: #312c25; }
+@property --needs-you { syntax: "<color>"; inherits: true; initial-value: #d97757; }
+@property --aware { syntax: "<color>"; inherits: true; initial-value: #c69a4e; }
+@property --error { syntax: "<color>"; inherits: true; initial-value: #d66f66; }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 0ms;
     --dur-base: 0ms;
-    --dur-sheet: 0ms;
   }
 }
