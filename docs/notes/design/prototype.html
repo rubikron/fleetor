@@ -292,8 +292,10 @@ del { color: var(--fg-mute); }
 /* dialog */
 .scrim { position: absolute; inset: 0; background: rgba(8,6,5,.62); display: grid; place-items: center; z-index: 20; }
 [data-theme="light"] .scrim { background: rgba(40,32,24,.28); }
-.dlg { width: 600px; max-height: 94%; overflow: auto; background: var(--panel); border: 1px solid var(--border-field); border-radius: 12px; padding: 26px 30px 22px; position: relative; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
-.dlg h2 { margin: 0 0 22px; font-size: 20px; font-weight: 600; }
+.dlg { width: 600px; max-height: 94%; display: flex; flex-direction: column; overflow: hidden; background: var(--panel); border: 1px solid var(--border-field); border-radius: 12px; position: relative; }
+.dlg .dhead { flex: none; padding: 26px 30px 0; }
+.dlg .dbody { flex: 1; min-height: 0; overflow: auto; padding: 0 30px 20px; }
+.dlg h2 { margin: 0 0 20px; font-size: 20px; font-weight: 600; }
 .dlg .x { position: absolute; top: 18px; right: 18px; }
 .dlg .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .dlg .fl { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--fg-dim); margin: 0 0 6px; height: 22px; }
@@ -306,7 +308,7 @@ del { color: var(--fg-mute); }
 .dlg .blk2 { margin-top: 16px; }
 .dlg .adv { display: inline-flex; align-items: center; gap: 6px; margin-top: 18px; font-size: 14px; cursor: pointer; }
 .dlg .adv svg { width: 14px; height: 14px; }
-.dlg .dfoot { display: flex; align-items: center; gap: 14px; margin-top: 22px; }
+.dlg .dfoot { flex: none; display: flex; align-items: center; gap: 14px; padding: 14px 30px 18px; border-top: 1px solid var(--border); }
 .dlg .dfoot .small { flex: 1; }
 .dlg .btn.light.big { height: 36px; padding: 0 14px; font-size: 14px; border-radius: 8px; gap: 10px; }
 .dlg .kc { font: 11px var(--mono); border: 1px solid color-mix(in srgb, var(--on-light) 25%, transparent); border-radius: 4px; padding: 1px 5px; }
@@ -486,6 +488,7 @@ del { color: var(--fg-mute); }
 <li><b>Permissions from orch's view:</b> a worker's permission prompt shows in orch's chat and in Needs you, with Allow once and Deny. The answer is typed into that worker's terminal for you. This is new: S5 records it and checks each harness's keystrokes.</li>
 <li><b>A flexible fleet:</b> you choose how many workers to start with; orch adds seats (D-329) and suspends them when their work is done. Suspended seats stay as muted tabs. Suspending is new and needs a decision and backend work.</li>
 <li><b>Seats are tabs</b> over the chat; a seat's terminal sits in the bottom strip (amends D-381). Drill-ins become tabs, with ← and Esc kept (amends D-384). New fleet is a dialog over the frame, on first launch and from New fleet (amends D-384 for this one overlay).</li>
+<li><b>The dialog:</b> its title row and its footer with Start stay in place; only the body between them scrolls. No shadow: the panel surface and a 1px border separate it from the scrim.</li>
 <li><b>Buttons and tabs:</b> one filled main action per region (a bar, a card, a dialog); a destructive action is bordered with error-coloured text. The right panel's pills are fill-only; the accent underline belongs to the centre strip and the bottom strip.</li>
 <li><b>Colour:</b> the neutrals are plain dark shades with no orange tint. The muted orange accent marks the main action, the send button, the active tab, the wordmark's L, progress ticks and Thinking. Needs-you keeps its coral and always carries words ("Needs you", a count). This relaxes "colour only means needs-you" (amends D-258). There are no highlight bars or washes; status is coloured text.</li>
 <li><b>Type and chat:</b> system sans at 14px, with mono for ids, timers, checks and code (amends D-119); the order drops its serif look (S3 amends D-258). Your messages are right-hand bubbles; replies are plain markdown; tool runs fold into one row; Thinking shows a summary when the harness writes one. The composer shows the seat read-only.</li>
@@ -853,7 +856,7 @@ function modal(s, st) {
   const body = st === 'nocli' ? `<div class="empty" style="padding:26px 0 10px"><div><div class="ic">${I.term}</div><p>No agent CLI is installed.<br>Install one, log in from any terminal, then check again: <code>claude</code>, <code>codex</code> or <code>opencode</code>.</p><button class="btn">Check again</button></div></div>` : `
     <div class="g2">
       <div><div class="fl"><span>Folder</span><button class="ghost" title="New folder">${I.fplus}</button></div>
-        <div class="dd ${st === 'nofolder' ? 'ph' : ''}">${I.folder}<span class="grow">${st === 'nofolder' ? 'Choose a folder' : 'analytics'}</span>${I.chev}</div>
+        <div class="dd ${st === 'nofolder' ? 'ph' : ''}">${I.folder}<span class="grow">${st === 'nofolder' ? 'Choose a folder…' : 'analytics'}</span></div>
         ${st === 'folderr' ? '<div class="err" style="margin-top:5px">That folder isn\'t a git repository.</div>' : st === 'nofolder' ? '' : '<div class="under">~/code/analytics · main · a1b2c3d</div>'}</div>
       <div><div class="fl"><span>Orch</span><button class="ghost" title="Show the model">${I.sliders}</button></div>
         <div class="dd">${I.agent}<span class="grow">Claude Code</span>${I.chev}</div></div>
@@ -875,7 +878,7 @@ function modal(s, st) {
     ${st === 'ready' || adv ? '<div class="awedge" style="margin-top:16px">This folder has 2 uncommitted changes. The fleet starts from your last commit <code>a1b2c3d</code>; your edits stay here.</div>' : ''}`;
   const foot = st === 'nocli' ? '' : `<div class="dfoot"><span class="small">Orch and three workers start in their own clone of this folder. Nobody acts until you message orch.</span>
     <button class="btn light big" ${['starting', 'nofolder', 'folderr'].includes(st) ? 'disabled' : ''}>${st === 'starting' ? 'Starting…' : 'Start <span class="kc">⌘ ↵</span>'}</button></div>`;
-  return `<div class="scrim"><div class="dlg"><h2>New fleet</h2><button class="ghost x" title="Close">${I.x}</button>${body}${foot}</div></div>`;
+  return `<div class="scrim"><div class="dlg"><div class="dhead"><h2>New fleet</h2><button class="ghost x" title="Close">${I.x}</button></div><div class="dbody">${body}</div>${foot}</div></div>`;
 }
 
 /* ---- mounting ---- */
