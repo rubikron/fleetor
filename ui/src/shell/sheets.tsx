@@ -1,39 +1,85 @@
-// The sheet primitive (D-381): drill-ins slide over the canvas, one at a time,
-// with a back stack. The stack holds descriptors, not elements, so a sheet always
-// renders from current props; App maps each descriptor to its content.
+// Document tabs (D-307, amending D-384): a drill-in opens as a tab after the
+// seat tabs, remembers the tab it was opened from, and ← or Esc closes it back
+// to there. The list holds descriptors, not elements, so a tab always renders
+// from current props; App maps each descriptor to its content.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { PaneId } from "../fleet/types";
 
-/// The rail's views that open as wide sheets.
+/// The rail's views that open as document tabs.
 export type SheetView = "feed" | "tasks" | "integration" | "history" | "scoreboard" | "settings";
 
-/// Add a variant here for a new kind of sheet, and a case in App's renderSheet.
+/// Add a variant here for a new kind of document tab, and a case in App's `renderDoc`.
 export type SheetEntry =
   | { kind: "view"; view: SheetView }
-  | { kind: "seat"; pane: PaneId }
   | { kind: "review"; run: string; label: string }
   | { kind: "share"; run: string; label: string };
 
-export type SheetWidth = "seat" | "wide";
-
-export interface Sheets {
-  stack: SheetEntry[];
-  /// Opens on top of whatever is showing; back returns to it.
-  push: (entry: SheetEntry) => void;
-  /// Replaces the whole stack, as the rail does.
-  open: (entry: SheetEntry) => void;
-  pop: () => void;
-  close: () => void;
+export interface DocTab {
+  id: number;
+  entry: SheetEntry;
+  /// The document tab this one was opened from; null is the seat or Home tab.
+  from: number | null;
 }
 
+export interface Sheets {
+  docs: DocTab[];
+  /// The document tab on screen; null shows the seat or Home tab.
+  active: number | null;
+  shown: SheetEntry | undefined;
+  /// Opens a tab from the one on screen, or brings the same document forward.
+  push: (entry: SheetEntry) => void;
+  /// Closes every document tab and opens this one, as the rail does.
+  open: (entry: SheetEntry) => void;
+  /// Closes the tab on screen and returns to the tab it was opened from.
+  pop: () => void;
+  /// Closes one tab, returning to its opener if it was on screen.
+  closeTab: (id: number) => void;
+  /// Closes every document tab.
+  close: () => void;
+  /// Shows a document tab, or with null the seat or Home tab.
+  show: (id: number | null) => void;
+}
+
+const same = (a: SheetEntry, b: SheetEntry) => JSON.stringify(a) === JSON.stringify(b);
+
+interface TabState {
+  docs: DocTab[];
+  active: number | null;
+  next: number;
+}
+
+export function closing(s: TabState, id: number): TabState {
+  const gone = s.docs.find((d) => d.id === id);
+  if (!gone) return s;
+  const docs = s.docs.filter((d) => d.id !== id).map((d) => (d.from === id ? { ...d, from: gone.from } : d));
+  const active = s.active === id ? (docs.some((d) => d.id === gone.from) ? gone.from : null) : s.active;
+  return { ...s, docs, active };
+}
+
+export function pushing(s: TabState, entry: SheetEntry): TabState {
+  const open = s.docs.find((d) => same(d.entry, entry));
+  if (open) return { ...s, active: open.id };
+  return { docs: [...s.docs, { id: s.next, entry, from: s.active }], active: s.next, next: s.next + 1 };
+}
+
+export const NO_TABS: TabState = { docs: [], active: null, next: 1 };
+
 export function useSheetStack(): Sheets {
-  const [stack, setStack] = useState<SheetEntry[]>([]);
-  const push = useCallback((entry: SheetEntry) => setStack((s) => [...s, entry]), []);
-  const open = useCallback((entry: SheetEntry) => setStack([entry]), []);
-  const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
-  const close = useCallback(() => setStack([]), []);
-  return useMemo(() => ({ stack, push, open, pop, close }), [stack, push, open, pop, close]);
+  const [state, setState] = useState<TabState>(NO_TABS);
+  const push = useCallback((entry: SheetEntry) => setState((s) => pushing(s, entry)), []);
+  const open = useCallback(
+    (entry: SheetEntry) => setState((s) => ({ docs: [{ id: s.next, entry, from: null }], active: s.next, next: s.next + 1 })),
+    [],
+  );
+  const pop = useCallback(() => setState((s) => (s.active === null ? s : closing(s, s.active))), []);
+  const closeTab = useCallback((id: number) => setState((s) => closing(s, id)), []);
+  const close = useCallback(() => setState((s) => ({ ...s, docs: [], active: null })), []);
+  const show = useCallback((id: number | null) => setState((s) => ({ ...s, active: id })), []);
+  const shown = state.docs.find((d) => d.id === state.active)?.entry;
+  return useMemo(
+    () => ({ docs: state.docs, active: state.active, shown, push, open, pop, closeTab, close, show }),
+    [state, shown, push, open, pop, closeTab, close, show],
+  );
 }
 
 const SheetsContext = createContext<Sheets | null>(null);
@@ -46,17 +92,17 @@ export function useSheets(): Sheets {
   return sheets;
 }
 
-/// Esc pops one level, except where Esc belongs to something else: a terminal (the
-/// TUI's interrupt) or a text field.
+/// Esc closes the document tab, except where Esc belongs to something else: a
+/// terminal (the TUI's interrupt) or a text field.
 export function escapePops(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return true;
   return !target.closest(".xterm, input, textarea, select, [contenteditable='true']");
 }
 
 export function useEscapeToPop(sheets: Sheets): void {
-  const { stack, pop } = sheets;
+  const { active, pop } = sheets;
   useEffect(() => {
-    if (stack.length === 0) return;
+    if (active === null) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || !escapePops(e.target)) return;
       e.preventDefault();
@@ -64,24 +110,26 @@ export function useEscapeToPop(sheets: Sheets): void {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [stack.length, pop]);
+  }, [active, pop]);
 }
 
 interface SheetProps {
-  width: SheetWidth;
+  /// Kept for callers written against the overlay sheet; a tab fills the centre.
+  width?: "seat" | "wide";
   title: ReactNode;
   meta?: ReactNode;
   actions?: ReactNode;
-  /// The label of the level below, e.g. "Overview" or "Tasks".
+  /// The label of the tab it returns to, e.g. "orch" or "Tasks".
   backLabel: string;
   onBack: () => void;
   footer?: ReactNode;
   children: ReactNode;
 }
 
-export function Sheet({ width, title, meta, actions, backLabel, onBack, footer, children }: SheetProps) {
+/// A document tab's body, under the tab strip; its head keeps ← and Esc (D-307).
+export function Sheet({ title, meta, actions, backLabel, onBack, footer, children }: SheetProps) {
   return (
-    <section className={`sheet sheet--${width}`} role="dialog" aria-label={typeof title === "string" ? title : undefined}>
+    <section className="sheet" aria-label={typeof title === "string" ? title : undefined}>
       <header className="sheet__head">
         <button type="button" className="sheet__back" onClick={onBack} title={`Back to ${backLabel}`} aria-label={`Back to ${backLabel}`}>
           ←
