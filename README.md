@@ -134,9 +134,12 @@ Keychains, `~/.ssh`, `~/.config` or `~/.codex/auth.json`, and writes only inside
 worktree. Network differs by harness:
 
 - **Claude Code and codex workers** reach only package registries (npm, crates.io, PyPI,
-  Homebrew, ghcr.io) and their own API host (D-233). `[fence] host` in `launch.conf` adds one.
+  Homebrew, ghcr.io) and their own API host (D-233). Hosts added at setup, or `[fence] host`
+  in `launch.conf`, add more (D-263).
 - **opencode workers** reach nothing but the fleet socket, so `npm install` and the like
-  fail there.
+  fail there (D-368).
+- **No worker can listen on a local port**, on any harness, so a worker cannot run a local
+  server (D-368).
 
 Orch is not sandboxed: it is your own session.
 

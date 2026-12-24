@@ -58,7 +58,7 @@ The Blackboard vision, split into nine session-sized work packages. The vision i
 | 40 | `40-growing-fleet.md` | A growing fleet: three workers by default, orch adds seats up to a ceiling, workers request teammates | 39 | L | landed — D-247, D-248 (amend D-099, D-126); gate UI and pick S4's, any-count layout S5's |
 | 41 | `41-open-fleet-protocol.md` | Open fleet protocol: mentor orch, self-claim, receipts only, peer review removed | — | L | landed — D-320..D-328 (amend D-184; follow D-252, D-253, D-259) |
 | 42 | `42-the-order.md` | The order and the ideation screen | 41 | L | landed (#132, #135, #144; S5 mounts the panel and viewer) — launch session S3; D-251, D-259, D-340–D-348 |
-| 43 | `43-goal-first-start.md` | Goal-first start, scouts, seats and limits | 41, 42 | L | in review — PR #123; D-360–D-365; three wirings wait on #128, S3, #130 |
+| 43 | `43-goal-first-start.md` | Goal-first start, scouts, seats and limits | 41, 42 | L | in review — #123 merged; D-360–D-368; needs-you wiring, order limits and the 8-worker stepper in review |
 | 44 | `44-running-screen.md` | The running screen and the chat view | — | L | landed 2026-12-24 — S5; D-380 to D-385 |
 | 45 | `45-review-and-return.md` | After-run review and landing to trunk | 42, 44 | L | landed — review sheet, standing orders, Land to trunk; D-256, D-266, D-400–D-405 |
 | 46 | `46-continue-and-reopen.md` | Continue: the returning user and reopen | 29, 31, 45, 44 | L | **landed** — S8, #129, D-440–D-451: Continue with an unsent draft from the rail, History and Home; Home drawn to the hi-fi with in-place delete; R12 in the backend, recorded seats on reopen, live mixed-fleet reopen. Pending: S6's findings |
@@ -129,6 +129,7 @@ Deferred, with reasons — do not resurrect without new evidence:
 - **Shakedown-as-code, Double Entry** — observer reports; wait for WP-09's manual findings.
 - **Callsign's analysis graph** — fails its own weak-model threshold; only the auto reply-tag survived, as a WP-06 stretch item. **Not taken** (D-050): review replies are ordinary sends quoting the task id, which the receipt's first line already makes greppable, and WP-06's prompt budget had nothing left to spend teaching a second tagging convention. **Not taken by WP-07 either** (D-051): that package's whole budget went on one name, one word and one authority clause, and a second tagging convention would have doubled it. Nothing downstream now claims it.
 - **Carryover** (handover notes) — its own verdict was "measure restart frequency first"; WP-04 adds the one-line restart counter if trivial, and WP-03's after-`/clear` re-brief rule covers the near-term need.
+- **A local filtering proxy for opencode workers** (after launch, D-368): it would give their commands D-233's registries, the reversal D-239 names. Held because Seatbelt would then have to allow every localhost port.
 - **Bake-Off, Cheap Twin, Hearsay, Posture Ladder** — rejected upstream in the adversarial review; reasons recorded in the designs doc.
 
 ## Standing tensions (every session should know these)
