@@ -6,6 +6,7 @@ import { Sidebar } from "../../../ui/src/components/Sidebar";
 import { Sheet } from "../../../ui/src/shell/sheets";
 import { Panel, SeatSheet, StopConfirm } from "../../../ui/src/shell/Canvas";
 import type { RunRecord } from "../../../ui/src/fleet/types";
+import { liveSeats } from "../../../ui/src/fleet/seats";
 
 const run = (id: string, label: string, rest: Partial<RunRecord> = {}): RunRecord => ({
   id,
@@ -61,6 +62,9 @@ console.log(
           onOpenRun={() => {}}
         />,
       ),
+      seats_grown: liveSeats(["orch", "worker-1", "worker-2", "worker-4"], ["worker-6", "worker-5", "worker-6"], new Set()),
+      seats_old_backend: liveSeats([], [], new Set(["worker-3"])),
+      seats_eight: liveSeats(["orch", "worker-1"], ["worker-2", "worker-3", "worker-4", "worker-5", "worker-6", "worker-7", "worker-8"], new Set()),
       sheet_wide: renderToStaticMarkup(
         <Sheet width="wide" title="Tasks" backLabel="Overview" onBack={noop}>
           <p>board</p>

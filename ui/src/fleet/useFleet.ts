@@ -92,7 +92,9 @@ export interface FleetView {
   /// when the backend says the verdict passed, and `onVerdictPassed` runs with
   /// them — so a refused launch resets nothing. Rejects with the backend's
   /// `LaunchFailure`. Resolves with the seats this fleet left `off` (D-222).
-  launch: (source: LaunchSource, onVerdictPassed: () => void) => Promise<PaneId[]>;
+  launch: (source: LaunchSource, onVerdictPassed: () => void) => Promise<{ off: PaneId[]; seats: PaneId[] }>;
+  /// Workers orch added mid-run, in arrival order (D-247).
+  added: PaneId[];
 }
 
 function asFailure(e: unknown): LaunchFailure {
@@ -111,6 +113,7 @@ export function useFleet(): FleetView {
   const [tasks, setTasks] = useState<TaskEvent[]>([]);
   const [config, setConfig] = useState<FleetConfig | null>(null);
   const [panes, setPanes] = useState<PaneIdentityMap>({});
+  const [added, setAdded] = useState<PaneId[]>([]);
   const [configNonce, setConfigNonce] = useState(0);
   const listenerReady = useRef(false);
   const [listening, setListening] = useState(false);
@@ -163,6 +166,7 @@ export function useFleet(): FleetView {
     setMessages([]);
     setCommands([]);
     setPanes({});
+    setAdded([]);
     resetTasks();
     onVerdictPassed();
   }, [resetTasks]);
@@ -174,7 +178,7 @@ export function useFleet(): FleetView {
         const snap = await launchFleet(source);
         reset();
         setReady(true);
-        return snap.off;
+        return { off: snap.off, seats: snap.seats ?? [] };
       } catch (e) {
         const failure = asFailure(e);
         if (failure.torn_down) {
@@ -210,6 +214,7 @@ export function useFleet(): FleetView {
           // Only a spawn carries a harness; every other transition leaves the
           // pane's identity exactly as it was rather than clearing it, so a pane
           // that has died still says what it ran.
+          if (event.type === "seat-added") setAdded((a) => (a.includes(event.pane) ? a : [...a, event.pane]));
           if (event.type === "pane-state" && event.harness) {
             const { pane, harness, mark, model } = event;
             setPanes((p) => ({ ...p, [pane]: { harness, mark, model } }));
@@ -297,5 +302,6 @@ export function useFleet(): FleetView {
     panes,
     refreshConfig: () => setConfigNonce((n) => n + 1),
     launch,
+    added,
   };
 }

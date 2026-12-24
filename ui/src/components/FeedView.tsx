@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MessageFeed } from "./MessageFeed";
+import type { PaneId } from "../fleet/types";
 import { EventFeed } from "./EventFeed";
 import type { MessageEvent, CommandEvent, FleetEvent } from "../fleet/types";
 import type { TaskFeedEntry } from "../fleet/useFleet";
@@ -11,9 +12,11 @@ interface FeedViewProps {
   commands: CommandEvent[];
   feed: FleetEvent[];
   taskFeed: TaskFeedEntry[];
+  /// The live panes, orch first (D-247).
+  roster?: PaneId[];
 }
 
-export function FeedView({ messages, commands, feed, taskFeed }: FeedViewProps) {
+export function FeedView({ messages, commands, feed, taskFeed, roster }: FeedViewProps) {
   const [tab, setTab] = useState<FeedTab>("messages");
   return (
     <div className="feed-view">
@@ -36,7 +39,7 @@ export function FeedView({ messages, commands, feed, taskFeed }: FeedViewProps) 
         </button>
       </div>
       <div className={`feed-view__panel ${tab === "messages" ? "" : "is-hidden"}`}>
-        <MessageFeed messages={messages} commands={commands} />
+        <MessageFeed messages={messages} commands={commands} roster={roster} />
       </div>
       <div className={`feed-view__panel ${tab === "activity" ? "" : "is-hidden"}`}>
         <EventFeed feed={feed} tasks={taskFeed} />

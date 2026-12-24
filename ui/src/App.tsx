@@ -51,7 +51,8 @@ import {
   type LaunchSource,
 } from "./fleet/api";
 import { warmTheme, warmThemeLight } from "./theme";
-import { ORCH, WORKER_SLOTS, workerPane, type PaneId, type PaneStatus } from "./fleet/types";
+import { ORCH, type PaneId, type PaneStatus } from "./fleet/types";
+import { liveSeats } from "./fleet/seats";
 
 /// The operator's task changes go through the hub, like the composer's messages.
 const TASK_OPS = { run: taskOp, message: sendAsOperator };
@@ -78,6 +79,8 @@ export function App() {
   const [started, setStarted] = useState(false);
   const [stopped, setStopped] = useState(false);
   const [off, setOff] = useState<Set<PaneId>>(() => new Set());
+  // The launch's placed seats (orch first); seats orch adds arrive as events (D-247).
+  const [bootSeats, setBootSeats] = useState<PaneId[]>([]);
   // Bumped on every launch: the panes key off it, because `TerminalPane` spawns
   // from a mount effect and the old buffers belong to the run being left.
   const [generation, setGeneration] = useState(0);
@@ -90,6 +93,9 @@ export function App() {
   // Chat is each pane's default view; Terminal is one click away (D-383).
   const [paneModes, setPaneModes] = useState<Record<PaneId, PaneMode>>({});
   const fleet = useFleet();
+  // The live workers: one list that every pane, row and lane follows (D-247).
+  const seats = useMemo(() => liveSeats(bootSeats, fleet.added, off), [bootSeats, fleet.added, off]);
+  const roster = useMemo(() => [ORCH, ...seats], [seats]);
   const runs = useRuns();
   const refreshRuns = runs.refresh;
   useEffect(() => {
@@ -164,7 +170,7 @@ export function App() {
     },
     [openSeat],
   );
-  usePaneJump(jumpToPane);
+  usePaneJump(jumpToPane, roster);
 
   const onRail = useCallback(
     (next: View) => {
@@ -203,14 +209,15 @@ export function App() {
       setView("fleet");
       closeSheets();
       try {
-        const off = await launchFleet(source, () => {
+        const placed = await launchFleet(source, () => {
           setStarted(false);
           setStopped(false);
           setGeneration((g) => g + 1);
           setStatuses({ [ORCH]: "idle" });
           setUnreadPanes(new Set());
         });
-        setOff(new Set(off));
+        setOff(new Set(placed.off));
+        setBootSeats(placed.seats);
         setStarted(true);
       } catch (e) {
         setLaunchError((e as LaunchFailure).reason);
@@ -262,8 +269,6 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [stopAsk]);
 
-  // The workers this fleet placed. One list, so a growing fleet (WP-40) changes only this.
-  const seats = useMemo(() => WORKER_SLOTS.map(workerPane).filter((p) => !off.has(p)), [off]);
   const board = useMemo(() => replayBoard(fleet.chain), [fleet.chain]);
   const git = useStageGit(board, undefined, started && view === "fleet");
   const needs = useNeedsYou(fleet.ready && started, attention.map, fleet.messages);
@@ -360,7 +365,9 @@ export function App() {
   const renderView = (v: SheetView): ReactNode => {
     switch (v) {
       case "feed":
-        return <FeedView messages={fleet.messages} commands={fleet.commands} feed={fleet.feed} taskFeed={fleet.taskFeed} />;
+        return (
+          <FeedView messages={fleet.messages} commands={fleet.commands} feed={fleet.feed} taskFeed={fleet.taskFeed} roster={roster} />
+        );
       case "tasks":
         return (
           <TaskBoard chain={fleet.chain} store={fleet.taskStore} ops={TASK_OPS} panes={fleet.panes} openRequest={taskRequest} active />
@@ -456,7 +463,7 @@ export function App() {
             <FleetPanes
               key={`fleet-${generation}`}
               started={started}
-              off={off}
+              seats={seats}
               statuses={statuses}
               panes={fleet.panes}
               fontSize={zoom.terminalFontSize}

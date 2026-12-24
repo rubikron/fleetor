@@ -36,9 +36,11 @@ interface OperatorComposerProps {
   replyTo: PaneId | null;
   /// A seat's own composer (D-381): no picker, always this seat, and it takes the seat's drafts.
   fixedTarget?: PaneId;
+  /// The live panes to offer, orch first (D-247); defaults to the four fixed slots.
+  roster?: PaneId[];
 }
 
-export function OperatorComposer({ replyTo, fixedTarget }: OperatorComposerProps) {
+export function OperatorComposer({ replyTo, fixedTarget, roster = ROSTER }: OperatorComposerProps) {
   const [picked, setTarget] = useState<Target>(ORCH);
   const target: Target = fixedTarget ?? picked;
   const [touched, setTouched] = useState(false);
@@ -61,10 +63,10 @@ export function OperatorComposer({ replyTo, fixedTarget }: OperatorComposerProps
   const targets = useMemo(
     () => [
       ...(replyTo ? [{ value: TARGET_REPLY, label: `reply → ${replyTo}` }] : []),
-      ...ROSTER.map((pane) => ({ value: pane, label: pane })),
+      ...roster.map((pane) => ({ value: pane, label: pane })),
       { value: TARGET_ALL, label: "all (broadcast)" },
     ],
-    [replyTo],
+    [replyTo, roster],
   );
 
   async function send() {
