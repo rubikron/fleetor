@@ -35,7 +35,7 @@ use fleetor_core::handoff::Handoff;
 use fleetor_core::message::Message;
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState};
 use fleetor_core::task::{self, ChainEntry, Kind, TaskBlock, TaskRecord, TaskStatus};
-use fleetor_core::wire::{Hello, Op, OpResult, Request, Response, TaskAction};
+use fleetor_core::wire::{Hello, Op, OpResult, Request, Response, SeatAction, TaskAction};
 use fleetor_core::{ids, Store};
 use fleetor_ipc::{Conn, Transport};
 use std::collections::HashMap;
@@ -61,10 +61,21 @@ pub enum AppCommand {
     Command { to: PaneId, command: String, ack: oneshot::Sender<DeliveryResult> },
     /// Every pane the app currently holds, with its state.
     Roster { ack: oneshot::Sender<Vec<PaneEntry>> },
+    /// Append a worker seat to the running fleet (D-247). The app picks the slot,
+    /// harness and model; the pane spawns when the UI mounts it, like any seat.
+    AddSeat { reason: String, ack: oneshot::Sender<Result<AddedSeat, String>> },
     /// Raise a needs-you item from a verb handler (D-380); the app logs it.
     RaiseNeedsYou { item: fleetor_core::needs_you::Item },
     /// The condition behind an open item went away without the operator.
     WithdrawNeedsYou { key: String },
+}
+
+/// The seat the app appended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AddedSeat {
+    pub pane: PaneId,
+    pub harness: String,
+    pub model: Option<String>,
 }
 
 /// The app's answer to an [`AppCommand::Deliver`]. `accepted` means the pane was
@@ -255,6 +266,46 @@ impl Hub {
                 self.handoff(from, built, evidence, open, goal)
             }
             Op::Roster => self.roster().await,
+            Op::Seat { action: SeatAction::Add { reason, asked_by } } => {
+                self.add_seat(from, reason, asked_by).await
+            }
+        }
+    }
+
+    /// `fleet seat add`: orch's alone. Logged after the app holds the seat.
+    async fn add_seat(&self, from: PaneId, reason: String, asked_by: Option<PaneId>) -> OpResult {
+        let error = |message: String| OpResult::Error { message };
+        if from != PaneId::Orch {
+            return error(format!(
+                "only orch adds a seat, and you are {from} — ask orch for a teammate: `fleet \
+                 send orch \"<what you need help with and why>\"`"
+            ));
+        }
+        let reason = reason.trim().to_string();
+        if reason.is_empty() {
+            return error("a seat needs --reason \"<why the fleet needs another worker>\"".into());
+        }
+        if asked_by.is_some_and(|p| !matches!(p, PaneId::Worker(_))) {
+            return error("--asked-by names the worker who asked, like `--asked-by 2`".into());
+        }
+        let (ack, rx) = oneshot::channel();
+        if self.app.send(AppCommand::AddSeat { reason: reason.clone(), ack }).is_err() {
+            return error(APP_GONE.to_string());
+        }
+        match rx.await {
+            Ok(Ok(seat)) => {
+                self.emit(FleetEvent::SeatAdded {
+                    pane: seat.pane,
+                    requested_by: from,
+                    asked_by,
+                    reason,
+                    harness: seat.harness,
+                    model: seat.model,
+                });
+                OpResult::Recorded { record_id: seat.pane.to_string() }
+            }
+            Ok(Err(why)) => error(why),
+            Err(_) => error(APP_DROPPED.to_string()),
         }
     }
 
@@ -643,24 +694,21 @@ impl TaskSide {
                 outcome,
                 technical,
                 vision,
-                owner,
                 instructions,
                 parent,
                 converges_on,
-                reviewer,
+                kill,
             } => {
                 let block = TaskBlock::new(
                     if goal { Kind::Goal } else { Kind::Task },
                     &outcome,
                     &technical,
                     &vision,
-                    owner,
                     instructions.as_deref(),
                     parent,
                     converges_on,
-                )?
-                .with_reviewer(reviewer)?;
-                task::may_open(from, &block)?;
+                    kill.as_deref(),
+                )?;
                 let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
                 let board = self.board()?;
                 if let Some(parent) = block.parent {
@@ -672,22 +720,27 @@ impl TaskSide {
             TaskAction::Update { task, status, note } => {
                 let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
                 let board = self.board()?;
-                find(&board, task)?.may_set(from, &self.ctx.lineage, status)?;
+                find(&board, task)?.may_set(from, status)?;
                 self.append(task, from, ChainEntry::status(status, note.as_deref()))
             }
-            TaskAction::Comment { task, text } => {
-                let entry = ChainEntry::comment(&text)?;
+            TaskAction::Take { task, files, approach, out } => {
+                let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
+                find(&self.board()?, task)?.may_set(from, TaskStatus::InProgress)?;
+                let entry = ChainEntry::take(&files, approach.as_deref(), out.as_deref());
+                self.append(task, from, entry)
+            }
+            TaskAction::Comment { task, text, tags } => {
+                let entry = ChainEntry::comment(&text, &tags)?;
                 find(&self.board()?, task)?;
                 self.append(task, from, entry)
             }
-            TaskAction::Edit { task, outcome, technical, vision, reviewer, parent } => {
+            TaskAction::Edit { task, outcome, technical, vision, parent } => {
                 let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
                 let board = self.board()?;
                 let record = find(&board, task)?;
-                // The reviewer has its own rule, so it is settled apart from the text.
                 let mut entries = Vec::new();
                 let text = outcome.is_some() || !technical.is_empty() || !vision.is_empty();
-                if text || (reviewer.is_none() && parent.is_none()) {
+                if text || parent.is_none() {
                     entries = record.edits(from, outcome.as_deref(), &technical, &vision)?;
                 }
                 if let Some(goal) = parent {
@@ -695,16 +748,13 @@ impl TaskSide {
                     a_goal(&board, goal)?;
                     entries.push(entry);
                 }
-                if let Some(reviewer) = reviewer {
-                    entries.push(record.set_reviewer(from, &self.ctx.lineage, reviewer)?);
-                }
                 let mut result = Err(String::new());
                 for entry in entries {
                     result = Ok(self.append(task, from, entry)?);
                 }
                 result
             }
-            TaskAction::Release { task, why, done, left, place, here } => {
+            TaskAction::Release { task, why, done, left, place, here, killed } => {
                 let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
                 let board = self.board()?;
                 let record = find(&board, task)?;
@@ -719,12 +769,9 @@ impl TaskSide {
                          (`fleet task show {task}` and `git branch -a` help find it)"
                     ));
                 };
-                let entry = ChainEntry::release(&why, &done, &left, &place, on_behalf_of)?;
+                // TODO(S5): raise needs-you `kill:<task>` once AppCommand::RaiseNeedsYou lands.
+                let entry = ChainEntry::release(&why, &done, &left, &place, on_behalf_of, killed)?;
                 self.append(task, from, entry)
-            }
-            TaskAction::Review { task, met, reason } => {
-                let requested = find(&self.board()?, task)?.may_review(from, &self.ctx.lineage)?;
-                self.append(task, from, ChainEntry::review(met, reason.as_deref(), requested)?)
             }
             TaskAction::Flag { task, reason } => {
                 let entry = ChainEntry::flag(&reason)?;

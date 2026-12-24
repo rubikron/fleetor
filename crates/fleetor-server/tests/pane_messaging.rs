@@ -64,6 +64,13 @@ fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writ
                 AppCommand::Roster { ack } => {
                     let _ = ack.send(roster.clone());
                 }
+                AppCommand::AddSeat { ack, .. } => {
+                    let _ = ack.send(Ok(fleetor_server::AddedSeat {
+                        pane: PaneId::Worker(5),
+                        harness: "codex".into(),
+                        model: None,
+                    }));
+                }
                 _ => {}
             }
         }
@@ -863,4 +870,48 @@ async fn a_slash_command_aimed_at_the_operator_is_refused_rather_than_attempted(
         store.events_since(0).unwrap().is_empty(),
         "a refusal before the delivery path is not a log entry",
     );
+}
+
+fn seat_add(reason: &str, asked_by: Option<PaneId>) -> Op {
+    Op::Seat { action: fleetor_core::wire::SeatAction::Add { reason: reason.into(), asked_by } }
+}
+
+/// D-247: only orch adds a seat, it needs a reason, and the log says who asked
+/// and why once the app holds it. Nothing is typed into any pane.
+#[tokio::test]
+async fn only_orch_adds_a_seat_and_the_log_says_who_asked_and_why() {
+    let (transport, store, writes) = start_hub(all_live()).await;
+    let mut worker = pane(&transport, PaneId::Worker(2)).await;
+    let mut orch = pane(&transport, PaneId::Orch).await;
+
+    let OpResult::Error { message } = worker.call(seat_add("help", None)).await.unwrap() else {
+        panic!("a worker's add must be refused")
+    };
+    assert!(message.contains("only orch adds a seat") && message.contains("fleet send orch"));
+    let OpResult::Error { message } = orch.call(seat_add("  ", None)).await.unwrap() else {
+        panic!("an add with no reason must be refused")
+    };
+    assert!(message.contains("--reason"), "{message}");
+
+    let added = orch.call(seat_add("two parsers to write", Some(PaneId::Worker(2)))).await;
+    assert_eq!(added.unwrap(), OpResult::Recorded { record_id: "worker-5".into() });
+    let seat_events: Vec<FleetEvent> = store
+        .events_since(0)
+        .unwrap()
+        .into_iter()
+        .map(|(_, e)| e)
+        .filter(|e| matches!(e, FleetEvent::SeatAdded { .. }))
+        .collect();
+    assert_eq!(
+        seat_events,
+        vec![FleetEvent::SeatAdded {
+            pane: PaneId::Worker(5),
+            requested_by: PaneId::Orch,
+            asked_by: Some(PaneId::Worker(2)),
+            reason: "two parsers to write".into(),
+            harness: "codex".into(),
+            model: None,
+        }]
+    );
+    assert!(writes.lock().unwrap().is_empty(), "adding a seat types into nobody (D-110)");
 }

@@ -1,6 +1,6 @@
 # WP-46 — Continue: the returning user and reopen
 
-status: landed (shell mount, S6 findings, worker-5 pending) size: L
+status: landed (shell mount, S6 findings pending) size: L
 depends-on: 29, 31; 45 (accepted findings, stub until landed); 44 (home slot, stub) blocks: —
 brief-cost: 0
 session: S8 in [launch-sessions.md](launch-sessions.md)
@@ -65,7 +65,7 @@ Decisions, numbered from S8's block D-440–D-459 (operator's allocation, launch
 - A reopened seat comes back exactly as left, posture included. Continue does not start a new order round or switch workers to scouts.
 - The integration worktree and branch are per-session. Since D-362 (S4), every fleet lives in a fleetor-owned clone at `projects/<repo-slug>/`, with worktrees under `projects/<repo-slug>/worktrees/<sessions>/` (workers, integration, orch) and branches `fleet/<repo-slug>/<sessions>/{worker-N,integration}`. S4 builds the layout and exposes `placement::lineage_footprint` for delete. S8 consumes it. Orch merges with git; the briefs render `{integration}` and `{integration_branch}` from S4's placement functions (S2).
 - Lineages made before D-362 don't reopen; the History row says so (extends R27). Delete still removes their old worktrees and branches.
-- Reopen places the seats the lineage recorded, whatever the gate has switched on or off. A worker-5 fixture test waits on S2's dynamic slots (WP-40).
+- Reopen places the seats the lineage recorded, whatever the gate has switched on or off. A seat orch added mid-run (worker-5 and up, WP-40) comes back too.
 - Live checks run as one combined mixed fleet in test mode after the backend work lands, with the agent sending messages as operator over the dev socket. Models and spend are named for approval before it runs.
 - Home: the handoff is orch's last message to the operator plus counts from the log. Opening a History row is Continue on that lineage. New goal opens S4's first screen with the folder filled in. Delete keeps branches with commits not in trunk unless the operator ticks a box. Mockup: `docs/notes/wp-46-mockup.html`.
 
@@ -91,5 +91,4 @@ PR #129, merging after S4's #123. Decisions D-440 to D-451.
 **Pending, each with its owner:**
 - Mount `ReturningHome` in S5's shell (#125) and swap the rail's `onOpenRun` for `continueRun`.
 - Feed S6's accepted findings into `RunCard.findings`.
-- Un-ignore `a_seat_orch_added_comes_back` once S2's #130 merges.
 - The codex orch startup hang (WP-29), which needs an operator decision.

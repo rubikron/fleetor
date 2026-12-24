@@ -108,7 +108,6 @@ mod tests {
             enough,
             confirmed: Measure { k, n, interval: None },
             rework: None,
-            check_gap: None,
             interventions: Interventions { total: 0, per_task: 0.0, k: 0, n },
             cost: Cost::NotAvailable,
             median_ms: None,

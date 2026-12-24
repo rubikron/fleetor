@@ -39,17 +39,8 @@ function seatLabel(panes: PaneIdentityMap, slot: number): string {
   return [workerPane(slot), id?.harness, id?.model].filter(Boolean).join(" · ");
 }
 
-function verdictPhrase(row: IntegrationRow): string {
-  const who = row.verdictBy ? ` by ${row.verdictBy}` : "";
-  if (row.verdict === "not met") return row.verdictOlder ? `not met${who}, before the latest receipt` : `not met${who}`;
-  if (row.verdict === "met") return row.verdictOlder ? `verdict${who} predates the receipt` : `met${who}`;
-  const reviewer = row.task?.block.reviewer;
-  return reviewer ? `no verdict from ${reviewer} yet` : "no verdict yet";
-}
-
 function Reason({ row, read }: { row: IntegrationRow; read: IntegrationRead }) {
-  const { git, prediction, landing } = row;
-  const verdict = verdictPhrase(row);
+  const { git, prediction, landing, receiptStatus } = row;
   const sep = " \u00b7 ";
   switch (row.state) {
     case "conflict": {
@@ -64,24 +55,19 @@ function Reason({ row, read }: { row: IntegrationRow; read: IntegrationRead }) {
               {paths.length > 1 && ` and ${paths.length - 1} more`}
             </>
           )}
-          {sep}
-          {verdict}
         </>
       );
     }
     case "receipt stale":
       return (
         <>
-          branch is at <Mono>{short(git.tip ?? "")}</Mono>, after the receipt{sep}
-          {verdict}
+          branch is at <Mono>{short(git.tip ?? "")}</Mono>, after the receipt
         </>
       );
     case "merged":
       return (
         <>
           in {read.integration ? <Mono>{read.integration.name}</Mono> : "integration"} at <Mono>{short(git.tip ?? "")}</Mono>
-          {sep}
-          {verdict}
           {row.flag && (
             <>
               {sep}
@@ -93,31 +79,26 @@ function Reason({ row, read }: { row: IntegrationRow; read: IntegrationRead }) {
     case "nothing to land":
       if (!git.exists) return <>branch not found</>;
       return <>0 ahead of {read.integration ? "integration" : "trunk"}</>;
-    default: {
-      const check =
-        prediction?.state === "clean"
-          ? "clean against integration"
-          : prediction?.state === "unmeasured"
-            ? `not measured: ${prediction.why}`
-            : landing.kind === "pending"
-              ? "checking\u2026"
-              : null;
-      return (
-        <>
-          {verdict}
-          {check && sep + check}
-        </>
-      );
-    }
+    case "needs a passing receipt":
+      if (!receiptStatus) return <>no receipt</>;
+      if (receiptStatus !== "exit 0") return <>latest receipt: {receiptStatus}</>;
+      return <>the receipt's commit could not be checked against the tip</>;
+    case "predicting":
+      if (prediction?.state === "unmeasured") return <>not measured: {prediction.why}</>;
+      if (landing.kind === "pending") return <>{"checking\u2026"}</>;
+      return <>{read.integration ? "not measured yet" : "no integration branch yet"}</>;
+    case "ready":
+      return <>receipt passed at the tip{sep}clean against integration</>;
   }
 }
 
 const PILL: Record<IncomingState, string> = {
-  conflict: "pill pill--bad",
-  "receipt stale": "pill pill--bad",
-  "waiting on review": "pill pill--wait",
-  ready: "pill pill--ok",
-  merged: "pill pill--ok ig-pill--muted",
+  conflict: "pill ig-pill--failed",
+  "receipt stale": "pill ig-pill--failed",
+  "needs a passing receipt": "pill ig-pill--quiet",
+  predicting: "pill ig-pill--quiet",
+  ready: "pill ig-pill--ready",
+  merged: "pill ig-pill--ready ig-pill--muted",
   "nothing to land": "pill ig-pill--quiet",
 };
 
@@ -198,9 +179,6 @@ function Banner({ tone, title, children }: { tone: "info" | "err"; title: string
 
 function Carried({ row }: { row: IntegrationRow }) {
   const who = workerPane(row.git.slot);
-  const bad = row.verdict !== "met";
-  const verdict =
-    row.verdict === null ? "no verdict" : row.verdictBy ? `${row.verdict} by ${row.verdictBy}` : row.verdict;
   return (
     <span>
       {row.task ? (
@@ -213,7 +191,7 @@ function Carried({ row }: { row: IntegrationRow }) {
         </>
       )}
       {" \u00b7 "}
-      <span className={bad ? "ig-bad" : undefined}>{verdict}</span>
+      {row.receiptStatus ?? "no receipt"}
     </span>
   );
 }
@@ -423,10 +401,9 @@ export function IntegrationScreen({
     return wrap(
       <>
         <Head when="" />
-        <Banner tone="info" title="Review has no meaning here">
+        <Banner tone="info" title="Nothing to integrate here">
           The workers share one checkout at {store?.target ?? "the target"} and have no branches of their own, so there is
-          nothing to compare or merge. Receipts still report honestly. Treat a reviewed <code>done</code> as unreviewed
-          until the target is a git repository.
+          nothing to compare or merge. Receipts still report honestly.
         </Banner>
       </>,
     );
@@ -451,7 +428,7 @@ export function IntegrationScreen({
           {rows.map((row) => {
             const detail = detailOf(row, read);
             const shown = detail && open === row.git.slot;
-            const edge = row.state === "conflict" || row.state === "receipt stale" ? " rowedge rowedge--hot" : row.state === "waiting on review" ? " rowedge rowedge--warm" : "";
+            const edge = row.state === "conflict" || row.state === "receipt stale" ? " rowedge rowedge--ink" : "";
             const cells = (
               <>
                 <span>

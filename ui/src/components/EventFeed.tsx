@@ -14,6 +14,7 @@
 
 import { isMessage, type ChainEvent, type FleetEvent } from "../fleet/types";
 import type { TaskFeedEntry } from "../fleet/useFleet";
+import { fileCount, tagged } from "./taskKit";
 
 interface Rendered {
   kind: string;
@@ -100,6 +101,15 @@ function render(event: FleetEvent): Rendered {
         )}${event.open?.length ? ` — still open: ${event.open.join(" · ")}` : ""}`,
         rail: true,
       };
+    case "seat-added":
+      return {
+        kind: "seat",
+        tone: "neutral",
+        text: `${event.requested_by} added ${event.pane} (${event.harness}, ${
+          event.model ?? "its default model"
+        })${event.asked_by ? ` — asked by ${event.asked_by}` : ""}: ${event.reason}`,
+        rail: false,
+      };
     // Messages have their own view; `EventFeed` filters them out before it gets
     // here, so this arm exists only to keep the switch exhaustive.
     case "message":
@@ -115,17 +125,17 @@ function renderTask(event: ChainEvent): Rendered {
     entry.entry === "opened"
       ? `opened ${entry.block.kind} #${event.task} · ${entry.block.outcome}`
       : entry.entry === "taken-up"
-        ? `took up #${event.task}${note(entry.note)}`
+        ? `took #${event.task}${fileCount(entry.files)}${note(entry.note)}`
         : entry.entry === "status"
           ? `marked #${event.task} ${entry.status}${note(entry.note)}`
           : entry.entry === "commented"
-            ? `commented on #${event.task} — ${entry.text}`
+            ? `commented on #${event.task} — ${tagged(entry.text, entry.tags)}`
             : entry.entry === "receipt"
               ? `ran \`${entry.check}\` for #${event.task} · ${entry.status}`
               : entry.entry === "released"
               ? `released #${event.task}${
                   entry.on_behalf_of ? ` on behalf of ${entry.on_behalf_of}` : ""
-                } — left: ${entry.left}`
+                }${entry.killed ? " (kill criterion tripped)" : ""} — left: ${entry.left}`
               : entry.entry === "reviewer-set"
                 ? `named ${entry.new} reviewer of #${event.task}`
                 : entry.entry === "reviewed"

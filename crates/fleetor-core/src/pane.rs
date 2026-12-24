@@ -14,8 +14,15 @@ use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
 use std::str::FromStr;
 
-/// The worker slots a default fleet runs. The orchestrator is not a slot.
+/// The worker slots fleets before D-247 ran. Archive readers only; a live
+/// fleet's slots are its seat list.
 pub const WORKER_SLOTS: [u8; 4] = [1, 2, 3, 4];
+
+/// Workers a fresh fleet starts with (D-247).
+pub const DEFAULT_WORKERS: u8 = 3;
+
+/// The most worker seats a fleet may hold, gate and `fleet seat add` together (D-247).
+pub const SEAT_CEILING: u8 = 8;
 
 /// One name the fleet's record can carry. `Orch` is the operator's own
 /// orchestrator TUI; `Worker(n)` is worker pane `n`; `Operator` is the human,

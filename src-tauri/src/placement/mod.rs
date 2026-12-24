@@ -1994,7 +1994,7 @@ mod tests {
         let brief = fleetor_core::brief::render_worker(
             fleetor_core::brief::DEFAULT_WORKER,
             PaneId::Worker(3),
-            &PaneId::roster(&fleetor_core::pane::WORKER_SLOTS),
+            &PaneId::roster(&[1, 2, 3]),
             &dir.display().to_string(),
             &worker_branch_prefix(&target, &sess),
         );

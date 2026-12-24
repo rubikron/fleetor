@@ -23,7 +23,7 @@ Each screen has things to consume, things to act on, and things it deliberately 
 1. **Calm by default.** A run that needs nothing looks quiet. Warm neutrals carry almost every pixel.
 2. **Colour and motion mean "needs you".** Coral is needed now and gold is worth knowing. Passed states (stage strip, receipt chips, Integration) are ink, not green (D-382). Nothing else is coloured. Motion appears only when something starts needing the operator, and as feedback to their own input.
 3. **Visible, not inferred.** Who works on what, who talks to whom and what blocks what are shown, not left for the operator to reconstruct.
-4. **Three depths.** The canvas (orch plus order or overview), panels beside it, and sheets that slide over for drill-ins. A slim rail holds projects and runs.
+4. **Two depths and a rail.** The canvas (orch plus order or overview) with panels beside it; a drill-in opens full view in the workspace, with ← and Esc to go back (D-384). A slim rail holds the current project and its runs.
 5. **Dense where it is read, typeset where it is decided.** Rows, columns and tabular digits borrow the density of IDE tools. The order alone gets a typeset look.
 6. **Evidence in mono.** Commands, exit codes, commits, ids and paths are monospaced and copyable; prose never paraphrases them.
 

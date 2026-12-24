@@ -1,4 +1,4 @@
-// A task's stage strip (D-201): claimed, receipt, review, integration, trunk.
+// A task's stage strip (D-201): claimed, receipt, integration, trunk.
 // Derived from the chain and from git ancestry of the latest receipt commit;
 // a step with no evidence is unlit, never guessed.
 
@@ -7,8 +7,8 @@ import { fetchStageGit } from "./api";
 import type { TaskRecord } from "./board";
 import type { StageFact } from "./types";
 
-export type StepKey = "claimed" | "receipt" | "review" | "integration" | "trunk";
-export type StepState = "off" | "reached" | "done" | "bad";
+export type StepKey = "claimed" | "receipt" | "integration" | "trunk";
+export type StepState = "off" | "reached" | "failed";
 export interface Step {
   key: StepKey;
   label: string;
@@ -32,23 +32,25 @@ export function receiptCommit(record: TaskRecord): string | null {
 
 export function stageSteps(record: TaskRecord, git: StageGit): Step[] {
   const { chain } = record;
-  const lastReceipt = chain.map((e) => e.entry.entry).lastIndexOf("receipt");
-  const verdict = chain.slice(lastReceipt + 1).reduce<boolean | null>((v, e) => (e.entry.entry === "reviewed" ? e.entry.met : v), null);
+  const receipt = chain.reduce<string | null>((status, e) => (e.entry.entry === "receipt" ? e.entry.status : status), null);
   const commit = receiptCommit(record);
   const fact = commit ? git.get(commit) : undefined;
   const lit: Record<StepKey, boolean> = {
-    claimed: lastReceipt >= 0 || chain.some((e) => e.entry.entry === "taken-up"),
-    receipt: lastReceipt >= 0,
-    review: lastReceipt >= 0 && verdict !== null,
+    claimed: receipt !== null || chain.some((e) => e.entry.entry === "taken-up"),
+    receipt: receipt !== null,
     integration: fact?.in_integration === true,
     trunk: fact?.in_trunk === true,
   };
-  const keys: StepKey[] = ["claimed", "receipt", "review", "integration", "trunk"];
+  const keys: StepKey[] = ["claimed", "receipt", "integration", "trunk"];
   const current = keys.filter((k) => lit[k]).pop();
   return keys.map((key) => {
-    const bad = key === "review" && lit.review && verdict === false;
-    const state: StepState = !lit[key] ? "off" : bad ? "bad" : verdict === true ? "done" : "reached";
-    return { key, label: bad ? "review: not met" : key, state, cur: lit[key] && key === current };
+    const failed = key === "receipt" && receipt !== null && receipt !== "exit 0";
+    return {
+      key,
+      label: failed ? `receipt: ${receipt}` : key,
+      state: !lit[key] ? "off" : failed ? "failed" : "reached",
+      cur: key === current,
+    };
   });
 }
 

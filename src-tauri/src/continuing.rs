@@ -180,7 +180,7 @@ mod tests {
             instructions: None,
             parent: None,
             converges_on: None,
-            reviewer: None,
+            kill: None,
         };
         let line = |at, run: &str, entry| ChainLine {
             from: PaneId::Orch,

@@ -38,7 +38,7 @@ function Whisker({
   band,
 }: {
   m: SetupMeasure;
-  tone: "conf" | "rw" | "gap";
+  tone: "conf" | "rw";
   of: string;
   band?: { lo: number; hi: number };
 }) {
@@ -74,7 +74,7 @@ function Cell({
   band,
 }: {
   m: SetupMeasure | null;
-  tone: "conf" | "rw" | "gap";
+  tone: "conf" | "rw";
   what?: string;
   noun?: string;
   band?: { lo: number; hi: number };
@@ -167,7 +167,6 @@ function Row({
         band={orch ? undefined : band}
       />
       <Cell m={row.rework} tone="rw" />
-      <Cell m={row.check_gap} tone="gap" />
       <Interventions iv={row.interventions} enough={row.enough} noun={orch ? "goals" : "tasks"} />
       <CostCell cost={row.cost} />
       <span className="sb-txt sb-r">
@@ -228,7 +227,6 @@ function Header({ sort, onSort }: HeadProps) {
       <span className="r">n</span>
       {head("confirmed", "confirmed", RANGE)}
       {head("rework", "rework", RANGE)}
-      {head("check_gap", "check gap", RANGE)}
       {head("interventions", "interventions", <small>per task</small>)}
       {head("cost", "cost per accepted")}
       {head("median", "median time", undefined, "r")}

@@ -1336,11 +1336,12 @@ mod tests {
         assert_eq!(exit_channel(PaneId::Orch), "pty://exit/orch");
         assert_eq!(exit_channel(PaneId::Worker(4)), "pty://exit/4");
 
-        let all: Vec<String> = PaneId::roster(&fleetor_core::pane::WORKER_SLOTS)
-            .into_iter()
-            .chain([PaneId::Operator])
-            .flat_map(|p| [out_channel(p), exit_channel(p)])
-            .collect();
+        let all: Vec<String> =
+            PaneId::roster(&(1..=fleetor_core::pane::SEAT_CEILING).collect::<Vec<_>>())
+                .into_iter()
+                .chain([PaneId::Operator])
+                .flat_map(|p| [out_channel(p), exit_channel(p)])
+                .collect();
         let unique: std::collections::HashSet<&String> = all.iter().collect();
         assert_eq!(all.len(), unique.len(), "two panes share a channel: {all:?}");
     }
