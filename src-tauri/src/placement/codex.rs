@@ -604,6 +604,7 @@ pub const CODEX_SPEC: HarnessSpec = HarnessSpec {
         write_tools: &["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", "apply_patch"],
         hook_file: crate::guardrail::HOOK_FILE,
         settings_in_worktree: false,
+        guards_the_operators_seat: false,
     },
 
     // 8 — outbound reachability (C5). Codex confines its pane in a real seatbelt —
@@ -1023,7 +1024,7 @@ impl Harness for CodexCli {
     ///    whole `hooks` table is **replaced** by ours alone — see
     ///    [`fleet_owns_the_hook_table`].
     /// 3. **The trust record**, which is the whole reason this ticket had a spike
-    ///    in it — see [`hook_trust_key`]. Still unwritable, and on a fenced seat no
+    ///    in it — see `"<config.toml path>:pre_tool_use:<group>:0"`. Still unwritable, and on a fenced seat no
     ///    longer needed: [`CodexCli::command_args`] carries the bypass instead,
     ///    which is sound only because of what step 2 just did.
     fn install_guardrail(
@@ -1322,11 +1323,6 @@ fn seed_into(
 
 // --- checkpoint 7, into TOML (#31, C4, C32) -------------------------------------
 
-/// How the trust key spells the event — snake_case, where the `config.toml` table
-/// that registers the hook is PascalCase. Codex's own inconsistency, recorded
-/// rather than smoothed over.
-const TRUST_EVENT_SEGMENT: &str = "pre_tool_use";
-
 /// The feature flag hooks live behind.
 ///
 /// **Measured, and the measurement is narrower than it first looked:** `hooks` is
@@ -1365,50 +1361,43 @@ fn install_guardrail(
     at: &crate::guardrail::GuardrailPlacement<'_>,
 ) -> Result<Vec<(NoticeLevel, String)>, String> {
     let install = &spec.guardrail;
-    let (command, mut notices) = crate::guardrail::prepare(install, at)?;
     let seat = seat_label(at.config_dir);
+    let mut notices = Vec::new();
 
     let mut doc = crate::guardrail::existing_document(install, at)
         .unwrap_or_default()
         .parse::<DocumentMut>()
         .map_err(|e| format!("parse {} for the guardrail: {e}", install.settings_file))?;
 
-    // 1. The feature. Default-on today; written so that an inherited `false`
-    // cannot make everything below decoration.
-    let path: Vec<&str> = HOOKS_FEATURE.split('.').collect();
-    set_owned(&mut doc, &path, Value::from(true), &seat, HOOKS_WHY, &mut notices);
-
-    // 2 and 3. **The hook table, and the seat is what decides** (#46, C49).
+    // **The operator's own seat gets no hook of ours** (D-452). codex runs a hook
+    // only with a trust record FLEETOR cannot write, and 0.167.0 stops an untrusted
+    // one at `Hooks need review`, which a waking pane cannot answer. A stale entry
+    // from an earlier launch is removed; the operator's own hooks and their
+    // `features.hooks` are left as they wrote them.
     if at.operators_own_seat {
-        // The entry, merged. Ours is recognised by the hook file's name — the
-        // fleet's for every harness — so a relaunch replaces it and an operator's
-        // own hooks are left exactly where they are.
-        let mut entries: Vec<Value> = existing_hook_entries(&doc, install)
+        let theirs: Vec<Value> = existing_hook_entries(&doc, install)
             .into_iter()
             .filter(|entry| !entry_is_ours(entry, install))
             .collect();
-        // **Where ours lands is load-bearing, not cosmetic**: the trust record is
-        // filed under this entry's *index*, so the index has to be read off the
-        // merge rather than assumed to be zero. An operator with two hooks of their
-        // own and a trust record pointing at slot 0 would be trusting one of theirs
-        // and leaving ours untrusted — a guardrail that is installed, enabled and
-        // silent.
-        let ours = entries.len();
-        entries.push(our_hook_entry(&command));
-        set_path(
-            &mut doc,
-            &["hooks", install.hook_event],
-            Value::Array(entries.into_iter().collect()),
-        );
-
-        // **The trust record, which FLEETOR cannot write — so it says so, loudly.**
-        // See `UNTRUSTED_WHY` and `hook_trust_key`. A wrong hash is worse than
-        // none: codex reads it as `modified` and the entry looks tampered with
-        // rather than unreviewed. This seat keeps the Error, and keeps it honestly:
-        // it is the one pane whose hooks are the operator's, so it is the one pane
-        // FLEETOR may not answer the trust question on behalf of.
-        notices.push((NoticeLevel::Error, untrusted_notice(&seat, at.config_dir, install, ours)));
+        if theirs.is_empty() {
+            if let Some(hooks) = doc.get_mut("hooks").and_then(Item::as_table_like_mut) {
+                hooks.remove(install.hook_event);
+            }
+        } else {
+            set_path(
+                &mut doc,
+                &["hooks", install.hook_event],
+                Value::Array(theirs.into_iter().collect()),
+            );
+        }
+        notices.push((NoticeLevel::Warn, unguarded_notice(&seat)));
     } else {
+        // The feature. Default-on today; written so that an inherited `false`
+        // cannot make the hook below decoration.
+        let (command, prepared) = crate::guardrail::prepare(install, at)?;
+        notices.extend(prepared);
+        let path: Vec<&str> = HOOKS_FEATURE.split('.').collect();
+        set_owned(&mut doc, &path, Value::from(true), &seat, HOOKS_WHY, &mut notices);
         notices.extend(fleet_owns_the_hook_table(&mut doc, install, &command, &seat));
     }
     if let Some(sandbox) = at.sandbox {
@@ -1496,7 +1485,7 @@ fn install_permission_profile(
 // --- FLEETOR owns a worker's hook table (#46, C49) ------------------------------
 
 /// The sub-table of `hooks` that is not an event: codex files its trust records
-/// under `hooks.state."<key>"` ([`hook_trust_key`]).
+/// under `hooks.state."<key>"` (`"<config.toml path>:pre_tool_use:<group>:0"`).
 const HOOK_STATE_TABLE: &str = "state";
 
 /// **The argument that makes the guardrail fire, and the measurement that says it
@@ -1711,7 +1700,7 @@ fn our_hook_entry(command: &str) -> Value {
 /// no warning to the pane and nothing in the transcript.
 ///
 /// Approving that prompt makes codex write the record itself, and its shape is
-/// known exactly ([`hook_trust_key`]). What is **not** known is how
+/// known exactly (`"<config.toml path>:pre_tool_use:<group>:0"`). What is **not** known is how
 /// `trusted_hash` is computed: it is a `sha256:` over something wider than the
 /// declaration, and it did not reproduce as the command, the command plus a
 /// newline, the script's contents, or any of ~200 JSON and TOML renderings of the
@@ -1738,7 +1727,8 @@ fn our_hook_entry(command: &str) -> Value {
 ///  - **The install was not skipped.** The entry, the script and the feature are
 ///    all correct and in place, so the day the hash is known this is one function.
 ///
-/// What ships instead **on the operator's own seat** is [`untrusted_notice`]: an
+/// On the operator's own seat FLEETOR now installs no hook at all (D-452) and
+/// says so with [`unguarded_notice`]. Before that it shipped an
 /// `Error` on the Activity feed saying the guardrail will not fire. That is the
 /// module's own existing rule for the missing interpreter — *a guardrail that
 /// quietly does nothing is worse than no guardrail, because the operator believes
@@ -1749,41 +1739,14 @@ fn our_hook_entry(command: &str) -> Value {
 /// with the bypass removed from the argv as the negative control.
 const UNTRUSTED_WHY: &str = "codex will not run a hook it has no trust record for";
 
-/// The `Error` the operator's own codex pane carries until the trust record can be
-/// written — theirs alone since #46, since a fenced pane's guardrail fires.
-///
-/// It names the key codex expects, so an operator who wants the guardrail today
-/// has a documented manual route — start the pane's codex once and answer *Trust
-/// all and continue* — rather than a dead end.
-fn untrusted_notice(
-    seat: &str,
-    config_dir: &Path,
-    install: &GuardrailInstall,
-    group: usize,
-) -> String {
+/// The `Warn` the operator's own codex pane carries: it has no write guardrail
+/// (D-452), and the operator is told rather than left to assume one.
+fn unguarded_notice(seat: &str) -> String {
     format!(
-        "{seat}: the write guardrail is installed but NOT ACTIVE — {UNTRUSTED_WHY}, and FLEETOR \
-         cannot compute one (the hash codex signs a hook declaration with is not reproducible \
-         from the declaration). This pane can write anywhere you can. Until this is fixed, \
-         `hooks.state.\"{}\"` has to be filled in by answering codex's own `Hooks need review` \
-         prompt once in this pane's CODEX_HOME.",
-        hook_trust_key(config_dir, install, group),
+        "{seat}: no write guardrail on a codex orchestrator — {UNTRUSTED_WHY}, FLEETOR cannot \
+         compute one, and codex stops at `Hooks need review` on an untrusted hook (D-452). \
+         This pane can write anywhere you can, as it always could."
     )
-}
-
-/// The key one handler's trust is filed under: the settings file's own path, the
-/// event, and the entry's position in it.
-///
-/// **Observed rather than derived** — codex wrote this itself when the review
-/// prompt was answered, and this reproduces it byte for byte.
-///
-/// **The event is spelled `pre_tool_use` here and `PreToolUse` in the table above,
-/// and both are codex's.** Two spellings of one event is the vendor's decision,
-/// not the fleet's, so the second one is a module constant — the shape C31 and
-/// C41(b) give a vendor name read by the one method that writes it — rather than a
-/// spec field every other harness would answer with a copy of `hook_event`.
-fn hook_trust_key(config_dir: &Path, install: &GuardrailInstall, group: usize) -> String {
-    format!("{}:{TRUST_EVENT_SEGMENT}:{group}:0", config_dir.join(install.settings_file).display(),)
 }
 
 /// Codex, by name. **Not in the registry, and no longer for a reason**: #33
@@ -4902,71 +4865,27 @@ writable_roots = [{:?}, {:?}]
         crate::guardrail::roots_for(&machine.cwd(), &machine.root.join("_shell"), &[])
     }
 
-    /// **The whole install, in codex's own document** — and the one thing it is
-    /// honest about not having done, **on the seat where that is still true**.
-    ///
-    /// The script is on disk, the feature is on and the entry names it with this
-    /// pane's own roots. The trust record is **absent**, because the hash codex
-    /// signs a declaration with is not reproducible from the declaration (C4's
-    /// named unknown, measured), and the pane says so as an `Error` rather than
-    /// looking healthy.
-    ///
-    /// **This is the orchestrator's arm now** (#46, C49). It is the pane whose
-    /// hooks are the operator's, so it is the pane FLEETOR may not answer the trust
-    /// question for — see
-    /// `a_fenced_seat_runs_only_hooks_the_fleet_wrote_and_therefore_trusts_them`
-    /// for the other half.
+    /// **The operator's own seat gets no hook of ours, and is told so** (D-452).
+    /// An untrusted hook stops codex 0.167.0 at `Hooks need review`, and on this
+    /// seat FLEETOR can neither write the trust record nor pass the bypass.
     #[test]
-    fn the_guardrail_lands_in_config_toml_and_says_plainly_that_it_will_not_fire() {
+    fn the_operators_own_seat_gets_no_hook_and_is_told_it_is_unguarded() {
         let machine = Machine::new("cp7-install");
         machine.seed_for_the_operator("worker-1").expect("seed");
         let notices = machine.guard_for_the_operator("worker-1", &a_root(&machine));
 
         let dir = machine.pane_dir("worker-1");
-        assert!(dir.join(crate::guardrail::HOOK_FILE).is_file(), "the decision itself is on disk");
-
+        assert!(!dir.join(crate::guardrail::HOOK_FILE).exists(), "no script on this seat");
+        assert!(machine.hook_entries("worker-1").is_empty(), "no hook entry on this seat");
         let doc = machine.seeded("worker-1");
-        assert_eq!(
-            doc["features"]["hooks"].as_bool(),
-            Some(true),
-            "the pane's config is a snapshot of the operator's, so this is written rather than \
-             left to a default an inherited `hooks = false` would overturn",
-        );
-
-        let command = machine.our_command("worker-1");
-        assert!(command.contains(crate::guardrail::HOOK_FILE), "{command}");
-        assert!(command.contains("--pane 'worker-1'"), "{command}");
-        assert!(command.contains("--event 'PreToolUse'"), "{command}");
-        for tool in CODEX_SPEC.guardrail.write_tools {
-            assert!(command.contains(&format!("--tool '{tool}'")), "{tool} missing: {command}");
-        }
-        for root in a_root(&machine) {
-            assert!(command.contains(&format!("--root '{}'", root.display())), "{command}");
-        }
-
-        // **And the pane is told, loudly, that none of the above will run.** The
-        // trust record codex requires cannot be written (see `UNTRUSTED_WHY`), so
-        // the one thing this install must not do is look healthy.
+        assert!(doc.get("features").and_then(|f| f.get("hooks")).is_none(), "{doc}");
+        assert!(notices.iter().all(|(level, _)| *level != NoticeLevel::Error), "{notices:#?}");
         assert!(
-            doc.as_table()
-                .get("hooks")
-                .and_then(Item::as_table_like)
-                .and_then(|h| h.get("state"))
-                .is_none(),
-            "no trust record is written at all: a guessed hash reads back as `modified`, which \
-             is the vendor's word for tampered-with rather than unreviewed",
-        );
-        let told: Vec<&String> = notices
-            .iter()
-            .filter(|(level, _)| *level == NoticeLevel::Error)
-            .map(|(_, text)| text)
-            .collect();
-        assert_eq!(told.len(), 1, "exactly one Error, not a wall of them: {told:#?}");
-        assert!(told[0].contains("NOT ACTIVE"), "{}", told[0]);
-        assert!(
-            told[0].contains(&hook_trust_key(&dir, &CODEX_SPEC.guardrail, 0)),
-            "the operator is given the key they would have to fill in: {}",
-            told[0],
+            notices
+                .iter()
+                .any(|(level, text)| *level == NoticeLevel::Warn
+                    && text.contains("no write guardrail")),
+            "the operator is told the pane is unguarded: {notices:#?}",
         );
     }
 
@@ -5009,30 +4928,10 @@ writable_roots = [{:?}, {:?}]
         );
 
         let entries = machine.hook_entries("worker-1");
-        assert_eq!(entries.len(), 2, "the operator's entry and ours: {entries:#?}");
-        assert!(
-            !entry_is_ours(&entries[0], &CODEX_SPEC.guardrail),
-            "theirs is still first, unmodified",
-        );
-        assert!(entry_is_ours(&entries[1], &CODEX_SPEC.guardrail));
-
-        // Their `hooks = false` is exactly the setting that would have made the
-        // guardrail decoration, so it loses — and they are told, once, why.
-        assert_eq!(doc["features"]["hooks"].as_bool(), Some(true));
-        assert!(
-            notices.iter().any(|(level, text)| *level == NoticeLevel::Warn
-                && text.contains("features.hooks")
-                && text.contains("write guardrail")),
-            "the operator is told their setting did not apply: {notices:#?}",
-        );
-
-        // The notice names our entry's own index, not slot 0 — an operator handed
-        // the wrong key would trust one of their own hooks and leave ours dead.
-        let key = hook_trust_key(&machine.pane_dir("worker-1"), &CODEX_SPEC.guardrail, 1);
-        assert!(
-            notices.iter().any(|(level, text)| *level == NoticeLevel::Error && text.contains(&key)),
-            "the key quoted must be our entry's, at index 1: {notices:#?}",
-        );
+        assert_eq!(entries.len(), 1, "the operator's entry alone: {entries:#?}");
+        assert!(!entry_is_ours(&entries[0], &CODEX_SPEC.guardrail), "theirs, unmodified");
+        assert_eq!(doc["features"]["hooks"].as_bool(), Some(false), "their setting stands");
+        assert!(notices.iter().all(|(_, text)| !text.contains("features.hooks")), "{notices:#?}",);
     }
 
     /// **The assertion C49 turns on: a fenced pane's `hooks` table holds only
@@ -5226,14 +5125,15 @@ writable_roots = [{:?}, {:?}]
         machine.guard("worker-1", &a_root(&machine));
         assert_eq!(machine.hook_entries("worker-1").len(), 1);
 
-        // **On the operator's own seat too, which is the one that still merges**
-        // (#46, C49) — and therefore the one where accumulation was ever possible.
+        // **On the operator's own seat, an entry an earlier build left is removed**
+        // (D-452).
         machine.seed_for_the_operator("orch").expect("seed");
+        machine.guard("orch", &a_root(&machine));
+        assert_eq!(machine.hook_entries("orch").len(), 1);
         for _ in 0..3 {
             machine.guard_for_the_operator("orch", &a_root(&machine));
         }
-        assert_eq!(machine.hook_entries("orch").len(), 1, "three installs, one hook");
-        machine.our_command("orch");
+        assert!(machine.hook_entries("orch").is_empty(), "the stale entry is gone");
     }
 
     /// **Tier 1.7, at the seam that could break it.** The roots are the caller's,

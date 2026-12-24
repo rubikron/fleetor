@@ -90,5 +90,3 @@ PR #129, merging after S4's #123. Decisions D-440 to D-451.
 - **Review:** the card's "Read the review" opens S6's `RunReview` for the lineage's newest sitting. `run_card` fills `findings` from `standing_orders::active` (`findings_are_the_projects_active_standing_orders`).
 - **WP-29 and WP-31:** see their "How it landed". Live: `reopen-live-notes.md` (D-444).
 
-**Pending, each with its owner:**
-- The codex orch startup hang (WP-29), which needs an operator decision.

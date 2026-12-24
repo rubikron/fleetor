@@ -1,6 +1,6 @@
 # WP-29 — codex reaches History parity
 
-status: landed (codex orch open) size: M + live spend
+status: landed size: M + live spend
 depends-on: 27 (S1–S3 landed), 28 blocks: —
 brief-cost: 0 — nothing here touches `prompts/`
 
@@ -218,4 +218,4 @@ Landed in S8 (WP-46, PR #129), on `codex-cli 0.167.0`. That version moved under 
 - **Live (D-444):** a mixed Claude Code, codex and opencode fleet reopened. Every seat resumed its session and remembered, the archive had no `-wal`/`-shm`, and the codex guardrail refused a write after reopen.
 - **Also:** D-448 turns off the features 0.167.0 enables by default on workers.
 
-**Open: a codex orch does not start on 0.167.0.** Reproduced end to end with a logged-in operator seat: it stops at `Hooks need review` (fLeetor's own hook, untrusted, no bypass on the operator's seat) and never reports idle, so bring-up waits forever, on a fresh launch and on a reopen. The fix is an operator decision (see PR #129). Claude Code orchs are unaffected.
+**A codex orch on 0.167.0 (D-452).** It stopped at `Hooks need review` (fLeetor's own hook, untrusted, no bypass on the operator's seat) and never reported idle. The operator's seat now gets no fLeetor hook, which never fired there, and a logged-in codex orch starts (measured). A pane that still meets the screen, from the operator's own hooks, is refused by name.
