@@ -117,9 +117,14 @@ mod tests {
             vec![
                 StandingOrder {
                     text: "Run the suite before fleet done.".into(),
-                    check: Some("cargo test".into())
+                    check: Some("cargo test".into()),
+                    from_run: Some("r1".into())
                 },
-                StandingOrder { text: "Post a note when quiet for 20 m.".into(), check: None },
+                StandingOrder {
+                    text: "Post a note when quiet for 20 m.".into(),
+                    check: None,
+                    from_run: Some("r1".into())
+                },
             ]
         );
         retire(&layout, &target, &a.id).unwrap();

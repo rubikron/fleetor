@@ -23,6 +23,9 @@ pub struct StandingOrder {
     pub text: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub check: Option<String>,
+    /// The run whose review the operator accepted it from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_run: Option<String>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -38,7 +41,11 @@ pub fn active(file: &File) -> Vec<StandingOrder> {
     file.orders
         .iter()
         .filter(|e| e.retired_at.is_none())
-        .map(|e| StandingOrder { text: e.text.clone(), check: e.check.clone() })
+        .map(|e| StandingOrder {
+            text: e.text.clone(),
+            check: e.check.clone(),
+            from_run: Some(e.from_run.clone()),
+        })
         .collect()
 }
 
@@ -55,7 +62,11 @@ mod tests {
         let f = parse(text).unwrap();
         assert_eq!(
             active(&f),
-            vec![StandingOrder { text: "Run the suite.".into(), check: Some("cargo test".into()) }]
+            vec![StandingOrder {
+                text: "Run the suite.".into(),
+                check: Some("cargo test".into()),
+                from_run: Some("r1".into())
+            }]
         );
     }
 }
