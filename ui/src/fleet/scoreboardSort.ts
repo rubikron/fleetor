@@ -4,7 +4,7 @@
 
 import type { SetupRow, TeamRow } from "./types";
 
-export type SortKey = "confirmed" | "rework" | "check_gap" | "interventions" | "cost" | "median";
+export type SortKey = "confirmed" | "rework" | "interventions" | "cost" | "median";
 export interface Sort {
   key: SortKey;
   dir: "asc" | "desc";
@@ -15,7 +15,7 @@ export function nextSort(cur: Sort | null, key: SortKey): Sort | null {
   return cur.dir === "asc" ? { key, dir: "desc" } : null;
 }
 
-type Sortable = (SetupRow | TeamRow) & { check_gap?: SetupRow["check_gap"]; median_ms?: number | null };
+type Sortable = (SetupRow | TeamRow) & { median_ms?: number | null };
 
 function value(row: Sortable, key: SortKey): number | null {
   switch (key) {
@@ -23,8 +23,6 @@ function value(row: Sortable, key: SortKey): number | null {
       return row.confirmed.n ? row.confirmed.k / row.confirmed.n : null;
     case "rework":
       return row.rework && row.rework.n ? row.rework.k / row.rework.n : null;
-    case "check_gap":
-      return row.check_gap && row.check_gap.n ? row.check_gap.k / row.check_gap.n : null;
     case "interventions":
       return row.interventions.n ? row.interventions.per_task : null;
     case "cost":

@@ -6,7 +6,7 @@
 // The spend gate is an overlay on the whole workspace, not a card inside the
 // orchestrator pane: the screen whose job is stating cost covers what it gates.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TopBar } from "./components/TopBar";
 import { Sidebar, type View } from "./components/Sidebar";
 import { IntegrationView } from "./components/IntegrationView";
@@ -15,7 +15,6 @@ import { SettingsPanel } from "./components/SettingsPanel";
 import { Homepage } from "./components/Homepage";
 import { RunHistory } from "./components/RunHistory";
 import { Scoreboard } from "./components/Scoreboard";
-import { HomeCards } from "./components/MissionControl";
 import { useScoreboard } from "./fleet/useScoreboard";
 import { FeedView } from "./components/FeedView";
 import { useFleet } from "./fleet/useFleet";
@@ -29,9 +28,17 @@ import { useWindowState } from "./ui/useWindowState";
 import { useTheme } from "./ui/useTheme";
 import { FleetPanes } from "./shell/FleetPanes";
 import { Canvas, Panel, SeatSheet, StopFleet } from "./shell/Canvas";
+import { NeedsYouStrip, SeatRows, type NeedsYouActions } from "./shell/Overview";
+import { ActivityLanes, GoalTiles, useActivity } from "./shell/Pictures";
+import { useNow } from "./components/TaskBoard";
+import { useNeedsYou, type NeedsYouItem } from "./fleet/needsYou";
+import { setDraft } from "./fleet/composerDraft";
+import { replayBoard } from "./fleet/board";
+import { useStageGit } from "./fleet/stages";
 import { Sheet, SheetsProvider, useEscapeToPop, useSheetStack, type SheetEntry, type SheetView } from "./shell/sheets";
 import {
   killPane,
+  resolveNeedsYou,
   sendAsOperator,
   setTerminalColors,
   stopFleet,
@@ -233,7 +240,41 @@ export function App() {
     refreshRuns();
   }, [closeSheets, refreshRuns]);
 
-  const seats = 1 + WORKER_SLOTS.map(workerPane).filter((p) => !off.has(p)).length;
+  // The workers this fleet placed. One list, so a growing fleet (WP-40) changes only this.
+  const seats = useMemo(() => WORKER_SLOTS.map(workerPane).filter((p) => !off.has(p)), [off]);
+  const board = useMemo(() => replayBoard(fleet.chain), [fleet.chain]);
+  const git = useStageGit(board, undefined, started && view === "fleet");
+  const needs = useNeedsYou(fleet.ready && started, attention.map, fleet.messages);
+  const [needsError, setNeedsError] = useState<string | null>(null);
+  const activity = useActivity(started && view === "fleet");
+  const now = useNow();
+  const hotSeats = useMemo(() => new Set(needs.flatMap((i) => (i.seat ? [i.seat] : []))), [needs]);
+  const focusComposer = (pane: PaneId) =>
+    window.setTimeout(() => {
+      const scope = pane === ORCH ? ".orch-column" : ".sheet";
+      document.querySelector<HTMLInputElement>(`${scope} .composer__input`)?.focus();
+    }, 0);
+  const act: NeedsYouActions = {
+    onOpenSeat: openSeat,
+    onRestart: restart,
+    onReply: (pane) => {
+      openSeat(pane);
+      focusComposer(pane);
+    },
+    onOpenTask: openTask,
+    onResolve: (item: NeedsYouItem, choice: string) => {
+      setNeedsError(null);
+      resolveNeedsYou(item.key, choice)
+        .then(() => {
+          const draft = item.choices.find((c) => c.id === choice)?.draft;
+          if (draft) {
+            setDraft(draft, ORCH);
+            focusComposer(ORCH);
+          }
+        })
+        .catch((e) => setNeedsError(String(e)));
+    },
+  };
   const cards = {
     statuses,
     off,
@@ -252,9 +293,24 @@ export function App() {
       <p className="panel__note">Every pane was stopped and the run is archived. Its review will appear here.</p>
     </Panel>
   ) : (
-    <Panel title="Seats" actions={started && <StopFleet seats={seats} onStop={stop} />}>
-      <HomeCards {...cards} onOpen={openSeat} />
-    </Panel>
+    <div className="panel overview">
+      <NeedsYouStrip items={needs} act={act} actions={started && <StopFleet seats={1 + seats.length} onStop={stop} />} />
+      {needsError && <p className="needs__error">{needsError}</p>}
+      <ActivityLanes activity={activity} seats={seats} now={now} />
+      <GoalTiles board={board} git={git} hotSeats={hotSeats} onOpenTask={openTask} />
+      <SeatRows
+        seats={seats}
+        panes={fleet.panes}
+        statuses={statuses}
+        attention={attention.map}
+        board={board}
+        lineage={fleet.taskStore?.lineage}
+        git={git}
+        messages={fleet.messages}
+        onOpenSeat={openSeat}
+        onOpenTask={openTask}
+      />
+    </div>
   );
 
   const renderView = (v: SheetView): ReactNode => {
@@ -315,6 +371,10 @@ export function App() {
             onSelect={onRail}
             messageCount={fleet.messages.length}
             attention={attention.map}
+            needs={{
+              count: needs.length,
+              title: `${needs.length} waiting on you: ${needs.map((i) => (i.seat ? `${i.seat} ${i.kind}` : i.kind)).join(", ")}`,
+            }}
             collapsed={sidebar.collapsed}
             onToggleCollapse={sidebar.toggle}
             project={fleet.config?.target}

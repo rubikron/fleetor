@@ -15,7 +15,7 @@ import {
 } from "../fleet/types";
 import { replayBoard, type TaskRecord } from "../fleet/board";
 import { outcomeOf } from "../fleet/inbox";
-import { monitorFlags, namedReviewerVerdict } from "../fleet/flags";
+import { monitorFlags } from "../fleet/flags";
 import type { TaskStoreInfo } from "../fleet/useFleet";
 import { summary, useNow } from "./TaskBoard";
 import { gaugeView } from "../lib/contextGaugeTone";
@@ -30,7 +30,7 @@ const ALL_PANES: PaneId[] = [ORCH, ...WORKER_SLOTS.map(workerPane)];
 const lastAt = (r: TaskRecord) => r.chain[r.chain.length - 1]?.at ?? 0;
 
 /// The task a worker holds, else the one it finished or dropped last.
-function currentTask(owned: TaskRecord[]): TaskRecord | undefined {
+export function currentTask(owned: TaskRecord[]): TaskRecord | undefined {
   const held = owned.filter((r) => r.status === "in-progress");
   const pool = held.length > 0 ? held : owned.filter((r) => r.status === "done" || r.status === "dropped");
   return pool.reduce<TaskRecord | undefined>((a, r) => (!a || lastAt(r) >= lastAt(a) ? r : a), undefined);
@@ -53,19 +53,8 @@ const clock = (at: number) =>
 
 /// A pane's tasks are the ones it owns in this session; an earlier run's owner
 /// of the same name is somebody else.
-const ownedBy = (board: TaskRecord[], pane: PaneId, lineage: string | null | undefined) =>
+export const ownedBy = (board: TaskRecord[], pane: PaneId, lineage: string | null | undefined) =>
   board.filter((r) => r.block.kind === "task" && r.owner?.pane === pane && r.owner.lineage === lineage);
-
-/// The latest done task this pane is the named reviewer of, if it was named
-/// in this session.
-function reviewedTask(board: TaskRecord[], pane: PaneId, lineage: string | null | undefined) {
-  const named = (r: TaskRecord) =>
-    r.chain.filter((e) => e.entry.entry === "opened" || e.entry.entry === "reviewer-set").pop();
-  const task = board
-    .filter((r) => r.block.kind === "task" && r.status === "done" && r.block.reviewer === pane && named(r)?.lineage === lineage)
-    .reduce<TaskRecord | undefined>((a, r) => (!a || lastAt(r) >= lastAt(a) ? r : a), undefined);
-  return task && { number: task.number, verdict: namedReviewerVerdict(task) };
-}
 
 interface WorkerCardProps {
   pane: PaneId;
@@ -107,8 +96,7 @@ function WorkerCard({
     monitorFlags(r, board, now, lineage).map((flag) => ({ ...flag, number: r.number })),
   );
   const pct = reading?.kind === "sampled" ? reading.gauge.pct : null;
-  const review = current || pane === ORCH ? undefined : reviewedTask(board, pane, lineage);
-  const idle = !current && !review && pane !== ORCH;
+  const idle = !current && pane !== ORCH;
 
   const detail =
     attention?.state === "idle" ? (
@@ -166,12 +154,6 @@ function WorkerCard({
       {current && (
         <span className="mc-card__task">
           <span className="mc-card__id mono">#{current.number}</span> {current.block.outcome}
-        </span>
-      )}
-      {review && (
-        <span className="mc-card__task">
-          {review.verdict ? "reviewed" : "reviewing"} <span className="mc-card__id mono">#{review.number}</span>
-          {review.verdict && ` · ${review.verdict.met ? "met" : "not met"}`}
         </span>
       )}
       {idle && <span className="mc-card__task mc-card__task--none">No task claimed</span>}

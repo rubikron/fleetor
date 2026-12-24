@@ -2,10 +2,7 @@
 
 import { useState } from "react";
 import type { TaskRecord } from "../fleet/board";
-import { WORKER_SLOTS, workerPane, type PaneId } from "../fleet/types";
-import { Chips, Field, ListInput, filled, useChange, type TaskOps } from "./taskKit";
-
-const WORKERS = WORKER_SLOTS.map(workerPane);
+import { Field, ListInput, filled, useChange, type TaskOps } from "./taskKit";
 
 export function NewForm({
   kind,
@@ -24,10 +21,8 @@ export function NewForm({
   const [technical, setTechnical] = useState<string[]>([]);
   const [vision, setVision] = useState<string[]>([]);
   const [instructions, setInstructions] = useState("");
-  const [owner, setOwner] = useState<PaneId>("");
-  const [reviewer, setReviewer] = useState<PaneId>("");
+  const [kill, setKill] = useState("");
   const [parent, setParent] = useState<string>("");
-  const [tell, setTell] = useState(false);
   const [error, busy, act] = useChange();
 
   const submit = () =>
@@ -38,26 +33,12 @@ export function NewForm({
         outcome,
         technical: filled(technical),
         vision: filled(vision),
-        owner: owner || null,
         instructions: instructions.trim() || null,
         parent: parent ? Number(parent) : null,
-        reviewer: reviewer || null,
+        kill: kill.trim() || null,
       });
-      // Opening a task assigns nobody; telling the owner is a separate, chosen act.
-      if (kind === "task" && owner && tell) {
-        await ops.message(
-          owner,
-          `Task #${number} is yours: ${outcome.trim()}. Run \`fleet task show ${number}\` for its criteria.`,
-        );
-      }
       onDone(Number(number));
     });
-
-  const chooseOwner = (pane: PaneId) => {
-    setOwner(pane);
-    if (!pane) setTell(false);
-    if (pane && pane === reviewer) setReviewer("");
-  };
 
   return (
     <div className="task-screen">
@@ -75,15 +56,18 @@ export function NewForm({
           <input className="task-input" value={outcome} onChange={(e) => setOutcome(e.target.value)} />
         </Field>
         {kind === "task" && (
-          <Field label="Technical checks" hint="Something anyone could run">
+          <Field label="Technical checks" hint="Optional, something anyone could run">
             <ListInput items={technical} onChange={setTechnical} add="Add a check" placeholder="Another check…" />
           </Field>
         )}
-        <Field label="Vision" hint={kind === "task" ? "Which part of the goal it serves" : "What done looks like"}>
+        <Field label="Vision" hint={kind === "task" ? "Optional, which part of the goal it serves" : "Optional, what done looks like"}>
           <ListInput items={vision} onChange={setVision} add="Add another" placeholder="Another…" />
         </Field>
         {kind === "task" && (
           <>
+            <Field label="Kill criterion" hint="Optional">
+              <input className="task-input" value={kill} onChange={(e) => setKill(e.target.value)} />
+            </Field>
             <Field label="Instructions" hint="Optional">
               <textarea
                 className="task-input"
@@ -103,34 +87,6 @@ export function NewForm({
                 ))}
               </select>
             </Field>
-            <Field label="Owner">
-              <Chips
-                label="owner"
-                options={[["", "unowned"], ...WORKERS.map((p): [PaneId, string] => [p, p]), ["orch", "orch"]]}
-                value={owner}
-                onChange={chooseOwner}
-                dashed=""
-              />
-            </Field>
-            <Field label="Reviewer" hint="Optional">
-              <Chips
-                label="reviewer"
-                options={[["", "none"], ...WORKERS.filter((p) => p !== owner).map((p): [PaneId, string] => [p, p])]}
-                value={reviewer}
-                onChange={setReviewer}
-                dashed=""
-              />
-            </Field>
-            <span className="task-form__k" />
-            <div className="task-form__v task-form__stack">
-              <label className="task-form__check">
-                <input type="checkbox" checked={tell} disabled={!owner} onChange={(e) => setTell(e.target.checked)} />
-                Message the owner with this task
-              </label>
-              <span className="task-form__note">
-                Off while the task is unowned. Nothing else tells an agent this task exists.
-              </span>
-            </div>
           </>
         )}
         <span className="task-form__k" />

@@ -11,8 +11,9 @@ import { Actions } from "../../../ui/src/components/TaskActions";
 import { TaskBoard, type TaskOps } from "../../../ui/src/components/TaskBoard";
 import type { ChainEntry, ChainEvent, FleetEvent, PaneId, TaskBlock, TimelineExtra } from "../../../ui/src/fleet/types";
 import type { TaskStoreInfo } from "../../../ui/src/fleet/useFleet";
-import { STALE_AFTER_MS, awaitingVerdict, isStale, landedThisRun, nowList } from "../../../ui/src/fleet/now";
+import { STALE_AFTER_MS, isStale, landedThisRun, nowList } from "../../../ui/src/fleet/now";
 import { replayBoard } from "../../../ui/src/fleet/board";
+import { declaredFiles, overlaps, overlapsFor } from "../../../ui/src/fleet/overlap";
 import type { ComponentProps } from "react";
 
 const ByGoal = (props: ComponentProps<typeof TaskBoard>) => <TaskBoard initialTab="goal" {...props} />;
@@ -121,7 +122,7 @@ const REVIEWED: ChainEvent[] = [
   }),
 ];
 const LATER = REVIEWED[REVIEWED.length - 1].at + 60_000;
-// The named reviewer's verdict after the done clears "no verdict".
+// Old runs' verdicts: history that changes nothing.
 const ANSWERED: ChainEvent[] = [
   ...REVIEWED,
   now2(2, "worker-3", { entry: "reviewed", met: false, reason: "depth 3 still fails", requested: true }),
@@ -131,6 +132,51 @@ const MET: ChainEvent[] = [
   ...REVIEWED,
   now2(2, "worker-3", { entry: "reviewed", met: true, requested: true }),
 ];
+const RED: ChainEvent[] = [
+  ...ANSWERED,
+  now2(2, "worker-2", {
+    entry: "receipt",
+    check: "cargo test -p parser",
+    status: "exit 101",
+    branch: "fleet/logstat/worker-2",
+    commit: "a1b2c3d",
+    accepted: true,
+  }),
+];
+
+// A claim with its backbrief, a tag, an overlapping claim and a tripped kill criterion.
+const BRIEFED: ChainEvent[] = [
+  now2(1, "operator", { entry: "opened", block: goal }),
+  now2(2, "orch", {
+    entry: "opened",
+    block: { ...task("nested groups parse", null, 1), kill: "the grammar needs backtracking" },
+  }),
+  now2(3, "orch", { entry: "opened", block: task("errors name the token", null, 1) }),
+  now2(2, "worker-2", {
+    entry: "taken-up",
+    files: ["src/parser", "docs/grammar.md"],
+    approach: "recursive descent",
+    out: "error recovery",
+  }),
+  now2(3, "worker-3", { entry: "taken-up", files: ["src/parser/errors.rs"] }),
+  now2(2, "worker-2", {
+    entry: "receipt",
+    check: "cargo test -p parser",
+    status: "exit 0",
+    branch: "fleet/logstat/worker-2",
+    commit: "a1b2c3d",
+    accepted: true,
+  }),
+  now2(2, "worker-2", { entry: "commented", text: "ready for you", tags: ["integrate", "look"] }),
+];
+const KILLED: ChainEvent = now2(3, "worker-3", {
+  entry: "released",
+  why: "needs backtracking",
+  done: "nothing",
+  left: "all of it",
+  where: "fleet/logstat/worker-3 @ b2c3d4e",
+  killed: true,
+});
 const LANDED = [{ commit: "a1b2c3d", known: true, in_integration: true, in_trunk: true }];
 const MISSING = [{ commit: "a1b2c3d", known: false, in_integration: null, in_trunk: null }];
 const UNREVIEWED = REVIEWED.filter((e) => e.task !== 2);
@@ -214,18 +260,17 @@ const atN = (task: number, from: PaneId, min: number, entry: ChainEntry, run = "
   lineage: "lin-2",
   entry,
 });
-const reviewed = (block: TaskBlock): TaskBlock => ({ ...block, reviewer: "worker-4" });
 const NOW_CHAIN: ChainEvent[] = [
   atN(1, "operator", 0, { entry: "opened", block: goal }),
   atN(2, "orch", 1, { entry: "opened", block: task("old and quiet", "worker-1", 1) }),
-  atN(3, "orch", 1, { entry: "opened", block: reviewed(task("on the line", "worker-2", 1)) }),
+  atN(3, "orch", 1, { entry: "opened", block: task("on the line", "worker-2", 1) }),
   atN(4, "orch", 1, { entry: "opened", block: task("fresh", "worker-3", 1) }),
   atN(5, "orch", 1, { entry: "opened", block: task("not yet taken up", "worker-4", 1) }),
   atN(6, "orch", 1, { entry: "opened", block: task("landed now", "worker-1", 1) }),
   atN(7, "orch", 1, { entry: "opened", block: task("landed earlier", "worker-1", 1) }),
-  atN(2, "worker-1", 25, { entry: "taken-up" }),
+  atN(2, "worker-1", 25, { entry: "taken-up", files: ["docs"] }),
   atN(2, "worker-1", 30, { entry: "commented", text: "still reading" }),
-  atN(3, "worker-2", 40, { entry: "taken-up" }),
+  atN(3, "worker-2", 40, { entry: "taken-up", files: ["crates/parser/"] }),
   atN(3, "worker-2", 45, {
     entry: "receipt",
     check: "cargo test",
@@ -235,8 +280,8 @@ const NOW_CHAIN: ChainEvent[] = [
     uncommitted: false,
     accepted: true,
   }),
-  atN(4, "worker-3", 50, { entry: "taken-up" }),
-  atN(4, "worker-3", 55, { entry: "commented", text: "tokenizer first" }),
+  atN(4, "worker-3", 50, { entry: "taken-up", files: ["./crates/parser/lex.rs", "crates/parser-cli"] }),
+  atN(4, "worker-3", 55, { entry: "commented", text: "tokenizer first", tags: ["blocked"] }),
   atN(6, "worker-1", 10, { entry: "taken-up" }),
   atN(6, "worker-1", 20, { entry: "status", status: "done" }),
   atN(7, "worker-1", 11, { entry: "taken-up" }, "run-1"),
@@ -254,7 +299,10 @@ const pure = {
     isStale(rec(4), N0 + 55 * 60_000 + STALE_AFTER_MS + 1),
   ],
   landed: [landedThisRun(NOW_BOARD, "run-2"), landedThisRun(NOW_BOARD, "run-1"), landedThisRun(NOW_BOARD, null)],
-  verdict: [awaitingVerdict(rec(3)), awaitingVerdict(rec(2))],
+  declared: declaredFiles(rec(4)),
+  overlaps: overlaps(NOW_BOARD, "lin-2"),
+  mine: overlapsFor(NOW_BOARD, "worker-4", "lin-2", ["crates/parser"]).map((o) => o.task),
+  otherLineage: overlaps(NOW_BOARD, "lin-1"),
 };
 const NOW_FACTS = [{ commit: "a1b2c3d", known: true, in_integration: false, in_trunk: false }];
 const nowBoard = (chain: ChainEvent[], props: Partial<ComponentProps<typeof TaskBoard>> = {}) =>
@@ -320,12 +368,26 @@ process.stdout.write(
     answeredList: renderToStaticMarkup(
       <ByGoal chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialFilter="all" />,
     ),
+    briefed: renderToStaticMarkup(
+      <ByGoal chain={BRIEFED} store={LIVE} ops={OPS} now={LATER} initialOpen={2} stageFacts={LANDED} />,
+    ),
+    unlanded: renderToStaticMarkup(
+      <ByGoal chain={BRIEFED} store={LIVE} ops={OPS} now={LATER} initialOpen={2} stageFacts={MISSING} />,
+    ),
+    briefedList: renderToStaticMarkup(<ByGoal chain={BRIEFED} store={LIVE} ops={OPS} now={LATER} />),
+    briefedActivity: renderToStaticMarkup(
+      <EventFeed feed={[]} tasks={[BRIEFED[3], BRIEFED[6], KILLED].map((event) => ({ event, after: 1 }))} />,
+    ),
+    killed: renderToStaticMarkup(<ByGoal chain={[...BRIEFED, KILLED]} store={LIVE} ops={OPS} initialOpen={3} />),
+    redList: renderToStaticMarkup(
+      <ByGoal chain={RED} store={LIVE} ops={OPS} now={LATER} initialFilter="all" />,
+    ),
     metPage: renderToStaticMarkup(<TaskBoard chain={MET} store={LIVE} ops={OPS} now={LATER} initialOpen={2} />),
     verdict: renderToStaticMarkup(
       <ByGoal chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialOpen={2} />,
     ),
-    stripNotMet: renderToStaticMarkup(
-      <ByGoal chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialFilter="all" stageFacts={[]} />,
+    stripFailed: renderToStaticMarkup(
+      <ByGoal chain={RED} store={LIVE} ops={OPS} now={LATER} initialFilter="all" stageFacts={[]} />,
     ),
     stripTrunk: renderToStaticMarkup(
       <ByGoal chain={MET} store={LIVE} ops={OPS} now={LATER} initialFilter="all" stageFacts={LANDED} />,
@@ -334,12 +396,12 @@ process.stdout.write(
       <ByGoal chain={MET} store={LIVE} ops={OPS} now={LATER} initialFilter="all" stageFacts={MISSING} />,
     ),
     stripPage: renderToStaticMarkup(
-      <ByGoal chain={ANSWERED} store={LIVE} ops={OPS} now={LATER} initialOpen={2} stageFacts={[]} />,
+      <ByGoal chain={RED} store={LIVE} ops={OPS} now={LATER} initialOpen={2} stageFacts={[]} />,
     ),
     handoff: renderToStaticMarkup(
       <ByGoal chain={REVIEWED} store={LIVE} ops={OPS} now={LATER} initialOpen={1} />,
     ),
-    reviewerForm: renderToStaticMarkup(
+    laterForm: renderToStaticMarkup(
       <ByGoal chain={REVIEWED} store={LIVE} ops={OPS} now={LATER} initialForm="task" />,
     ),
     cards: renderToStaticMarkup(

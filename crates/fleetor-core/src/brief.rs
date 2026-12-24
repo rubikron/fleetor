@@ -39,8 +39,8 @@ use crate::pane::PaneId;
 
 /// Every `fleet` verb, in the order the briefs introduce them. The Phase-3 CLI
 /// asserts its clap subcommands match this list exactly.
-pub const VERBS: [&str; 9] =
-    ["send", "broadcast", "reply", "cmd", "task", "done", "handoff", "roster", "whoami"];
+pub const VERBS: [&str; 10] =
+    ["send", "broadcast", "reply", "cmd", "task", "done", "handoff", "seat", "roster", "whoami"];
 
 /// The baked-in orchestrator template. Used when the operator has not put their
 /// own `orch.md` in `~/.fleetor/prompts/`, and as the fallback when the one they
@@ -374,8 +374,18 @@ mod tests {
     /// Asserted against literals, not `VERBS`, so this test is the tripwire.
     #[test]
     fn both_briefs_teach_every_cli_verb() {
-        let literals =
-            ["send", "broadcast", "reply", "cmd", "task", "done", "handoff", "roster", "whoami"];
+        let literals = [
+            "send",
+            "broadcast",
+            "reply",
+            "cmd",
+            "task",
+            "done",
+            "handoff",
+            "seat",
+            "roster",
+            "whoami",
+        ];
         assert_eq!(
             literals.to_vec(),
             VERBS.to_vec(),
@@ -437,7 +447,7 @@ mod tests {
     #[test]
     fn a_pane_is_never_listed_among_its_own_peers() {
         let brief = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
-        let peers = brief.lines().find(|l| l.contains("coordinates you")).unwrap();
+        let peers = brief.lines().find(|l| l.contains("alongside your peers")).unwrap();
         assert!(!peers.contains("worker-2"), "worker-2 listed itself as a peer: {peers}");
         assert!(peers.contains("worker-1") && peers.contains("worker-4"));
     }
@@ -503,7 +513,7 @@ mod tests {
             one.lines().zip(three.lines()).filter(|(a, b)| a != b).map(|(a, _)| a).collect();
         assert_eq!(differing.len(), 3, "more than identity differs: {differing:#?}");
         assert!(differing[0].contains("You are `worker-1`"), "{differing:#?}");
-        assert!(differing[1].contains("coordinates you and your peers"), "{differing:#?}");
+        assert!(differing[1].contains("alongside your peers"), "{differing:#?}");
         assert!(differing[2].contains(&format!("{BRANCH}/worker-1")), "{differing:#?}");
     }
 
@@ -738,8 +748,8 @@ mod tests {
     fn a_rewritten_template_keeps_the_clauses_it_cannot_afford_to_lose() {
         let rewritten = "# hi {me} in {cwd} on {branch}\n\nyour peers: {peers}, under \
              {branch_prefix}. use fleet send / fleet broadcast / \
-             fleet reply / fleet cmd / fleet task / fleet done / fleet handoff / fleet roster / \
-             fleet whoami.\n\n{delivery_contract}\n\n{broadcast_rule}\n\n{scaffolding}\n";
+             fleet reply / fleet cmd / fleet task / fleet done / fleet handoff / fleet seat / \
+             fleet roster / fleet whoami.\n\n{delivery_contract}\n\n{broadcast_rule}\n\n{scaffolding}\n";
         validate_worker(rewritten).expect("a template with every placeholder is usable");
 
         let brief = render_worker(rewritten, PaneId::Worker(2), &roster(), CWD, BRANCH);
@@ -803,7 +813,7 @@ mod tests {
         let missing_whoami =
             "# {me} in {cwd} on {branch} under {branch_prefix}\n\npeers: {peers}. \
              fleet send / fleet broadcast / \
-             fleet reply / fleet cmd / fleet task / fleet done / fleet handoff / fleet roster.\n\n\
+             fleet reply / fleet cmd / fleet task / fleet done / fleet handoff / fleet seat / fleet roster.\n\n\
              {delivery_contract}\n\n{broadcast_rule}\n\n{scaffolding}\n";
         let why = validate_worker(missing_whoami).expect_err("must not be usable");
         assert!(why.contains("fleet whoami"), "the refusal names the missing verb: {why}");
@@ -872,14 +882,15 @@ mod tests {
     /// nothing dispatches from. That is the ticket system growing back in prose
     /// instead of code.
     #[test]
-    fn the_orch_brief_says_the_send_is_the_assignment_and_the_board_is_the_record() {
+    fn the_orch_brief_mentors_and_the_board_assigns_nobody() {
         let brief = orch_brief(&roster(), CWD, BRANCH);
         assert!(brief.contains("Posting a task assigns nobody"));
-        assert!(brief.contains("nothing reads it, nothing runs from it"));
-        assert!(brief.contains("The send is the assignment"));
+        assert!(brief.contains("Workers claim with `fleet task take"));
+        assert!(brief.contains("You do not assign, collect or approve"), "D-252");
+        assert!(brief.contains("decides nothing"), "the board is for visibility");
         assert!(
             brief.contains("a claim its author made rather than a verified fact"),
-            "`done` is unverified until WP-06's review; the brief must not promise otherwise",
+            "`done` is a claim; the receipt is the evidence",
         );
     }
 
@@ -904,7 +915,7 @@ mod tests {
             "worker-1 (codex, gpt-5.5), worker-2 (claude-code, claude-opus-5-5), \
              worker-3 (claude-code, its default model) and worker-4 (codex, gpt-5.5-mini)"
         ));
-        assert!(orch.contains("Match each task to a worker"));
+        assert!(orch.contains("named with the harness and model it runs"));
         assert!(!orch.contains("Claude Code terminals"));
         let worker = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
         assert!(!worker.contains("codex") && !worker.contains("gpt-5.5"), "{worker}");
@@ -916,7 +927,7 @@ mod tests {
     fn the_orch_brief_decomposes_only_after_the_vision_and_demands_real_criteria() {
         let brief = orch_brief(&roster(), CWD, BRANCH);
         assert!(brief.contains("Once the vision is confirmed, record it as a goal, then cut the work into tasks under it"));
-        assert!(brief.contains("Write criteria that could fail"));
+        assert!(brief.contains("write one that could fail"));
         assert!(brief.contains("\"Works well\" cannot"), "the counter-example is the teaching");
     }
 
@@ -924,10 +935,9 @@ mod tests {
     /// and the claim is a claim. Without these three sentences the verb exists and
     /// the board fills up with unchecked `done`s.
     #[test]
-    fn the_worker_brief_treats_the_criteria_as_the_definition_of_done() {
+    fn the_worker_brief_says_done_is_its_own_claim() {
         let brief = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
-        assert!(brief.contains("the definition of done, not a summary of it"));
-        assert!(brief.contains("Before you claim done, actually run the technical checks"));
+        assert!(brief.contains("When your check passes"));
         assert!(
             brief.contains("a claim you are making with your name on it"),
             "the claim must not read as a system-verified fact",
@@ -1000,11 +1010,13 @@ mod tests {
             "`--goal` takes no value",
             "never on the operator's",
             "fleet task release 14 --why",
-            "[--reviewer 3]",
-            "fleet task edit 14 --reviewer 3",
+            "fleet task take 14",
+            "--kill",
+            "fleet task overlap",
+            "fleet task tags",
             "fleet handoff --goal 11",
             "worker-3, earlier run",
-            "start from `fleet task show 14`",
+            "starts from `fleet task show 14`",
             "fleet task flag 14",
             "fleet task remove 14",
             "fleet task restore 14",
@@ -1015,15 +1027,16 @@ mod tests {
         let worker = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
         for taught in [
             "fleet task show 14",
-            "fleet task update 14 --status in-progress",
+            "fleet task take 14 --files",
+            "--approach",
+            "fleet task overlap --files",
             "fleet task update 14 --status done",
             "fleet task comment 14",
-            "only the owner can say it",
-            "You cannot edit or drop a task you did not open",
+            "--tag",
+            "fleet task tags",
             "fleet task release 14 --why",
-            "Never take up an `in-progress` task `orch` did not hand you",
-            "fleet task review 14 --met",
-            "fleet task review 14 --not-met",
+            "--kill",
+            "message them first",
             "If your session was resumed, run `fleet task show`",
             "fleet task post --outcome",
             "opens it unowned",
@@ -1095,30 +1108,24 @@ mod tests {
     /// boundary, because `cd`-ing into a peer's checkout is the security
     /// escalation this arrangement exists to make unnecessary.
     #[test]
-    fn the_worker_brief_reviews_from_its_own_worktree_with_the_right_diff() {
+    fn the_worker_brief_reads_a_peers_branch_from_its_own_worktree() {
         let brief = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
-        assert!(brief.contains("Stay in your own worktree"));
-        assert!(brief.contains("shares one git object database"), "why it works with no fetch");
-        // Built from `BRANCH` rather than spelled out, so this cannot drift from
-        // the branch a worktree is actually on the way `fleet/worker-N` did (R25).
+        // Built from `BRANCH`, so this cannot drift from the branch a worktree is on (R25).
         let peer = format!("{BRANCH}/worker-3");
         assert!(brief.contains(&format!("git diff HEAD...{peer}")), "the three-dot form");
-        assert!(brief.contains(&format!("git log --oneline HEAD..{peer}")));
-        assert!(
-            brief.contains("two would show it backwards"),
-            "the trap has to be named, or a reviewer reads a peer's work as a deletion",
-        );
+        assert!(brief.contains("Ask a peer to look, as an ordinary message"), "D-253");
         assert!(brief.contains("Never `cd` into a peer's worktree"), "Tier 1.7");
     }
 
-    /// A review answers the task's criteria. Without this the verb produces
-    /// taste, and taste from a peer is the thing the criteria were written to
-    /// replace.
+    /// Read as a worker: nothing tells you to wait for orch's assignment or a verdict.
     #[test]
-    fn the_worker_brief_reviews_against_the_criteria_rather_than_taste() {
-        let brief = worker_brief(PaneId::Worker(3), &roster(), CWD, BRANCH);
-        assert!(brief.contains("not your taste"));
-        assert!(brief.contains("name the criterion each finding is about"));
+    fn the_worker_brief_never_waits_on_an_assignment_or_a_verdict() {
+        let brief = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
+        for gone in ["reviewer", "verdict", "sends you yours", "did not hand you", "--met"] {
+            assert!(!brief.contains(gone), "`{gone}` survived");
+        }
+        assert!(brief.contains("nobody hands it out"));
+        assert!(brief.contains("--tag integrate") && brief.contains("ready to integrate"));
     }
 
     /// Tier 1.1, in the one place the fleet now has a reason to reach for trunk.
@@ -1127,13 +1134,14 @@ mod tests {
     #[test]
     fn the_orch_brief_merges_to_integration_and_never_to_trunk() {
         let brief = orch_brief(&roster(), CWD, BRANCH);
-        assert!(brief.contains("fleet/integration"));
-        assert!(brief.contains("**never into trunk.**"));
+        assert!(brief.contains("**Never into trunk.**"));
         assert!(
-            brief.contains("Trunk is the operator's, and they merge it themselves"),
+            brief.contains("Trunk is the operator's, and they land integration themselves"),
             "the rule needs whose it is, or it reads as a temporary restriction",
         );
-        assert!(brief.contains("git worktree add"), "orch must not switch the operator's checkout");
+        assert!(brief.contains("When a worker asks you to integrate"), "orch merges on request");
+        assert!(brief.contains("--tag integrated"));
+        assert!(!brief.contains("git worktree add"), "launch creates the integration worktree");
     }
 
     /// D-223: the integration worktree is the layout's, never a literal `~/.fleetor`,
@@ -1149,21 +1157,6 @@ mod tests {
         assert_eq!(validate_orch(&without), Ok(()));
     }
 
-    /// The reviewer is named at assignment time, by orch, in the message that is
-    /// already the assignment — **not** by a field on the task task (D-049). The
-    /// brief is therefore the only place the duty is created, so this is the test
-    /// that says it exists at all.
-    #[test]
-    fn the_orch_brief_names_a_reviewer_who_is_neither_the_author_nor_itself() {
-        let brief = orch_brief(&roster(), CWD, BRANCH);
-        assert!(brief.contains("Name a reviewer on the task and in the message that hands it out"));
-        assert!(brief.contains("never the task's owner, and never you"));
-        assert!(
-            brief.contains("finds what it expected to find"),
-            "the reason has to travel with the rule",
-        );
-    }
-
     /// A receipt is evidence, and orch must not read a zero exit as a finished
     /// task — that would put the verification back in the machine, which is
     /// exactly what "no hub-side verification" rules out.
@@ -1172,10 +1165,7 @@ mod tests {
         let brief = orch_brief(&roster(), CWD, BRANCH);
         assert!(brief.contains("evidence, not a verdict"));
         assert!(brief.contains("not that the task is done"));
-        assert!(
-            brief.contains("Nothing in the code checks any of this"),
-            "the merge rule is a prompt rule, and has to say so",
-        );
+        assert!(brief.contains("you get one line"), "the receipt's output stays on the task");
     }
 
     // --- the handoff (WP-13) ----------------------------------------------------
@@ -1257,5 +1247,18 @@ mod tests {
             render("a\n<!-- section:order -->\nkept\n<!-- /section:order -->\nb", &[]),
             "a\nkept\nb"
         );
+    }
+
+    /// D-247: orch adds a seat for parallel work or a worker's request, never
+    /// to replace a stuck worker, and messages it first; a worker only asks.
+    #[test]
+    fn orch_adds_seats_and_a_worker_only_asks_for_a_teammate() {
+        let orch = orch_brief(&roster(), CWD, BRANCH);
+        assert!(orch.contains("fleet seat add --reason"));
+        assert!(orch.contains("Never add a seat to replace a stuck worker"));
+        assert!(orch.contains("message it first"), "D-110: the new seat waits");
+        let worker = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
+        assert!(worker.contains("`fleet seat add` is `orch`'s, never yours"));
+        assert!(worker.contains("what you need help with and why"));
     }
 }

@@ -158,7 +158,7 @@ mod tests {
     fn a_malformed_spec_names_what_is_wrong() {
         let cases = [
             (GOOD.replace("\"codex\"", "\"vim\""), "`vim` is not a harness"),
-            (GOOD.replace(",\n            \"off\"", ""), "4 worker seats, not 3"),
+            (GOOD.replace("\"off\"", &["\"off\""; 6].join(",")), "1 to 8 worker seats, not 9"),
             (GOOD.replace("\"target\": \"/tmp\",", ""), "missing `target`"),
             (
                 GOOD.replace(

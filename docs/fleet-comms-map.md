@@ -49,7 +49,7 @@ Two things about that diagram are load-bearing.
 
 ## 2. `fleet` — the agent surface
 
-Nine verbs: `send`, `broadcast`, `reply`, `cmd`, `task`, `done`, `handoff`, `roster`, `whoami`. It is a Bash command, not an MCP server, and that is deliberate — a model that can run `ls` can run `fleet send`, and it reads its own exit code and stderr, so a refusal is self-correcting in a way a tool result is not.
+Ten verbs: `send`, `broadcast`, `reply`, `cmd`, `task`, `done`, `handoff`, `seat`, `roster`, `whoami`. It is a Bash command, not an MCP server, and that is deliberate — a model that can run `ls` can run `fleet send`, and it reads its own exit code and stderr, so a refusal is self-correcting in a way a tool result is not.
 
 Three of them carry a message. **`cmd` reaches a terminal without being one** (§3a), **`task` never reaches a terminal at all** (§3b), **`done` runs a check locally and then travels as an ordinary send** (§3d), and **`handoff` is the other one that only ever reaches the log** (§3e).
 
@@ -105,10 +105,11 @@ fleet task ──▶ hub ──▶ Store::append_event ──▶ (bus) ──▶
 
 That absence is the whole design. **The board is a diary, not a dispatcher:**
 
-- posting a block assigns nobody — assignment is an ordinary `fleet send`, and the brief says so in those words;
-- nothing schedules, routes, orders or refuses anything by task state;
-- `done` is a claim its author made, not a verdict — WP-06's review is what verifies one;
+- posting a block assigns nobody — a worker claims it with `fleet task take` (D-322);
+- nothing schedules, routes, orders or refuses anything by task state; the only refusals are the board's own shape and the operator's records (D-323);
+- `done` is a claim its author made; the receipt is the evidence (D-253);
 - any status may follow any other, and anyone may update any block (the event's `from` is the accountability);
+- tags on comments are labels; nothing reads one to act (D-324);
 - cycles and dangling links in the tree are tolerated and rendered as written, never validated into a graph.
 
 The old system's `Assign` op returned `Ack` while nothing ever ran, and `wire.rs` still carries the warning that `Assign` and `FleetStatus` "are the seed of the ticket system growing back". So the claim is checked rather than asserted: `crates/fleetor-server/tests/task_board.rs` pins that ten posted blocks send the app **zero** commands, and that a `fleet send` to a worker is byte-identical at the pty and in the log whether the board is empty or holds ten blocks including that worker's own, marked `done`.
@@ -147,16 +148,22 @@ What the operator is not: spawnable (`spawn_pane` refuses by name), killable, a 
 
 ---
 
-## 3d. `fleet done` — the receipt that is an ordinary message (WP-06, D-048..D-050)
+**Two verbs pair a board entry with a message**, both from the CLI and both after the hub has answered: `fleet task take` records the claim, then sends the backbrief as an ordinary `Op::Broadcast` (D-322); `fleet done` sends its line, then records the receipt (§3d). Neither adds anything between `fleet send` and a pty.
 
-`fleet done <task-id> "<check>"` is how a worker claims a block is finished with evidence attached. The check runs **in the CLI process, in the worker's own worktree** — the hub never executes anything and never sees the command. What crosses the socket is a plain `Op::Send` to `orch` whose body is the receipt: one line saying *what block, which branch @ commit, what the check exited*, then the command itself, then the output tail (last 2 KB, dropped bytes named). No new op, no new event kind — the message path's diff for this package is empty by construction (`crates/fleetor-cli/src/done.rs`).
+## 3c′. `fleet seat add` — a seat, not a message (WP-40, D-247)
+
+`fleet seat add --reason "…"` is orch's alone; the hub refuses anyone else before the app hears of it. The hub sends `AppCommand::AddSeat`; the app appends the next slot to the running fleet's seats (up to `SEAT_CEILING`) and answers with the pane, harness and model. Only then does the hub log `seat-added` and answer `recorded worker-N` — `recorded`, because no terminal was written to. The pane's pty starts when the UI mounts it, through `spawn_pane` like every other seat, so it gets its brief and nothing else until orch messages it (D-110). Nothing on the message path reads a seat event back.
+
+## 3d. `fleet done` — the receipt (WP-06, D-321)
+
+`fleet done <task-id> "<check>"` is how a worker claims a block is finished with evidence attached. The check runs **in the CLI process, in the worker's own worktree** — the hub never executes anything and never sees the command. What crosses the socket is a plain `Op::Send` to `orch` of one line: *what block, which branch @ commit, what the check exited, which command*. The output tail goes on the task's chain in a second call (`crates/fleetor-cli/src/done.rs`).
 
 Two honesty rules carry the design:
 
 - **The CLI's exit code still means delivery, and only delivery.** The check's own exit code travels *in the body*. A failing check is a receipt, never a CLI error — otherwise the brief's "non-zero means not delivered" would make the worker resend a receipt that arrived (D-034's shape, in a new place). Pinned by test.
-- **A dirty worktree is named on the receipt.** Review reads the *commit* the receipt cites, so a hash that does not contain what was checked would send the reviewer to the wrong code.
+- **A dirty worktree is named on the receipt.** Integration takes the *commit* the receipt cites, so a hash that does not contain what was checked would land the wrong code.
 
-Review then happens with plain git and zero FLEETOR code: every worktree shares one object database, so a peer reads `git diff HEAD...fleet/worker-N` from its own checkout — no fetch, no shared checkout (`docs/notes/peer-review-notes.md` is the measurement, D-048). After review, orch merges the branch to **`fleet/integration`, never trunk** (D-050): trunk is the operator's, per Tier 1.1.
+There is no review (D-253). A worker asks orch to integrate — an ordinary message, with an `integrate` tag on the task — and orch merges the branch into the fleet's integration worktree, **never trunk** (D-326, D-050): trunk is the operator's, per Tier 1.1. A peer can still read another's branch with `git diff HEAD...<prefix>/worker-N` from its own checkout, because every worktree shares one object database.
 
 ---
 
