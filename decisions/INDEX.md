@@ -264,6 +264,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-329](D-329.md) | WP-40 | amended by D-331 | `fleet seat add` is orch's tenth verb; the app appends slot len+1 up to the ceiling; an added seat copies the last live worker until `pick_seat` lands |
 | [D-330](D-330.md) | WP-41 | alive | a release whose kill criterion tripped raises needs-you `kill:<task>`, withdrawn when the task is taken again; an added seat raises `seat:<pane>` (amends D-047) |
 | [D-331](D-331.md) | WP-40 | alive | `fleet seat add` picks with D-248's `pick_seat` over what the gate read at launch; the copy of the last worker is the fallback only |
+| [D-332](D-332.md) | WP-40 | alive | the Tasks owner chips are anyone, unowned, orch, each worker that owns a task here, and operator |
 | [D-340](D-340.md) | WP-42 | alive | the order's record is the run's event log; order.md is regenerated from it and written as Markdown with a typed TOML header |
 | [D-341](D-341.md) | WP-42 | alive | `fleet order` has three subcommands: draft replaces the whole draft, amend proposes a numbered amendment naming seats, show prints the order; no agent can approve |
 | [D-342](D-342.md) | WP-42 | alive | an amendment waits for the operator's Accept or Reject; only an accepted amendment changes the order's body and limits |
