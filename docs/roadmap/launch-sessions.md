@@ -30,6 +30,7 @@ Each owner publishes its contract as its **first checkpoint**, before other work
 - Rebase on `master` at least daily; keep PRs small. Merge order when two PRs touch the same file: the file's owner first.
 - A verb change moves both prompt files, `VERBS`, the clap enum and pinned tests in one commit (TEMPLATE exit checklist).
 - Every changed default gets a decision file; cite D-numbers in commit subjects.
+- Each session numbers decisions from its own block, so parallel branches never collide: S1 D-300–D-319, S2 D-320–D-339, S3 D-340–D-359, S4 D-360–D-379, S5 D-380–D-399, S6 D-400–D-419, S7 D-420–D-439, S8 D-440–D-459. INDEX rows stay in numeric order; gaps are expected.
 
 ## Standing rules every session carries
 
