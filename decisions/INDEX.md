@@ -273,3 +273,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-382](D-382.md) | WP-44 | alive | the overview reads top to bottom: needs-you, activity lanes, block tiles, seat rows; the stage strip, receipt chips and Integration states are ink everywhere |
 | [D-383](D-383.md) | WP-44 | alive | the chat view tails each harness's live transcript in Rust and polls it while open; Chat is a pane's default view; a quiet turn offers Terminal and never claims a wait |
 | [D-384](D-384.md) | WP-44 | alive | drill-ins and rail views open full view over the whole workspace, with ← and Esc to go back; no overlay, slide or sliver of orch; confirmations are inline |
+| [D-385](D-385.md) | WP-44 | alive | a reached plan limit is a derived needs-you item, plan:<harness>, naming the seats it stops and when it resets; it clears itself when the reading does |

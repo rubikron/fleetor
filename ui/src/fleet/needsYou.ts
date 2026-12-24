@@ -4,7 +4,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchNeedsYou, onNeedsYou } from "./api";
 import { needYou } from "../lib/attention";
-import { OPERATOR, type AttentionMap, type MessageEvent, type PaneId } from "./types";
+import { OPERATOR, type AttentionMap, type MessageEvent, type PaneId, type PaneIdentityMap } from "./types";
+import type { PlanUsage } from "./api";
 
 export interface Choice {
   id: string;
@@ -79,13 +80,48 @@ export function promptItems(messages: MessageEvent[]): NeedsYouItem[] {
     }));
 }
 
-/// Logged items newest first, then prompts newest first, then pane items.
-export function mergeNeedsYou(logged: NeedsYouItem[], prompts: NeedsYouItem[], panes: NeedsYouItem[]): NeedsYouItem[] {
-  const sorted = [...logged].sort((a, b) => b.raised_ms - a.raised_ms).map((i) => ({ ...i, source: "logged" as const }));
-  return [...sorted, ...prompts, ...panes];
+const hhmm = (ms: number) => {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
+/// A harness whose plan limit is reached (D-304), naming the seats it stops and when it resets.
+export function planItems(usage: PlanUsage[], panes: PaneIdentityMap, seats: PaneId[]): NeedsYouItem[] {
+  return usage
+    .filter((u) => u.reached)
+    .map((u) => {
+      const affected = seats.filter((s) => panes[s]?.harness === u.harness);
+      const reset = u.windows.map((w) => w.resets_at_ms).find((r): r is number => typeof r === "number");
+      return {
+        key: `plan:${u.harness}`,
+        kind: "limit",
+        seat: affected[0] ?? null,
+        text: `${u.plan ?? u.harness} is at its usage limit`,
+        detail: [affected.length ? affected.join(", ") : null, reset ? `resets ${hhmm(reset)}` : null].filter(Boolean).join(" · "),
+        choices: [],
+        raised_ms: 0,
+        source: "derived",
+      } satisfies NeedsYouItem;
+    });
 }
 
-export function useNeedsYou(active: boolean, attention: AttentionMap, messages: MessageEvent[]): NeedsYouItem[] {
+/// Logged items newest first, then prompts newest first, then pane items.
+export function mergeNeedsYou(
+  logged: NeedsYouItem[],
+  prompts: NeedsYouItem[],
+  panes: NeedsYouItem[],
+  plans: NeedsYouItem[] = [],
+): NeedsYouItem[] {
+  const sorted = [...logged].sort((a, b) => b.raised_ms - a.raised_ms).map((i) => ({ ...i, source: "logged" as const }));
+  return [...sorted, ...plans, ...prompts, ...panes];
+}
+
+export function useNeedsYou(
+  active: boolean,
+  attention: AttentionMap,
+  messages: MessageEvent[],
+  plans: NeedsYouItem[] = [],
+): NeedsYouItem[] {
   const [logged, setLogged] = useState<NeedsYouItem[]>([]);
   useEffect(() => {
     if (!active) {
@@ -103,7 +139,7 @@ export function useNeedsYou(active: boolean, attention: AttentionMap, messages: 
     };
   }, [active]);
   return useMemo(
-    () => mergeNeedsYou(logged, promptItems(messages), paneItems(attention)),
-    [logged, messages, attention],
+    () => mergeNeedsYou(logged, promptItems(messages), paneItems(attention), plans),
+    [logged, messages, attention, plans],
   );
 }

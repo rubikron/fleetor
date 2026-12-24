@@ -127,3 +127,33 @@ fn a_seat_row_says_who_it_talks_with_and_the_operator_is_not_a_partner() {
         "a seat with no partners shows a line"
     );
 }
+
+#[test]
+fn seats_whose_declared_files_meet_are_marked_in_ink() {
+    let Some(all) = rendered() else { return };
+    let seats = markup(&all, "overlap_seats");
+    let w1 = row(&seats, "worker-1");
+    assert!(w1.contains("overlaps worker-3 · src/parser/config.rs"), "{w1}");
+    let w3 = row(&seats, "worker-3");
+    assert!(w3.contains("overlaps worker-1 · src/parser/config.rs"), "{w3}");
+    assert!(!row(&seats, "worker-5").contains("overlaps"), "a claim that meets nobody is marked");
+    assert!(
+        !seats.contains("needs-you") && !seats.contains("seat__word--hot"),
+        "overlap took colour:\n{seats}"
+    );
+}
+
+#[test]
+fn a_reached_plan_limit_names_its_seats_and_reset() {
+    let Some(all) = rendered() else { return };
+    let plans = all["plans"].as_array().unwrap();
+    assert_eq!(plans.len(), 1, "only a reached limit needs you: {plans:?}");
+    assert_eq!(plans[0]["key"], "plan:codex");
+    assert_eq!(plans[0]["text"], "ChatGPT Pro is at its usage limit");
+    assert_eq!(plans[0]["detail"], "worker-2, worker-6 · resets 22:30");
+    let strip = markup(&all, "plan_strip");
+    assert!(
+        strip.contains(">Open<") && !strip.contains("Got it"),
+        "a derived limit offers resolve:\n{strip}"
+    );
+}

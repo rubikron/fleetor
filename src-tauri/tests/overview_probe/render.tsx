@@ -3,7 +3,8 @@
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { NeedsYouStrip, SeatRows, type NeedsYouActions } from "../../../ui/src/shell/Overview";
-import { mergeNeedsYou, paneItems, promptItems, type NeedsYouItem } from "../../../ui/src/fleet/needsYou";
+import { mergeNeedsYou, paneItems, planItems, promptItems, type NeedsYouItem } from "../../../ui/src/fleet/needsYou";
+import type { TaskRecord } from "../../../ui/src/fleet/board";
 import type { Attention, AttentionMap, MessageEvent } from "../../../ui/src/fleet/types";
 
 const noop = () => {};
@@ -56,11 +57,45 @@ const KILL: NeedsYouItem = { key: "kill:7", kind: "trigger", seat: "worker-1", t
 const items = mergeNeedsYou([KILL, LIMIT], promptItems(MESSAGES), paneItems(ATTENTION));
 const seats = Object.keys(ATTENTION);
 
+const claim = (number: number, owner: string, files: string[]): TaskRecord => ({
+  number,
+  block: { kind: "task", outcome: `task ${number}`, vision: [] },
+  creator: "orch",
+  status: "in-progress",
+  owner: { pane: owner, lineage: "l" } as TaskRecord["owner"],
+  chain: [{ seq: number, type: "chain", task: number, from: owner, at: 0, run: "r", lineage: "l", entry: { entry: "taken-up", files } as never }],
+});
+const BOARD = [claim(3, "worker-1", ["src/parser/config.rs"]), claim(4, "worker-3", ["src/parser"]), claim(5, "worker-5", ["docs"])];
+const PLANS = planItems(
+  [
+    { harness: "codex", plan: "ChatGPT Pro", windows: [{ label: "5 h", used_percent: 100, resets_at_ms: new Date(2026, 11, 23, 22, 30).getTime() }], reached: true },
+    { harness: "claude", plan: "Claude Max", windows: [{ label: "5 h", used_percent: 82, resets_at_ms: null }], reached: false },
+  ],
+  { "worker-2": { harness: "codex" }, "worker-6": { harness: "codex" }, "worker-1": { harness: "claude" } },
+  seats,
+);
+
 console.log(
   JSON.stringify(
     {
       order: items.map((i) => i.key),
       empty: renderToStaticMarkup(<NeedsYouStrip items={[]} act={act} />),
+      plans: PLANS.map((i) => ({ key: i.key, text: i.text, detail: i.detail, seat: i.seat })),
+      plan_strip: renderToStaticMarkup(<NeedsYouStrip items={PLANS} act={act} />),
+      overlap_seats: renderToStaticMarkup(
+        <SeatRows
+          seats={seats}
+          panes={{}}
+          statuses={{}}
+          attention={{}}
+          board={BOARD}
+          lineage="l"
+          git={new Map()}
+          messages={[]}
+          onOpenSeat={noop}
+          onOpenTask={noop}
+        />,
+      ),
       strip: renderToStaticMarkup(<NeedsYouStrip items={items} act={act} actions={<i>stop</i>} />),
       seats: renderToStaticMarkup(
         <SeatRows
