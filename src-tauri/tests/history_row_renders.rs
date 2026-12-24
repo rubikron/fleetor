@@ -47,7 +47,10 @@ fn a_row_that_cannot_reopen_says_why_and_offers_nothing_to_click() {
         blocked.contains("intact and still export"),
         "a blocked row must say what survives the refusal:\n{blocked}"
     );
-    assert!(!blocked.contains(">Open<"), "a row that cannot open must offer nothing to open:\n{blocked}");
+    assert!(
+        !blocked.contains(">Open<"),
+        "a row that cannot open must offer nothing to open:\n{blocked}"
+    );
 
     let opens = rows.iter().find(|r| !r.contains("Can’t reopen")).expect("the openable row");
     assert!(opens.contains(">Open<"), "the control: a row that opens has Open:\n{opens}");
