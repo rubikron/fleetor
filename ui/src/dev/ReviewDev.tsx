@@ -2,10 +2,13 @@
 import { useState } from "react";
 import { ReviewSheet } from "../components/ReviewSheet";
 import type { StandingOrdersView } from "../fleet/review";
-import { noOrder, withOrder } from "./reviewFixtures";
+import { LandBar } from "../components/LandBar";
+import { landStates, noOrder, withOrder } from "./reviewFixtures";
 
 export default function ReviewDev() {
-  const none = new URLSearchParams(location.search).get("k") === "none";
+  const params = new URLSearchParams(location.search);
+  const none = params.get("k") === "none";
+  const land = landStates[params.get("land") ?? (none ? "older" : "ready")] ?? landStates.ready;
   const review = none ? noOrder : withOrder;
   const [view, setView] = useState<StandingOrdersView>({
     project: "parser-config",
@@ -26,6 +29,7 @@ export default function ReviewDev() {
         review={review}
         onClose={() => {}}
         orders={orders}
+        footer={<LandBar state={land} busy={false} onLand={() => {}} />}
       />
     </div>
   );

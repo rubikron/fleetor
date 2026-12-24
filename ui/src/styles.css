@@ -3092,3 +3092,10 @@ button.homepage__run:disabled { cursor: default; }
 .rv-link { font: inherit; color: var(--fg); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .rv-so { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 6px 0; border-top: 1px solid var(--border-soft); }
 .rv-so__sub { display: block; color: var(--fg-mute); }
+.land { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; align-items: center; padding: 12px 24px; border-top: 1px solid var(--border); color: var(--fg); font-size: var(--t-small); }
+.land__line { grid-column: 1; }
+.land__sub { grid-column: 1; color: var(--fg-mute); }
+.land__btn { grid-column: 2; grid-row: 1 / span 2; height: 30px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--fg); background: var(--fg); color: var(--page); font: inherit; font-weight: 600; cursor: pointer; }
+.land__btn:disabled { opacity: 0.35; cursor: default; }
+.land__btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.land--refused { box-shadow: inset 2px 0 0 var(--needs-you); }

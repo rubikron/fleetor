@@ -1,7 +1,7 @@
 // The after-run review (WP-45, D-256, D-403; look per S1's hi-fi, D-305).
 // Evidence in "order against outcome", every verdict once in "outcome and process".
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Finding, Review, ReviewCounts, ReviewRow, StandingOrders } from "../fleet/review";
 
 const KIND: Record<Finding["kind"], string> = {
@@ -294,6 +294,7 @@ export function ReviewSheet({
   error,
   onClose,
   orders,
+  footer,
 }: {
   title: string;
   meta?: string;
@@ -301,6 +302,7 @@ export function ReviewSheet({
   error?: string | null;
   onClose: () => void;
   orders?: StandingOrders;
+  footer?: ReactNode;
 }) {
   return (
     <section className="rv-frame" aria-label={`Review of ${title}`}>
@@ -313,6 +315,7 @@ export function ReviewSheet({
         </button>
       </header>
       <ReviewContent review={review} error={error} orders={orders} />
+      {footer}
     </section>
   );
 }

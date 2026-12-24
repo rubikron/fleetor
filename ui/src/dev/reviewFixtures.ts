@@ -41,3 +41,17 @@ export const noOrder: Review = {
   findings: [{ kind: "no-receipt", text: "#18 was closed without a passing receipt.", template: "A task is done only when fleet done records its check passing." }],
   counts: { rework: 0, interventions: 0, never_closed: 0, duplicated_files: null, silent_seats: 0, no_receipt: 1, moved: 0, outside_the_order: null },
 };
+
+import type { LandState } from "../fleet/review";
+
+export const landStates: Record<string, LandState> = {
+  ready: { state: "ready", from: "fleet/parser-config-1a2b/s1/integration", from_tip: "9ac2f10", into: "main", into_tip: "4d1e07a", commits: [{ sha: "e07f4d1", subject: "trailing commas" }, { sha: "c3a91b2", subject: "error spans" }, { sha: "1d6e9a0", subject: "comments" }, { sha: "aa11bb2", subject: "merge #14" }, { sha: "cc33dd4", subject: "merge #15" }], files: 6 },
+  conflict: { state: "refused", why: "Landing would conflict in 2 files. Resolve it in your folder, or ask orch to resolve it in the fleet, then reopen this review.", paths: ["src/parser/comments.rs", "tests/parser_comments.rs"] },
+  dirty: { state: "refused", why: "main has uncommitted changes in 3 files. Commit or stash them first; Land never touches uncommitted work.", paths: [] },
+  detached: { state: "refused", why: "Your folder is on a detached HEAD. Check out the branch to land into, then reopen this review.", paths: [] },
+  missed: { state: "refused", why: "Git stopped on a conflict the prediction missed. The merge was aborted and main is still at 4d1e07a.", paths: [] },
+  gone: { state: "refused", why: "The fleet's clone is gone, so there's nothing to land from.", paths: [] },
+  landed: { state: "landed", into: "main", before: "4d1e07a0", after: "b81c3e9f", commits: 5 },
+  nothing: { state: "nothing", into: "main" },
+  older: { state: "unavailable", why: "This fleet has a newer run. Land from that run's review, since it includes this work." },
+};

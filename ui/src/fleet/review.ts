@@ -84,3 +84,15 @@ export interface StandingOrders {
   add: (text: string, check: string | null) => Promise<void>;
   retire: (order: string) => Promise<void>;
 }
+
+export interface CommitLine {
+  sha: string;
+  subject: string;
+}
+
+export type LandState =
+  | { state: "unavailable"; why: string }
+  | { state: "nothing"; into: string }
+  | { state: "refused"; why: string; paths: string[] }
+  | { state: "ready"; from: string; from_tip: string; into: string; into_tip: string; commits: CommitLine[]; files: number }
+  | { state: "landed"; into: string; before: string; after: string; commits: number };

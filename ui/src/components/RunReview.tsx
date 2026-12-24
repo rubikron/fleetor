@@ -1,10 +1,11 @@
 // The review as a shell sheet (WP-45, D-405): reads one archived run on open.
 
 import { useEffect, useState, type ReactNode } from "react";
-import { runReview } from "../fleet/api";
-import type { Review } from "../fleet/review";
+import { landPreview, landRun, runReview } from "../fleet/api";
+import type { LandState, Review } from "../fleet/review";
 import { useStandingOrders } from "../fleet/useStandingOrders";
 import { Sheet } from "../shell/sheets";
+import { LandBar } from "./LandBar";
 import { ReviewContent } from "./ReviewSheet";
 
 export function RunReview({
@@ -23,6 +24,25 @@ export function RunReview({
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
   const orders = useStandingOrders(run);
+  const [land, setLand] = useState<LandState | null>(null);
+  const [landing, setLanding] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setLand(null);
+    landPreview(run).then(
+      (s) => live && setLand(s),
+      (e) => live && setLand({ state: "unavailable", why: String(e) }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [run]);
+  const press = () => {
+    setLanding(true);
+    landRun(run)
+      .then(setLand, (e) => setLand({ state: "refused", why: String(e), paths: [] }))
+      .finally(() => setLanding(false));
+  };
   useEffect(() => {
     let live = true;
     setReview(null);
@@ -36,7 +56,15 @@ export function RunReview({
     };
   }, [run]);
   return (
-    <Sheet width="wide" title={label} meta="Review" actions={headActions} backLabel={backLabel} onBack={onBack}>
+    <Sheet
+      width="wide"
+      title={label}
+      meta="Review"
+      actions={headActions}
+      backLabel={backLabel}
+      onBack={onBack}
+      footer={<LandBar state={land} busy={landing} onLand={press} />}
+    >
       <ReviewContent review={review} error={error} orders={orders} />
     </Sheet>
   );

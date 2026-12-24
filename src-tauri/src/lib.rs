@@ -25,6 +25,7 @@ pub mod fleet;
 /// tripwire).
 pub mod guardrail;
 pub mod integration;
+pub mod land;
 pub mod launch_spec;
 pub mod limits;
 pub mod lineage;
@@ -219,6 +220,8 @@ pub fn run() {
             fleet::runs_list,
             fleet::run_events,
             fleet::run_review,
+            fleet::land_preview,
+            fleet::land_run,
             fleet::standing_orders_list,
             fleet::standing_order_add,
             fleet::standing_order_retire,

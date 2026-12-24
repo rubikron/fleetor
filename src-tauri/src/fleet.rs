@@ -3030,6 +3030,29 @@ pub fn standing_order_retire(id: String, order: String) -> Result<(), String> {
     crate::standing_orders::retire(&layout(), &run_target(&id)?, &order)
 }
 
+/// What Land would do for run `id` (D-401). Reads only; the prediction's objects stay in scratch.
+#[tauri::command(async)]
+pub fn land_preview(id: String) -> crate::land::LandState {
+    let layout = layout();
+    crate::land::preview(
+        &runs::runs_dir(layout.root()),
+        &layout.shell().join("integration-scratch"),
+        &id,
+    )
+}
+
+/// The operator's Land press (D-266, D-400). The one write to the operator's trunk;
+/// nothing else calls it.
+#[tauri::command(async)]
+pub fn land_run(id: String) -> crate::land::LandState {
+    let layout = layout();
+    crate::land::land(
+        &runs::runs_dir(layout.root()),
+        &layout.shell().join("integration-scratch"),
+        &id,
+    )
+}
+
 /// Replay one archived run's log, for the read-only History views.
 #[tauri::command]
 pub fn run_events(id: String, after: i64) -> Result<Vec<WireEvent>, String> {
