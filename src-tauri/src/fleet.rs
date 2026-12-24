@@ -3911,6 +3911,44 @@ mod tests {
         );
     }
 
+    /// D-442: a reopen places against its lineage's sessions, so orch's brief
+    /// names the same integration worktree and branch as the first launch did.
+    #[test]
+    fn a_reopen_names_the_same_integration_tree_as_its_first_launch() {
+        let bench = Bench::new("integration-reopen");
+        let integration = || {
+            let slot = bench.state.0.lock().unwrap();
+            let fleet = slot.as_ref().unwrap();
+            let target = fleet.target.get();
+            let sessions = &fleet.context.sessions;
+            (
+                fleet.layout.integration_worktree(&target, sessions),
+                placement::integration_branch(&target, sessions),
+            )
+        };
+        bench.fresh();
+        bench.bring_up_orch("m");
+        let first = integration();
+        bench.fresh();
+        assert_ne!(integration(), first, "a new fleet gets its own integration tree");
+        let id = runs::list(&bench.runs_dir())
+            .into_iter()
+            .find(|r| r.messages >= 0 && r.reopened == 0)
+            .map(|r| r.id);
+        let id = runs::list(&bench.runs_dir())
+            .into_iter()
+            .map(|r| r.id)
+            .find(|candidate| {
+                runs::recorded_panes(&bench.runs_dir(), candidate).contains_key("orch")
+            })
+            .or(id)
+            .expect("the first run");
+
+        bench.reopen(&id).expect("the first run reopens");
+
+        assert_eq!(integration(), first);
+    }
+
     /// A run archived before targets were recorded reopens on the gate's, and
     /// says so on the feed.
     #[test]
