@@ -1,7 +1,7 @@
 // Persists the operator's light/dark preference and applies it as
 // `data-theme` on the document root, where styles.css's `:root[data-theme=
 // "light"]` block picks it up. Same validated-read pattern as
-// useSidebarCollapse.ts: a corrupt or missing stored
+// Frame.tsx: a corrupt or missing stored
 // value must fall back to the default and never throw or wedge the app.
 
 import { useCallback, useEffect, useState } from "react";
