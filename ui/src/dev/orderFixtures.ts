@@ -10,7 +10,7 @@ const drafting: OrderView = {
   intent: { purpose: "Let analysts take report data into a spreadsheet.", end_state: null },
   body: {
     check: "npm test -- reports/export",
-    suggested_end_state: "Every report table has Export CSV, which downloads exactly the rows on screen.",
+    suggested_end_state: "every report table has Export CSV, which downloads exactly the rows on screen.",
     situation:
       "Scouts found one table component, `ReportTable`, used by all seven reports. Filtering is client-side in `useReportRows`; `papaparse` is already a dependency.",
     assumptions: [
@@ -42,7 +42,7 @@ const small: OrderView = {
   approved: null,
   intent: {
     purpose: "Fix the crash when a project path has a space.",
-    end_state: "Opening a project at a path with spaces works.",
+    end_state: "opening a project at a path with spaces works.",
   },
   body: { check: "cargo test -p core paths_with_spaces" },
   standing_orders: [],
@@ -79,7 +79,7 @@ const proposal: Amendment = {
   intent: null,
 };
 
-const narrowedEndState = "Every report table has Export CSV, which downloads the filtered rows.";
+const narrowedEndState = "every report table has Export CSV, which downloads the filtered rows.";
 
 export const orderFixtures = {
   "A drafting": drafting,

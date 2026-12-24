@@ -59,9 +59,9 @@ Two deliberately different postures.
 | Model | the seat's pick, else the login's default (D-126) | the seat's pick, else the login's default (D-126) |
 | Credential | the operator's own login | the operator's own login (D-118) |
 | Permission mode | operator's default | `--permission-mode auto` |
-| `CLAUDE_CONFIG_DIR` | `~/.fleetor/_shell/pane-config/orch` (D-062) | `~/.fleetor/_shell/pane-config/worker-N` |
+| `CLAUDE_CONFIG_DIR` | `~/.fleetor/_shell/pane-config/<sessions>/orch` (D-062, R4) | `~/.fleetor/_shell/pane-config/<sessions>/worker-N` |
 | Credential lookup | `CLAUDE_SECURESTORAGE_CONFIG_DIR=""` → the operator's own Keychain entry | the operator's login, copied into the worker's own config dir (D-118) |
-| cwd | the target repo | `~/.fleetor/_shell/worktrees/<target-slug>/worker-N` (branch `fleet/worker-N`) |
+| cwd | `~/.fleetor/projects/<target-slug>/worktrees/<sessions>/orch`, detached (D-362) | `~/.fleetor/projects/<target-slug>/worktrees/<sessions>/worker-N` (branch `fleet/<target-slug>/<sessions>/worker-N`, R23, D-362) |
 
 Both get `FLEETOR_PANE` (identity — there is no anonymous connection), `FLEET_SOCKET`, an augmented `PATH` that can find `claude` and `fleet`, and a truecolor `TERM`.
 

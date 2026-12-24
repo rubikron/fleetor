@@ -2619,6 +2619,51 @@ button.homepage__run:disabled { cursor: default; }
 .score-setups .sb-row.sb-row--team { grid-template-columns: minmax(12rem, 1.6fr) 2.8rem 2.8rem repeat(2, minmax(9.5rem, 1.4fr)) 8.6rem 7.6rem; }
 .sb-nodiff { color: var(--fg-mute); font-size: 0.76rem; padding: 0 0.75rem 0.9rem; }
 
+/* WP-46 Continue: last-run card, history rows, delete asked in place (D-445, D-446, D-384).
+   Drawn to S1's hi-fi home (D-305). */
+.returning-home { display: flex; flex-direction: column; gap: var(--space-6); max-width: 52rem; padding: var(--space-6) var(--space-7); }
+.last-run { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-5) var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); }
+.last-run__head { display: flex; align-items: baseline; gap: var(--space-4); flex-wrap: wrap; }
+.last-run__title { margin: 0; font-size: var(--t-title); font-weight: 600; letter-spacing: -0.01em; color: var(--fg); }
+.last-run__meta { margin-left: auto; font-size: var(--t-label); color: var(--fg-mute); }
+.last-run__why { margin: 0; color: var(--fg-dim); font-size: var(--t-small); }
+.last-run__handoff { margin: 0; padding: var(--space-1) var(--space-4); border-left: 2px solid var(--border); color: var(--fg-dim); font-size: var(--t-small); }
+.last-run__who { color: var(--fg-mute); }
+.last-run__chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.last-run__chip { display: inline-flex; align-items: center; gap: 0.3rem; border: 1px solid var(--border-soft); background: var(--canvas); border-radius: var(--radius-sm); padding: 1px 0.4rem; font-size: var(--t-label); color: var(--fg-dim); }
+.last-run__chip .mono { color: var(--fg); }
+.last-run__actions { display: flex; gap: var(--space-3); align-items: center; }
+.last-run__btn { display: inline-flex; align-items: center; height: 1.4rem; padding: 0 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--raised); color: var(--fg); font: inherit; font-size: var(--t-label); white-space: nowrap; cursor: pointer; }
+.last-run__actions .last-run__btn { height: 1.8rem; padding: 0 0.9rem; font-size: var(--t-small); }
+.last-run__btn--pri { background: var(--fg); border-color: var(--fg); color: var(--canvas); }
+.last-run__btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.last-run__link { margin-left: var(--space-3); background: none; border: 0; padding: 0; color: var(--fg); font-size: var(--t-small); text-decoration: underline; cursor: pointer; }
+.returning-home__history h3 { margin: 0 0 var(--space-3); font-size: var(--t-small); font-weight: 600; }
+.returning-home__history ul { list-style: none; margin: 0; padding: 0; }
+.history-row { display: grid; grid-template-columns: minmax(0, 1fr) 6rem 7rem auto; gap: var(--space-4); align-items: center; padding: var(--space-3) var(--space-2); border-top: 1px solid var(--border-soft); font-size: var(--t-small); }
+.history-row__title { color: var(--fg); min-width: 0; }
+.history-row--closed .history-row__title { color: var(--fg-mute); }
+.history-row__meta { font-size: var(--t-label); color: var(--fg-mute); }
+.history-row__actions { display: flex; gap: var(--space-4); align-items: center; justify-content: flex-end; min-width: 3.4rem; }
+.history-row__quiet { display: flex; gap: var(--space-3); opacity: 0; }
+.history-row:hover .history-row__quiet, .history-row:focus-within .history-row__quiet { opacity: 1; }
+.history-row__quiet button, .returning-home__delete-last button { background: none; border: 0; color: var(--fg-mute); cursor: pointer; padding: 0; font-size: var(--t-label); }
+.returning-home__delete-last { margin: 0; }
+.returning-home__error { margin: 0; color: var(--needs-you); font-size: var(--t-small); }
+.history-row--confirm { display: block; }
+.delete-confirm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2) var(--space-4); align-items: baseline; }
+.delete-confirm p { margin: 0; }
+.delete-confirm__ask { color: var(--fg-dim); }
+.delete-confirm__ask strong { color: var(--fg); font-weight: 600; }
+.delete-confirm__muted { color: var(--fg-mute); }
+.delete-confirm__actions { display: flex; gap: var(--space-3); }
+.delete-confirm__actions button { background: transparent; color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 2px 10px; cursor: pointer; }
+.delete-confirm__actions .delete-confirm__delete { color: var(--needs-you); border-color: var(--needs-you); }
+.delete-confirm__kept, .delete-confirm__error { grid-column: 1 / -1; font-size: var(--t-small); }
+.delete-confirm__kept { color: var(--aware); }
+.delete-confirm__kept label { color: var(--fg); white-space: nowrap; }
+.delete-confirm__error { color: var(--needs-you); }
+.returning-home > .delete-confirm { padding-top: var(--space-3); border-top: 1px solid var(--border-soft); }
 /* ---- the running screen (D-381, D-382, D-383, D-384) ----
    Built to the approved prototype (D-305, docs/notes/design/prototype.html) with
    S1's tokens. The prototype draws at a 13px base; sizes here are its px times

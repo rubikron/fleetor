@@ -110,6 +110,10 @@ pub struct RunRecord {
     /// unopenable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sessions: Option<String>,
+    /// fLeetor's clone this run's fleet lived in (D-362). `None` on a run from
+    /// before the clone, which does not reopen (D-447).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clone: Option<String>,
     /// The run this one was reopened from (WP-27, R1). Walked to build a lineage;
     /// History shows one row per lineage, the newest (R12).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -437,7 +441,23 @@ pub fn reopen_blocker_for(runs: &Path, id: &str) -> Option<String> {
     if run_dir(runs, id).ok().and_then(|dir| manifest_of(&dir)).is_none() {
         return Some("there is no such run in History".into());
     }
+    if let Some(newer) = reopened_as(runs, id) {
+        return Some(format!("it was reopened later as {newer}; only the newest sitting reopens"));
+    }
     reopen_blocker(runs, id)
+}
+
+/// The run that continued `id`, archived or live (R12): a lineage reopens only
+/// from its newest member, because the sessions have moved on past the others.
+pub(crate) fn reopened_as(runs: &Path, id: &str) -> Option<String> {
+    if live_parent(&shell_for(runs)).as_deref() == Some(id) {
+        return Some("the running fleet".into());
+    }
+    std::fs::read_dir(runs).ok()?.flatten().find_map(|entry| {
+        let parent = manifest_of(&entry.path())
+            .and_then(|m| m.get("run")?.get("parent")?.as_str().map(str::to_string))?;
+        (parent == id).then(|| entry.file_name().to_string_lossy().into_owned())
+    })
 }
 
 /// **Each seat's resumable session id for a lineage** (WP-27, R6) — what the
@@ -690,6 +710,7 @@ pub fn finish(shell: &Path, runs: &Path, id: &str) -> Vec<(NoticeLevel, String)>
             // The two identity fields a reopen is gated on (R4, R1), off the
             // run's own meta because neither is derivable from the log.
             record.sessions = meta.sessions.clone();
+            record.clone = meta.clone.clone();
             record.parent = meta.parent.clone();
             if let Err(e) = write_agent_view(&dir, &record, &meta.panes) {
                 notices.push((
@@ -1198,6 +1219,7 @@ fn bare_record(id: &str, meta: &LiveMeta) -> RunRecord {
         bytes: 0,
         transcripts: 0,
         sessions: None,
+        clone: None,
         parent: None,
         reopened: 0,
         cannot_reopen: None,
@@ -1226,27 +1248,49 @@ pub fn rename(runs: &Path, id: &str, label: &str) -> Result<(), String> {
     write_index(runs, &all).map_err(|e| e.to_string())
 }
 
-/// Delete a run and cascade to its lineage's `pane-config/` when no sibling
-/// remains (R15).
+/// Delete a lineage's archives and its `pane-config/` (R15): every sitting from
+/// its root to `id`, which must be the newest. Worktrees and branches are
+/// [`crate::lineage`]'s.
 pub fn delete(runs: &Path, shell: &Path, id: &str) -> Result<(), String> {
-    let dir = run_dir(runs, id)?;
-    let sessions =
-        manifest_of(&dir).and_then(|m| m.get("run")?.get("sessions")?.as_str().map(str::to_string));
-
-    std::fs::remove_dir_all(&dir).map_err(|e| format!("removing {}: {e}", dir.display()))?;
-    let remaining = list(runs);
-    write_index(runs, &remaining).map_err(|e| e.to_string())?;
-
-    if let Some(ref sid) = sessions.filter(|sid| plain_id(sid)) {
-        let still_used = remaining.iter().any(|r| r.sessions.as_deref() == Some(sid.as_str()));
-        if !still_used {
-            let _ = std::fs::remove_dir_all(crate::placement::pane_config_run(
-                shell,
-                &SessionsId::new(sid),
-            ));
+    run_dir(runs, id)?;
+    if let Some(newer) = reopened_as(runs, id) {
+        return Err(format!("delete this row from its newest sitting: it continued as {newer}"));
+    }
+    let ids = lineage_runs(runs, id);
+    let sessions = lineage_facts(runs, id).sessions;
+    for member in &ids {
+        if let Ok(dir) = run_dir(runs, member) {
+            std::fs::remove_dir_all(&dir)
+                .map_err(|e| format!("removing {}: {e}", dir.display()))?;
         }
     }
+    write_index(runs, &list(runs)).map_err(|e| e.to_string())?;
+    if let Some(sid) = sessions.filter(|sid| plain_id(sid.as_str())) {
+        let _ = std::fs::remove_dir_all(crate::placement::pane_config_run(shell, &sid));
+    }
     Ok(())
+}
+
+/// What a lineage's root recorded about where it ran.
+pub(crate) struct LineageFacts {
+    pub sittings: usize,
+    pub sessions: Option<SessionsId>,
+    pub target: Option<PathBuf>,
+    pub clone: Option<PathBuf>,
+}
+
+pub(crate) fn lineage_facts(runs: &Path, id: &str) -> LineageFacts {
+    let ids = lineage_runs(runs, id);
+    let root = run_dir(runs, &ids[0]).ok().and_then(|dir| manifest_of(&dir));
+    let field = |key: &str| {
+        root.as_ref().and_then(|m| m.get("run")?.get(key)?.as_str().map(str::to_string))
+    };
+    LineageFacts {
+        sittings: ids.len(),
+        sessions: field("sessions").map(SessionsId::new),
+        target: field("target").map(PathBuf::from),
+        clone: field("clone").map(PathBuf::from),
+    }
 }
 
 /// Replay one archived run.
@@ -1298,6 +1342,7 @@ fn digest_record(db: &Path, id: &str, target: Option<&str>) -> Result<RunRecord,
         bytes: 0,
         transcripts: 0,
         sessions: None,
+        clone: None,
         parent: None,
         reopened: 0,
         cannot_reopen: None,
@@ -1431,6 +1476,14 @@ fn reopen_blocker(runs: &Path, id: &str) -> Option<String> {
     else {
         return Some("archived before sessions were recorded".into());
     };
+    let root = lineage_runs(runs, id).into_iter().next().unwrap_or_else(|| id.to_string());
+    let cloned = run_dir(runs, &root)
+        .ok()
+        .and_then(|dir| manifest_of(&dir))
+        .is_some_and(|m| m.get("run").and_then(|r| r.get("clone")).is_some_and(|c| c.is_string()));
+    if !cloned {
+        return Some("made before fleets had their own copy of the repo (D-447)".into());
+    }
 
     // **The seats come from the lineage, not from this run alone.**
     //
@@ -1649,6 +1702,27 @@ mod tests {
         ));
         std::fs::create_dir_all(dir.join("_shell")).unwrap();
         dir
+    }
+
+    /// A run begun the way a launch begins one since D-362: in a clone. A
+    /// pre-clone run is begun through `super::begin`.
+    fn begin(
+        shell: &Path,
+        started_ms: i64,
+        target: &Path,
+        sessions: &SessionsId,
+        parent: Option<&str>,
+    ) {
+        let clone = Path::new("/tmp/fleetor-test-clone");
+        super::begin_run(
+            shell,
+            None,
+            started_ms,
+            target,
+            sessions,
+            parent,
+            Some((clone, "fleet/x/integration")),
+        );
     }
 
     fn write_live(shell: &Path, bodies: &[&str]) {
@@ -2168,6 +2242,58 @@ mod tests {
         assert!(reopen_blocker_for(&runs, &all[0].id).is_none());
     }
 
+    /// D-447: a lineage begun before the clone refuses, and says why.
+    #[test]
+    fn a_lineage_from_before_the_clone_does_not_reopen() {
+        let root = scratch("pre-clone");
+        let shell = root.join("_shell");
+        let runs = runs_dir(&root);
+        let project = shell.join("pane-config/run-1/orch/projects/-tmp-slug");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(project.join("abc.jsonl"), r#"{"type":"user"}"#).unwrap();
+        super::begin(
+            &shell,
+            1_800_000_000_000,
+            Path::new("/tmp/logstat"),
+            &SessionsId::new("run-1"),
+            None,
+        );
+        record_pane(&shell, "orch", crate::placement::harness::claude_code().spec(), None);
+        write_live(&shell, &["take the parser"]);
+        rotate(&shell, &runs, 0);
+
+        let row = &list(&runs)[0];
+        let why = row.cannot_reopen.as_deref().expect("a pre-clone lineage refuses");
+        assert!(why.contains("own copy of the repo"), "{why}");
+    }
+
+    /// R12 in the backend: an older member of a lineage refuses, archived child
+    /// or live one, before anything is torn down.
+    #[test]
+    fn only_the_newest_member_of_a_lineage_reopens() {
+        let root = scratch("r12");
+        let shell = root.join("_shell");
+        let runs = runs_dir(&root);
+        let parent = an_archived_one_seat_run(&shell, &runs);
+
+        begin(
+            &shell,
+            1_900_000_000_000,
+            Path::new("/tmp/logstat"),
+            &SessionsId::new("run-1"),
+            Some(&parent),
+        );
+        let live = reopen_blocker_for(&runs, &parent).expect("the live fleet continued it");
+        assert!(live.contains("running fleet"), "{live}");
+
+        write_live(&shell, &["still going"]);
+        rotate(&shell, &runs, 0);
+        let child = list(&runs).into_iter().find(|r| r.id != parent).expect("the child").id;
+        let why = reopen_blocker_for(&runs, &parent).expect("an older member refuses");
+        assert!(why.contains(&child), "{why}");
+        assert!(reopen_blocker_for(&runs, &child).is_none());
+    }
+
     /// A one-seat Claude Code run with its session planted and archived — the
     /// starting point for the reopen gate's refusals below. Returns the run's id.
     fn an_archived_one_seat_run(shell: &Path, runs: &Path) -> String {
@@ -2493,6 +2619,22 @@ mod tests {
         );
         write_live(&shell, &["take the parser"]);
 
+        // Each seat's session planted where its harness keeps it, so rotation's
+        // checkpoint 15 reader records an id per vendor (WP-29 gap 3).
+        let seats = shell.join("pane-config/run-1");
+        let project = seats.join("orch/projects/-tmp-logstat");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(project.join("sess-claude.jsonl"), r#"{"type":"user"}"#).unwrap();
+        std::fs::create_dir_all(seats.join("worker-1")).unwrap();
+        let conn =
+            rusqlite::Connection::open(seats.join("worker-1/thread_history_1.sqlite")).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE thread_items (thread_id TEXT, created_at_ms INTEGER, item_json TEXT);
+             INSERT INTO thread_items VALUES ('thread-codex', 1, '{}');",
+        )
+        .unwrap();
+        drop(conn);
+
         // Two seats placed as two different harnesses — the run the old sentence
         // could not describe. Recorded through the production path, so what is
         // asserted is what a spawn writes.
@@ -2513,6 +2655,8 @@ mod tests {
             "the attended seat runs the operator's login, and a guessed model name is worse \
              than an absent one",
         );
+        assert_eq!(manifest["panes"]["orch"]["session_id"], "sess-claude");
+        assert_eq!(manifest["panes"]["worker-1"]["session_id"], "thread-codex");
         assert_eq!(manifest["panes"]["worker-1"]["harness"], "codex");
         assert_eq!(manifest["panes"]["worker-1"]["model"], "a-model");
         assert_eq!(
@@ -2655,39 +2799,52 @@ mod tests {
 
     /// R15: deleting a reopened run does not remove pane-config while the
     /// lineage has other members.
+    /// R15: deleting a row reopened twice removes all three sittings, their
+    /// index entries and the lineage's `pane-config/`, and nothing outside it.
     #[test]
-    fn deleting_a_reopened_run_keeps_pane_config_while_the_lineage_survives() {
-        let root = scratch("cascade-lineage");
+    fn delete_is_lineage_scoped() {
+        let root = scratch("r15");
         let shell = root.join("_shell");
         let runs = runs_dir(&root);
+        let sess = SessionsId::new("sess-c");
 
-        // Parent run.
-        begin(&shell, 1_800_000_000_000, Path::new("/tmp/c"), &SessionsId::new("sess-c"), None);
-        write_live(&shell, &["parent"]);
+        begin(&shell, 1_700_000_000_000, Path::new("/tmp/other"), &SessionsId::new("other"), None);
+        write_live(&shell, &["unrelated"]);
         rotate(&shell, &runs, 0);
-        let parent_id = list(&runs)[0].id.clone();
+        let other = list(&runs)[0].id.clone();
 
-        // Child (reopened) — same sessions id, parent link.
-        begin(
-            &shell,
-            1_800_000_001_000,
-            Path::new("/tmp/c"),
-            &SessionsId::new("sess-c"),
-            Some(&parent_id),
-        );
-        write_live(&shell, &["child"]);
-        rotate(&shell, &runs, 0);
-
-        let pc = crate::placement::pane_config_run(&shell, &SessionsId::new("sess-c"));
+        let mut parent = None;
+        for (i, body) in ["first", "second", "third"].iter().enumerate() {
+            begin(
+                &shell,
+                1_800_000_000_000 + i as i64 * 1000,
+                Path::new("/tmp/c"),
+                &sess,
+                parent.as_deref(),
+            );
+            write_live(&shell, &[body]);
+            rotate(&shell, &runs, 0);
+            parent = list(&runs).into_iter().find(|r| r.id != other).map(|r| r.id);
+        }
+        let newest = parent.unwrap();
+        let pc = crate::placement::pane_config_run(&shell, &sess);
         std::fs::create_dir_all(&pc).unwrap();
+        let sittings = lineage_runs(&runs, &newest);
+        assert_eq!(sittings.len(), 3);
 
-        // The collapsed list shows the child only (tip of lineage).
-        let visible = list(&runs);
-        assert_eq!(visible.len(), 1, "collapse_lineages shows one row");
-        let child_id = visible[0].id.clone();
+        let older = &sittings[0];
+        assert!(delete(&runs, &shell, older).is_err(), "an older sitting is not the row");
 
-        delete(&runs, &shell, &child_id).unwrap();
-        assert!(pc.exists(), "pane-config must survive — the parent still references it");
+        delete(&runs, &shell, &newest).unwrap();
+
+        for id in &sittings {
+            assert!(!runs.join(id).exists(), "{id} survived its lineage's delete");
+        }
+        assert!(!pc.exists(), "the lineage's sessions survived");
+        let left: Vec<String> = list(&runs).into_iter().map(|r| r.id).collect();
+        assert_eq!(left, vec![other.clone()], "only the unrelated run is left");
+        let index = std::fs::read_to_string(runs.join("index.json")).unwrap();
+        assert!(sittings.iter().all(|id| !index.contains(id.as_str())), "{index}");
     }
 
     #[test]

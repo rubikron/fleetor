@@ -297,3 +297,36 @@ async fn the_operators_intent_edit_after_approval_is_their_own_amendment() {
     assert_eq!(view.amendments[0].from, "operator");
     assert_eq!(view.amendments[0].status, fleetor_core::order::AmendmentStatus::Accepted);
 }
+
+fn drained(rx: &mut mpsc::UnboundedReceiver<AppCommand>) -> Vec<String> {
+    let mut out = Vec::new();
+    while let Ok(cmd) = rx.try_recv() {
+        out.push(match cmd {
+            AppCommand::RaiseNeedsYou { item } => format!("raise {}", item.key),
+            AppCommand::WithdrawNeedsYou { key } => format!("withdraw {key}"),
+            _ => "other".into(),
+        });
+    }
+    out
+}
+
+#[tokio::test]
+async fn a_pending_amendment_is_a_needs_you_item_until_superseded_or_decided() {
+    let mut f = fixture();
+    approved(&f).await;
+    assert!(drained(&mut f._app).is_empty(), "drafting and approval raise nothing");
+
+    act(&f, PaneId::Orch, amend(&[PaneId::Worker(2)], "split", "a1")).await.unwrap();
+    assert_eq!(drained(&mut f._app), ["raise amend:1"]);
+    act(&f, PaneId::Orch, amend(&[PaneId::Worker(2)], "better", "a2")).await.unwrap();
+    assert_eq!(drained(&mut f._app), ["withdraw amend:1", "raise amend:2"]);
+    act(&f, PaneId::Operator, OrderAction::Decide { n: 2, accept: true }).await.unwrap();
+    assert_eq!(drained(&mut f._app), ["withdraw amend:2"]);
+
+    act(&f, PaneId::Operator, intent(None, Some("Also tabs."))).await.unwrap();
+    assert!(drained(&mut f._app).is_empty(), "the operator's own amendment waits on nobody");
+    act(&f, PaneId::Orch, amend(&[PaneId::Worker(3)], "more", "a4")).await.unwrap();
+    drained(&mut f._app);
+    act(&f, PaneId::Operator, OrderAction::Shelve).await.unwrap();
+    assert_eq!(drained(&mut f._app), ["withdraw amend:4"]);
+}

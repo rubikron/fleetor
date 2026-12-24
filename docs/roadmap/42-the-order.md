@@ -1,6 +1,6 @@
 # WP-42 — The order and the ideation screen
 
-status: landed (mounting in S5's shell pending) size: L
+status: landed size: L
 depends-on: 41 (prompt section `order`) blocks: 43 (approval), 44 (triggers), 45 (review)
 brief-cost: + one section in each brief
 session: S3 in [launch-sessions.md](launch-sessions.md)
@@ -65,7 +65,7 @@ First checkpoint: publish docs/notes/order-schema.md with 2-3 options and STOP f
 
 ## How it landed
 
-Landed on `wp-42-order`, schema contract first (D-340–D-347). What changed from the plan:
+Landed in #132 (the order, verb, panel, viewer), #135 (gate-2 restyle) and #144 (needs-you items), schema contract first (D-340–D-348). What changed from the plan:
 
 - **No scout switch.** D-361 removed scout mode, so Approve records the approval and broadcasts once to every seat (D-343); it changes no permissions.
 - **Draft vs approve.** A draft needs only `check`; Approve needs purpose, end state and check. Orch proposes an end state with `[suggest]`, which the panel offers as "Use this".
@@ -76,7 +76,7 @@ Landed on `wp-42-order`, schema contract first (D-340–D-347). What changed fro
 
 Open, by owner:
 
-- **S5:** mount `OrderPanel` (via `useOrder`) in the right-panel slot and `WorktreeViewer` in the Chat side slot; until then both live on `?dev=order` and `?dev=viewer`. Shelve calls S5's `fleet_stop`. Raise `amend:<n>` needs-you items once `fleetor_core::needs_you` is on master.
+- **S5:** mount `OrderPanel` (via `useOrder`) in the right-panel slot and `WorktreeViewer` in the Chat side slot; until then both live on `?dev=order` and `?dev=viewer`. Shelve calls S5's `fleet_stop`. Pending amendments are `amend:<n>` needs-you items (D-348).
 - **S8:** reopen does not carry the order forward; a continued run starts a new one.
 - **Unverified:** the panel and viewer against a live fleet in the app's own webview (fixtures and the hub tests only), and the CSP block inside WKWebView rather than Safari.
 

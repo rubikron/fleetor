@@ -637,6 +637,8 @@ export interface BootSnapshot {
 /// `null` as an epoch date would date every empty run to 1970.
 export interface RunRecord {
   id: string;
+  /// fLeetor's clone the run's fleet lived in (D-362); absent before it (D-447).
+  clone?: string;
   label: string;
   target?: string;
   started_ms?: number;
@@ -913,4 +915,43 @@ export interface SetupDetail {
   guardrail: SetupGuardrail;
   availability: SetupAvailability;
   head_to_head: SetupPairing[];
+}
+
+export interface RunCounts {
+  done: number;
+  open: number;
+  dropped: number;
+  receipts_passed: number;
+}
+
+/// Home's last-run card and Continue's seed, mirroring `continuing::RunCard` (D-445).
+export interface RunCard {
+  id: string;
+  label: string;
+  goal?: string | null;
+  target?: string | null;
+  started_ms?: number | null;
+  ended_ms?: number | null;
+  reopened: number;
+  handoff?: string | null;
+  counts: RunCounts;
+  open_tasks: {
+    number: number;
+    outcome: string;
+    status: string;
+    owner?: string | null;
+    last_receipt?: string | null;
+  }[];
+  seats: { pane: string; harness: string; model?: string | null }[];
+  findings: string[];
+  cannot_reopen?: string | null;
+}
+
+/// What deleting a row removes and keeps, mirroring `lineage::DeletePlan` (D-446).
+export interface DeletePlan {
+  sittings: number;
+  worktrees: number;
+  branches: number;
+  repo?: string | null;
+  kept: { name: string; why: string }[];
 }

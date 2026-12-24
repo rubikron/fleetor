@@ -26,7 +26,7 @@ The capability is a harness answer, not a Claude Code feature. A fifteenth check
 - [ ] A test asserts rotation **copies** rather than moves: after `rotate`, the session file is present in both `pane-config/<run-id>/<seat>/` and `runs/<id>/transcripts/<seat>/`, byte-identical.
 - [ ] A test asserts an archived run's directory holds only that run's sessions — write two runs' sessions and confirm run 1's archive does not contain run 2's.
 - [x] A test asserts the reopen refusal (R8) fires from the manifest **before** any teardown: a run with a seat missing `session_id` refuses and the live registry is untouched. *(S2: `runs::begin_reopen` holds the order; `a_session_gone_from_disk_refuses_the_reopen_before_anything_is_torn_down` asserts the teardown never runs and no request is written — mutation-checked by moving teardown above the gate.)*
-- [ ] A test asserts delete is lineage-scoped (R15): deleting a row that has been reopened twice removes all three `runs/<id>/` directories, their index entries and `pane-config/<root-id>/`, and leaves every archive outside that lineage present.
+- [x] A test asserts delete is lineage-scoped (R15): deleting a row that has been reopened twice removes all three `runs/<id>/` directories, their index entries and `pane-config/<root-id>/`, and leaves every archive outside that lineage present.
 - [ ] `src-tauri/tests/views.rs`'s rail/restore-list tripwire still passes with whatever the History view becomes.
 - [x] A render test (the `tests/*_probe/render.tsx` + `renderToStaticMarkup` shape already used by `pane_head_renders.rs`) proves a row that cannot be reopened renders its reason and offers no open affordance — a dropped reason fails a test, not a screen. *(S2: `tests/history_row_renders.rs`, mutation-checked by making the row clickable and by dropping the "intact" sentence.)*
 - [ ] A test pins that the Claude Code trust key is seeded against the **resolved** cwd — seed a path through a symlinked parent and confirm the key names the realpath. The product already does this (`claude_code::project_key` canonicalizes, R17); what is missing is a test that goes through a symlink, since `the_project_key_is_the_canonicalization_the_trust_flag_and_the_gauge_share` only compares two calls on the same path.
@@ -223,3 +223,7 @@ Finish with the session exit checklist at the foot of the doc.
 - [ ] The harness-authoring guide exists and covers checkpoint 15 (R11) — S4, but note its absence at every earlier slice.
 - [ ] This doc: status → landed, "How it landed" appended, and any spike-corrected claim fixed in place.
 - [ ] `00-index.md` status column updated — the last act of the session.
+
+## S4 closed (2026-12-23)
+
+S4 became WP-29 and landed in S8 (#129). Open question 7 is answered: C39 is measured sufficient on 0.167.0. Open question 9 is answered: the red vendor-tier arms were the cmux shim plus 0.167.0 drift, and both are fixed (D-450). R12's backend enforcement landed (`runs::reopened_as`), and the R15 lineage test is `runs::tests::delete_is_lineage_scoped`. Codex and opencode reopen were verified live (`reopen-live-notes.md`). R11's harness-authoring guide remains unfiled.
