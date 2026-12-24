@@ -48,6 +48,18 @@ console.log(
       rail_fleet: rail("fleet"),
       rail_tasks: rail("tasks"),
       rail_empty: rail("home", []),
+      rail_needs: renderToStaticMarkup(
+        <Sidebar
+          view="fleet"
+          onSelect={() => {}}
+          messageCount={0}
+          needs={{ count: 3, title: "3 waiting on you: limit, orch prompt, worker-2 pane" }}
+          collapsed
+          onToggleCollapse={() => {}}
+          runs={RUNS}
+          onOpenRun={() => {}}
+        />,
+      ),
       sheet_wide: renderToStaticMarkup(
         <Sheet width="wide" title="Tasks" backLabel="Overview" onBack={noop}>
           <p>board</p>

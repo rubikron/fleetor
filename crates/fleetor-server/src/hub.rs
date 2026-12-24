@@ -64,6 +64,10 @@ pub enum AppCommand {
     /// Append a worker seat to the running fleet (D-247). The app picks the slot,
     /// harness and model; the pane spawns when the UI mounts it, like any seat.
     AddSeat { reason: String, ack: oneshot::Sender<Result<AddedSeat, String>> },
+    /// Raise a needs-you item from a verb handler (D-380); the app logs it.
+    RaiseNeedsYou { item: fleetor_core::needs_you::Item },
+    /// The condition behind an open item went away without the operator.
+    WithdrawNeedsYou { key: String },
 }
 
 /// The seat the app appended.

@@ -175,6 +175,13 @@ pub fn spawn_delivery(
                         let _ = returned.0.into_ack().send(DeliveryResult::rejected(WRITER_GONE));
                     }
                 }
+                // Not the message path: a log line and an event, never a pane write (D-380).
+                AppCommand::RaiseNeedsYou { item } => {
+                    let _ = crate::needs_you::raise(item);
+                }
+                AppCommand::WithdrawNeedsYou { key } => {
+                    let _ = crate::needs_you::withdraw(&key);
+                }
             }
         }
     });

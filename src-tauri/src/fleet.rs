@@ -1359,6 +1359,7 @@ fn teardown(slot: &mut Option<Fleet>, registry: &Arc<PaneRegistry>) {
     if let Some(fleet) = slot.as_mut() {
         drop(fleet.recorder.take());
     }
+    crate::needs_you::open(None);
     crate::pty::kill_all(registry);
     if let Some(fleet) = slot.take() {
         fleet.shutdown.notify_one();
@@ -1559,6 +1560,7 @@ fn build(
         },
     );
 
+    crate::needs_you::open(Some(dir.join(crate::needs_you::FILE)));
     Ok(Fleet {
         rt,
         store,

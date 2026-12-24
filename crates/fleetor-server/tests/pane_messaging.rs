@@ -71,6 +71,7 @@ fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writ
                         model: None,
                     }));
                 }
+                _ => {}
             }
         }
     });
