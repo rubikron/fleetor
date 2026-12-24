@@ -250,3 +250,82 @@ shim is not a confound for trust. `trust_probe.py` honours `CODEX_BIN` so the di
 one command, and it prints the binary it drove. Worth knowing for the other measurements in
 this suite too: anything recorded through `PATH` on this machine was recorded through a
 wrapper.
+
+---
+
+## 0.167.0 (2026-12-23)
+
+**Version stamp: `codex-cli 0.167.0`** (standalone build, `~/.local/bin/codex`; macOS 27.0,
+arm64). Zero tokens. Where this section and the ones above disagree, this one is current.
+"Measured" is a real TUI on a pty with nothing typed; "read" is code.
+
+### What changed
+
+- **The gate is reworded** (measured): `Trust this folder?`, with `1. Trust and continue`
+  pre-selected and `2. Back to Agent Command Center`. The 0.153.4 sentence never appears.
+- **A worktree-root key now covers what is below it** (measured, row 11).
+- **Not every untrusted directory is asked about** (measured). A git directory is, at its
+  root or below, worktree or not. A plain directory is only when it holds a `.codex/`.
+- The lookup is still exact, with no ancestor walk (rows 3, 8, 9). The candidates are the
+  canonical cwd, the worktree root (new) and the main repository.
+
+### The matrix
+
+Paths and columns as in *The matrix* above. A `.codex/` sat in the cwd for rows 1–6.
+
+| # | entry | cwd | 0.167.0 | how |
+|---|---|---|---|---|
+| 1 | *(none)* | `plain/parent/child` | **gate**; without `.codex/`, no prompt | measured |
+| 2 | `plain/parent/child` | `plain/parent/child` | trusted | measured |
+| 3 | `plain/parent` | `plain/parent/child` | **gate**; without `.codex/`, no prompt | measured |
+| 4 | `plain/parent/child` *(via `-c`)* | `plain/parent/child` | **gate**; without `.codex/`, no prompt | measured |
+| 5 | `/tmp/…` *(unresolved spelling)* | `plain/parent/child` | **gate**; without `.codex/`, no prompt | measured |
+| 6 | canonical | `/tmp/…` spelling | trusted | measured |
+| 7 | `repo` | `repo/sub/deep` | trusted | measured |
+| 8 | `repo/sub` | `repo/sub/deep` | **gate** | measured |
+| 9 | plain parent of `repo` | `repo/sub` | **gate** | measured |
+| 10 | `wt` | `wt` | trusted | measured |
+| 11 | `wt` | `wt/inner` | **trusted** (was gate) | measured |
+| 12 | `repo` | `wt/inner` | trusted | measured |
+
+`trust_probe.py` carries every row and passed through both the cmux shim and the vendor
+binary.
+
+What makes a plain directory ask (measured): `.codex/` holding anything tried (a
+placeholder file, `config.toml`, `hooks.json`, rules, skills, agents). `AGENTS.md`,
+`.agents/skills`, `.mcp.json` and a parent's `.codex/` do not.
+
+An explicit `trust_level = "untrusted"` draws a different screen, `1. Open restricted`
+(measured).
+
+### codex writes a main-repository row itself
+
+With a FLEETOR-style seeded `config.toml`, a key for `wt` alone and a cwd **below** `wt`,
+codex added `[projects."<repo>"] trust_level = "trusted"` with nobody answering anything
+(measured; scratch script, not a probe arm). It did not with the probe's minimal config, or
+with the cwd at `wt`. Which seeded key causes it is not measured.
+
+### A second gate: `Hooks need review`
+
+A seeded config with an untrusted `PreToolUse` hook and no
+`--dangerously-bypass-hook-trust` draws `Hooks need review`, on a fresh start and on
+`resume`, even with both directory keys present. With the flag it does not (measured;
+synthetic hook, scratch script).
+
+The operator's own seat gets FLEETOR's hook untrusted and no bypass, and a waking pane
+takes no operator input (both read), so a codex orchestrator would likely stick in
+bring-up. **Not run end to end.**
+
+### A gated pane and a reopen
+
+- A gated pane emits no `state=idle` and goes quiet after painting (measured). `wake` waits
+  for one of the gate literals or `ready`, so a wording it does not know leaves bring-up
+  waiting and pressing nothing (read).
+- `codex resume <uuid> -c tui.resume_cwd=current`, against a fabricated rollout: no gate
+  with a `repo` key, a `wt` key or both; **gate** with no key (measured).
+
+### Still to do
+
+- The three wake arms are **not re-measured on 0.167.0**: they press Enter into a real
+  gate. `trust_probe.py` runs them only with `--wake`.
+- The two keys issue #30 writes both still work. Neither is retired here.

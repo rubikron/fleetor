@@ -30,7 +30,10 @@ Everything FLEETOR writes at runtime lives here, and nowhere else — that is Ti
       repo/            `git clone --local --no-checkout` of the folder; a fresh
                        fleet fetches the folder's branches first, a reopen does not
       worktrees/
-        <sessions>/    one fleet (a lineage): branches fleet/<target-slug>/<sessions>/*
+        <sessions>/    one fleet (a lineage): branches fleet/<target-slug>/<sessions>/*.
+                       A reopen returns here; deleting the row removes this
+                       directory and those branches, keeping branches with
+                       unlanded work unless the operator ticks a box (D-446)
           orch/          orch's cwd, detached at the fleet's base commit
           integration/   the fleet's integration branch; landing fetches it (D-266)
           worker-N/      the worker's own branch, started from integration
@@ -47,9 +50,10 @@ Everything FLEETOR writes at runtime lives here, and nowhere else — that is Ti
                        line per refused tool call, drained onto the Activity feed
                        once a second. Emptied at every fleet start — last run's
                        refusals went to runs/ with the rest of its log
-    pane-config/       one CLAUDE_CONFIG_DIR per pane: the seeded .claude.json
-      orch/            that gets a pane past onboarding, and projects/<cwd-slug>/
-      worker-N/        <session>.jsonl — the transcript the context gauge reads
+    pane-config/       one CLAUDE_CONFIG_DIR per pane, per lineage (R4): the
+      <sessions>/      lineage root's id, shared by every reopen and removed with
+        orch/          the row (R15). The seeded .claude.json that gets a pane
+        worker-N/      past onboarding, and projects/<cwd-slug>/<session>.jsonl — the transcript the context gauge reads
                        (docs/notes/context-gauge-notes.md) and the one rotation
                        archives. orch/ is WP-14 (D-062); it is also where the
                        write guardrail lives, since this app may write policy here

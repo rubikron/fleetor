@@ -5,7 +5,7 @@
 
 A **sibling** of `probe.py`, not an edit to it: C13 makes these suite infrastructure
 rather than throwaways, and the two answer different questions. Measured against
-`codex-cli 0.153.4`. Spends **zero tokens** — harder than it sounds and cheaper than it
+`codex-cli 0.167.0`; the 0.153.4 readings are in `docs/notes/codex-trust-key-notes.md`. Spends **zero tokens** — harder than it sounds and cheaper than it
 sounds, because *no arm ever completes a turn*. Nothing is typed into any pane; the
 fabricated `[model_providers.probe]` points at a loopback port with nothing listening,
 so there is not even a capture server to answer.
@@ -28,30 +28,33 @@ markers appears, and kills the pane. **Neither marker is a third outcome, not a 
 an arm that renders nothing is reported `INCONCLUSIVE` and counted as a failure, because
 "no gate" must never be able to mean "codex crashed before drawing".
 
-## What the twelve arms establish
+## What the arms establish
 
-Trust is **not** an ancestor walk and **not** a single exact key. A directory is trusted
-when *either* its canonicalized cwd *or* the git root it resolves to is present verbatim
-in `[projects."…"]`. The consequences that decide issue #30's shape:
+Trust is **not** an ancestor walk. On 0.167.0 a directory is trusted when its
+canonicalized cwd, its worktree root, or its main repository is present verbatim in
+`[projects."…"]`. An untrusted directory is asked about only when it is in a git
+repository or holds a `.codex/`; the plain-nest arms carry one for that reason.
 
   * a key for a plain parent does **not** trust its child, with or without git
-    (`parent-key-does-not-trust-child`, `parent-of-repo-key-does-not-trust-repo`), so the
-    by-root reading of C16 is wrong as stated — and the second of those reproduces the
-    operator's own configuration, which is where C16's inference came from;
+    (`parent-key-does-not-trust-child`, `parent-of-repo-key-does-not-trust-repo`);
   * a key for a git root **does** trust every directory inside it
-    (`git-root-key-trusts-subdir`), while a key for an intermediate directory trusts only
-    itself (`midpath-key-does-not-trust-subdir`);
-  * for a **linked git worktree** the resolved root is the **main repository**, so a key
-    for the worktree trusts the worktree root and *nothing below it*
-    (`worktree-key-does-not-trust-worktree-subdir`, `main-repo-key-trusts-worktree-subdir`);
-  * the key must be spelled **canonically** — `/tmp/x` is ignored where the cwd resolves
-    to `/private/tmp/x` (`unresolved-symlink-key-ignored`), exactly the macOS case
-    `spawn::project_key` already canonicalizes for;
-  * the gate reads the **persisted** `config.toml`. The identical entry passed as
-    `-c projects."…".trust_level="trusted"` parses, lands in the projects table, and does
-    **not** clear the gate (`cli-override-does-not-clear-gate`).
+    (`git-root-key-trusts-subdir`), while a key for an intermediate directory does not
+    (`midpath-key-does-not-trust-subdir`);
+  * in a **linked git worktree**, a key for the worktree root or for the main repository
+    covers everything below the worktree root
+    (`worktree-key-trusts-worktree-subdir`, `main-repo-key-trusts-worktree-subdir`).
+    On 0.153.4 the worktree key covered the root alone;
+  * a plain directory with no git and no `.codex/` is not asked about at all
+    (`bare-plain-dir-is-not-asked`);
+  * the key must be spelled **canonically** (`unresolved-symlink-key-ignored`);
+  * the gate reads the **persisted** `config.toml`; `-c` does not clear it
+    (`cli-override-does-not-clear-gate`).
 
 ## The three wake arms (#47)
+
+**Not re-measured on 0.167.0, and off unless `--wake` is passed**: they press `\\r`
+into a real trust gate. Their readings are 0.153.4's, and `observe_woken` transcribes
+the wake as it was then.
 
 `arms_wake` is the probe #30 named and could not run: **this instrument with FLEETOR's own
 bring-up wake in front of it.** `pty::wake` presses `\r` until the pane stops painting and
@@ -92,7 +95,7 @@ import time
 
 import teardown
 
-BUILD = "codex-cli 0.153.4"
+BUILD = "codex-cli 0.167.0"
 
 # The scratch root must live under /tmp and not under `tempfile`'s longer paths, for two
 # independent reasons: codex opens `app-server-control.sock` inside CODEX_HOME and AF_UNIX
@@ -109,7 +112,8 @@ CANON = os.path.realpath(ROOT)
 # built; this is belt as well as braces.
 DEAD_PROVIDER = "http://127.0.0.1:8791"
 
-GATE = "Do you trust the contents of this directory"
+# 0.153.4's wording and 0.167.0's, as `pty.rs` spells them.
+GATES = ("Do you trust the contents of this directory", "Trust this folder?")
 
 BASE_CONFIG = (
     'model_provider = "probe"\n'
@@ -144,7 +148,8 @@ def build_scratch(have_git):
     `$ROOT/home/config.toml` and nothing else.
     """
     shutil.rmtree(ROOT, ignore_errors=True)
-    for d in (HOME, ROOT + "/plain/parent/child", ROOT + "/repo/sub/deep"):
+    for d in (HOME, ROOT + "/plain/parent/child/.codex", ROOT + "/plain/bare",
+              ROOT + "/repo/sub/deep"):
         os.makedirs(d)
     if not have_git:
         return
@@ -226,7 +231,7 @@ def observe(entries, cwd, extra=(), budget=14.0):
                 break
             buf += chunk
             text = strip(buf)
-            if GATE in text:
+            if any(g in text for g in GATES):
                 verdict = "gate"
                 break
             if any(m in text for m in trusted_markers):
@@ -234,6 +239,8 @@ def observe(entries, cwd, extra=(), budget=14.0):
                 break
 
     reap(pid, fd)
+    # codex's daemon outlives the pane and the next arm shares its CODEX_HOME.
+    teardown.kill_from(ROOT)
     return verdict
 
 
@@ -297,7 +304,7 @@ def observe_woken(entries, cwd, extra=(), budget=25.0):
                 break
             buf += chunk
             painted[0] += len(chunk)
-            if GATE in strip(buf):
+            if any(g in strip(buf) for g in GATES):
                 gate_seen = True
         if not waker.is_alive():
             # The wake has settled. Give the pane one more moment to finish
@@ -321,8 +328,8 @@ def observe_woken(entries, cwd, extra=(), budget=25.0):
     # [`observe`] does would report `"gate"` for a pane that is sitting at its
     # composer. Which marker the pane painted *last* is the state it ended in.
     text = strip(buf)
-    gate_seen = gate_seen or GATE in text
-    at_gate = text.rfind(GATE)
+    gate_seen = gate_seen or any(g in text for g in GATES)
+    at_gate = max(text.rfind(g) for g in GATES)
     at_composer = max(text.rfind(m) for m in trusted_markers)
     if at_composer > at_gate:
         verdict = "trusted"
@@ -332,6 +339,7 @@ def observe_woken(entries, cwd, extra=(), budget=25.0):
         verdict = "inconclusive"
 
     reap(pid, fd)
+    teardown.kill_from(ROOT)
     # What the pane wrote back into its own `config.toml`. A trust row that was not
     # seeded is the whole of #47: trust granted on the operator's behalf, by a
     # keypress nobody meant as an answer.
@@ -367,6 +375,7 @@ def arms_plain():
     # Same key, same cwd, passed as a CLI override instead of persisted.
     arm("cli-override-does-not-clear-gate", "gate", [], child,
         ("-c", f'projects."{child}".trust_level="trusted"'))
+    arm("bare-plain-dir-is-not-asked", "trusted", [], CANON + "/plain/bare")
 
 
 def arms_symlink():
@@ -392,9 +401,8 @@ def arms_git():
 def arms_worktree():
     repo, wt = CANON + "/repo", CANON + "/wt"
     arm("worktree-key-trusts-worktree-root", "trusted", [wt], wt)
-    # The sharp one for issue #30: a linked worktree resolves to the MAIN repo, so a key
-    # for the worktree covers the worktree root and nothing under it.
-    arm("worktree-key-does-not-trust-worktree-subdir", "gate", [wt], wt + "/inner")
+    # 0.153.4 gated here; 0.167.0 counts the worktree root as a candidate.
+    arm("worktree-key-trusts-worktree-subdir", "trusted", [wt], wt + "/inner")
     arm("main-repo-key-trusts-worktree-subdir", "trusted", [repo], wt + "/inner")
 
 
@@ -442,7 +450,10 @@ def main():
 
     arms_plain()
     arms_symlink()
-    arms_wake()
+    if "--wake" in sys.argv:
+        arms_wake()
+    else:
+        print("  SKIP  wake arms — not re-measured on 0.167.0; they press Enter into a gate (--wake)")
     if have_git:
         arms_git()
         arms_worktree()

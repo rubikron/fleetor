@@ -174,6 +174,13 @@ const events = [
     tail: "test event_id::stable_across_retries ... ok\n\ntest result: ok. 3 passed; 0 failed",
   }),
   chain(8, "worker-2", ago(25), { entry: "reviewed", met: true, reason: "Retried deliveries keep the same id.", requested: true }),
+
+  // worker-5 is a seat orch added mid-run (D-247).
+  chain(9, "orch", ago(16), {
+    entry: "opened",
+    block: block("task", "Dead letters can be replayed from the admin page", { parent: 4 }),
+  }),
+  chain(9, "worker-5", ago(15), { entry: "taken-up", note: null, files: ["admin/dead_letters.rs"], approach: "reuse the delivery worker" }),
 ];
 
 const closeNow = [3, 5, 8].map((task, i) => chain(task, "orch", ago(4 - i), { entry: "status", status: "done", note: null }));
@@ -239,6 +246,32 @@ const runs = [
   run(A1, "pdf export and webhooks", ago(3 * 24 * 60 + 500), ago(3 * 24 * 60 + 120), { reopened: 1, messages: 21, events: 96, tasks: 8 }),
   run(B1, "ledger migration", ago(6 * 24 * 60), ago(6 * 24 * 60 - 190), { sessions: B1, cannot_reopen: "worker-4 ran a harness that is no longer installed", tasks: 8 }),
 ];
+
+// Home's card for the newest lineage and History's counts (WP-46).
+const runCard = {
+  id: A2,
+  label: "pdf export, second pass",
+  goal: "Invoices download as PDF from the invoice header",
+  target: TARGET,
+  started_ms: ago(2 * 24 * 60 + 300),
+  ended_ms: ago(2 * 24 * 60 + 40),
+  reopened: 1,
+  handoff: "The PDF button and webhook retries are in integration. #12 (large invoices time out) is still open on worker-2; I'd start there.",
+  counts: { done: 9, open: 2, dropped: 1, receipts_passed: 8 },
+  open_tasks: [{ number: 12, outcome: "Invoices over 200 lines render in under 5 s", status: "in progress", owner: "worker-2", last_receipt: "exit 1" }],
+  seats: [
+    { pane: "orch", harness: "claude-code", model: "opus" },
+    { pane: "worker-1", harness: "claude-code", model: "sonnet" },
+    { pane: "worker-2", harness: "codex", model: "gpt-5" },
+    { pane: "worker-3", harness: "opencode", model: null },
+  ],
+  findings: [],
+  cannot_reopen: null,
+};
+const runCounts = {
+  [A1]: { done: 6, open: 2, dropped: 0, receipts_passed: 5 },
+  [B1]: { done: 4, open: 0, dropped: 1, receipts_passed: 4 },
+};
 
 const model = (slug: string, display_name: string) => ({ slug, display_name });
 const harness = (name: string, o: Record<string, unknown>) => ({
@@ -619,6 +652,8 @@ console.log(
       teams: { default: teams },
       setupDetails: { sonnet: sonnetDetail, default: plainDetail },
       pty,
+      runCard,
+      runCounts,
     },
     null,
     1,

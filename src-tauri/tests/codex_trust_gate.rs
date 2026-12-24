@@ -14,24 +14,16 @@
 //!    this file, against the real binary. Nothing readable in the seed proves the
 //!    vendor honoured it, which is the whole reason the vendor tier exists.
 //!
-//! ## Why the subdirectory is the case that matters
+//! ## The arms
 //!
-//! C34 measured that codex resolves trust by a **two-candidate exact lookup** —
-//! the canonicalized cwd, or the git root that cwd resolves to — with no ancestor
-//! walk. For a *linked worktree*, which is what every FLEETOR worker gets, the
-//! resolved root is the **main repository**, so:
+//! All three boot in the same subdirectory of the same **linked worktree**, and
+//! differ only in the seed's `projects` table. Measured on 0.167.0
+//! (`docs/notes/codex-trust-key-notes.md`):
 //!
-//!  - a key for the worktree trusts the worktree root and **not one directory
-//!    below it**;
-//!  - a key for the main repository trusts the worktree and everything under it.
-//!
-//! `git rev-parse --show-toplevel` inside a worktree returns the *worktree*, so
-//! the obvious way to compute the key produces the one that does not cover
-//! subdirectories. That mistake is invisible at the worktree root and invisible in
-//! the file. **The control arm is what makes this file worth running:** the same
-//! pane, in the same directory, seeded with `--show-toplevel`'s answer instead,
-//! must gate. Without it a passing fix arm would also pass against a vendor that
-//! had stopped gating at all.
+//!  - FLEETOR's seed (worktree and main repository): trusted;
+//!  - a key for the worktree root alone: trusted (on 0.153.4 this gated);
+//!  - no key: gated. **This is the control**: without it the other two would also
+//!    pass against a vendor that had stopped gating, or a gate reworded again.
 //!
 //! ## Three states, not two
 //!
@@ -42,11 +34,8 @@
 //!
 //! ## Both binaries (C47)
 //!
-//! The `codex` on this machine is a cmux shim that injects flags, and #31 found a
-//! verdict that differs absolutely between it and the real binary. #25 ran its
-//! whole trust matrix both ways and got identical verdicts, so trust is expected
-//! to be shim-independent — expected is not measured, and this file takes both
-//! readings and names which binary each came from.
+//! The `codex` on `PATH` may be a cmux shim that injects flags, so this file takes
+//! a reading through it and one against the binary `codex doctor` says it becomes.
 //!
 //! ## Zero tokens
 //!
@@ -78,11 +67,11 @@
 //!
 //! ## Cost, stated (D-081)
 //!
-//! About 25 s on a machine with `codex` installed: four real panes, two of which
-//! are deliberately allowed to gate. The skip is loud for C13's reason — a tier
+//! About 30 s on a machine with `codex` installed: three real panes per binary, one of
+//! which is deliberately allowed to gate. The skip is loud for C13's reason — a tier
 //! that skips quietly rots into decoration.
 
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -97,13 +86,11 @@ use toml_edit::{DocumentMut, Item, Table, Value};
 
 /// The vendor binary, and the build every verdict here was recorded against.
 const VENDOR_BIN: &str = "codex";
-const VENDOR_ABSOLUTE: &str = "/opt/homebrew/bin/codex";
-const RECORDED_BUILD: &str = "codex-cli 0.153.4";
+const RECORDED_BUILD: &str = "codex-cli 0.167.0";
 
-/// **The gate's own words**, the literal `trust_probe.py` detects and the one
-/// thing that makes this measurable with no human at the keyboard. It reaches the
-/// pty in about three seconds.
-const GATE: &str = "Do you trust the contents of this directory";
+/// The gate's own words, as `pty.rs` and `trust_probe.py` spell them: 0.153.4's
+/// and 0.167.0's. It reaches the pty in about three seconds.
+const GATES: &[&str] = &["Do you trust the contents of this directory", "Trust this folder?"];
 
 /// The pane's window. A 0x0 terminal is not a terminal — codex paints nothing at
 /// all into one, which cost #25 a whole matrix of inconclusive arms.
@@ -270,33 +257,50 @@ impl Fixture {
         seeded
     }
 
-    /// **The control**: the same seed with the same everything, except that its
-    /// `projects` table holds `--show-toplevel`'s answer — the worktree root —
-    /// and nothing else.
-    ///
-    /// Written by editing the seeded document rather than by hand, so the arm
-    /// differs from the fix arm in one table and cannot drift into being a
-    /// different pane.
-    fn seed_the_show_toplevel_mistake(&self, name: &str) -> PathBuf {
+    /// The same seed with its `projects` table replaced by `trusted`, edited in the
+    /// seeded document so an arm cannot differ from the fix arm in anything else.
+    fn seed_trusting(&self, name: &str, trusted: &[&Path]) -> PathBuf {
         let seeded = self.seed(name);
         let file = seeded.join("config.toml");
         let mut doc: DocumentMut =
             std::fs::read_to_string(&file).expect("the seed").parse().expect("valid TOML");
 
-        let mut record = Table::new();
-        record.insert("trust_level", Item::Value(Value::from("trusted")));
-        let mut projects = Table::new();
-        projects.insert(&codex().project_key(&self.worktree), Item::Table(record));
-        doc.as_table_mut().insert("projects", Item::Table(projects));
+        doc.as_table_mut().remove("projects");
+        if !trusted.is_empty() {
+            let mut projects = Table::new();
+            for dir in trusted {
+                let mut record = Table::new();
+                record.insert("trust_level", Item::Value(Value::from("trusted")));
+                projects.insert(&codex().project_key(dir), Item::Table(record));
+            }
+            doc.as_table_mut().insert("projects", Item::Table(projects));
+        }
 
-        std::fs::write(&file, doc.to_string()).expect("the control's seed");
+        std::fs::write(&file, doc.to_string()).expect("the arm's seed");
         seeded
     }
 }
 
 impl Drop for Fixture {
     fn drop(&mut self) {
+        kill_leftovers(&self.root);
         std::fs::remove_dir_all(&self.root).ok();
+    }
+}
+
+/// codex's app-server daemon detaches from its pane and outlives `kill_all`, so
+/// whatever still names this scratch root on its command line is killed.
+fn kill_leftovers(root: &Path) {
+    let Ok(real) = std::fs::canonicalize(root) else { return };
+    let needle = format!("{}/", real.display());
+    let Ok(ps) = std::process::Command::new("ps").args(["-axo", "pid=,command="]).output() else {
+        return;
+    };
+    for line in String::from_utf8_lossy(&ps.stdout).lines() {
+        let Some((pid, command)) = line.trim().split_once(' ') else { continue };
+        if command.contains(&needle) {
+            std::process::Command::new("kill").args(["-9", pid]).status().ok();
+        }
     }
 }
 
@@ -387,7 +391,8 @@ fn verdict(vendor: &Path, seeded: &Path, fixture: &Fixture) -> Reading {
     let real = std::fs::canonicalize(&fixture.deep).expect("the cwd resolves");
     let real = real.to_string_lossy();
     let trusted = [format!("directory:{real}"), format!("·{real}")];
-    let gate: String = GATE.chars().filter(|c| !c.is_whitespace()).collect();
+    let gates: Vec<String> =
+        GATES.iter().map(|g| g.chars().filter(|c| !c.is_whitespace()).collect()).collect();
 
     let pane = PaneId::Worker(1);
     let painted = Painted::watching(pane);
@@ -401,7 +406,7 @@ fn verdict(vendor: &Path, seeded: &Path, fixture: &Fixture) -> Reading {
     let mut verdict = Verdict::Inconclusive;
     while Instant::now() < deadline {
         let screen = painted.screen();
-        if screen.contains(&gate) {
+        if gates.iter().any(|gate| screen.contains(gate.as_str())) {
             verdict = Verdict::Gated;
             break;
         }
@@ -436,15 +441,49 @@ fn on_path(program: &str) -> Option<PathBuf> {
     })
 }
 
+/// The binary behind `invoked`, from the vendor's own report: `probe.py`'s
+/// `resolve_vendor`. A script is a shim and never an answer.
+fn resolve_vendor(invoked: &Path) -> Option<PathBuf> {
+    let root = PathBuf::from(format!("/tmp/ftr-resolve-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("a scratch home");
+    std::fs::write(
+        root.join("config.toml"),
+        "model_provider = \"probe\"\n[model_providers.probe]\nname = \"probe\"\n\
+         base_url = \"http://127.0.0.1:9\"\nwire_api = \"responses\"\n\
+         experimental_bearer_token = \"sk-probe\"\n",
+    )
+    .expect("its config");
+    let out = std::process::Command::new(invoked)
+        .args(["doctor", "--json"])
+        .env("CODEX_HOME", &root)
+        .env("HOME", &root)
+        .output();
+    kill_leftovers(&root);
+    std::fs::remove_dir_all(&root).ok();
+
+    let report: serde_json::Value = serde_json::from_slice(&out.ok()?.stdout).ok()?;
+    let named = PathBuf::from(
+        report["checks"]["runtime.provenance"]["details"]["current executable"].as_str()?,
+    );
+    let mut head = [0; 2];
+    std::fs::File::open(&named).ok()?.read_exact(&mut head).ok()?;
+    (head != *b"#!").then_some(named)
+}
+
 /// Every binary worth driving on this machine, named (C47).
 fn readings() -> Vec<(String, PathBuf)> {
-    let mut found: Vec<(String, PathBuf)> = Vec::new();
-    if let Some(shim) = on_path(VENDOR_BIN) {
-        found.push((format!("PATH `{VENDOR_BIN}` ({})", shim.display()), shim));
-    }
-    let absolute = PathBuf::from(VENDOR_ABSOLUTE);
-    if absolute.is_file() && !found.iter().any(|(_, at)| *at == absolute) {
-        found.push((format!("the vendor binary at {VENDOR_ABSOLUTE}"), absolute));
+    let Some(invoked) = on_path(VENDOR_BIN) else {
+        return Vec::new();
+    };
+    let mut found = vec![(format!("PATH `{VENDOR_BIN}` ({})", invoked.display()), invoked.clone())];
+    match resolve_vendor(&invoked) {
+        Some(vendor) if vendor != invoked => {
+            found.push((format!("the vendor binary at {}", vendor.display()), vendor));
+        }
+        Some(_) => {}
+        None => announce(&[
+            "codex trust gate: `codex doctor` named no vendor binary; PATH reading only.".into(),
+        ]),
     }
     found
 }
@@ -452,11 +491,10 @@ fn readings() -> Vec<(String, PathBuf)> {
 /// **The ticket, measured** (#30, C34).
 ///
 /// A pane seeded by `seed_config_dir` and booted in a *subdirectory* of its
-/// worktree reaches its composer. The same pane seeded with `--show-toplevel`'s
-/// answer gates — that arm is the control, and it is what says the fix arm means
-/// something.
+/// worktree reaches its composer. The same pane with no trust key gates — that arm
+/// is the control, and it is what says the others mean something.
 #[test]
-fn a_codex_pane_booted_below_its_worktree_is_trusted_and_show_toplevel_alone_gates() {
+fn a_codex_pane_booted_below_its_worktree_is_trusted_and_gates_without_a_key() {
     let readings = readings();
     if readings.is_empty() {
         announce(&[
@@ -508,22 +546,36 @@ fn a_codex_pane_booted_below_its_worktree_is_trusted_and_show_toplevel_alone_gat
             fix.spawned,
         );
 
-        let control_seed = fixture.seed_the_show_toplevel_mistake("pane-config-control");
+        // Measured on 0.167.0: the worktree root's own key covers what is below it.
+        let root_only = fixture.seed_trusting("pane-config-root-only", &[&fixture.worktree]);
+        let below = verdict(&vendor, &root_only, &fixture);
+        assert_eq!(
+            below.verdict,
+            Verdict::Trusted,
+            "{name}: a key for the worktree root alone no longer trusts {} (it does on \
+             {RECORDED_BUILD}); re-measure codex's trust lookup.\nWhat it painted:\n{}",
+            fixture.deep.display(),
+            below.screen,
+        );
+        assert!(below.spawned.is_ok(), "{name}: {:?}", below.spawned);
+
+        let control_seed = fixture.seed_trusting("pane-config-control", &[]);
         let before = trust_keys_in(&control_seed);
+        assert!(before.is_empty(), "the control's seed still trusts something: {before:?}");
         let control = verdict(&vendor, &control_seed, &fixture);
         assert_eq!(
             control.verdict,
             Verdict::Gated,
-            "{name}: the control did not gate. A key for the worktree root is supposed to \
-             leave {} untrusted (C34, row 11); if it no longer does, the arm above proves \
-             nothing and this file's whole claim needs re-measuring.\nWhat it painted:\n{}",
+            "{name}: the control did not gate. A pane with no trust key for {} is supposed \
+             to meet the dialog; if it no longer does, or the dialog was reworded, the arms \
+             above prove nothing.\nWhat it painted:\n{}",
             fixture.deep.display(),
             control.screen,
         );
 
         // **The ticket, in the production configuration** (#47). The wake met the
         // dialog and refused it by name rather than pressing the pre-selected
-        // `1. Yes, continue`.
+        // answer.
         let refusal = control.spawned.clone().expect_err(&format!(
             "{name}: a pane sitting on its trust dialog was brought up successfully, which \
              means the wake answered it. That is FLEETOR trusting {} on the operator's \
@@ -554,7 +606,8 @@ fn a_codex_pane_booted_below_its_worktree_is_trusted_and_show_toplevel_alone_gat
 
         announce(&[format!(
             "codex trust gate, {name}: seeded pane below its worktree = trusted and announced, \
-             --show-toplevel alone = gated, refused by name, and no trust written."
+             worktree-root key alone = trusted, no key = gated, refused by name, and no trust \
+             written."
         )]);
     }
 }

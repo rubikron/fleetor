@@ -122,12 +122,12 @@ h1{font-size:26px;margin:0 0 4px;letter-spacing:-.01em}
 .ofoot{margin-top:auto;padding:9px 18px;border-top:1px solid var(--border);display:flex;gap:8px;align-items:center;background:var(--canvas);font-family:var(--sans)}
 .ofoot .note{margin-left:auto;font-size:11.5px;color:var(--fg-mute)}
 
-/* sheets */
-.scrim{position:absolute;inset:0;background:var(--scrim)}
-.sheet{position:absolute;top:0;right:0;bottom:0;width:60%;background:var(--sheet);box-shadow:-1px 0 0 var(--border);display:flex;flex-direction:column;min-height:0}
-.sheet.wide{width:calc(100% - 88px)}
-.sheet.narrow{width:380px}
-.sheet .ph{background:var(--sheet)}
+/* full views (D-384): drill-ins fill the workspace; the rail stays */
+.view{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--canvas)}
+.view>.ph{background:var(--canvas)}
+.confirm{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:5px;background:var(--raised);margin:0 0 6px}
+.confirm p{margin:0;font-size:12px;color:var(--fg-dim)}
+.confirm .a{grid-row:1/3;grid-column:2;display:flex;gap:6px}
 .back{color:var(--fg-mute);cursor:pointer}
 .sbody{flex:1;min-height:0;display:grid;grid-template-columns:1fr 44%;}
 .sbody.single{grid-template-columns:1fr;overflow:hidden}
@@ -223,7 +223,7 @@ h1{font-size:26px;margin:0 0 4px;letter-spacing:-.01em}
 <body>
 <div class="page">
 <h1>Launch screens: hi-fi and prototype</h1>
-<p class="lede">The five launch screens in the gate-1 direction (D-302), built from the token values in <code>ui/src/tokens.css</code>. <b>Prototype</b> is clickable: follow the hint under the window. <b>All screens</b> lays every screen out in dark and light. Behaviour belongs to each screen's owner (S3, S4, S5, S6, S8); this file fixes the look.</p>
+<p class="lede">The five launch screens in the gate-1 direction (D-302), built from the token values in <code>ui/src/tokens.css</code>. <b>Prototype</b> is clickable: follow the hint under the window. <b>All screens</b> lays every screen out in dark and light. Drill-ins open full view with ← and Esc to go back (D-384). Behaviour belongs to each screen's owner (S3, S4, S5, S6, S8); this file fixes the look.</p>
 <div class="bar">
   <span>View <span class="seg" id="v"><button data-v="proto" class="on">Prototype</button><button data-v="gal">All screens</button></span></span>
   <span>Flow <span class="seg" id="f"><button data-f="new" class="on">New user</button><button data-f="ret">Returning user</button></span></span>
@@ -306,7 +306,7 @@ const order=`<section class="panel order">
  <div class="ofoot"><span class="btn pri" data-go="run">Approve and build <span class="kbd">⌘↩</span></span><span class="btn">Shelve</span><span class="note">Orch drafts; you approve.</span></div>
 </section>`;
 
-const sheetSeat=`<div class="scrim" data-go="run"></div><div class="sheet">
+const viewSeat=`<section class="view">
  <div class="ph"><span class="back" data-go="run">←</span><b>worker-2</b><span class="m">codex · gpt-5 · #14 Redis store</span><span class="tog"><span class="on">Chat</span><span>Terminal</span></span><span class="btn" data-go="run" style="margin-left:6px">Esc</span></div>
  <div class="sbody"><div class="orch" style="border-right:0;grid-template-rows:1fr auto">
   <div class="chat">
@@ -318,16 +318,12 @@ const sheetSeat=`<div class="scrim" data-go="run"></div><div class="sheet">
   <div class="viewer"><div class="files"><span class="on">notes/redis-store.md</span><span>design/limiter.html</span><span class="cap">sandboxed: no scripts, no network</span><span class="chev">›</span></div>
    <div class="md"><h1>Redis store: fallback plan</h1><p>CI has no Redis, so <code>limit::store</code> tests fail at connect. Two options:</p>
    <ul><li>Run Redis as a CI service (needs the operator).</li><li>Use the in-memory store behind <code>LIMIT_BACKEND=memory</code>.</li></ul>
-   <h2>Proposed check</h2><pre>LIMIT_BACKEND=memory cargo test limit::store</pre><p>The Redis path stays covered by the nightly job.</p></div></div></div></div>`;
+   <h2>Proposed check</h2><pre>LIMIT_BACKEND=memory cargo test limit::store</pre><p>The Redis path stays covered by the nightly job.</p></div></div></div></section>`;
 
-const sheetStop=`<div class="scrim" data-go="run"></div><div class="sheet narrow">
- <div class="ph"><b>Stop the fleet?</b><span class="btn" data-go="run" style="margin-left:auto">Esc</span></div>
- <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-size:13px;color:var(--fg-dim)">
-  <p style="margin:0">Every seat stops. Branches, worktrees and receipts are kept in the fleet's clone, and your folder is untouched until you land.</p>
-  <p style="margin:0" class="muted">Two blocks are still open. They appear in the review as open, not failed.</p>
-  <div style="display:flex;gap:8px;margin-top:4px"><span class="btn pri" data-go="review">Stop and review</span><span class="btn" data-go="run">Keep running</span></div></div></div>`;
+const stopConfirm=`<div class="confirm"><b>Stop the fleet?</b><p>Every seat stops. Branches, worktrees and receipts are kept in the fleet's clone; your folder is untouched until you land. Two open blocks appear in the review as open, not failed.</p><span class="a"><span class="btn pri" data-go="review">Stop and review</span><span class="btn" data-go="run">Keep running</span></span></div>`;
+const overviewStop=overview.replace('<span class="btn" data-go="stop">Stop fleet</span></div>','</div>'+stopConfirm);
 
-const rvHead=`<div class="ph"><b>Rate limiter for the gateway</b><span class="m">ended 15:21 · ran 1 h 19 m with 4 seats</span><span class="btn" data-go="card" style="margin-left:auto">Share card</span><span class="btn" data-go="home">Close</span></div>`;
+const rvHead=`<div class="ph"><span class="back" data-go="home">←</span><b>Rate limiter for the gateway</b><span class="m">ended 15:21 · ran 1 h 19 m with 4 seats</span><span class="btn" data-go="card" style="margin-left:auto">Share card</span><span class="btn" data-go="home">Esc</span></div>`;
 const rvOrder=`<div class="sec"><div class="sh"><h3>The order</h3></div>
   <div class="kv"><span>Purpose</span><span class="sv">Tenants over their quota stop slowing everyone down.</span>
   <span>End state</span><span class="sv">Over-quota requests get 429 with Retry-After; quotas reload without a restart; p99 stays under 40 ms.</span>
@@ -363,13 +359,13 @@ const rvStanding=(open)=>open?`<div class="sec"><div class="sh"><h3>2 standing o
   <div class="so"><span>Check that every service an order assumes is reachable in CI before approving it.</span><span class="muted">from this run</span><span class="btn">Retire</span></div></div>`
   :`<div class="sec"><span class="muted">1 standing order for gateway.</span> <a class="lnk" data-go="reviewSaved">Show</a></div>`;
 const rvLand=`<div class="land"><div><div style="font-size:12.5px"><code class="m2">fleet/rate-limiter/integration</code> into <code class="m2">main</code> in your folder</div><div class="muted">No conflicts predicted. 6 commits from #11 to #14, touching 9 files.</div></div><span class="btn pri" style="margin-left:auto" data-go="home">Land to trunk</span></div>`;
-const sheetReview=`<div class="scrim"></div><div class="sheet wide">${rvHead}<div class="rvb">${rvOrder}${rvEvidence}${rvTable}${rvFindings(false)}${rvStanding(false)}</div>${rvLand}</div>`;
-const sheetReviewSO=`<div class="scrim"></div><div class="sheet wide">${rvHead}<div class="rvb">${rvFindings(true)}${rvStanding(false)}</div>${rvLand}</div>`;
-const sheetReviewSaved=`<div class="scrim"></div><div class="sheet wide">${rvHead}<div class="rvb">${rvFindings(false).replace('<span class="btn" data-go="reviewSO">Make standing order</span>','<span class="saved">Saved</span>')}${rvStanding(true)}</div>${rvLand}</div>`;
+const viewReview=`<section class="view">${rvHead}<div class="rvb">${rvOrder}${rvEvidence}${rvTable}${rvFindings(false)}${rvStanding(false)}</div>${rvLand}</section>`;
+const viewReviewSO=`<section class="view">${rvHead}<div class="rvb">${rvFindings(true)}${rvStanding(false)}</div>${rvLand}</section>`;
+const viewReviewSaved=`<section class="view">${rvHead}<div class="rvb">${rvFindings(false).replace('<span class="btn" data-go="reviewSO">Make standing order</span>','<span class="saved">Saved</span>')}${rvStanding(true)}</div>${rvLand}</section>`;
 const LS=[['','Ready','No conflicts predicted. 6 commits, 9 files.',true],
- ['r','Conflict predicted','Landing would conflict in <code class="m2">src/limit/store.rs</code> and <code class="m2">tests/store.rs</code>. Resolve it in main, or ask orch to resolve it in the fleet, then reopen this sheet.',false],
+ ['r','Conflict predicted','Landing would conflict in <code class="m2">src/limit/store.rs</code> and <code class="m2">tests/store.rs</code>. Resolve it in main, or ask orch to resolve it in the fleet, then reopen the review.',false],
  ['r','Uncommitted changes','main has uncommitted changes in 3 files. Commit or stash them first; Land never touches uncommitted work.',false],
- ['r','Wrong branch','Your folder is on a detached HEAD. Check out the branch to land into, then reopen this sheet.',false],
+ ['r','Wrong branch','Your folder is on a detached HEAD. Check out the branch to land into, then reopen the review.',false],
  ['r','Git disagreed with the prediction','The merge hit a conflict the prediction missed and was aborted. main is still at <code class="m2">4d1e07a</code>.',false],
  ['r',"Can't predict","The fleet's clone is gone, so there is nothing to land from.",false],
  ['','Landed','6 commits landed in main as <code class="m2">b81c3e9</code>. To undo, if nothing has landed since: <code class="m2">git reset --hard 4d1e07a</code>.',null],
@@ -380,9 +376,9 @@ const rcard=(lt)=>`<div class="rc ${lt?'lt':''}"><div class="top"><span class="w
  <h3>Rate limiter for the gateway</h3><div class="sub">gateway · orch + 3 · Claude Code, codex, opencode</div>
  <div class="stats"><div><b>4/5</b><span>end-state lines met</span></div><div><b>4</b><span>receipts passed</span></div><div><b>6</b><span>commits landed</span></div><div><b>1 h 19 m</b><span>start to land</span></div></div>
  <div class="foot"><span>cargo test limit::bucket · exit 0 · a3f9c21</span><span>+3 receipts</span></div></div>`;
-const sheetCard=`<div class="scrim"></div><div class="sheet wide">
+const viewCard=`<section class="view">
  <div class="ph"><span class="back" data-go="review">←</span><b>Share card</b><span class="tog"><span class="on">Run</span><span>Task</span></span><span class="btn" data-go="review" style="margin-left:6px">Esc</span></div>
- <div class="cardprev">${rcard(false)}<div style="display:flex;gap:8px;align-items:center"><span class="btn pri">Save image…</span><span class="btn">Copy image</span><span class="tog" style="margin-left:6px"><span class="on">Dark</span><span>Light</span></span><span class="muted" style="margin-left:6px">Made on this Mac; nothing is uploaded.</span></div></div></div>`;
+ <div class="cardprev">${rcard(false)}<div style="display:flex;gap:8px;align-items:center"><span class="btn pri">Save image…</span><span class="btn">Copy image</span><span class="tog" style="margin-left:6px"><span class="on">Dark</span><span>Light</span></span><span class="muted" style="margin-left:6px">Made on this Mac; nothing is uploaded.</span></div></div></section>`;
 
 const firstBody=(dirty)=>`<main class="center"><div class="start">
  <h2>Open a folder</h2>
@@ -403,7 +399,7 @@ const homeBody=`<main class="home"><div class="card">
   <div class="hrow"><span>Flaky test sweep</span><span class="mono">Dec 18</span><span class="mono">5 done · 2 open</span><span class="btn">Open</span></div>
   <div class="hrow" style="color:var(--fg-mute)"><span>Old prototype · can't reopen: its clone was deleted</span><span class="mono">Dec 11</span><span class="mono">2 done</span><span></span></div></div></main>`;
 
-const runStage=(sheet,comp)=>`<div class="stage"><section class="orch">${orchHead}${chatRun}${comp||'<div class="comp">Message orch…<span class="send">↑</span></div>'}</section>${overview}${sheet||''}</div>`;
+const runStage=(extra,comp)=>`<div class="stage"><section class="orch">${orchHead}${chatRun}${comp||'<div class="comp">Message orch…<span class="send">↑</span></div>'}</section>${overview}${extra||''}</div>`;
 const draftComp=`<div class="comp draft"><span class="lab">DRAFT · NOT SENT</span>Continue the rate limiter: claim the load test and finish the Redis fallback check.<span class="btn" style="margin-left:auto">Discard</span><span class="btn pri">Send to orch</span></div>`;
 
 const S={
@@ -420,13 +416,13 @@ const S={
    <div class="tool">fleet order --amend approach · rev 4</div></div><div class="comp">Message orch…<span class="send">↑</span></div></section>${order}</div>`,
   hint:'<b>Click Approve and build.</b> The order is the only typeset surface; the intent is yours to edit.'},
  run:{t:'fleetor · gateway · run 14:02',rail:railMini(2),status:true,title:'3 · Running overview',body:runStage(),hint:'<b>Click a seat row</b> to drill in, or <b>Stop fleet</b> to end the run.'},
- seat:{t:'fleetor · gateway · run 14:02',rail:railMini(2),status:true,title:'3b · Seat sheet, Chat with the worktree viewer',body:runStage(sheetSeat),hint:'<b>Click ← or Esc</b> to go back. Chat says when the CLI is waiting on something it cannot show.'},
- stop:{t:'fleetor · gateway · run 14:02',rail:railMini(2),status:true,title:'3c · Stop confirm',body:runStage(sheetStop),hint:'<b>Click Stop and review.</b>'},
- review:{t:'fleetor · gateway · run 14:02 · ended',rail:railFull({on:'rl'}),title:'4 · After-run review',body:`<div class="stage">${'<section class="orch">'+orchHead+chatRun+'<div></div></section>'+overview}${sheetReview}</div>`,hint:'<b>Click Make standing order</b> on the first finding, <b>Share card</b>, or <b>Land to trunk</b>.'},
- reviewSO:{t:'fleetor · gateway · run 14:02 · ended',rail:railFull({on:'rl'}),title:'4c · Making a standing order',body:`<div class="stage">${'<section class="orch">'+orchHead+chatRun+'<div></div></section>'+overview}${sheetReviewSO}</div>`,hint:'<b>Click Save standing order.</b> The text starts from a template for that kind of finding, never from an agent.'},
- reviewSaved:{t:'fleetor · gateway · run 14:02 · ended',rail:railFull({on:'rl'}),title:'4d · Standing orders, expanded',body:`<div class="stage">${'<section class="orch">'+orchHead+chatRun+'<div></div></section>'+overview}${sheetReviewSaved}</div>`,hint:'Each standing order has Retire. <b>Click Land to trunk</b> to finish.'},
+ seat:{t:'fleetor · gateway · run 14:02',rail:railMini(2),status:true,title:'3b · Seat, full view: Chat with the worktree viewer',body:viewSeat,hint:'<b>Click ← or Esc</b> to go back. Chat says when the CLI is waiting on something it cannot show.'},
+ stop:{t:'fleetor · gateway · run 14:02',rail:railMini(2),status:true,title:'3c · Stop confirm, inline',body:`<div class="stage"><section class="orch">${orchHead}${chatRun}<div class="comp">Message orch…<span class="send">↑</span></div></section>${overviewStop}</div>`,hint:'<b>Click Stop and review.</b>'},
+ review:{t:'fleetor · gateway · run 14:02 · ended',rail:railFull({on:'rl'}),title:'4 · After-run review',body:viewReview,hint:'<b>Click Make standing order</b> on the first finding, <b>Share card</b>, or <b>Land to trunk</b>.'},
+ reviewSO:{t:'fleetor · gateway · run 14:02 · ended',rail:railFull({on:'rl'}),title:'4c · Making a standing order',body:viewReviewSO,hint:'<b>Click Save standing order.</b> The text starts from a template for that kind of finding, never from an agent.'},
+ reviewSaved:{t:'fleetor · gateway · run 14:02 · ended',rail:railFull({on:'rl'}),title:'4d · Standing orders, expanded',body:viewReviewSaved,hint:'Each standing order has Retire. <b>Click Land to trunk</b> to finish.'},
  land:{t:'fleetor · gateway · run 14:02 · ended',rail:railFull({on:'rl'}),title:'4e · Land, every state',body:landStates,hint:'Refusals wait on you, so they carry the needs-you edge; the text stays ink and the button stays visible but disabled.'},
- card:{t:'fleetor · gateway · run 14:02 · ended',rail:railFull({on:'rl'}),title:'4b · Receipt card (L12)',body:`<div class="stage">${'<section class="orch">'+orchHead+chatRun+'<div></div></section>'+overview}${sheetCard}</div>`,hint:'<b>Click ←</b> to return to the review.'},
+ card:{t:'fleetor · gateway · run 14:02 · ended',rail:railFull({on:'rl'}),title:'4b · Receipt card (L12)',body:viewCard,hint:'<b>Click ←</b> to return to the review.'},
  home:{t:'fleetor · gateway',rail:railFull({on:'rl'}),body:homeBody,title:'5 · Returning home',hint:'<b>Click Continue this goal.</b> The run reopens in the phase it was left in, with a draft in orch\'s box.'},
  runDraft:{t:'fleetor · gateway · run 14:02 · reopened',rail:railMini(2),status:true,title:'5b · Continued: an unsent draft',body:runStage('',draftComp),hint:'The draft is gold (worth knowing), not coral: nothing is sent until you send it. <b>Click Stop fleet</b> to loop.'}
 };

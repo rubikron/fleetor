@@ -80,6 +80,9 @@
     run_rename: () => null,
     run_delete: () => null,
     run_export: () => null,
+    run_card: () => fx.runCard,
+    run_counts: () => fx.runCounts,
+    run_delete_plan: () => ({ sittings: 2, worktrees: 4, branches: 4, repo: null, kept: [] }),
     scoreboard_setups: () => fx.setups[q.get("state") || "default"],
     scoreboard_teams: () => fx.teams[q.get("state") || "default"] || fx.teams.default,
     scoreboard_setup_detail: (a) => fx.setupDetails[a.model] || fx.setupDetails.default,
@@ -230,8 +233,13 @@
   };
 
   async function drive() {
-    await until(() => document.querySelector(".homepage__start, .start__primary:not([disabled])"), "the start gate");
-    if (view !== "gate" && !q.get("focus")) {
+    // A returning user lands on Home's card (D-445); New goal opens the start gate.
+    await until(() => document.querySelector(".returning-home .last-run"), "Home's last-run card");
+    if (view !== "returning") {
+      byText(".last-run__btn", "New goal").click();
+      await until(() => document.querySelector(".homepage__start, .start__primary:not([disabled])"), "the start gate");
+    }
+    if (view !== "gate" && view !== "returning" && !q.get("focus")) {
       document.querySelector(".homepage__start, .start__primary").click();
       await until(() => document.querySelector(".terminal-host"), "launch");
       await wait(600);

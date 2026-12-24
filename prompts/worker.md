@@ -36,6 +36,8 @@ Use the `fleet` command through Bash:
 The board lists the work; nobody hands it out. `fleet task list --open` shows it and `fleet task show 14` prints one task with its whole chain. Type numbers bare — `14`, never `#14`, which the shell reads as a comment.
 
 <!-- section:order -->
+The operator approves an **order** for this run: its purpose, end state, check, blocks and limits. Read it with `fleet order show` before you take up work, and again whenever you are told it changed. When the approval message arrives, build to that order.
+
 <!-- /section:order -->
 Pick an open task that serves the goal and that nobody holds. Check who is near the files you expect to touch — `fleet task overlap --files src/parser/` — and talk to them if anyone is. Then claim it, once, before you edit anything:
 

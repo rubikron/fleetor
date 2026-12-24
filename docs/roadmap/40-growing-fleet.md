@@ -90,7 +90,6 @@ S2 owns the core seat model. S4 owns the gate's count control and the D-248 pick
 - **Spawn:** an added seat spawns when the UI mounts its pane, through `spawn_pane`, so it gets its brief and waits (D-110) and `record_pane` records it for reopen. Reopen grows the seat list to cover every recorded worker. `BootSnapshot.seats` lists orch and the live workers for S5.
 - **Feed:** one line per added seat — who added it, who asked, harness, model, reason.
 - **Briefs:** orch adds a seat for parallel work or a worker's request, never to replace a stuck worker, and messages it first. A worker asks orch for a teammate and never spawns one.
-- **Interim, until other PRs merge:**
-  - an added seat copies the last live worker's harness and model until S4's `pick_seat` merges (D-329);
-  - workers beyond worker-4 spawn once S5's seat list replaces the four fixed panes;
-  - the `seat:<pane>` needs-you item waits on S5's #128.
+- **Pick:** an added seat takes D-248's `pick_seat` over the Scoreboard rows and harnesses the gate read at launch; it copies the last live worker only when nothing is available (D-331).
+- **Needs-you:** each added seat raises `seat:<pane>` with who added it, who asked, harness, model and reason (D-330).
+- **Still S5's:** workers beyond worker-4 spawn once S5's seat list replaces the four fixed panes.
