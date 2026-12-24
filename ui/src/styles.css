@@ -831,7 +831,7 @@ textarea {
   gap: var(--space-7, 2rem);
   padding: var(--space-8, 3rem) var(--space-6, 1.5rem);
   overflow-y: auto;
-  background: var(--canvas, var(--page));
+  background: var(--canvas);
 }
 .start {
   width: min(35rem, 100%);
@@ -945,7 +945,7 @@ textarea {
 .start-sheet__chip button { background: none; border: 0; color: var(--fg-mute); cursor: pointer; padding: 0; }
 .start-sheet__host {
   flex: 1;
-  background: var(--raised, var(--bg-2));
+  background: var(--raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--fg);
@@ -955,7 +955,7 @@ textarea {
 .start-sheet__row label { display: flex; align-items: center; gap: var(--space-2, 0.25rem); }
 .start-sheet__num {
   width: 4.5rem;
-  background: var(--raised, var(--bg-2));
+  background: var(--raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--fg);
@@ -1194,7 +1194,7 @@ button.homepage__run:disabled { cursor: default; }
   padding: 1.25rem;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: color-mix(in srgb, var(--bg-1) 90%, transparent);
+  background: color-mix(in srgb, var(--canvas) 90%, transparent);
   z-index: 5;
 }
 /* 25rem -> 37.5rem -> 50rem. The half-again bump to 37.5rem was sized for a
