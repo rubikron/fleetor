@@ -5647,6 +5647,10 @@ fn chat_items(line: &str, id: &str) -> Vec<crate::chat::ChatItem> {
                         ChatItem::new(key, Body::ToolDone { failed, output: String::new() }),
                     ]
                 }
+                // `/compact`, measured on 0.167.0; `/clear` opens a new rollout instead.
+                "ContextCompaction" => {
+                    vec![ChatItem::new(key, Body::Divider { text: "Context compacted".into() })]
+                }
                 "CollabAgentToolCall" => {
                     let what = item["tool"].as_str().unwrap_or_default().to_string();
                     let failed = item["status"].as_str() == Some("failed");
@@ -5708,6 +5712,12 @@ mod chat_tests {
                 r#"{"type":"event_msg","payload":{"type":"turn_aborted","reason":"interrupted"}}"#
             ),
             vec![("7".into(), Body::Divider { text: "Interrupted".into() })]
+        );
+        assert_eq!(
+            bodies(
+                r#"{"type":"event_msg","payload":{"type":"item_completed","thread_id":"t","turn_id":"u","started_at_ms":1,"completed_at_ms":2,"item":{"type":"ContextCompaction","id":"cc1"}}}"#
+            ),
+            vec![("cc1".into(), Body::Divider { text: "Context compacted".into() })]
         );
     }
 

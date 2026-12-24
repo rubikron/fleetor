@@ -70,5 +70,5 @@ Built in eight PRs: #125 (shell, needs-you contract, mockup), #128 (needs-you en
 - **Chat | Terminal (D-383).** Every supported harness is read live from its own transcript: Claude Code's JSONL, opencode's plugin event file, codex's rollout. Text arrives per block, not per token. No harness records a pending permission, so a quiet open turn offers Terminal rather than claiming a wait; Claude Code's questions are shown as such. The chat input sends through the hub as the operator (D-381): the existing write path, logged, only ever `accepted`.
 - **Growth (D-247).** Panes, rows, lanes and ⌘-jumps follow one live seat list from the launch plus `seat-added`.
 
-Left for later: Claude Code permission prompts are not detected (a seeded `PermissionRequest` hook is D-383's reversal); `/clear` and compaction record shapes for codex and opencode were not measured live.
+Since then, Claude Code permission prompts raise a pane item (D-453, #168). The `/clear` and compaction shapes for codex and opencode were measured live (`chat-view-notes.md`), except a successful opencode compaction, which no available model had the quota to run.
 

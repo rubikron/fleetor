@@ -149,3 +149,10 @@ Envelope: `id`, `type`, `created` (ms), `data`, `durable.{seq,…}`. `seq` can s
 ### Reader
 - Tail `sessions/<current sessionID>.jsonl`, switch when `current.json` changes, key tool cards by `data.id` and text by (`assistantMessageID`, `ordinal`). Close any open card on `session.execution.interrupted`.
 - Streaming text would need the plugin to also write delta events, after one live turn confirms they reach it.
+
+## Clear and compaction, measured 2026-12-24
+
+Live runs, one tiny turn each, record shapes only.
+
+- **codex 0.167.0** (`gpt-6-luna`). `/clear` opens a new rollout, which the state db names. `chat_file` follows it, and the chat page resets. `/compact` writes a top-level `compacted` record (`replacement_history` and other fields), then `event_msg` `item_completed` with `item.type = "ContextCompaction"` and only an `id`. The reader turns that item into a "Context compacted" divider.
+- **opencode 2.2.5**. `/new` creates a new session file starting with `session.created`, and `current.json` switches to it, so the chat page resets. `/compact` writes `session.inbox.enqueued` with `item.type = "compaction"` and an empty payload, then `session.compaction.started` (`reason: manual`). The run ended in `session.compaction.failed` with the `provider.quota` error. Both the Go and the free models were out of quota, so a successful run was not observed. Its event, `session.compaction.ended`, is named in the binary next to `started`, `delta` and `failed`. The reader shows `ended` as the divider and `failed` as an error. It skips the empty item and fLeetor's carry-forward text, so a divider is not drawn twice.
