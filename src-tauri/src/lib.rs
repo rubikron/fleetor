@@ -34,7 +34,6 @@ pub mod pty;
 pub mod runs;
 pub mod safe_write;
 pub mod scoreboard;
-pub mod scout;
 pub mod testbed;
 pub mod timeline;
 
