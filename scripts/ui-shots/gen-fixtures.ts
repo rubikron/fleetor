@@ -245,7 +245,13 @@ const run = (id: string, label: string, started: number, ended: number | undefin
 const runs = [
   run(LIVE, "", ago(50), undefined, { events: 22, messages: 6, tasks: 7, transcripts: 0, sessions: LIVE, parent: A2, state: "running" }),
   run(A2, "pdf export, second pass", ago(2 * 24 * 60 + 300), ago(2 * 24 * 60 + 40), { parent: A1, messages: 52, events: 210, tasks: 12 }),
-  run(A1, "pdf export and webhooks", ago(3 * 24 * 60 + 500), ago(3 * 24 * 60 + 120), { reopened: 1, messages: 21, events: 96, tasks: 8 }),
+  run(A1, "pdf export and webhooks", ago(3 * 24 * 60 + 500), ago(3 * 24 * 60 + 120), {
+    reopened: 1,
+    messages: 21,
+    events: 96,
+    tasks: 8,
+    landed: { into: "main", before: "4d1e07a", after: "b81c3e9", commits: 4, at_ms: ago(3 * 24 * 60 + 100) },
+  }),
   run(B1, "ledger migration", ago(6 * 24 * 60), ago(6 * 24 * 60 - 190), { sessions: B1, cannot_reopen: "worker-4 ran a harness that is no longer installed", tasks: 8 }),
 ];
 
@@ -277,6 +283,7 @@ const runCard = {
       seats: ["orch", "worker-1", "worker-2", "worker-3"],
       accepted: ["The PDF button on the invoice header", "Webhook retries back off"],
       left_open: ["Invoices over 200 lines render in under 5 s", "Credit notes print as PDF"],
+      landed: 4,
     },
     {
       id: A2,

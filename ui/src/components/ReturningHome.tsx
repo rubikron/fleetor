@@ -39,7 +39,8 @@ const rowTitle = (run: RunRecord) =>
 
 function rowCounts(run: RunRecord, c?: RunCounts): string {
   if (!c) return "";
-  return run.cannot_reopen ? `${c.done} done` : `${c.done} done · ${c.open} open`;
+  const counts = run.cannot_reopen ? `${c.done} done` : `${c.done} done · ${c.open} open`;
+  return run.landed ? `${counts} · landed` : counts;
 }
 
 export function ReturningHome({

@@ -30,6 +30,7 @@ export const CARD: RunCard = {
       seats: ["orch", "worker-1", "worker-2", "worker-3"],
       accepted: ["Trailing commas at the top level", "Error lines name the column"],
       left_open: ["The parser accepts trailing commas in nested arrays", "Comments are allowed after values"],
+      landed: 4,
     },
     {
       id: "2026-12-21T16-26-00Z",
@@ -57,7 +58,13 @@ const row = (over: Partial<RunRecord>): RunRecord => ({
 
 export const RUNS: RunRecord[] = [
   row({ id: CARD.id, label: CARD.label, reopened: 1, ended_ms: CARD.ended_ms ?? undefined }),
-  row({ id: "2026-12-18T09-12-00Z", label: "Fuzz target runs nightly in CI", reopened: 2, ended_ms: Date.parse("2026-12-18T10:04:00Z") }),
+  row({
+    id: "2026-12-18T09-12-00Z",
+    label: "Fuzz target runs nightly in CI",
+    reopened: 2,
+    ended_ms: Date.parse("2026-12-18T10:04:00Z"),
+    landed: { into: "main", before: "4d1e07a", after: "b81c3e9", commits: 3, at_ms: Date.parse("2026-12-18T10:10:00Z") },
+  }),
   row({
     id: "2026-09-10T10-00-00Z",
     label: "Release 3.3.0 smoke run",
