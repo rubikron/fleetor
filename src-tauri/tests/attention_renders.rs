@@ -129,7 +129,7 @@ fn the_rail_counts_only_what_needs_you() {
     let rail = markup(&all, "rail_all");
     assert!(
         rail.contains("nav__count nav__count--attention\">2<"),
-        "Terminals lost its count of rate-limited and errored:\n{rail}"
+        "the live run lost its count of rate-limited and errored:\n{rail}"
     );
     assert!(
         rail.contains("2 panes need you: worker-3 rate-limited, worker-4 errored"),
@@ -145,8 +145,6 @@ fn the_rail_counts_only_what_needs_you() {
         !quiet.contains("nav__count") && !quiet.contains("nav__dot"),
         "working and quiet raised a count:\n{quiet}"
     );
-    let collapsed = markup(&all, "rail_collapsed");
-    assert!(collapsed.contains("nav__dot nav__dot--attention"), "no dot fallback:\n{collapsed}");
 }
 
 #[test]

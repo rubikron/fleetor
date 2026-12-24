@@ -2824,6 +2824,19 @@ pub fn quit(state: &FleetState, registry: &Arc<PaneRegistry>, gate: &GateHold) {
     });
 }
 
+/// **Stop fleet** on the running screen (D-381): quitting's teardown and archive,
+/// with the app left open. Nothing is sent to a pane first (D-110).
+#[tauri::command]
+pub fn fleet_stop(
+    app: AppHandle,
+    state: State<'_, FleetState>,
+    registry: State<'_, Arc<PaneRegistry>>,
+    gate: State<'_, Arc<GateHold>>,
+) {
+    quit(&state, &registry, &gate);
+    let _ = app.emit(EVENT_ARCHIVED, ());
+}
+
 /// Tear down, **then** archive. A function of its own so the order is something a
 /// test holds rather than two lines that happen to be in sequence: `archive::freeze`
 /// cannot take a database out of WAL mode while another connection has it open, and

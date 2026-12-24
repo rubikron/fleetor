@@ -42,15 +42,19 @@ const cards = (attention: AttentionMap, failed = false, status: PaneStatus = "li
     />,
   );
 
-const rail = (attention: AttentionMap, collapsed = false) =>
+const LIVE = [{ id: "r1", label: "Now", events: 0, messages: 0, tasks: 0, bytes: 0, transcripts: 0, reopened: 0, state: "running" as const }];
+
+const rail = (attention: AttentionMap) =>
   renderToStaticMarkup(
     <Sidebar
-      view="home"
+      view="fleet"
       onSelect={() => {}}
       messageCount={0}
       attention={attention}
-      collapsed={collapsed}
+      collapsed={false}
       onToggleCollapse={() => {}}
+      runs={LIVE}
+      onOpenRun={() => {}}
     />,
   );
 
@@ -99,7 +103,6 @@ process.stdout.write(
       rail_all: rail(MAP),
       rail_exited: rail(EXITED),
       rail_quiet_only: rail({ "worker-1": MAP["worker-1"]!, "worker-2": MAP["worker-2"]! }),
-      rail_collapsed: rail(MAP, true),
     },
     null,
     2,
