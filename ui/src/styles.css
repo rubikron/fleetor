@@ -2649,16 +2649,20 @@ button.homepage__run:disabled { cursor: default; }
 .history-row__actions { display: flex; gap: 8px; }
 .history-row__actions button, .returning-home__delete-last button { background: none; border: 0; color: var(--fg-mute); cursor: pointer; padding: 0; font-size: var(--t-small); }
 .returning-home__delete-last { margin: 0; }
-.sheet-scrim { position: fixed; inset: 0; background: var(--scrim); display: flex; justify-content: flex-end; z-index: var(--z-sheet); }
-.delete-sheet { width: var(--sheet-w); background: var(--sheet); border-left: 1px solid var(--border); padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); }
-.delete-sheet h3 { margin: 0; }
-.delete-sheet__goes { margin: 0; padding-left: 1.1rem; color: var(--fg-dim); }
-.delete-sheet__kept { border: 1px solid var(--aware); background: var(--aware-wash); border-radius: var(--radius-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: var(--t-small); }
-.delete-sheet__kept p, .delete-sheet__kept ul { margin: 0; }
-.delete-sheet__kept ul { padding-left: 1rem; }
-.delete-sheet__error { color: var(--needs-you); margin: 0; }
-.delete-sheet__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; }
-.delete-sheet__delete { color: var(--needs-you); border: 1px solid var(--needs-you); background: transparent; border-radius: var(--radius-sm); padding: 4px 12px; }
+.history-row--confirm { display: block; }
+.delete-confirm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2) var(--space-4); align-items: baseline; }
+.delete-confirm p { margin: 0; }
+.delete-confirm__ask { color: var(--fg-dim); }
+.delete-confirm__ask strong { color: var(--fg); font-weight: 600; }
+.delete-confirm__muted { color: var(--fg-mute); }
+.delete-confirm__actions { display: flex; gap: var(--space-3); }
+.delete-confirm__actions button { background: transparent; color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 2px 10px; cursor: pointer; }
+.delete-confirm__actions .delete-confirm__delete { color: var(--needs-you); border-color: var(--needs-you); }
+.delete-confirm__kept, .delete-confirm__error { grid-column: 1 / -1; font-size: var(--t-small); }
+.delete-confirm__kept { color: var(--aware); }
+.delete-confirm__kept label { color: var(--fg); white-space: nowrap; }
+.delete-confirm__error { color: var(--needs-you); }
+.returning-home > .delete-confirm { padding-top: var(--space-3); border-top: 1px solid var(--border-soft); }
 /* ---- the running shell (D-381) ----
    Sizes and surfaces use S1's token names (D-300); the fallbacks are today's
    D-208 values until tokens.css lands. */

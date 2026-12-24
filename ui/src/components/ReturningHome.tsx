@@ -5,7 +5,7 @@ import { useState } from "react";
 import { deletePlan } from "../fleet/api";
 import type { DeletePlan, RunCard, RunRecord } from "../fleet/types";
 import type { RunsView } from "../fleet/useRuns";
-import { DeleteSheet } from "./DeleteSheet";
+import { DeleteConfirm } from "./DeleteConfirm";
 import { LastRunCard } from "./LastRunCard";
 
 export interface ReturningHomeProps {
@@ -48,6 +48,16 @@ export function ReturningHome({
     setError(null);
     loadPlan(run.id).then(setPlan, (e) => setError(String(e)));
   };
+  const confirmFor = (run: { id: string; label?: string }) => (
+    <DeleteConfirm
+      label={run.label || run.id}
+      plan={plan}
+      error={error}
+      busy={busy}
+      onCancel={() => setDeleting(null)}
+      onConfirm={(take) => void confirm(take)}
+    />
+  );
   const confirm = async (take: boolean) => {
     if (!deleting) return;
     setBusy(true);
@@ -79,6 +89,11 @@ export function ReturningHome({
           <h3>History</h3>
           <ul>
             {history.map((run) => (
+              deleting?.id === run.id ? (
+                <li key={run.id} className="history-row history-row--confirm">
+                  {confirmFor(run)}
+                </li>
+              ) : (
               <li key={run.id} className={`history-row${run.cannot_reopen ? " history-row--closed" : ""}`}>
                 <span className="history-row__title">
                   {run.label || run.id}
@@ -98,26 +113,18 @@ export function ReturningHome({
                   <button onClick={() => askDelete(run)}>Delete</button>
                 </span>
               </li>
+              )
             ))}
           </ul>
         </section>
       )}
-      {card && !running && (
+      {card && !running && deleting?.id === card.id && confirmFor(card)}
+      {card && !running && deleting?.id !== card.id && (
         <p className="returning-home__delete-last">
           <button onClick={() => askDelete(runs.runs.find((r) => r.id === card.id) ?? ({ id: card.id, label: card.label } as RunRecord))}>
             Delete the last run
           </button>
         </p>
-      )}
-      {deleting && (
-        <DeleteSheet
-          label={deleting.label || deleting.id}
-          plan={plan}
-          error={error}
-          busy={busy}
-          onCancel={() => setDeleting(null)}
-          onConfirm={(take) => void confirm(take)}
-        />
       )}
     </div>
   );

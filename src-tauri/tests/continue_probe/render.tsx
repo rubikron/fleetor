@@ -2,7 +2,7 @@
 // components on the dev fixtures and prints; it asserts nothing (C24).
 
 import { renderToStaticMarkup } from "react-dom/server";
-import { DeleteSheet } from "../../../ui/src/components/DeleteSheet";
+import { DeleteConfirm } from "../../../ui/src/components/DeleteConfirm";
 import { LastRunCard } from "../../../ui/src/components/LastRunCard";
 import { ReturningHome } from "../../../ui/src/components/ReturningHome";
 import { buildDraft } from "../../../ui/src/fleet/continueRun";
@@ -35,9 +35,9 @@ process.stdout.write(
     home: renderToStaticMarkup(
       <ReturningHome runs={view} card={CARD} onContinue={noop} onNewGoal={noop} onShowFleet={noop} />,
     ),
-    sheet: renderToStaticMarkup(<DeleteSheet label="Fuzz" plan={PLAN} onCancel={noop} onConfirm={noop} />),
-    sheet_nothing_kept: renderToStaticMarkup(
-      <DeleteSheet label="Fuzz" plan={{ ...PLAN, kept: [] }} onCancel={noop} onConfirm={noop} />,
+    confirm: renderToStaticMarkup(<DeleteConfirm label="Fuzz" plan={PLAN} onCancel={noop} onConfirm={noop} />),
+    confirm_nothing_kept: renderToStaticMarkup(
+      <DeleteConfirm label="Fuzz" plan={{ ...PLAN, kept: [] }} onCancel={noop} onConfirm={noop} />,
     ),
     draft: buildDraft(CARD),
     draft_bare: buildDraft({ ...CARD, open_tasks: [], findings: [] }),

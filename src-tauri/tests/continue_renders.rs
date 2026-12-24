@@ -1,5 +1,5 @@
 //! WP-46's Home renders what D-445 and D-446 say: the card in its three states,
-//! history rows that cannot reopen offering no Open, the delete sheet naming
+//! history rows that cannot reopen offering no Open, the delete confirmation naming
 //! what it keeps, and Continue's draft leaving out empty sections.
 
 const PROBE: &str = "src-tauri/tests/continue_probe/render.tsx";
@@ -16,7 +16,7 @@ fn rendered() -> Option<serde_json::Value> {
             PROBE,
             "ui/src/components/LastRunCard.tsx",
             "ui/src/components/ReturningHome.tsx",
-            "ui/src/components/DeleteSheet.tsx",
+            "ui/src/components/DeleteConfirm.tsx",
             "ui/src/fleet/continueRun.ts",
         ],
         "Continue render",
@@ -74,16 +74,17 @@ fn a_history_row_that_cannot_reopen_offers_no_open() {
 }
 
 #[test]
-fn the_delete_sheet_names_what_it_keeps_and_takes_it_only_on_a_tick() {
+fn the_delete_confirmation_names_what_it_keeps_and_takes_it_only_on_a_tick() {
     let Some(all) = rendered() else { return };
-    let sheet = markup(&all, "sheet");
-    assert!(sheet.contains("3 archived sittings"), "{sheet}");
-    assert!(sheet.contains("worker-2</span> 3 commits not in your branches"), "{sheet}");
+    let ask = markup(&all, "confirm");
+    assert!(ask.contains("3 archived sittings"), "{ask}");
+    assert!(ask.contains("worker-2</span> (3 commits not in your branches)"), "{ask}");
     assert!(
-        sheet.contains("type=\"checkbox\"") && !sheet.contains("checked"),
-        "unticked by default: {sheet}"
+        ask.contains("type=\"checkbox\"") && !ask.contains("checked"),
+        "unticked by default: {ask}"
     );
-    assert!(!markup(&all, "sheet_nothing_kept").contains("checkbox"));
+    assert!(ask.contains(">Keep<") && !ask.contains("dialog"), "asked in place (D-384): {ask}");
+    assert!(!markup(&all, "confirm_nothing_kept").contains("checkbox"));
 }
 
 #[test]
