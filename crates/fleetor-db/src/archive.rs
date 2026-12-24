@@ -78,16 +78,28 @@ pub fn freeze(path: &Path) -> Result<()> {
 pub fn digest(path: &Path) -> Result<Digest> {
     let events = read(path)?;
     let mut digest = Digest { events: events.len() as i64, ..Digest::default() };
+    let mut operators_first: Option<String> = None;
     let mut first_message: Option<String> = None;
     let mut first_outcome: Option<String> = None;
+    let mut purpose: Option<String> = None;
 
     for (_, event) in &events {
         match event {
-            FleetEvent::Message { body, .. } => {
+            FleetEvent::Message { body, from, group, .. } => {
                 digest.messages += 1;
-                if first_message.is_none() && !body.trim().is_empty() {
-                    first_message = Some(body.trim().to_string());
+                // A broadcast (the approval among them) is the fleet's, never the run's name.
+                if group.is_none() && !body.trim().is_empty() {
+                    let body = Some(body.trim().to_string());
+                    if *from == fleetor_core::pane::PaneId::Operator && operators_first.is_none() {
+                        operators_first.clone_from(&body);
+                    }
+                    if first_message.is_none() {
+                        first_message = body;
+                    }
                 }
+            }
+            FleetEvent::OrderIntent { purpose: Some(p), .. } if !p.trim().is_empty() => {
+                purpose = Some(p.trim().to_string());
             }
             FleetEvent::Task { change, at, .. } => {
                 digest.tasks += 1;
@@ -108,8 +120,12 @@ pub fn digest(path: &Path) -> Result<Digest> {
     let (db_first, db_last) = timestamps(path)?;
     digest.first_ts = min_opt(digest.first_ts, db_first);
     digest.last_ts = max_opt(digest.last_ts, db_last);
-    // A decomposition beats a remark: the outcome is what the run was *for*.
-    digest.headline = first_outcome.or(first_message).map(|h| truncate(&h, HEADLINE_CHARS));
+    // The operator's purpose names the run; then what it was for; then what they said.
+    digest.headline = purpose
+        .or(first_outcome)
+        .or(operators_first)
+        .or(first_message)
+        .map(|h| truncate(&h, HEADLINE_CHARS));
     Ok(digest)
 }
 
@@ -336,6 +352,62 @@ mod tests {
         assert_eq!(d.tasks, 1);
         assert_eq!(d.headline.as_deref(), Some("logstat can report its own version"));
         assert!(d.first_ts.is_some() && d.last_ts.is_some());
+    }
+
+    /// The order's purpose names the run; without one, the operator's first direct
+    /// message, never a broadcast such as the approval.
+    #[test]
+    fn the_headline_is_the_purpose_then_the_operators_word_never_a_broadcast() {
+        let dir = tempdir();
+        let from = |from: PaneId, group: Option<&str>, body: &str| FleetEvent::Message {
+            id: fleetor_core::ids::new_id("msg"),
+            from,
+            to: PaneId::Orch,
+            body: body.into(),
+            group: group.map(str::to_string),
+            accepted: true,
+            detail: None,
+        };
+        let approval = "Order approved (draft 1). Build to it: `fleet order show`.";
+        let db = dir.join("a.db");
+        write_log(
+            &db,
+            &[
+                from(PaneId::Operator, Some("g1"), approval),
+                from(PaneId::Orch, None, "drafting"),
+                from(PaneId::Operator, None, "make config errors readable"),
+            ],
+        );
+        assert_eq!(digest(&db).unwrap().headline.as_deref(), Some("make config errors readable"));
+
+        let db = dir.join("b.db");
+        write_log(
+            &db,
+            &[
+                from(PaneId::Operator, None, "make config errors readable"),
+                FleetEvent::OrderIntent {
+                    from: PaneId::Operator,
+                    at: 1,
+                    purpose: Some("old".into()),
+                    end_state: None,
+                },
+                FleetEvent::OrderIntent {
+                    from: PaneId::Operator,
+                    at: 2,
+                    purpose: Some("Config files load with clear errors".into()),
+                    end_state: None,
+                },
+                from(PaneId::Operator, Some("g2"), approval),
+            ],
+        );
+        assert_eq!(
+            digest(&db).unwrap().headline.as_deref(),
+            Some("Config files load with clear errors")
+        );
+
+        let db = dir.join("c.db");
+        write_log(&db, &[from(PaneId::Operator, Some("g3"), approval)]);
+        assert_eq!(digest(&db).unwrap().headline, None);
     }
 
     /// D-100 moved tasks out of the run log. A `state.db` written before that
