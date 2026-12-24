@@ -1444,6 +1444,13 @@ fn install_permission_profile(
     let mut filesystem = Table::new();
     filesystem.insert(":minimal", toml_edit::value("read"));
     filesystem.insert(":root", toml_edit::value("read"));
+    // The operator's HOME is closed but for what the seat needs; the more specific path wins (D-336).
+    if let Some(home) = &sandbox.home_fence {
+        filesystem.insert(&path(home), toml_edit::value("deny"));
+    }
+    for open in &sandbox.read_allow {
+        filesystem.insert(&path(open), toml_edit::value("read"));
+    }
     for denied in sandbox.deny_dirs.iter().chain(&sandbox.deny_files) {
         filesystem.insert(&path(denied), toml_edit::value("deny"));
     }
@@ -1451,6 +1458,9 @@ fn install_permission_profile(
     for root in commit.iter().chain(&sandbox.shell_writable()).chain(&sandbox.allow) {
         filesystem.insert(&path(root), toml_edit::value("write"));
     }
+    // A build writes temp files (clang, the linker); opencode's profile allows the same.
+    filesystem.insert(":tmpdir", toml_edit::value("write"));
+    filesystem.insert(":slash_tmp", toml_edit::value("write"));
     let mut workspace = Table::new();
     workspace.insert(".", toml_edit::value("write"));
     filesystem.insert(":workspace_roots", Item::Table(workspace));
@@ -5239,7 +5249,7 @@ writable_roots = [{:?}, {:?}]
                 .expect("a write outside every root must be refused");
         assert!(why.contains("/Users/somebody/notes.txt"), "it names the path: {why}");
         assert!(why.contains("worker-1"), "and whose workspace it is outside of: {why}");
-        assert!(why.contains("Reading is not restricted"), "and what the rule is: {why}");
+        assert!(why.contains("This check is about writes only"), "and what the rule is: {why}");
         assert!(
             !why.trim().is_empty(),
             "codex rejects a denial whose reason is empty, and lets the write through",

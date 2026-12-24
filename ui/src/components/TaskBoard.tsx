@@ -123,7 +123,7 @@ function Latest({ record }: { record: TaskRecord }) {
 type Tone = "wait";
 type Signal = { key: string; text: string; cls: string; tone?: Tone };
 
-const WAIT = "pill pill--wait";
+const WAIT = "task-row__aware";
 
 /// The last tag on the latest tagged comment.
 function latestTag(record: TaskRecord): string | null {
@@ -158,6 +158,8 @@ function signalsOf(record: TaskRecord, board: TaskRecord[], now: number, store: 
   // The elapsed time on the row is how "never taken up" shows.
   const flags = monitorFlags(record, board, now, store?.lineage).filter((flag) => flag.kind !== "never-taken-up");
   const out: Signal[] = [];
+  const overlap = overlapText(record, board, store);
+  if (overlap) out.push({ key: "overlap", cls: "task-row__sig task-row__overlap", text: overlap });
   if (comments > 0) out.push({ key: "comments", cls: "task-row__sig", text: `${comments} comment${comments === 1 ? "" : "s"}` });
   if (waited !== null) {
     const tone = late ? ("wait" as const) : undefined;
@@ -180,13 +182,11 @@ function signalsOf(record: TaskRecord, board: TaskRecord[], now: number, store: 
   for (const flag of flags) out.push({ key: flag.kind, cls: `${WAIT} task-flag`, text: flag.text, tone: "wait" });
   const tag = latestTag(record);
   if (tag) out.push({ key: "tag", cls: "task-row__sig task-row__tag", text: tag });
-  const overlap = overlapText(record, board, store);
-  if (overlap) out.push({ key: "overlap", cls: "task-row__sig task-row__overlap", text: overlap });
-  return out;
+  // awareness reads first, then the receipt, then the rest
+  const aware = (s: Signal) => s.tone === "wait" || s.key === "overlap";
+  return [...out.filter(aware), ...out.filter((s) => !aware(s))];
 }
 
-/// The row's left edge: gold for awareness.
-const edgeOf = (signals: Signal[]): string => (signals.some((s) => s.tone === "wait") ? "rowedge rowedge--warm" : "");
 
 function Signals({ signals }: { signals: Signal[] }) {
   return (
@@ -213,21 +213,22 @@ type RowProps = {
 function Row({ record, store, board, now, starts, git, onOpen }: RowProps) {
   const carried = carriedFrom(record, store, starts);
   const signals = signalsOf(record, board, now, store);
-  const edge = edgeOf(signals);
   return (
-    <button type="button" className={edge ? `task-row ${edge}` : "task-row"} onClick={() => onOpen(record.number)}>
+    <button type="button" className="task-row" onClick={() => onOpen(record.number)}>
       <span className="mono task-row__number">#{record.number}</span>
       <span className="task-row__main">
         <span className="task-row__outcome">{record.block.outcome}</span>
         {carried && <span className="task-carried"> · {carried}</span>}
         <Latest record={record} />
-        <Files record={record} />
-        {record.status === "removed" ? <Status status="removed" /> : <StageStrip record={record} git={git} />}
       </span>
       <span className="task-row__owner">
         {record.owner ? <span className="task-row__who">{record.owner.pane}</span> : <span className="task-owner--none">unowned</span>}
       </span>
       <Signals signals={signals} />
+      <Files record={record} />
+      <span className="task-row__stage">
+        {record.status === "removed" ? <Status status="removed" /> : <StageStrip record={record} git={git} />}
+      </span>
     </button>
   );
 }
@@ -248,18 +249,17 @@ function nowSignals(record: TaskRecord, board: TaskRecord[], now: number, store:
     ...(isStale(record, now) ? [{ key: "stale", cls: WAIT, text: staleText(record, now), tone: "wait" as const }] : []),
     ...all.filter((s) => s.tone),
   ];
-  return [...alerts, ...all.filter((s) => ["receipt", "tag", "overlap"].includes(s.key))];
+  return [...alerts, ...["overlap", "receipt", "tag"].flatMap((k) => all.filter((s) => s.key === k))];
 }
 
 function NowRow({ record, store, board, now, git, panes, onOpen }: RowProps & { panes: PaneIdentityMap }) {
   const signals = nowSignals(record, board, now, store);
-  const edge = edgeOf(signals);
   const latest = record.chain[record.chain.length - 1];
   const goal = board.find((r) => r.number === record.block.parent && r.block.kind === "goal");
   const seat = record.owner?.pane;
   const identity = seat ? panes[seat] : undefined;
   return (
-    <button type="button" className={`task-row task-row--now${edge ? ` ${edge}` : ""}`} onClick={() => onOpen(record.number)}>
+    <button type="button" className="task-row task-row--now" onClick={() => onOpen(record.number)}>
       <span className="mono task-row__number">#{record.number}</span>
       <span className="task-row__main">
         <span className="task-row__outcome">{record.block.outcome}</span>
@@ -267,15 +267,15 @@ function NowRow({ record, store, board, now, git, panes, onOpen }: RowProps & { 
           {goal && `#${goal.number} ${goal.block.outcome} · `}
           {latest.from} {sentence(latest)} · {ago(now - lastActivity(record))}
         </span>
-        <Files record={record} />
-        <StageStrip record={record} git={git} />
       </span>
-      <span className="task-row__side">
-        <span className="task-row__owner">
-          {seat ? <span className="task-row__who">{seat}</span> : <span className="task-owner--none">unowned</span>}
-          {identity && <small className="task-row__seat">{[identity.harness, identity.model].filter(Boolean).join(" · ")}</small>}
-        </span>
-        <Signals signals={signals} />
+      <span className="task-row__owner">
+        {seat ? <span className="task-row__who">{seat}</span> : <span className="task-owner--none">unowned</span>}
+        {identity && <small className="task-row__seat">{[identity.harness, identity.model].filter(Boolean).join(" · ")}</small>}
+      </span>
+      <Signals signals={signals} />
+      <Files record={record} />
+      <span className="task-row__stage">
+        <StageStrip record={record} git={git} />
       </span>
     </button>
   );
@@ -455,28 +455,14 @@ export function TaskBoard({
             ))}
           </span>
         )}
-        {board.length > 0 && tab === "goal" && (
-          <span className="task-tabs" role="group" aria-label="filter tasks by status">
-            {TABS.filter(([tab]) => tab !== "removed" || tally("removed") > 0).map(([tab, label]) => (
-              <button
-                key={tab}
-                type="button"
-                className={`task-tab ${filter === tab ? "is-on" : ""}`}
-                aria-pressed={filter === tab}
-                onClick={() => setFilter(tab)}
-              >
-                {`${label} ${tally(tab)}`}
-              </button>
-            ))}
-          </span>
-        )}
-        <span className="grow" />
-        <button type="button" className="task-btn" disabled={!writable} title={why} onClick={() => setForm("goal")}>
-          New goal
-        </button>
-        <button type="button" className="task-btn task-btn--primary" disabled={!writable} title={why} onClick={() => setForm("task")}>
-          New task
-        </button>
+        <span className="tasks__acts">
+          <button type="button" className="task-btn" disabled={!writable} title={why} onClick={() => setForm("goal")}>
+            New goal
+          </button>
+          <button type="button" className="task-btn" disabled={!writable} title={why} onClick={() => setForm("task")}>
+            New task
+          </button>
+        </span>
       </div>
       {idle ? (
         <div className="tasks__empty">no fleet running · start one to see this repo's tasks</div>
@@ -518,9 +504,18 @@ export function TaskBoard({
       ) : (
         <div className="tasks">
           <div className="tasks__filters">
-            <span className="tasks__filter">
-              <span className="tasks__filter-label">Owner</span>
-              <Chips label="filter tasks by owner" options={ownerOptions(board, owner)} value={owner} onChange={setOwner} dashed="unowned" />
+            <span className="task-tabs" role="group" aria-label="filter tasks by status">
+              {TABS.filter(([tab]) => tab !== "removed" || tally("removed") > 0).map(([tab, label]) => (
+                <button
+                  key={tab}
+                  type="button"
+                  className={`task-tab ${filter === tab ? "is-on" : ""}`}
+                  aria-pressed={filter === tab}
+                  onClick={() => setFilter(tab)}
+                >
+                  {`${label} ${tally(tab)}`}
+                </button>
+              ))}
             </span>
             {thisRun && (
               <span className="tasks__filter">
@@ -536,6 +531,12 @@ export function TaskBoard({
                 />
               </span>
             )}
+          </div>
+          <div className="tasks__filters">
+            <span className="tasks__filter">
+              <span className="tasks__filter-label">Owner</span>
+              <Chips label="filter tasks by owner" options={ownerOptions(board, owner)} value={owner} onChange={setOwner} dashed="unowned" />
+            </span>
           </div>
           {carried > 0 && (
             <div className="tasks__carried">

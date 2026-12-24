@@ -1717,8 +1717,87 @@ fn guardrail_notices(
     })
 }
 
-/// A worker's command sandbox (D-232, D-233): the operator's credential paths
-/// denied, plus the private HOME's keychain link where there is one (D-226).
+/// Credential directories under the operator's HOME that no worker command reads,
+/// even where a toolchain's directory is otherwise open (D-336).
+const CREDENTIAL_DIRS: &[&str] = &[
+    "Library/Keychains",
+    ".ssh",
+    ".config",
+    ".aws",
+    ".docker",
+    ".gnupg",
+    ".kube",
+    ".claude",
+    ".local/share/opencode",
+];
+
+/// Credential and history files, likewise (D-336).
+const CREDENTIAL_FILES: &[&str] = &[
+    ".codex/auth.json",
+    ".netrc",
+    ".git-credentials",
+    ".npmrc",
+    ".pypirc",
+    ".cargo/credentials",
+    ".cargo/credentials.toml",
+    ".zsh_history",
+    ".bash_history",
+];
+
+/// Where the fleet's toolchain mirror really leads (D-336): `rustup` and the
+/// operator's toolchains, each also as the path its symlinks resolve to, read off
+/// this machine rather than assumed.
+fn toolchain_reads(operator: &spawn::OperatorToolchain) -> Vec<PathBuf> {
+    let toolchains = operator.rustup_home.join("toolchains");
+    let mut out = vec![operator.rustup_bin.clone(), toolchains.clone()];
+    let entries = std::fs::read_dir(&toolchains).into_iter().flatten().flatten();
+    for path in std::iter::once(operator.rustup_bin.clone()).chain(entries.map(|e| e.path())) {
+        if let Ok(real) = std::fs::canonicalize(&path) {
+            if !out.contains(&real) {
+                out.push(real);
+            }
+        }
+    }
+    out
+}
+
+/// The worker PATH's directories under the operator's HOME, as reads (D-336). A
+/// `bin` at least two levels down also opens its parent, where a toolchain keeps
+/// its libraries (`~/.nvm/versions/node/v22`); a shallow one opens only itself,
+/// because `~/.cargo` and `~/.local` hold credentials.
+fn path_reads(operator: &Path, path: &str) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for dir in path.split(':').map(Path::new).filter(|d| d.is_absolute()) {
+        let Ok(rel) = dir.strip_prefix(operator) else { continue };
+        if rel.as_os_str().is_empty() {
+            continue;
+        }
+        let deep_bin = dir.file_name().is_some_and(|n| n == "bin") && rel.components().count() >= 3;
+        out.push(match (deep_bin, dir.parent()) {
+            (true, Some(parent)) => parent.to_path_buf(),
+            _ => dir.to_path_buf(),
+        });
+    }
+    out
+}
+
+#[cfg(test)]
+#[test]
+fn a_path_dir_under_home_opens_itself_and_a_deep_bin_its_toolchain() {
+    let home = Path::new("/Users/op");
+    let path = "/fleet/bin:/Users/op/.cargo/bin:/Users/op/.nvm/versions/node/v22/bin:/usr/bin:/Users/op:rel";
+    assert_eq!(
+        path_reads(home, path),
+        vec![
+            PathBuf::from("/Users/op/.cargo/bin"),
+            PathBuf::from("/Users/op/.nvm/versions/node/v22")
+        ]
+    );
+}
+
+/// A worker's command sandbox (D-232, D-233, D-336): reads under the operator's
+/// HOME closed but for what the seat needs, the credential paths closed even
+/// there, plus the private HOME's keychain link where there is one (D-226).
 fn worker_sandbox(
     layout: &Layout,
     host: &Host,
@@ -1731,12 +1810,10 @@ fn worker_sandbox(
     let mut deny_dirs = Vec::new();
     let mut deny_files = Vec::new();
     if let Some(operator) = host.operator_home.as_deref() {
-        deny_dirs.extend([
-            operator.join("Library").join("Keychains"),
-            operator.join(".ssh"),
-            operator.join(".config"),
-        ]);
-        deny_files.push(operator.join(".codex").join("auth.json"));
+        deny_dirs.extend(CREDENTIAL_DIRS.iter().map(|rel| operator.join(rel)));
+        deny_files.extend(CREDENTIAL_FILES.iter().map(|rel| operator.join(rel)));
+        // Claude Code's account file, in the operator's HOME as in a seat's config dir.
+        deny_files.push(operator.join(harness::claude_code().spec().config_dir.seed_file));
     }
     if isolation.private_home && isolation.operator_store_follows_home {
         deny_dirs.push(home.join("Library").join("Keychains"));
@@ -1748,7 +1825,23 @@ fn worker_sandbox(
             hosts.push(extra.clone());
         }
     }
+    let cargo_bin =
+        host.toolchain.as_ref().map(|_| layout.fleet_toolchain().cargo_home.join("bin"));
+    let mut read_allow = vec![cwd.to_path_buf(), layout.clone_root(target), layout.socket()];
+    read_allow.extend([layout.shell().join("cargo"), layout.shell().join("rustup")]);
+    read_allow.push(home.to_path_buf());
+    read_allow.extend(host.fleet_bin.clone());
+    if let Some(operator) = &host.toolchain {
+        read_allow.extend(toolchain_reads(operator));
+    }
+    if let Some(operator) = host.operator_home.as_deref() {
+        let path = host.worker_path(cargo_bin.as_deref());
+        read_allow.extend(path_reads(operator, &path));
+    }
+    read_allow.extend(context.launch.fence_allow.iter().map(PathBuf::from));
     guardrail::WorkerSandbox {
+        home_fence: host.operator_home.clone(),
+        read_allow,
         deny_dirs,
         deny_files,
         target_git: std::fs::canonicalize(&git).unwrap_or(git),
