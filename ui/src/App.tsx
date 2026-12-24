@@ -202,7 +202,7 @@ export function App() {
   useEffect(() => {
     if (!fleet.listening) return;
     void takePendingLaunch().then((pending) => {
-      if (pending) void launch({ kind: "fresh" });
+      if (pending) void launch(pending);
     });
   }, [fleet.listening, launch]);
 

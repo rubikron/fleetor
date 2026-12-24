@@ -73,7 +73,7 @@ pub fn run() {
     match launch_spec::path_from_args(std::env::args().skip(1)) {
         Ok(None) => {}
         Ok(Some(path)) => match launch_spec::apply_file(&path, &gate) {
-            Ok(()) => pending.set(),
+            Ok(launch) => pending.set(launch),
             Err(why) => {
                 eprintln!("fLeetor --launch {}: {why}", path.display());
                 std::process::exit(2);

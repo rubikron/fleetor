@@ -17,9 +17,17 @@ pub struct LaunchSpec {
     pub seats: FleetSeats,
 }
 
-/// Set once by a spec, taken once by the UI.
+/// What the UI launches at boot: a fresh fleet, or a reopen of an archived run
+/// (`{"reopen": "<run id>"}`, WP-46). Set once by a spec, taken once by the UI.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Pending {
+    Fresh,
+    Reopen { id: String },
+}
+
 #[derive(Default)]
-pub struct PendingLaunch(Mutex<bool>);
+pub struct PendingLaunch(Mutex<Option<Pending>>);
 
 /// `Ok(None)` when no `--launch` was given.
 pub fn path_from_args(args: impl IntoIterator<Item = String>) -> Result<Option<PathBuf>, String> {
@@ -40,14 +48,31 @@ pub fn path_from_args(args: impl IntoIterator<Item = String>) -> Result<Option<P
 
 /// Read, parse, validate and apply the spec at `path`. `Err` is the reason the app
 /// must not start; nothing has been launched.
-pub fn apply_file(path: &Path, gate: &GateHold) -> Result<(), String> {
+pub fn apply_file(path: &Path, gate: &GateHold) -> Result<Pending, String> {
     let text =
         std::fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    if let Some(id) = reopen_id(&text)? {
+        return Ok(Pending::Reopen { id });
+    }
     let spec = parse(&text)?;
     fleet::set_seats(gate, spec.seats)?;
     gate.mark_from_spec();
     fleet::set_target(gate, &spec.target).map_err(|e| format!("`target`: {e}"))?;
-    Ok(())
+    Ok(Pending::Fresh)
+}
+
+/// `{"reopen": "<run id>"}`: the run reopens on what it recorded, so the spec
+/// names nothing else. `None` for a fresh-fleet spec.
+fn reopen_id(text: &str) -> Result<Option<String>, String> {
+    let value: Value = serde_json::from_str(text).map_err(|e| format!("not valid JSON: {e}"))?;
+    let Some(top) = value.as_object().filter(|o| o.contains_key("reopen")) else {
+        return Ok(None);
+    };
+    only_keys(top, &["reopen"], "a reopen spec")?;
+    match &top["reopen"] {
+        Value::String(id) if !id.trim().is_empty() => Ok(Some(id.clone())),
+        _ => Err("`reopen` must be a run id".into()),
+    }
 }
 
 pub fn parse(text: &str) -> Result<LaunchSpec, String> {
@@ -105,19 +130,18 @@ fn only_keys(object: &Map<String, Value>, allowed: &[&str], what: &str) -> Resul
 }
 
 impl PendingLaunch {
-    pub fn set(&self) {
-        *self.0.lock().unwrap_or_else(|p| p.into_inner()) = true;
+    pub fn set(&self, pending: Pending) {
+        *self.0.lock().unwrap_or_else(|p| p.into_inner()) = Some(pending);
     }
 
-    fn take(&self) -> bool {
-        std::mem::take(&mut *self.0.lock().unwrap_or_else(|p| p.into_inner()))
+    fn take(&self) -> Option<Pending> {
+        self.0.lock().unwrap_or_else(|p| p.into_inner()).take()
     }
 }
 
-/// `true` once, if a spec asked for a launch: the UI then calls the Start button's
-/// own launch.
+/// The spec's launch, once: the UI then calls the launch a click would.
 #[tauri::command]
-pub fn fleet_take_pending_launch(pending: tauri::State<'_, PendingLaunch>) -> bool {
+pub fn fleet_take_pending_launch(pending: tauri::State<'_, PendingLaunch>) -> Option<Pending> {
     pending.take()
 }
 
@@ -188,10 +212,24 @@ mod tests {
     #[test]
     fn the_flag_is_taken_once() {
         let pending = PendingLaunch::default();
-        assert!(!pending.take());
-        pending.set();
-        assert!(pending.take());
-        assert!(!pending.take());
+        assert_eq!(pending.take(), None);
+        pending.set(Pending::Fresh);
+        assert_eq!(pending.take(), Some(Pending::Fresh));
+        assert_eq!(pending.take(), None);
+    }
+
+    /// WP-46: a spec can reopen an archived run, and names nothing else.
+    #[test]
+    fn a_reopen_spec_names_only_the_run() {
+        assert_eq!(
+            reopen_id(r#"{"reopen": "2026-12-24T04-36-51Z"}"#),
+            Ok(Some("2026-12-24T04-36-51Z".into()))
+        );
+        assert_eq!(reopen_id(GOOD), Ok(None));
+        assert!(reopen_id(r#"{"reopen": "x", "target": "/tmp"}"#).is_err());
+        assert!(reopen_id(r#"{"reopen": ""}"#).is_err());
+        let json = serde_json::to_string(&Pending::Reopen { id: "r".into() }).unwrap();
+        assert_eq!(json, r#"{"kind":"reopen","id":"r"}"#, "the UI's LaunchSource shape");
     }
 
     #[test]
