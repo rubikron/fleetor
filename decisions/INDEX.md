@@ -57,7 +57,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-047](D-047.md) | WP-05 | amended by D-100, D-252 | WP-05: the task board is a fold over the event log, and the one arm that never reaches a terminal |
 | [D-048](D-048.md) | WP-06 | alive | WP-06: the worktrees stay, because the object database was already shared |
 | [D-049](D-049.md) | WP-06 | amended by D-108, D-252, D-253 | WP-06: the reviewer is named in the assignment message, not in a field on the block |
-| [D-050](D-050.md) | WP-06 | alive | WP-06: `fleet done` runs the check locally, and its exit code still means delivery |
+| [D-050](D-050.md) | WP-06 | amended by D-362 | WP-06: `fleet done` runs the check locally, and its exit code still means delivery |
 | [D-051](D-051.md) | WP-07 | alive | WP-07: the operator is a name in the record, and `recorded` is one word rather than two |
 | [D-052](D-052.md) | WP-08 | superseded | WP-08: the fence is `HOME`, seeded with one file, and the PATH leak it would have left open |
 | [D-053](D-053.md) | WP-09 | reversed | WP-09 (budget half): the ledger closes, a Tier 2 cap is set slightly above measured reality, and a conservative prune recovers what little was left |
@@ -201,7 +201,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-220](D-220.md) | WP-39 | alive | test mode: `FLEETOR_TEST_ROOT` is the state root; panes never see it; webview storage and the integration path move too |
 | [D-221](D-221.md) | WP-39 | alive | `fleetor-shell --launch <spec.json>` sets target and seats, then the UI runs the Start button's own launch at boot |
 | [D-222](D-222.md) | WP-39 | alive | a worker seat can be `off`: not spawned, skipped by the gate, not named in briefs; hub unchanged |
-| [D-223](D-223.md) | WP-39 | alive | orch's integration worktree path is rendered from `Layout` via `{integration}` |
+| [D-223](D-223.md) | WP-39 | amended by D-362 | orch's integration worktree path is rendered from `Layout` via `{integration}` |
 | [D-224](D-224.md) | WP-38 | amended by D-253 | a met verdict ticks every criterion on the task page; a receipt shows its exit in a chip and never ticks |
 | [D-225](D-225.md) | #90 | alive | FLEETOR stores no login token anywhere; a lost login is fixed by logging in from any terminal, never a FLEETOR pane |
 | [D-226](D-226.md) | #90 | alive | every pane reaches the operator's existing login by link: Claude workers get a Keychains link in their private HOME, codex panes an auth.json link |
@@ -247,3 +247,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-267](D-267.md) | launch | alive | the growing fleet is a launch goal: orch adds workers mid-run, built after the open-fleet protocol in the same session |
 | [D-360](D-360.md) | WP-43 | alive | the first screen is a folder and Start; the goal is the operator's first message in orch's chat (amends D-250) |
 | [D-361](D-361.md) | WP-43 | alive | no scout mode: workers start with write access in their own worktrees; approval changes no permissions (amends D-250) |
+| [D-362](D-362.md) | WP-43 | alive | every fleet lives in a fleetor-owned clone under ~/.fleetor/projects; the operator's folder is untouched until landing |
