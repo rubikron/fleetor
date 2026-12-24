@@ -133,11 +133,6 @@ export function ReturningHome({
           <h3>Other goals</h3>
           <ul>
             {history.map((run) => (
-              deleting?.id === run.id ? (
-                <li key={run.id} className="history-row history-row--confirm">
-                  {confirmFor(run)}
-                </li>
-              ) : (
               <li key={run.id} className={`history-row${run.cannot_reopen ? " history-row--closed" : ""}`}>
                 <span
                   className="history-row__title"
@@ -148,10 +143,6 @@ export function ReturningHome({
                 <span className="history-row__meta mono">{rowDate(run)}</span>
                 <span className="history-row__meta mono">{rowCounts(run, counts[run.id])}</span>
                 <span className="history-row__actions">
-                  <span className="history-row__quiet">
-                    <button onClick={() => void runs.save(run.id)}>Export</button>
-                    <button onClick={() => askDelete(run)}>Delete</button>
-                  </span>
                   {!run.cannot_reopen && run.state === "archived" && (
                     <button className="btn" onClick={() => onContinue(run.id)} disabled={launching}>
                       Open
@@ -159,7 +150,6 @@ export function ReturningHome({
                   )}
                 </span>
               </li>
-              )
             ))}
           </ul>
         </section>
@@ -168,7 +158,7 @@ export function ReturningHome({
       {card && !running && deleting?.id !== card.id && (
         <p className="returning-home__delete-last">
           <button onClick={() => askDelete(runs.runs.find((r) => r.id === card.id) ?? ({ id: card.id, label: card.label } as RunRecord))}>
-            Delete the last run
+            Delete this goal
           </button>
         </p>
       )}

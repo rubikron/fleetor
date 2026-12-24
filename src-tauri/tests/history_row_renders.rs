@@ -116,7 +116,7 @@ fn a_goal_row_says_its_counts_in_one_sentence() {
     let list = markup(&all, "meta");
     assert!(list.contains("1 goal · newest first"), "{list}");
     assert!(!list.contains("History") && !list.contains("session"), "{list}");
-    assert!(list.contains("2 sittings · 9 done · 2 open"), "{list}");
+    assert!(list.contains("2 sittings · 9 done · 2 open · landed"), "{list}");
     assert!(!list.contains("run__chip"), "no count tags: {list}");
     assert!(list.contains("counts span every sitting · 12 messages · 5 transcripts"), "{list}");
     assert!(!list.contains("/work/logstat</"), "the open project's folder is not repeated: {list}");

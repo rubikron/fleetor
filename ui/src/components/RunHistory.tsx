@@ -45,6 +45,7 @@ function meta(run: RunRecord, counts: RunCounts | undefined, project?: string | 
           run.reopened > 0 ? plural(run.reopened + 1, "sitting") : null,
           counts ? `${counts.done} done` : null,
           counts && !run.cannot_reopen ? `${counts.open} open` : null,
+          run.landed ? "landed" : null,
         ];
   if (run.target && project && run.target !== project) parts.push(run.target);
   return parts.filter(Boolean).join(" · ");
@@ -122,16 +123,16 @@ function GoalRow({
         </span>
       ) : (
         <>
+          {archived && draft === null && (
+            <span className="run__quiet">
+              <button onClick={onSave} title="Save this goal's log as JSON">
+                Export
+              </button>
+              <button onClick={() => setDraft(run.label)}>Rename</button>
+              <button onClick={onAskDelete}>Delete</button>
+            </span>
+          )}
           <span className="run__links">
-            {archived && (
-              <span className="run__quiet">
-                <button onClick={onSave} title="Save this goal's log as JSON">
-                  Export
-                </button>
-                <button onClick={() => setDraft(run.label)}>Rename</button>
-                <button onClick={onAskDelete}>Delete</button>
-              </span>
-            )}
             {archived && (
               <button className="btn-link" onClick={onReview}>
                 Review

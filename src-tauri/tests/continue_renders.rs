@@ -106,6 +106,11 @@ fn a_history_row_that_cannot_reopen_offers_no_open() {
     assert!(closed.contains("Its log and transcripts are intact"));
     let open = rows.iter().find(|r| r.contains("Fuzz target")).unwrap();
     assert!(open.contains(">Open<") && open.contains("3 done · 1 open · landed"), "{open}");
+    assert!(
+        !open.contains(">Export<") && !open.contains(">Delete<"),
+        "Home's rows continue or open; managing a goal lives in All goals: {open}"
+    );
+    assert!(home.contains(">Delete this goal<"), "{home}");
 }
 
 #[test]

@@ -123,7 +123,7 @@ document.addEventListener("DOMContentLoaded", () => {
       worktrees: 4,
       branches: 4,
       repo: null,
-      kept: ["returning-delete", "returning-delete-last", "history-delete"].includes(view) ? [{ name: "fleet/invoices/r3/worker-2", why: "3 commits not in your branches" }] : [],
+      kept: ["returning-delete-last", "history-delete"].includes(view) ? [{ name: "fleet/invoices/r3/worker-2", why: "3 commits not in your branches" }] : [],
     }),
     scoreboard_setups: () => fx.setups[q.get("state") || "default"],
     scoreboard_teams: () => fx.teams[q.get("state") || "default"] || fx.teams.default,
@@ -341,16 +341,10 @@ document.addEventListener("DOMContentLoaded", () => {
     // A returning user lands on Home's card (D-445); New goal opens the start gate.
     await until(() => document.querySelector(".returning-home .last-run"), "Home's last-run card");
     const home = view.startsWith("returning") && view !== "returning-running";
-    if (view === "returning-delete") {
-      byText(".history-row__quiet button", "Delete").click();
-      await until(() => document.querySelector(".history-row--confirm .delete-confirm__kept"), "the delete ask");
-    }
     if (view === "returning-delete-last") {
-      byText(".returning-home__delete-last button", "Delete the last run").click();
+      byText(".returning-home__delete-last button", "Delete this goal").click();
       await until(() => document.querySelector(".returning-home > .delete-confirm .delete-confirm__kept"), "the delete ask");
     }
-    // Hover can't be shot headless; keyboard focus shows the same row actions.
-    if (view === "returning-hover") byText(".history-row__quiet button", "Export").focus();
     if (view === "continue-draft") {
       byText(".last-run .btn", "Continue this goal").click();
       await until(() => document.querySelector(".chat-input__draftnote"), "the draft note");

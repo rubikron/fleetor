@@ -69,7 +69,7 @@ process.stdout.write(
     // A reopened goal's second line, in the project and out of it.
     meta: renderToStaticMarkup(
       <RunHistory
-        runs={view([{ ...OPENS, reopened: 1 }])}
+        runs={view([{ ...OPENS, reopened: 1, landed: { into: "main", before: "a", after: "b", commits: 3, at_ms: 0 } }])}
         launching={false}
         project="/work/logstat"
         initialCounts={{ [OPENS.id]: { done: 9, open: 2, dropped: 0, receipts_passed: 9 } }}
