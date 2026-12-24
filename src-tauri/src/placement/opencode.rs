@@ -90,6 +90,7 @@ pub const OPENCODE_SPEC: HarnessSpec = HarnessSpec {
         write_tools: &["shell", "write", "edit", "patch", "worktree_remove"],
         hook_file: guardrail::HOOK_FILE,
         settings_in_worktree: false,
+        guards_the_operators_seat: true,
     },
     outbound: Outbound { sandboxed: false, socket_reachable: true, reachability_keys: &[] },
     bring_up: BringUp::AtOnce,

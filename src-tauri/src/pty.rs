@@ -151,6 +151,10 @@ const PRESS_AFTER: u32 = 3;
 /// 2026-12-23, WP-29). The old one never appears on 0.167.0.
 const TRUST_GATE: &[&str] = &["Do you trust the contents of this directory", "Trust this folder?"];
 
+/// codex 0.167.0's hook review screen, drawn for a hook with no trust record
+/// (D-452). A waking pane cannot answer it, so bring-up refuses rather than hang.
+const HOOKS_GATE: &[&str] = &["Hooks need review"];
+
 /// One pane's writer, shared by every path that types into it. Named because
 /// three signatures here hand it around and the shape is noise at each of them.
 type PaneWriter = Arc<Mutex<Box<dyn Write + Send>>>;
@@ -168,6 +172,8 @@ struct Waking {
     /// Set by the pump the moment [`TRUST_GATE`] reaches the pty (#47). Read by
     /// [`wake`] before every press, so the answer is *stop*, not *press on*.
     gate: Arc<AtomicBool>,
+    /// Set once [`HOOKS_GATE`] reaches the pty (D-452).
+    hooks: Arc<AtomicBool>,
     /// Set by the pump once the pane has emitted [`BringUp::AfterWaking`]'s
     /// `ready` sequence (#108). [`wake`] announces nothing until it is.
     ready: Arc<AtomicBool>,
@@ -607,13 +613,17 @@ impl PaneRegistry {
         // question "is this pane parked on a dialog my keypress would answer" is
         // asked by the wake and by nothing else (#47).
         let gate = Arc::new(AtomicBool::new(false));
+        let hooks = Arc::new(AtomicBool::new(false));
         let ready = Arc::new(AtomicBool::new(false));
         let (watch, ready_scan) = match harness.bring_up {
             BringUp::AfterWaking { ready: signal } => (
-                Some(GateScanner::watching(TRUST_GATE, gate.clone())),
+                vec![
+                    GateScanner::watching(TRUST_GATE, gate.clone()),
+                    GateScanner::watching(HOOKS_GATE, hooks.clone()),
+                ],
                 Some(ReadyScanner::watching(signal, ready.clone())),
             ),
-            BringUp::AtOnce => (None, None),
+            BringUp::AtOnce => (Vec::new(), None),
         };
         // The channel names are computed once, here, and moved into the pump —
         // the reader thread must not `format!` per read.
@@ -645,6 +655,7 @@ impl PaneRegistry {
                     painted: entry.painted.clone(),
                     state: entry.state.clone(),
                     gate,
+                    hooks,
                     ready,
                     context,
                 };
@@ -959,7 +970,7 @@ fn spawn_pump(
     state: Arc<AtomicU8>,
     painted: Arc<AtomicU64>,
     last_paint: Arc<AtomicU64>,
-    mut watch: Option<GateScanner>,
+    mut watch: Vec<GateScanner>,
     mut ready_scan: Option<ReadyScanner>,
     mut colors: ColorQueries,
 ) {
@@ -1008,7 +1019,7 @@ fn spawn_pump(
             // same reason the counter is: this is where a *frame* is, and the
             // scanner carries its escape state across frames so a dialog split
             // between two reads is still one dialog.
-            if let Some(scanner) = watch.as_mut() {
+            for scanner in &mut watch {
                 scanner.feed(&batch);
             }
             if let Some(scanner) = ready_scan.as_mut() {
@@ -1081,15 +1092,15 @@ fn wake(pane: PaneId, waking: &Waking) -> Result<(), String> {
     // types a blank line there.
     let mut noisy = 0;
     loop {
-        if waking.gate.load(Ordering::Relaxed) {
-            return Err(gate_refusal(pane, &waking.context));
+        if let Some(refusal) = parked(pane, waking) {
+            return Err(refusal);
         }
         if !decode_state(waking.state.load(Ordering::Relaxed)).accepts_input() {
             return Ok(());
         }
         let before = waking.painted.load(Ordering::Relaxed);
         if watch_for_the_gate(waking, QUIET_SAMPLE) {
-            return Err(gate_refusal(pane, &waking.context));
+            return Err(parked(pane, waking).unwrap_or_default());
         }
         let after = waking.painted.load(Ordering::Relaxed);
         if after == 0 {
@@ -1112,7 +1123,7 @@ fn wake(pane: PaneId, waking: &Waking) -> Result<(), String> {
             guard.flush().map_err(|e| format!("wake {pane}: {e}"))?;
         }
         if watch_for_the_gate(waking, PRESS_SETTLE) {
-            return Err(gate_refusal(pane, &waking.context));
+            return Err(parked(pane, waking).unwrap_or_default());
         }
     }
 }
@@ -1127,12 +1138,43 @@ fn watch_for_the_gate(waking: &Waking, window: Duration) -> bool {
     const POLL: Duration = Duration::from_millis(20);
     let deadline = Instant::now() + window;
     while Instant::now() < deadline {
-        if waking.gate.load(Ordering::Relaxed) {
+        if on_a_dialog(waking) {
             return true;
         }
         std::thread::sleep(POLL.min(deadline.saturating_duration_since(Instant::now())));
     }
-    waking.gate.load(Ordering::Relaxed)
+    on_a_dialog(waking)
+}
+
+fn on_a_dialog(waking: &Waking) -> bool {
+    waking.gate.load(Ordering::Relaxed) || waking.hooks.load(Ordering::Relaxed)
+}
+
+/// The refusal for whichever dialog the pane is parked on, if any.
+fn parked(pane: PaneId, waking: &Waking) -> Option<String> {
+    if waking.gate.load(Ordering::Relaxed) {
+        return Some(gate_refusal(pane, &waking.context));
+    }
+    waking.hooks.load(Ordering::Relaxed).then(|| hooks_refusal(pane, &waking.context))
+}
+
+/// What the operator is told when a pane stops at codex's `Hooks need review`
+/// (D-452). FLEETOR's own hook never draws it: workers carry the bypass and the
+/// orchestrator gets no hook, so the hook is one the operator's config brought in.
+fn hooks_refusal(pane: PaneId, context: &BringUpContext) -> String {
+    let file = context.config_dir.as_ref().map_or_else(
+        || "the pane's config".to_string(),
+        |dir| dir.join(context.trust_file).display().to_string(),
+    );
+    format!(
+        "{pane} stopped at codex's `Hooks need review` screen and the bring-up refused to \
+         answer it.\n\n  config: {file}\n\n\
+         The hooks it lists came from your own codex config, copied into the file above. \
+         codex files hook trust per config file, so trust you gave them at home does not \
+         carry over. FLEETOR did not pick an answer for you. The pane is still running on \
+         that screen and was not announced. Remove those hooks from your codex config, then \
+         restart it."
+    )
 }
 
 /// What the operator is told when a pane's trust seeding did not cover its own cwd
@@ -1427,6 +1469,39 @@ mod tests {
             scanner.feed(painted.as_bytes());
             assert_eq!(seen.load(Ordering::Relaxed), expected, "{painted:?}");
         }
+    }
+
+    /// codex 0.167.0's hook review screen is read off the paint, and a wake that sees
+    /// it refuses by name instead of waiting forever for `ready` (D-452).
+    #[test]
+    fn a_wake_parked_on_hook_review_refuses_by_name() {
+        for (painted, expected) in [
+            ("Hooks need", false),
+            ("hooks need review", false),
+            ("\u{2502} Hooks need review \u{2502} 1 hook is new or changed.", true),
+        ] {
+            let seen = Arc::new(AtomicBool::new(false));
+            GateScanner::watching(HOOKS_GATE, seen.clone()).feed(painted.as_bytes());
+            assert_eq!(seen.load(Ordering::Relaxed), expected, "{painted:?}");
+        }
+
+        let waking = Waking {
+            writer: Arc::new(Mutex::new(Box::new(std::io::sink()))),
+            painted: Arc::new(AtomicU64::new(0)),
+            state: Arc::new(AtomicU8::new(LIVE)),
+            gate: Arc::new(AtomicBool::new(false)),
+            hooks: Arc::new(AtomicBool::new(true)),
+            ready: Arc::new(AtomicBool::new(false)),
+            context: BringUpContext {
+                cwd: None,
+                config_dir: Some("/tmp/pane-config/orch".into()),
+                config_env_var: "CODEX_HOME",
+                trust_file: "config.toml",
+            },
+        };
+        let refusal = wake(PaneId::Orch, &waking).expect_err("a parked pane is not announced");
+        assert!(refusal.contains("Hooks need review"), "{refusal}");
+        assert!(refusal.contains("/tmp/pane-config/orch/config.toml"), "{refusal}");
     }
 
     /// The ready sequence is found whole, split across reads, and not mistaken for the
