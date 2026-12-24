@@ -871,12 +871,22 @@ fn chat_items(line: &str, id: &str, cwd: &str) -> Vec<crate::chat::ChatItem> {
     let str_of = |v: &Value| v.as_str().unwrap_or_default().to_string();
     let call = str_of(&data["id"]);
     match event["type"].as_str().unwrap_or_default() {
+        // `/compact` (measured on opencode 2.2.5): an empty `compaction` inbox item, then
+        // `session.compaction.started` and `.ended` or `.failed`. `/new` opens a new session file.
         "session.inbox.enqueued" => {
             let text = data["item"]["payload"]["text"].as_str().unwrap_or_default();
-            if text.starts_with(COMPACTED) {
-                return vec![ChatItem::new(id, Body::Divider { text: "Context compacted".into() })];
+            if data["item"]["type"].as_str() == Some("compaction") || text.starts_with(COMPACTED) {
+                return Vec::new();
             }
             crate::chat::split_frames(text, id)
+        }
+        "session.compaction.ended" => {
+            vec![ChatItem::new(id, Body::Divider { text: "Context compacted".into() })]
+        }
+        "session.compaction.failed" => {
+            let message = data["error"]["message"].as_str().unwrap_or("unknown error");
+            let first = message.lines().next().unwrap_or_default();
+            vec![ChatItem::new(id, Body::Error { text: format!("Compaction failed: {first}") })]
         }
         "session.text.ended" => {
             let text = data["text"].as_str().unwrap_or_default().trim();
@@ -977,7 +987,28 @@ mod chat_tests {
             one(
                 r#"{"type":"session.inbox.enqueued","data":{"item":{"payload":{"text":"Your context was just compacted. Carry forward: x"}}}}"#
             ),
+            vec![]
+        );
+        assert_eq!(
+            one(
+                r#"{"type":"session.inbox.enqueued","data":{"inboxID":"i","sessionID":"s","item":{"type":"compaction","payload":{},"delivery":"steer"}}}"#
+            ),
+            vec![]
+        );
+        assert_eq!(
+            one(
+                r#"{"type":"session.compaction.ended","data":{"reason":"manual","inputID":"m","sessionID":"s"}}"#
+            ),
             vec![("9".into(), Body::Divider { text: "Context compacted".into() })]
+        );
+        assert_eq!(
+            one(
+                r#"{"type":"session.compaction.failed","data":{"reason":"manual","inputID":"m","sessionID":"s","error":{"type":"provider.quota","message":"Free usage limit reached.\nDetails"}}}"#
+            ),
+            vec![(
+                "9".into(),
+                Body::Error { text: "Compaction failed: Free usage limit reached.".into() }
+            )]
         );
     }
 
