@@ -79,6 +79,17 @@ fn a_question_in_the_tui_is_said_plainly() {
 }
 
 #[test]
+fn an_open_permission_dialog_replaces_the_quiet_hint() {
+    let Some(all) = rendered() else { return };
+    let asked = markup(&all, "permission");
+    assert!(
+        asked.contains("Waiting for your permission in the terminal: Bash · git push"),
+        "{asked}"
+    );
+    assert!(asked.contains("chat__banner--ask") && !asked.contains("No update"), "{asked}");
+}
+
+#[test]
 fn an_empty_transcript_and_a_harness_without_chat() {
     let Some(all) = rendered() else { return };
     assert!(markup(&all, "empty").contains("Nothing in the transcript yet."));

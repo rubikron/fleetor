@@ -302,6 +302,7 @@ export function App() {
   const modes: PaneModes = {
     mode: (pane) => paneModes[pane] ?? "chat",
     setMode: (pane, mode) => setPaneModes((m) => ({ ...m, [pane]: mode })),
+    permission: (pane) => (attention.map[pane]?.state === "permission" ? (attention.map[pane]?.text ?? "") : undefined),
     now,
   };
   const taskRecords = useMemo(

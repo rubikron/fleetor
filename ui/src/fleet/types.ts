@@ -261,7 +261,7 @@ export const DEFAULT_YOUR_LOGIN = "default (your login)";
 export type PaneStatus = "idle" | "live" | "dead";
 
 /// `attention::PaneAttention` (WP-35). A pane with no entry has no signal.
-export type AttentionState = "working" | "idle" | "quiet" | "rate-limited" | "errored" | "exited";
+export type AttentionState = "working" | "idle" | "quiet" | "rate-limited" | "permission" | "errored" | "exited";
 
 export interface Attention {
   pane: PaneId;

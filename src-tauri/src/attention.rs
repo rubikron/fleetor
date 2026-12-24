@@ -26,13 +26,15 @@ pub enum AttentionState {
     Idle,
     Quiet,
     RateLimited,
+    /// A permission dialog is open in the pane (D-452).
+    Permission,
     Errored,
     Exited,
 }
 
 impl AttentionState {
     pub fn needs_operator(self) -> bool {
-        matches!(self, Self::RateLimited | Self::Errored | Self::Exited)
+        matches!(self, Self::RateLimited | Self::Permission | Self::Errored | Self::Exited)
     }
 }
 
@@ -62,6 +64,8 @@ pub struct PaneSignals {
     pub now_ms: u64,
     pub observed: Observed,
     pub transcript: Option<TranscriptTurn>,
+    /// What an open permission dialog asks for (D-452).
+    pub permission: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -92,6 +96,12 @@ pub struct PaneAttention {
 pub fn fold(signals: &PaneSignals) -> Option<Attention> {
     if signals.observed.exited {
         return Some(Attention::of(AttentionState::Exited));
+    }
+    if let Some(what) = &signals.permission {
+        return Some(Attention {
+            text: Some(what.clone()),
+            ..Attention::of(AttentionState::Permission)
+        });
     }
     if let Some(TranscriptTurn::Ended) = signals.transcript {
         return Some(Attention::of(AttentionState::Idle));
@@ -135,8 +145,12 @@ pub fn sample_at(
         .observed()
         .into_iter()
         .map(|(pane, observed)| {
-            let transcript = if observed.exited { None } else { gauges.attention(pane) };
-            (pane, fold(&PaneSignals { now_ms: now, observed, transcript }))
+            let (transcript, permission) = if observed.exited {
+                (None, None)
+            } else {
+                (gauges.attention(pane), gauges.permission(pane))
+            };
+            (pane, fold(&PaneSignals { now_ms: now, observed, transcript, permission }))
         })
         .collect()
 }
@@ -179,7 +193,26 @@ mod tests {
     const NOW: u64 = 1_000_000;
 
     fn signals(last_paint_ms: Option<u64>, exited: bool) -> PaneSignals {
-        PaneSignals { now_ms: NOW, observed: Observed { last_paint_ms, exited }, transcript: None }
+        PaneSignals {
+            now_ms: NOW,
+            observed: Observed { last_paint_ms, exited },
+            transcript: None,
+            permission: None,
+        }
+    }
+
+    #[test]
+    fn an_open_permission_dialog_outranks_the_transcript_but_not_an_exit() {
+        let asking = |exited| PaneSignals {
+            transcript: Some(TranscriptTurn::Ended),
+            permission: Some("Bash · git push".into()),
+            ..signals(Some(NOW), exited)
+        };
+        let open = fold(&asking(false)).unwrap();
+        assert_eq!(open.state, AttentionState::Permission);
+        assert_eq!(open.text.as_deref(), Some("Bash · git push"));
+        assert!(open.state.needs_operator());
+        assert_eq!(fold(&asking(true)).unwrap().state, AttentionState::Exited);
     }
 
     fn verdict(rate_limited: bool) -> TranscriptTurn {
