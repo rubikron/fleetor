@@ -3933,16 +3933,9 @@ mod tests {
         assert_ne!(integration(), first, "a new fleet gets its own integration tree");
         let id = runs::list(&bench.runs_dir())
             .into_iter()
-            .find(|r| r.messages >= 0 && r.reopened == 0)
-            .map(|r| r.id);
-        let id = runs::list(&bench.runs_dir())
-            .into_iter()
             .map(|r| r.id)
-            .find(|candidate| {
-                runs::recorded_panes(&bench.runs_dir(), candidate).contains_key("orch")
-            })
-            .or(id)
-            .expect("the first run");
+            .find(|run| runs::recorded_panes(&bench.runs_dir(), run).contains_key("orch"))
+            .expect("the first run, which placed orch");
 
         bench.reopen(&id).expect("the first run reopens");
 
