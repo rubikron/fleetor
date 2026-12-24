@@ -3031,3 +3031,4 @@ button.homepage__run:disabled { cursor: default; }
 .statusbar__totals { margin-left: auto; white-space: nowrap; }
 .sidebar--collapsed .sidebar__nav { margin-top: auto; }
 .sidebar--collapsed .sidebar__footer { margin-top: 0; }
+.seat__overlap { margin-left: 0.4rem; color: var(--fg-dim); border: 1px solid var(--border); border-radius: 0.2rem; padding: 0 0.27rem; }

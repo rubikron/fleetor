@@ -37,7 +37,7 @@ import { ActivityLanes, GoalTiles, tileState, useActivity } from "./shell/Pictur
 import { StatusBar, usePlanUsage } from "./shell/StatusBar";
 import { useNow } from "./components/TaskBoard";
 import { currentTask, ownedBy } from "./components/MissionControl";
-import { useNeedsYou, type NeedsYouItem } from "./fleet/needsYou";
+import { planItems, useNeedsYou, type NeedsYouItem } from "./fleet/needsYou";
 import { setDraft } from "./fleet/composerDraft";
 import { replayBoard } from "./fleet/board";
 import { useStageGit } from "./fleet/stages";
@@ -288,7 +288,9 @@ export function App() {
 
   const board = useMemo(() => replayBoard(fleet.chain), [fleet.chain]);
   const git = useStageGit(board, undefined, started && view === "fleet");
-  const needs = useNeedsYou(fleet.ready && started, attention.map, fleet.messages);
+  const usage = usePlanUsage(started);
+  const plans = useMemo(() => planItems(usage, fleet.panes, seats), [usage, fleet.panes, seats]);
+  const needs = useNeedsYou(fleet.ready && started, attention.map, fleet.messages, plans);
   const [needsError, setNeedsError] = useState<string | null>(null);
   const activity = useActivity(started && view === "fleet");
   const now = useNow();
@@ -297,7 +299,6 @@ export function App() {
     setMode: (pane, mode) => setPaneModes((m) => ({ ...m, [pane]: mode })),
     now,
   };
-  const usage = usePlanUsage(started);
   const taskRecords = useMemo(
     () => board.filter((r) => r.block.kind === "task" && r.status !== "dropped" && r.status !== "removed"),
     [board],

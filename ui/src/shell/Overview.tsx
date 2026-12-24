@@ -6,6 +6,7 @@ import { currentTask, ownedBy } from "../components/MissionControl";
 import { paneWord, quietFor } from "../lib/attention";
 import { stageSteps, type StageGit } from "../fleet/stages";
 import type { TaskRecord } from "../fleet/board";
+import { overlaps } from "../fleet/overlap";
 import type { NeedsYouItem } from "../fleet/needsYou";
 import {
   OPERATOR,
@@ -56,6 +57,13 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
     );
   }
   const link = item.link;
+  if (item.source === "derived") {
+    return seat ? (
+      <button type="button" className="btn" onClick={() => act.onOpenSeat(seat)}>
+        Open
+      </button>
+    ) : null;
+  }
   return (
     <>
       {item.choices.length === 0 ? (
@@ -84,7 +92,7 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
 }
 
 function itemWhy(item: NeedsYouItem): string | undefined {
-  if (item.kind === "pane") return item.detail;
+  if (item.kind === "pane" || item.source === "derived") return item.detail;
   if (item.kind === "prompt") return item.seat ?? undefined;
   return item.ask ?? (item.seat ? item.seat : undefined);
 }
@@ -172,7 +180,23 @@ interface SeatRowsProps {
   onOpenTask: (number: number) => void;
 }
 
+/// Each seat's overlaps in declared files with other seats' open claims (D-265), as "worker-3 · src/x.rs".
+export function overlapTags(board: TaskRecord[], lineage: string | null | undefined): Map<PaneId, string[]> {
+  const tags = new Map<PaneId, string[]>();
+  for (const { a, b, paths } of overlaps(board, lineage)) {
+    const where = paths.length > 1 ? `${paths[0]} +${paths.length - 1}` : paths[0];
+    for (const [me, other] of [
+      [a.owner, b.owner],
+      [b.owner, a.owner],
+    ]) {
+      tags.set(me, [...(tags.get(me) ?? []), `${other} · ${where}`]);
+    }
+  }
+  return tags;
+}
+
 export function SeatRows({ seats, panes, statuses, attention, board, lineage, git, messages, onOpenSeat, onOpenTask }: SeatRowsProps) {
+  const overlapsOf = overlapTags(board, lineage);
   return (
     <section className="ov-section" aria-label="Seats">
       <header className="ov-head">
@@ -214,9 +238,14 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, gi
                 <span className="seat__task seat__task--none">no task held</span>
               )}
               {task ? <Strip record={task} git={git} /> : <span />}
-              {partners.length > 0 && (
+              {(partners.length > 0 || overlapsOf.has(seat)) && (
                 <span className="seat__sub">
-                  talks with {partners.map(([p, n]) => `${p} ${n}`).join(" · ")}
+                  {partners.length > 0 && `talks with ${partners.map(([p, n]) => `${p} ${n}`).join(" · ")}`}
+                  {(overlapsOf.get(seat) ?? []).map((tag) => (
+                    <span key={tag} className="seat__overlap">
+                      overlaps {tag}
+                    </span>
+                  ))}
                 </span>
               )}
             </li>

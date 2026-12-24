@@ -41,6 +41,7 @@ The Rust struct mirrors this with serde (`snake_case`, `kind` and `link.to` as t
 | `trigger` | S3 | `amend:<n>`, `assumption:<id>` | logged |
 | `trigger` | S2 | `kill:<task>`, `seat:<pane>` | logged |
 | `limit` | S4 | `limit:spend`, `limit:time`, `limit:attempts:<block>` | logged |
+| `limit` | S5, from `fleet_plan_usage` | `plan:<harness>` | derived: open while the harness reports its plan limit reached (D-385) |
 
 A new producer picks a key prefix not in this table and adds a row in its PR.
 

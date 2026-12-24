@@ -116,7 +116,7 @@ const events = [
   chain(2, "worker-1", ago(21), { entry: "status", status: "done", note: "endpoint and tests on the branch" }),
   chain(2, "worker-2", ago(18), { entry: "reviewed", met: true, reason: "Downloaded a paid and a 200-line invoice; both open.", requested: true }),
 
-  chain(3, "worker-2", ago(40), { entry: "taken-up", note: null }),
+  chain(3, "worker-2", ago(40), { entry: "taken-up", note: null, files: ["src/invoices/pdf.rs", "src/invoices/page.tsx"] }),
   chain(3, "worker-2", ago(19), {
     entry: "receipt",
     check: "npm test -- InvoiceHeader",
@@ -136,7 +136,7 @@ const events = [
   }),
   chain(3, "orch", ago(11), { entry: "status", status: "in-progress", note: "sent back to worker-2 for the disabled state" }),
 
-  chain(5, "worker-3", ago(38), { entry: "taken-up", note: "starting with the schedule table" }),
+  chain(5, "worker-3", ago(38), { entry: "taken-up", note: "starting with the schedule table", files: ["src/invoices"] }),
   chain(5, "worker-3", ago(9), {
     entry: "receipt",
     check: "cargo test -p webhooks backoff",
