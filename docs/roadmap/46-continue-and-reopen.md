@@ -59,7 +59,7 @@ Start with WP-31 and WP-29 (no UI dependency). Live harness runs need the operat
 
 Verified first: WP-31's session level landed in `6ab8451` (worktrees `worktrees/<slug>/<sessions>/worker-N`, branches `fleet/<slug>/<sessions>/worker-N`) and its pane-config cascade in `2312bd1`. Still open: worktree and branch cascade, R27's row, docs. The integration worktree and branch are still shared by every session, and `with_recorded` (`fleet.rs:175`) restores only seats the gate has a slot for.
 
-Decisions, numbered at commit after rebasing (eight sessions share the D-sequence):
+Decisions, numbered from S8's block D-440–D-459 (operator's allocation, launch-sessions.md):
 
 - Continue reopens the same panes and pre-fills orch's message box with a draft built from the goal, open tasks and accepted findings. Nothing reaches a pane until the operator sends it (D-110). Once S3's order file exists, the same seed fills its standing-orders field. Amends D-257's "into ideation".
 - A reopened seat comes back exactly as left, posture included. Continue does not start a new order round or switch workers to scouts.
