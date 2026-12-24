@@ -54,9 +54,9 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-044](D-044.md) | meta | alive | the orchestrator becomes a vision partner, and the workers get a culture |
 | [D-045](D-045.md) | meta | alive | `fleet cmd`: a command channel that is not the message path |
 | [D-046](D-046.md) | WP-04 | amended by D-125 | WP-04: the context gauge is `AppCommand::Roster`'s job, not a new channel; the window is our own 128k, not CC's 200k guess; the live gauge never estimates |
-| [D-047](D-047.md) | WP-05 | amended by D-100 | WP-05: the task board is a fold over the event log, and the one arm that never reaches a terminal |
+| [D-047](D-047.md) | WP-05 | amended by D-100, D-252 | WP-05: the task board is a fold over the event log, and the one arm that never reaches a terminal |
 | [D-048](D-048.md) | WP-06 | alive | WP-06: the worktrees stay, because the object database was already shared |
-| [D-049](D-049.md) | WP-06 | amended by D-108 | WP-06: the reviewer is named in the assignment message, not in a field on the block |
+| [D-049](D-049.md) | WP-06 | amended by D-108, D-252, D-253 | WP-06: the reviewer is named in the assignment message, not in a field on the block |
 | [D-050](D-050.md) | WP-06 | alive | WP-06: `fleet done` runs the check locally, and its exit code still means delivery |
 | [D-051](D-051.md) | WP-07 | alive | WP-07: the operator is a name in the record, and `recorded` is one word rather than two |
 | [D-052](D-052.md) | WP-08 | superseded | WP-08: the fence is `HOME`, seeded with one file, and the PATH leak it would have left open |
@@ -113,7 +113,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-104](D-104.md) | S1 | amended by D-117, D-121 | S1 wiring: the store sits under `targets/<slug>/`, the UI reads it through one snapshot command, and the operator writes through the hub |
 | [D-105](D-105.md) | S2 | alive | a release is one chain entry with four required fields; the hub settles "where" and who it is on behalf of |
 | [D-107](D-107.md) | S3 | amended by D-122 | a receipt is a chain entry recorded after `fleet done` sends its message; the latest one tells a release where the work sits |
-| [D-108](D-108.md) | S3 | alive | the reviewer has its own rule, a verdict and a goal handoff are chain entries, and monitor flags are read off the chain in the UI |
+| [D-108](D-108.md) | S3 | amended by D-253 | the reviewer has its own rule, a verdict and a goal handoff are chain entries, and monitor flags are read off the chain in the UI |
 | [D-106](D-106.md) | S2 | amended by D-109 | the startup setting is one key in config.json, read through `{startup_tasks}`; an owner from another lineage reads as an earlier run |
 | [D-109](D-109.md) | S2 | alive | a reopen follows the startup setting: its owners are told to continue, or the operator is asked first |
 | [D-110](D-110.md) | meta | alive | STANDING RULE: nothing starts an agent at launch — an agent acts only after a message someone sent it |
@@ -152,7 +152,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-151](D-151.md) | WP-32 | alive | opencode slice 2 reads a plugin's own files (`sessions/<id>.jsonl`, `current.json`), never the operator's database (amends D-148) |
 | [D-152](D-152.md) | WP-32 | alive | `/compact <what to keep>` is one bare `/compact` then a carry-forward message, every harness |
 | [D-160](D-160.md) | WP-34 | amended by D-206 | the Scoreboard counts and shows ratios; it never grades, ranks or sums into a score |
-| [D-161](D-161.md) | WP-34 | alive | accepted work is a task whose last review is met after its last receipt, credited to the seat that last took it up |
+| [D-161](D-161.md) | WP-34 | amended by D-253 | accepted work is a task whose last review is met after its last receipt, credited to the seat that last took it up |
 | [D-162](D-162.md) | WP-34 | alive | a reopened run counts once per lineage, with per-run deltas on expand |
 | [D-163](D-163.md) | WP-34 | alive | the Scoreboard is derived on demand from existing files and persists nothing |
 | [D-164](D-164.md) | WP-34 | alive | Harness::read_spend reads what the vendor wrote; Claude Code spend is cost-state, child minus parent per session, labelled list price at session end |
@@ -166,7 +166,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-174](D-174.md) | WP-35 | alive | errored and rate-limited are read from the last turn of a Claude Code transcript |
 | [D-175](D-175.md) | WP-35 | alive | a change into rate-limited, errored or exited bounces the dock once, with no new dependency |
 | [D-176](D-176.md) | WP-35 | alive | needs-operator and the exit code are deferred: they need measured strings |
-| [D-180](D-180.md) | WP-36 | alive | the Integration view is read-only: orch keeps merging, the view writes nothing to any repo |
+| [D-180](D-180.md) | WP-36 | amended by D-266 | the Integration view is read-only: orch keeps merging, the view writes nothing to any repo |
 | [D-181](D-181.md) | WP-36 | alive | per-session integration branch and worktree deferred to WP-31; `fleet/integration` and the flat path stay |
 | [D-182](D-182.md) | WP-36 | alive | trunk is the target's HEAD branch; main/master only for an unborn HEAD; detached shows unknown |
 | [D-183](D-183.md) | WP-36 | alive | conflict prediction is `git merge-tree --write-tree` with objects quarantined outside the target |
@@ -176,22 +176,22 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-191](D-191.md) | WP-37 | alive | `smoke-bundle.sh` proves the built app launches and its `fleet` runs in a Finder-like environment; it cannot start a fleet |
 | [D-192](D-192.md) | WP-37 | alive | a Finder launch resolves the login-shell PATH once in host discovery, for orch and the gate; static rungs gain opencode, cargo, npm-global |
 | [D-193](D-193.md) | WP-37 | alive | a worker PATH gains only each harness binary's directory, equal to what a terminal launch gives it |
-| [D-194](D-194.md) | WP-37 | alive | first run is the existing start gate, no welcome screen; the all-not-installed state is render-tested |
+| [D-194](D-194.md) | WP-37 | amended by D-250 | first run is the existing start gate, no welcome screen; the all-not-installed state is render-tested |
 | [D-195](D-195.md) | WP-37 | alive | the DMG is built with `hdiutil`, lands in `release/`, and is named by git short sha |
 | [D-200](D-200.md) | WP-38 | alive | Tasks has two tabs, Now and By goal; Now is open tasks by latest activity, By goal is today's history view |
-| [D-201](D-201.md) | WP-38 | alive | a task's stage strip is claimed › receipt › review › integration › trunk; trunk lights when trunk contains the commit |
+| [D-201](D-201.md) | WP-38 | amended by D-253 | a task's stage strip is claimed › receipt › review › integration › trunk; trunk lights when trunk contains the commit |
 | [D-202](D-202.md) | WP-38 | alive | the task page timeline adds messages quoting the task, commits in its window, and a collapsed, approximate worker-actions line |
 | [D-203](D-203.md) | WP-38 | alive | Integration leads with a readiness card for fleet/integration; incoming worker branches show one state word and a detail line |
 | [D-204](D-204.md) | WP-38 | alive | the Scoreboard exists to choose seat models from evidence: a full screen plus a one-line hint beside each model picker at the gate |
 | [D-205](D-205.md) | WP-38 | amended by D-211 | the Scoreboard's measures: seven columns, a drill-in, and a small-sample rule |
 | [D-206](D-206.md) | WP-38 | alive | the Scoreboard sorts by one column at a time; rows under n = 5 stay below a divider (amends D-160) |
 | [D-207](D-207.md) | WP-38 | alive | availability is measured: attention transitions are recorded per run in a sidecar attention.jsonl (amends D-170) |
-| [D-208](D-208.md) | WP-38 | alive | the redesign's look: sans for names, labels and prose; tinted status washes; green and gold as Scoreboard measures (amends D-119) |
-| [D-209](D-209.md) | WP-38 | alive | the stage strip reads git through one batched fleet_stage_git call, polled every 15 s while Tasks is open; green means a met review on the latest receipt |
+| [D-208](D-208.md) | WP-38 | amended by D-258 | the redesign's look: sans for names, labels and prose; tinted status washes; green and gold as Scoreboard measures (amends D-119) |
+| [D-209](D-209.md) | WP-38 | amended by D-253 | the stage strip reads git through one batched fleet_stage_git call, polled every 15 s while Tasks is open; green means a met review on the latest receipt |
 | [D-210](D-210.md) | WP-38 | alive | a message quotes a task when #n is a whole token; a task's commit window runs from its owner's last take-up to done or dropped, or now |
-| [D-211](D-211.md) | WP-38 | alive | Scoreboard counting rules: only a worker's release is rework; an orch goal is met when its last status is done (amends D-205) |
+| [D-211](D-211.md) | WP-38 | amended by D-253 | Scoreboard counting rules: only a worker's release is rework; an orch goal is met when its last status is done (amends D-205) |
 | [D-212](D-212.md) | WP-38 | alive | Tasks · Now lists in-progress tasks; stale is strictly over 15 minutes; a receipt with no verdict after it gets a gold pill |
-| [D-213](D-213.md) | WP-38 | alive | an incoming branch's state: conflict > receipt stale > merged > nothing to land > waiting on review > ready; ready needs a clean prediction |
+| [D-213](D-213.md) | WP-38 | amended by D-253 | an incoming branch's state: conflict > receipt stale > merged > nothing to land > waiting on review > ready; ready needs a clean prediction |
 | [D-214](D-214.md) | WP-38 | alive | worker actions come from Harness::read_actions over the transcripts the spend reader already finds; one collapsed line per stretch, six calls when open |
 | [D-215](D-215.md) | WP-38 | alive | Setups cost, interventions, time, sort and filters: spend follows the runs a seat was credited in; no-number cells sort last; archived lineages are cached in memory |
 | [D-216](D-216.md) | WP-38 | alive | the gate hint keys on the slug a launch would record, reads the setups once when Home mounts, and never prints a cost that is not a price |
@@ -202,17 +202,17 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-221](D-221.md) | WP-39 | alive | `fleetor-shell --launch <spec.json>` sets target and seats, then the UI runs the Start button's own launch at boot |
 | [D-222](D-222.md) | WP-39 | alive | a worker seat can be `off`: not spawned, skipped by the gate, not named in briefs; hub unchanged |
 | [D-223](D-223.md) | WP-39 | alive | orch's integration worktree path is rendered from `Layout` via `{integration}` |
-| [D-224](D-224.md) | WP-38 | alive | a met verdict ticks every criterion on the task page; a receipt shows its exit in a chip and never ticks |
+| [D-224](D-224.md) | WP-38 | amended by D-253 | a met verdict ticks every criterion on the task page; a receipt shows its exit in a chip and never ticks |
 | [D-225](D-225.md) | #90 | alive | FLEETOR stores no login token anywhere; a lost login is fixed by logging in from any terminal, never a FLEETOR pane |
 | [D-226](D-226.md) | #90 | alive | every pane reaches the operator's existing login by link: Claude workers get a Keychains link in their private HOME, codex panes an auth.json link |
-| [D-227](D-227.md) | release | alive | release path: invite-only beta shared directly, then public download; repo stays public; all four harnesses ship |
+| [D-227](D-227.md) | release | amended by D-249 | release path: invite-only beta shared directly, then public download; repo stays public; all four harnesses ship |
 | [D-228](D-228.md) | release | superseded by D-232 | every worker runs in a macOS sandbox profile blocking credential reads and limiting network to vendor hosts; spike first |
 | [D-229](D-229.md) | release | superseded by D-234 | headline claim is value per dollar: cheaper team beats pricier solo on the same past tasks, hidden tests; design deferred |
 | [D-230](D-230.md) | #95 | alive | FLEETOR refuses to `git init` HOME, its ancestors and its dot-directories, and keeps secret files out of the initial commit |
 | [D-231](D-231.md) | #96 | alive | the fleet cargo bin is the worker PATH's last rung, and release builds drop the cwd-relative fleet rungs |
 | [D-232](D-232.md) | release | amended by D-239 | #92 is closed per harness by its own command sandbox: Claude Code settings and a codex permission profile; cursor and opencode open |
-| [D-233](D-233.md) | #92 | alive | worker commands reach only package registries and their harness API host; `[fence] host` adds more; not github.com |
-| [D-234](D-234.md) | release | alive | headline is verification (proof, not self-report), backed by coordination across vendors; four draft selling points; software only (supersedes D-229) |
+| [D-233](D-233.md) | #92 | amended by D-263 | worker commands reach only package registries and their harness API host; `[fence] host` adds more; not github.com |
+| [D-234](D-234.md) | release | amended by D-253, D-261 | headline is verification (proof, not self-report), backed by coordination across vendors; four draft selling points; software only (supersedes D-229) |
 | [D-235](D-235.md) | #94 | alive | the hub binds each socket connection to the pane its process descends from; `Hello.pane` is only a claim; release builds refuse operator over the socket |
 | [D-236](D-236.md) | #108 | alive | a codex pane is announced only after it emits its idle status OSC, not merely when it goes quiet; quiet without it is waited on, never pressed |
 | [D-237](D-237.md) | #109 | alive | idle is a pane whose transcript says its last turn ended; it replaces working and quiet, and nothing else does (amends D-171) |
@@ -226,3 +226,22 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-246](D-246.md) | #93 | alive | codex seeding writes into a private staging dir and renames it into place, so a swapped config dir cannot redirect it |
 | [D-247](D-247.md) | WP-40 | alive | a fleet starts with orch and three workers; orch adds seats mid-run up to a ceiling, and a worker asks orch for a teammate (amends D-099) |
 | [D-248](D-248.md) | WP-40 | alive | orch fills the seats from the operator's available plans, picking by Scoreboard evidence; the operator can override (amends D-126) |
+| [D-249](D-249.md) | release | alive | launch is a public website and a public download; it happens when every launch goal is met, and the goal list is kept outside the repo |
+| [D-250](D-250.md) | launch | alive | the first screen is goal-first: a folder, "what are you taking on?", and Start, which launches orch and the workers in read-only scout mode |
+| [D-251](D-251.md) | launch | alive | ideation ends in a one-page order: the operator writes the intent, orch drafts the rest beside the conversation, and one approval switches the workers to building |
+| [D-252](D-252.md) | launch | alive | orch is a mentor, not a controller: it captures the operator's ideas and gives workers a starting point; workers claim blocks, broadcast a backbrief and split the work themselves |
+| [D-253](D-253.md) | launch | alive | peer review is removed; the task board is a tool for coordination and visibility; `fleet done` receipts are the one proof; accepted means the receipt passed and the commit merged |
+| [D-254](D-254.md) | launch | alive | while a fleet runs, orch stays on the left and an overview fills the right: needs-you, goal progress, one row per seat; four actions |
+| [D-255](D-255.md) | launch | alive | each pane gets a Chat | Terminal toggle; chat is rendered from the session's transcript and input still goes to the real TUI; agents never run headless |
+| [D-256](D-256.md) | launch | alive | after a run, fLeetor assembles a review the operator reads; accepted findings become standing orders carried into the next order |
+| [D-257](D-257.md) | launch | alive | a returning user lands on the last run; Continue reopens the same fleet, so codex and opencode reopen and per-session worktrees become launch blockers |
+| [D-258](D-258.md) | launch | alive | the visual direction keeps D-208's warm identity and adds layers: canvas, panels and sheets; colour and motion only mean needs-you; screens start as mockups |
+| [D-259](D-259.md) | launch | alive | every block has one owner and an optional kill criterion; hard limits on spend, time and attempts are enforced by the harness; the order states a predicted result |
+| [D-260](D-260.md) | launch | alive | brief and orchestration changes are tuned on a private dev set with hidden tests, kept only if a held-out half improves, and frozen before any published measurement |
+| [D-261](D-261.md) | release | alive | the headline is a swarm you talk to through one agent, backed by receipts; published numbers come only from a run fixed in advance and published whatever the result |
+| [D-262](D-262.md) | release | alive | no signup at launch: the website downloads the app directly, and the app has no account |
+| [D-263](D-263.md) | launch | alive | network access is chosen at setup: the D-233 defaults plus hosts the operator adds, and optionally a browser tool for workers |
+| [D-264](D-264.md) | launch | alive | diagrams are self-contained HTML files in the worktree, shown beside the chat in a side-by-side viewer with the worktree's markdown; no Mermaid |
+| [D-265](D-265.md) | launch | alive | a claim and a backbrief declare the files a worker expects to touch; overlaps show on the overview and agents can query them; the app never messages agents about overlap |
+| [D-266](D-266.md) | launch | alive | the operator lands fleet/integration into trunk with one action from the review sheet, after the conflict prediction |
+| [D-267](D-267.md) | launch | alive | the growing fleet is a launch goal: orch adds workers mid-run, built after the open-fleet protocol in the same session |

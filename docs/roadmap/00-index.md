@@ -4,6 +4,8 @@ The Blackboard vision, split into nine session-sized work packages. The vision i
 
 **How to use this directory.** Pick the lowest-numbered `not-started` package whose `depends-on` are all `landed`. Open a fresh Claude Code session against this repo. Paste the package's **Session prompt** section verbatim. Each doc is self-contained: the implementing session needs `building.md` plus the one doc — not the whole of `decisions.md`. New packages start from [`TEMPLATE.md`](./TEMPLATE.md): next number, fill the sections, add a row to the table below and an edge to the graph.
 
+**Launch (2026-12-23):** WP-41..46 (and WP-40 after WP-41) run as parallel sessions; see [`launch-sessions.md`](./launch-sessions.md) for ownership and contracts.
+
 ## Operator decisions on record (2026-08-06)
 
 1. **Panes own the entire system prompt.** Switch `--append-system-prompt` → `--system-prompt` so the prompt files *replace* Claude Code's default system prompt rather than appending to it. Owned by WP-02, spike-first (interactive-mode support must be measured, and the replacement must carry whatever CC-default behavior the panes still need). Sanctioned by Tier 1.2 — `building.md:16` places "system prompt" in harness territory.
@@ -53,7 +55,13 @@ The Blackboard vision, split into nine session-sized work packages. The vision i
 | 37 | `37-install.md` | Install and first run — the bundle, the DMG, a Finder-launched PATH | — | M | **landed, Finder launch unverified** (slices 1-3) — D-190–D-195. Signed release is a recipe in the doc, not built (D-124) |
 | 38 | `38-readable-operations.md` | Tasks, Integration and Scoreboard, redesigned for reading; the gate's seat hint | 34, 35, 36 | L | **landed** — 2026-12-01 on `feat/production-pass`; D-200–D-219, D-224 |
 | 39 | `39-test-mode.md` | Test mode: an isolated state root, a headless launch, and `off` worker seats | — | M | **landed** (2026-12-01, `feat/wp-39-test-mode`) — requested by fleetor-tester (its PRD, "What fleetor must provide first"). `FLEETOR_TEST_ROOT` relocates everything plus webview storage and orch's integration path, and is hidden from panes; `--launch spec.json` runs the Start button's own launch at boot; `off` worker seats. Decisions D-220–D-223 |
-| 40 | `40-growing-fleet.md` | A growing fleet: three workers by default, orch adds seats up to a ceiling, workers request teammates | 39 | L | not started — D-247, D-248 (amend D-099, D-126) |
+| 40 | `40-growing-fleet.md` | A growing fleet: three workers by default, orch adds seats up to a ceiling, workers request teammates | 39 | L | not started — D-247, D-248 (amend D-099, D-126); built in launch session S2's slot after WP-41 (D-267) |
+| 41 | `41-open-fleet-protocol.md` | Open fleet protocol: mentor orch, self-claim, receipts only, peer review removed | — | L | not started — launch session S2; D-252, D-253, D-259 |
+| 42 | `42-the-order.md` | The order and the ideation screen | 41 | L | not started — launch session S3; D-251, D-259 |
+| 43 | `43-goal-first-start.md` | Goal-first start, scouts, seats and limits | 41, 42 | L | not started — launch session S4; D-250, D-248, D-259 |
+| 44 | `44-running-screen.md` | The running screen and the chat view | — | L | not started — launch session S5; D-254, D-255, D-258 |
+| 45 | `45-review-and-return.md` | After-run review and landing to trunk | 42, 44 | L | not started — launch session S6; D-256, D-266 |
+| 46 | `46-continue-and-reopen.md` | Continue: the returning user and reopen | 29, 31, 45, 44 | L | not started — launch session S8; D-257 |
 
 **WP-26 is deliberately absent.** The parked branch `wp-26-view-resume-past-runs` carries
 its own `26-resume-past-runs.md` for an earlier design of the same feature. That work is
