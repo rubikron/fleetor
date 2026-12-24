@@ -632,6 +632,8 @@ export interface BootSnapshot {
   off: PaneId[];
   /// orch, then every live worker in slot order.
   seats: string[];
+  /// Live seats suspended now (D-335): mounted, never spawned.
+  suspended?: PaneId[];
 }
 
 /// The live fleet after a webview reload: its seats and its log so far, oldest first.

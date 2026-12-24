@@ -84,6 +84,8 @@ pub struct BootSnapshot {
     off: Vec<String>,
     /// orch, then every live worker in slot order.
     seats: Vec<String>,
+    /// Live seats suspended now (D-335): mounted, never spawned.
+    suspended: Vec<String>,
 }
 
 /// The fleet's live configuration, surfaced to the top bar so it shows *facts*
@@ -1551,7 +1553,8 @@ fn build(
     let (app_tx, app_rx) = mpsc::unbounded_channel();
     let gauges = Arc::new(GaugeSources::default());
     let seats = Arc::new(Mutex::new(plan.seats));
-    let suspended = Arc::new(Mutex::new(HashSet::new()));
+    // A reopen's log is its parent's, so seats it ended with suspended stay so (D-335).
+    let suspended = Arc::new(Mutex::new(suspended_in(store.as_ref(), &running(&seats))));
     let (worktrees, branches) = (layout.clone(), (target.clone(), sessions.clone()));
     deliver::spawn_delivery(
         &rt,
@@ -1598,6 +1601,7 @@ fn build(
             standing: Some(layout.target_dir(&target).join(fleetor_core::standing_orders::FILE)),
         }),
     );
+    let hub = hub.with_suspended(suspended.lock().unwrap_or_else(|e| e.into_inner()).clone());
 
     // The write guardrail's own feed (WP-17), started with the run and emptied by it.
     spawn_guardrail_feed(&rt, store.clone(), &dir);
@@ -1705,6 +1709,20 @@ impl<A: Fn() -> Result<AddedSeat, String> + Send + 'static> deliver::SeatOps for
         }
         Ok(())
     }
+}
+
+/// The live seats the log leaves suspended: each one's last suspend or resume wins.
+fn suspended_in(store: &dyn fleetor_core::Store, seats: &FleetSeats) -> HashSet<PaneId> {
+    let mut out = HashSet::new();
+    for (_, event) in store.events_since(0).unwrap_or_default() {
+        match event {
+            FleetEvent::SeatSuspended { pane, .. } => out.insert(pane),
+            FleetEvent::SeatResumed { pane, .. } => out.remove(&pane),
+            _ => false,
+        };
+    }
+    out.retain(|&pane| !seats.is_off(pane));
+    out
 }
 
 /// The short commit `dir` is checked out at.
@@ -3575,8 +3593,15 @@ fn snapshot(fleet: &Fleet) -> Result<BootSnapshot, String> {
         .chain(fleet_seats.live().map(|(slot, _)| PaneId::Worker(slot)))
         .map(|pane| pane.to_string())
         .collect();
+    let mut suspended: Vec<PaneId> =
+        fleet.suspended.lock().unwrap_or_else(|e| e.into_inner()).iter().copied().collect();
+    suspended.sort_by_key(|pane| match pane {
+        PaneId::Worker(slot) => *slot,
+        _ => 0,
+    });
+    let suspended = suspended.into_iter().map(|pane| pane.to_string()).collect();
     let latest_seq = fleet.store.latest_seq().map_err(|e| e.to_string())?;
-    Ok(BootSnapshot { latest_seq, off, seats })
+    Ok(BootSnapshot { latest_seq, off, seats, suspended })
 }
 
 // --- display ------------------------------------------------------------------
@@ -4610,6 +4635,44 @@ mod tests {
         assert_eq!(view.status, OrderStatus::Approved);
         assert_eq!(view.intent.purpose.as_deref(), Some("configs load"));
         assert_eq!(view.body.check.as_deref(), Some("cargo test"));
+    }
+
+    /// D-335: a seat the run ended with suspended reopens suspended, refused by
+    /// spawn and the hub, and named in the boot snapshot; a resumed one does not.
+    #[test]
+    fn a_reopen_keeps_its_suspended_seats_suspended() {
+        let bench = Bench::new("suspend-reopen");
+        bench.fresh();
+        bench.bring_up_orch("sonnet");
+        let spec = harness::claude_code().spec();
+        for worker in ["worker-1", "worker-2"] {
+            runs::record_pane(&bench.layout.shell(), worker, spec, None);
+        }
+        let (first, _) = bench.ids();
+        {
+            let slot = bench.state.0.lock().unwrap();
+            let store = &slot.as_ref().unwrap().store;
+            let (orch, operator) = (PaneId::Orch, PaneId::Operator);
+            for event in [
+                FleetEvent::SeatSuspended { pane: PaneId::Worker(1), by: orch, reason: "x".into() },
+                FleetEvent::SeatSuspended { pane: PaneId::Worker(2), by: orch, reason: "y".into() },
+                FleetEvent::SeatResumed { pane: PaneId::Worker(1), by: operator },
+            ] {
+                store.append_event(&event).unwrap();
+            }
+        }
+        bench.fresh();
+        bench.reopen(&first).expect("the first run reopens");
+
+        let slot = bench.state.0.lock().unwrap();
+        let fleet = slot.as_ref().unwrap();
+        assert_eq!(snapshot(fleet).unwrap().suspended, vec!["worker-2".to_string()]);
+        let send = Op::Send { to: PaneId::Worker(2), text: "hello".into() };
+        let refused = fleet.rt.block_on(fleet.hub.handle(PaneId::Orch, send));
+        assert!(
+            matches!(&refused, OpResult::Error { message } if message.contains("suspended")),
+            "{refused:?}"
+        );
     }
 
     /// **Goals and tasks belong to the target and outlive the run** (D-100): a

@@ -188,6 +188,7 @@ export function useFleet(): FleetView {
       try {
         const snap = await launchFleet(source);
         reset();
+        setSuspended(snap.suspended ?? []);
         setReady(true);
         return { off: snap.off, seats: snap.seats ?? [] };
       } catch (e) {
