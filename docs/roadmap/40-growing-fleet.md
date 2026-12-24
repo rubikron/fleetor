@@ -13,7 +13,7 @@ The fleet stops being a fixed five. It starts with orch and three workers. When 
 ### Technical
 
 - [x] A fresh launch with gate defaults spawns orch + 3 workers.
-- [ ] The gate's worker count is editable from 1 to the ceiling; the launch spawns exactly that many. *(Pending: S4's stepper, on `s4/goal-first-start`, not yet merged.)*
+- [x] The gate's worker count is editable from 1 to the ceiling; the launch spawns exactly that many. *(S4's stepper on the "change" sheet, `s4/stepper`.)*
 - [x] `fleet seat add --reason "<text>"` from orch spawns `worker-N` (N = next free slot) mid-run; from any other pane it is refused.
 - [x] A spawned worker receives its brief and nothing else until orch messages it (D-110 tripwire test stays green).
 - [x] `fleet seat add` at the ceiling is refused with a message orch can read and act on.
