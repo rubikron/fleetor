@@ -121,6 +121,8 @@ struct Facts {
     rework: u32,
     moved: u32,
     owners: Vec<(PaneId, i64, Option<i64>)>,
+    /// orch tagged the task `integrated` (S2's merge mark).
+    integrated: bool,
 }
 
 fn facts(task: &TaskRecord, run: &str) -> Facts {
@@ -157,6 +159,9 @@ fn facts(task: &TaskRecord, run: &str) -> Facts {
                 }
                 close(&mut f, &mut owner, line.at);
                 owner = Some((line.from, line.at));
+            }
+            ChainEntry::Commented { tags, .. } if tags.iter().any(|t| t == "integrated") => {
+                f.integrated = true;
             }
             ChainEntry::Released { .. } => {
                 f.moved += 1;
@@ -271,12 +276,16 @@ pub fn review(input: &Input) -> Review {
             });
         }
         let last_passed = f.receipts.last().is_some_and(|r| passed(&r.status));
-        if t.status == TaskStatus::Done && !last_passed {
+        if (t.status == TaskStatus::Done || f.integrated) && !last_passed {
             counts.no_receipt += 1;
             flags.entry(t.number).or_default().push("closed without a passing receipt".into());
             findings.push(Finding {
                 kind: FindingKind::NoReceipt,
-                text: format!("#{} was closed without a passing receipt.", t.number),
+                text: format!(
+                    "#{} was {} without a passing receipt.",
+                    t.number,
+                    if f.integrated { "integrated" } else { "closed" }
+                ),
                 template: "A task is done only when fleet done records its check passing.".into(),
             });
         }
@@ -484,7 +493,7 @@ mod tests {
             instructions: None,
             parent,
             converges_on: None,
-            reviewer: None,
+            kill: None,
         }
     }
 
@@ -521,7 +530,16 @@ mod tests {
                 block(Kind::Task, "trailing commas parse", Some(1)),
                 TaskStatus::Done,
                 vec![
-                    line(w1, MIN, ChainEntry::TakenUp { note: None }),
+                    line(
+                        w1,
+                        MIN,
+                        ChainEntry::TakenUp {
+                            note: None,
+                            files: vec![],
+                            approach: None,
+                            out: None,
+                        },
+                    ),
                     line(w1, 5 * MIN, receipt("exit 101", "aaa1")),
                     line(w1, 9 * MIN, receipt("exit 0", "aaa2")),
                     line(w1, 10 * MIN, ChainEntry::Status { status: TaskStatus::Done, note: None }),
@@ -531,14 +549,27 @@ mod tests {
                 3,
                 block(Kind::Task, "duplicate keys are reported", Some(1)),
                 TaskStatus::InProgress,
-                vec![line(w2, 2 * MIN, ChainEntry::TakenUp { note: None })],
+                vec![line(
+                    w2,
+                    2 * MIN,
+                    ChainEntry::TakenUp { note: None, files: vec![], approach: None, out: None },
+                )],
             ),
             task(
                 4,
                 block(Kind::Task, "bump serde", None),
                 TaskStatus::Done,
                 vec![
-                    line(w2, 3 * MIN, ChainEntry::TakenUp { note: None }),
+                    line(
+                        w2,
+                        3 * MIN,
+                        ChainEntry::TakenUp {
+                            note: None,
+                            files: vec![],
+                            approach: None,
+                            out: None,
+                        },
+                    ),
                     line(w2, 4 * MIN, ChainEntry::Status { status: TaskStatus::Done, note: None }),
                 ],
             ),
@@ -632,6 +663,38 @@ mod tests {
             .findings
             .iter()
             .any(|f| f.text == "worker-1 and worker-2 both changed src/error.rs."));
+    }
+
+    #[test]
+    fn work_orch_integrated_without_a_passing_receipt_is_a_claim_without_one() {
+        let w1 = PaneId::Worker(1);
+        let tasks = vec![task(
+            5,
+            block(Kind::Task, "relative config paths", None),
+            TaskStatus::InProgress,
+            vec![
+                line(
+                    w1,
+                    MIN,
+                    ChainEntry::TakenUp { note: None, files: vec![], approach: None, out: None },
+                ),
+                line(w1, 2 * MIN, receipt("exit 1", "bbb1")),
+                line(
+                    PaneId::Orch,
+                    3 * MIN,
+                    ChainEntry::Commented {
+                        text: "merged".into(),
+                        tags: vec!["integrated".into()],
+                    },
+                ),
+            ],
+        )];
+        let r = review(&input(&tasks, &[], None, None));
+        assert_eq!(r.counts.no_receipt, 1);
+        assert!(r
+            .findings
+            .iter()
+            .any(|f| f.text == "#5 was integrated without a passing receipt."));
     }
 
     #[test]

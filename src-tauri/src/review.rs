@@ -227,7 +227,7 @@ mod tests {
             instructions: None,
             parent,
             converges_on: None,
-            reviewer: None,
+            kill: None,
         };
         TaskRecord {
             number,
@@ -269,7 +269,7 @@ mod tests {
         let runs = root.join("runs");
         archive(&runs, "a", None, &repo, 4);
         archive(&runs, "b", Some("a"), &repo, 2);
-        let take = || ChainEntry::TakenUp { note: None };
+        let take = || ChainEntry::TakenUp { note: None, files: vec![], approach: None, out: None };
         let tasks = vec![
             record(
                 1,
@@ -290,7 +290,7 @@ mod tests {
                             instructions: None,
                             parent: None,
                             converges_on: None,
-                            reviewer: None,
+                            kill: None,
                         },
                     },
                 )],
