@@ -95,6 +95,13 @@ export interface CommitLine {
   subject: string;
 }
 
+/// What the Land bar showed; the press lands exactly this or refuses (D-401).
+export interface LandSeen {
+  into: string;
+  into_tip: string;
+  from_tip: string;
+}
+
 export type LandState =
   | { state: "unavailable"; why: string }
   | { state: "nothing"; into: string }

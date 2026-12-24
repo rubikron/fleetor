@@ -2972,5 +2972,9 @@ button.homepage__run:disabled { cursor: default; }
 .land__sub { grid-column: 1; color: var(--fg-mute); }
 .land__btn { grid-column: 2; grid-row: 1 / span 2; height: 30px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--fg); background: var(--fg); color: var(--canvas); font: inherit; font-weight: 600; cursor: pointer; }
 .land__btn:disabled { opacity: 0.35; cursor: default; }
+.land__acts { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; }
+.land__acts .land__btn { grid-column: auto; grid-row: auto; }
+.land__btn--quiet { background: transparent; color: var(--fg); border-color: var(--border); font-weight: 400; }
+.land__btn--quiet:hover { border-color: var(--fg-mute); }
 .land__btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .land--refused { box-shadow: inset 2px 0 0 var(--needs-you); }

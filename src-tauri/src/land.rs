@@ -5,8 +5,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
+use crate::placement::SessionsId;
 use crate::runs;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -43,6 +44,14 @@ pub enum LandState {
         after: String,
         commits: u32,
     },
+}
+
+/// What the operator's Land bar showed; the press lands exactly this or refuses.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Seen {
+    pub into: String,
+    pub into_tip: String,
+    pub from_tip: String,
 }
 
 struct Fleet {
@@ -82,30 +91,80 @@ fn str_of<'a>(m: &'a serde_json::Value, key: &str) -> Option<&'a str> {
 fn fleet_of(runs_dir: &Path, id: &str) -> Result<Fleet, String> {
     let dir = runs::run_dir(runs_dir, id)?;
     let m = runs::manifest_of(&dir).ok_or("This run's archive has no manifest.")?;
-    let (Some(clone), Some(branch), Some(folder)) =
-        (str_of(&m, "clone"), str_of(&m, "integration_branch"), str_of(&m, "target"))
+    let (Some(clone), Some(sessions), Some(folder)) =
+        (str_of(&m, "clone"), str_of(&m, "sessions"), str_of(&m, "target"))
     else {
         return Err(
             "This run predates per-fleet clones, so there's nothing to land from here.".into()
         );
     };
-    if let Some(sessions) = str_of(&m, "sessions") {
-        let newer = runs::list(runs_dir)
-            .into_iter()
-            .any(|r| r.id.as_str() > id && r.sessions.as_deref() == Some(sessions));
-        if newer {
-            return Err("This fleet has a newer run. Land from that run's review, since it includes this work.".into());
-        }
+    let newer = runs::list(runs_dir)
+        .into_iter()
+        .any(|r| r.id.as_str() > id && r.sessions.as_deref() == Some(sessions));
+    if newer {
+        return Err(
+            "This fleet has a newer run. Land from that run's review, since it includes this work."
+                .into(),
+        );
     }
-    Ok(Fleet {
-        folder: PathBuf::from(folder),
-        clone: PathBuf::from(clone),
-        branch: branch.to_string(),
-    })
+    // Recorded when the launch wrote it; otherwise the same function of the target
+    // and the sessions placement used (D-362), so older archives still land.
+    let branch = str_of(&m, "integration_branch").map(str::to_string).unwrap_or_else(|| {
+        crate::placement::integration_branch(Path::new(folder), &SessionsId::new(sessions))
+    });
+    Ok(Fleet { folder: PathBuf::from(folder), clone: PathBuf::from(clone), branch })
 }
 
 fn refused(why: impl Into<String>) -> LandState {
     LandState::Refused { why: why.into(), paths: Vec::new() }
+}
+
+fn short(sha: &str) -> &str {
+    &sha[..7.min(sha.len())]
+}
+
+fn plural(n: usize) -> &'static str {
+    if n == 1 {
+        ""
+    } else {
+        "s"
+    }
+}
+
+/// Git's reason for stopping a merge, in the operator's words.
+fn why_stopped(stderr: &str) -> String {
+    let detail = |skip: &str| {
+        let text = stderr
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.contains(skip))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let text: String = text.chars().take(300).collect();
+        if text.is_empty() {
+            "no output".to_string()
+        } else {
+            text
+        }
+    };
+    if stderr.contains("Not committing merge") {
+        format!(
+            "A hook in your folder stopped the merge commit: {}.",
+            detail("Not committing merge")
+        )
+    } else if stderr.contains("failed to sign") {
+        format!("Git couldn't sign the merge commit: {}.", detail("failed to write commit object"))
+    } else if stderr.contains("does not have a GPG signature")
+        || stderr.contains("bad GPG signature")
+    {
+        "Your folder only merges signed commits (merge.verifySignatures), and this fleet's commits aren't signed.".into()
+    } else if stderr.contains("would be overwritten by merge") {
+        format!("Files in your folder are in the way: {}.", detail("Aborting"))
+    } else if stderr.contains("CONFLICT") {
+        "Git stopped on a conflict the prediction missed.".into()
+    } else {
+        format!("Git stopped the merge: {}.", detail("\u{0}"))
+    }
 }
 
 /// D-183's prediction, with objects from the folder and the clone and writes
@@ -162,6 +221,15 @@ fn assess(f: &Fleet, scratch: &Path) -> LandState {
     let Some(into_tip) = git(&f.folder, &["rev-parse", "HEAD"]) else {
         return refused(format!("{into} has no commits yet."));
     };
+    if let Some(git_dir) = git(&f.folder, &["rev-parse", "--absolute-git-dir"]) {
+        let busy =
+            ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply"]
+                .iter()
+                .any(|m| Path::new(&git_dir).join(m).exists());
+        if busy {
+            return refused("Your folder is in the middle of a merge, rebase or cherry-pick. Finish or abort it, then check again.");
+        }
+    }
     let Some(from_tip) = git(
         &f.clone,
         &["rev-parse", "--verify", "--quiet", &format!("refs/heads/{}^{{commit}}", f.branch)],
@@ -192,8 +260,32 @@ fn assess(f: &Fleet, scratch: &Path) -> LandState {
         let n = dirty.lines().count();
         return refused(format!(
             "{into} has uncommitted changes in {n} file{}. Commit or stash them first; Land never touches uncommitted work.",
-            if n == 1 { "" } else { "s" }
+            plural(n)
         ));
+    }
+    let Some((0, added, _)) = git_env(
+        &f.clone,
+        &["diff", "--name-only", "--no-renames", "--diff-filter=A", "-z", &into_tip, &from_tip],
+        &alt,
+    ) else {
+        return refused("The files to land couldn't be listed.");
+    };
+    let in_the_way: Vec<String> = added
+        .split('\0')
+        .filter(|p| !p.is_empty() && f.folder.join(p).symlink_metadata().is_ok())
+        .map(str::to_string)
+        .collect();
+    if !in_the_way.is_empty() {
+        let n = in_the_way.len();
+        return LandState::Refused {
+            why: format!(
+                "{n} file{} that git doesn't track in your folder sit{} where this land adds files. Move or remove {}, then check again.",
+                plural(n),
+                if n == 1 { "s" } else { "" },
+                if n == 1 { "it" } else { "them" }
+            ),
+            paths: in_the_way,
+        };
     }
     if let Err(state) = predict(f, scratch, &into_tip, &from_tip) {
         return state;
@@ -212,17 +304,33 @@ pub fn preview(runs_dir: &Path, scratch: &Path, id: &str) -> LandState {
     }
 }
 
-/// The operator's press: assess again, fetch the integration tip by name and
-/// check it is the one assessed, then merge it. Any surprise aborts.
-pub fn land(runs_dir: &Path, scratch: &Path, id: &str) -> LandState {
+/// The operator's press: assess again, refuse unless it is what the bar showed,
+/// fetch the integration tip and check it, then merge. A failed merge is undone.
+pub fn land(runs_dir: &Path, scratch: &Path, id: &str, seen: &Seen) -> LandState {
     let f = match fleet_of(runs_dir, id) {
         Ok(f) => f,
         Err(why) => return LandState::Unavailable { why },
     };
-    let LandState::Ready { from, from_tip, into, into_tip, commits, .. } = assess(&f, scratch)
-    else {
-        return assess(&f, scratch);
+    let state = assess(&f, scratch);
+    let LandState::Ready { from, from_tip, into, into_tip, commits, .. } = state else {
+        return state;
     };
+    if into != seen.into {
+        return refused(format!(
+            "Your folder is on {into} now, not {}. Check again to land into {into}.",
+            seen.into
+        ));
+    }
+    if into_tip != seen.into_tip {
+        return refused(format!(
+            "{into} moved from {} to {} since you read this. Check again to see what would land now.",
+            short(&seen.into_tip),
+            short(&into_tip)
+        ));
+    }
+    if from_tip != seen.from_tip {
+        return refused("The integration branch moved since you read this. Check again to see what would land now.");
+    }
     let clone = f.clone.display().to_string();
     let Some(fetched) =
         git(&f.folder, &["fetch", "--no-tags", "--quiet", &clone, &format!("refs/heads/{from}")])
@@ -234,15 +342,34 @@ pub fn land(runs_dir: &Path, scratch: &Path, id: &str) -> LandState {
         return refused("The integration branch moved while you were reading. Reopen this review and check again.");
     }
     let message = format!("Land {from} from run {id}");
-    match git_env(&f.folder, &["merge", "--no-ff", "--no-edit", "-m", &message, &from_tip], &[]) {
-        Some((0, _, _)) => {}
-        _ => {
+    let stderr = match git_env(
+        &f.folder,
+        &["merge", "--no-ff", "--no-edit", "-m", &message, &from_tip],
+        &[],
+    ) {
+        Some((0, _, _)) => None,
+        Some((_, _, err)) => Some(err),
+        None => Some("git didn't run".to_string()),
+    };
+    if let Some(stderr) = stderr {
+        let merging = || git(&f.folder, &["rev-parse", "-q", "--verify", "MERGE_HEAD"]).is_some();
+        if merging() {
             let _ = git(&f.folder, &["merge", "--abort"]);
-            return refused(format!(
-                "Git stopped on a conflict the prediction missed. The merge was aborted and {into} is still at {}.",
-                &into_tip[..7.min(into_tip.len())]
-            ));
         }
+        let restored = !merging()
+            && git(&f.folder, &["rev-parse", "HEAD"]).as_deref() == Some(into_tip.as_str())
+            && git(&f.folder, &["status", "--porcelain", "--untracked-files=no"]).as_deref()
+                == Some("");
+        let why = why_stopped(&stderr);
+        return refused(if restored {
+            format!("{why} Nothing changed: {into} is still at {}.", short(&into_tip))
+        } else {
+            format!(
+                "{why} The merge couldn't be undone cleanly: run git merge --abort in {} and check {into} is at {}.",
+                f.folder.display(),
+                short(&into_tip)
+            )
+        });
     }
     let after = git(&f.folder, &["rev-parse", "HEAD"]).unwrap_or_default();
     LandState::Landed { into, before: into_tip, after, commits: commits.len() as u32 }
@@ -283,7 +410,9 @@ mod tests {
         sh(repo, &["commit", "-qm", &format!("{file}: {text}")]);
     }
 
-    const BRANCH: &str = "fleet/repo-1234/s1/integration";
+    fn branch(folder: &Path, sessions: &str) -> String {
+        crate::placement::integration_branch(folder, &SessionsId::new(sessions))
+    }
 
     /// A folder, a `--local` clone with an integration branch one commit ahead,
     /// and run `id`'s archive pointing at both.
@@ -295,7 +424,7 @@ mod tests {
         commit(&folder, "a.txt", "base\n");
         let clone = root.join("clone");
         sh(&root, &["clone", "-q", "--local", folder.to_str().unwrap(), clone.to_str().unwrap()]);
-        sh(&clone, &["checkout", "-qb", BRANCH]);
+        sh(&clone, &["checkout", "-qb", &branch(&folder, "s1")]);
         commit(&clone, "b.txt", "fleet\n");
         let runs = root.join("runs");
         archive(&runs, "2026-12-23T10-00-00Z", &folder, &clone, "s1");
@@ -304,7 +433,8 @@ mod tests {
 
     fn archive(runs: &Path, id: &str, folder: &Path, clone: &Path, sessions: &str) {
         let dir = empty_run(runs, id);
-        let m = serde_json::json!({ "run": { "target": folder, "clone": clone, "integration_branch": BRANCH, "sessions": sessions } });
+        // The shape runs.rs archives: target, clone and sessions, no branch.
+        let m = serde_json::json!({ "run": { "target": folder, "clone": clone, "sessions": sessions } });
         std::fs::write(dir.join("manifest.json"), m.to_string()).unwrap();
     }
 
@@ -318,6 +448,43 @@ mod tests {
 
     const ID: &str = "2026-12-23T10-00-00Z";
 
+    fn seen(runs: &Path, scratch: &Path) -> Seen {
+        match preview(runs, scratch, ID) {
+            LandState::Ready { into, into_tip, from_tip, .. } => Seen { into, into_tip, from_tip },
+            other => panic!("not ready: {other:?}"),
+        }
+    }
+
+    /// Read the bar, then press it.
+    fn press(runs: &Path, scratch: &Path) -> LandState {
+        let seen = seen(runs, scratch);
+        land(runs, scratch, ID, &seen)
+    }
+
+    fn unchanged(folder: &Path, head: &str) {
+        assert_eq!(sh(folder, &["rev-parse", "HEAD"]), head, "HEAD moved");
+        assert!(!folder.join(".git/MERGE_HEAD").exists(), "left mid-merge");
+        assert_eq!(
+            sh(folder, &["status", "--porcelain", "--untracked-files=no"]),
+            "",
+            "left changes"
+        );
+    }
+
+    fn hook(folder: &Path, name: &str, body: &str) {
+        use std::os::unix::fs::PermissionsExt;
+        let path = folder.join(".git/hooks").join(name);
+        std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    fn refusal(state: LandState) -> String {
+        match state {
+            LandState::Refused { why, .. } => why,
+            other => panic!("not refused: {other:?}"),
+        }
+    }
+
     #[test]
     fn a_clean_land_makes_one_merge_commit_in_the_folder() {
         let (runs, folder, scratch) = setup("clean");
@@ -329,7 +496,7 @@ mod tests {
             other => panic!("{other:?}"),
         }
         assert_eq!(sh(&folder, &["rev-parse", "HEAD"]), before, "a preview writes nothing");
-        match land(&runs, &scratch, ID) {
+        match press(&runs, &scratch) {
             LandState::Landed { before: b, after, commits, .. } => {
                 assert_eq!((b.as_str(), commits), (before.as_str(), 1));
                 assert_eq!(
@@ -350,7 +517,7 @@ mod tests {
         commit(&folder, "b.txt", "operator\n");
         let head = sh(&folder, &["rev-parse", "HEAD"]);
         let objects = std::fs::read_dir(folder.join(".git/objects")).unwrap().count();
-        match land(&runs, &scratch, ID) {
+        match preview(&runs, &scratch, ID) {
             LandState::Refused { paths, .. } => assert_eq!(paths, ["b.txt"]),
             other => panic!("{other:?}"),
         }
@@ -368,12 +535,12 @@ mod tests {
         let (runs, folder, scratch) = setup("dirty");
         std::fs::write(folder.join("a.txt"), "edited\n").unwrap();
         assert!(
-            matches!(land(&runs, &scratch, ID), LandState::Refused { why, .. } if why.contains("uncommitted"))
+            matches!(preview(&runs, &scratch, ID), LandState::Refused { why, .. } if why.contains("uncommitted"))
         );
         sh(&folder, &["checkout", "-q", "--", "a.txt"]);
         sh(&folder, &["checkout", "-q", "--detach"]);
         assert!(
-            matches!(land(&runs, &scratch, ID), LandState::Refused { why, .. } if why.contains("detached"))
+            matches!(preview(&runs, &scratch, ID), LandState::Refused { why, .. } if why.contains("detached"))
         );
     }
 
@@ -402,6 +569,193 @@ mod tests {
         std::fs::remove_dir_all(folder.parent().unwrap().join("clone")).unwrap();
         assert!(
             matches!(preview(&runs, &scratch, ID), LandState::Refused { why, .. } if why.contains("clone is gone"))
+        );
+    }
+
+    #[test]
+    fn a_rejecting_hook_is_reported_and_the_merge_undone() {
+        let (runs, folder, scratch) = setup("hook");
+        let head = sh(&folder, &["rev-parse", "HEAD"]);
+        hook(&folder, "pre-merge-commit", "echo 'lint failed in b.txt' >&2; exit 1");
+        let why = refusal(press(&runs, &scratch));
+        assert!(
+            why.contains("hook")
+                && why.contains("lint failed in b.txt")
+                && why.contains("Nothing changed"),
+            "{why}"
+        );
+        unchanged(&folder, &head);
+        std::fs::remove_file(folder.join(".git/hooks/pre-merge-commit")).unwrap();
+        hook(&folder, "commit-msg", "echo 'needs a ticket id' >&2; exit 1");
+        let why = refusal(press(&runs, &scratch));
+        assert!(why.contains("needs a ticket id"), "{why}");
+        unchanged(&folder, &head);
+    }
+
+    #[test]
+    fn a_passing_hook_runs_and_the_land_goes_through() {
+        let (runs, folder, scratch) = setup("hook-ok");
+        hook(&folder, "pre-merge-commit", "touch .git/hook-ran");
+        let state = press(&runs, &scratch);
+        assert!(matches!(state, LandState::Landed { .. }), "{state:?}");
+        assert!(folder.join(".git/hook-ran").exists());
+    }
+
+    #[test]
+    fn signing_that_fails_is_reported_and_signing_that_works_signs_the_merge() {
+        let (runs, folder, scratch) = setup("sign");
+        let head = sh(&folder, &["rev-parse", "HEAD"]);
+        sh(&folder, &["config", "commit.gpgsign", "true"]);
+        sh(&folder, &["config", "gpg.program", "false"]);
+        let why = refusal(press(&runs, &scratch));
+        assert!(why.contains("couldn't sign") && why.contains("Nothing changed"), "{why}");
+        unchanged(&folder, &head);
+
+        let key = folder.parent().unwrap().join("key");
+        let ok = Command::new("ssh-keygen")
+            .args(["-q", "-t", "ed25519", "-N", "", "-f"])
+            .arg(&key)
+            .status()
+            .unwrap();
+        assert!(ok.success());
+        sh(&folder, &["config", "--unset", "gpg.program"]);
+        sh(&folder, &["config", "gpg.format", "ssh"]);
+        sh(&folder, &["config", "user.signingkey", key.with_extension("pub").to_str().unwrap()]);
+        let LandState::Landed { after, .. } = press(&runs, &scratch) else { panic!("not landed") };
+        assert!(sh(&folder, &["cat-file", "-p", &after]).contains("gpgsig"), "the merge is signed");
+    }
+
+    #[test]
+    fn a_folder_that_merges_only_signed_commits_refuses_unsigned_fleet_work() {
+        let (runs, folder, scratch) = setup("verify");
+        let head = sh(&folder, &["rev-parse", "HEAD"]);
+        sh(&folder, &["config", "merge.verifySignatures", "true"]);
+        let why = refusal(press(&runs, &scratch));
+        assert!(why.contains("verifySignatures") && why.contains("Nothing changed"), "{why}");
+        unchanged(&folder, &head);
+    }
+
+    #[test]
+    fn trunk_moving_after_the_read_is_refused_then_lands_on_a_fresh_read() {
+        let (runs, folder, scratch) = setup("moved");
+        let seen = seen(&runs, &scratch);
+        commit(&folder, "c.txt", "operator\n");
+        let head = sh(&folder, &["rev-parse", "HEAD"]);
+        let why = refusal(land(&runs, &scratch, ID, &seen));
+        assert!(why.contains("main moved from") && why.contains("Check again"), "{why}");
+        unchanged(&folder, &head);
+        let LandState::Landed { before, .. } = press(&runs, &scratch) else { panic!("not landed") };
+        assert_eq!(before, head);
+        assert!(folder.join("b.txt").exists() && folder.join("c.txt").exists());
+    }
+
+    #[test]
+    fn a_branch_switch_or_a_moved_integration_tip_after_the_read_is_refused() {
+        let (runs, folder, scratch) = setup("switched");
+        let seen = seen(&runs, &scratch);
+        sh(&folder, &["checkout", "-qb", "feature"]);
+        let why = refusal(land(&runs, &scratch, ID, &seen));
+        assert!(why.contains("on feature now, not main"), "{why}");
+        sh(&folder, &["checkout", "-q", "main"]);
+        commit(&folder.parent().unwrap().join("clone"), "d.txt", "more\n");
+        let why = refusal(land(&runs, &scratch, ID, &seen));
+        assert!(why.contains("integration branch moved"), "{why}");
+        assert_eq!(sh(&folder, &["rev-parse", "HEAD"]), seen.into_tip);
+    }
+
+    #[test]
+    fn a_file_in_the_folder_where_the_land_adds_one_is_refused_before_the_press() {
+        let (runs, folder, scratch) = setup("untracked");
+        std::fs::write(folder.join("b.txt"), "mine\n").unwrap();
+        match preview(&runs, &scratch, ID) {
+            LandState::Refused { why, paths } => {
+                assert!(why.contains("doesn't track"), "{why}");
+                assert_eq!(paths, ["b.txt"]);
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(std::fs::read_to_string(folder.join("b.txt")).unwrap(), "mine\n");
+    }
+
+    #[test]
+    fn a_folder_already_mid_merge_is_refused_and_left_alone() {
+        let (runs, folder, scratch) = setup("busy");
+        sh(&folder, &["checkout", "-qb", "side"]);
+        commit(&folder, "a.txt", "side\n");
+        sh(&folder, &["checkout", "-q", "main"]);
+        commit(&folder, "a.txt", "main\n");
+        let _ = Command::new("git").arg("-C").arg(&folder).args(["merge", "side"]).output();
+        assert!(folder.join(".git/MERGE_HEAD").exists());
+        let why = refusal(preview(&runs, &scratch, ID));
+        assert!(why.contains("middle of a merge"), "{why}");
+        assert!(folder.join(".git/MERGE_HEAD").exists(), "the operator's merge is untouched");
+    }
+
+    /// The launch's own steps, not a hand-built manifest: placement makes the clone
+    /// and the integration branch, the run is begun and rotated into an archive,
+    /// and Land puts the fleet's commit on the operator's trunk.
+    #[test]
+    fn a_launched_run_lands_its_integration_commit_on_trunk() {
+        use crate::placement::{ensure_fleet, ensure_project, Layout};
+        use fleetor_core::Store as _;
+        use fleetor_core::{event::FleetEvent, pane::PaneId};
+
+        let root = scratch("launched");
+        let target = root.join("project");
+        std::fs::create_dir_all(&target).unwrap();
+        sh(&target, &["init", "-q", "-b", "main"]);
+        commit(&target, "a.txt", "base\n");
+        let layout = Layout::under(root.join("state"));
+        let shell = layout.shell();
+        std::fs::create_dir_all(&shell).unwrap();
+        let runs_dir = runs::runs_dir(layout.root());
+        let id = runs::new_run_id(&shell, &runs_dir, 1_800_000_000_000);
+        let sessions = SessionsId::new(id.clone());
+        ensure_project(&layout, &target, None, true).unwrap();
+        ensure_fleet(&layout, &target, &sessions).unwrap();
+        let clone = layout.clone_root(&target);
+        let integration = crate::placement::integration_branch(&target, &sessions);
+        runs::begin_as(
+            &shell,
+            &id,
+            1_800_000_000_000,
+            &target,
+            &sessions,
+            None,
+            Some((&clone, &integration)),
+        );
+
+        let work = layout.integration_worktree(&target, &sessions);
+        commit(&work, "fleet.txt", "from the fleet\n");
+        let store = fleetor_db::SqliteStore::open(&shell.join("state.db")).unwrap();
+        store
+            .append_event(&FleetEvent::Message {
+                id: fleetor_core::ids::new_id("msg"),
+                from: PaneId::Orch,
+                to: PaneId::Worker(1),
+                body: "merged".into(),
+                group: None,
+                accepted: true,
+                detail: None,
+            })
+            .unwrap();
+        drop(store);
+        runs::rotate(&shell, &runs_dir, 1_800_000_100_000);
+
+        let id = runs::list(&runs_dir).first().expect("an archived run").id.clone();
+        let scratch = root.join("scratch");
+        let seen = match preview(&runs_dir, &scratch, &id) {
+            LandState::Ready { into, into_tip, from_tip, commits, .. } => {
+                assert_eq!(commits.len(), 1);
+                Seen { into, into_tip, from_tip }
+            }
+            other => panic!("{other:?}"),
+        };
+        assert!(matches!(land(&runs_dir, &scratch, &id, &seen), LandState::Landed { .. }));
+        assert_eq!(std::fs::read_to_string(target.join("fleet.txt")).unwrap(), "from the fleet\n");
+        assert_eq!(
+            sh(&target, &["log", "-1", "--format=%s"]),
+            format!("Land {integration} from run {id}")
         );
     }
 }

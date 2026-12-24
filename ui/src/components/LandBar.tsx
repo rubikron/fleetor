@@ -10,7 +10,17 @@ function shortBranch(branch: string): string {
   return parts.length > 2 ? `${parts[0]}/…/${parts.slice(-2).join("/")}` : branch;
 }
 
-export function LandBar({ state, busy, onLand }: { state: LandState | null; busy: boolean; onLand: () => void }) {
+export function LandBar({
+  state,
+  busy,
+  onLand,
+  onCheck,
+}: {
+  state: LandState | null;
+  busy: boolean;
+  onLand: () => void;
+  onCheck: () => void;
+}) {
   if (!state) return <footer className="land">Checking whether this run can land…</footer>;
   const button = (enabled: boolean) => (
     <button className="land__btn" disabled={!enabled || busy} onClick={onLand}>
@@ -35,7 +45,12 @@ export function LandBar({ state, busy, onLand }: { state: LandState | null; busy
       return (
         <footer className="land land--refused">
           <span className="land__line">{state.why}</span>
-          {button(false)}
+          <span className="land__acts">
+            <button className="land__btn land__btn--quiet" onClick={onCheck}>
+              Check again
+            </button>
+            {button(false)}
+          </span>
           {state.paths.length > 0 && <span className="land__sub rv-mono">{state.paths.join(", ")}</span>}
         </footer>
       );
