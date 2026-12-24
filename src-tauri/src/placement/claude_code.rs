@@ -338,15 +338,20 @@ impl Harness for ClaudeCode {
         }
     }
 
-    /// Pending while the marker is newer than the transcript: an answer, a denial
-    /// or an Esc each append a line (D-452).
+    /// Pending until the transcript has a `user` line timestamped after the
+    /// marker: the tool result an allow, a deny or an Esc writes (D-453).
     fn read_permission(&self, source: &crate::context_gauge::TranscriptSource) -> Option<String> {
         let marker = source.config_dir.join(PERMISSION_FILE);
         let asked = std::fs::metadata(&marker).and_then(|m| m.modified()).ok()?;
-        let written = latest_transcript(&project_dir(source), self.spec().transcript.file_ext)
-            .and_then(|t| std::fs::metadata(t).and_then(|m| m.modified()).ok());
-        if written.is_some_and(|w| w > asked) {
-            return None;
+        let asked_ms = asked.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as i64;
+        if let Some(t) = latest_transcript(&project_dir(source), self.spec().transcript.file_ext) {
+            let written = std::fs::metadata(&t).and_then(|m| m.modified()).ok();
+            if written.is_some_and(|w| w > asked)
+                && read_tail(&t, ATTENTION_TAIL_BYTES)
+                    .is_some_and(|tail| answered_after(&tail, asked_ms))
+            {
+                return None;
+            }
         }
         permission_ask(&std::fs::read_to_string(marker).ok()?, &source.cwd.display().to_string())
     }
@@ -629,6 +634,18 @@ fn capture_permission(root: &mut serde_json::Map<String, serde_json::Value>, con
             "command": save_stdin(&config_dir.join(PERMISSION_FILE)),
         }],
     }));
+}
+
+/// Metadata lines (`ai-title` and the like) land while a dialog is open and
+/// carry no timestamp; the tool call's own line is stamped before the dialog.
+fn answered_after(tail: &str, asked_ms: i64) -> bool {
+    tail.lines().rev().filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok()).any(|v| {
+        v.get("type").and_then(|t| t.as_str()) == Some("user")
+            && v.get("timestamp")
+                .and_then(|t| t.as_str())
+                .and_then(iso_ms)
+                .is_some_and(|ms| ms > asked_ms)
+    })
 }
 
 /// `Bash · git push`: the tool and, where the chat view can name it, its subject.
@@ -1353,7 +1370,7 @@ mod tests {
     }
 
     #[test]
-    fn a_permission_is_pending_until_the_transcript_moves_past_it() {
+    fn a_permission_is_pending_until_a_later_user_line() {
         let root = std::env::temp_dir().join(format!("perm-read-{}", std::process::id()));
         let source = TranscriptSource {
             harness: crate::placement::harness::claude_code(),
@@ -1363,7 +1380,10 @@ mod tests {
         };
         let project = project_dir(&source);
         std::fs::create_dir_all(&project).unwrap();
-        let at = |secs| std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs);
+        // 1_798_000_000 s is 2026-12-23T07:46:40Z.
+        let at = |secs: u64| {
+            std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_798_000_000 + secs)
+        };
         let touch = |path: &Path, text: &str, secs| {
             std::fs::write(path, text).unwrap();
             std::fs::File::options()
@@ -1376,17 +1396,29 @@ mod tests {
         let cc = crate::placement::harness::claude_code();
         let transcript = project.join("s.jsonl");
         let marker = source.config_dir.join(PERMISSION_FILE);
-        touch(&transcript, "{}\n", 100);
+        let call = r#"{"type":"assistant","timestamp":"2026-12-23T07:46:49.980Z","message":{"content":[{"type":"tool_use"}]}}"#;
+        touch(&transcript, call, 9);
         assert_eq!(cc.read_permission(&source), None, "no marker, no dialog");
 
         let ask = r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"git push"}}"#;
-        touch(&marker, ask, 101);
+        touch(&marker, ask, 10);
         assert_eq!(cc.read_permission(&source).as_deref(), Some("Bash · git push"));
 
-        touch(&transcript, "{}\n{}\n", 102);
-        assert_eq!(cc.read_permission(&source), None, "answered: the transcript moved on");
+        let meta = format!("{call}\n{{\"type\":\"ai-title\",\"aiTitle\":\"t\"}}\n");
+        touch(&transcript, &meta, 11);
+        assert_eq!(
+            cc.read_permission(&source).as_deref(),
+            Some("Bash · git push"),
+            "metadata written during the dialog is not an answer"
+        );
 
-        touch(&marker, r#"{"tool_name":"WebFetch","tool_input":{"url":"x"}}"#, 103);
+        let answered = format!(
+            "{meta}{{\"type\":\"user\",\"timestamp\":\"2026-12-23T07:47:04.000Z\",\"message\":{{\"content\":[{{\"type\":\"tool_result\"}}]}}}}\n"
+        );
+        touch(&transcript, &answered, 24);
+        assert_eq!(cc.read_permission(&source), None, "the tool result answers it");
+
+        touch(&marker, r#"{"tool_name":"WebFetch","tool_input":{"url":"x"}}"#, 30);
         assert_eq!(cc.read_permission(&source).as_deref(), Some("WebFetch"));
         std::fs::remove_dir_all(&root).ok();
     }
