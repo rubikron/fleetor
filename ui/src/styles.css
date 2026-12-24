@@ -2107,89 +2107,27 @@ button.homepage__run:disabled { cursor: default; }
    catalogue reads as one more view of the same app rather than a side panel.
    Status is never colour alone here either: the delete confirmation says
    "Delete for good?" in words, and --error only underlines it. */
-.run-list {
-  list-style: none;
-  margin: 0;
-  padding: 0.25rem;
-  overflow-y: auto;
-  flex: 1 1 auto;
-}
-.run {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.5rem 0.625rem;
-  border-left: 2px solid transparent;
-  border-radius: var(--radius-sm);
-}
-.run:hover { background: var(--hover); border-left-color: var(--aware); }
-.run__main { flex: 1 1 auto; min-width: 0; }
-/* The label is the affordance: clicking the run's name opens it. A row-wide
-   click target would make Rename and Delete feel like they open it too. */
-.run__label {
-  display: block;
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  font-size: var(--t-body);
-  color: var(--fg);
-  text-align: left;
-  cursor: pointer;
-}
-.run__label:hover { color: var(--needs-you); }
-.run__rename {
-  width: 100%;
-  font: inherit;
-  font-size: var(--t-body);
-  color: var(--fg);
-  background: var(--canvas);
-  border: 1px solid var(--needs-you);
-  border-radius: var(--radius-sm);
-  padding: 0.125rem 0.375rem;
-}
-.run__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
-  font-size: var(--t-small);
-  color: var(--fg-mute);
-}
-.run__when { color: var(--fg-dim); }
-.run__chip {
-  font-family: var(--mono);
-  font-size: var(--t-label);
-  padding: 1px 0.375rem;
-  background: var(--raised);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm);
-}
-.run__chip--quiet { color: var(--fg-mute); background: none; border-color: transparent; }
-.run__target {
-  margin-top: 0.1875rem;
-  font-family: var(--mono);
-  font-size: var(--t-label);
-  color: var(--fg-mute);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.run__actions { display: flex; align-items: center; gap: 0.375rem; flex: 0 0 auto; }
-.run__act {
-  font-size: var(--t-small);
-  padding: 0.125rem 0.5rem;
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--fg-mute);
-  cursor: pointer;
-}
-.run__act:hover { color: var(--fg); border-color: var(--fg-mute); background: var(--active); }
-.run__act--danger { color: var(--error); border-color: var(--error); }
-.run__act--danger:hover { color: var(--error); border-color: var(--error); background: var(--active); }
-.run__warn { font-size: var(--t-small); color: var(--error); }
+.goals { display: flex; flex-direction: column; width: 100%; max-width: 44rem; box-sizing: border-box; padding: var(--space-6) var(--space-7); }
+.goals .run-note { padding: 0 0 var(--space-3); }
+.goals__head { margin: 0 0 var(--space-3); font-size: var(--t-small); color: var(--fg-mute); }
+.run-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--space-5); }
+.run { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; row-gap: var(--space-1); box-sizing: border-box; min-height: 4rem; padding: var(--space-3) 0; border-top: 1px solid var(--border); }
+.run__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-body); line-height: var(--control-h); color: var(--fg); }
+.run--closed .run__label { color: var(--fg-mute); }
+.run__rename { height: var(--control-h); box-sizing: border-box; border: 1px solid var(--border-field); border-radius: var(--radius-sm); background: var(--field); color: var(--fg); font: var(--t-body) var(--sans); padding: 0 0.5rem; outline: none; }
+.run__rename:focus { border-color: var(--focus-ring); }
+.run__meta, .run__why { grid-column: 1 / -1; }
+.run__meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-label); color: var(--fg-mute); }
+.run__why { font-size: var(--t-small); color: var(--fg-mute); }
+.run__links { display: flex; gap: var(--space-4); align-items: center; justify-content: flex-end; height: var(--control-h); }
+.run__quiet { display: flex; gap: var(--space-4); opacity: 0; }
+.run:hover .run__quiet, .run:focus-within .run__quiet { opacity: 1; }
+.run__quiet button { all: unset; color: var(--fg-dim); cursor: pointer; font-size: var(--t-small); text-decoration: underline; text-underline-offset: 3px; }
+.run__quiet button:hover { color: var(--fg); }
+.run__quiet button:focus-visible { outline: 1px solid var(--focus-ring); outline-offset: 2px; }
+.run__go { display: flex; justify-content: flex-end; }
+.run--confirm { display: block; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+.run--confirm + .run { border-top: 0; }
 .run-note {
   padding: 1rem;
   font-size: var(--t-small);
@@ -2203,31 +2141,6 @@ button.homepage__run:disabled { cursor: default; }
 
 .run-note--ok { color: var(--passed); font-size: var(--t-label); }
 
-/* WP-27 — a session you cannot go back into.
-   Dimmed and un-clickable rather than hidden: the run still exists, still
-   exports, and the operator is owed the reason. No red — nothing is wrong, this
-   run simply predates the recording or ran a harness that cannot reopen. */
-.run--closed { opacity: 0.72; }
-.run--closed:hover { background: transparent; border-left-color: transparent; }
-.run__label--closed {
-  display: block;
-  font-size: var(--t-body);
-  color: var(--fg-mute);
-}
-/* The reason a row cannot be opened, and the progress line while one is opening.
-   Indented under the label by a hairline rather than a colour, because it is a
-   note about the row above it, not a state of its own. */
-.run__why {
-  margin-top: 0.3125rem;
-  font-size: var(--t-small);
-  color: var(--fg-dim);
-  border-left: 2px solid var(--border);
-  padding-left: 0.5rem;
-}
-/* `reopened N×` — gold is awareness, and this is the chip that explains why the
-   counts beside it are larger than one sitting (R1). */
-.run__chip--gold { color: var(--aware); }
-.run__label:disabled { opacity: 0.55; cursor: default; }
 
 /* the Integration view (WP-36): counts and facts on hairlines; coral only for a
    predicted conflict and the two "merged" gaps */
@@ -2498,8 +2411,8 @@ button.homepage__run:disabled { cursor: default; }
 /* WP-46 Continue: the last goal as its sittings, other goals in fixed columns, delete asked in place (D-445, D-446, D-384, D-307). */
 .returning-home { display: flex; flex-direction: column; gap: var(--space-5); width: 100%; max-width: 44rem; box-sizing: border-box; padding: var(--space-6) var(--space-7); }
 /* Home's compact buttons until S5's global button lands; then this override goes. */
-.returning-home .btn { height: var(--control-h); border-color: var(--border-control); border-radius: var(--radius-sm); background: transparent; font-size: var(--t-small); }
-.returning-home .btn:hover:not(:disabled) { background: var(--raised); }
+.returning-home .btn, .goals .btn { height: var(--control-h); border-color: var(--border-control); border-radius: var(--radius-sm); background: transparent; font-size: var(--t-small); }
+.returning-home .btn:hover:not(:disabled), .goals .btn:hover:not(:disabled) { background: var(--raised); }
 .returning-home .btn--accent { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 500; }
 .returning-home .btn--accent:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 85%, var(--fg)); border-color: color-mix(in srgb, var(--accent) 85%, var(--fg)); }
 .btn-link { all: unset; color: var(--fg-dim); font-size: var(--t-small); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

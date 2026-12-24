@@ -72,7 +72,7 @@ const SHEET_TITLE: Record<SheetView, string> = {
   feed: "Feed",
   tasks: "Tasks",
   integration: "Integration",
-  history: "All runs",
+  history: "All goals",
   scoreboard: "Scoreboard",
   settings: "Settings",
 };
@@ -489,6 +489,7 @@ export function App() {
           <RunHistory
             runs={runs}
             launching={launching}
+            project={fleet.config?.target_path}
             onOpen={continueLineage}
             onShowFleet={() => onRail("fleet")}
             onReview={(run) => pushSheet({ kind: "review", run: run.id, label: run.label })}
