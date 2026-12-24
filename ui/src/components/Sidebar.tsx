@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import type { AttentionMap, RunRecord } from "../fleet/types";
 import { needYou, needYouTitle } from "../lib/attention";
+import { goalTitle } from "../lib/names";
 import { PanelIcon } from "../shell/Frame";
 
 // Where the operator can be. `home` and `fleet` are canvases, the rest open as
@@ -217,12 +218,14 @@ export function Sidebar({
             type="button"
             className={`rail__run ${run.cannot_reopen ? "rail__run--closed" : ""}`}
             disabled={!!run.cannot_reopen}
-            title={run.cannot_reopen ?? run.label}
+            title={run.cannot_reopen ? `Can’t reopen: ${run.cannot_reopen}` : goalTitle(run.label, run.target)}
             onClick={() => onOpenRun(run.id)}
           >
-            <span className="rail__run-label">{run.label}</span>
+            <span className="rail__run-label">
+              {goalTitle(run.label, run.target)}
+              {run.cannot_reopen && " · can’t reopen"}
+            </span>
             <span className="rail__run-time mono">{railWhen(run.started_ms)}</span>
-            {run.cannot_reopen && <span className="rail__run-why">{run.cannot_reopen}</span>}
           </button>
         ))}
         {runs.length > 0 ? (

@@ -960,6 +960,18 @@ export interface RunCard {
   seats: { pane: string; harness: string; model?: string | null }[];
   findings: string[];
   cannot_reopen?: string | null;
+  /// Oldest first.
+  sittings?: Sitting[];
+}
+
+/// One sitting of a lineage, mirroring `continuing::Sitting`.
+export interface Sitting {
+  id: string;
+  started_ms?: number | null;
+  ended_ms?: number | null;
+  seats: string[];
+  accepted: string[];
+  left_open: string[];
 }
 
 /// What deleting a row removes and keeps, mirroring `lineage::DeletePlan` (D-446).
