@@ -8,7 +8,7 @@ Written as the survey before context customization (branch `feat/context-managem
 
 ## 1. The system in one paragraph
 
-FLEETOR runs **five live `claude` terminals** side by side in a Tauri app: one orchestrator (`orch`) and four workers (`worker-1..4`). They are peers, not subagents — each is a real interactive TUI in its own pty, with its own context window and its own checkout of the repo. They coordinate by typing into each other: a `fleet send` from one pane's Bash tool crosses a unix socket to the app, which pastes a framed line straight into the target pane's input box. Nothing queues, nothing polls, and no agent can see another's screen. The operator can see all five.
+FLEETOR runs **live agent terminals** side by side in a Tauri app: one orchestrator (`orch`) and one to eight workers (`worker-1..8`), each a Claude Code, codex or opencode session. They are peers, not subagents — each is a real interactive TUI in its own pty, with its own context window and its own checkout of the repo. They coordinate by typing into each other: a `fleet send` from one pane's Bash tool crosses a unix socket to the app, which pastes a framed line straight into the target pane's input box. Nothing queues, nothing polls, and no agent can see another's screen. The operator can see them all.
 
 That design has one consequence that drives this entire document: **a pane is configured exactly once, at spawn.** There is no per-turn context assembly, no retrieval step, no system-prompt refresh. Whatever the pane is told at `exec` time is what it believes for its whole life. Everything after that is messages typed into a text field.
 

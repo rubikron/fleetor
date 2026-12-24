@@ -16,7 +16,7 @@ For *when* each piece arrives and where it lands inside the pane's context windo
 | `vision-tenets.md` | Fragment: how the orchestrator thinks about vision | — |
 | `launch.conf` | Model, endpoint and flags a worker starts with | — |
 
-All four workers render the same `worker.md`. They differ only in `{me}`, `{peers}` and `{cwd}`.
+Every worker renders the same `worker.md`. They differ only in `{me}`, `{peers}` and `{cwd}`.
 
 **These briefs are the pane's *whole* system prompt (D-043).** They go in via `--system-prompt`, which replaces Claude Code's own rather than appending to it. What that does and does not take away is measured in [`docs/notes/system-prompt-notes.md`](../docs/notes/system-prompt-notes.md) — the short version is that CC's guidance leaves and its tools, memory files, skills and git-status section stay. `scaffolding.md` is the part worth restating, and `{cwd}` covers the one thing genuinely lost.
 
@@ -27,7 +27,7 @@ All four workers render the same `worker.md`. They differ only in `{me}`, `{peer
 | `{me}` | this pane's name — `worker-2` |
 | `{peers}` | the roster minus this pane, in prose — `orch, worker-1, worker-3 and worker-4` |
 | `{workers}` | the roster minus `orch` — `worker-1, worker-2, worker-3 and worker-4` |
-| `{cwd}` | the directory this pane was started in — a worker's own git worktree, or the target itself for `orch` |
+| `{cwd}` | the directory this pane was started in — a worker's own git worktree, or orch's worktree in the fleet's clone (D-362) |
 | `{delivery_contract}` | the whole of `delivery-contract.md` |
 | `{broadcast_rule}` | the whole of `broadcast-rule.md` |
 | `{scaffolding}` | the whole of `scaffolding.md` |
