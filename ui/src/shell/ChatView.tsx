@@ -60,13 +60,15 @@ function Work({ tools }: { tools: Tool[] }) {
     <details className="chat__work">
       <summary className="chat__work-sum">
         {CHEVRON}
-        {cut ? summary.slice(0, cut.index) : summary}
-        {cut && (
-          <>
-            {" · "}
-            <span className="chat__failed">{cut[1]}</span>
-          </>
-        )}
+        <span className="chat__work-text">
+          {cut ? summary.slice(0, cut.index) : summary}
+          {cut && (
+            <>
+              {" · "}
+              <span className="chat__failed">{cut[1]}</span>
+            </>
+          )}
+        </span>
       </summary>
       <ul className="chat__tools">
         {tools.map((t) => (

@@ -141,6 +141,10 @@ fn the_first_choice_is_the_one_accent_action() {
     let strip = markup(&all, "strip");
     assert!(strip.contains("btn btn--primary\">Raise to $60<"), "{strip}");
     assert_eq!(strip.matches("btn--primary").count(), 1, "more than one main action:\n{strip}");
+    assert!(
+        strip.find(">Stop block 3<") < strip.find(">Raise to $60<"),
+        "the main action is not last:\n{strip}"
+    );
 }
 
 #[test]

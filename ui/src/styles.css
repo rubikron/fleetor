@@ -2950,3 +2950,20 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .side__totals { align-items: center; }
 /* labels are sentence case and muted */
 .inbox__title, .composer__label, .inbox__outcome { text-transform: none; letter-spacing: 0; }
+
+/* ---- S1's review of #215 ---- */
+/* send stays filled at rest; it dims only where sending is impossible */
+.chat-input__send:disabled { background: var(--accent); color: var(--on-accent); opacity: 1; cursor: default; }
+/* 1: the operator's own feed message has no coral outline or heavier edge */
+.msg--operator { border-color: var(--border-soft); border-left-width: 1px; }
+/* 5: the panel's scroll fades its last 16px, so no line is cut in half */
+.pbody { mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 0.889rem), transparent); } /* a mask reads alpha only */
+/* 6: lanes are 6px on a rounded track; segments are square and the hatch leans as the spec draws it */
+.lanes__lane { height: 0.333rem; border-radius: 0.167rem; overflow: hidden; }
+.lanes__band { border-radius: 0; }
+.lanes__band--quiet { background: repeating-linear-gradient(135deg, var(--fg-mute) 0 2px, transparent 2px 5px); }
+/* 8: the summary is one text run beside the chevron, so separators are even */
+.chat__work-text { min-width: 0; }
+/* 10: the strip's feed starts on the panel's inset */
+.bbody .feed--empty { padding: 0; }
+.chat__work[open] .chat__work-sum::before { content: none; }
