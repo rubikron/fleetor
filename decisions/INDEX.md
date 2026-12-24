@@ -245,3 +245,11 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-265](D-265.md) | launch | alive | a claim and a backbrief declare the files a worker expects to touch; overlaps show on the overview and agents can query them; the app never messages agents about overlap |
 | [D-266](D-266.md) | launch | alive | the operator lands fleet/integration into trunk with one action from the review sheet, after the conflict prediction |
 | [D-267](D-267.md) | launch | alive | the growing fleet is a launch goal: orch adds workers mid-run, built after the open-fleet protocol in the same session |
+| [D-440](D-440.md) | WP-46 | alive | Continue reopens the same panes and pre-fills orch's message box with a draft from the goal, open tasks and accepted findings; nothing is sent until the operator sends it |
+| [D-441](D-441.md) | WP-46 | alive | a reopened seat comes back exactly as it was left, posture and phase included; Continue starts no new order round |
+| [D-442](D-442.md) | WP-46 | alive | integration worktrees and branches are per session; S4's clone layout (D-362) builds them and S8 consumes it |
+| [D-443](D-443.md) | WP-46 | alive | a reopen places the seats its lineage recorded, whatever the gate holds; seats beyond the fixed slots wait on WP-40 |
+| [D-444](D-444.md) | WP-46 | alive | S8's live checks run as one combined mixed fleet in test mode, after the backend work and S4's clone land |
+| [D-445](D-445.md) | WP-46 | alive | Home leads with the last lineage's card: orch's last message plus counts as the handoff; opening any History row is Continue on that lineage |
+| [D-446](D-446.md) | WP-46 | alive | deleting a lineage removes its archives, sessions, worktrees and branches, but keeps branches with unlanded work unless the operator ticks a box |
+| [D-447](D-447.md) | WP-46 | alive | a lineage made before D-362's per-fleet clone does not reopen; its History row says so |
