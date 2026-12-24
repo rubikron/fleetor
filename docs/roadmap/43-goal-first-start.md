@@ -69,7 +69,7 @@ Six slices on `s4/goal-first-start`, PR #123. The operator changed the plan thre
 What shipped:
 
 - **First screen** (S1's hi-fi, D-305): folder row with Choose and New folder, one fleet line, Start with ⌘↩ and its plain-words line, the dirty-folder note, "Logged in:", and the no-CLI state in place of Start (D-194 render test kept). "change" opens a sheet with seats, a worker stepper (default 3, D-247), models on request, network and limits.
-- **Seat pre-fill** (D-248): `seat_pick::pick_seat`, per-folder overrides, a "why" line per seat, `picked` recorded beside `panes`.
+- **Seat pre-fill** (D-248): `seat_pick::pick_seat` takes the best confirmed rate among Scoreboard rows with `enough`, ties to lower rework then lower cost; otherwise it spreads seats round-robin across logged-in plans, orch only on a harness that may take its seat. Overrides are remembered per folder and win over the pick, and each seat shows a "why" line. Each run's `run.json` records `picked` beside `panes`, so D-248's reverse condition can be counted. `fleet seat add` (WP-40) reuses `pick_seat`.
 - **Limits** (D-259, D-363): $25 / 4 h / 3 failed attempts per task by default; a breach halts panes at their next tool call, every tool but `fleet`. Verified live.
 - **Network at setup** (D-263): hosts per run join `[fence] host`. No browser tool: headless Chrome runs in none of the sandboxes (D-365, `browser-access-notes.md`).
 - **Plan usage** for S5 (D-304, D-364): Claude Code status-line and codex rollout `rate_limits`; opencode exposes nothing (`plan-usage-notes.md`).
