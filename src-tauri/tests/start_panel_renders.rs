@@ -1,8 +1,9 @@
-//! The first screen renders each of its states (WP-43, D-360, D-362, D-194): no goal box,
-//! one fleet line, Start with what it does, the dirty-folder note, and the no-CLI setup
-//! message in place of Start. Rendered through `tests/start_probe/render.tsx`.
+//! New fleet renders each of its states (WP-43, D-307, D-360, D-362, D-194): a dialog with
+//! no goal box, Start saying what it does, the dirty-folder note, the no-CLI empty state,
+//! and Start disabled while starting, on a folder error and with no folder. Rendered
+//! through `tests/start_probe/render.tsx`.
 
-const COMPONENT: &str = "ui/src/components/Homepage.tsx";
+const COMPONENT: &str = "ui/src/components/NewFleet.tsx";
 const PROBE: &str = "src-tauri/tests/start_probe/render.tsx";
 
 #[path = "common/render.rs"]
@@ -11,56 +12,92 @@ mod render;
 use render::markup;
 
 fn rendered() -> Option<serde_json::Value> {
-    render::probe(PROBE, &[PROBE, COMPONENT], "start-panel render")
+    render::probe(PROBE, &[PROBE, COMPONENT], "new-fleet render")
+}
+
+fn start_tag(m: &str) -> &str {
+    let at = m.find("class=\"nf__start\"").expect("a Start button");
+    &m[m[..at].rfind('<').unwrap()..at + m[at..].find('>').unwrap()]
 }
 
 #[test]
-fn the_first_screen_has_no_goal_box_and_one_fleet_line() {
+fn new_fleet_is_a_dialog_with_no_goal_box() {
     let Some(all) = rendered() else { return };
-    for key in ["no_folder", "ready", "dirty"] {
-        let m = markup(&all, key);
-        assert!(!m.contains("<textarea"), "`{key}` has a goal box (D-360):\n{m}");
-        assert!(!m.contains("What are you taking on"), "`{key}` asks for the goal (D-360):\n{m}");
-        assert!(
-            m.contains("Fleet · orch <span class=\"mono\">alpha-cli</span> · 3 worker"),
-            "`{key}`:\n{m}"
-        );
-        assert!(!m.contains("seat-row__model"), "`{key}` shows a model picker unasked:\n{m}");
-    }
+    let m = markup(&all, "ready");
+    assert!(m.contains("role=\"dialog\""), "{m}");
+    assert!(m.contains("nf-scrim"), "over the dimmed frame (D-307):\n{m}");
+    assert!(m.contains(">New fleet</h2>"), "{m}");
+    assert!(m.contains("aria-label=\"Close\""), "{m}");
+    assert!(!m.contains("<textarea"), "a goal box (D-360):\n{m}");
+    assert!(m.contains("placeholder=\"Named from your first message\""), "{m}");
+    assert!(!m.contains("Create more"), "{m}");
+    assert!(!m.contains("seat-row"), "Advanced is closed until asked:\n{m}");
 }
 
 #[test]
-fn start_waits_for_a_folder_and_says_what_it_does() {
+fn ready_names_the_folder_and_says_what_start_does() {
     let Some(all) = rendered() else { return };
-    let empty = markup(&all, "no_folder");
-    assert!(empty.contains("No folder chosen"), "{empty}");
-    assert!(empty.contains("disabled=\"\">Start <span"), "Start without a folder:\n{empty}");
-
-    let ready = markup(&all, "ready");
-    assert!(ready.contains("/Users/someone/code/my-repo"), "{ready}");
-    assert!(ready.contains("<button class=\"start__primary\">Start <span"), "{ready}");
-    assert!(ready.contains("Orch and three workers start in their own clone"), "{ready}");
-    assert!(ready.contains("Logged in: alpha-cli"), "{ready}");
-    assert!(ready.contains("network: defaults"), "{ready}");
-    assert!(!ready.contains("uncommitted"), "a clean folder gets no note:\n{ready}");
+    let m = markup(&all, "ready");
+    assert!(m.contains("class=\"nf__path\">~/code/my-repo </span>"), "{m}");
+    let fixed = m.matches("class=\"nf__fixed\">").count();
+    assert_eq!(fixed, 2, "the branch and sha never truncate:\n{m}");
+    assert!(m.contains("main</span>") && m.contains("a3f9c21</span>"), "{m}");
+    assert!(m.contains("Orch and three workers start in their own clone"), "{m}");
+    assert!(
+        m.contains("workers on alpha-cli. orch adds or suspends seats as the work needs, up to 8."),
+        "{m}"
+    );
+    assert!(!start_tag(&m).contains("disabled"), "{m}");
+    assert!(m.contains("⌘ ↵"), "{m}");
+    assert!(!m.contains("uncommitted"), "a clean folder gets no note:\n{m}");
 }
 
 #[test]
-fn a_dirty_folder_gets_the_note_and_still_starts() {
+fn a_dirty_folder_gets_the_plain_note_and_still_starts() {
     let Some(all) = rendered() else { return };
     let m = markup(&all, "dirty");
-    assert!(m.contains("2 uncommitted changes"), "{m}");
-    assert!(m.contains("a3f9c21"), "names the commit the fleet starts from:\n{m}");
-    assert!(m.contains("<button class=\"start__primary\">Start <span"), "not a blocker:\n{m}");
+    assert!(
+        m.contains("<b>2 uncommitted changes</b> stay in this folder. The fleet starts from your last commit <code>a3f9c21</code>."),
+        "{m}"
+    );
+    assert!(!start_tag(&m).contains("disabled"), "not a blocker:\n{m}");
 }
 
 #[test]
-fn with_no_cli_installed_the_setup_message_replaces_start() {
+fn with_no_cli_installed_an_empty_state_replaces_the_form() {
     let Some(all) = rendered() else { return };
-    let m = markup(&all, "none_installed");
-    assert!(!m.contains("start__primary"), "Start still renders:\n{m}");
-    assert!(m.contains("codex login"), "{m}");
+    let m = markup(&all, "nocli");
+    assert!(!m.contains("nf__start"), "Start still renders:\n{m}");
+    assert!(m.contains("No agent CLI is installed."), "{m}");
     assert!(m.contains("Check again"), "{m}");
+}
+
+#[test]
+fn start_is_disabled_while_starting_on_a_folder_error_and_with_no_folder() {
+    let Some(all) = rendered() else { return };
+    let starting = markup(&all, "starting");
+    assert!(start_tag(&starting).contains("disabled"), "{starting}");
+    assert!(starting.contains("Starting…"), "{starting}");
+    let folderr = markup(&all, "folderr");
+    assert!(start_tag(&folderr).contains("disabled"), "{folderr}");
+    assert!(folderr.contains("That folder isn&#x27;t a git repository."), "{folderr}");
+    assert!(!folderr.contains("nf__under"), "the error replaces the path line:\n{folderr}");
+    let none = markup(&all, "nofolder");
+    assert!(start_tag(&none).contains("disabled"), "{none}");
+    assert!(none.contains("Choose a folder"), "{none}");
+}
+
+#[test]
+fn advanced_holds_seats_network_limits_and_relogin() {
+    let Some(all) = rendered() else { return };
+    let m = markup(&all, "advanced");
+    assert!(m.contains("aria-expanded=\"true\""), "{m}");
+    assert!(m.contains("worker-3"), "{m}");
+    assert!(m.contains("Package registries and each harness"), "{m}");
+    assert!(m.contains("docs.rs"), "{m}");
+    assert!(!m.contains("chip"), "network is a sentence, no chips:\n{m}");
+    assert!(m.contains("failed attempts per task"), "{m}");
+    assert!(m.contains("Re-check logins"), "{m}");
 }
 
 #[test]
@@ -79,29 +116,17 @@ fn the_worker_stepper_runs_to_the_seat_ceiling() {
         let tag = &m[m[..at].rfind('<').unwrap()..at + m[at..].find('>').unwrap()];
         tag.contains("disabled")
     };
-    let four = markup(&all, "sheet_four");
+    let four = markup(&all, "four");
     assert!(!more(&four), "four workers can grow:\n{four}");
-    let eight = markup(&all, "sheet_eight");
+    let eight = markup(&all, "eight");
     assert!(more(&eight), "eight is the ceiling (D-247):\n{eight}");
-    assert!(eight.contains("worker 8"), "{eight}");
+    assert!(eight.contains("Orch and eight workers"), "{eight}");
 }
 
 #[test]
-fn change_opens_the_fleet_panel_inline_above_start() {
-    let Some(all) = rendered() else { return };
-    let m = markup(&all, "with_sheet");
-    let (sheet, start) =
-        (m.find("probe-sheet").expect("the panel"), m.find("start__primary").unwrap());
-    assert!(sheet < start, "the panel sits under the fleet line, above Start (D-384):\n{m}");
-    assert!(m.contains(">done</button>"), "the link closes it:\n{m}");
-    assert!(!m.contains("scrim"), "no overlay:\n{m}");
-}
-
-#[test]
-fn the_first_screen_names_harnesses_by_their_display_names() {
+fn new_fleet_names_harnesses_by_their_display_names() {
     let Some(all) = rendered() else { return };
     let m = markup(&all, "claude");
-    assert!(m.contains("orch <span class=\"mono\">Claude Code</span>"), "{m}");
-    assert!(m.contains("Logged in: Claude Code"), "{m}");
-    assert!(!m.contains("claude-code"), "a harness id leaks:\n{m}");
+    assert!(m.contains("worker on Claude Code. orch adds"), "{m}");
+    assert!(!m.contains(">claude-code<"), "a harness id leaks:\n{m}");
 }

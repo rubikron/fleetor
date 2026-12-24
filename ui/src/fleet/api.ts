@@ -42,7 +42,7 @@ const FLEET_TASK = "fleet://task";
 
 /// What a launch brings up: a new fleet on the gate's picks, or a past run on
 /// the seats and target it recorded (D-099).
-export type LaunchSource = { kind: "fresh" } | { kind: "reopen"; id: string };
+export type LaunchSource = { kind: "fresh"; label?: string } | { kind: "reopen"; id: string };
 
 /// Why a launch brought no fleet up. `torn_down` is false when it was refused
 /// before anything was touched, so whatever was running still is.
@@ -82,6 +82,11 @@ export function fetchNextConfig(): Promise<FleetConfig> {
 /// Read, or with `hosts` replace, the next fleet's extra worker hosts (D-263).
 export function gateHosts(hosts?: string[]): Promise<string[]> {
   return invoke<string[]>("fleet_gate_hosts", { hosts: hosts ?? null });
+}
+
+/// How many package-registry hosts every worker may reach by default (D-233).
+export function workerHosts(): Promise<number> {
+  return invoke<number>("fleet_worker_hosts");
 }
 
 /// Read, or with `limits` replace, the next fleet's limits (D-259).

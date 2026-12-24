@@ -39,6 +39,8 @@ interface SidebarProps {
   runs: RunRecord[];
   /// A past run's row; S8's Continue replaces today's reopen behind it.
   onOpenRun: (id: string) => void;
+  /// Opens the New fleet dialog (D-307).
+  onNewFleet: () => void;
 }
 
 /// 16×16, stroke-only, `currentColor`. Distinct silhouettes matter more than
@@ -149,6 +151,7 @@ export function Sidebar({
   project,
   runs,
   onOpenRun,
+  onNewFleet,
 }: SidebarProps) {
   const live = runs.find((r) => r.state === "running");
   const panes = needYou(attention);
@@ -184,6 +187,14 @@ export function Sidebar({
         title="Home"
       >
         {project ?? "fleetor"}
+      </button>
+      <button type="button" className="rail__new" onClick={onNewFleet} title="New fleet" aria-label="New fleet">
+        <span className="nav__icon">
+          <svg {...ICON_PROPS}>
+            <path d="M8 3v10M3 8h10" />
+          </svg>
+        </span>
+        <span className="nav__label">New fleet</span>
       </button>
 
       <div className="rail__runs" aria-label="Runs">

@@ -2,7 +2,7 @@
 # Renders the built frontend in headless Chrome against fixtures, one PNG per view and theme.
 # No window, no agents, no Screen Recording. Fails naming any command the stub does not answer.
 # SHOT_SCALE=2 doubles the pixel density, for a close review (docs/ui-testing.md).
-# usage: scripts/ui-shots.sh <outdir> [view ...]   (views: returning home terminals seat feed tasks tasks-bygoal tasks-empty integration history review review-land review-share scoreboard scoreboard-early scoreboard-sorted scoreboard-focus scoreboard-drill scoreboard-teams task gate)
+# usage: scripts/ui-shots.sh <outdir> [view ...]   (views: returning home terminals seat feed tasks tasks-bygoal tasks-empty integration history review review-land review-share scoreboard scoreboard-early scoreboard-sorted scoreboard-focus scoreboard-drill scoreboard-teams task gate first)
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 out=$1; shift

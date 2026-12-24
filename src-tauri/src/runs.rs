@@ -192,6 +192,9 @@ struct LiveMeta {
     /// build a lineage; the row the operator sees is the newest of the chain (R12).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     parent: Option<String>,
+    /// The name the operator gave at New fleet; it wins over the log's suggestion.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    label: Option<String>,
     /// What each pane of this run was placed as, keyed by the seat name its
     /// configuration directory is called — the same name the harvest files
     /// transcripts under. Written at spawn by [`record_pane`], archived into
@@ -384,6 +387,7 @@ fn begin_run(
         integration_branch: fleet.map(|(_, b)| b.to_string()),
         picked: BTreeMap::new(),
         parent: parent.map(str::to_string),
+        label: None,
         panes: BTreeMap::new(),
     };
     if let Ok(text) = serde_json::to_string_pretty(&meta) {
@@ -427,6 +431,15 @@ pub fn record_pane(shell: &Path, pane: &str, harness: &'static HarnessSpec, mode
 pub fn record_picked(shell: &Path, picked: BTreeMap<String, crate::seat_pick::Pick>) {
     let mut meta = read_live_meta(shell);
     meta.picked = picked;
+    if let Ok(text) = serde_json::to_string_pretty(&meta) {
+        let _ = write_private(&live_meta(shell), text);
+    }
+}
+
+/// Name the live run, from New fleet's Name field.
+pub fn record_label(shell: &Path, label: &str) {
+    let mut meta = read_live_meta(shell);
+    meta.label = Some(label.to_string());
     if let Ok(text) = serde_json::to_string_pretty(&meta) {
         let _ = write_private(&live_meta(shell), text);
     }
@@ -716,6 +729,9 @@ pub fn finish(shell: &Path, runs: &Path, id: &str) -> Vec<(NoticeLevel, String)>
             record.clone = meta.clone.clone();
             record.integration_branch = meta.integration_branch.clone();
             record.parent = meta.parent.clone();
+            if let Some(label) = &meta.label {
+                record.label = label.clone();
+            }
             if let Err(e) = write_agent_view(&dir, &record, &meta.panes) {
                 notices.push((
                     NoticeLevel::Warn,
@@ -1206,6 +1222,9 @@ fn running(shell: &Path, tasks: i64) -> Option<RunRecord> {
     record.bytes = std::fs::metadata(&db).map(|m| m.len()).unwrap_or(0);
     record.sessions = meta.sessions;
     record.parent = meta.parent;
+    if let Some(label) = meta.label {
+        record.label = label;
+    }
     record.state = RunState::Running;
     Some(record)
 }
