@@ -654,6 +654,14 @@ fn checkpoint_7_every_seat_gets_the_write_guardrail_with_roots_no_wider_than_its
 
         for (seat, placed) in pass.seats() {
             let dir = pass.config_dir(placed);
+            if seat == "orch" && !install.guards_the_operators_seat {
+                assert!(
+                    !pass.settings_text(seat, placed).contains(install.hook_file),
+                    "{}/{seat}: the spec says this seat gets no hook, and one is registered",
+                    pass.spec.name,
+                );
+                continue;
+            }
             assert!(
                 dir.join(install.hook_file).is_file(),
                 "{}/{seat}: the hook script itself is not in {}",

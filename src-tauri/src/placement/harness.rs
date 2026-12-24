@@ -594,6 +594,10 @@ pub struct GuardrailInstall {
     /// cwd rather than its config dir. The script stays in the
     /// config dir either way.
     pub settings_in_worktree: bool,
+    /// Whether the operator's own seat gets the hook. codex's does not (D-452):
+    /// there it needs a trust record FLEETOR cannot write, and 0.167.0 stops at
+    /// `Hooks need review` for want of one.
+    pub guards_the_operators_seat: bool,
 }
 
 /// **Checkpoint 8 — outbound reachability.**

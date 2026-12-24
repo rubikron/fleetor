@@ -8,10 +8,10 @@ use fleetor_core::order::{
     self, AmendmentStatus, IntentFields, OrderStatus, OrderView, StandingOrder,
 };
 use fleetor_core::pane::PaneId;
+use fleetor_core::standing_orders;
 use fleetor_core::time::now_ms;
 use fleetor_core::wire::{OpResult, OrderAction};
 use fleetor_core::Store;
-use serde::Deserialize;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
@@ -314,32 +314,13 @@ fn word(status: OrderStatus) -> &'static str {
     }
 }
 
-#[derive(Deserialize)]
-struct StandingFile {
-    #[serde(default)]
-    orders: Vec<StandingEntry>,
-}
-
-#[derive(Deserialize)]
-struct StandingEntry {
-    text: String,
-    #[serde(default)]
-    check: Option<String>,
-    #[serde(default)]
-    from_run: Option<String>,
-    #[serde(default)]
-    retired_at: Option<i64>,
-}
-
-/// Active entries of S6's per-project store; a missing or unreadable file is none.
+/// Active entries of S6's per-project store (D-404); a missing or unreadable file is none.
 fn standing_orders(path: &Path) -> Vec<StandingOrder> {
-    let Ok(text) = std::fs::read_to_string(path) else { return Vec::new() };
-    let Ok(file) = serde_json::from_str::<StandingFile>(&text) else { return Vec::new() };
-    file.orders
-        .into_iter()
-        .filter(|o| o.retired_at.is_none())
-        .map(|o| StandingOrder { text: o.text, check: o.check, from_run: o.from_run })
-        .collect()
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| standing_orders::parse(&text).ok())
+        .map(|file| standing_orders::active(&file))
+        .unwrap_or_default()
 }
 
 /// 0600 (D-244), through an exclusive temp and a rename so a planted link at

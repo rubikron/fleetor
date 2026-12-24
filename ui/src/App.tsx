@@ -17,6 +17,8 @@ import { ReturningHome } from "./components/ReturningHome";
 import { continueRun } from "./fleet/continueRun";
 import { useLastRunCard } from "./fleet/useLastRunCard";
 import { RunHistory } from "./components/RunHistory";
+import { RunReview } from "./components/RunReview";
+import { RunShareCard } from "./receipt/RunShareCard";
 import { Scoreboard } from "./components/Scoreboard";
 import { useScoreboard } from "./fleet/useScoreboard";
 import { FeedView } from "./components/FeedView";
@@ -71,7 +73,8 @@ const SHEET_TITLE: Record<SheetView, string> = {
   settings: "Settings",
 };
 
-const entryLabel = (entry: SheetEntry): string => (entry.kind === "view" ? SHEET_TITLE[entry.view] : entry.pane);
+const entryLabel = (entry: SheetEntry): string =>
+  entry.kind === "view" ? SHEET_TITLE[entry.view] : entry.kind === "seat" ? entry.pane : entry.kind === "review" ? "Review" : "Share card";
 
 export function App() {
   // The canvas. Always Home at launch: no fleet is running yet.
@@ -350,9 +353,16 @@ export function App() {
   const order = orderState.order;
   // The right panel is the order until it is approved, then the overview (WP-42).
   const showOrder = started && order !== null && order.status !== "approved";
+  const lastArchived = runs.runs.find((r) => r.state === "archived");
   const panel = stopped ? (
     <Panel title="Run stopped">
-      <p className="panel__note">Every pane was stopped and the run is archived. Its review will appear here.</p>
+      <p className="panel__note">Every pane was stopped and the run is archived.</p>
+      {lastArchived && (
+        <button className="rv-btn" onClick={() => openSheet({ kind: "review", run: lastArchived.id, label: lastArchived.label })}>
+          Read the review
+        </button>
+      )}
+
     </Panel>
   ) : showOrder && order ? (
     <OrderPanel
@@ -417,6 +427,7 @@ export function App() {
             launching={launching}
             onOpen={continueLineage}
             onShowFleet={() => onRail("fleet")}
+            onReview={(run) => pushSheet({ kind: "review", run: run.id, label: run.label })}
           />
         );
       case "scoreboard":
@@ -442,6 +453,22 @@ export function App() {
         onBack={sheets.pop}
         modes={modes}
       />
+    ) : top.kind === "review" ? (
+      <RunReview
+        run={top.run}
+        label={top.label}
+        backLabel={backLabel}
+        onBack={sheets.pop}
+        headActions={
+          <button type="button" className="btn" onClick={() => pushSheet({ ...top, kind: "share" })}>
+            Share card
+          </button>
+        }
+      />
+    ) : top.kind === "share" ? (
+      <Sheet width="wide" title="Share card" meta={top.label} backLabel={backLabel} onBack={sheets.pop}>
+        <RunShareCard run={top.run} />
+      </Sheet>
     ) : (
       <Sheet width="wide" title={SHEET_TITLE[top.view]} backLabel={backLabel} onBack={sheets.pop}>
         {renderView(top.view)}
@@ -487,6 +514,7 @@ export function App() {
                   onContinue={continueLineage}
                   onNewGoal={() => setStartingNew(true)}
                   onShowFleet={() => onRail("fleet")}
+                  onReview={(id) => pushSheet({ kind: "review", run: id, label: lastCard?.label || id })}
                 />
               ) : (
                 <Homepage

@@ -22,4 +22,4 @@ All of the following was measured:
 
 **Not covered here.**
 - A graceful quit. The app was killed with SIGTERM, which skips `RunEvent::Exit`. The archive came from the next launch's startup rotation, which is the same `runs::rotate`.
-- A codex orch. It does not come up on 0.167.0 (see WP-29's "How it landed"): a logged-in codex orch stops at `Hooks need review` and never reports idle.
+- A codex orch. It did not come up on 0.167.0: a logged-in codex orch stopped at `Hooks need review`. Fixed by D-452.

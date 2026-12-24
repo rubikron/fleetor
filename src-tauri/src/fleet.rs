@@ -1391,6 +1391,7 @@ fn teardown(slot: &mut Option<Fleet>, registry: &Arc<PaneRegistry>) {
     if let Ok(mut slot) = ORDER_HUB.lock() {
         *slot = None;
     }
+    crate::limits::set_live(None);
     crate::pty::kill_all(registry);
     if let Some(fleet) = slot.take() {
         fleet.shutdown.notify_one();
@@ -1577,29 +1578,31 @@ fn build(
         registry.clone(),
         Some(OrderPaths {
             file: layout.shell().join(crate::runs::ORDER_FILE),
-            standing: Some(layout.target_dir(&target).join("standing-orders.json")),
+            standing: Some(layout.target_dir(&target).join(fleetor_core::standing_orders::FILE)),
         }),
     );
 
     // The write guardrail's own feed (WP-17), started with the run and emptied by it.
     spawn_guardrail_feed(&rt, store.clone(), &dir);
 
+    crate::needs_you::open(Some(dir.join(crate::needs_you::FILE)));
     crate::limits::clear(&dir);
     let limits = Arc::new(Mutex::new(gate.limits.lock().map(|l| *l).unwrap_or_default()));
+    let live = Arc::new(crate::limits::Live::new(limits.clone()));
+    crate::limits::set_live(Some(live.clone()));
     spawn_limits(
         &rt,
         LimitWatch {
             store: store.clone(),
             tasks: tasks.clone(),
             gauges: gauges.clone(),
-            limits: limits.clone(),
+            live,
             shell: dir.clone(),
             run: run_id.clone(),
             started_ms,
         },
     );
 
-    crate::needs_you::open(Some(dir.join(crate::needs_you::FILE)));
     if let Ok(mut slot) = ORDER_HUB.lock() {
         *slot = Some((hub.clone(), rt.handle().clone()));
     }
@@ -1851,7 +1854,7 @@ struct LimitWatch {
     store: Arc<dyn Store>,
     tasks: Option<Arc<dyn Store>>,
     gauges: Arc<GaugeSources>,
-    limits: Arc<Mutex<crate::limits::Limits>>,
+    live: Arc<crate::limits::Live>,
     shell: PathBuf,
     run: String,
     started_ms: i64,
@@ -1860,33 +1863,47 @@ struct LimitWatch {
 /// Seconds between limit checks: a breach halts panes at their next tool call after it.
 const LIMIT_TICK_SECS: u64 = 30;
 
-/// Check the run's limits every tick; a new breach halts its scope and tells the operator.
+/// Check the run's limits every tick, or at once after the operator answers one: halts
+/// follow the breaches, and a new breach becomes a needs-you item (D-366).
 fn spawn_limits(rt: &Runtime, w: LimitWatch) {
     rt.spawn(async move {
         let mut raised: std::collections::HashSet<String> = Default::default();
+        let mut order_mark: Option<String> = None;
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(LIMIT_TICK_SECS));
         loop {
-            tick.tick().await;
-            let Ok(limits) = w.limits.lock().map(|l| *l) else { continue };
-            let reading = limit_reading(&w);
-            let now: std::collections::HashSet<String> =
-                crate::limits::breaches(&limits, &reading).into_iter().map(|b| {
-                    if !raised.contains(&b.key) {
-                        if let Err(e) = crate::limits::halt(&w.shell, &b.scope, &b.text) {
-                            note(&w.store, NoticeLevel::Error, &format!("limit: could not halt {}: {e}", b.scope));
-                        }
-                        note(
-                            &w.store,
-                            NoticeLevel::Warn,
-                            &format!(
-                                "limit: {} — {} paused at the next tool call; messages still go. Raise the limit or stop the fleet.",
-                                b.text,
-                                if b.scope == "all" { "every pane is".to_string() } else { format!("{} is", b.scope) },
-                            ),
-                        );
+            tokio::select! {
+                _ = tick.tick() => {}
+                _ = w.live.wake.notified() => {}
+            }
+            if let Ok(events) = w.store.events_since(0) {
+                let view = fleetor_core::order::fold(events.iter().map(|(_, e)| e));
+                if let Some((mark, order)) =
+                    crate::limits::order_update(&view, order_mark.as_deref())
+                {
+                    if let Ok(mut l) = w.live.limits.lock() {
+                        *l = crate::limits::with_order(*l, &order);
                     }
-                    b.key
-                }).collect();
+                    order_mark = Some(mark);
+                }
+            }
+            let Ok(limits) = w.live.limits.lock().map(|l| *l) else { continue };
+            let found = crate::limits::breaches(&limits, &limit_reading(&w));
+            if let Err(e) = crate::limits::sync_halts(&w.shell, &found) {
+                note(&w.store, NoticeLevel::Error, &format!("limit: could not halt: {e}"));
+            }
+            let mut now = std::collections::HashSet::new();
+            for b in found {
+                if !raised.contains(&b.key) {
+                    if let Err(e) = crate::needs_you::raise(crate::limits::item(&b, &limits)) {
+                        note(&w.store, NoticeLevel::Warn, &format!("limit: {} ({e})", b.text));
+                        continue;
+                    }
+                }
+                now.insert(b.key);
+            }
+            for gone in raised.difference(&now) {
+                let _ = crate::needs_you::withdraw(gone);
+            }
             raised = now;
         }
     });
@@ -1894,7 +1911,7 @@ fn spawn_limits(rt: &Runtime, w: LimitWatch) {
 
 fn limit_reading(w: &LimitWatch) -> crate::limits::Reading {
     let elapsed_min = ((fleetor_core::time::now_ms() - w.started_ms).max(0) / 60_000) as u64;
-    let spent_usd = PaneId::roster(&fleetor_core::pane::WORKER_SLOTS)
+    let spent_usd = PaneId::roster(&(1..=SEAT_CEILING).collect::<Vec<_>>())
         .into_iter()
         .filter_map(|pane| w.gauges.source(pane))
         .filter_map(|s| {
@@ -1911,11 +1928,11 @@ fn limit_reading(w: &LimitWatch) -> crate::limits::Reading {
             crate::limits::failed_attempts(&records, &w.run)
         })
         .unwrap_or_default();
+    let failed = w.live.net_failed(failed);
     crate::limits::Reading { spent_usd, elapsed_min, failed }
 }
 
-/// Replace the live run's limits and lift every halt; the next check re-applies any
-/// limit still breached. The operator's answer to a limit, until needs-you lands.
+/// Replace the live run's limits and check them again at once.
 #[tauri::command]
 pub fn fleet_set_limits(
     state: State<'_, FleetState>,
@@ -1924,7 +1941,9 @@ pub fn fleet_set_limits(
     let guard = state.0.lock().map_err(|e| e.to_string())?;
     let fleet = guard.as_ref().ok_or("no fleet is running")?;
     *fleet.limits.lock().map_err(|e| e.to_string())? = limits;
-    crate::limits::clear(&fleet.layout.shell());
+    if let Some(live) = crate::limits::live() {
+        live.wake.notify_one();
+    }
     Ok(())
 }
 
@@ -2874,7 +2893,7 @@ pub fn fleet_seat_picks(
     let view = with_live_run(&state, |live, runs| {
         crate::scoreboard::setups_cached(crate::scoreboard::cache(), runs, live, &all)
     })?;
-    let slots = fleetor_core::pane::WORKER_SLOTS;
+    let slots: Vec<u8> = (1..=SEAT_CEILING).collect();
     let mut picks = BTreeMap::new();
     if let Some((orch, workers)) =
         crate::seat_pick::auto_seats(&available, &view.setups.rows, slots.len())
@@ -2987,6 +3006,70 @@ fn history(state: &FleetState, layout: &Layout) -> Vec<runs::RunRecord> {
         Some(runs::tasks_touched(&events, &fleet.run_id))
     });
     runs::list_all(&layout.shell(), &runs::runs_dir(layout.root()), live_tasks)
+}
+
+/// The after-run review of one archived run (WP-45): counts and facts, written by no agent.
+#[tauri::command(async)]
+pub fn run_review(id: String) -> Result<fleetor_core::review::Review, String> {
+    crate::review::archived_review(&runs::runs_dir(layout().root()), &id)
+}
+
+/// The project an archived run was against, for its standing orders.
+fn run_target(id: &str) -> Result<std::path::PathBuf, String> {
+    runs::recorded_target(&runs::runs_dir(layout().root()), id)
+        .ok_or_else(|| format!("run {id} recorded no project"))
+}
+
+#[derive(serde::Serialize)]
+pub struct StandingOrdersView {
+    pub project: String,
+    pub orders: Vec<crate::standing_orders::Entry>,
+}
+
+/// The standing orders of the project run `id` was against (D-404), retired ones included.
+#[tauri::command]
+pub fn standing_orders_list(id: String) -> Result<StandingOrdersView, String> {
+    let target = run_target(&id)?;
+    let project = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    Ok(StandingOrdersView { project, orders: crate::standing_orders::all(&layout(), &target)? })
+}
+
+/// Accept a finding as a standing order. The operator's act; no agent calls this.
+#[tauri::command]
+pub fn standing_order_add(
+    id: String,
+    text: String,
+    check: Option<String>,
+) -> Result<crate::standing_orders::Entry, String> {
+    crate::standing_orders::add(&layout(), &run_target(&id)?, &text, check.as_deref(), &id)
+}
+
+#[tauri::command]
+pub fn standing_order_retire(id: String, order: String) -> Result<(), String> {
+    crate::standing_orders::retire(&layout(), &run_target(&id)?, &order)
+}
+
+/// What Land would do for run `id` (D-401). Reads only; the prediction's objects stay in scratch.
+#[tauri::command(async)]
+pub fn land_preview(id: String) -> crate::land::LandState {
+    let layout = layout();
+    crate::land::preview(
+        &runs::runs_dir(layout.root()),
+        &layout.shell().join("integration-scratch"),
+        &id,
+    )
+}
+
+/// The operator's Land press (D-266, D-400). The one write to the operator's trunk;
+/// nothing else calls it.
+#[tauri::command(async)]
+pub fn land_run(id: String) -> crate::land::LandState {
+    let layout = layout();
+    crate::land::land(
+        &runs::runs_dir(layout.root()),
+        &layout.shell().join("integration-scratch"),
+        &id,
+    )
 }
 
 /// Replay one archived run's log, for the read-only History views.
@@ -3136,7 +3219,10 @@ pub fn run_delete(id: String, take_unlanded: Option<bool>) -> Result<(), String>
 /// Home's last-run card and Continue's seed for a lineage's newest sitting (D-445).
 #[tauri::command(async)]
 pub fn run_card(id: String) -> Result<crate::continuing::RunCard, String> {
-    crate::continuing::card(&runs::runs_dir(layout().root()), &id)
+    let mut card = crate::continuing::card(&runs::runs_dir(layout().root()), &id)?;
+    card.findings =
+        crate::continuing::findings(&layout(), card.target.as_deref().map(std::path::Path::new));
+    Ok(card)
 }
 
 /// History rows' task counts (D-305's home).

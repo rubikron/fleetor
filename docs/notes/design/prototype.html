@@ -374,7 +374,7 @@ const LS=[['','Ready','No conflicts predicted. 6 commits, 9 files.',true],
 const landStates=`<main class="home" style="overflow:auto"><div style="max-width:860px;display:flex;flex-direction:column;gap:8px">${LS.map(([c,t,d,b])=>`<div class="lstate ${c}"><div><b>${t}</b><div class="muted" style="color:var(--fg-dim)">${d}</div></div>${b===null?'':`<span class="btn ${b?'pri':'dis'}" style="margin-left:auto">Land to trunk</span>`}</div>`).join('')}</div></main>`;
 const rcard=(lt)=>`<div class="rc ${lt?'lt':''}"><div class="top"><span class="wmk">fLeetor</span><span>run receipt · 2026-12-23</span></div>
  <h3>Rate limiter for the gateway</h3><div class="sub">gateway · orch + 3 · Claude Code, codex, opencode</div>
- <div class="stats"><div><b>4/5</b><span>end-state lines met</span></div><div><b>4</b><span>receipts passed</span></div><div><b>6</b><span>commits landed</span></div><div><b>1 h 19 m</b><span>start to land</span></div></div>
+ <div class="stats"><div><b>4/5</b><span>end-state lines met</span></div><div><b>4</b><span>receipts passed</span></div><div><b>6</b><span>commits landed</span></div><div><b>1 h 19 m</b><span>run time</span></div></div>
  <div class="foot"><span>cargo test limit::bucket · exit 0 · a3f9c21</span><span>+3 receipts</span></div></div>`;
 const viewCard=`<section class="view">
  <div class="ph"><span class="back" data-go="review">←</span><b>Share card</b><span class="tog"><span class="on">Run</span><span>Task</span></span><span class="btn" data-go="review" style="margin-left:6px">Esc</span></div>

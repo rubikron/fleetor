@@ -26,6 +26,7 @@ pub mod fleet;
 /// tripwire).
 pub mod guardrail;
 pub mod integration;
+pub mod land;
 pub mod launch_spec;
 pub mod limits;
 pub mod lineage;
@@ -39,10 +40,12 @@ pub mod placement;
 pub mod plan_usage;
 pub mod prompts;
 pub mod pty;
+pub mod review;
 pub mod runs;
 pub mod safe_write;
 pub mod scoreboard;
 pub mod seat_pick;
+pub mod standing_orders;
 pub mod testbed;
 pub mod timeline;
 pub mod worktree_docs;
@@ -146,6 +149,7 @@ pub fn run() {
             needs_you::set_emitter(Box::new(move |open| {
                 let _ = handle.emit("fleet://needs-you", open);
             }));
+            needs_you::on_resolved("limit:", limits::on_resolved);
             // Built here rather than by the runtime, so a test root gets a webview data
             // store of its own and two instances never share `localStorage` (D-220,
             // docs/notes/test-mode-notes.md).
@@ -218,6 +222,12 @@ pub fn run() {
             fleet::startup_tasks_set,
             fleet::runs_list,
             fleet::run_events,
+            fleet::run_review,
+            fleet::land_preview,
+            fleet::land_run,
+            fleet::standing_orders_list,
+            fleet::standing_order_add,
+            fleet::standing_order_retire,
             fleet::run_rename,
             fleet::run_delete,
             fleet::run_delete_plan,

@@ -25,6 +25,10 @@ const ViewerDev =
   import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "viewer"
     ? lazy(() => import("./dev/ViewerDev"))
     : null;
+const ReviewDev =
+  import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "review"
+    ? lazy(() => import("./dev/ReviewDev"))
+    : null;
 
 // **One window, one root, no branch** in production (D-073).
 createRoot(root).render(
@@ -41,6 +45,10 @@ createRoot(root).render(
       ) : ViewerDev ? (
         <Suspense fallback={null}>
           <ViewerDev />
+        </Suspense>
+      ) : ReviewDev ? (
+        <Suspense fallback={null}>
+          <ReviewDev />
         </Suspense>
       ) : (
         <App />
