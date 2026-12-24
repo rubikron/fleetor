@@ -85,3 +85,14 @@ fn the_worker_stepper_runs_to_the_seat_ceiling() {
     assert!(more(&eight), "eight is the ceiling (D-247):\n{eight}");
     assert!(eight.contains("worker 8"), "{eight}");
 }
+
+#[test]
+fn change_opens_the_fleet_panel_inline_above_start() {
+    let Some(all) = rendered() else { return };
+    let m = markup(&all, "with_sheet");
+    let (sheet, start) =
+        (m.find("probe-sheet").expect("the panel"), m.find("start__primary").unwrap());
+    assert!(sheet < start, "the panel sits under the fleet line, above Start (D-384):\n{m}");
+    assert!(m.contains(">done</button>"), "the link closes it:\n{m}");
+    assert!(!m.contains("scrim"), "no overlay:\n{m}");
+}

@@ -94,6 +94,7 @@ process.stdout.write(
       ready: panel({ config: config({}) }),
       dirty: panel({ config: config({ dirty: 2 }) }),
       none_installed: panel({ config: config({}), gate: GATE_NONE }),
+      with_sheet: panel({ config: config({}), sheet: <section className="probe-sheet">seats</section> }),
       why_kept: whyFor({ harness: "alpha-cli", model: null, why: "spread across your plans" }, seat) ?? "",
       why_changed: whyFor({ harness: "beta-cli", model: null, why: "spread across your plans" }, seat) ?? "",
       why_none: whyFor(undefined, seat) ?? "(none)",
