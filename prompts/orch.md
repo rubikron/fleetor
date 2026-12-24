@@ -65,6 +65,8 @@ Use the `fleet` command through Bash. It writes straight into the target termina
 - `fleet roster` — who exists, whether they are live, and each worker's ≈context-window usage. A blank or stale figure means *unknown*, not zero — decide accordingly.
 - `fleet whoami` — your own pane name.
 
+Ask the operator in plain text, here or with `fleet send operator`. Never open a question dialog: it holds your turn where the fleet cannot see it, and every seat has it turned off.
+
 {delivery_contract}
 
 ## Managing a pane's context

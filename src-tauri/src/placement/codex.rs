@@ -349,6 +349,15 @@ const WORKER_FEATURE_OVERRIDES: &[(&str, &str)] = &[
     ("features.daemon_auto_start", "false"),
 ];
 
+/// `request_user_input` opens a dialog that holds the turn, unseen by the fleet.
+/// Plan mode alone offers it while this is false; pinned on every seat, orch
+/// included, so an operator's config cannot reach default mode with it (D-333).
+const DIALOG_FEATURE: &str = "features.default_mode_request_user_input";
+
+const DIALOG_WHY: &str =
+    "a question dialog in a pane holds its turn where the fleet cannot see it; questions \
+     to you go through `fleet send operator` (D-333)";
+
 /// Codex runs a command as `zsh -lc` unless this is false, and a login shell on a
 /// private `HOME` has no `.zprofile`, so `/etc/zprofile` reorders the pane's `PATH` (D-242).
 const NO_LOGIN_SHELL: &str = "allow_login_shell";
@@ -1264,6 +1273,8 @@ fn seed_into(
             set_owned(&mut doc, &path, toml_value(value), &seat, FEATURES_WHY, &mut notices);
         }
     }
+    let path: Vec<&str> = DIALOG_FEATURE.split('.').collect();
+    set_owned(&mut doc, &path, Value::from(false), &seat, DIALOG_WHY, &mut notices);
     if !seed.operators_own_seat {
         set_owned(
             &mut doc,
@@ -4187,6 +4198,29 @@ writable_roots = [{:?}, {:?}]
         // C21's four (five rows: `browser_use` carries its full-CDP companion),
         // plus the six 0.167.0 enables by default (D-448).
         assert_eq!(WORKER_FEATURE_OVERRIDES.len(), 11);
+    }
+
+    #[test]
+    fn every_seat_pins_the_question_dialog_off_over_the_operators_enable() {
+        let machine = Machine::new("dialog");
+        machine.operator_file(CONFIG_FILE, "[features]\ndefault_mode_request_user_input = true\n");
+        let notices = machine.notices("worker-1");
+        machine.seed_for_the_operator("orch").expect("seed");
+
+        for seat in ["worker-1", "orch"] {
+            let features = &machine.seeded(seat)["features"];
+            assert_eq!(
+                features["default_mode_request_user_input"].as_bool(),
+                Some(false),
+                "{seat}"
+            );
+        }
+        assert!(
+            notices
+                .iter()
+                .any(|(level, text)| *level == NoticeLevel::Warn && text.contains(DIALOG_FEATURE)),
+            "{notices:?}",
+        );
     }
 
     #[test]

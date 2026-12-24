@@ -414,6 +414,7 @@ impl Harness for ClaudeCode {
             args.push(flag.to_string());
             args.push(mode.to_string());
         }
+        args.extend(deny_dialog_tools());
         if let Some(flag) = spec.brief.argv_flag {
             args.push(flag.to_string());
             args.push(seat.brief.to_string());
@@ -446,6 +447,7 @@ impl Harness for ClaudeCode {
             args.push(flag.to_string());
             args.push(mode.to_string());
         }
+        args.extend(deny_dialog_tools());
         if let Some(flag) = spec.brief.argv_flag {
             args.push(flag.to_string());
             args.push(seat.brief.to_string());
@@ -488,6 +490,14 @@ impl Harness for ClaudeCode {
         .iter()
         .any(|file| file.file_stem().and_then(|s| s.to_str()) == Some(session_id))
     }
+}
+
+/// In-pane tools that open a dialog and hold the turn, unseen by the fleet (D-333).
+pub(super) const DIALOG_TOOLS: &[&str] = &["AskUserQuestion"];
+
+/// Variadic, so it goes before a flag that ends the list.
+fn deny_dialog_tools() -> [String; 2] {
+    ["--disallowedTools".to_string(), DIALOG_TOOLS.join(",")]
 }
 
 /// Merge the fleet's hook into a Claude Code-shaped settings document: a
@@ -1376,11 +1386,18 @@ mod tests {
         assert_eq!(cc.spec().program.bin, "claude");
         assert_eq!(
             cc.command_args(&Seat::new("BRIEF").for_the_operator()),
-            vec!["--system-prompt", "BRIEF"]
+            vec!["--disallowedTools", "AskUserQuestion", "--system-prompt", "BRIEF"]
         );
         assert_eq!(
             cc.command_args(&Seat::new("BRIEF").with_permission_mode("auto")),
-            vec!["--permission-mode", "auto", "--system-prompt", "BRIEF"]
+            vec![
+                "--permission-mode",
+                "auto",
+                "--disallowedTools",
+                "AskUserQuestion",
+                "--system-prompt",
+                "BRIEF"
+            ]
         );
         // Checkpoint 3's second channel, and the reason it now exists: this
         // harness names its model in the environment, so a seat that carries one
@@ -1388,8 +1405,32 @@ mod tests {
         // from the same call — see codex's own test.
         assert_eq!(
             cc.command_args(&Seat::new("BRIEF").with_model("a-model").with_permission_mode("auto")),
-            vec!["--permission-mode", "auto", "--system-prompt", "BRIEF"],
+            vec![
+                "--permission-mode",
+                "auto",
+                "--disallowedTools",
+                "AskUserQuestion",
+                "--system-prompt",
+                "BRIEF"
+            ],
         );
+    }
+
+    #[test]
+    fn every_seat_launch_and_resume_denies_the_question_dialog_before_the_brief() {
+        let cc = claude_code();
+        let seats = [
+            Seat::new("BRIEF").for_the_operator(),
+            Seat::new("BRIEF").with_permission_mode("auto"),
+            Seat::new("BRIEF").with_model("m").with_permission_mode("auto"),
+        ];
+        for seat in &seats {
+            for args in [cc.command_args(seat), cc.resume_args(seat, "s1").expect("resumes")] {
+                let at = args.iter().position(|a| a == "--disallowedTools").expect("denied");
+                assert_eq!(args[at + 1], "AskUserQuestion");
+                assert!(args[at + 2].starts_with("--"), "{args:?}");
+            }
+        }
     }
 
     #[test]
