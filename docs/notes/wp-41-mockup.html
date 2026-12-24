@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WP-41 Open fleet protocol — plan and mockups</title>
+<style>
+:root {
+  --bg: #f7f2ea; --surface: #efe7d8; --surface-2: #e9dfcd;
+  --fg: #2b2318; --fg-dim: #453c30; --fg-mute: #5a5244;
+  --coral: #a84c2a; --gold: #93691f; --green: #4f7a3d;
+  --border: #d9c9a8; --border-soft: #e3d6b9;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --t-label: 0.72rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1813; --surface: #201d18; --surface-2: #29251e;
+    --fg: #e9e7e2; --fg-dim: #c2baae; --fg-mute: #b6aa96;
+    --coral: #d97757; --gold: #c69a4e; --green: #7fa36a;
+    --border: #383229; --border-soft: #2c2720; color-scheme: dark;
+  }
+}
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans); line-height: 1.55; }
+.page { max-width: 68rem; margin-inline: auto; padding: 40px 20px 72px; display: flex; flex-direction: column; gap: 48px; }
+section { display: flex; flex-direction: column; gap: 16px; }
+h1, h2, h3, p, ul, ol { margin: 0; }
+h1 { font-size: 2rem; line-height: 1.15; }
+h2 { font-size: 1.5rem; }
+h3 { font-size: 1.05rem; }
+.part { border-top: 2px solid var(--fg); padding-top: 24px; }
+.prose { max-width: 68ch; color: var(--fg-dim); }
+.label { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-mute); }
+code, .mono { font-family: var(--mono); font-size: 0.9em; }
+table { border-collapse: collapse; width: 100%; font-size: 0.875rem; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-top: 1px solid var(--border-soft); }
+th { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-mute); border-top: 0; border-bottom: 1px solid var(--border); }
+td.n { font-family: var(--mono); color: var(--fg-mute); white-space: nowrap; }
+.tag { font-family: var(--mono); font-size: var(--t-label); border-radius: 999px; padding: 1px 8px; white-space: nowrap; border: 1px solid var(--border); color: var(--fg-dim); }
+.tag.ok { border-color: var(--green); color: var(--green); }
+.tag.ask { border-color: var(--coral); color: var(--coral); font-weight: 600; }
+.term { font-family: var(--mono); font-size: 0.78rem; background: var(--surface-2); border-radius: 6px; padding: 12px 14px; color: var(--fg-dim); white-space: pre; overflow-x: auto; line-height: 1.6; }
+.term b { color: var(--fg); font-weight: 600; }
+.term i { color: var(--fg-mute); font-style: normal; }
+.diff { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
+.diff div { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; font-size: 0.85rem; display: flex; flex-direction: column; gap: 6px; }
+.diff .gone { text-decoration: line-through; color: var(--fg-mute); }
+/* mock window */
+.mock { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; font-family: var(--mono); font-size: 0.8rem; min-width: 820px; }
+.mock-wrap { overflow-x: auto; }
+.bar { padding: 7px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: var(--t-label); color: var(--fg-mute); }
+.body { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.row { display: grid; grid-template-columns: 2.4rem minmax(0,1fr) 6rem 6.6rem 17rem; gap: 10px; align-items: baseline; padding: 8px 4px; border-top: 1px solid var(--border-soft); }
+.row:first-child { border-top: 0; }
+.id { color: var(--fg-mute); }
+.title { font-family: var(--sans); font-weight: 600; color: var(--fg); }
+.title small { display: block; font-weight: 400; color: var(--fg-mute); font-size: 0.75rem; font-family: var(--mono); }
+.own { color: var(--fg); }
+.own.none { color: var(--fg-mute); }
+.st-ip { color: var(--gold); } .st-done { color: var(--green); } .st-pl { color: var(--fg-mute); }
+.strip { display: flex; gap: 3px; align-items: center; font-size: 0.68rem; }
+.strip span { padding: 1px 6px; border-radius: 3px; border: 1px solid var(--border); color: var(--fg-mute); }
+.strip span.r { color: var(--fg); border-color: var(--fg-mute); }
+.strip span.d { color: var(--bg); background: var(--fg-mute); border-color: var(--fg-mute); }
+.strip span.b { color: var(--fg); border-color: var(--fg); border-style: dashed; }
+.strip span.cur { font-weight: 700; } .strip span.d.cur { background: var(--fg); border-color: var(--fg); }
+.strip em { color: var(--border); font-style: normal; }
+.chip { font-size: var(--t-label); border-radius: 999px; padding: 1px 7px; border: 1px solid var(--border); white-space: nowrap; }
+.chip.ok { color: var(--fg-dim); }
+.chip.bad { color: var(--fg); border-color: var(--fg); font-weight: 700; }
+.chip.warn { color: var(--gold); border-color: var(--gold); }
+.files { color: var(--fg-mute); font-size: 0.72rem; }
+.overlap { color: var(--fg); font-size: 0.72rem; text-decoration: underline dotted; }
+.detail { display: grid; grid-template-columns: minmax(0,1fr) 16rem; }
+.detail .main { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; border-right: 1px solid var(--border); }
+.detail .side { padding: 14px; background: var(--surface); display: flex; flex-direction: column; gap: 10px; }
+.k { font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-mute); }
+.v { color: var(--fg-dim); font-family: var(--sans); font-size: 0.85rem; }
+.v.m { font-family: var(--mono); font-size: 0.78rem; }
+.crit { border: 1px solid var(--border); border-radius: 6px; }
+.crit div { display: grid; grid-template-columns: 4.6rem minmax(0,1fr); gap: 10px; padding: 7px 10px; border-top: 1px solid var(--border-soft); font-family: var(--sans); font-size: 0.85rem; color: var(--fg-dim); }
+.crit div:first-child { border-top: 0; }
+.crit .kind { font-family: var(--mono); font-size: var(--t-label); text-transform: uppercase; color: var(--fg-mute); }
+.tl { display: flex; flex-direction: column; gap: 6px; border-left: 2px solid var(--border); padding-left: 12px; font-size: 0.78rem; color: var(--fg-dim); }
+.tl .old { color: var(--fg-mute); }
+.ig { display: grid; grid-template-columns: 8rem minmax(0,1fr) 9rem 9rem minmax(0,1.2fr); gap: 10px; padding: 8px 4px; border-top: 1px solid var(--border-soft); align-items: baseline; }
+.ig.h { font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-mute); border-top: 0; border-bottom: 1px solid var(--border); }
+.state { font-weight: 700; }
+.state.conflict, .state.stale, .state.ready { color: var(--fg); }
+.state.merged { color: var(--fg); } .state.none { color: var(--fg-mute); }
+.sb { display: grid; grid-template-columns: 9rem repeat(6, 5.4rem); gap: 8px; padding: 6px 4px; border-top: 1px solid var(--border-soft); }
+.sb.h { font-size: var(--t-label); text-transform: uppercase; letter-spacing: 0.05em; color: var(--fg-mute); border-top: 0; border-bottom: 1px solid var(--border); }
+.sb .gone { text-decoration: line-through; color: var(--fg-mute); }
+.cap { font-size: 0.85rem; color: var(--fg-dim); max-width: 72ch; }
+.brief { border-left: 3px solid var(--gold); padding: 4px 0 4px 16px; font-size: 0.9rem; color: var(--fg-dim); max-width: 72ch; display: flex; flex-direction: column; gap: 8px; }
+.brief h4 { margin: 0; font-size: 0.95rem; color: var(--fg); }
+ol.plan { padding-left: 1.4rem; display: flex; flex-direction: column; gap: 8px; font-size: 0.9rem; color: var(--fg-dim); max-width: 74ch; }
+</style>
+</head>
+<body>
+<main class="page">
+
+<section>
+  <span class="label">WP-41 · S2 · approved 2026-12-23 (later changes: #2, #10)</span>
+  <h1>Open fleet protocol: the whole plan</h1>
+  <p class="prose">Everything WP-41 changes, in one place. Rows marked <span class="tag ok">agreed</span> you already approved in conversation. Rows marked <span class="tag ok">agreed</span> are my recommendations for the branches we didn't discuss. One yes covers all of them; or name the numbers you want changed.</p>
+</section>
+
+<!-- ============================================================ -->
+<section class="part">
+  <h2>1 · Decisions</h2>
+  <table>
+    <tr><th>#</th><th>Decision</th><th></th></tr>
+    <tr><td class="n">1</td><td>Paired <code>&lt;!-- section:X --&gt;</code> markers for order, scout, limits and diagrams. <code>render()</code> strips them. Committed as <code>95730c6</code>.</td><td><span class="tag ok">agreed</span></td></tr>
+    <tr><td class="n">2</td><td>Workers never merge. A worker tags the task <code>integrate</code> and asks orch, and orch merges into the fleet's integration worktree (D-326). A single merger never races; no <code>fleet merge</code> verb.</td><td><span class="tag ok">agreed</span></td></tr>
+    <tr><td class="n">3</td><td><code>fleet done</code> sends orch one line; the full receipt (check, exit, tail) lives only on the task.</td><td><span class="tag ok">agreed</span></td></tr>
+    <tr><td class="n">4</td><td><b>Accepted</b> = the latest receipt passed and its commit is in integration or already in trunk. A task with nothing to merge counts on its receipt alone.</td><td><span class="tag ok">agreed</span></td></tr>
+    <tr><td class="n">5</td><td>The board is for visibility. It keeps only integrity checks (a goal is never taken up, a status must be a known word, an outcome is required) and protection for the operator's own records. Anyone may take over, mark done, drop, edit or remove anything else, and the chain records who did. <code>--to</code> is gone; the owner is whoever claimed.</td><td><span class="tag ok">agreed</span></td></tr>
+    <tr><td class="n">6</td><td><b>Claim = <code>fleet task take 14 --files … --approach "…" [--out "…"]</code>.</b> It records the claim with its declared files and broadcasts one backbrief to every pane, the way <code>fleet done</code> already pairs a message with a chain entry. Running it again as the owner updates the files and re-broadcasts. <code>update --status in-progress</code> still parses, but the brief teaches <code>take</code>.</td><td><span class="tag ok">agreed</span></td></tr>
+    <tr><td class="n">7</td><td><b>Overlap query = <code>fleet task overlap [14]</code></b>, under <code>task</code> so the verb list stays the same length. It lists other seats' in-progress tasks whose declared files match mine; a directory matches everything under it. It reads only, and the app never sends anyone an overlap message (D-110). For S5's overview, a <code>overlaps(board)</code> helper in <code>ui/src/fleet/</code>.</td><td><span class="tag ok">agreed</span></td></tr>
+    <tr><td class="n">8</td><td><b>Kill criterion:</b> an optional <code>--kill "…"</code> on post, shown on the task. When it trips, the owner runs <code>fleet task release 14 --kill --why …</code>. The resulting <code>released</code> entry with <code>killed: true</code> is the data S5 turns into a needs-you item.</td><td><span class="tag ok">agreed</span></td></tr>
+    <tr><td class="n">9</td><td><code>fleet task post</code> needs only <code>--outcome</code>. <code>--crit-t</code>, <code>--crit-s</code> and <code>--kill</code> are optional, goals included. A worker may open a goal, and orch's tasks no longer need <code>--parent</code>.</td><td><span class="tag ok">agreed</span></td></tr>
+    <tr><td class="n">10</td><td>Action tags: <code>fleet task comment 14 --tag &lt;tag&gt; "…"</code>, open vocabulary, <code>fleet task tags</code> lists them; labels only (D-324).</td><td><span class="tag ok">agreed</span></td></tr>
+    <tr><td class="n">11</td><td><b>Scoreboard:</b> <i>accepted</i> as in #4. <i>Rework</i> = a worker's release, or a failed receipt before the final passing one. Removed: reviews met / rework / given, the reviewer record, check gap and <code>verdicts</code>. Old <code>reviewed</code> and <code>reviewer-set</code> entries still parse, show in the chain as history, and count toward nothing. A commit that can't be read counts as <i>receipt only</i>, never as accepted.</td><td><span class="tag ok">agreed</span></td></tr>
+    <tr><td class="n">12</td><td>UI as in section 4, ink only per D-258 (S5 raised the same point and agrees): a four-step strip, Integration states without review, no ticks on the task page, no Reviewer or Owner fields in the task form, no reviewer line on pane cards.</td><td><span class="tag ok">agreed</span></td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ -->
+<section class="part">
+  <h2>2 · A worker's loop, end to end</h2>
+  <p class="cap">Nothing here waits on orch or on a peer. Each command records a fact or sends a message, and none of them gates anything.</p>
+<div class="term"><i># see what's open and who is near the files</i>
+<b>$ fleet task list --open</b>
+14  planned      —         Parser accepts trailing commas
+15  in-progress  worker-3  Error messages name the line    files: src/parser/error.rs
+<b>$ fleet task overlap --files src/parser/</b>
+15  worker-3  src/parser/error.rs   (yours: src/parser/)
+
+<i># claim and backbrief in one move: recorded on 14, broadcast to every pane</i>
+<b>$ fleet task take 14 --files src/parser/lex.rs --files tests/parse.rs \
+    --approach "extend the list rule in lex.rs; one test per position" --out "error.rs (worker-3)"</b>
+taken 14 · backbrief accepted by orch, worker-1, worker-3
+
+<i># every other pane sees:</i>
+[fleet · worker-2 → all] [backbrief] 14 Parser accepts trailing commas
+  approach: extend the list rule in lex.rs; one test per position
+  files: src/parser/lex.rs, tests/parse.rs · not touching: error.rs (worker-3)
+
+<i># finish: commit, receipt, merge</i>
+<b>$ git commit -am "parser: trailing commas"</b>
+<b>$ fleet done 14 "cargo test -p parser"</b>
+accepted        <i># orch got: [receipt] 14 · fleet/w2 @ 3f9a1c2 · exit 0 — fleet task show 14</i>
+<b>$ fleet task comment 14 --tag integrate "trailing commas, tests green"</b>
+recorded 14
+<b>$ fleet send orch "14 ready to integrate"</b>
+accepted        <i># orch merges into the fleet's integration worktree and tags 14 integrated</i></div>
+</section>
+
+<!-- ============================================================ -->
+<section class="part">
+  <h2>3 · Verb surface</h2>
+  <div class="diff">
+    <div><span class="label">removed</span>
+      <code class="gone">fleet task review 14 --met / --not-met</code>
+      <code class="gone">post --reviewer, edit --reviewer</code>
+      <code class="gone">post --to</code>
+    </div>
+    <div><span class="label">added</span>
+      <code>fleet task comment --tag</code>, <code>fleet task tags</code>
+      <code>fleet task take &lt;n&gt; --files --approach [--out]</code>
+      <code>fleet task overlap [&lt;n&gt;] [--files]</code>
+      <code>post --kill</code>, <code>release --kill</code>
+    </div>
+    <div><span class="label">changed</span>
+      <code>post</code>: only <code>--outcome</code> required
+      <code>done</code>: one line to orch
+      permission refusals: only integrity and the operator's records
+    </div>
+  </div>
+  <p class="cap">Per the checklist, every verb change lands in one commit: both prompt files, <code>VERBS</code>, the clap enum and the pinned tests.</p>
+</section>
+
+<!-- ============================================================ -->
+<section class="part">
+  <h2>4 · Screens</h2>
+
+  <h3>4a · Task board rows</h3>
+  <p class="cap">The owner comes from the claim. Each row shows its declared files and the overlap marker, the latest receipt chip, and the four-step strip. There are no verdict chips.</p>
+  <div class="mock-wrap"><div class="mock">
+    <div class="bar">Tasks · goal 11 · Parser is forgiving</div>
+    <div class="body">
+      <div class="row"><span class="id">14</span><span class="title">Parser accepts trailing commas<small>src/parser/lex.rs · tests/parse.rs</small></span><span class="own">worker-2</span><span class="st-done">done</span>
+        <span class="strip"><span class="d">claimed</span><em>›</em><span class="d">receipt</span><em>›</em><span class="d cur">integration</span><em>›</em><span>trunk</span></span></div>
+      <div class="row"><span class="id">15</span><span class="title">Error messages name the line<small>src/parser/error.rs · <span class="overlap">overlaps worker-4: src/parser/</span></small></span><span class="own">worker-3</span><span class="st-ip">in-progress</span>
+        <span class="strip"><span class="r">claimed</span><em>›</em><span class="b cur">receipt: exit 101</span><em>›</em><span>integration</span><em>›</em><span>trunk</span></span></div>
+      <div class="row"><span class="id">16</span><span class="title">Write the grammar note<small>docs/grammar.md</small></span><span class="own">worker-1</span><span class="st-done">done</span>
+        <span class="strip"><span class="d">claimed</span><em>›</em><span class="d">receipt</span><em>›</em><span class="d">integration</span><em>›</em><span class="d cur">trunk</span></span></div>
+      <div class="row"><span class="id">17</span><span class="title">Survey how other parsers report recovery<small>no files declared · nothing to merge</small></span><span class="own">worker-4</span><span class="st-done">done</span>
+        <span class="strip"><span class="d">claimed</span><em>›</em><span class="d cur">receipt</span><em>›</em><span>integration</span><em>›</em><span class="d">trunk</span></span></div>
+      <div class="row"><span class="id">18</span><span class="title">Fuzz the lexer<small>kill: still crashing after two attempts → stop and report</small></span><span class="own none">open</span><span class="st-pl">planned</span>
+        <span class="strip"><span>claimed</span><em>›</em><span>receipt</span><em>›</em><span>integration</span><em>›</em><span>trunk</span></span></div>
+    </div>
+  </div></div>
+  <p class="cap">Strip rule, ink only (D-258: colour and motion mean only needs-you): a filled step is reached, the darkest is current, and a failed receipt is a dashed step labelled with its exit. The step data carries state and label; tone is up to the renderer, so S5's overview and Tasks draw it the same way. Row 17 shows a task with no code: the receipt names a commit trunk already holds, so trunk lights and it counts as accepted (#4).</p>
+
+  <h3>4b · Task page</h3>
+  <div class="mock-wrap"><div class="mock">
+    <div class="bar">Task 14 · Parser accepts trailing commas</div>
+    <div class="detail">
+      <div class="main">
+        <span class="strip"><span class="d">claimed</span><em>›</em><span class="d">receipt</span><em>›</em><span class="d cur">integration</span><em>›</em><span>trunk</span></span>
+        <div class="crit">
+          <div><span class="kind">outcome</span><span>Lists, maps and call args accept a trailing comma.</span></div>
+          <div><span class="kind">check</span><span><code>cargo test -p parser</code> <span class="files">(optional; written by orch)</span></span></div>
+          <div><span class="kind">kill</span><span>— none set</span></div>
+        </div>
+        <span class="k">Backbrief</span>
+        <span class="v">extend the list rule in lex.rs; one test per position · not touching: error.rs (worker-3)</span>
+        <span class="k">Chain</span>
+        <div class="tl">
+          <span>worker-2 took it · files src/parser/lex.rs, tests/parse.rs · backbrief sent to 3 panes</span>
+          <span>worker-2 receipt · <code>cargo test -p parser</code> <span class="chip ok">exit 0</span> fleet/w2 @ 3f9a1c2</span>
+          <span>worker-2 merged 3f9a1c2 into fleet/integration</span>
+          <span>worker-2 marked it done</span>
+          <span class="old">worker-3 reviewed it: met <span class="files">(older run — review has since been removed)</span></span>
+        </div>
+      </div>
+      <div class="side">
+        <span class="k">Owner</span><span class="v m">worker-2 (claimed)</span>
+        <span class="k">Files</span><span class="v m">src/parser/lex.rs<br>tests/parse.rs</span>
+        <span class="k">Overlap</span><span class="v m">none</span>
+        <span class="k">Latest receipt</span><span class="v m"><span class="chip ok">exit 0</span> at tip</span>
+        <span class="k">Accepted</span><span class="v m">yes · passed and in integration</span>
+      </div>
+    </div>
+  </div></div>
+  <p class="cap">The criteria are plain text with no ✓ or ○, because nothing judges them any more (D-224 amended). The reviewer line is gone from the side panel. Old verdicts stay visible in the chain as history.</p>
+
+  <h3>4c · Integration view</h3>
+  <p class="cap">States, first match wins: <b>conflict › receipt stale › merged › nothing to land › needs a passing receipt › predicting › ready</b>. "Waiting on review" is gone. "Predicting" covers a conflict prediction that is still pending or couldn't be measured, and shows the reason. Workers do the merging, so this view is for reading. The "merged, no receipt" flag stays; "merged, no verdict" is gone.</p>
+  <div class="mock-wrap"><div class="mock">
+    <div class="bar">Integration · fleet/&lt;target&gt;/&lt;session&gt;/integration</div>
+    <div class="body">
+      <div class="ig h"><span>seat</span><span>task</span><span>receipt</span><span>state</span><span>why</span></div>
+      <div class="ig"><span>worker-3</span><span>15 Error messages name the line</span><span><span class="chip bad">exit 101</span></span><span class="state conflict">conflict</span><span class="files">src/parser/lex.rs with integration</span></div>
+      <div class="ig"><span>worker-4</span><span>19 Recovery after bad token</span><span><span class="chip ok">exit 0</span></span><span class="state stale">receipt stale</span><span class="files">2 commits since the receipt</span></div>
+      <div class="ig"><span>worker-2</span><span>14 Parser accepts trailing commas</span><span><span class="chip ok">exit 0</span></span><span class="state merged">merged</span><span class="files">at receipt</span></div>
+      <div class="ig"><span>worker-1</span><span>20 Lexer benchmarks</span><span>—</span><span class="state none">needs a passing receipt</span><span class="files">3 ahead · no receipt yet</span></div>
+      <div class="ig"><span>worker-5</span><span>21 Span tracking</span><span><span class="chip ok">exit 0</span></span><span class="state ready">ready</span><span class="files">clean prediction · orch can merge on request</span></div>
+    </div>
+  </div></div>
+
+  <h3>4d · Scoreboard</h3>
+  <div class="mock-wrap"><div class="mock">
+    <div class="bar">Scoreboard · columns</div>
+    <div class="body">
+      <div class="sb h"><span>setup</span><span>claimed</span><span>accepted</span><span>receipt only</span><span>rework</span><span class="gone">reviews</span><span class="gone">check gap</span></div>
+      <div class="sb"><span>claude · opus</span><span>12</span><span>9</span><span>2</span><span>1</span><span class="gone">—</span><span class="gone">—</span></div>
+      <div class="sb"><span>codex · gpt</span><span>8</span><span>5</span><span>2</span><span>1</span><span class="gone">—</span><span class="gone">—</span></div>
+    </div>
+  </div></div>
+  <p class="cap">The drill-in loses its reviewer block. Survival after trunk stays. <i>Receipt only</i> now means passed but not yet merged, or a commit that couldn't be read.</p>
+
+  <h3>4e · Small removals</h3>
+  <p class="cap">TaskForm drops its Owner and Reviewer fields and gains an optional Kill field. Pane cards drop "reviewing 14". The Feed keeps rendering old <code>reviewed</code> entries and adds "took 14 · 2 files", "merged 14" and "released 14 (kill)". The flag list drops "no verdict". <code>now.ts</code> drops <code>awaitingVerdict</code>.</p>
+</section>
+
+<!-- ============================================================ -->
+<section class="part">
+  <h2>5 · The briefs, in excerpt</h2>
+  <p class="cap">The full rewrite lands with the code. These excerpts set the tone. I'll measure brief size in bytes before and after (D-053); I expect it to shrink, since the review sections go.</p>
+  <div class="brief">
+    <h4>orch · "Your job"</h4>
+    <p>You are the fleet's mentor, not its dispatcher. You turn the operator's ideas into the order, post the first tasks as a starting point, and then watch the whole. Workers claim tasks themselves and merge their own work; you do not assign, collect or approve. Step in when two workers collide, when a question is about intent, or when someone needs context, an answer or a teammate. A worker messaging the operator directly is sanctioned.</p>
+  </div>
+  <div class="brief">
+    <h4>worker · "Claiming work"</h4>
+    <p>Nobody hands out tasks. Pick an open one that serves the goal, check <code>fleet task overlap</code>, then claim it with <code>fleet task take</code>: that records you as its owner and broadcasts your backbrief (goal, approach, files, out of scope) once, before you edit. If you need to take over a task someone else holds, message them first; the board records the takeover either way.</p>
+  </div>
+  <div class="brief">
+    <h4>worker · "Finishing"</h4>
+    <p>Commit, then <code>fleet done 14 "&lt;check&gt;"</code>: the receipt goes on the task and orch gets one line. With code to land, tag it <code>integrate</code> and ask orch. Without code to land, the receipt is the finish. Want a second pair of eyes? Ask a peer to look, as an ordinary message.</p>
+  </div>
+  <div class="brief">
+    <h4>both · section:diagrams</h4>
+    <p>Draw diagrams as one self-contained HTML file saved in your worktree, named <code>*.diagram.html</code>: inline CSS and SVG only, with no external scripts, fonts or Mermaid. The operator sees them beside your chat.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="part">
+  <h2>6 · Build order</h2>
+  <ol class="plan">
+    <li><b>Review out.</b> Remove the producers, verbs, flags and fields; keep the parser; update the strip, Integration view, task page, form, cards, Feed and Scoreboard (#11, #12); briefs and pinned tests in the same commit.</li>
+    <li><b>Board as visibility.</b> Strip the permission checks down (#5); remove <code>--to</code>; make post need only <code>--outcome</code>; add <code>--kill</code> (#8, #9).</li>
+    <li><b>Claim and overlap.</b> <code>task take</code> with files and the backbrief broadcast; <code>task overlap</code>; the <code>overlaps()</code> helper for S5 (#6, #7).</li>
+    <li><b>Merge and receipts.</b> orch merges on request; tags; the one-line receipt; accepted from git in the main tally (#2–#4, #10).</li>
+    <li><b>Mentor brief pass.</b> The orch rewrite, section:diagrams, brief-size measurement, <code>fleet-comms-map.md</code>, decision files, doc status.</li>
+    <li><b>Then WP-40</b> (growing fleet) in this same session, per its own doc.</li>
+  </ol>
+  <p class="cap">Each step is its own PR, green on <code>cargo test</code>, clippy <code>-D warnings</code> and the frontend build. I'll report each step when it lands, not each edit along the way.</p>
+</section>
+
+</main>
+</body>
+</html>
