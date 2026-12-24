@@ -27,6 +27,8 @@ const OPERATOR_CONFIG: &str = ".config/opencode/opencode.json";
 const CONTENT_ENV: &str = "OPENCODE_CONFIG_CONTENT";
 /// The shape `debug agents` reports a resolved posture in (D-149).
 const AGENTS_SCHEMA: &str = "agents[].permissions[action,resource,effect]";
+/// In-pane tools that open a dialog and hold the turn, unseen by the fleet (D-333).
+pub(super) const DIALOG_TOOLS: &[&str] = &["question"];
 
 pub const OPENCODE_SPEC: HarnessSpec = HarnessSpec {
     name: "opencode",
@@ -151,6 +153,9 @@ fn seat_config(prompt: &str, model: Option<&str>) -> Value {
     }
     for (key, value) in OPENCODE_SPEC.posture.sandbox_keys {
         set_path(&mut root, key, json!(value));
+    }
+    for tool in DIALOG_TOOLS {
+        root["permission"][tool] = json!("deny");
     }
     root
 }
@@ -628,6 +633,7 @@ mod tests {
         assert_eq!(config["model"], "p/m");
         assert_eq!(config["permission"]["*"], "allow");
         assert_eq!(config["permission"]["external_directory"], "deny");
+        assert_eq!(config["permission"]["question"], "deny");
         assert!(seat_config("BRIEF", None).get("model").is_none());
     }
 
@@ -676,6 +682,32 @@ mod tests {
         let sessions = std::fs::read_to_string(config.join(SESSIONS_PLUGIN_FILE)).unwrap();
         assert!(sessions.contains(&json!(config.join("sessions")).to_string()));
         assert_eq!(std::fs::read_to_string(&operator).unwrap(), mine);
+        let _ = std::fs::remove_dir_all(&scratch);
+    }
+
+    #[test]
+    fn every_seat_denies_the_question_dialog_over_the_operators_allow() {
+        let scratch = std::env::temp_dir()
+            .join(format!("fleetor-opencode-question-{}", fleetor_core::time::now_ms()));
+        let home = scratch.join("home");
+        let operator = home.join(OPERATOR_CONFIG);
+        std::fs::create_dir_all(operator.parent().unwrap()).unwrap();
+        std::fs::write(&operator, r#"{"permission":{"question":"allow"}}"#).unwrap();
+        let (config, cwd) = (scratch.join("seat"), scratch.join("work"));
+        std::fs::create_dir_all(&cwd).unwrap();
+
+        opencode()
+            .seed_config_dir(&Seed::new(&config, &cwd, Some(&home)).with_brief("BRIEF"))
+            .expect("seed");
+        let seeded: Value =
+            serde_json::from_str(&std::fs::read_to_string(config.join("opencode.json")).unwrap())
+                .unwrap();
+        assert_eq!(seeded["permission"]["question"], "deny");
+        for seat in [Seat::new("BRIEF"), Seat::new("BRIEF").for_the_operator()] {
+            let env = opencode().pane_env(&seat);
+            let content: Value = serde_json::from_str(&env[0].1).unwrap();
+            assert_eq!(content["permission"]["question"], "deny");
+        }
         let _ = std::fs::remove_dir_all(&scratch);
     }
 
