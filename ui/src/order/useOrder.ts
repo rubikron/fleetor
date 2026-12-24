@@ -15,7 +15,8 @@ function act(action: OrderAction): Promise<OrderView> {
 }
 
 /// The run's order, refreshed on every order event in the run log (D-340).
-export function useOrder() {
+/// `stop` is the app's own Stop fleet path, so a shelved run ends like a stopped one.
+export function useOrder(stop: () => Promise<void>) {
   const [order, setOrder] = useState<OrderView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,12 +62,12 @@ export function useOrder() {
       }
     })();
 
-  // D-344: recorded first; stopping the fleet is S5's `fleet_stop` once it lands.
+  // D-344: recorded first, then the fleet stops.
   const shelve = () =>
     guarded(async () => {
       if (!(await run({ action: "shelve" }))) return;
       try {
-        await invoke("fleet_stop");
+        await stop();
       } catch {
         setError("Shelved. Stop the fleet to end the run.");
       }

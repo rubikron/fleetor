@@ -176,7 +176,7 @@ export function OrderPanel({
   add(
     "Intent",
     <>
-      <div className="order__yours">YOURS · ONLY YOU EDIT THIS</div>
+      <div className="order__yours">YOURS · ONLY YOU EDIT THE PURPOSE ABOVE AND THIS END STATE</div>
       <div className="order__done">
         <IntentValue
           label="End state"

@@ -49,7 +49,7 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
       </>
     );
   }
-  if (item.kind === "prompt" && seat) {
+  if (item.kind === "prompt" && seat && item.choices.length === 0) {
     return (
       <button type="button" className="btn" onClick={() => act.onReply(seat)}>
         Reply
