@@ -3033,10 +3033,10 @@ button.homepage__run:disabled { cursor: default; }
 .sidebar--collapsed .sidebar__nav { margin-top: auto; }
 .sidebar--collapsed .sidebar__footer { margin-top: 0; }
 .seat__overlap { margin-left: 0.4rem; color: var(--fg-dim); border: 1px solid var(--border); border-radius: 0.2rem; padding: 0 0.27rem; }
-/* After-run review (WP-45). Token names per S1 (D-300), with D-208 fallbacks until they merge. */
+/* After-run review (WP-45). S1 token names (D-300). */
 .rv-overlay { position: fixed; inset: 0; z-index: var(--z-sheet, 40); display: flex; justify-content: flex-end; background: var(--scrim, color-mix(in srgb, var(--bg-0) 55%, transparent)); }
-.rv-overlay > .rv { width: var(--sheet-w-wide, calc(100% - 5.5rem)); }
-.rv { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--sheet, var(--surface)); box-shadow: var(--elev-sheet, 0 0 0 1px var(--border)); color: var(--fg); font-size: var(--t-small); }
+.rv-overlay > .rv-frame { width: var(--sheet-w-wide); display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--sheet); box-shadow: var(--elev-sheet); }
+.rv { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; color: var(--fg); font-size: var(--t-small); }
 .rv-head { display: flex; align-items: baseline; gap: 12px; padding: 14px 24px 10px; border-bottom: 1px solid var(--border); }
 .rv-head h3 { margin: 0; font-size: var(--t-body); font-weight: 600; }
 .rv-head__meta { color: var(--fg-mute); font-family: var(--mono); font-size: 0.75rem; }

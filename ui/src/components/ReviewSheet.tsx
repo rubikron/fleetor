@@ -1,7 +1,7 @@
 // The after-run review (WP-45, D-256, D-403; look per S1's hi-fi, D-305).
 // Evidence in "order against outcome", every verdict once in "outcome and process".
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import type { Finding, Review, ReviewCounts, ReviewRow, StandingOrders } from "../fleet/review";
 
 const KIND: Record<Finding["kind"], string> = {
@@ -180,36 +180,17 @@ function Standing({ orders }: { orders: StandingOrders }) {
   );
 }
 
-export function ReviewSheet({
-  title,
-  meta,
+export function ReviewContent({
   review,
   error,
-  onClose,
-  headActions,
   orders,
 }: {
-  title: string;
-  meta?: string;
   review: Review | null;
   error?: string | null;
-  onClose: () => void;
-  /// Beside Close, for actions other sessions own (S1's run card).
-  headActions?: ReactNode;
   orders?: StandingOrders;
 }) {
   return (
-    <section className="rv" aria-label={`Review of ${title}`}>
-      <header className="rv-head">
-        <h3>{title}</h3>
-        {meta && <span className="rv-head__meta">{meta}</span>}
-        <span className="rv-head__grow" />
-        {headActions}
-        <button className="rv-btn" onClick={onClose}>
-          Close
-        </button>
-      </header>
-
+    <div className="rv">
       {error && <p className="rv-note">{error}</p>}
       {!review && !error && <p className="rv-note">Reading the archive…</p>}
 
@@ -301,6 +282,37 @@ export function ReviewSheet({
           </section>
         </div>
       )}
+    </div>
+  );
+}
+
+/// Standalone, with its own head: the dev route's frame.
+export function ReviewSheet({
+  title,
+  meta,
+  review,
+  error,
+  onClose,
+  orders,
+}: {
+  title: string;
+  meta?: string;
+  review: Review | null;
+  error?: string | null;
+  onClose: () => void;
+  orders?: StandingOrders;
+}) {
+  return (
+    <section className="rv-frame" aria-label={`Review of ${title}`}>
+      <header className="rv-head">
+        <h3>{title}</h3>
+        {meta && <span className="rv-head__meta">{meta}</span>}
+        <span className="rv-head__grow" />
+        <button className="rv-btn" onClick={onClose}>
+          Close
+        </button>
+      </header>
+      <ReviewContent review={review} error={error} orders={orders} />
     </section>
   );
 }

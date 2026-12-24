@@ -292,7 +292,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-402](D-402.md) | launch | alive | Land is offered only on the newest run of a fleet and lists every commit it merges |
 | [D-403](D-403.md) | launch | alive | the review's rows and counts: what each one measures |
 | [D-404](D-404.md) | launch | alive | standing orders live in targets/<slug>/standing-orders.json, start from templates, and are retired not deleted |
-| [D-405](D-405.md) | launch | alive | the review opens from History and a dev route until S5's shell merges, then as a wide sheet |
+| [D-405](D-405.md) | launch | alive | the review opens as a shell sheet from All runs and from the stopped run's panel; a dev route shows it with sample data |
 | [D-440](D-440.md) | WP-46 | alive | Continue reopens the same panes and pre-fills orch's message box with a draft from the goal, open tasks and accepted findings; nothing is sent until the operator sends it |
 | [D-441](D-441.md) | WP-46 | alive | a reopened seat comes back exactly as it was left, posture and phase included; Continue starts no new order round |
 | [D-442](D-442.md) | WP-46 | alive | integration worktrees and branches are per session; S4's clone layout (D-362) builds them and S8 consumes it |
