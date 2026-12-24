@@ -1519,6 +1519,31 @@ fn assert_fences(scratch: &Scratch, run: &dyn Fn(&str) -> std::process::Output) 
     ok("git log -1 --oneline && cat work.txt");
     std::fs::write(worktree.join("hello.c"), "int main(void) { return 0; }\n").unwrap();
     ok("/usr/bin/cc hello.c -o hello && ./hello");
+
+    // D-368: no worker reaches a service on the operator's loopback, proxied or not.
+    let port = local_service();
+    refused(&format!("curl -s -m3 --fail http://127.0.0.1:{port}/"));
+    refused(&format!("curl -s -m3 --fail --noproxy '*' http://127.0.0.1:{port}/"));
+    refused(&format!("curl -s -m3 --fail http://localhost:{port}/"));
+}
+
+/// A loopback HTTP service that answers every request with 200, on a free port.
+fn local_service() -> u16 {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let _ = stream.read(&mut [0u8; 1024]);
+            let _ = stream.write_all(b"HTTP/1.0 200 OK\r\ncontent-length: 2\r\n\r\nok");
+        }
+    });
+    let answered = std::process::Command::new("curl")
+        .args(["-s", "-m3", "--fail", &format!("http://127.0.0.1:{port}/")])
+        .output()
+        .unwrap();
+    assert!(answered.status.success(), "the service answers outside the sandbox");
+    port
 }
 
 /// The environment a worker's commands get that matters here: its own HOME, the system PATH.
