@@ -394,3 +394,10 @@
   color: var(--error, var(--red));
   background: var(--panel, var(--surface));
 }
+
+/* S1's edit cue for the operator's purpose (gate 2). */
+.order__title .order__value {
+  text-decoration: underline dashed var(--fg-mute);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
