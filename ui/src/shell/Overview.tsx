@@ -18,7 +18,7 @@ import {
   type PaneStatus,
 } from "../fleet/types";
 
-const NEEDS_YOU_STATES = new Set(["rate-limited", "errored", "exited"]);
+const NEEDS_YOU_STATES = new Set(["rate-limited", "permission", "errored", "exited"]);
 
 export interface NeedsYouActions {
   onOpenSeat: (pane: PaneId) => void;

@@ -12,6 +12,8 @@ import { ORCH, type PaneId, type PaneIdentity } from "../fleet/types";
 export interface PaneModes {
   mode: (pane: PaneId) => PaneMode;
   setMode: (pane: PaneId, mode: PaneMode) => void;
+  /// What an open permission dialog asks for (D-452).
+  permission: (pane: PaneId) => string | undefined;
   now: number;
 }
 
@@ -29,6 +31,7 @@ function usePaneBody(pane: PaneId, modes: PaneModes, side?: ReactNode) {
         items={chat.items}
         empty={chat.empty}
         modifiedMs={chat.modifiedMs}
+        permission={modes.permission(pane)}
         now={modes.now}
         onTerminal={() => modes.setMode(pane, "terminal")}
         side={side}

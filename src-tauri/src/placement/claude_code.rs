@@ -338,6 +338,19 @@ impl Harness for ClaudeCode {
         }
     }
 
+    /// Pending while the marker is newer than the transcript: an answer, a denial
+    /// or an Esc each append a line (D-452).
+    fn read_permission(&self, source: &crate::context_gauge::TranscriptSource) -> Option<String> {
+        let marker = source.config_dir.join(PERMISSION_FILE);
+        let asked = std::fs::metadata(&marker).and_then(|m| m.modified()).ok()?;
+        let written = latest_transcript(&project_dir(source), self.spec().transcript.file_ext)
+            .and_then(|t| std::fs::metadata(t).and_then(|m| m.modified()).ok());
+        if written.is_some_and(|w| w > asked) {
+            return None;
+        }
+        permission_ask(&std::fs::read_to_string(marker).ok()?, &source.cwd.display().to_string())
+    }
+
     fn read_spend(&self, dir: &Path) -> Result<SpendLedger, SpendGap> {
         read_spend_under(dir, self.spec().transcript.file_ext)
     }
@@ -393,6 +406,7 @@ impl Harness for ClaudeCode {
                 add_sandbox(root, sandbox);
             }
             capture_status_line(root, at.config_dir);
+            capture_permission(root, at.config_dir);
         })
     }
 
@@ -572,14 +586,57 @@ fn capture_status_line(root: &mut serde_json::Map<String, serde_json::Value>, co
     if root.get("statusLine").is_some_and(|v| !ours(v)) {
         return;
     }
-    let file = config_dir.join(STATUS_FILE).display().to_string().replace('\'', "'\\''");
     root.insert(
         "statusLine".into(),
         serde_json::json!({
             "type": "command",
-            "command": format!("sh -c 'cat > \"$0.tmp\" && mv \"$0.tmp\" \"$0\"' '{file}'"),
+            "command": save_stdin(&config_dir.join(STATUS_FILE)),
         }),
     );
+}
+
+/// A hook command that saves its stdin to `file`, replacing it whole.
+fn save_stdin(file: &Path) -> String {
+    let file = file.display().to_string().replace('\'', "'\\''");
+    format!("sh -c 'cat > \"$0.tmp\" && mv \"$0.tmp\" \"$0\"' '{file}'")
+}
+
+/// Where a pane's `PermissionRequest` hook saves its input (D-452).
+const PERMISSION_FILE: &str = "fleetor-permission.json";
+
+/// Save each `PermissionRequest` input. The hook prints nothing, so the dialog
+/// is Claude Code's own; nothing answers it but the operator (D-110).
+fn capture_permission(root: &mut serde_json::Map<String, serde_json::Value>, config_dir: &Path) {
+    let _ = std::fs::remove_file(config_dir.join(PERMISSION_FILE));
+    let hooks = root.entry("hooks").or_insert_with(|| serde_json::json!({}));
+    if !hooks.is_object() {
+        *hooks = serde_json::json!({});
+    }
+    let list = hooks
+        .as_object_mut()
+        .expect("just ensured it is an object")
+        .entry("PermissionRequest")
+        .or_insert_with(|| serde_json::json!([]));
+    if !list.is_array() {
+        *list = serde_json::json!([]);
+    }
+    let list = list.as_array_mut().expect("just ensured it is an array");
+    list.retain(|entry| !entry.to_string().contains(PERMISSION_FILE));
+    list.push(serde_json::json!({
+        "matcher": "*",
+        "hooks": [{
+            "type": "command",
+            "command": save_stdin(&config_dir.join(PERMISSION_FILE)),
+        }],
+    }));
+}
+
+/// `Bash · git push`: the tool and, where the chat view can name it, its subject.
+fn permission_ask(text: &str, cwd: &str) -> Option<String> {
+    let doc: serde_json::Value = serde_json::from_str(text).ok()?;
+    let tool = doc.get("tool_name")?.as_str()?;
+    let what = doc.get("tool_input").map(|i| crate::chat::what_of(i, cwd)).unwrap_or_default();
+    Some(if what.is_empty() { tool.to_string() } else { format!("{tool} · {what}") })
 }
 
 /// The plan windows Claude Code last gave this pane's status line (2.1.80+, Pro/Max).
@@ -1274,6 +1331,65 @@ mod tests {
     use super::*;
     use crate::context_gauge::TranscriptSource;
     use crate::placement::harness::Seat;
+
+    #[test]
+    fn the_permission_hook_is_added_once_beside_the_operators_own() {
+        let dir = std::env::temp_dir().join(format!("perm-hook-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(PERMISSION_FILE), "{}").unwrap();
+        let mut root = serde_json::json!({"hooks": {"PermissionRequest": [
+            {"matcher": "Bash", "hooks": [{"type": "command", "command": "theirs"}]}
+        ]}});
+        let map = root.as_object_mut().unwrap();
+        capture_permission(map, &dir);
+        capture_permission(map, &dir);
+        let list = root["hooks"]["PermissionRequest"].as_array().unwrap();
+        assert_eq!(list.len(), 2, "theirs kept, ours once: {list:?}");
+        assert_eq!(list[0]["hooks"][0]["command"], "theirs");
+        let ours = list[1]["hooks"][0]["command"].as_str().unwrap();
+        assert!(ours.contains(&dir.join(PERMISSION_FILE).display().to_string()), "{ours}");
+        assert!(!dir.join(PERMISSION_FILE).exists(), "a relaunch drops the last run's marker");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_permission_is_pending_until_the_transcript_moves_past_it() {
+        let root = std::env::temp_dir().join(format!("perm-read-{}", std::process::id()));
+        let source = TranscriptSource {
+            harness: crate::placement::harness::claude_code(),
+            config_dir: root.join("cfg"),
+            cwd: root.join("wt"),
+            window_tokens: None,
+        };
+        let project = project_dir(&source);
+        std::fs::create_dir_all(&project).unwrap();
+        let at = |secs| std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs);
+        let touch = |path: &Path, text: &str, secs| {
+            std::fs::write(path, text).unwrap();
+            std::fs::File::options()
+                .write(true)
+                .open(path)
+                .unwrap()
+                .set_modified(at(secs))
+                .unwrap();
+        };
+        let cc = crate::placement::harness::claude_code();
+        let transcript = project.join("s.jsonl");
+        let marker = source.config_dir.join(PERMISSION_FILE);
+        touch(&transcript, "{}\n", 100);
+        assert_eq!(cc.read_permission(&source), None, "no marker, no dialog");
+
+        let ask = r#"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"git push"}}"#;
+        touch(&marker, ask, 101);
+        assert_eq!(cc.read_permission(&source).as_deref(), Some("Bash · git push"));
+
+        touch(&transcript, "{}\n{}\n", 102);
+        assert_eq!(cc.read_permission(&source), None, "answered: the transcript moved on");
+
+        touch(&marker, r#"{"tool_name":"WebFetch","tool_input":{"url":"x"}}"#, 103);
+        assert_eq!(cc.read_permission(&source).as_deref(), Some("WebFetch"));
+        std::fs::remove_dir_all(&root).ok();
+    }
 
     fn assistant_line(input: u64, cache_creation: u64, cache_read: u64) -> String {
         serde_json::json!({

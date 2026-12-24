@@ -27,8 +27,10 @@ const filled = mergeChat([], [
 const open = mergeChat([], [{ id: "a", kind: "assistant", text: "x" }, { id: "t", kind: "tool", name: "ran", what: "slow" }]);
 const ask = mergeChat([], [{ id: "q", kind: "ask", question: "Which branch?" }]);
 
-const view = (items: typeof merged, quietMs: number) =>
-  renderToStaticMarkup(<ChatView pane="worker-1" items={items} modifiedMs={NOW - quietMs} now={NOW} onTerminal={noop} />);
+const view = (items: typeof merged, quietMs: number, permission?: string) =>
+  renderToStaticMarkup(
+    <ChatView pane="worker-1" items={items} modifiedMs={NOW - quietMs} permission={permission} now={NOW} onTerminal={noop} />,
+  );
 
 console.log(
   JSON.stringify(
@@ -41,6 +43,7 @@ console.log(
       quiet: view(open, QUIET_HINT_MS + 5000),
       busy: view(open, 1000),
       ask: view(ask, QUIET_HINT_MS + 5000),
+      permission: view(open, QUIET_HINT_MS + 5000, "Bash · git push"),
       empty: view([], 0),
       toggle_off: renderToStaticMarkup(<ModeToggle mode="terminal" chatOk={false} onMode={noop} />),
     },
