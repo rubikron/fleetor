@@ -73,6 +73,17 @@ pub struct Cursor {
     pub offset: u64,
 }
 
+/// What `pane_chat` answers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum Answer {
+    Page(Page),
+    /// The pane's harness has no chat reader; it shows Terminal only.
+    NoReader,
+    /// The reader exists but the pane has written no transcript yet (no message so far).
+    NoTranscript,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Page {
     pub cursor: Cursor,

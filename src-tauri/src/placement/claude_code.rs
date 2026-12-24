@@ -345,6 +345,10 @@ impl Harness for ClaudeCode {
         actions_under(dir, self.spec().transcript.file_ext)
     }
 
+    fn has_chat(&self) -> bool {
+        true
+    }
+
     fn chat_file(&self, source: &crate::context_gauge::TranscriptSource) -> Option<PathBuf> {
         latest_transcript(&project_dir(source), self.spec().transcript.file_ext)
     }

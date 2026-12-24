@@ -164,6 +164,17 @@ export function Sidebar({
     <nav className={`sidebar ${collapsed ? "sidebar--collapsed" : ""}`}>
       <button
         type="button"
+        className="rail__tile"
+        onClick={() => onSelect(live ? "fleet" : "home")}
+        title={needCount > 0 ? needTitle : (project ?? "fleetor")}
+        aria-label={project ?? "fleetor"}
+      >
+        {(project ?? "f").charAt(0).toUpperCase()}
+        {needCount > 0 && <span className="rail__badge">{needCount}</span>}
+      </button>
+      <div className="rail__label">Project</div>
+      <button
+        type="button"
         className={`rail__project ${view === "home" ? "rail__project--on" : ""}`}
         onClick={() => onSelect("home")}
         title="Home"

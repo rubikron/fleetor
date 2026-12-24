@@ -92,18 +92,21 @@
     pty_resize: () => null,
     pty_kill: () => null,
     fleet_stop: () => null,
+    fleet_gate_hosts: () => [],
+    fleet_seat_picks: () => ({}),
     needs_you_open: () => (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: 1 }] : []),
     needs_you_resolve: () => null,
     pane_chat: (a) => {
-      if (a.cursor) return { cursor: a.cursor, reset: false, items: [], modified_ms: Date.now() - 5000 };
-      if (/^worker-[34]$/.test(a.pane)) return null;
+      if (a.cursor) return { state: "page", cursor: a.cursor, reset: false, items: [], modified_ms: Date.now() - 5000 };
+      if (/^worker-[34]$/.test(a.pane)) return { state: "no_reader" };
       return {
+        state: "page",
         cursor: { file: a.pane + ".jsonl", offset: 1 },
         reset: true,
         modified_ms: Date.now() - 5000,
         items: [
           { id: "1:f0", kind: "fleet", from: "orch", to_all: false, text: "Take #3: invoice page needs an Export PDF button that downloads the file." },
-          { id: "2.0", kind: "assistant", text: "On it. I'll add the button to the invoice header and wire it to GET /invoices/:id/pdf." },
+          { id: "2.0", kind: "assistant", text: "On it. I'll add the button to the **invoice header** and wire it to `GET /invoices/:id/pdf`:\n\n- disable it while the request runs\n- show the file name on success" },
           { id: "tu1", kind: "tool", name: "read", what: "src/invoices/InvoicePage.tsx" },
           { id: "tu1", kind: "tool_done", failed: false, output: "212 lines" },
           { id: "tu2", kind: "tool", name: "edited", what: "src/invoices/InvoicePage.tsx" },
@@ -116,6 +119,10 @@
         ],
       };
     },
+    fleet_plan_usage: () => [
+      { harness: "claude-code", plan: "Claude Max", windows: [{ label: "5 h", used_percent: 82, resets_at_ms: null }], reached: false },
+      { harness: "codex", plan: "ChatGPT Pro", windows: [{ label: "5 h", used_percent: 100, resets_at_ms: Date.now() + 3600000 }], reached: true },
+    ],
     fleet_activity: () => {
       const now = Date.now(), m = (n) => now - n * 60000;
       const ch = (n, pane, word) => ({ ts: m(n), pane, word });
@@ -216,9 +223,9 @@
   };
 
   async function drive() {
-    await until(() => document.querySelector(".homepage__start"), "the start gate");
+    await until(() => document.querySelector(".homepage__start, .start__primary:not([disabled])"), "the start gate");
     if (view !== "gate" && !q.get("focus")) {
-      document.querySelector(".homepage__start").click();
+      document.querySelector(".homepage__start, .start__primary").click();
       await until(() => document.querySelector(".terminal-host"), "launch");
       await wait(600);
       const rail = view.startsWith("task-") || view === "task" ? "tasks" : view;

@@ -33,13 +33,23 @@ fn a_tool_result_completes_its_card_instead_of_adding_one() {
 fn who_said_it_is_told_apart() {
     let Some(all) = rendered() else { return };
     let full = markup(&all, "full");
-    assert!(full.contains("chat__msg chat__msg--fleet") && full.contains(">orch<"), "{full}");
-    assert!(
-        full.contains(">you<") && full.contains("from the composer"),
-        "the composer's message is not the operator's:\n{full}"
+    assert!(full.contains("chat__fleet") && full.contains(">orch<"), "{full}");
+    assert_eq!(
+        full.matches("chat__bubble").count(),
+        2,
+        "the operator's composer and typed messages are both theirs:\n{full}"
     );
-    assert!(full.contains("you · terminal") && full.contains("typed in the TUI"), "{full}");
+    assert!(full.contains("from the composer") && full.contains("typed in the TUI"), "{full}");
     assert!(full.contains("Context compacted") && full.contains("authentication_failed"), "{full}");
+    assert!(full.contains("chat__prose"), "assistant text is not rendered as markdown:\n{full}");
+}
+
+#[test]
+fn consecutive_tools_fold_into_one_worked_row() {
+    let Some(all) = rendered() else { return };
+    let full = markup(&all, "full");
+    assert_eq!(full.matches("chat__work-sum").count(), 1, "{full}");
+    assert!(full.contains("Working · ran 1 command, edited 1 file · 1 failed"), "{full}");
 }
 
 #[test]

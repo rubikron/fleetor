@@ -1398,6 +1398,11 @@ pub trait Harness: std::fmt::Debug + Send + Sync + 'static {
         None
     }
 
+    /// Whether this harness has a chat reader (D-383); without one its panes show Terminal only.
+    fn has_chat(&self) -> bool {
+        false
+    }
+
     /// **The live transcript the chat view tails** (D-255, D-383). `None` is "this
     /// harness has no chat reader yet", and its panes show Terminal only.
     fn chat_file(

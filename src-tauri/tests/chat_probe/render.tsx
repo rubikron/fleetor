@@ -23,7 +23,7 @@ const open = mergeChat([], [{ id: "a", kind: "assistant", text: "x" }, { id: "t"
 const ask = mergeChat([], [{ id: "q", kind: "ask", question: "Which branch?" }]);
 
 const view = (items: typeof merged, quietMs: number) =>
-  renderToStaticMarkup(<ChatView items={items} modifiedMs={NOW - quietMs} now={NOW} onTerminal={noop} />);
+  renderToStaticMarkup(<ChatView pane="worker-1" items={items} modifiedMs={NOW - quietMs} now={NOW} onTerminal={noop} />);
 
 console.log(
   JSON.stringify(

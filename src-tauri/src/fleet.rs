@@ -3160,26 +3160,29 @@ pub fn fleet_activity(state: State<'_, FleetState>) -> Result<crate::activity::A
 }
 
 /// **The chat view's read** (D-255, D-383): new chat items from `pane`'s live
-/// transcript since `cursor`. `None` when the pane's harness has no chat reader
-/// or the pane has no transcript yet; the UI then offers Terminal only.
+/// transcript since `cursor`, or why there are none.
 #[tauri::command]
 pub fn pane_chat(
     state: State<'_, FleetState>,
     pane: PaneId,
     cursor: Option<crate::chat::Cursor>,
-) -> Result<Option<crate::chat::Page>, String> {
+) -> Result<crate::chat::Answer, String> {
+    use crate::chat::Answer;
     let source = {
         let guard = state.0.lock().map_err(|e| e.to_string())?;
-        let Some(fleet) = guard.as_ref() else { return Ok(None) };
+        let Some(fleet) = guard.as_ref() else { return Ok(Answer::NoTranscript) };
         fleet.gauges.source(pane)
     };
-    let Some(source) = source else { return Ok(None) };
-    let Some(file) = source.harness.chat_file(&source) else { return Ok(None) };
+    let Some(source) = source else { return Ok(Answer::NoReader) };
+    if !source.harness.has_chat() {
+        return Ok(Answer::NoReader);
+    }
+    let Some(file) = source.harness.chat_file(&source) else { return Ok(Answer::NoTranscript) };
     let cwd = source.cwd.display().to_string();
     crate::chat::read_page(&file, cursor.as_ref(), |line, id| {
         source.harness.chat_items(line, id, &cwd)
     })
-    .map(Some)
+    .map(Answer::Page)
 }
 
 /// Tear down, **then** archive. A function of its own so the order is something a

@@ -1,11 +1,10 @@
 // The running canvas (D-254, D-381): orch's column on the left, the right-panel
 // slot beside it, and the seat sheet a drill-in opens.
 
-import { useState, type ReactNode } from "react";
-import { OperatorComposer } from "../components/OperatorComposer";
+import type { ReactNode } from "react";
 import { PaneSlot } from "./PaneHost";
 import { Sheet } from "./sheets";
-import { ChatView, ModeToggle, type PaneMode } from "./ChatView";
+import { ChatInput, ChatView, ModeToggle, type PaneMode } from "./ChatView";
 import { useChat } from "../fleet/chat";
 import { ORCH, type PaneId, type PaneIdentity } from "../fleet/types";
 
@@ -24,7 +23,14 @@ function usePaneBody(pane: PaneId, modes: PaneModes) {
   const toggle = <ModeToggle mode={mode} chatOk={chatOk} onMode={(m) => modes.setMode(pane, m)} />;
   const body =
     mode === "chat" ? (
-      <ChatView items={chat.items} modifiedMs={chat.modifiedMs} now={modes.now} onTerminal={() => modes.setMode(pane, "terminal")} />
+      <ChatView
+        pane={pane}
+        items={chat.items}
+        empty={chat.empty}
+        modifiedMs={chat.modifiedMs}
+        now={modes.now}
+        onTerminal={() => modes.setMode(pane, "terminal")}
+      />
     ) : (
       <PaneSlot pane={pane} />
     );
@@ -42,7 +48,7 @@ export function OrchColumn({ modes, identity }: { modes: PaneModes; identity?: P
         {toggle}
       </header>
       {body}
-      <OperatorComposer replyTo={null} fixedTarget={ORCH} />
+      <ChatInput pane={ORCH} />
     </section>
   );
 }
@@ -60,14 +66,16 @@ export function Canvas({ panel, modes, orch }: { panel: ReactNode; modes: PaneMo
 interface SeatSheetProps {
   pane: PaneId;
   identity?: PaneIdentity;
+  /// The task the seat holds, e.g. "#14 Redis store".
+  task?: string;
   off: boolean;
   backLabel: string;
   onBack: () => void;
   modes: PaneModes;
 }
 
-export function SeatSheet({ pane, identity, off, backLabel, onBack, modes }: SeatSheetProps) {
-  const meta = identity ? [identity.harness, identity.model].filter(Boolean).join(" · ") : undefined;
+export function SeatSheet({ pane, identity, task, off, backLabel, onBack, modes }: SeatSheetProps) {
+  const meta = [identity?.harness, identity?.model, task].filter(Boolean).join(" · ") || undefined;
   if (off) {
     return (
       <Sheet width="seat" title={<span className="mono">{pane}</span>} meta={meta} backLabel={backLabel} onBack={onBack}>
@@ -88,65 +96,31 @@ function LiveSeatSheet({ pane, meta, backLabel, onBack, modes }: { pane: PaneId;
       actions={toggle}
       backLabel={backLabel}
       onBack={onBack}
-      footer={<OperatorComposer replyTo={null} fixedTarget={pane} />}
+      footer={<ChatInput pane={pane} />}
     >
       {body}
     </Sheet>
   );
 }
 
-interface StopFleetViewProps {
-  seats: number;
-  confirming: boolean;
+interface StopConfirmProps {
   stopping: boolean;
-  onAsk: () => void;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-/// Stop asks once, in place; nothing is sent to an agent (D-110).
-export function StopFleetView({ seats, confirming, stopping, onAsk, onConfirm, onCancel }: StopFleetViewProps) {
-  if (!confirming) {
-    return (
-      <button type="button" className="btn btn--quiet" onClick={onAsk}>
-        Stop fleet
-      </button>
-    );
-  }
+/// Stop fleet asks once, in place, in the needs-you head's row (D-384); nothing is sent to an agent (D-110).
+export function StopConfirm({ stopping, onConfirm, onCancel }: StopConfirmProps) {
   return (
-    <span className="stop-confirm" role="group" aria-label="Stop fleet">
-      <span>
-        Stop {seats} {seats === 1 ? "seat" : "seats"}? Work in progress stays in each worktree, and the run is
-        archived.
-      </span>
-      <button type="button" className="btn" onClick={onConfirm} disabled={stopping}>
-        {stopping ? "Stopping…" : "Stop fleet"}
+    <div className="stop-confirm" role="group" aria-label="Stop the fleet">
+      <span>Stop the fleet? Every seat stops; branches, worktrees and receipts are kept.</span>
+      <button type="button" className="btn btn--primary" onClick={onConfirm} disabled={stopping}>
+        {stopping ? "Stopping…" : "Stop and review"}
       </button>
-      <button type="button" className="btn btn--quiet" onClick={onCancel} disabled={stopping}>
-        Cancel
+      <button type="button" className="btn" onClick={onCancel} disabled={stopping}>
+        Keep running
       </button>
-    </span>
-  );
-}
-
-export function StopFleet({ seats, onStop }: { seats: number; onStop: () => Promise<void> }) {
-  const [confirming, setConfirming] = useState(false);
-  const [stopping, setStopping] = useState(false);
-  return (
-    <StopFleetView
-      seats={seats}
-      confirming={confirming}
-      stopping={stopping}
-      onAsk={() => setConfirming(true)}
-      onCancel={() => setConfirming(false)}
-      onConfirm={() => {
-        setStopping(true);
-        void onStop().finally(() => {
-          setStopping(false);
-          setConfirming(false);
-        });
-      }}
-    />
+    </div>
   );
 }
 

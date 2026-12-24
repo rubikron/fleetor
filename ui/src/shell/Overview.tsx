@@ -38,7 +38,7 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
     return (
       <>
         <button type="button" className="btn" onClick={() => act.onOpenSeat(seat)}>
-          Open terminal
+          Open
         </button>
         {item.text === "exited" && (
           <button type="button" className="btn" onClick={() => act.onRestart(seat)}>
@@ -89,7 +89,7 @@ function itemWhy(item: NeedsYouItem): string | undefined {
   return item.ask ?? (item.seat ? item.seat : undefined);
 }
 
-export function NeedsYouStrip({ items, actions, act }: { items: NeedsYouItem[]; actions?: ReactNode; act: NeedsYouActions }) {
+export function NeedsYouStrip({ items, actions, notice, act }: { items: NeedsYouItem[]; actions?: ReactNode; notice?: ReactNode; act: NeedsYouActions }) {
   return (
     <section className="ov-section" aria-label="Needs you">
       <header className="ov-head">
@@ -98,6 +98,7 @@ export function NeedsYouStrip({ items, actions, act }: { items: NeedsYouItem[]; 
         <span className="ov-grow" />
         {actions}
       </header>
+      {notice}
       {items.length === 0 ? (
         <p className="needs__calm">Nothing is waiting on you.</p>
       ) : (
@@ -108,7 +109,7 @@ export function NeedsYouStrip({ items, actions, act }: { items: NeedsYouItem[]; 
                 <span className="need__kind mono">{kindLabel(item)}</span>
                 {item.kind === "pane" ? (
                   <>
-                    <b className="mono">{item.seat}</b> {item.text}
+                    {item.seat} is {item.text}
                   </>
                 ) : (
                   item.text
@@ -138,7 +139,7 @@ export function talksWith(seat: PaneId, messages: MessageEvent[]): [PaneId, numb
 function Word({ status, attention }: { status: PaneStatus; attention?: Attention }) {
   const hot = attention !== undefined && NEEDS_YOU_STATES.has(attention.state);
   return (
-    <span className={`seat__word mono${hot ? " seat__word--hot" : ""}`}>
+    <span className={`seat__word${hot ? " seat__word--hot" : ""}`}>
       {paneWord(status, attention)}
       {attention?.state === "quiet" && attention.quiet_ms !== undefined && <small> {quietFor(attention.quiet_ms)}</small>}
     </span>
@@ -179,6 +180,12 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, gi
         <span className="ov-count mono">orch + {seats.length}</span>
       </header>
       <ul className="seats">
+        <li className="seat seat--head" aria-hidden="true">
+          <span>seat</span>
+          <span>state</span>
+          <span>task</span>
+          <span>stage</span>
+        </li>
         {seats.map((seat) => {
           const identity = panes[seat];
           const task = currentTask(ownedBy(board, seat, lineage));
@@ -186,7 +193,7 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, gi
           return (
             <li key={seat} className="seat" onClick={() => onOpenSeat(seat)}>
               <span className="seat__who">
-                <span className="mono">{seat}</span>
+                <span>{seat}</span>
                 {identity && (
                   <span className="seat__harness">{[identity.harness, identity.model].filter(Boolean).join(" · ")}</span>
                 )}
