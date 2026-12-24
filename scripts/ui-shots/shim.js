@@ -91,6 +91,7 @@
     pty_write: () => null,
     pty_resize: () => null,
     pty_kill: () => null,
+    fleet_stop: () => null,
     "plugin:window|available_monitors": () => [],
     "plugin:window|is_maximized": () => false,
     "plugin:window|outer_size": () => ({ width: 1500, height: 1000 }),
@@ -180,7 +181,10 @@
       const rail = view.startsWith("task-") || view === "task" ? "tasks" : view;
       const byGoal = view === "tasks-bygoal" || view === "tasksall" || view === "taskdone" || view === "task" || view.startsWith("task-");
       const allTab = () => byText(".task-tab", "All 6") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("All"));
-      if (rail !== "terminals") {
+      if (rail === "home") (await until(() => document.querySelector(".rail__project"), "the project row")).click();
+      else if (rail === "history") (await until(() => document.querySelector(".rail__all"), "All runs")).click();
+      else if (rail === "seat") (await until(() => document.querySelectorAll(".canvas .mc-card")[1], "a worker card")).click();
+      else if (rail !== "terminals") {
         const tab = await until(() => byText(".nav__label", RAIL[rail])?.closest(".nav"), "rail " + rail);
         tab.click();
       }

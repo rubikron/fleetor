@@ -245,3 +245,6 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-265](D-265.md) | launch | alive | a claim and a backbrief declare the files a worker expects to touch; overlaps show on the overview and agents can query them; the app never messages agents about overlap |
 | [D-266](D-266.md) | launch | alive | the operator lands fleet/integration into trunk with one action from the review sheet, after the conflict prediction |
 | [D-267](D-267.md) | launch | alive | the growing fleet is a launch goal: orch adds workers mid-run, built after the open-fleet protocol in the same session |
+| [D-380](D-380.md) | WP-44 | alive | a needs-you item has one shape: derived for pane states and prompts, logged in needs-you.jsonl for triggers and limits; producers declare choices and a draft for orch is never sent by the app |
+| [D-381](D-381.md) | WP-44 | alive | the running shell: a rail of project, runs and views; orch's column with a hub composer; drill-ins and rail views open as sheets, one at a time with a back stack; the terminal grid stops being a view |
+| [D-382](D-382.md) | WP-44 | alive | the overview reads top to bottom: needs-you, activity lanes, block tiles, seat rows; the stage strip, receipt chips and Integration states are ink everywhere |

@@ -64,7 +64,7 @@ fn the_app_opens_on_home() {
     );
 }
 
-/// The consolidated views (home, feed) and History are in the rail.
+/// The consolidated views (home, feed) and All runs (`history`) are in the rail.
 #[test]
 fn the_rail_names_the_consolidated_views() {
     let rail = rail_views();
@@ -83,12 +83,21 @@ fn legacy_views_are_not_in_the_rail() {
     }
 }
 
-/// **The Scoreboard is a rail view with a stage behind it** (WP-34): a rail entry
-/// App never mounts is a button that opens a blank page.
+/// **The Scoreboard is a rail view with a sheet behind it** (WP-34, D-381): a rail
+/// entry App never mounts is a button that opens a blank page.
 #[test]
-fn the_scoreboard_is_in_the_rail_and_the_stage_mounts_it() {
+fn the_scoreboard_is_in_the_rail_and_its_sheet_mounts_it() {
     assert!(rail_views().iter().any(|v| v == "scoreboard"), "the rail lost the Scoreboard");
     let stage = read(STAGE);
-    assert!(stage.contains(r#"view === "scoreboard""#), "{STAGE} no longer shows the Scoreboard");
+    assert!(stage.contains(r#"case "scoreboard":"#), "{STAGE} no longer opens the Scoreboard");
     assert!(stage.contains("<Scoreboard"), "{STAGE} no longer mounts the Scoreboard");
+}
+
+/// **Every sheet view the rail offers has a case** (D-381).
+#[test]
+fn every_rail_view_but_the_canvases_opens_a_sheet() {
+    let stage = read(STAGE);
+    for view in rail_views().iter().filter(|v| *v != "home" && *v != "fleet") {
+        assert!(stage.contains(&format!("case \"{view}\":")), "{STAGE} has no sheet for `{view}`");
+    }
 }

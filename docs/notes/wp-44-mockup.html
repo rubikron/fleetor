@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WP-44 mockup: the running screen</title>
+<style>
+:root {
+  --bg: #f7f2ea; --surface: #efe7d8; --surface-2: #e9dfcd;
+  --fg: #2b2318; --fg-dim: #453c30; --fg-mute: #5a5244;
+  --coral: #a84c2a; --gold: #93691f; --green: #4f7a3d;
+  --border: #d9c9a8; --border-soft: #e3d6b9;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --t-label: 0.72rem; --t-small: 0.875rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1b1813; --surface: #201d18; --surface-2: #29251e;
+    --fg: #e9e7e2; --fg-dim: #c2baae; --fg-mute: #b6aa96;
+    --coral: #d97757; --gold: #c69a4e; --green: #7fa36a;
+    --border: #383229; --border-soft: #2c2720; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1b1813; --surface: #201d18; --surface-2: #29251e;
+  --fg: #e9e7e2; --fg-dim: #c2baae; --fg-mute: #b6aa96;
+  --coral: #d97757; --gold: #c69a4e; --green: #7fa36a;
+  --border: #383229; --border-soft: #2c2720; color-scheme: dark;
+}
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans); line-height: 1.5; }
+.page { max-width: 86rem; margin-inline: auto; padding: 40px 20px 72px; display: flex; flex-direction: column; gap: 48px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 1.75rem; }
+h2 { font-size: 1.15rem; }
+.prose { max-width: 70ch; color: var(--fg-dim); }
+.label { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-mute); }
+.mono { font-family: var(--mono); }
+.block { display: flex; flex-direction: column; gap: 12px; }
+.caption { display: flex; flex-direction: column; gap: 6px; max-width: 75ch; font-size: var(--t-small); color: var(--fg-dim); }
+.caption ul { margin: 0; padding-left: 18px; }
+.toggle { align-self: flex-start; font: inherit; font-size: var(--t-small); border: 1px solid var(--border); background: var(--surface); color: var(--fg); border-radius: 5px; padding: 4px 10px; cursor: pointer; }
+
+/* window */
+.mock-wrap { overflow-x: auto; padding-bottom: 4px; }
+.mock { min-width: 1180px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bg); font-size: 0.8125rem; }
+.mock-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.mock-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--border); display: inline-block; }
+.mock-bar span { margin-left: 8px; }
+.shell { display: grid; grid-template-columns: 168px minmax(0, 1fr) minmax(0, 1.25fr); height: 650px; position: relative; }
+
+/* rail */
+.rail { background: var(--surface); border-right: 1px solid var(--border); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.rail .proj { font-weight: 600; padding: 4px 10px 8px; }
+.rail .run { padding: 4px 10px; border-radius: 5px; color: var(--fg-mute); display: flex; gap: 6px; align-items: baseline; }
+.rail .run.on { background: var(--surface-2); color: var(--fg); font-weight: 600; }
+.rail .run .mono { font-size: var(--t-label); }
+.rail .sep { border-top: 1px solid var(--border); margin: 10px 4px; }
+.rail .view { padding: 5px 10px; border-radius: 5px; color: var(--fg-mute); display: flex; gap: 8px; align-items: center; }
+.rail .view.on { background: var(--surface-2); color: var(--fg); }
+.rail .view b { font-family: var(--mono); font-weight: 400; width: 14px; text-align: center; }
+.rail .grow { flex: 1; }
+
+/* orch column */
+.orch { display: flex; flex-direction: column; border-right: 1px solid var(--border); min-width: 0; }
+.pane-head { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.pane-head .name { font-family: var(--mono); font-weight: 600; }
+.pane-head .meta { color: var(--fg-mute); font-size: 0.78rem; }
+.pane-head .grow { flex: 1; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; padding: 2px; gap: 2px; }
+.seg span { padding: 2px 9px; border-radius: 4px; color: var(--fg-mute); font-size: 0.78rem; }
+.seg .on { background: var(--surface-2); color: var(--fg); }
+.term { flex: 1; background: var(--surface-2); font-family: var(--mono); font-size: 0.75rem; color: var(--fg-dim); padding: 10px 12px; white-space: pre-wrap; overflow: hidden; line-height: 1.55; }
+.term .dim { color: var(--fg-mute); }
+.composer { border-top: 1px solid var(--border); padding: 8px 10px; display: flex; gap: 8px; align-items: center; background: var(--bg); }
+.composer .area { flex: 1; border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; color: var(--fg-mute); background: var(--bg); }
+.composer .area.filled { color: var(--fg); }
+.composer .word { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.btn { border: 1px solid var(--border); border-radius: 5px; padding: 4px 10px; color: var(--fg); background: var(--surface); white-space: nowrap; font-size: 0.78rem; }
+.btn.go { background: var(--fg); border-color: var(--fg); color: var(--bg); font-weight: 600; }
+.btn.danger { border-color: var(--fg-mute); color: var(--fg); background: transparent; }
+.btn.quiet { background: transparent; color: var(--fg-mute); }
+
+/* overview */
+.over { padding: 14px 16px; display: flex; flex-direction: column; gap: 16px; overflow: hidden; min-width: 0; }
+.sec-h { display: flex; align-items: baseline; gap: 8px; }
+.sec-h .count { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.needs { display: flex; flex-direction: column; gap: 6px; }
+.need { border: 1px solid var(--coral); border-left-width: 3px; border-radius: 6px; padding: 8px 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; background: color-mix(in srgb, var(--coral) 6%, var(--bg)); }
+.need .what { color: var(--fg); }
+.need .what b { font-family: var(--mono); font-weight: 600; }
+.need .why { grid-column: 1; color: var(--fg-mute); font-size: 0.78rem; }
+.need .acts { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 6px; }
+.need .kind { font-family: var(--mono); font-size: var(--t-label); color: var(--coral); text-transform: uppercase; letter-spacing: 0.06em; margin-right: 6px; }
+.need.fresh .kind::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--coral); margin-right: 6px; vertical-align: 1px; animation: pulse 1.6s ease-in-out 3; }
+@keyframes pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .need.fresh .kind::before { animation: none; } }
+.calm { color: var(--fg-mute); border: 1px dashed var(--border); border-radius: 6px; padding: 8px 10px; }
+
+.goal { display: flex; flex-direction: column; gap: 6px; }
+.goal .intent { color: var(--fg); font-weight: 600; }
+.bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--surface-2); }
+.bar .a { background: var(--fg); }
+.bar .p { background: var(--fg-mute); opacity: 0.55; }
+.legend { display: flex; gap: 14px; font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.legend b { color: var(--fg); font-weight: 600; }
+
+.seats { display: flex; flex-direction: column; }
+.seat { display: grid; grid-template-columns: 8.6rem 6.4rem minmax(0, 1fr) 5.4rem; gap: 10px; align-items: baseline; padding: 7px 4px; border-top: 1px solid var(--border-soft); cursor: default; }
+.seat:hover { background: var(--surface); }
+.seat .who { grid-row: span 2; font-family: var(--mono); font-weight: 600; }
+.seat .h { display: block; font-family: var(--sans); font-weight: 400; color: var(--fg-mute); font-size: 0.72rem; }
+.seat .task { min-width: 0; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat .task .id { font-family: var(--mono); color: var(--fg-mute); }
+.seat .task.none { color: var(--fg-mute); }
+.seat .sub { grid-column: 3 / span 2; color: var(--fg-mute); font-size: 0.75rem; margin-top: -2px; }
+.seat .sub .ov { white-space: nowrap; font-family: var(--mono); border: 1px solid var(--fg-mute); border-radius: 4px; padding: 0 5px; color: var(--fg-dim); }
+.word { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.word.hot { color: var(--coral); font-weight: 600; }
+.strip { display: flex; gap: 3px; justify-self: end; }
+.strip i { width: 16px; height: 5px; border-radius: 2px; background: var(--surface-2); border: 1px solid var(--border); }
+.strip i.on { background: var(--fg-mute); border-color: var(--fg-mute); }
+.strip i.cur { background: var(--fg); border-color: var(--fg); }
+.talk { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.foot { margin-top: auto; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--border); padding-top: 10px; color: var(--fg-mute); font-size: 0.78rem; }
+.foot .grow { flex: 1; }
+
+/* links variant */
+.links { display: flex; flex-wrap: wrap; gap: 6px 14px; font-family: var(--mono); font-size: var(--t-label); color: var(--fg-dim); }
+.links span { white-space: nowrap; }
+.links em { font-style: normal; color: var(--fg-mute); }
+
+/* sheets */
+.scrim { position: absolute; inset: 0 0 0 168px; background: color-mix(in srgb, var(--bg) 45%, transparent); }
+.sheet { position: absolute; top: 0; bottom: 0; right: 0; background: var(--bg); border-left: 1px solid var(--border); box-shadow: -12px 0 28px -18px rgba(0,0,0,0.35); display: flex; flex-direction: column; }
+.sheet.mid { width: 58%; }
+.sheet.wide { left: 268px; }
+.sheet-head { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--border); }
+.sheet-head .back { color: var(--fg-mute); font-family: var(--mono); font-size: var(--t-label); }
+.sheet-head .title { font-weight: 600; }
+.sheet-head .grow { flex: 1; }
+.sheet-head kbd { font-family: var(--mono); font-size: var(--t-label); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; color: var(--fg-mute); }
+.sheet-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.sheet-body.split { grid-template-columns: minmax(0, 1fr) 13rem; }
+.slot { border-left: 1px dashed var(--border); padding: 12px; color: var(--fg-mute); font-size: 0.78rem; display: flex; flex-direction: column; gap: 6px; background: var(--surface); }
+.slot .f { font-family: var(--mono); color: var(--fg-dim); }
+
+/* chat */
+.chat { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.msg { max-width: 85%; }
+.msg.op { align-self: flex-end; background: var(--surface-2); border-radius: 10px; padding: 7px 11px; }
+.msg.op .tag { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); display: block; }
+.msg.ag { color: var(--fg); }
+.tool { border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; font-family: var(--mono); font-size: 0.75rem; color: var(--fg-dim); display: flex; gap: 8px; max-width: 85%; }
+.tool b { color: var(--fg-mute); font-weight: 400; min-width: 3.6rem; }
+.tool.group { color: var(--fg-mute); }
+.waiting { border: 1px solid var(--coral); border-radius: 6px; padding: 8px 10px; display: flex; gap: 10px; align-items: center; color: var(--fg); }
+.waiting .grow { flex: 1; }
+
+/* tasks placeholder */
+.tasks { padding: 14px 16px; display: flex; flex-direction: column; gap: 0; }
+.trow { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) 6rem 7.4rem; gap: 10px; padding: 7px 4px; border-top: 1px solid var(--border-soft); align-items: baseline; }
+.trow .id { font-family: var(--mono); color: var(--fg-mute); }
+.orch.peek .term, .orch.peek .composer { opacity: 0.55; }
+
+.confirm { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; background: var(--surface); color: var(--fg); flex: 1; }
+.confirm .grow { flex: 1; }
+
+.wordtable { display: grid; grid-template-columns: 8rem 1fr; gap: 6px 16px; font-size: var(--t-small); max-width: 46rem; }
+.wordtable div:nth-child(odd) { font-family: var(--mono); }
+
+/* fleet visualisations */
+.viz { width: 100%; height: auto; display: block; font-family: var(--mono); }
+.viz .node rect { fill: var(--surface); stroke: var(--border); stroke-width: 1; }
+.viz .node.hot rect { stroke: var(--coral); stroke-width: 2; fill: color-mix(in srgb, var(--coral) 6%, var(--bg)); }
+.viz .node.orch rect { fill: var(--surface-2); stroke: var(--fg-mute); }
+.viz .n1 { fill: var(--fg); font-size: 12px; font-weight: 600; }
+.viz .n2 { fill: var(--fg-mute); font-size: 10px; font-family: var(--sans); }
+.viz .n3 { fill: var(--fg-dim); font-size: 10px; }
+.viz .n3.hot { fill: var(--coral); font-weight: 600; }
+.viz .edge { stroke: var(--fg-mute); fill: none; }
+.viz .edge.ov { stroke-dasharray: 4 4; stroke-width: 1.2; }
+.viz .elab { fill: var(--fg-mute); font-size: 10px; }
+.viz .elab.ov { fill: var(--fg-dim); }
+.viz .lane-l { fill: var(--fg); font-size: 11px; font-weight: 600; }
+.viz .axis { fill: var(--fg-mute); font-size: 9.5px; }
+.viz .grid { stroke: var(--border-soft); }
+.viz .b-work { fill: var(--fg-mute); }
+.viz .b-idle { fill: var(--surface-2); stroke: var(--border); stroke-width: .5; }
+.viz .b-quiet { fill: url(#hatch); }
+.viz .b-hot { fill: var(--coral); }
+.viz .tick { stroke: var(--fg); stroke-width: 1; }
+.viz .tickdot { fill: var(--fg); }
+.viz .now { stroke: var(--fg); stroke-dasharray: 2 3; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tile { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tile .bn { font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .bo { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); display: flex; justify-content: space-between; align-items: center; }
+.tile.acc { background: var(--fg); border-color: var(--fg); }
+.tile.acc .bn, .tile.acc .bo { color: var(--bg); }
+.tile.prog { background: var(--surface); }
+.tile.todo { border-style: dashed; }
+.tile.todo .bn { color: var(--fg-mute); font-weight: 400; }
+.tile.hot { border-color: var(--coral); border-width: 2px; }
+.pickrow { display: flex; gap: 8px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<main class="page">
+
+<header class="block">
+  <p class="label">WP-44 · mockup · static, example data · D-208 palette (S1 tokens pending)</p>
+  <h1>The running screen</h1>
+  <p class="prose">Orch on the left, the overview on the right, sheets slide over for drill-ins. The overview answers three questions in order: am I needed, is it moving, how close is the goal. Coral and motion appear only in needs-you (D-258); everything else is ink on warm paper.</p>
+  <button class="toggle" onclick="const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark'">Toggle light / dark</button>
+</header>
+
+<!-- 1 -->
+<section class="block">
+  <div class="caption">
+    <p class="label">1 · Running, three things need you (final composition)</p>
+    <ul>
+      <li><b>Needs-you</b> merges derived items (a pane is rate-limited; orch asked the operator) and logged ones (a limit or trigger with choices). The newest item's dot pulses three times, then holds still.</li>
+      <li><b>Activity</b> (picked from frame 9) answers "is it moving": one lane per seat over the last 90 minutes. <b>Goal</b> (picked from frame 10) shows one tile per order block: filled is accepted (receipt passed, commit merged), outlined is in progress, dashed is not started.</li>
+      <li><b>Seats</b>: one row per seat from the roster, so added seats appear on their own. Row columns: seat, harness and model, attention word, current task, stage strip (claimed · receipt · integration · trunk). The second line shows who the seat talks with and any overlap. Click a row to open its terminal as a sheet; click the task to open the task page.</li>
+      <li><b>Orch</b> stays a live terminal. The composer under it sends a logged operator message and reports <code>accepted</code>, never "delivered".</li>
+    </ul>
+  </div>
+  <div class="mock-wrap"><div class="mock">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fLeetor · parser-config · running 1 h 12 m</span></div>
+    <div class="shell" style="height:1000px">
+      <nav class="rail">
+        <div class="proj">parser-config</div>
+        <div class="run on">● <span>Now</span> <span class="mono">20:56</span></div>
+        <div class="run"><span>Config v1 cleanup</span></div>
+        <div class="run"><span>Lexer speedup</span></div>
+        <div class="run"><span class="mono">Dec 19 · 14:02</span></div>
+        <div class="sep"></div>
+        <div class="view"><b>≡</b>Feed</div>
+        <div class="view"><b>▦</b>Tasks</div>
+        <div class="view"><b>⑂</b>Integration</div>
+        <div class="view"><b>◔</b>Scoreboard</div>
+        <div class="grow"></div>
+        <div class="view"><b>⚙</b>Settings</div>
+      </nav>
+
+      <section class="orch">
+        <div class="pane-head"><span class="name">orch</span><span class="meta">Claude Code · opus</span><span class="grow"></span><span class="seg"><span>Chat</span><span class="on">Terminal</span></span></div>
+        <div class="term"><span class="dim">⏺ fleet task list</span>
+  #3 config v2 schema        worker-1  in-progress
+  #4 migrate fixtures        worker-3  in-progress
+  #5 error messages          worker-2  in-progress
+  #6 CLI flag --strict       —         planned
+
+⏺ worker-1 and worker-3 both declared src/parser/config.rs.
+  Leaving it: they can check overlap themselves.
+
+<span class="dim">⏺ fleet send operator</span>
+  Keep the v1 API as a shim, or break it in this run?
+  The order says "no breaking changes" but #3 is cleaner
+  without the shim.
+
+<span class="dim">✻ Waiting for a reply…</span></div>
+        <div class="composer"><span class="area">Message orch…</span><span class="btn go">Send</span></div>
+      </section>
+
+      <section class="over">
+        <div class="block" style="gap:8px">
+          <div class="sec-h"><h2>Needs you</h2><span class="count">3</span><span style="flex:1"></span><span class="btn danger">Stop fleet</span></div>
+          <div class="needs">
+            <div class="need fresh">
+              <span class="what"><span class="kind">limit</span>Spend reached <b>$40.00</b> of $40.00</span>
+              <span class="why">Block 3 stopped at its boundary. No message was cut off.</span>
+              <span class="acts"><span class="btn">Raise to $60</span><span class="btn">Stop block 3</span></span>
+            </div>
+            <div class="need">
+              <span class="what"><span class="kind">orch asks</span>Keep the v1 API as a shim, or break it?</span>
+              <span class="why">orch · 4 m ago</span>
+              <span class="acts"><span class="btn">Reply</span></span>
+            </div>
+            <div class="need">
+              <span class="what"><span class="kind">pane</span><b>worker-2</b> rate-limited</span>
+              <span class="why">codex: usage limit, resets 22:30</span>
+              <span class="acts"><span class="btn">Open terminal</span></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="block" style="gap:6px"><div class="sec-h"><h2>Activity</h2><span class="count">last 90 m</span></div><svg class="viz" viewBox="0 0 640 175" role="img" aria-label="Activity lanes">
+  <defs><pattern id="hatch1" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--surface-2)"/><line x1="0" y1="0" x2="0" y2="5" stroke="var(--fg-mute)" stroke-width="1.2"/></pattern></defs>
+  <line class="grid" x1="80" y1="8" x2="80" y2="140"/><line class="grid" x1="236" y1="8" x2="236" y2="140"/><line class="grid" x1="392" y1="8" x2="392" y2="140"/><line class="grid" x1="548" y1="8" x2="548" y2="140"/>
+  <text class="lane-l" x="0" y="23">orch</text><rect class="b-work" x="80.0" y="12" width="31.200000000000003" height="14" rx="2"/><rect class="b-idle" x="111.2" y="12" width="83.2" height="14" rx="2"/><rect class="b-work" x="194.4" y="12" width="41.6" height="14" rx="2"/><rect class="b-idle" x="236.0" y="12" width="114.4" height="14" rx="2"/><rect class="b-work" x="350.40000000000003" y="12" width="41.6" height="14" rx="2"/><rect class="b-idle" x="392.0" y="12" width="156.0" height="14" rx="2"/>
+  <text class="lane-l" x="0" y="55">worker-1</text><rect class="b-work" x="80.0" y="44" width="208.0" height="14" rx="2"/><rect class="b-quiet" x="288.0" y="44" width="31.200000000000003" height="14" rx="2"/><rect class="b-work" x="319.20000000000005" y="44" width="228.8" height="14" rx="2"/>
+  <text class="lane-l" x="0" y="87">worker-2</text><rect class="b-work" x="80.0" y="76" width="145.6" height="14" rx="2"/><rect class="b-idle" x="225.6" y="76" width="31.200000000000003" height="14" rx="2"/><rect class="b-work" x="256.8" y="76" width="187.20000000000002" height="14" rx="2"/><rect class="b-hot" x="444.0" y="76" width="104.0" height="14" rx="2"/>
+  <text class="lane-l" x="0" y="119">worker-3</text><rect class="b-work" x="80.0" y="108" width="93.60000000000001" height="14" rx="2"/><rect class="b-quiet" x="173.60000000000002" y="108" width="62.400000000000006" height="14" rx="2"/><rect class="b-work" x="236.0" y="108" width="176.8" height="14" rx="2"/><rect class="b-idle" x="412.8" y="108" width="135.20000000000002" height="14" rx="2"/>
+  <line class="tick" x1="194.4" y1="20" x2="194.4" y2="52"/><circle class="tickdot" cx="194.4" cy="52" r="2.2"/>
+  <line class="tick" x1="288.0" y1="52" x2="288.0" y2="116"/><circle class="tickdot" cx="288.0" cy="116" r="2.2"/>
+  <line class="tick" x1="350.40000000000003" y1="20" x2="350.40000000000003" y2="84"/><circle class="tickdot" cx="350.40000000000003" cy="84" r="2.2"/>
+  <line class="tick" x1="412.8" y1="116" x2="412.8" y2="20"/><circle class="tickdot" cx="412.8" cy="20" r="2.2"/>
+  <line class="now" x1="548" y1="4" x2="548" y2="140"/>
+  <text class="axis" x="80" y="158">−90 m</text><text class="axis" x="236" y="158">−60 m</text><text class="axis" x="392" y="158">−30 m</text><text class="axis" x="548" y="158" text-anchor="middle">now</text>
+  <text class="axis" x="80" y="172">dark = working · light = idle · hatched = quiet · coral = needs you · stems = a message, dot on the receiver</text>
+</svg></div>
+        <div class="goal"><div class="sec-h"><h2>Goal</h2><span class="count">2 of 6 blocks accepted · order approved 20:58</span></div><p class="intent">The parser reads config v2 with strict errors; v1 files still load.</p><div class="tiles">
+            <div class="tile acc"><span class="bn">Lexer token for v2 keys</span><span class="bo"><span>worker-1</span><span>accepted</span></span></div>
+            <div class="tile acc"><span class="bn">v1 loader shim</span><span class="bo"><span>worker-3</span><span>accepted</span></span></div>
+            <div class="tile prog"><span class="bn">Config v2 schema</span><span class="bo"><span>worker-1</span><span class="strip"><i class="on"></i><i class="cur"></i><i></i><i></i></span></span></div>
+            <div class="tile prog hot"><span class="bn">Error messages</span><span class="bo"><span>worker-2</span><span class="strip"><i class="cur"></i><i></i><i></i><i></i></span></span></div>
+            <div class="tile prog"><span class="bn">Migrate fixtures</span><span class="bo"><span>worker-3</span><span class="strip"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i></span></span></div>
+            <div class="tile todo"><span class="bn">CLI flag --strict</span><span class="bo"><span>unclaimed</span><span></span></span></div>
+          </div></div>
+        <div class="seats">
+          <div class="sec-h" style="padding-bottom:6px"><h2>Seats</h2><span class="count">orch + 3</span></div>
+          <div class="seat"><span class="who">worker-1<span class="h">Claude Code · sonnet</span></span><span class="word">working</span><span class="task"><span class="id">#3</span> config v2 schema</span><span class="strip"><i class="on"></i><i class="cur"></i><i></i><i></i></span>
+            <span class="sub">talks with orch 4 · worker-3 2 &nbsp; <span class="ov">overlaps worker-3 · src/parser/config.rs</span></span></div>
+          <div class="seat"><span class="who">worker-2<span class="h">codex · gpt-5</span></span><span class="word hot">rate-limited</span><span class="task"><span class="id">#5</span> error messages</span><span class="strip"><i class="cur"></i><i></i><i></i><i></i></span>
+            <span class="sub">talks with orch 2</span></div>
+          <div class="seat"><span class="who">worker-3<span class="h">opencode · kimi</span></span><span class="word">idle</span><span class="task"><span class="id">#4</span> migrate fixtures</span><span class="strip"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i></span>
+            <span class="sub">talks with worker-1 2 &nbsp; <span class="ov">overlaps worker-1 · src/parser/config.rs</span></span></div>
+        </div>
+
+        
+      </section>
+    </div>
+  </div></div>
+</section>
+
+<!-- 2 -->
+<section class="block">
+  <div class="caption">
+    <p class="label">2 · Running, nothing needs you</p>
+    <p>The strip shrinks to one quiet line, and there is no colour anywhere on screen. The three-second glance reads: not needed, moving, four of six.</p>
+  </div>
+  <div class="mock-wrap"><div class="mock">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fLeetor · parser-config · running 1 h 40 m</span></div>
+    <div class="shell" style="height:400px">
+      <nav class="rail">
+        <div class="proj">parser-config</div>
+        <div class="run on">● <span>Now</span> <span class="mono">20:56</span></div>
+        <div class="run"><span>Config v1 cleanup</span></div>
+        <div class="sep"></div>
+        <div class="view"><b>≡</b>Feed</div><div class="view"><b>▦</b>Tasks</div><div class="view"><b>⑂</b>Integration</div><div class="view"><b>◔</b>Scoreboard</div>
+        <div class="grow"></div><div class="view"><b>⚙</b>Settings</div>
+      </nav>
+      <section class="orch">
+        <div class="pane-head"><span class="name">orch</span><span class="meta">Claude Code · opus</span><span class="grow"></span><span class="seg"><span>Chat</span><span class="on">Terminal</span></span></div>
+        <div class="term"><span class="dim">⏺ worker-3 finished #4 (receipt passed, merged).</span>
+  Next: #6 is open; worker-3 can claim it.
+
+<span class="dim">✻ Idle</span></div>
+        <div class="composer"><span class="area">Message orch…</span><span class="btn go">Send</span></div>
+      </section>
+      <section class="over">
+        <div class="block" style="gap:8px">
+          <div class="sec-h"><h2>Needs you</h2><span class="count">0</span></div>
+          <p class="calm">Nothing is waiting on you.</p>
+        </div>
+        <div class="goal">
+          <div class="sec-h"><h2>Goal</h2></div>
+          <p class="intent">The parser reads config v2 with strict errors; v1 files still load.</p>
+          <div class="bar"><span class="a" style="width:66%"></span><span class="p" style="width:17%"></span></div>
+          <div class="legend"><span><b>4</b> accepted</span><span><b>1</b> in progress</span><span><b>1</b> not started</span><span>of 6 blocks</span></div>
+        </div>
+        <div class="seats">
+          <div class="sec-h" style="padding-bottom:6px"><h2>Seats</h2><span class="count">orch + 3</span></div>
+          <div class="seat"><span class="who">worker-1<span class="h">Claude Code · sonnet</span></span><span class="word">working</span><span class="task"><span class="id">#3</span> config v2 schema</span><span class="strip"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i></span></div>
+          <div class="seat"><span class="who">worker-2<span class="h">codex · gpt-5</span></span><span class="word">quiet <small>2 m</small></span><span class="task"><span class="id">#5</span> error messages</span><span class="strip"><i class="on"></i><i class="on"></i><i class="on"></i><i class="cur"></i></span></div>
+          <div class="seat"><span class="who">worker-3<span class="h">opencode · kimi</span></span><span class="word">idle</span><span class="task none">no task held · last #4</span><span class="strip"><i class="on"></i><i class="on"></i><i class="on"></i><i class="cur"></i></span></div>
+        </div>
+        <div class="foot"><span class="grow"></span><span class="confirm"><span class="grow">Stop 4 seats? Work in progress stays in each worktree, and the run is archived.</span><span class="btn danger">Stop fleet</span><span class="btn quiet">Cancel</span></span></div>
+      </section>
+    </div>
+  </div></div>
+  <div class="caption"><p>The footer shows the <b>stop confirm</b> state: the confirm appears in place, with no dialog. Stopping kills every pane and archives the run, the same as quitting. No message is sent to any agent.</p></div>
+</section>
+
+<!-- 3 -->
+<section class="block">
+  <div class="caption">
+    <p class="label">3 · Drill-in: a seat's terminal as a sheet</p>
+    <p>The sheet slides over the overview, and orch stays readable beside it. It is the same xterm, never torn down, moved into the sheet. Esc or ← goes back. The composer targets this seat.</p>
+  </div>
+  <div class="mock-wrap"><div class="mock">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fLeetor · parser-config · running 1 h 12 m</span></div>
+    <div class="shell" style="height:460px">
+      <nav class="rail">
+        <div class="proj">parser-config</div><div class="run on">● <span>Now</span> <span class="mono">20:56</span></div>
+        <div class="sep"></div>
+        <div class="view"><b>≡</b>Feed</div><div class="view"><b>▦</b>Tasks</div><div class="view"><b>⑂</b>Integration</div><div class="view"><b>◔</b>Scoreboard</div>
+        <div class="grow"></div><div class="view"><b>⚙</b>Settings</div>
+      </nav>
+      <section class="orch">
+        <div class="pane-head"><span class="name">orch</span><span class="meta">Claude Code · opus</span><span class="grow"></span><span class="seg"><span>Chat</span><span class="on">Terminal</span></span></div>
+        <div class="term"><span class="dim">✻ Waiting for a reply…</span></div>
+        <div class="composer"><span class="area">Message orch…</span><span class="btn go">Send</span></div>
+      </section>
+      <section class="over"></section>
+      
+      <div class="sheet mid">
+        <div class="sheet-head"><span class="back">← Overview</span><span class="title mono">worker-2</span><span class="meta" style="color:var(--fg-mute);font-size:.78rem">codex · gpt-5 · #5 error messages</span><span class="grow"></span><span class="seg"><span>Chat</span><span class="on">Terminal</span></span><kbd>esc</kbd></div>
+        <div class="sheet-body"><div class="term">› fix the remaining three error cases in config.rs
+
+• Edited src/parser/errors.rs (+41 −12)
+• Ran cargo test -p parser errors
+  test result: ok. 18 passed
+
+<span class="dim">■ You've hit your usage limit. Try again at 22:30.</span></div></div>
+        <div class="composer"><span class="area">Message worker-2…</span><span class="btn go">Send</span></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- 4 -->
+<section class="block">
+  <div class="caption">
+    <p class="label">4 · Chat view of the same pane (sketch; the per-harness spike decides what is readable)</p>
+    <p>The chat is rendered from the transcript: messages, then tool calls folded into compact cards. When the TUI waits on something chat can't show, a coral line says so and offers the terminal. The side panel is the slot for S3's worktree viewer (D-264).</p>
+  </div>
+  <div class="mock-wrap"><div class="mock">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fLeetor · parser-config · running 1 h 12 m</span></div>
+    <div class="shell" style="height:470px">
+      <nav class="rail">
+        <div class="proj">parser-config</div><div class="run on">● <span>Now</span> <span class="mono">20:56</span></div>
+        <div class="sep"></div>
+        <div class="view"><b>≡</b>Feed</div><div class="view"><b>▦</b>Tasks</div><div class="view"><b>⑂</b>Integration</div><div class="view"><b>◔</b>Scoreboard</div>
+        <div class="grow"></div><div class="view"><b>⚙</b>Settings</div>
+      </nav>
+      <section class="orch">
+        <div class="pane-head"><span class="name">orch</span><span class="meta">Claude Code · opus</span><span class="grow"></span><span class="seg"><span>Chat</span><span class="on">Terminal</span></span></div>
+        <div class="term"></div>
+        <div class="composer"><span class="area">Message orch…</span><span class="btn go">Send</span></div>
+      </section>
+      <section class="over"></section>
+      
+      <div class="sheet mid" style="width:66%">
+        <div class="sheet-head"><span class="back">← Overview</span><span class="title mono">worker-1</span><span class="meta" style="color:var(--fg-mute);font-size:.78rem">Claude Code · sonnet · #3 config v2 schema</span><span class="grow"></span><span class="seg"><span class="on">Chat</span><span>Terminal</span></span><kbd>esc</kbd></div>
+        <div class="sheet-body split">
+          <div class="chat">
+            <div class="msg op"><span class="tag">operator · accepted</span>Keep the v1 shim for now; orch will confirm.</div>
+            <div class="msg ag">Understood. I'll keep <span class="mono">load_v1</span> as a thin adapter over the v2 reader and add a test that a v1 fixture still parses.</div>
+            <div class="tool group"><b>read ×4</b>src/parser/config.rs, loader.rs, mod.rs, fixtures/v1.toml</div>
+            <div class="tool"><b>edited</b>src/parser/config.rs</div>
+            <div class="tool"><b>ran</b>cargo test -p parser config</div>
+            <div class="msg ag">Tests pass. Next I want to run the full suite.</div>
+            <div class="waiting"><span class="grow">Claude Code is asking for permission to run a command. Chat can't answer this.</span><span class="btn">Open terminal</span></div>
+          </div>
+          <aside class="slot"><span class="label">Worktree</span><span class="f">notes/config-v2.md</span><span class="f">diagrams/loader.html</span><span>S3's viewer mounts here.</span></aside>
+        </div>
+        <div class="composer"><span class="area">Message worker-1…</span><span class="btn go">Send</span></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- 5 -->
+<section class="block">
+  <div class="caption">
+    <p class="label">5 · A rail view as a wide sheet (Tasks)</p>
+    <p>Feed, Tasks, Integration and Scoreboard open as wide sheets. A sliver of orch stays visible on the left, so its prompts are never fully hidden. Their content is today's views, unchanged. Opening a task from here pushes the task page onto the same sheet, and ← returns.</p>
+  </div>
+  <div class="mock-wrap"><div class="mock">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fLeetor · parser-config · running 1 h 12 m</span></div>
+    <div class="shell" style="height:360px">
+      <nav class="rail">
+        <div class="proj">parser-config</div><div class="run on">● <span>Now</span> <span class="mono">20:56</span></div>
+        <div class="sep"></div>
+        <div class="view"><b>≡</b>Feed</div><div class="view on"><b>▦</b>Tasks</div><div class="view"><b>⑂</b>Integration</div><div class="view"><b>◔</b>Scoreboard</div>
+        <div class="grow"></div><div class="view"><b>⚙</b>Settings</div>
+      </nav>
+      <section class="orch peek">
+        <div class="pane-head"><span class="name">orch</span></div>
+        <div class="term"><span class="dim">✻ Waiting…</span></div>
+      </section>
+      <section class="over"></section>
+      <div class="sheet wide">
+        <div class="sheet-head"><span class="title">Tasks</span><span class="grow"></span><kbd>esc</kbd></div>
+        <div class="tasks">
+          <div class="trow"><span class="id">#3</span><span>config v2 schema</span><span class="word">worker-1</span><span class="strip"><i class="on"></i><i class="cur"></i><i></i><i></i></span></div>
+          <div class="trow"><span class="id">#4</span><span>migrate fixtures</span><span class="word">worker-3</span><span class="strip"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i></span></div>
+          <div class="trow"><span class="id">#5</span><span>error messages</span><span class="word">worker-2</span><span class="strip"><i class="cur"></i><i></i><i></i><i></i></span></div>
+          <div class="trow"><span class="id">#6</span><span>CLI flag --strict</span><span class="word">—</span><span class="strip"><i></i><i></i><i></i><i></i></span></div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- 6 -->
+<section class="block">
+  <div class="caption">
+    <p class="label">6 · Who talks to whom: pick one</p>
+    <p><b>A (shown in 1):</b> each seat row's second line lists its partners and message counts for this run. It costs no extra space and reads per seat. <b>B (below):</b> one line of pairs under the seats, sorted by count, which reads as a team. My pick is A, because the operator scans per seat already.</p>
+  </div>
+  <div class="mock-wrap"><div class="mock" style="min-width:560px;max-width:40rem">
+    <div class="over" style="padding:14px 16px">
+      <div class="seats">
+        <div class="seat" style="grid-template-columns:8.6rem 6.4rem minmax(0,1fr)"><span class="who">worker-1<span class="h">Claude Code</span></span><span class="word">working</span><span class="task"><span class="id">#3</span> config v2 schema</span></div>
+        <div class="seat" style="grid-template-columns:8.6rem 6.4rem minmax(0,1fr)"><span class="who">worker-2<span class="h">codex</span></span><span class="word hot">rate-limited</span><span class="task"><span class="id">#5</span> error messages</span></div>
+        <div class="seat" style="grid-template-columns:8.6rem 6.4rem minmax(0,1fr)"><span class="who">worker-3<span class="h">opencode</span></span><span class="word">idle</span><span class="task"><span class="id">#4</span> migrate fixtures</span></div>
+      </div>
+      <div class="links"><span>orch ↔ worker-1 <em>4</em></span><span>worker-1 ↔ worker-3 <em>2</em></span><span>orch ↔ worker-2 <em>2</em></span><span>orch ↔ worker-3 <em>1</em></span></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- 7 -->
+<section class="block">
+  <div class="caption"><p class="label">7 · Attention words on a seat row</p><p>Only the three needs-you states take coral, and those seats also raise a needs-you item. Working is no longer green.</p></div>
+  <div class="wordtable">
+    <div><span class="word">working</span></div><div>Ink, muted. The transcript shows a turn in progress.</div>
+    <div><span class="word">idle</span></div><div>Ink, muted. The last turn ended (D-237).</div>
+    <div><span class="word">quiet <small>2 m</small></span></div><div>Ink, muted, with time since the last paint.</div>
+    <div><span class="word hot">rate-limited</span></div><div>Coral. Raises a pane item in needs-you.</div>
+    <div><span class="word hot">errored</span></div><div>Coral. Raises a pane item in needs-you.</div>
+    <div><span class="word hot">exited</span></div><div>Coral. Raises a pane item in needs-you, offering Restart.</div>
+  </div>
+</section>
+
+
+<section class="block">
+  <div class="caption">
+    <p class="label">Fleet visualisations · operator picked 9 and 10 (folded into frame 1)</p>
+    <p>Each option below answers one of the three questions as a picture rather than as rows. They can be combined; the cost is vertical space on a screen that must read in three seconds. Ink only, with coral reserved for needs-you, as everywhere else.</p>
+  </div>
+</section>
+<section class="block">
+  <div class="caption"><p class="label">8 · Fleet map: who is in the fleet and who talks to whom</p><p>One node per seat around orch. Edge weight is the number of messages this run, and the dashed edge marks an overlap in declared files. A seat in needs-you gets a coral ring. It replaces the text "talks with" lines, so the seat rows below shrink back to one line each. With seven or more seats the workers form a ring around orch.</p></div>
+  <div class="mock-wrap"><div class="mock">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fLeetor · parser-config · running 1 h 12 m</span></div>
+    <div class="shell" style="height:760px">
+      <nav class="rail">
+        <div class="proj">parser-config</div><div class="run on">● <span>Now</span> <span class="mono">20:56</span></div><div class="run"><span>Config v1 cleanup</span></div>
+        <div class="sep"></div>
+        <div class="view"><b>≡</b>Feed</div><div class="view"><b>▦</b>Tasks</div><div class="view"><b>⑂</b>Integration</div><div class="view"><b>◔</b>Scoreboard</div>
+        <div class="grow"></div><div class="view"><b>⚙</b>Settings</div>
+      </nav>
+      <section class="orch">
+        <div class="pane-head"><span class="name">orch</span><span class="meta">Claude Code · opus</span><span class="grow"></span><span class="seg"><span>Chat</span><span class="on">Terminal</span></span></div>
+        <div class="term"><span class="dim">⏺ fleet send operator</span>
+  Keep the v1 API as a shim, or break it in this run?
+
+<span class="dim">✻ Waiting for a reply…</span></div>
+        <div class="composer"><span class="area">Message orch…</span><span class="btn go">Send</span></div>
+      </section>
+      <section class="over"><div class="block" style="gap:8px">
+          <div class="sec-h"><h2>Needs you</h2><span class="count">1</span></div>
+          <div class="needs"><div class="need"><span class="what"><span class="kind">pane</span><b>worker-2</b> rate-limited</span><span class="why">codex: usage limit, resets 22:30</span><span class="acts"><span class="btn">Open terminal</span></span></div></div>
+        </div><div class="block" style="gap:6px"><div class="sec-h"><h2>Fleet</h2><span class="count">orch + 3 · messages this run</span></div><svg class="viz" viewBox="0 0 640 235" role="img" aria-label="Fleet map">
+  <path class="edge" d="M320 125 L160 55" stroke-width="4"/><text class="elab" x="232" y="80">4</text>
+  <path class="edge" d="M320 125 L160 195" stroke-width="2.2"/><text class="elab" x="232" y="175">2</text>
+  <path class="edge" d="M320 125 L480 125" stroke-width="1.4"/><text class="elab" x="398" y="118">1</text>
+  <path class="edge" d="M165 50 L480 108" stroke-width="2.2"/><text class="elab" x="330" y="72">2</text>
+  <path class="edge ov" d="M160 60 C 330 10, 470 30, 540 96"/><text class="elab ov" x="300" y="22" text-anchor="middle">overlap · src/parser/config.rs</text>
+  <g class="node orch" transform="translate(245,96)"><rect width="150" height="58" rx="7"/><text class="n1" x="10" y="18">orch</text><text class="n2" x="10" y="32">Claude Code · opus</text><text class="n3" x="10" y="48">waiting on you</text><text class="n3" x="140" y="48" text-anchor="end"></text></g>
+  <g class="node " transform="translate(15,26)"><rect width="150" height="58" rx="7"/><text class="n1" x="10" y="18">worker-1</text><text class="n2" x="10" y="32">Claude Code · sonnet</text><text class="n3" x="10" y="48">working</text><text class="n3" x="140" y="48" text-anchor="end">#3</text></g>
+  <g class="node hot" transform="translate(15,166)"><rect width="150" height="58" rx="7"/><text class="n1" x="10" y="18">worker-2</text><text class="n2" x="10" y="32">codex · gpt-5</text><text class="n3 hot" x="10" y="48">rate-limited</text><text class="n3" x="140" y="48" text-anchor="end">#5</text></g>
+  <g class="node " transform="translate(480,96)"><rect width="150" height="58" rx="7"/><text class="n1" x="10" y="18">worker-3</text><text class="n2" x="10" y="32">opencode · kimi</text><text class="n3" x="10" y="48">idle</text><text class="n3" x="140" y="48" text-anchor="end">#4</text></g>
+</svg></div><div class="goal">
+          <div class="sec-h"><h2>Goal</h2><span class="count">2 accepted · 3 in progress · 1 not started · of 6 blocks</span></div>
+          <div class="bar"><span class="a" style="width:33%"></span><span class="p" style="width:50%"></span></div>
+        </div><div class="seats">
+          <div class="seat"><span class="who">worker-1<span class="h">Claude Code · sonnet</span></span><span class="word">working</span><span class="task"><span class="id">#3</span> config v2 schema</span><span class="strip"><i class="on"></i><i class="cur"></i><i></i><i></i></span></div>
+          <div class="seat"><span class="who">worker-2<span class="h">codex · gpt-5</span></span><span class="word hot">rate-limited</span><span class="task"><span class="id">#5</span> error messages</span><span class="strip"><i class="cur"></i><i></i><i></i><i></i></span></div>
+          <div class="seat"><span class="who">worker-3<span class="h">opencode · kimi</span></span><span class="word">idle</span><span class="task"><span class="id">#4</span> migrate fixtures</span><span class="strip"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i></span></div>
+        </div></section>
+    </div>
+  </div></div>
+</section>
+<section class="block">
+  <div class="caption"><p class="label">9 · Activity lanes: is it moving</p><p>One lane per seat over the last 90 minutes, read from the attention record (D-207) and the message log. A long light stretch means a seat has stalled, which a single word can't show. Stems are messages. It sits under the seats or replaces the goal bar's area.</p></div>
+  <div class="mock-wrap"><div class="mock">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fLeetor · parser-config · running 1 h 12 m</span></div>
+    <div class="shell" style="height:700px">
+      <nav class="rail">
+        <div class="proj">parser-config</div><div class="run on">● <span>Now</span> <span class="mono">20:56</span></div><div class="run"><span>Config v1 cleanup</span></div>
+        <div class="sep"></div>
+        <div class="view"><b>≡</b>Feed</div><div class="view"><b>▦</b>Tasks</div><div class="view"><b>⑂</b>Integration</div><div class="view"><b>◔</b>Scoreboard</div>
+        <div class="grow"></div><div class="view"><b>⚙</b>Settings</div>
+      </nav>
+      <section class="orch">
+        <div class="pane-head"><span class="name">orch</span><span class="meta">Claude Code · opus</span><span class="grow"></span><span class="seg"><span>Chat</span><span class="on">Terminal</span></span></div>
+        <div class="term"><span class="dim">⏺ fleet send operator</span>
+  Keep the v1 API as a shim, or break it in this run?
+
+<span class="dim">✻ Waiting for a reply…</span></div>
+        <div class="composer"><span class="area">Message orch…</span><span class="btn go">Send</span></div>
+      </section>
+      <section class="over"><div class="block" style="gap:8px">
+          <div class="sec-h"><h2>Needs you</h2><span class="count">1</span></div>
+          <div class="needs"><div class="need"><span class="what"><span class="kind">pane</span><b>worker-2</b> rate-limited</span><span class="why">codex: usage limit, resets 22:30</span><span class="acts"><span class="btn">Open terminal</span></span></div></div>
+        </div><div class="goal">
+          <div class="sec-h"><h2>Goal</h2><span class="count">2 accepted · 3 in progress · 1 not started · of 6 blocks</span></div>
+          <div class="bar"><span class="a" style="width:33%"></span><span class="p" style="width:50%"></span></div>
+        </div><div class="block" style="gap:6px"><div class="sec-h"><h2>Activity</h2><span class="count">last 90 m</span></div><svg class="viz" viewBox="0 0 640 175" role="img" aria-label="Activity lanes">
+  <defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--surface-2)"/><line x1="0" y1="0" x2="0" y2="5" stroke="var(--fg-mute)" stroke-width="1.2"/></pattern></defs>
+  <line class="grid" x1="80" y1="8" x2="80" y2="140"/><line class="grid" x1="236" y1="8" x2="236" y2="140"/><line class="grid" x1="392" y1="8" x2="392" y2="140"/><line class="grid" x1="548" y1="8" x2="548" y2="140"/>
+  <text class="lane-l" x="0" y="23">orch</text><rect class="b-work" x="80.0" y="12" width="31.200000000000003" height="14" rx="2"/><rect class="b-idle" x="111.2" y="12" width="83.2" height="14" rx="2"/><rect class="b-work" x="194.4" y="12" width="41.6" height="14" rx="2"/><rect class="b-idle" x="236.0" y="12" width="114.4" height="14" rx="2"/><rect class="b-work" x="350.40000000000003" y="12" width="41.6" height="14" rx="2"/><rect class="b-idle" x="392.0" y="12" width="156.0" height="14" rx="2"/>
+  <text class="lane-l" x="0" y="55">worker-1</text><rect class="b-work" x="80.0" y="44" width="208.0" height="14" rx="2"/><rect class="b-quiet" x="288.0" y="44" width="31.200000000000003" height="14" rx="2"/><rect class="b-work" x="319.20000000000005" y="44" width="228.8" height="14" rx="2"/>
+  <text class="lane-l" x="0" y="87">worker-2</text><rect class="b-work" x="80.0" y="76" width="145.6" height="14" rx="2"/><rect class="b-idle" x="225.6" y="76" width="31.200000000000003" height="14" rx="2"/><rect class="b-work" x="256.8" y="76" width="187.20000000000002" height="14" rx="2"/><rect class="b-hot" x="444.0" y="76" width="104.0" height="14" rx="2"/>
+  <text class="lane-l" x="0" y="119">worker-3</text><rect class="b-work" x="80.0" y="108" width="93.60000000000001" height="14" rx="2"/><rect class="b-quiet" x="173.60000000000002" y="108" width="62.400000000000006" height="14" rx="2"/><rect class="b-work" x="236.0" y="108" width="176.8" height="14" rx="2"/><rect class="b-idle" x="412.8" y="108" width="135.20000000000002" height="14" rx="2"/>
+  <line class="tick" x1="194.4" y1="20" x2="194.4" y2="52"/><circle class="tickdot" cx="194.4" cy="52" r="2.2"/>
+  <line class="tick" x1="288.0" y1="52" x2="288.0" y2="116"/><circle class="tickdot" cx="288.0" cy="116" r="2.2"/>
+  <line class="tick" x1="350.40000000000003" y1="20" x2="350.40000000000003" y2="84"/><circle class="tickdot" cx="350.40000000000003" cy="84" r="2.2"/>
+  <line class="tick" x1="412.8" y1="116" x2="412.8" y2="20"/><circle class="tickdot" cx="412.8" cy="20" r="2.2"/>
+  <line class="now" x1="548" y1="4" x2="548" y2="140"/>
+  <text class="axis" x="80" y="158">−90 m</text><text class="axis" x="236" y="158">−60 m</text><text class="axis" x="392" y="158">−30 m</text><text class="axis" x="548" y="158" text-anchor="middle">now</text>
+  <text class="axis" x="80" y="172">dark = working · light = idle · hatched = quiet · coral = needs you · stems = a message, dot on the receiver</text>
+</svg></div><div class="seats">
+          <div class="seat"><span class="who">worker-1<span class="h">Claude Code · sonnet</span></span><span class="word">working</span><span class="task"><span class="id">#3</span> config v2 schema</span><span class="strip"><i class="on"></i><i class="cur"></i><i></i><i></i></span></div>
+          <div class="seat"><span class="who">worker-2<span class="h">codex · gpt-5</span></span><span class="word hot">rate-limited</span><span class="task"><span class="id">#5</span> error messages</span><span class="strip"><i class="cur"></i><i></i><i></i><i></i></span></div>
+          <div class="seat"><span class="who">worker-3<span class="h">opencode · kimi</span></span><span class="word">idle</span><span class="task"><span class="id">#4</span> migrate fixtures</span><span class="strip"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i></span></div>
+        </div></section>
+    </div>
+  </div></div>
+</section>
+<section class="block">
+  <div class="caption"><p class="label">10 · Block tiles: how close is the goal</p><p>The goal bar is replaced by one tile per order block. Filled means accepted, outlined means in progress (with its stage strip), and dashed means not started. A tile whose owner is in needs-you gets a coral border. It shows which work is stuck, not just how much is done.</p></div>
+  <div class="mock-wrap"><div class="mock">
+    <div class="mock-bar"><i></i><i></i><i></i><span>fLeetor · parser-config · running 1 h 12 m</span></div>
+    <div class="shell" style="height:640px">
+      <nav class="rail">
+        <div class="proj">parser-config</div><div class="run on">● <span>Now</span> <span class="mono">20:56</span></div><div class="run"><span>Config v1 cleanup</span></div>
+        <div class="sep"></div>
+        <div class="view"><b>≡</b>Feed</div><div class="view"><b>▦</b>Tasks</div><div class="view"><b>⑂</b>Integration</div><div class="view"><b>◔</b>Scoreboard</div>
+        <div class="grow"></div><div class="view"><b>⚙</b>Settings</div>
+      </nav>
+      <section class="orch">
+        <div class="pane-head"><span class="name">orch</span><span class="meta">Claude Code · opus</span><span class="grow"></span><span class="seg"><span>Chat</span><span class="on">Terminal</span></span></div>
+        <div class="term"><span class="dim">⏺ fleet send operator</span>
+  Keep the v1 API as a shim, or break it in this run?
+
+<span class="dim">✻ Waiting for a reply…</span></div>
+        <div class="composer"><span class="area">Message orch…</span><span class="btn go">Send</span></div>
+      </section>
+      <section class="over"><div class="block" style="gap:8px">
+          <div class="sec-h"><h2>Needs you</h2><span class="count">1</span></div>
+          <div class="needs"><div class="need"><span class="what"><span class="kind">pane</span><b>worker-2</b> rate-limited</span><span class="why">codex: usage limit, resets 22:30</span><span class="acts"><span class="btn">Open terminal</span></span></div></div>
+        </div><div class="goal"><div class="sec-h"><h2>Goal</h2><span class="count">2 of 6 accepted</span></div><p class="intent">The parser reads config v2 with strict errors; v1 files still load.</p><div class="tiles">
+            <div class="tile acc"><span class="bn">Lexer token for v2 keys</span><span class="bo"><span>worker-1</span><span>accepted</span></span></div>
+            <div class="tile acc"><span class="bn">v1 loader shim</span><span class="bo"><span>worker-3</span><span>accepted</span></span></div>
+            <div class="tile prog"><span class="bn">Config v2 schema</span><span class="bo"><span>worker-1</span><span class="strip"><i class="on"></i><i class="cur"></i><i></i><i></i></span></span></div>
+            <div class="tile prog hot"><span class="bn">Error messages</span><span class="bo"><span>worker-2</span><span class="strip"><i class="cur"></i><i></i><i></i><i></i></span></span></div>
+            <div class="tile prog"><span class="bn">Migrate fixtures</span><span class="bo"><span>worker-3</span><span class="strip"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i></span></span></div>
+            <div class="tile todo"><span class="bn">CLI flag --strict</span><span class="bo"><span>unclaimed</span><span></span></span></div>
+          </div></div><div class="seats">
+          <div class="seat"><span class="who">worker-1<span class="h">Claude Code · sonnet</span></span><span class="word">working</span><span class="task"><span class="id">#3</span> config v2 schema</span><span class="strip"><i class="on"></i><i class="cur"></i><i></i><i></i></span></div>
+          <div class="seat"><span class="who">worker-2<span class="h">codex · gpt-5</span></span><span class="word hot">rate-limited</span><span class="task"><span class="id">#5</span> error messages</span><span class="strip"><i class="cur"></i><i></i><i></i><i></i></span></div>
+          <div class="seat"><span class="who">worker-3<span class="h">opencode · kimi</span></span><span class="word">idle</span><span class="task"><span class="id">#4</span> migrate fixtures</span><span class="strip"><i class="on"></i><i class="on"></i><i class="cur"></i><i></i></span></div>
+        </div></section>
+    </div>
+  </div></div>
+</section>
+</main>
+</body>
+</html>

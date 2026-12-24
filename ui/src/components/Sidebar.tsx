@@ -1,44 +1,14 @@
-// The navigation spine: the fleet's three real views — the terminals
-// themselves, the message record, and the activity log.
-//
-// UI-polish pass: dropped the six disabled "Diffs / Knowledge / Profiles /
-// Gate / Models / Settings" placeholders. A roadmap spelled out in
-// permanently-disabled buttons doesn't earn a whole panel's worth of chrome;
-// it just pads the sidebar out and makes four live destinations look like a
-// third of what's on offer.
-//
-// UI-polish pass 3 — the rail is *secondary chrome and must read as such*.
-// The pass before this styled it like primary content: body-sized type, weight
-// 600, a "›" marker, and a solid gold badge all firing at once for a single
-// active row. Every one of those is gone. What replaces it is what the tools
-// this is measured against (Claude desktop, ChatGPT, Linear) actually do:
-//
-//  - small type (--t-small), one uniform row height, tight gaps
-//  - an ICON per view, so the collapsed rail is a real icon rail rather than
-//    two-letter codes ("TE" / "MS") nobody can read at a glance
-//  - active = a quiet surface step + brighter foreground. No weight change, no
-//    marker glyph, no accent bar (coral stays reserved for .line--rail)
-//  - the unread count as plain gold digits, not a filled pill; collapsed, it
-//    degrades to a dot on the icon instead of clipping out of the rail
-//
-// Icons are hand-written inline SVG on purpose: no icon library is installed
-// and none is worth a dependency for five glyphs. They inherit currentColor,
-// so they follow the row's active/hover state for free.
-//
-// Settings renders right after WORKSPACE, in the same list — not down in
-// .sidebar__footer with Collapse, which would strand it behind the flex
-// spacer at the bottom of a tall rail. It's appended after the .map() call
-// rather than folded into the WORKSPACE array, so it stays the last row by
-// construction as more workspace tabs are added, without needing a manual
-// reorder each time. An earlier pass removed a *disabled* Settings
-// placeholder alongside five other dead roadmap buttons — this is not that:
-// it's a real, working destination.
+// The rail (D-381): the current project, its runs, then the views that open as
+// sheets. Secondary chrome: small type, one row height, active is a quiet surface
+// step. The live run's row counts the panes that need the operator, so a sheet
+// over the overview never hides that.
 
 import type { ReactNode } from "react";
-import type { AttentionMap } from "../fleet/types";
+import type { AttentionMap, RunRecord } from "../fleet/types";
 import { needYou, needYouTitle } from "../lib/attention";
 
-// The views the rail offers. `src-tauri/tests/views.rs` reads this union.
+// Where the operator can be. `home` and `fleet` are canvases, the rest open as
+// sheets. `src-tauri/tests/views.rs` reads this union.
 export type View =
   | "home"
   | "fleet"
@@ -49,6 +19,11 @@ export type View =
   | "scoreboard"
   | "settings";
 
+type RailView = Exclude<View, "home" | "fleet">;
+
+/// How many past runs the rail lists before "All runs".
+export const RAIL_RUNS = 6;
+
 interface SidebarProps {
   view: View;
   onSelect: (view: View) => void;
@@ -56,6 +31,11 @@ interface SidebarProps {
   attention?: AttentionMap;
   collapsed: boolean;
   onToggleCollapse: () => void;
+  /// The target folder's name.
+  project?: string;
+  runs: RunRecord[];
+  /// A past run's row; S8's Continue replaces today's reopen behind it.
+  onOpenRun: (id: string) => void;
 }
 
 /// 16×16, stroke-only, `currentColor`. Distinct silhouettes matter more than
@@ -70,22 +50,7 @@ const ICON_PROPS = {
   "aria-hidden": true,
 };
 
-const ICONS: Record<View, ReactNode> = {
-  // a house: the homepage
-  home: (
-    <svg {...ICON_PROPS}>
-      <path d="M2.4 8.4L8 3.2l5.6 5.2" />
-      <path d="M4 7.6v5.8h3.2v-3.2h1.6v3.2H12V7.6" />
-    </svg>
-  ),
-  // a terminal: window frame + prompt caret + input line
-  fleet: (
-    <svg {...ICON_PROPS}>
-      <rect x="1.6" y="2.6" width="12.8" height="10.8" rx="1.6" />
-      <polyline points="4.6,6.6 6.5,8 4.6,9.4" />
-      <line x1="8.4" y1="10" x2="11.4" y2="10" />
-    </svg>
-  ),
+const ICONS: Record<RailView, ReactNode> = {
   // a pulse trace + envelope: merged messages + activity
   feed: (
     <svg {...ICON_PROPS}>
@@ -147,15 +112,18 @@ const ICONS: Record<View, ReactNode> = {
   ),
 };
 
-const WORKSPACE: { view: View; label: string; hint?: string }[] = [
-  { view: "home", label: "Home" },
-  { view: "fleet", label: "Terminals" },
+const VIEWS: { view: RailView; label: string; hint?: string }[] = [
   { view: "feed", label: "Feed", hint: "Feed — messages and activity in one view" },
   { view: "tasks", label: "Tasks" },
   { view: "integration", label: "Integration", hint: "Integration — where the worker branches stand" },
-  { view: "history", label: "History" },
   { view: "scoreboard", label: "Scoreboard", hint: "Scoreboard — what each seat did, counted" },
 ];
+
+const hhmm = (ms?: number) => {
+  if (!ms) return "";
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
 
 export function Sidebar({
   view,
@@ -164,65 +132,90 @@ export function Sidebar({
   attention = {},
   collapsed,
   onToggleCollapse,
+  project,
+  runs,
+  onOpenRun,
 }: SidebarProps) {
+  const live = runs.find((r) => r.state === "running");
   const needing = needYou(attention);
+  const past = runs.filter((r) => r.state !== "running").slice(0, RAIL_RUNS);
+  const navButton = (item: { view: RailView; label: string; hint?: string }, extra?: ReactNode) => (
+    <button
+      key={item.view}
+      role="tab"
+      aria-selected={view === item.view}
+      className={`nav ${view === item.view ? "nav--active" : ""}`}
+      onClick={() => onSelect(item.view)}
+      title={collapsed ? item.label : item.hint}
+      aria-label={collapsed ? item.label : undefined}
+    >
+      <span className="nav__icon">{ICONS[item.view]}</span>
+      <span className="nav__label">{item.label}</span>
+      {extra}
+    </button>
+  );
+
   return (
     <nav className={`sidebar ${collapsed ? "sidebar--collapsed" : ""}`}>
-      <div className="sidebar__nav" role="tablist" aria-label="Workspace views">
-        {WORKSPACE.map((item) => {
-          const unread = item.view === "feed" && messageCount > 0;
-          const needs = item.view === "fleet" && needing.length > 0;
-          return (
-            <button
-              key={item.view}
-              role="tab"
-              aria-selected={view === item.view}
-              className={`nav ${view === item.view ? "nav--active" : ""}`}
-              onClick={() => onSelect(item.view)}
-              // Collapsed, the label is the only thing naming the icon, so it
-              // has to survive as a tooltip and as the accessible name.
-              // Expanded, a row that has to be told apart from its neighbour
-              // says which question it answers instead.
-              title={needs ? needYouTitle(needing) : collapsed ? item.label : item.hint}
-              aria-label={collapsed ? item.label : undefined}
-            >
-              <span className="nav__icon">{ICONS[item.view]}</span>
-              <span className="nav__label">{item.label}</span>
-              {needs && (
-                <>
-                  <span className="nav__count nav__count--attention">{needing.length}</span>
-                  <span className="nav__dot nav__dot--attention" aria-hidden="true" />
-                </>
-              )}
-              {unread && (
-                <>
-                  <span className="nav__count">{messageCount}</span>
-                  {/* collapsed fallback: a dot, because the digits clip out
-                      of an icon-width rail */}
-                  <span className="nav__dot" aria-hidden="true" />
-                </>
-              )}
-            </button>
-          );
-        })}
+      <button
+        type="button"
+        className={`rail__project ${view === "home" ? "rail__project--on" : ""}`}
+        onClick={() => onSelect("home")}
+        title="Home"
+      >
+        {project ?? "fleetor"}
+      </button>
 
-        {/* Appended after the map, not folded into WORKSPACE — see the header
-            comment. Always the last row, however many workspace tabs precede
-            it. */}
-        <button
-          role="tab"
-          aria-selected={view === "settings"}
-          className={`nav ${view === "settings" ? "nav--active" : ""}`}
-          onClick={() => onSelect("settings")}
-          title={collapsed ? "Settings" : undefined}
-          aria-label={collapsed ? "Settings" : undefined}
-        >
-          <span className="nav__icon">{ICONS.settings}</span>
-          <span className="nav__label">Settings</span>
-        </button>
+      <div className="rail__runs" aria-label="Runs">
+        {live && (
+          <button
+            type="button"
+            className={`rail__run rail__run--live ${view === "fleet" ? "rail__run--on" : ""}`}
+            onClick={() => onSelect("fleet")}
+            title={needing.length > 0 ? needYouTitle(needing) : undefined}
+          >
+            <span className="rail__live-dot" aria-hidden="true" />
+            <span className="rail__run-label">Now</span>
+            <span className="rail__run-time mono">{hhmm(live.started_ms)}</span>
+            {needing.length > 0 && <span className="nav__count nav__count--attention">{needing.length}</span>}
+          </button>
+        )}
+        {past.map((run) => (
+          <button
+            key={run.id}
+            type="button"
+            className={`rail__run ${run.cannot_reopen ? "rail__run--closed" : ""}`}
+            disabled={!!run.cannot_reopen}
+            title={run.cannot_reopen ?? run.label}
+            onClick={() => onOpenRun(run.id)}
+          >
+            <span className="rail__run-label">{run.label}</span>
+            {run.cannot_reopen && <span className="rail__run-why">{run.cannot_reopen}</span>}
+          </button>
+        ))}
+        {runs.length > 0 && (
+          <button type="button" className="rail__all" onClick={() => onSelect("history")}>
+            All runs
+          </button>
+        )}
+      </div>
+
+      <div className="sidebar__nav" role="tablist" aria-label="Views">
+        {VIEWS.map((item) =>
+          navButton(
+            item,
+            item.view === "feed" && messageCount > 0 ? (
+              <>
+                <span className="nav__count">{messageCount}</span>
+                <span className="nav__dot" aria-hidden="true" />
+              </>
+            ) : undefined,
+          ),
+        )}
       </div>
 
       <div className="sidebar__footer">
+        {navButton({ view: "settings", label: "Settings" })}
         <button
           type="button"
           className="sidebar__toggle"
