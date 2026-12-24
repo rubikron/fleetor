@@ -1,10 +1,17 @@
-//! **The running shell renders** (WP-44, D-381; C63): the rail's project, runs and
-//! views, the sheet primitive, the seat sheet and Stop fleet's confirm. Same shape
+//! **The running shell renders** (WP-44, D-307; C63): the rail's project, runs and
+//! views, the frame's columns, the seat and document tabs, the right panel and its
+//! strip, the seat view and Stop fleet's confirm. Same shape
 //! as `attention_renders.rs`; skips loudly without `esbuild` or `node`.
 
 const PROBE: &str = "src-tauri/tests/shell_probe/render.tsx";
-const COMPONENTS: [&str; 3] =
-    ["ui/src/components/Sidebar.tsx", "ui/src/shell/sheets.tsx", "ui/src/shell/Canvas.tsx"];
+const COMPONENTS: [&str; 6] = [
+    "ui/src/components/Sidebar.tsx",
+    "ui/src/shell/sheets.tsx",
+    "ui/src/shell/Canvas.tsx",
+    "ui/src/shell/Frame.tsx",
+    "ui/src/shell/Centre.tsx",
+    "ui/src/shell/RightPanel.tsx",
+];
 
 #[path = "common/render.rs"]
 mod render;
@@ -93,8 +100,6 @@ fn seats_are_named_as_the_prototype_names_them() {
             "opencode · kimi-k2"
         ])
     );
-    let sheet = markup(&all, "seat_sheet_claude");
-    assert!(sheet.contains("Claude Code · sonnet") && !sheet.contains("claude-sonnet"), "{sheet}");
 }
 
 #[test]
@@ -117,13 +122,13 @@ fn a_reload_reattaches_the_running_fleet_and_never_relaunches() {
 }
 
 #[test]
-fn a_sheet_has_its_width_title_and_way_back() {
+fn a_document_tab_fills_the_centre_with_its_way_back() {
     let Some(all) = rendered() else { return };
     let sheet = markup(&all, "sheet_wide");
-    assert!(sheet.contains("sheet sheet--wide"), "{sheet}");
-    assert!(!sheet.contains("scrim"), "a full-view sheet has an overlay (D-384):\n{sheet}");
+    assert!(sheet.starts_with("<section class=\"sheet\""), "{sheet}");
+    assert!(!sheet.contains("scrim"), "a document tab has an overlay (D-384):\n{sheet}");
     assert!(
-        sheet.contains("aria-label=\"Back to Overview\"") && sheet.contains(">←<"),
+        sheet.contains("aria-label=\"Back to orch\"") && sheet.contains(">←<"),
         "no way back:\n{sheet}"
     );
     assert!(
@@ -133,20 +138,106 @@ fn a_sheet_has_its_width_title_and_way_back() {
 }
 
 #[test]
-fn the_seat_sheet_holds_the_terminal_and_a_composer_for_that_seat() {
+fn a_seat_shows_its_chat_and_composer_and_its_terminal_lives_in_the_strip() {
     let Some(all) = rendered() else { return };
-    let seat = markup(&all, "seat_sheet");
-    assert!(seat.contains("sheet sheet--seat"), "{seat}");
-    assert!(seat.contains("codex · gpt-5"), "the seat's harness and model are gone:\n{seat}");
-    assert!(seat.contains("pane-slot"), "no slot for the terminal:\n{seat}");
+    let seat = markup(&all, "seat_view");
+    assert!(seat.contains("seat-view"), "{seat}");
     assert!(seat.contains("Message worker-2…"), "the chat input does not target the seat:\n{seat}");
     assert!(!seat.contains("composer__target"), "a seat's composer offers a picker:\n{seat}");
-    let off = markup(&all, "seat_sheet_off");
-    assert!(off.contains("worker-4 is off in this fleet"), "{off}");
     assert!(
-        !off.contains("composer") && !off.contains("pane-slot"),
-        "an off seat has a terminal:\n{off}"
+        !seat.contains("pane-slot") && !seat.contains(">Terminal<"),
+        "the terminal or the toggle is back in the centre (D-307):\n{seat}"
     );
+    let off = markup(&all, "seat_view_off");
+    assert!(off.contains("worker-4 is off in this fleet"), "{off}");
+    assert!(!off.contains("composer"), "an off seat has a composer:\n{off}");
+}
+
+#[test]
+fn the_frame_has_three_columns_with_handles_that_hide_and_fold() {
+    let Some(all) = rendered() else { return };
+    let open = markup(&all, "frame");
+    assert!(open.contains("--sb:260px;--rp:560px;--rb:300px"), "{open}");
+    for label in ["Sidebar width", "Panel width", "Strip height"] {
+        assert!(open.contains(&format!("aria-label=\"{label}\"")), "no `{label}` handle:\n{open}");
+    }
+    assert!(open.contains("double-click to reset"), "{open}");
+    let hidden = markup(&all, "frame_hidden");
+    assert!(hidden.contains("frame--sb-off") && hidden.contains("frame--rp-off"), "{hidden}");
+    assert!(hidden.contains("--rb:var(--strip-folded)"), "{hidden}");
+    assert!(!hidden.contains("role=\"separator\""), "a hidden column keeps its handle:\n{hidden}");
+    assert_eq!(all["frame_clamped"], serde_json::json!([200, 900, 300]));
+}
+
+#[test]
+fn seats_and_documents_share_one_tab_strip() {
+    let Some(all) = rendered() else { return };
+    let tabs = markup(&all, "centre_tabs");
+    assert!(tabs.contains("ctab ctab--on \">worker-1<"), "the selected seat is not on:\n{tabs}");
+    assert!(
+        tabs.contains("ctab  ctab--hot\">worker-2<"),
+        "a seat that needs you is not coral:\n{tabs}"
+    );
+    assert!(tabs.contains("ctab__hint mono\">codex<"), "{tabs}");
+    assert!(
+        tabs.contains(">Tasks<") && tabs.contains(">Review<"),
+        "the document tabs are gone:\n{tabs}"
+    );
+    assert!(tabs.contains("aria-label=\"Close Review\""), "{tabs}");
+    let doc = markup(&all, "centre_tabs_doc");
+    assert!(doc.contains(">Home<") && !doc.contains("ctab ctab--on\">Home"), "{doc}");
+    assert!(doc.contains("ctab ctab--doc ctab--on"), "the shown document is not on:\n{doc}");
+    let top = markup(&all, "centre_top");
+    assert!(
+        top.contains("ctop__title\">Invoice PDF export<")
+            && top.contains("ctop__id mono\">run 09:40<"),
+        "{top}"
+    );
+}
+
+#[test]
+fn a_document_tab_returns_to_the_tab_it_was_opened_from() {
+    let Some(all) = rendered() else { return };
+    let t = &all["tabs"];
+    assert_eq!(t["review"]["docs"][1]["from"], t["tasks"]["active"], "the review remembers Tasks");
+    assert_eq!(t["again"]["active"], t["tasks"]["active"], "the same document comes forward, once");
+    assert_eq!(t["again"]["docs"].as_array().unwrap().len(), 2);
+    assert_eq!(t["back"]["active"], t["tasks"]["active"], "← from the review lands on Tasks");
+    assert_eq!(
+        t["closedUnder"]["docs"][0]["from"],
+        serde_json::Value::Null,
+        "closing Tasks hands the review its opener"
+    );
+    assert_eq!(
+        t["tasks"]["docs"][0]["from"],
+        serde_json::Value::Null,
+        "a tab from a seat returns to the seat"
+    );
+}
+
+#[test]
+fn the_right_panel_mounts_each_tab_by_id_over_the_strip() {
+    let Some(all) = rendered() else { return };
+    let panel = markup(&all, "right_panel");
+    for tab in ["Overview", "Work", "Order", "Files", "Landing"] {
+        assert!(panel.contains(&format!(">{tab}")), "no {tab} tab:\n{panel}");
+    }
+    assert!(panel.contains("ptab ptab--on\">Order<"), "{panel}");
+    assert!(
+        panel.contains("the order") && !panel.contains(">ov<"),
+        "only the open tab's body mounts:\n{panel}"
+    );
+    assert!(panel.contains("ptab__n mono ptab__n--hot\">2<"), "{panel}");
+    assert!(panel.contains("rtop__need\">2 need you<"), "{panel}");
+    let strip = markup(&all, "strip_folded");
+    for tab in ["Terminal", "Activity", "Feed"] {
+        assert!(strip.contains(&format!(">{tab}<")), "no {tab} tab:\n{strip}");
+    }
+    assert!(
+        strip.contains("aria-label=\"Open the strip\"") && strip.contains("hidden=\"\""),
+        "{strip}"
+    );
+    assert!(strip.contains("btabs__who mono\">worker-2<"), "{strip}");
 }
 
 #[test]
