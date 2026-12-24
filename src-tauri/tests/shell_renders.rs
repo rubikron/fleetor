@@ -120,3 +120,11 @@ fn the_panel_has_a_title_actions_and_a_body() {
         "{panel}"
     );
 }
+
+#[test]
+fn the_live_run_counts_every_needs_you_item() {
+    let Some(all) = rendered() else { return };
+    let rail = markup(&all, "rail_needs");
+    assert!(rail.contains("nav__count nav__count--attention\">3<"), "{rail}");
+    assert!(rail.contains("3 waiting on you: limit, orch prompt, worker-2 pane"), "{rail}");
+}

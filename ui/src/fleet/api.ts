@@ -4,6 +4,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { NeedsYouItem } from "./needsYou";
 import {
   paneKey,
   type Attention,
@@ -195,6 +196,21 @@ export function resizePane(pane: PaneId, rows: number, cols: number): Promise<vo
 /// Stop one pane, leaving its tab in place — the escape hatch when a pane wedges.
 export function killPane(pane: PaneId): Promise<void> {
   return invoke("pty_kill", { pane });
+}
+
+/// The live run's open logged needs-you items (D-380).
+export function fetchNeedsYou(): Promise<NeedsYouItem[]> {
+  return invoke<NeedsYouItem[]>("needs_you_open");
+}
+
+/// The operator's pick on a logged item; the producer applies it.
+export function resolveNeedsYou(key: string, choice: string, note?: string): Promise<void> {
+  return invoke("needs_you_resolve", { key, choice, note: note ?? null });
+}
+
+/// The full open list after every change.
+export function onNeedsYou(handler: (open: NeedsYouItem[]) => void): Promise<UnlistenFn> {
+  return listen<NeedsYouItem[]>("fleet://needs-you", (e) => handler(e.payload));
 }
 
 /// Kill every pane and archive the run, the same teardown as quitting (D-381).

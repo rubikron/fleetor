@@ -29,6 +29,8 @@ interface SidebarProps {
   onSelect: (view: View) => void;
   messageCount: number;
   attention?: AttentionMap;
+  /// Every open needs-you item (D-380); without it the rail counts panes from `attention`.
+  needs?: { count: number; title: string };
   collapsed: boolean;
   onToggleCollapse: () => void;
   /// The target folder's name.
@@ -130,6 +132,7 @@ export function Sidebar({
   onSelect,
   messageCount,
   attention = {},
+  needs,
   collapsed,
   onToggleCollapse,
   project,
@@ -137,7 +140,9 @@ export function Sidebar({
   onOpenRun,
 }: SidebarProps) {
   const live = runs.find((r) => r.state === "running");
-  const needing = needYou(attention);
+  const panes = needYou(attention);
+  const needCount = needs?.count ?? panes.length;
+  const needTitle = needs?.title ?? (panes.length > 0 ? needYouTitle(panes) : undefined);
   const past = runs.filter((r) => r.state !== "running").slice(0, RAIL_RUNS);
   const navButton = (item: { view: RailView; label: string; hint?: string }, extra?: ReactNode) => (
     <button
@@ -172,12 +177,12 @@ export function Sidebar({
             type="button"
             className={`rail__run rail__run--live ${view === "fleet" ? "rail__run--on" : ""}`}
             onClick={() => onSelect("fleet")}
-            title={needing.length > 0 ? needYouTitle(needing) : undefined}
+            title={needCount > 0 ? needTitle : undefined}
           >
             <span className="rail__live-dot" aria-hidden="true" />
             <span className="rail__run-label">Now</span>
             <span className="rail__run-time mono">{hhmm(live.started_ms)}</span>
-            {needing.length > 0 && <span className="nav__count nav__count--attention">{needing.length}</span>}
+            {needCount > 0 && <span className="nav__count nav__count--attention">{needCount}</span>}
           </button>
         )}
         {past.map((run) => (
