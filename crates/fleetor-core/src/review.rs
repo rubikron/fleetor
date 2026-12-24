@@ -47,6 +47,9 @@ pub fn order_of(view: &crate::order::OrderView) -> Option<Order> {
 
 pub struct Input<'a> {
     pub run: &'a str,
+    /// Every sitting this review covers, oldest first; empty means `run` alone.
+    /// The newest sitting of a reopened goal covers its whole lineage (D-407).
+    pub sittings: &'a [String],
     pub ended_ms: i64,
     pub tasks: &'a [TaskRecord],
     pub order: Option<&'a Order>,
@@ -148,7 +151,7 @@ struct Facts {
     integrated: bool,
 }
 
-fn facts(task: &TaskRecord, run: &str) -> Facts {
+fn facts(task: &TaskRecord, runs: &[&str]) -> Facts {
     let mut f = Facts::default();
     let mut failed_before = false;
     let mut done = false;
@@ -158,7 +161,7 @@ fn facts(task: &TaskRecord, run: &str) -> Facts {
             f.owners.push((pane, from, Some(at)));
         }
     };
-    for line in task.chain.iter().filter(|l| l.run == run) {
+    for line in task.chain.iter().filter(|l| runs.contains(&l.run.as_str())) {
         match &line.entry {
             ChainEntry::Receipt { check, status, commit, .. } => {
                 if passed(status) && failed_before {
@@ -208,8 +211,8 @@ fn facts(task: &TaskRecord, run: &str) -> Facts {
     f
 }
 
-fn opened_in(task: &TaskRecord, run: &str) -> bool {
-    task.chain.iter().any(|l| l.run == run)
+fn opened_in(task: &TaskRecord, runs: &[&str]) -> bool {
+    task.chain.iter().any(|l| runs.contains(&l.run.as_str()))
 }
 
 /// Spans each pane spent quiet, from its attention record.
@@ -243,10 +246,16 @@ fn minutes(ms: i64) -> i64 {
 
 pub fn review(input: &Input) -> Review {
     let run = input.run;
-    let tasks: Vec<&TaskRecord> = input.tasks.iter().filter(|t| opened_in(t, run)).collect();
+    let runs: Vec<&str> = if input.sittings.is_empty() {
+        vec![run]
+    } else {
+        input.sittings.iter().map(String::as_str).collect()
+    };
+    let tasks: Vec<&TaskRecord> = input.tasks.iter().filter(|t| opened_in(t, &runs)).collect();
     let work: Vec<&TaskRecord> =
         tasks.iter().copied().filter(|t| t.block.kind == Kind::Task).collect();
-    let by_number: BTreeMap<u64, Facts> = work.iter().map(|t| (t.number, facts(t, run))).collect();
+    let by_number: BTreeMap<u64, Facts> =
+        work.iter().map(|t| (t.number, facts(t, &runs))).collect();
     let quiet = quiet_spans(input.attention, input.ended_ms);
 
     let mut findings = Vec::new();
@@ -616,6 +625,7 @@ mod tests {
         files: Option<&'a [(PaneId, Vec<String>)]>,
     ) -> Input<'a> {
         Input {
+            sittings: &[],
             run: RUN,
             ended_ms: 45 * MIN,
             tasks,

@@ -85,7 +85,7 @@
       launched = true;
       return { latest_seq: fx.feed.length };
     },
-    run_review: () => fx.review,
+    run_review: () => ({ ...fx.review, sittings: Number(q.get("sittings") || 1) }),
     land_preview: () => fx.landStates[q.get("land") || (view === "review-land" ? "conflict" : "ready")],
     standing_orders_list: () => fx.standing,
     runs_list: () => (q.get("norun") ? [] : launched ? fx.runs : fx.runs.filter((r) => r.state !== "running")),

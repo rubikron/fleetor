@@ -65,11 +65,11 @@ fn git(repo: &Path, args: &[&str]) -> Option<String> {
 fn files_by_seat(
     repo: &Path,
     tasks: &[TaskRecord],
-    run: &str,
+    runs: &[String],
 ) -> Option<Vec<(PaneId, Vec<String>)>> {
     let mut last: BTreeMap<PaneId, String> = BTreeMap::new();
     for t in tasks {
-        for l in t.chain.iter().filter(|l| l.run == run) {
+        for l in t.chain.iter().filter(|l| runs.contains(&l.run)) {
             if let ChainEntry::Receipt { commit: Some(c), .. } = &l.entry {
                 last.insert(l.from, c.clone());
             }
@@ -90,37 +90,69 @@ fn repo_of(manifest: &serde_json::Value) -> Option<PathBuf> {
     run.get("clone").or_else(|| run.get("target"))?.as_str().map(PathBuf::from)
 }
 
+/// The sittings a review covers: a reopened goal's newest sitting covers its
+/// whole lineage, oldest first; any other run covers itself (D-407).
+fn sittings(runs_dir: &Path, id: &str) -> Vec<String> {
+    let chain = runs::lineage_runs(runs_dir, id);
+    if chain.len() > 1 && runs::reopened_as(runs_dir, id).is_none() {
+        chain
+    } else {
+        vec![id.to_string()]
+    }
+}
+
+/// Each task once, as the newest sitting that archived it has it.
+fn merged_tasks(dirs: &[PathBuf]) -> Result<Vec<TaskRecord>, String> {
+    let mut by_number: BTreeMap<u64, TaskRecord> = BTreeMap::new();
+    for dir in dirs {
+        for t in tasks_of(dir)? {
+            by_number.insert(t.number, t);
+        }
+    }
+    Ok(by_number.into_values().collect())
+}
+
 pub fn archived_review(runs_dir: &Path, id: &str) -> Result<Review, String> {
     let dir = runs::run_dir(runs_dir, id)?;
-    let tasks = tasks_of(&dir)?;
-    let log = own_events(runs_dir, id)?;
+    let covered = sittings(runs_dir, id);
+    let dirs = covered.iter().map(|r| runs::run_dir(runs_dir, r)).collect::<Result<Vec<_>, _>>()?;
+    let tasks = merged_tasks(&dirs)?;
+    // A reopened run's log opens as a copy of its parent's (R1), so its whole log
+    // is the lineage's.
+    let log =
+        if covered.len() > 1 { runs::events(runs_dir, id, 0)? } else { own_events(runs_dir, id)? };
     let operator_messages = log
         .iter()
         .filter(|(_, e)| {
             matches!(e, FleetEvent::Message { from, to, accepted: true, .. } if from.is_operator() && !to.is_operator())
         })
         .count() as u32;
-    let attention: Vec<AttentionLine> = lines_of(&dir.join(crate::attention_record::FILE))
+    let attention: Vec<AttentionLine> = dirs
         .iter()
-        .filter_map(|l| parse_attention_line(l))
+        .flat_map(|d| lines_of(&d.join(crate::attention_record::FILE)))
+        .filter_map(|l| parse_attention_line(&l))
         .collect();
-    let chain_end =
-        tasks.iter().flat_map(|t| t.chain.iter().filter(|l| l.run == id).map(|l| l.at)).max();
+    let chain_end = tasks
+        .iter()
+        .flat_map(|t| t.chain.iter().filter(|l| covered.contains(&l.run)).map(|l| l.at))
+        .max();
     let ended_ms = attention.iter().map(|a| a.ts).chain(chain_end).max().unwrap_or(0);
     let files = runs::manifest_of(&dir)
         .and_then(|m| repo_of(&m))
-        .and_then(|repo| files_by_seat(&repo, &tasks, id));
+        .and_then(|repo| files_by_seat(&repo, &tasks, &covered));
     let order = runs::events(runs_dir, id, 0)
         .ok()
         .and_then(|all| review::order_of(&fleetor_core::order::fold(all.iter().map(|(_, e)| e))));
+    let resolved_needs_you = dirs.iter().map(|d| resolved(&lines_of(&d.join(NEEDS_YOU)))).sum();
     Ok(review(&Input {
         run: id,
+        sittings: &covered,
         ended_ms,
         tasks: &tasks,
         order: order.as_ref(),
         attention: &attention,
         operator_messages,
-        resolved_needs_you: resolved(&lines_of(&dir.join(NEEDS_YOU))),
+        resolved_needs_you,
         files: files.as_deref(),
     }))
 }
@@ -134,18 +166,26 @@ pub struct ReviewView {
     pub ended_ms: Option<i64>,
     /// Panes the run placed, orch included.
     pub seats: u32,
+    pub sittings: u32,
 }
 
 pub fn archived_view(runs_dir: &Path, id: &str) -> Result<ReviewView, String> {
     let review = archived_review(runs_dir, id)?;
-    let manifest = runs::run_dir(runs_dir, id).ok().and_then(|d| runs::manifest_of(&d));
-    let run = manifest.as_ref().and_then(|m| m.get("run"));
-    let ms = |key: &str| run.and_then(|r| r.get(key)?.as_i64());
-    let seats = manifest
-        .as_ref()
-        .and_then(|m| m.get("panes")?.as_object().map(|p| p.len() as u32))
-        .unwrap_or(0);
-    Ok(ReviewView { review, started_ms: ms("started_ms"), ended_ms: ms("ended_ms"), seats })
+    let covered = sittings(runs_dir, id);
+    let manifest_of = |r: &str| runs::run_dir(runs_dir, r).ok().and_then(|d| runs::manifest_of(&d));
+    let ms = |m: &Option<serde_json::Value>, key: &str| {
+        m.as_ref().and_then(|m| m.get("run")?.get(key)?.as_i64())
+    };
+    let own = manifest_of(id);
+    let seats =
+        own.as_ref().and_then(|m| m.get("panes")?.as_object().map(|p| p.len() as u32)).unwrap_or(0);
+    Ok(ReviewView {
+        review,
+        started_ms: ms(&own, "started_ms"),
+        ended_ms: ms(&own, "ended_ms"),
+        seats,
+        sittings: covered.len() as u32,
+    })
 }
 
 #[cfg(test)]
@@ -287,7 +327,7 @@ mod tests {
     }
 
     #[test]
-    fn a_reopened_archive_reviews_its_own_slice_with_git_facts() {
+    fn a_newest_sitting_reviews_its_lineage_and_an_older_one_itself() {
         let root = scratch("fixture");
         let repo = root.join("repo");
         std::fs::create_dir_all(&repo).unwrap();
@@ -353,8 +393,13 @@ mod tests {
 
         let r = archived_review(&runs, "b").unwrap();
         assert_eq!(
-            r.counts.interventions, 3,
-            "b's own two messages plus one resolved item, not a's four"
+            r.counts.interventions, 7,
+            "the lineage: a's four messages, b's two, one resolved item"
+        );
+        assert_eq!(
+            archived_review(&runs, "a").unwrap().counts.interventions,
+            4,
+            "a reviews itself"
         );
         assert_eq!(r.counts.duplicated_files, Some(1));
         assert!(r
@@ -439,5 +484,53 @@ mod tests {
         )
         .unwrap();
         assert_eq!(archived_review(&runs, "a").unwrap().counts.duplicated_files, None);
+    }
+
+    #[test]
+    fn work_done_in_an_earlier_sitting_and_work_carried_open_both_count() {
+        let root = scratch("carried");
+        let repo = root.join("repo");
+        std::fs::create_dir_all(&repo).unwrap();
+        let (c1, _) = target(&repo);
+        let runs = root.join("runs");
+        archive(&runs, "a", None, &repo, 0);
+        archive(&runs, "b", Some("a"), &repo, 0);
+        let take = || ChainEntry::TakenUp { note: None, files: vec![], approach: None, out: None };
+        let done = record(
+            1,
+            Kind::Task,
+            None,
+            TaskStatus::Done,
+            "a",
+            vec![(PaneId::Worker(1), 1, take()), (PaneId::Worker(1), 2, receipt("exit 0", &c1))],
+        );
+        let open = record(
+            2,
+            Kind::Task,
+            None,
+            TaskStatus::InProgress,
+            "a",
+            vec![(PaneId::Worker(1), 3, take())],
+        );
+        let write = |run: &str, tasks: Vec<&TaskRecord>| {
+            std::fs::write(
+                runs.join(run).join("tasks.json"),
+                serde_json::json!({ "run": run, "tasks": tasks }).to_string(),
+            )
+            .unwrap()
+        };
+        write("a", vec![&done, &open]);
+        write("b", vec![&open]);
+
+        let b = archived_review(&runs, "b").unwrap();
+        assert_eq!(b.rows.len(), 2, "both tasks are rows: {:?}", b.rows);
+        assert!(
+            b.rows.iter().any(|r| r.tasks == [1] && r.outcome == Outcome::Passed),
+            "{:?}",
+            b.rows
+        );
+        assert_eq!(b.counts.never_closed, 1, "#2 is still open at the end of the lineage");
+        let view = archived_view(&runs, "b").unwrap();
+        assert_eq!(view.sittings, 2);
     }
 }
