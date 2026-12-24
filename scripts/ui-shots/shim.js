@@ -275,6 +275,7 @@
     history: "History",
     review: "History",
     "review-land": "History",
+    "review-share": "History",
     scoreboard: "Scoreboard",
     "tasks-bygoal": "Tasks",
     "tasks-empty": "Tasks",
@@ -333,6 +334,10 @@
         if (view === "review-land") {
           (await until(() => byText(".sheet .rv-btn", "Make standing order"), "Make standing order")).click();
           await until(() => document.querySelector(".sheet .land--refused"), "a refused Land");
+        }
+        if (view === "review-share") {
+          (await until(() => byText(".sheet__head .btn", "Share card"), "Share card")).click();
+          await until(() => document.querySelector(".sheet .share-preview"), "the run card");
         }
       }
       if (view === "task") {

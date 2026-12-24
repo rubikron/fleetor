@@ -3,10 +3,34 @@ import { invoke } from "@tauri-apps/api/core";
 import { cardPng, drawRunCard, drawTaskCard, type CardTheme, type RunCardData, type TaskCardData } from "./card";
 import "./card.css";
 
-type Props = ({ kind: "task"; data: TaskCardData } | { kind: "run"; data: RunCardData }) & { onClose: () => void };
+type Card = { kind: "task"; data: TaskCardData } | { kind: "run"; data: RunCardData };
 
-export function ShareCardView(props: Props) {
-  const { onClose } = props;
+/// The task page's full view. Esc is caught before the sheet stack's handler, so it
+/// closes the card and not the view under it.
+export function ShareCardView({ onClose, ...card }: Card & { onClose: () => void }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      onClose();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [onClose]);
+
+  return (
+    <section className="share-view" aria-label="Share card">
+      <div className="share-head">
+        <button type="button" className="share-back" autoFocus onClick={onClose}>
+          ← Share card
+        </button>
+      </div>
+      <ShareCardBody {...card} />
+    </section>
+  );
+}
+
+export function ShareCardBody(props: Card) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [theme, setTheme] = useState<CardTheme>("dark");
   const [hideRepo, setHideRepo] = useState(false);
@@ -22,17 +46,14 @@ export function ShareCardView(props: Props) {
     else drawRunCard(ctx, props.data, theme, hideRepo);
   });
 
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [onClose]);
-
   const save = async () => {
     setError(null);
     try {
       const suggestedName = props.kind === "task" ? `fleetor-task-${props.data.number}` : "fleetor-run";
-      await invoke("fleet_save_card", { png: Array.from(await png()), suggestedName });
+      await invoke("fleet_save_card", {
+        png: Array.from(await png()),
+        suggestedName,
+      });
     } catch (e) {
       setError(String(e));
     }
@@ -49,42 +70,35 @@ export function ShareCardView(props: Props) {
   };
 
   return (
-    <section className="share-view" aria-label="Share card">
-      <div className="share-head">
-        <button type="button" className="share-back" autoFocus onClick={onClose}>
-          ← Share card
-        </button>
-      </div>
-      <div className="share-body">
-        <canvas ref={canvas} className="share-preview" width={2400} height={1350} aria-label="card preview" />
-        <div className="share-row">
-          <span className="share-tog" role="group" aria-label="card theme">
-            {(["dark", "light"] as const).map((t) => (
-              <button key={t} type="button" aria-pressed={theme === t} onClick={() => setTheme(t)}>
-                {t === "dark" ? "Dark" : "Light"}
-              </button>
-            ))}
-          </span>
-          <label className="share-check">
-            <input type="checkbox" checked={hideRepo} onChange={(e) => setHideRepo(e.target.checked)} />
-            Hide repo name
-          </label>
-        </div>
-        <div className="share-row">
-          <button type="button" className="share-btn share-btn--primary" onClick={save}>
-            Save image…
-          </button>
-          {copyFailed ? (
-            <span className="share-note">Copy isn't available here; use Save image.</span>
-          ) : (
-            <button type="button" className="share-btn" onClick={copy}>
-              Copy image
+    <div className="share-body">
+      <canvas ref={canvas} className="share-preview" width={2400} height={1350} aria-label="card preview" />
+      <div className="share-row">
+        <span className="share-tog" role="group" aria-label="card theme">
+          {(["dark", "light"] as const).map((t) => (
+            <button key={t} type="button" aria-pressed={theme === t} onClick={() => setTheme(t)}>
+              {t === "dark" ? "Dark" : "Light"}
             </button>
-          )}
-          <span className="share-note">Made on this Mac; nothing is uploaded.</span>
-        </div>
-        {error && <p className="share-note">{error}</p>}
+          ))}
+        </span>
+        <label className="share-check">
+          <input type="checkbox" checked={hideRepo} onChange={(e) => setHideRepo(e.target.checked)} />
+          Hide repo name
+        </label>
       </div>
-    </section>
+      <div className="share-row">
+        <button type="button" className="share-btn share-btn--primary" onClick={save}>
+          Save image…
+        </button>
+        {copyFailed ? (
+          <span className="share-note">Copy isn't available here; use Save image.</span>
+        ) : (
+          <button type="button" className="share-btn" onClick={copy}>
+            Copy image
+          </button>
+        )}
+        <span className="share-note">Made on this Mac; nothing is uploaded.</span>
+      </div>
+      {error && <p className="share-note">{error}</p>}
+    </div>
   );
 }
