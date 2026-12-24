@@ -64,6 +64,8 @@ Each is stamped with the Claude Code version it measured; re-measure on a CC upd
 | [`wp-44-mockup.html`](./notes/wp-44-mockup.html) | The running screen: shell, overview (needs-you, activity lanes, block tiles, seat rows), sheets, chat sketch and Stop fleet (WP-44, D-381, D-382) | mockup, 2026-12 |
 | [`needs-you.md`](./notes/needs-you.md) | Launch contract 2: the needs-you item, its kinds and keys, the log and the producer API (WP-44, D-380) | contract, 2026-12 |
 | [`wp-34-mockup.html`](./notes/wp-34-mockup.html) | The WP-34 Scoreboard mockup: eight screens, every state, and the questions it raises | mockup, 2026-12 |
+| [`order-schema.md`](./notes/order-schema.md) | The order's fields, syntax and verb: launch contract 1 for S4–S7 (WP-42, D-340–D-344) | contract, 2026-12 |
+| [`wp-42-mockup.html`](./notes/wp-42-mockup.html) | The order panel (drafting, small fix, pending amendment, Shelve) and the worktree viewer (WP-42, D-345) | mockup, 2026-12 |
 | [`checkpoint-2026-12-05.html`](./notes/checkpoint-2026-12-05.html) | Release checkpoint: problems solved, harness parity, beta and public blockers, security issues, roadmap state (D-227, D-228) | snapshot, 2026-12-05 |
 | [`beta-stress-test.md`](./notes/beta-stress-test.md) | What to break before the first beta tester: core loop, harness parity, safety, resilience, views | checklist, 2026-12-05 |
 | [`sandbox-spike-notes.md`](./notes/sandbox-spike-notes.md) | Whether a macOS profile around a worker can block its keychain read and limit hosts (D-228, #92) | macOS 27.0.1, CC 2.1.337 |
