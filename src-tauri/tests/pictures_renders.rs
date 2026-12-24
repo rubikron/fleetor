@@ -37,7 +37,11 @@ fn only_needs_you_takes_colour_and_stems_join_two_lanes() {
     let lanes = markup(&all, "lanes");
     assert_eq!(lanes.matches("lanes__band--hot").count(), 1, "{lanes}");
     assert!(lanes.contains("lanes__band--quiet") && lanes.contains("url(#lane-hatch)"), "{lanes}");
-    assert_eq!(lanes.matches("class=\"lanes__stem\"").count(), 1, "a message to the operator or outside the window drew a stem:\n{lanes}");
+    assert_eq!(
+        lanes.matches("class=\"lanes__stem\"").count(),
+        1,
+        "a message to the operator or outside the window drew a stem:\n{lanes}"
+    );
     for label in [">orch<", ">worker-1<", ">worker-3<", "−90 m", ">now<"] {
         assert!(lanes.contains(label), "the lanes lost `{label}`:\n{lanes}");
     }
@@ -63,7 +67,11 @@ fn a_tile_is_accepted_only_when_its_receipt_passed_and_merged() {
 fn the_tiles_count_tasks_show_the_goal_and_mark_needs_you_owners() {
     let Some(all) = rendered() else { return };
     let tiles = markup(&all, "tiles");
-    assert!(tiles.contains("1<!-- --> of <!-- -->4<!-- --> accepted") || tiles.contains("1 of 4 accepted"), "{tiles}");
+    assert!(
+        tiles.contains("1<!-- --> of <!-- -->4<!-- --> accepted")
+            || tiles.contains("1 of 4 accepted"),
+        "{tiles}"
+    );
     assert!(tiles.contains("The parser reads config v2"), "the goal's outcome is gone:\n{tiles}");
     assert!(!tiles.contains("Task 6 outcome"), "a dropped task has a tile:\n{tiles}");
     assert_eq!(tiles.matches("tile--hot").count(), 2, "worker-2 owns two tiles:\n{tiles}");

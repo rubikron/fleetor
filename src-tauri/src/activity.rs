@@ -62,9 +62,16 @@ mod tests {
             pane: fleetor_core::pane::PaneId::Worker(2),
             word: Some(crate::attention::AttentionState::RateLimited),
         };
-        std::fs::write(dir.join(crate::attention_record::FILE), format!("{}\nnot json\n", serde_json::to_string(&line).unwrap())).unwrap();
+        std::fs::write(
+            dir.join(crate::attention_record::FILE),
+            format!("{}\nnot json\n", serde_json::to_string(&line).unwrap()),
+        )
+        .unwrap();
         let got = read(&dir);
-        assert_eq!(got.attention, vec![Change { ts: 5, pane: "worker-2".into(), word: Some("rate-limited".into()) }]);
+        assert_eq!(
+            got.attention,
+            vec![Change { ts: 5, pane: "worker-2".into(), word: Some("rate-limited".into()) }]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
