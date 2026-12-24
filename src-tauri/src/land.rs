@@ -7,6 +7,7 @@ use std::process::Command;
 
 use serde::{Deserialize, Serialize};
 
+use crate::placement::SessionsId;
 use crate::runs;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -90,26 +91,28 @@ fn str_of<'a>(m: &'a serde_json::Value, key: &str) -> Option<&'a str> {
 fn fleet_of(runs_dir: &Path, id: &str) -> Result<Fleet, String> {
     let dir = runs::run_dir(runs_dir, id)?;
     let m = runs::manifest_of(&dir).ok_or("This run's archive has no manifest.")?;
-    let (Some(clone), Some(branch), Some(folder)) =
-        (str_of(&m, "clone"), str_of(&m, "integration_branch"), str_of(&m, "target"))
+    let (Some(clone), Some(sessions), Some(folder)) =
+        (str_of(&m, "clone"), str_of(&m, "sessions"), str_of(&m, "target"))
     else {
         return Err(
             "This run predates per-fleet clones, so there's nothing to land from here.".into()
         );
     };
-    if let Some(sessions) = str_of(&m, "sessions") {
-        let newer = runs::list(runs_dir)
-            .into_iter()
-            .any(|r| r.id.as_str() > id && r.sessions.as_deref() == Some(sessions));
-        if newer {
-            return Err("This fleet has a newer run. Land from that run's review, since it includes this work.".into());
-        }
+    let newer = runs::list(runs_dir)
+        .into_iter()
+        .any(|r| r.id.as_str() > id && r.sessions.as_deref() == Some(sessions));
+    if newer {
+        return Err(
+            "This fleet has a newer run. Land from that run's review, since it includes this work."
+                .into(),
+        );
     }
-    Ok(Fleet {
-        folder: PathBuf::from(folder),
-        clone: PathBuf::from(clone),
-        branch: branch.to_string(),
-    })
+    // Recorded when the launch wrote it; otherwise the same function of the target
+    // and the sessions placement used (D-362), so older archives still land.
+    let branch = str_of(&m, "integration_branch").map(str::to_string).unwrap_or_else(|| {
+        crate::placement::integration_branch(Path::new(folder), &SessionsId::new(sessions))
+    });
+    Ok(Fleet { folder: PathBuf::from(folder), clone: PathBuf::from(clone), branch })
 }
 
 fn refused(why: impl Into<String>) -> LandState {
@@ -407,7 +410,9 @@ mod tests {
         sh(repo, &["commit", "-qm", &format!("{file}: {text}")]);
     }
 
-    const BRANCH: &str = "fleet/repo-1234/s1/integration";
+    fn branch(folder: &Path, sessions: &str) -> String {
+        crate::placement::integration_branch(folder, &SessionsId::new(sessions))
+    }
 
     /// A folder, a `--local` clone with an integration branch one commit ahead,
     /// and run `id`'s archive pointing at both.
@@ -419,7 +424,7 @@ mod tests {
         commit(&folder, "a.txt", "base\n");
         let clone = root.join("clone");
         sh(&root, &["clone", "-q", "--local", folder.to_str().unwrap(), clone.to_str().unwrap()]);
-        sh(&clone, &["checkout", "-qb", BRANCH]);
+        sh(&clone, &["checkout", "-qb", &branch(&folder, "s1")]);
         commit(&clone, "b.txt", "fleet\n");
         let runs = root.join("runs");
         archive(&runs, "2026-12-23T10-00-00Z", &folder, &clone, "s1");
@@ -428,7 +433,8 @@ mod tests {
 
     fn archive(runs: &Path, id: &str, folder: &Path, clone: &Path, sessions: &str) {
         let dir = empty_run(runs, id);
-        let m = serde_json::json!({ "run": { "target": folder, "clone": clone, "integration_branch": BRANCH, "sessions": sessions } });
+        // The shape runs.rs archives: target, clone and sessions, no branch.
+        let m = serde_json::json!({ "run": { "target": folder, "clone": clone, "sessions": sessions } });
         std::fs::write(dir.join("manifest.json"), m.to_string()).unwrap();
     }
 
@@ -683,5 +689,73 @@ mod tests {
         let why = refusal(preview(&runs, &scratch, ID));
         assert!(why.contains("middle of a merge"), "{why}");
         assert!(folder.join(".git/MERGE_HEAD").exists(), "the operator's merge is untouched");
+    }
+
+    /// The launch's own steps, not a hand-built manifest: placement makes the clone
+    /// and the integration branch, the run is begun and rotated into an archive,
+    /// and Land puts the fleet's commit on the operator's trunk.
+    #[test]
+    fn a_launched_run_lands_its_integration_commit_on_trunk() {
+        use crate::placement::{ensure_fleet, ensure_project, Layout};
+        use fleetor_core::Store as _;
+        use fleetor_core::{event::FleetEvent, pane::PaneId};
+
+        let root = scratch("launched");
+        let target = root.join("project");
+        std::fs::create_dir_all(&target).unwrap();
+        sh(&target, &["init", "-q", "-b", "main"]);
+        commit(&target, "a.txt", "base\n");
+        let layout = Layout::under(root.join("state"));
+        let shell = layout.shell();
+        std::fs::create_dir_all(&shell).unwrap();
+        let runs_dir = runs::runs_dir(layout.root());
+        let id = runs::new_run_id(&shell, &runs_dir, 1_800_000_000_000);
+        let sessions = SessionsId::new(id.clone());
+        ensure_project(&layout, &target, None, true).unwrap();
+        ensure_fleet(&layout, &target, &sessions).unwrap();
+        let clone = layout.clone_root(&target);
+        let integration = crate::placement::integration_branch(&target, &sessions);
+        runs::begin_as(
+            &shell,
+            &id,
+            1_800_000_000_000,
+            &target,
+            &sessions,
+            None,
+            Some((&clone, &integration)),
+        );
+
+        let work = layout.integration_worktree(&target, &sessions);
+        commit(&work, "fleet.txt", "from the fleet\n");
+        let store = fleetor_db::SqliteStore::open(&shell.join("state.db")).unwrap();
+        store
+            .append_event(&FleetEvent::Message {
+                id: fleetor_core::ids::new_id("msg"),
+                from: PaneId::Orch,
+                to: PaneId::Worker(1),
+                body: "merged".into(),
+                group: None,
+                accepted: true,
+                detail: None,
+            })
+            .unwrap();
+        drop(store);
+        runs::rotate(&shell, &runs_dir, 1_800_000_100_000);
+
+        let id = runs::list(&runs_dir).first().expect("an archived run").id.clone();
+        let scratch = root.join("scratch");
+        let seen = match preview(&runs_dir, &scratch, &id) {
+            LandState::Ready { into, into_tip, from_tip, commits, .. } => {
+                assert_eq!(commits.len(), 1);
+                Seen { into, into_tip, from_tip }
+            }
+            other => panic!("{other:?}"),
+        };
+        assert!(matches!(land(&runs_dir, &scratch, &id, &seen), LandState::Landed { .. }));
+        assert_eq!(std::fs::read_to_string(target.join("fleet.txt")).unwrap(), "from the fleet\n");
+        assert_eq!(
+            sh(&target, &["log", "-1", "--format=%s"]),
+            format!("Land {integration} from run {id}")
+        );
     }
 }
