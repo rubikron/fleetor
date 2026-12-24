@@ -115,6 +115,10 @@ h1{font-size:26px;margin:0 0 4px;letter-spacing:-.01em}
 .osec code,.osec .mono{font:11px var(--mono);color:var(--fg-mute)}
 .blk{display:grid;grid-template-columns:150px 1fr auto;gap:10px;font-size:13px;padding:2px 0}
 .blk .mono{align-self:center}
+.order .ohd h2.purpose{border-bottom:1px dashed var(--border);padding-bottom:2px}
+.osec .yours .ck{font:11px var(--mono);font-style:normal;color:var(--fg-mute);margin-top:4px}
+.files .cap{margin-left:auto;font:10px var(--sans);color:var(--fg-mute);padding:2px 0}
+.files .chev{color:var(--fg-mute);cursor:pointer;padding:0 2px}
 .ofoot{margin-top:auto;padding:9px 18px;border-top:1px solid var(--border);display:flex;gap:8px;align-items:center;background:var(--canvas);font-family:var(--sans)}
 .ofoot .note{margin-left:auto;font-size:11.5px;color:var(--fg-mute)}
 
@@ -286,8 +290,8 @@ const overview=`<section class="panel">
 </section>`;
 
 const order=`<section class="panel order">
- <div class="ohd"><h2>Rate limiter for the gateway</h2><span class="tag">draft · rev 4</span></div>
- <div class="osec" data-n="1"><h4>Intent</h4><div class="lbl">YOURS · ONLY YOU EDIT THIS</div><div class="yours">Tenants over their quota get 429 with Retry-After instead of slowing everyone down. Done when quotas reload without a restart and the load test holds p99 under 40 ms.</div></div>
+ <div class="ohd"><h2 class="purpose">Tenants over their quota stop slowing everyone down.</h2><span class="tag">draft · rev 4</span></div>
+ <div class="osec" data-n="1"><h4>Intent</h4><div class="lbl">YOURS · ONLY YOU EDIT THE PURPOSE ABOVE AND THIS END STATE</div><div class="yours">Done when over-quota requests get 429 with Retry-After, quotas reload without a restart, and p99 stays under 40 ms.<div class="ck">check: cargo test -p gateway limit && ./scripts/load.sh --p99 40</div></div></div>
  <div class="osec" data-n="2"><h4>Situation</h4><p>Requests pass through <code>gateway/src/limit</code> with no per-tenant state. Config loads once at boot.</p></div>
  <div class="osec" data-n="3"><h4>Assumptions</h4><p>Redis is available in CI. <span class="mono">check: redis-cli -h $CI_REDIS ping</span></p></div>
  <div class="osec" data-n="4"><h4>Approach</h4><p>A token bucket per tenant, backed by Redis, with an in-memory fallback behind a flag.</p></div>
@@ -311,7 +315,7 @@ const sheetSeat=`<div class="scrim" data-go="run"></div><div class="sheet">
    <div class="msg"><div class="who">worker-2</div>Redis isn't reachable in CI. I wrote up the fallback in <code>notes/redis-store.md</code>.</div>
    <div class="banner">codex is waiting on a usage limit that resets at 22:30. Chat can't show the CLI's prompt; open Terminal to see it.</div></div>
   <div class="comp">Message worker-2…<span class="send">↑</span></div></div>
-  <div class="viewer"><div class="files"><span class="on">notes/redis-store.md</span><span>design/limiter.html</span></div>
+  <div class="viewer"><div class="files"><span class="on">notes/redis-store.md</span><span>design/limiter.html</span><span class="cap">sandboxed: no scripts, no network</span><span class="chev">›</span></div>
    <div class="md"><h1>Redis store: fallback plan</h1><p>CI has no Redis, so <code>limit::store</code> tests fail at connect. Two options:</p>
    <ul><li>Run Redis as a CI service (needs the operator).</li><li>Use the in-memory store behind <code>LIMIT_BACKEND=memory</code>.</li></ul>
    <h2>Proposed check</h2><pre>LIMIT_BACKEND=memory cargo test limit::store</pre><p>The Redis path stays covered by the nightly job.</p></div></div></div></div>`;
