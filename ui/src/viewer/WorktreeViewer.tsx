@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Prose } from "../order/Prose";
 import { MAX_PREVIEW_BYTES, tauriSource, type DocEntry, type ViewerSource } from "./api";
 import { frameDoc } from "./frame";
@@ -10,14 +10,6 @@ type Props = { pane: string; source?: ViewerSource };
 type Loaded = { path: string; text?: string; error?: string };
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-function age(ms: number): string {
-  const minutes = Math.floor((Date.now() - ms) / 60_000);
-  if (minutes < 1) return "now";
-  if (minutes < 60) return `${minutes}m`;
-  if (minutes < 1440) return `${Math.floor(minutes / 60)}h`;
-  return `${Math.floor(minutes / 1440)}d`;
-}
 
 export function WorktreeViewer({ pane, source = tauriSource }: Props) {
   const [collapsed, setCollapsed] = useState(false);
@@ -61,6 +53,23 @@ function Panel({
   }, [pane, source]);
 
   const file = files?.find((f) => f.path === selected);
+  const index = files?.findIndex((f) => f.path === selected) ?? -1;
+  const tabs = useRef<HTMLDivElement>(null);
+
+  // on selection or reorder only, so a poll does not undo the operator's scrolling
+  useEffect(() => {
+    tabs.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [selected, index, collapsed]);
+
+  const onTabKey = (e: KeyboardEvent) => {
+    if (!files?.length) return;
+    const last = files.length - 1;
+    const next = { ArrowLeft: index > 0 ? index - 1 : last, ArrowRight: index < last ? index + 1 : 0, Home: 0, End: last }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    setSelected(files[next].path);
+    tabs.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+  };
   const path = file?.path;
   const modified = file?.modified_ms;
   const tooLarge = !!file && file.size > MAX_PREVIEW_BYTES;
@@ -92,45 +101,42 @@ function Panel({
 
   return (
     <aside className="viewer">
-      <header className="viewer__head">
-        <span className="viewer__label">Worktree files</span>
-        <button type="button" className="viewer__toggle" onClick={() => onCollapse(true)}>
-          collapse ›
+      <div className="viewer__bar">
+        <div className="viewer__tabs" role="tablist" aria-label="Worktree files" ref={tabs} onKeyDown={onTabKey}>
+          {files?.map((f) => (
+            <button
+              key={f.path}
+              type="button"
+              role="tab"
+              className="viewer__tab"
+              aria-selected={f.path === selected}
+              tabIndex={f.path === selected ? 0 : -1}
+              title={f.path}
+              onClick={() => setSelected(f.path)}
+            >
+              {f.path}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="viewer__toggle" aria-label="Collapse worktree files" onClick={() => onCollapse(true)}>
+          ›
         </button>
-      </header>
+      </div>
 
       {listError !== null ? (
         <p className="viewer__note">{listError}</p>
       ) : files?.length === 0 ? (
         <p className="viewer__note">No HTML or Markdown files in this worktree yet.</p>
-      ) : (
-        <ul className="viewer__files">
-          {files?.map((f) => (
-            <li key={f.path}>
-              <button
-                type="button"
-                className="viewer__file"
-                aria-pressed={f.path === selected}
-                title={f.path}
-                onClick={() => setSelected(f.path)}
-              >
-                <span className="viewer__kind">{f.kind.toUpperCase()}</span>
-                <span className="viewer__path">{f.path}</span>
-                <span className="viewer__age">{age(f.modified_ms)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      ) : null}
 
       {file && (
-        <div className="viewer__preview">
+        <div className="viewer__preview" role="tabpanel" aria-label={file.path}>
           {tooLarge ? (
             <p className="viewer__note">too large to preview</p>
           ) : doc?.error !== undefined ? (
             <p className="viewer__note">{doc.error}</p>
           ) : doc?.text === undefined ? null : file.kind === "html" ? (
-            <>
+            <div className="viewer__html">
               <span className="viewer__caption">sandboxed · no network · can't reach the app</span>
               {/* no scripts (D-347): a script can navigate the frame to any URL */}
               <iframe
@@ -140,7 +146,7 @@ function Panel({
                 srcDoc={frameDoc(doc.text)}
                 title={file.path}
               />
-            </>
+            </div>
           ) : (
             <div className="viewer__md" key={file.path}>
               <Prose markdown={doc.text} />
