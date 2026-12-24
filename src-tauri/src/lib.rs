@@ -216,6 +216,7 @@ pub fn run() {
             fleet::fleet_stage_git,
             fleet::fleet_task_timeline,
             fleet::fleet_task,
+            fleet::fleet_seat,
             fleet::fleet_order,
             fleet::worktree_docs,
             fleet::worktree_doc,
