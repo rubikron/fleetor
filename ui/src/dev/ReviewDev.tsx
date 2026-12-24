@@ -29,7 +29,7 @@ export default function ReviewDev() {
         review={review}
         onClose={() => {}}
         orders={orders}
-        footer={<LandBar state={land} busy={false} onLand={() => {}} />}
+        footer={<LandBar state={land} busy={false} onLand={() => {}} onCheck={() => {}} />}
       />
     </div>
   );

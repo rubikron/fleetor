@@ -6,7 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { NeedsYouItem } from "./needsYou";
 import type { ChatAnswer, ChatCursor } from "./chat";
-import type { LandState, Review, StandingOrderEntry, StandingOrdersView } from "./review";
+import type { LandSeen, LandState, Review, StandingOrderEntry, StandingOrdersView } from "./review";
 import {
   paneKey,
   type Attention,
@@ -278,8 +278,8 @@ export function landPreview(id: string): Promise<LandState> {
 }
 
 /// The operator's Land press: the one write to their trunk (D-400).
-export function landRun(id: string): Promise<LandState> {
-  return invoke<LandState>("land_run", { id });
+export function landRun(id: string, seen: LandSeen): Promise<LandState> {
+  return invoke<LandState>("land_run", { id, seen });
 }
 
 /// The standing orders of the project run `id` was against (D-404).

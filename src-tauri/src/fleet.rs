@@ -3072,12 +3072,13 @@ pub fn land_preview(id: String) -> crate::land::LandState {
 /// The operator's Land press (D-266, D-400). The one write to the operator's trunk;
 /// nothing else calls it.
 #[tauri::command(async)]
-pub fn land_run(id: String) -> crate::land::LandState {
+pub fn land_run(id: String, seen: crate::land::Seen) -> crate::land::LandState {
     let layout = layout();
     crate::land::land(
         &runs::runs_dir(layout.root()),
         &layout.shell().join("integration-scratch"),
         &id,
+        &seen,
     )
 }
 

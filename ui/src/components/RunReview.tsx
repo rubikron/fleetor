@@ -26,6 +26,7 @@ export function RunReview({
   const orders = useStandingOrders(run);
   const [land, setLand] = useState<LandState | null>(null);
   const [landing, setLanding] = useState(false);
+  const [checks, setChecks] = useState(0);
   useEffect(() => {
     let live = true;
     setLand(null);
@@ -36,10 +37,11 @@ export function RunReview({
     return () => {
       live = false;
     };
-  }, [run]);
+  }, [run, checks]);
   const press = () => {
+    if (land?.state !== "ready") return;
     setLanding(true);
-    landRun(run)
+    landRun(run, { into: land.into, into_tip: land.into_tip, from_tip: land.from_tip })
       .then(setLand, (e) => setLand({ state: "refused", why: String(e), paths: [] }))
       .finally(() => setLanding(false));
   };
@@ -63,7 +65,7 @@ export function RunReview({
       actions={headActions}
       backLabel={backLabel}
       onBack={onBack}
-      footer={<LandBar state={land} busy={landing} onLand={press} />}
+      footer={<LandBar state={land} busy={landing} onLand={press} onCheck={() => setChecks((n) => n + 1)} />}
     >
       <ReviewContent review={review} error={error} orders={orders} />
     </Sheet>
