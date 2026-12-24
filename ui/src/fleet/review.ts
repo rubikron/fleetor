@@ -63,6 +63,10 @@ export interface Review {
   rows: ReviewRow[];
   findings: Finding[];
   counts: ReviewCounts;
+  /// The archive's own facts, for the sheet's head line (D-405).
+  started_ms?: number | null;
+  ended_ms?: number | null;
+  seats?: number;
 }
 
 export interface StandingOrderEntry {

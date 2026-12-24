@@ -3019,8 +3019,8 @@ fn history(state: &FleetState, layout: &Layout) -> Vec<runs::RunRecord> {
 
 /// The after-run review of one archived run (WP-45): counts and facts, written by no agent.
 #[tauri::command(async)]
-pub fn run_review(id: String) -> Result<fleetor_core::review::Review, String> {
-    crate::review::archived_review(&runs::runs_dir(layout().root()), &id)
+pub fn run_review(id: String) -> Result<crate::review::ReviewView, String> {
+    crate::review::archived_view(&runs::runs_dir(layout().root()), &id)
 }
 
 /// The project an archived run was against, for its standing orders.

@@ -125,6 +125,29 @@ pub fn archived_review(runs_dir: &Path, id: &str) -> Result<Review, String> {
     }))
 }
 
+/// The review with the archive's own facts for the sheet's head line (D-405).
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ReviewView {
+    #[serde(flatten)]
+    pub review: fleetor_core::review::Review,
+    pub started_ms: Option<i64>,
+    pub ended_ms: Option<i64>,
+    /// Panes the run placed, orch included.
+    pub seats: u32,
+}
+
+pub fn archived_view(runs_dir: &Path, id: &str) -> Result<ReviewView, String> {
+    let review = archived_review(runs_dir, id)?;
+    let manifest = runs::run_dir(runs_dir, id).ok().and_then(|d| runs::manifest_of(&d));
+    let run = manifest.as_ref().and_then(|m| m.get("run"));
+    let ms = |key: &str| run.and_then(|r| r.get(key)?.as_i64());
+    let seats = manifest
+        .as_ref()
+        .and_then(|m| m.get("panes")?.as_object().map(|p| p.len() as u32))
+        .unwrap_or(0);
+    Ok(ReviewView { review, started_ms: ms("started_ms"), ended_ms: ms("ended_ms"), seats })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -25,6 +25,9 @@ export const withOrder: Review = {
     { kind: "silent-seat", text: "worker-4 was quiet for 41 m while holding #17.", template: "A seat holding a task that goes quiet for 20 m posts a status note." },
     { kind: "outside-the-order", text: "#19 \"Bump serde\" matches no block in the order.", template: "Work outside the order is proposed as an amendment first." },
   ],
+  started_ms: Date.UTC(2026, 11, 22, 19, 37),
+  ended_ms: Date.UTC(2026, 11, 22, 20, 56),
+  seats: 5,
   counts: { rework: 1, interventions: 3, never_closed: 1, duplicated_files: 1, silent_seats: 1, no_receipt: 0, moved: 0, outside_the_order: 1 },
 };
 

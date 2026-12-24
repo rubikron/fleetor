@@ -269,9 +269,12 @@ export function App() {
 
   const [stopAsk, setStopAsk] = useState(false);
   const [stopping, setStopping] = useState(false);
+  // Stop and review opens the review once the stopped run is archived (D-405).
+  const [reviewAfter, setReviewAfter] = useState<string | null | undefined>(undefined);
   const stop = useCallback(async () => {
     setStopping(true);
     try {
+      setReviewAfter(runs.runs.find((r) => r.state === "archived")?.id ?? null);
       await stopFleet();
       setStopped(true);
       setStarted(false);
@@ -281,7 +284,7 @@ export function App() {
       setStopping(false);
       setStopAsk(false);
     }
-  }, [closeSheets, refreshRuns]);
+  }, [closeSheets, refreshRuns, runs.runs]);
   useEffect(() => {
     if (!stopAsk) return;
     const onKey = (e: KeyboardEvent) => {
@@ -356,6 +359,11 @@ export function App() {
   const showOrder =
     started && order !== null && (order.status !== "approved" || order.amendments.some((a) => a.status === "pending"));
   const lastArchived = runs.runs.find((r) => r.state === "archived");
+  useEffect(() => {
+    if (reviewAfter === undefined || !stopped || !lastArchived || lastArchived.id === reviewAfter) return;
+    setReviewAfter(undefined);
+    openSheet({ kind: "review", run: lastArchived.id, label: lastArchived.label });
+  }, [reviewAfter, stopped, lastArchived, openSheet]);
   const panel = stopped ? (
     <Panel title="Run stopped">
       <p className="panel__note">Every pane was stopped and the run is archived.</p>
