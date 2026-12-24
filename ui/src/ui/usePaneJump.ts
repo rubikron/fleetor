@@ -14,11 +14,12 @@
 // (switch view, select the worker tab, move terminal focus).
 
 import { useEffect } from "react";
-import { ROSTER, type PaneId } from "../fleet/types";
+import type { PaneId } from "../fleet/types";
 
-const DIGIT_CODES = ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"];
-const NUMPAD_CODES = ["Numpad1", "Numpad2", "Numpad3", "Numpad4", "Numpad5"];
-const DIGIT_KEYS = ["1", "2", "3", "4", "5"];
+const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+const DIGIT_CODES = DIGITS.map((d) => `Digit${d}`);
+const NUMPAD_CODES = DIGITS.map((d) => `Numpad${d}`);
+const DIGIT_KEYS = DIGITS;
 
 function rosterIndexForKey(e: KeyboardEvent): number {
   const byCode = DIGIT_CODES.indexOf(e.code);
@@ -28,13 +29,14 @@ function rosterIndexForKey(e: KeyboardEvent): number {
   return DIGIT_KEYS.indexOf(e.key);
 }
 
-export function usePaneJump(onJump: (pane: PaneId) => void): void {
+/// ⌘1 is orch, ⌘2.. the live workers in slot order (up to nine panes).
+export function usePaneJump(onJump: (pane: PaneId) => void, roster: PaneId[]): void {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (!e.metaKey && !e.ctrlKey) return;
       const idx = rosterIndexForKey(e);
       if (idx === -1) return;
-      const pane = ROSTER[idx];
+      const pane = roster[idx];
       if (!pane) return;
       e.preventDefault();
       e.stopPropagation();
@@ -44,5 +46,5 @@ export function usePaneJump(onJump: (pane: PaneId) => void): void {
     // handler on the terminal's DOM node — same as useZoom.ts.
     window.addEventListener("keydown", handler, true);
     return () => window.removeEventListener("keydown", handler, true);
-  }, [onJump]);
+  }, [onJump, roster]);
 }

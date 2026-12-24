@@ -131,3 +131,22 @@ fn the_live_run_counts_every_needs_you_item() {
     assert!(rail.contains("nav__count nav__count--attention\">3<"), "{rail}");
     assert!(rail.contains("3 waiting on you: limit, orch prompt, worker-2 pane"), "{rail}");
 }
+
+#[test]
+fn seats_follow_the_launch_and_every_seat_orch_adds() {
+    let Some(all) = rendered() else { return };
+    let list = |key: &str| -> Vec<String> {
+        all[key].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect()
+    };
+    assert_eq!(
+        list("seats_grown"),
+        ["worker-1", "worker-2", "worker-4", "worker-5", "worker-6"],
+        "added seats join in slot order, once each, and orch is not a worker"
+    );
+    assert_eq!(
+        list("seats_old_backend"),
+        ["worker-1", "worker-2", "worker-4"],
+        "no seats from the backend falls back to slots not off"
+    );
+    assert_eq!(list("seats_eight").len(), 8, "a fleet grows to the ceiling (D-247)");
+}

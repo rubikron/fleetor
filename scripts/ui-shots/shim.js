@@ -64,6 +64,13 @@
       setTimeout(() => {
         for (const e of fx.feed) emit("fleet://event", e);
         for (const e of taskSet().events) emit("fleet://task", e);
+        if (q.get("grow")) {
+          let seq = 9000;
+          for (const [pane, harness, model] of [["worker-5", "claude", "claude-sonnet-4-6"], ["worker-6", "codex", "gpt-5.1-codex"]]) {
+            emit("fleet://event", { seq: seq++, type: "seat-added", pane, requested_by: "orch", reason: "the backlog outgrew four seats", harness, model });
+            emit("fleet://event", { seq: seq++, type: "pane-state", pane, from: "dead", to: "spawning", harness, model });
+          }
+        }
       }, 50);
       launched = true;
       return { latest_seq: fx.feed.length };

@@ -187,9 +187,11 @@ function timeline(messages: MessageEvent[], commands: CommandEvent[]): Entry[] {
 export function MessageFeed({
   messages,
   commands,
+  roster,
 }: {
   messages: MessageEvent[];
   commands: CommandEvent[];
+  roster?: PaneId[];
 }) {
   const rows = useMemo(() => timeline(messages, commands), [messages, commands]);
   const mine = useMemo(() => inbox(messages), [messages]);
@@ -227,7 +229,7 @@ export function MessageFeed({
           Both stay mounted — an inbox that appeared only when it had something
           would be attention machinery wearing a layout's clothes. */}
       <OperatorInbox messages={mine} />
-      <OperatorComposer replyTo={replyTo} />
+      <OperatorComposer replyTo={replyTo} roster={roster} />
     </div>
   );
 }
