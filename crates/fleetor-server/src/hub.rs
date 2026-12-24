@@ -62,6 +62,10 @@ pub enum AppCommand {
     Command { to: PaneId, command: String, ack: oneshot::Sender<DeliveryResult> },
     /// Every pane the app currently holds, with its state.
     Roster { ack: oneshot::Sender<Vec<PaneEntry>> },
+    /// Raise a needs-you item from a verb handler (D-380); the app logs it.
+    RaiseNeedsYou { item: fleetor_core::needs_you::Item },
+    /// The condition behind an open item went away without the operator.
+    WithdrawNeedsYou { key: String },
 }
 
 /// The app's answer to an [`AppCommand::Deliver`]. `accepted` means the pane was

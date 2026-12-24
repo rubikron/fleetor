@@ -25,6 +25,7 @@ pub mod handoff;
 pub mod ids;
 pub mod legacy_task;
 pub mod message;
+pub mod needs_you;
 pub mod order;
 pub mod pane;
 pub mod scoreboard;
