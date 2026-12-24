@@ -80,6 +80,15 @@ fn a_running_fleet_only_offers_the_way_to_it() {
     let Some(all) = rendered() else { return };
     let card = markup(&all, "running");
     assert!(card.contains("Sitting 3, running"), "{card}");
+    assert!(
+        card.contains("Hand-written config files load without errors"),
+        "keeps the goal: {card}"
+    );
+    assert!(
+        card.contains("Sitting 1") && card.contains("orch:</span>"),
+        "and its sittings: {card}"
+    );
+    assert!(card.contains("Reopened with the same seats and their context"), "{card}");
     assert!(card.contains("Go to the fleet"), "{card}");
     assert!(!card.contains("Continue this goal") && !card.contains("New goal"), "{card}");
 }
@@ -103,7 +112,7 @@ fn the_delete_confirmation_names_what_it_keeps_and_takes_it_only_on_a_tick() {
     let Some(all) = rendered() else { return };
     let ask = markup(&all, "confirm");
     assert!(ask.contains("3 archived sittings"), "{ask}");
-    assert!(ask.contains("worker-2</span> (3 commits not in your branches)"), "{ask}");
+    assert!(ask.contains("worker-2</code> (3 commits not in your branches)"), "{ask}");
     assert!(
         ask.contains("type=\"checkbox\"") && !ask.contains("checked"),
         "unticked by default: {ask}"

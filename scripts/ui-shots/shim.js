@@ -100,14 +100,19 @@ document.addEventListener("DOMContentLoaded", () => {
     run_rename: () => null,
     run_delete: () => null,
     run_export: () => null,
-    run_card: () => (view === "returning-cant" ? { ...fx.runCard, cannot_reopen: "worker-2 ran codex, which is no longer installed" } : fx.runCard),
+    run_card: () =>
+      view === "returning-cant"
+        ? { ...fx.runCard, cannot_reopen: "worker-2 ran codex, which is no longer installed" }
+        : view === "returning-long"
+          ? { ...fx.runCard, goal: "Invoices, credit notes and statements download as PDF from their headers, and large ones stream instead of timing out" }
+          : fx.runCard,
     run_counts: () => fx.runCounts,
     run_delete_plan: () => ({
       sittings: 2,
       worktrees: 4,
       branches: 4,
       repo: null,
-      kept: view === "returning-delete" ? [{ name: "fleet/invoices/r3/worker-2", why: "3 commits not in your branches" }] : [],
+      kept: view === "returning-delete" || view === "returning-delete-last" ? [{ name: "fleet/invoices/r3/worker-2", why: "3 commits not in your branches" }] : [],
     }),
     scoreboard_setups: () => fx.setups[q.get("state") || "default"],
     scoreboard_teams: () => fx.teams[q.get("state") || "default"] || fx.teams.default,
@@ -329,6 +334,12 @@ document.addEventListener("DOMContentLoaded", () => {
       byText(".history-row__quiet button", "Delete").click();
       await until(() => document.querySelector(".history-row--confirm .delete-confirm__kept"), "the delete ask");
     }
+    if (view === "returning-delete-last") {
+      byText(".returning-home__delete-last button", "Delete the last run").click();
+      await until(() => document.querySelector(".returning-home > .delete-confirm .delete-confirm__kept"), "the delete ask");
+    }
+    // Hover can't be shot headless; keyboard focus shows the same row actions.
+    if (view === "returning-hover") byText(".history-row__quiet button", "Export").focus();
     if (view === "continue-draft") {
       byText(".last-run .btn", "Continue this goal").click();
       await until(() => document.querySelector(".chat-input__draftnote"), "the draft note");

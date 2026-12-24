@@ -61,7 +61,8 @@ export function ReturningHome({
   const [plan, setPlan] = useState<DeletePlan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const running = runs.runs.some((r) => r.state === "running");
+  const live = runs.runs.find((r) => r.state === "running");
+  const running = live !== undefined;
   const history = runs.runs.filter((r) => r.id !== card?.id && r.state !== "running");
   const [counts, setCounts] = useState<Record<string, RunCounts>>(initialCounts);
   const historyIds = history.map((r) => r.id).join(",");
@@ -70,7 +71,7 @@ export function ReturningHome({
   }, [historyIds, loadCounts]);
 
   const [unlanded, setUnlanded] = useState(0);
-  const landable = card && !running && !card.cannot_reopen ? card.id : null;
+  const landable = card && !running ? card.id : null;
   useEffect(() => {
     setUnlanded(0);
     if (landable)
@@ -117,6 +118,7 @@ export function ReturningHome({
         <LastRunCard
           card={card}
           running={running}
+          since={live?.started_ms}
           launching={launching}
           unlanded={unlanded}
           onContinue={() => onContinue(card.id)}

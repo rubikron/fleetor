@@ -150,7 +150,14 @@ export function ChatInput({ pane }: { pane: PaneId }) {
     if (!box) return;
     box.style.height = "auto";
     // A box measured while hidden reads 0; it keeps its natural height then.
-    if (box.scrollHeight > 0) box.style.height = `${Math.min(box.scrollHeight, 220)}px`;
+    if (box.scrollHeight > 0) {
+      // Cap at whole lines, so the box never ends on a sliced one.
+      const style = getComputedStyle(box);
+      const line = parseFloat(style.lineHeight) || 20;
+      const pad = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      const cap = Math.floor((220 - pad) / line) * line + pad;
+      box.style.height = `${Math.min(box.scrollHeight, cap)}px`;
+    }
   }, [text]);
 
   async function send() {
@@ -181,8 +188,8 @@ export function ChatInput({ pane }: { pane: PaneId }) {
         void send();
       }}
     >
-      {origin && <div className="chat-input__draftnote">{origin}</div>}
       <div className="chat-input__frame">
+        {origin && <div className="chat-input__draftnote">{origin}</div>}
         <textarea
           ref={boxRef}
           className="chat-input__box composer__input"

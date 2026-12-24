@@ -39,6 +39,8 @@ export interface LastRunCardProps {
   card: RunCard;
   /// A fleet is up: the card only points at it.
   running?: boolean;
+  /// When the running sitting started.
+  since?: number | null;
   launching?: boolean;
   /// Commits on the newest sitting's integration branch that aren't in the operator's branch.
   unlanded?: number;
@@ -49,7 +51,7 @@ export interface LastRunCardProps {
   onReview?: () => void;
 }
 
-export function LastRunCard({ card, running, launching, unlanded = 0, onContinue, onNewGoal, onShowFleet, onReview }: LastRunCardProps) {
+export function LastRunCard({ card, running, since, launching, unlanded = 0, onContinue, onNewGoal, onShowFleet, onReview }: LastRunCardProps) {
   const title = card.goal || goalTitle(card.label, card.target) || (running ? "The running fleet" : card.id);
   const blocked = card.cannot_reopen;
   const sittings: Sitting[] = card.sittings?.length || running
@@ -57,8 +59,9 @@ export function LastRunCard({ card, running, launching, unlanded = 0, onContinue
     : [{ id: card.id, started_ms: card.started_ms, ended_ms: card.ended_ms, seats: card.seats.map((s) => s.pane), accepted: [], left_open: [] }];
   const n = sittings.length;
   const total = sittings.reduce((m, s) => m + minutesOf(s), 0);
+  const elapsed = running && since != null ? Math.max(0, Math.round((Date.now() - since) / 60_000)) : null;
   const meta = running
-    ? `running now · sitting ${n + 1}`
+    ? [`running now · sitting ${n + 1}`, elapsed != null ? span(elapsed) : null].filter(Boolean).join(" · ")
     : [plural(n, "sitting"), total ? span(total) : null, card.ended_ms != null ? `last ${day(card.ended_ms)}` : null]
         .filter(Boolean)
         .join(" · ");
@@ -67,18 +70,21 @@ export function LastRunCard({ card, running, launching, unlanded = 0, onContinue
     card.findings.length ? plural(card.findings.length, "standing order") : null,
     unlanded ? `the ${plural(unlanded, "commit")} waiting to land` : null,
   ].filter((x): x is string => x !== null);
-  const next = blocked
-    ? `Can’t continue: ${blocked}. Start a new goal instead.`
-    : running
-      ? null
-      : `Reopens the same seats with their context${carries.length ? `, ${list(carries)}` : ""}.`;
+  const withCarries = carries.length ? `, ${list(carries)}` : "";
+  const next = running
+    ? n > 0
+      ? `Reopened with the same seats and their context${withCarries}.`
+      : null
+    : blocked
+      ? `Can’t continue: ${blocked}. Start a new goal instead.`
+      : `Reopens the same seats with their context${withCarries}.`;
   return (
     <section className="last-run" aria-label={running ? "Running now" : "Last goal"}>
       <div className="last-run__head">
         <h2 className="last-run__title">{title}</h2>
         <span className="last-run__meta mono">{meta}</span>
       </div>
-      {card.handoff && !running && (
+      {card.handoff && (
         <p className="last-run__handoff">
           <span className="last-run__who">orch:</span> {card.handoff}
         </p>
@@ -102,9 +108,16 @@ export function LastRunCard({ card, running, launching, unlanded = 0, onContinue
           {next && <p className={blocked ? "sitting__why" : undefined}>{next}</p>}
           <div className="last-run__actions">
             {running ? (
-              <button className="btn btn--accent" onClick={onShowFleet}>
-                Go to the fleet
-              </button>
+              <>
+                <button className="btn btn--accent" onClick={onShowFleet}>
+                  Go to the fleet
+                </button>
+                {onReview && n > 0 && (
+                  <button className="btn-link" onClick={onReview}>
+                    Read the review
+                  </button>
+                )}
+              </>
             ) : (
               <>
                 {!blocked && (
