@@ -789,7 +789,7 @@ pub struct FleetToolchain {
 /// **All or nothing, and that is measured.** Seeding `cargo` alone fails at
 /// `could not execute process 'rustc -vV' (never executed)` — cargo resolves,
 /// then looks for `rustc` by name and finds none (`fence-notes.md`, arm 5a).
-const TOOLCHAIN_SHIMS: [&str; 8] = [
+pub(crate) const TOOLCHAIN_SHIMS: [&str; 8] = [
     "cargo",
     "rustc",
     "rustup",

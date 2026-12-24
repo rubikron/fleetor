@@ -1750,6 +1750,13 @@ const CREDENTIAL_FILES: &[&str] = &[
 fn toolchain_reads(operator: &spawn::OperatorToolchain) -> Vec<PathBuf> {
     let toolchains = operator.rustup_home.join("toolchains");
     let mut out = vec![operator.rustup_bin.clone(), toolchains.clone()];
+    // What each fleet shim links to (D-480): the operator's same-named proxies.
+    for shim in spawn::TOOLCHAIN_SHIMS {
+        let target = spawn::shim_target(operator, shim);
+        if !out.contains(&target) {
+            out.push(target);
+        }
+    }
     let entries = std::fs::read_dir(&toolchains).into_iter().flatten().flatten();
     for path in std::iter::once(operator.rustup_bin.clone()).chain(entries.map(|e| e.path())) {
         if let Ok(real) = std::fs::canonicalize(&path) {
