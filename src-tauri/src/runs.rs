@@ -435,7 +435,7 @@ pub fn reopen_blocker_for(runs: &Path, id: &str) -> Option<String> {
 
 /// The run that continued `id`, archived or live (R12): a lineage reopens only
 /// from its newest member, because the sessions have moved on past the others.
-fn reopened_as(runs: &Path, id: &str) -> Option<String> {
+pub(crate) fn reopened_as(runs: &Path, id: &str) -> Option<String> {
     if live_parent(&shell_for(runs)).as_deref() == Some(id) {
         return Some("the running fleet".into());
     }
@@ -1229,27 +1229,49 @@ pub fn rename(runs: &Path, id: &str, label: &str) -> Result<(), String> {
     write_index(runs, &all).map_err(|e| e.to_string())
 }
 
-/// Delete a run and cascade to its lineage's `pane-config/` when no sibling
-/// remains (R15).
+/// Delete a lineage's archives and its `pane-config/` (R15): every sitting from
+/// its root to `id`, which must be the newest. Worktrees and branches are
+/// [`crate::lineage`]'s.
 pub fn delete(runs: &Path, shell: &Path, id: &str) -> Result<(), String> {
-    let dir = run_dir(runs, id)?;
-    let sessions =
-        manifest_of(&dir).and_then(|m| m.get("run")?.get("sessions")?.as_str().map(str::to_string));
-
-    std::fs::remove_dir_all(&dir).map_err(|e| format!("removing {}: {e}", dir.display()))?;
-    let remaining = list(runs);
-    write_index(runs, &remaining).map_err(|e| e.to_string())?;
-
-    if let Some(ref sid) = sessions.filter(|sid| plain_id(sid)) {
-        let still_used = remaining.iter().any(|r| r.sessions.as_deref() == Some(sid.as_str()));
-        if !still_used {
-            let _ = std::fs::remove_dir_all(crate::placement::pane_config_run(
-                shell,
-                &SessionsId::new(sid),
-            ));
+    run_dir(runs, id)?;
+    if let Some(newer) = reopened_as(runs, id) {
+        return Err(format!("delete this row from its newest sitting: it continued as {newer}"));
+    }
+    let ids = lineage_runs(runs, id);
+    let sessions = lineage_facts(runs, id).sessions;
+    for member in &ids {
+        if let Ok(dir) = run_dir(runs, member) {
+            std::fs::remove_dir_all(&dir)
+                .map_err(|e| format!("removing {}: {e}", dir.display()))?;
         }
     }
+    write_index(runs, &list(runs)).map_err(|e| e.to_string())?;
+    if let Some(sid) = sessions.filter(|sid| plain_id(sid.as_str())) {
+        let _ = std::fs::remove_dir_all(crate::placement::pane_config_run(shell, &sid));
+    }
     Ok(())
+}
+
+/// What a lineage's root recorded about where it ran.
+pub(crate) struct LineageFacts {
+    pub sittings: usize,
+    pub sessions: Option<SessionsId>,
+    pub target: Option<PathBuf>,
+    pub clone: Option<PathBuf>,
+}
+
+pub(crate) fn lineage_facts(runs: &Path, id: &str) -> LineageFacts {
+    let ids = lineage_runs(runs, id);
+    let root = run_dir(runs, &ids[0]).ok().and_then(|dir| manifest_of(&dir));
+    let field = |key: &str| {
+        root.as_ref().and_then(|m| m.get("run")?.get(key)?.as_str().map(str::to_string))
+    };
+    LineageFacts {
+        sittings: ids.len(),
+        sessions: field("sessions").map(SessionsId::new),
+        target: field("target").map(PathBuf::from),
+        clone: field("clone").map(PathBuf::from),
+    }
 }
 
 /// Replay one archived run.
@@ -2737,39 +2759,52 @@ mod tests {
 
     /// R15: deleting a reopened run does not remove pane-config while the
     /// lineage has other members.
+    /// R15: deleting a row reopened twice removes all three sittings, their
+    /// index entries and the lineage's `pane-config/`, and nothing outside it.
     #[test]
-    fn deleting_a_reopened_run_keeps_pane_config_while_the_lineage_survives() {
-        let root = scratch("cascade-lineage");
+    fn delete_is_lineage_scoped() {
+        let root = scratch("r15");
         let shell = root.join("_shell");
         let runs = runs_dir(&root);
+        let sess = SessionsId::new("sess-c");
 
-        // Parent run.
-        begin(&shell, 1_800_000_000_000, Path::new("/tmp/c"), &SessionsId::new("sess-c"), None);
-        write_live(&shell, &["parent"]);
+        begin(&shell, 1_700_000_000_000, Path::new("/tmp/other"), &SessionsId::new("other"), None);
+        write_live(&shell, &["unrelated"]);
         rotate(&shell, &runs, 0);
-        let parent_id = list(&runs)[0].id.clone();
+        let other = list(&runs)[0].id.clone();
 
-        // Child (reopened) — same sessions id, parent link.
-        begin(
-            &shell,
-            1_800_000_001_000,
-            Path::new("/tmp/c"),
-            &SessionsId::new("sess-c"),
-            Some(&parent_id),
-        );
-        write_live(&shell, &["child"]);
-        rotate(&shell, &runs, 0);
-
-        let pc = crate::placement::pane_config_run(&shell, &SessionsId::new("sess-c"));
+        let mut parent = None;
+        for (i, body) in ["first", "second", "third"].iter().enumerate() {
+            begin(
+                &shell,
+                1_800_000_000_000 + i as i64 * 1000,
+                Path::new("/tmp/c"),
+                &sess,
+                parent.as_deref(),
+            );
+            write_live(&shell, &[body]);
+            rotate(&shell, &runs, 0);
+            parent = list(&runs).into_iter().find(|r| r.id != other).map(|r| r.id);
+        }
+        let newest = parent.unwrap();
+        let pc = crate::placement::pane_config_run(&shell, &sess);
         std::fs::create_dir_all(&pc).unwrap();
+        let sittings = lineage_runs(&runs, &newest);
+        assert_eq!(sittings.len(), 3);
 
-        // The collapsed list shows the child only (tip of lineage).
-        let visible = list(&runs);
-        assert_eq!(visible.len(), 1, "collapse_lineages shows one row");
-        let child_id = visible[0].id.clone();
+        let older = &sittings[0];
+        assert!(delete(&runs, &shell, older).is_err(), "an older sitting is not the row");
 
-        delete(&runs, &shell, &child_id).unwrap();
-        assert!(pc.exists(), "pane-config must survive — the parent still references it");
+        delete(&runs, &shell, &newest).unwrap();
+
+        for id in &sittings {
+            assert!(!runs.join(id).exists(), "{id} survived its lineage's delete");
+        }
+        assert!(!pc.exists(), "the lineage's sessions survived");
+        let left: Vec<String> = list(&runs).into_iter().map(|r| r.id).collect();
+        assert_eq!(left, vec![other.clone()], "only the unrelated run is left");
+        let index = std::fs::read_to_string(runs.join("index.json")).unwrap();
+        assert!(sittings.iter().all(|id| !index.contains(id.as_str())), "{index}");
     }
 
     #[test]

@@ -2733,10 +2733,15 @@ pub fn run_rename(id: String, label: String) -> Result<(), String> {
     runs::rename(&runs::runs_dir(layout().root()), &id, &label)
 }
 
-#[tauri::command]
-pub fn run_delete(id: String) -> Result<(), String> {
-    let l = layout();
-    runs::delete(&runs::runs_dir(l.root()), &l.shell(), &id)
+#[tauri::command(async)]
+pub fn run_delete(id: String, take_unlanded: Option<bool>) -> Result<(), String> {
+    crate::lineage::delete(&layout(), &id, take_unlanded.unwrap_or(false))
+}
+
+/// What deleting a row would remove and keep, for its confirm (D-446).
+#[tauri::command(async)]
+pub fn run_delete_plan(id: String) -> Result<crate::lineage::DeletePlan, String> {
+    crate::lineage::plan(&layout(), &id)
 }
 
 /// Save a run's JSON export wherever the operator points.

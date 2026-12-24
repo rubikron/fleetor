@@ -23,6 +23,7 @@ pub mod fleet;
 pub mod guardrail;
 pub mod integration;
 pub mod launch_spec;
+pub mod lineage;
 mod orphans;
 pub mod peers;
 /// Where a pane is placed (WP-21) — the one module that owns the order a pane
@@ -186,6 +187,7 @@ pub fn run() {
             fleet::run_events,
             fleet::run_rename,
             fleet::run_delete,
+            fleet::run_delete_plan,
             fleet::run_export,
             fleet::scoreboard_setups,
             fleet::scoreboard_setup_detail,

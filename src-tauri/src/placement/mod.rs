@@ -1463,7 +1463,7 @@ fn run_git(repo: &Path, args: &[&str]) -> Result<(), String> {
 }
 
 /// Run git and return its trimmed stdout, or `None` when it fails.
-fn git_out(repo: &Path, args: &[&str]) -> Option<String> {
+pub(crate) fn git_out(repo: &Path, args: &[&str]) -> Option<String> {
     let o = std::process::Command::new("git").arg("-C").arg(repo).args(args).output().ok()?;
     o.status.success().then(|| String::from_utf8_lossy(&o.stdout).trim().to_string())
 }
