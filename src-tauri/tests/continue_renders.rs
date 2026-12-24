@@ -24,25 +24,45 @@ fn rendered() -> Option<serde_json::Value> {
 }
 
 #[test]
-fn the_card_leads_with_the_handoff_and_continue() {
+fn the_card_draws_the_goal_as_its_sittings_and_leads_to_continue() {
     let Some(all) = rendered() else { return };
     let card = markup(&all, "card");
     assert!(card.contains("Hand-written config files load without errors"), "{card}");
+    assert!(card.contains("2 sittings · 3 h 33 m · last Dec 21"), "{card}");
     assert!(
         card.contains("orch:</span>") && card.contains("I&#x27;d start the next round there"),
         "{card}"
     );
+    assert!(card.contains("Sitting 1") && card.contains("Sitting 2"), "{card}");
+    assert!(card.contains("Dec 20 · 1 h 19 m · orch + 3"), "{card}");
     assert!(
-        card.contains("done <span class=\"mono\">4</span>")
-            && card.contains("open <span class=\"mono\">2</span>")
-            && card.contains("receipts passed <span class=\"mono\">3</span>"),
+        card.contains("Accepted Trailing commas at the top level and Error lines name the column."),
         "{card}"
     );
-    assert!(card.contains("<span class=\"mono\">orch</span> Claude Code · opus"), "{card}");
-    assert!(card.contains("reopened 1×"));
-    assert!(card.contains(">Continue this goal</button>") && card.contains(">New goal</button>"));
+    assert!(card.contains("Next sitting"), "{card}");
+    assert!(
+        card.contains(
+            "Reopens the same seats with their context, 2 open tasks and 1 standing order."
+        ),
+        "{card}"
+    );
+    assert!(!card.contains("receipts passed"), "counts are sentences, not tags: {card}");
+    assert!(
+        card.contains("btn--accent\">Continue this goal</button>")
+            && card.contains(">New goal</button>")
+    );
+    assert!(!card.contains("Land sitting"), "nothing waits to land: {card}");
     assert!(!card.contains("Read the review"), "no review link until S6 can build one");
     assert!(markup(&all, "with_review").contains("Read the review"));
+}
+
+#[test]
+fn unlanded_commits_offer_landing_the_newest_sitting_first() {
+    let Some(all) = rendered() else { return };
+    let card = markup(&all, "unlanded");
+    assert!(card.contains(">Land sitting 2 first</button>"), "{card}");
+    assert!(card.contains("6 commits not landed yet."), "{card}");
+    assert!(card.contains("and the 6 commits waiting to land."), "{card}");
 }
 
 #[test]
@@ -50,15 +70,16 @@ fn a_card_that_cannot_continue_says_why_and_offers_new_goal() {
     let Some(all) = rendered() else { return };
     let card = markup(&all, "blocked");
     assert!(card.contains("Can’t continue: worker-2’s session is no longer on disk"), "{card}");
-    assert!(card.contains("disabled=\"\">Continue this goal"), "Continue is not clickable: {card}");
-    assert!(card.contains("last-run__btn--pri\">New goal"), "New goal is primary: {card}");
-    assert!(!card.contains("orch:</span>"), "{card}");
+    assert!(card.contains("Start a new goal instead."), "{card}");
+    assert!(!card.contains("Continue this goal"), "Continue is hidden: {card}");
+    assert!(card.contains(">New goal</button>"), "{card}");
 }
 
 #[test]
 fn a_running_fleet_only_offers_the_way_to_it() {
     let Some(all) = rendered() else { return };
     let card = markup(&all, "running");
+    assert!(card.contains("Sitting 3, running"), "{card}");
     assert!(card.contains("Go to the fleet"), "{card}");
     assert!(!card.contains("Continue this goal") && !card.contains("New goal"), "{card}");
 }

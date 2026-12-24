@@ -1,19 +1,38 @@
-// Home's last-run card (D-445), drawn to S1's hi-fi (D-305): the newest lineage,
-// its handoff, and Continue.
+// Home's last goal (D-445), drawn to the approved restyle (D-307): the goal as its
+// sittings on one line, then the next sitting with Continue.
 
-import type { RunCard } from "../fleet/types";
-import { harnessName } from "../lib/names";
+import type { RunCard, Sitting } from "../fleet/types";
+import { goalTitle } from "../lib/names";
 
-function when(ms?: number | null): string | null {
-  if (ms == null) return null;
-  return new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-}
+const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
-function sitting(card: RunCard): string | null {
-  if (card.started_ms == null || card.ended_ms == null) return null;
-  const minutes = Math.max(0, Math.round((card.ended_ms - card.started_ms) / 60_000));
+function span(minutes: number): string {
   const h = Math.floor(minutes / 60);
   return h > 0 ? `${h} h ${minutes % 60} m` : `${minutes} m`;
+}
+
+const minutesOf = (s: { started_ms?: number | null; ended_ms?: number | null }) =>
+  s.started_ms != null && s.ended_ms != null ? Math.max(0, Math.round((s.ended_ms - s.started_ms) / 60_000)) : 0;
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+function list(items: string[]): string {
+  const shown = items.length > 3 ? [...items.slice(0, 2), `${items.length - 2} more`] : items;
+  return shown.length < 2 ? shown.join("") : `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}`;
+}
+
+function seats(names: string[]): string | null {
+  const workers = names.filter((n) => n !== "orch").length;
+  if (names.length === 0) return null;
+  return names.includes("orch") ? (workers ? `orch + ${workers}` : "orch") : plural(workers, "seat");
+}
+
+function sittingLine(s: Sitting, unlanded: number): string {
+  const parts = [];
+  if (s.accepted.length) parts.push(`Accepted ${list(s.accepted)}.`);
+  if (s.left_open.length) parts.push(`Left open: ${list(s.left_open)}.`);
+  if (unlanded > 0) parts.push(`${plural(unlanded, "commit")} not landed yet.`);
+  return parts.join(" ") || "Nothing accepted.";
 }
 
 export interface LastRunCardProps {
@@ -21,95 +40,96 @@ export interface LastRunCardProps {
   /// A fleet is up: the card only points at it.
   running?: boolean;
   launching?: boolean;
+  /// Commits on the newest sitting's integration branch that aren't in the operator's branch.
+  unlanded?: number;
   onContinue: () => void;
   onNewGoal: () => void;
   onShowFleet: () => void;
-  /// Present once S6 can build a review for this run.
+  /// Present once S6 can build a review for this run; Land lives there too.
   onReview?: () => void;
 }
 
-export function LastRunCard({ card, running, launching, onContinue, onNewGoal, onShowFleet, onReview }: LastRunCardProps) {
-  const title = card.goal || card.label || (running ? "The running fleet" : card.id);
+export function LastRunCard({ card, running, launching, unlanded = 0, onContinue, onNewGoal, onShowFleet, onReview }: LastRunCardProps) {
+  const title = card.goal || goalTitle(card.label, card.target) || (running ? "The running fleet" : card.id);
   const blocked = card.cannot_reopen;
+  const sittings: Sitting[] = card.sittings?.length || running
+    ? (card.sittings ?? [])
+    : [{ id: card.id, started_ms: card.started_ms, ended_ms: card.ended_ms, seats: card.seats.map((s) => s.pane), accepted: [], left_open: [] }];
+  const n = sittings.length;
+  const total = sittings.reduce((m, s) => m + minutesOf(s), 0);
   const meta = running
-    ? ["running now"]
-    : [
-        card.ended_ms != null ? `ended ${when(card.ended_ms)}` : null,
-        sitting(card),
-        card.reopened > 0 ? `reopened ${card.reopened}×` : null,
-      ].filter(Boolean);
-  const c = card.counts;
+    ? `running now · sitting ${n + 1}`
+    : [plural(n, "sitting"), total ? span(total) : null, card.ended_ms != null ? `last ${day(card.ended_ms)}` : null]
+        .filter(Boolean)
+        .join(" · ");
+  const carries = [
+    card.counts.open ? plural(card.counts.open, "open task") : null,
+    card.findings.length ? plural(card.findings.length, "standing order") : null,
+    unlanded ? `the ${plural(unlanded, "commit")} waiting to land` : null,
+  ].filter((x): x is string => x !== null);
+  const next = blocked
+    ? `Can’t continue: ${blocked}. Start a new goal instead.`
+    : running
+      ? null
+      : `Reopens the same seats with their context${carries.length ? `, ${list(carries)}` : ""}.`;
   return (
-    <section className="last-run" aria-label={running ? "Running now" : "Last run"}>
+    <section className="last-run" aria-label={running ? "Running now" : "Last goal"}>
       <div className="last-run__head">
         <h2 className="last-run__title">{title}</h2>
-        {meta.length > 0 && <span className="last-run__meta mono">{meta.join(" · ")}</span>}
+        <span className="last-run__meta mono">{meta}</span>
       </div>
-      {running ? null : blocked ? (
-        <p className="last-run__why">Can’t continue: {blocked}. The log and transcripts are intact.</p>
-      ) : (
-        <>
-          {card.handoff && (
-            <p className="last-run__handoff">
-              <span className="last-run__who">orch:</span> {card.handoff}
-            </p>
-          )}
-          <div className="last-run__chips">
-            {(
-              [
-                ["done", c.done],
-                ["open", c.open],
-                ["dropped", c.dropped],
-                ["receipts passed", c.receipts_passed],
-              ] as const
-            ).map(([k, n]) => (
-              <span key={k} className="last-run__chip">
-                {k} <span className="mono">{n}</span>
-              </span>
-            ))}
-          </div>
-          {card.seats.length > 0 && (
-            <div className="last-run__chips">
-              {card.seats.map((s) => (
-                <span key={s.pane} className="last-run__chip">
-                  <span className="mono">{s.pane}</span> {harnessName(s.harness)}
-                  {s.model ? ` · ${s.model}` : ""}
-                </span>
-              ))}
-            </div>
-          )}
-        </>
+      {card.handoff && !running && (
+        <p className="last-run__handoff">
+          <span className="last-run__who">orch:</span> {card.handoff}
+        </p>
       )}
-      <div className="last-run__actions">
-        {running ? (
-          <button className="last-run__btn last-run__btn--pri" onClick={onShowFleet}>
-            Go to the fleet
-          </button>
-        ) : blocked ? (
-          <>
-            <button className="last-run__btn" disabled>
-              Continue this goal
-            </button>
-            <button className="last-run__btn last-run__btn--pri" onClick={onNewGoal}>
-              New goal
-            </button>
-          </>
-        ) : (
-          <>
-            <button className="last-run__btn last-run__btn--pri" onClick={onContinue} disabled={launching}>
-              Continue this goal
-            </button>
-            <button className="last-run__btn" onClick={onNewGoal} disabled={launching}>
-              New goal
-            </button>
-          </>
-        )}
-        {onReview && !running && (
-          <button className="last-run__link" onClick={onReview}>
-            Read the review
-          </button>
-        )}
-      </div>
+      <ol className={`sittings${n === 0 ? " sittings--solo" : ""}`}>
+        {sittings.map((s, i) => (
+          <li key={s.id} className="sitting">
+            <h4>
+              Sitting {i + 1}
+              <span className="sitting__meta mono">
+                {[s.started_ms != null ? day(s.started_ms) : null, minutesOf(s) ? span(minutesOf(s)) : null, seats(s.seats)]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </h4>
+            <p>{sittingLine(s, i === n - 1 ? unlanded : 0)}</p>
+          </li>
+        ))}
+        <li className="sitting sitting--next">
+          <h4>{running ? `Sitting ${n + 1}, running` : "Next sitting"}</h4>
+          {next && <p className={blocked ? "sitting__why" : undefined}>{next}</p>}
+          <div className="last-run__actions">
+            {running ? (
+              <button className="btn btn--accent" onClick={onShowFleet}>
+                Go to the fleet
+              </button>
+            ) : (
+              <>
+                {!blocked && (
+                  <button className="btn btn--accent" onClick={onContinue} disabled={launching}>
+                    Continue this goal
+                  </button>
+                )}
+                {!blocked && unlanded > 0 && onReview && (
+                  <button className="btn" onClick={onReview} disabled={launching}>
+                    Land sitting {n} first
+                  </button>
+                )}
+                <button className="btn" onClick={onNewGoal} disabled={launching}>
+                  New goal
+                </button>
+                {onReview && (
+                  <button className="btn-link" onClick={onReview}>
+                    Read the review
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </li>
+      </ol>
     </section>
   );
 }

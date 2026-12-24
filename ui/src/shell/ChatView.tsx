@@ -137,9 +137,11 @@ export function ChatInput({ pane }: { pane: PaneId }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [origin, setOrigin] = useState<string | null>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
-  useDraft(pane, (draft) => {
+  useDraft(pane, (draft, from) => {
     setText(draft);
+    setOrigin(from ?? null);
     setNote(null);
     boxRef.current?.focus();
   });
@@ -148,7 +150,7 @@ export function ChatInput({ pane }: { pane: PaneId }) {
     if (!box) return;
     box.style.height = "auto";
     // A box measured while hidden reads 0; it keeps its natural height then.
-    if (box.scrollHeight > 0) box.style.height = `${Math.min(box.scrollHeight, 200)}px`;
+    if (box.scrollHeight > 0) box.style.height = `${Math.min(box.scrollHeight, 220)}px`;
   }, [text]);
 
   async function send() {
@@ -159,6 +161,7 @@ export function ChatInput({ pane }: { pane: PaneId }) {
       const result = await sendAsOperator(pane, body);
       if (result.outcome === "accepted") {
         setText("");
+        setOrigin(null);
         setNote({ ok: true, text: "accepted · reached the terminal" });
       } else {
         setNote({ ok: false, text: `${result.outcome} · ${result.detail ?? "the pane refused"}` });
@@ -178,6 +181,7 @@ export function ChatInput({ pane }: { pane: PaneId }) {
         void send();
       }}
     >
+      {origin && <div className="chat-input__draftnote">{origin}</div>}
       <div className="chat-input__frame">
         <textarea
           ref={boxRef}
@@ -187,6 +191,7 @@ export function ChatInput({ pane }: { pane: PaneId }) {
           placeholder={`Message ${pane}…`}
           onChange={(e) => {
             setText(e.target.value);
+            if (!e.target.value) setOrigin(null);
             if (note) setNote(null);
           }}
           onKeyDown={(e) => {

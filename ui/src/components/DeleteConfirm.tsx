@@ -38,11 +38,11 @@ export function DeleteConfirm({ label, plan, error, busy, onCancel, onConfirm }:
         {plan ? takes(plan) : !error && <span className="delete-confirm__muted">Checking what this removes…</span>}
       </p>
       <span className="delete-confirm__actions">
-        <button className="delete-confirm__delete" onClick={() => onConfirm(take)} disabled={!plan || busy}>
-          {busy ? "Deleting…" : "Delete"}
-        </button>
         <button onClick={onCancel} disabled={busy}>
           Keep
+        </button>
+        <button className="delete-confirm__delete" onClick={() => onConfirm(take)} disabled={!plan || busy}>
+          {busy ? "Deleting…" : "Delete"}
         </button>
       </span>
       {plan && plan.kept.length > 0 && (

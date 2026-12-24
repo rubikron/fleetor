@@ -2,8 +2,10 @@
 // and a row opens with the same Continue as the card.
 
 import { useEffect, useState } from "react";
-import { deletePlan, runCounts } from "../fleet/api";
+import { deletePlan, landPreview, runCounts } from "../fleet/api";
+import type { LandState } from "../fleet/review";
 import type { DeletePlan, RunCard, RunCounts, RunRecord } from "../fleet/types";
+import { goalTitle } from "../lib/names";
 import type { RunsView } from "../fleet/useRuns";
 import { DeleteConfirm } from "./DeleteConfirm";
 import { LastRunCard } from "./LastRunCard";
@@ -21,6 +23,7 @@ export interface ReturningHomeProps {
   onReview?: (id: string) => void;
   loadPlan?: (id: string) => Promise<DeletePlan>;
   loadCounts?: (ids: string[]) => Promise<Record<string, RunCounts>>;
+  loadLand?: (id: string) => Promise<LandState>;
   initialCounts?: Record<string, RunCounts>;
   /// Opens with this run's delete already asked (the dev page's screenshots).
   initialDelete?: string;
@@ -30,6 +33,9 @@ function rowDate(run: RunRecord): string {
   const ms = run.ended_ms ?? run.started_ms;
   return ms == null ? "" : new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
+
+const rowTitle = (run: RunRecord) =>
+  (goalTitle(run.label, run.target) || run.id) + (run.cannot_reopen ? ` · can’t reopen: ${run.cannot_reopen}` : "");
 
 function rowCounts(run: RunRecord, c?: RunCounts): string {
   if (!c) return "";
@@ -47,6 +53,7 @@ export function ReturningHome({
   onReview,
   loadPlan = deletePlan,
   loadCounts = runCounts,
+  loadLand = landPreview,
   initialCounts = {},
   initialDelete,
 }: ReturningHomeProps) {
@@ -62,6 +69,14 @@ export function ReturningHome({
     if (historyIds) loadCounts(historyIds.split(",")).then(setCounts, () => {});
   }, [historyIds, loadCounts]);
 
+  const [unlanded, setUnlanded] = useState(0);
+  const landable = card && !running && !card.cannot_reopen ? card.id : null;
+  useEffect(() => {
+    setUnlanded(0);
+    if (landable)
+      loadLand(landable).then((l) => setUnlanded(l.state === "ready" ? l.commits.length : 0), () => {});
+  }, [landable, loadLand]);
+
   const askDelete = (run: RunRecord) => {
     setDeleting(run);
     setPlan(null);
@@ -72,9 +87,9 @@ export function ReturningHome({
     const run = initialDelete && runs.runs.find((r) => r.id === initialDelete);
     if (run) askDelete(run);
   }, [initialDelete]);
-  const confirmFor = (run: { id: string; label?: string }) => (
+  const confirmFor = (run: { id: string; label?: string; target?: string | null }) => (
     <DeleteConfirm
-      label={run.label || run.id}
+      label={goalTitle(run.label ?? "", run.target) || run.id}
       plan={plan}
       error={error}
       busy={busy}
@@ -103,6 +118,7 @@ export function ReturningHome({
           card={card}
           running={running}
           launching={launching}
+          unlanded={unlanded}
           onContinue={() => onContinue(card.id)}
           onNewGoal={onNewGoal}
           onShowFleet={onShowFleet}
@@ -111,7 +127,7 @@ export function ReturningHome({
       )}
       {history.length > 0 && (
         <section className="returning-home__history" aria-label="History">
-          <h3>History</h3>
+          <h3>Other goals</h3>
           <ul>
             {history.map((run) => (
               deleting?.id === run.id ? (
@@ -122,10 +138,9 @@ export function ReturningHome({
               <li key={run.id} className={`history-row${run.cannot_reopen ? " history-row--closed" : ""}`}>
                 <span
                   className="history-row__title"
-                  title={run.cannot_reopen ? "Its log and transcripts are intact." : undefined}
+                  title={rowTitle(run) + (run.cannot_reopen ? ". Its log and transcripts are intact." : "")}
                 >
-                  {run.label || run.id}
-                  {run.cannot_reopen && ` · can’t reopen: ${run.cannot_reopen}`}
+                  {rowTitle(run)}
                 </span>
                 <span className="history-row__meta mono">{rowDate(run)}</span>
                 <span className="history-row__meta mono">{rowCounts(run, counts[run.id])}</span>
@@ -135,7 +150,7 @@ export function ReturningHome({
                     <button onClick={() => askDelete(run)}>Delete</button>
                   </span>
                   {!run.cannot_reopen && run.state === "archived" && (
-                    <button className="last-run__btn" onClick={() => onContinue(run.id)} disabled={launching}>
+                    <button className="btn" onClick={() => onContinue(run.id)} disabled={launching}>
                       Open
                     </button>
                   )}

@@ -22,6 +22,24 @@ export const CARD: RunCard = {
     { pane: "worker-3", harness: "claude-code", model: "sonnet" },
   ],
   findings: ["Run `cargo test -p parser` before `fleet done`."],
+  sittings: [
+    {
+      id: "2026-12-20T09-02-00Z",
+      started_ms: Date.parse("2026-12-20T09:02:00Z"),
+      ended_ms: Date.parse("2026-12-20T10:21:00Z"),
+      seats: ["orch", "worker-1", "worker-2", "worker-3"],
+      accepted: ["Trailing commas at the top level", "Error lines name the column"],
+      left_open: ["The parser accepts trailing commas in nested arrays", "Comments are allowed after values"],
+    },
+    {
+      id: "2026-12-21T16-26-00Z",
+      started_ms: Date.parse("2026-12-21T16:26:00Z"),
+      ended_ms: Date.parse("2026-12-21T18:40:00Z"),
+      seats: ["orch", "worker-1", "worker-2", "worker-3"],
+      accepted: ["Empty files load as an empty config", "Duplicate keys are reported"],
+      left_open: ["The parser accepts trailing commas in nested arrays", "Comments are allowed after values"],
+    },
+  ],
 };
 
 const row = (over: Partial<RunRecord>): RunRecord => ({

@@ -267,10 +267,29 @@ const runCard = {
     { pane: "worker-2", harness: "codex", model: "gpt-5" },
     { pane: "worker-3", harness: "opencode", model: null },
   ],
-  findings: [],
+  findings: ["Run the task's check before claiming it with fleet done (check: npm test -- invoices)"],
   cannot_reopen: null,
+  sittings: [
+    {
+      id: A1,
+      started_ms: ago(3 * 24 * 60 + 500),
+      ended_ms: ago(3 * 24 * 60 + 120),
+      seats: ["orch", "worker-1", "worker-2", "worker-3"],
+      accepted: ["The PDF button on the invoice header", "Webhook retries back off"],
+      left_open: ["Invoices over 200 lines render in under 5 s", "Credit notes print as PDF"],
+    },
+    {
+      id: A2,
+      started_ms: ago(2 * 24 * 60 + 300),
+      ended_ms: ago(2 * 24 * 60 + 40),
+      seats: ["orch", "worker-1", "worker-2", "worker-3"],
+      accepted: ["Credit notes print as PDF"],
+      left_open: ["Invoices over 200 lines render in under 5 s"],
+    },
+  ],
 };
 const runCounts = {
+  [A2]: { done: 9, open: 2, dropped: 1, receipts_passed: 8 },
   [A1]: { done: 6, open: 2, dropped: 0, receipts_passed: 5 },
   [B1]: { done: 4, open: 0, dropped: 1, receipts_passed: 4 },
 };
