@@ -29,6 +29,8 @@ pub enum LandState {
     Refused {
         why: String,
         paths: Vec<String>,
+        /// The merge prediction found conflicts in `paths`.
+        conflict: bool,
     },
     Ready {
         from: String,
@@ -116,7 +118,7 @@ fn fleet_of(runs_dir: &Path, id: &str) -> Result<Fleet, String> {
 }
 
 fn refused(why: impl Into<String>) -> LandState {
-    LandState::Refused { why: why.into(), paths: Vec::new() }
+    LandState::Refused { why: why.into(), paths: Vec::new(), conflict: false }
 }
 
 fn short(sha: &str) -> &str {
@@ -198,10 +200,11 @@ fn predict(f: &Fleet, scratch: &Path, base: &str, tip: &str) -> Result<(), LandS
             let n = paths.len();
             Err(LandState::Refused {
                 why: format!(
-                    "Landing would conflict in {n} file{}. Resolve it in your folder, or ask orch to resolve it in the fleet, then reopen this review.",
+                    "Landing would conflict in {n} file{}. Resolve it in your folder, or ask orch to resolve it in the fleet, then check again.",
                     if n == 1 { "" } else { "s" }
                 ),
                 paths,
+                conflict: true,
             })
         }
         _ => Err(unmeasured()),
@@ -216,7 +219,7 @@ fn assess(f: &Fleet, scratch: &Path) -> LandState {
         return refused(format!("{} is not a git repository.", f.folder.display()));
     }
     let Some(into) = git(&f.folder, &["symbolic-ref", "--short", "HEAD"]) else {
-        return refused("Your folder is on a detached HEAD. Check out the branch to land into, then reopen this review.");
+        return refused("Your folder is on a detached HEAD. Check out the branch to land into, then check again.");
     };
     let Some(into_tip) = git(&f.folder, &["rev-parse", "HEAD"]) else {
         return refused(format!("{into} has no commits yet."));
@@ -285,6 +288,7 @@ fn assess(f: &Fleet, scratch: &Path) -> LandState {
                 if n == 1 { "it" } else { "them" }
             ),
             paths: in_the_way,
+            conflict: false,
         };
     }
     if let Err(state) = predict(f, scratch, &into_tip, &from_tip) {
@@ -302,6 +306,103 @@ pub fn preview(runs_dir: &Path, scratch: &Path, id: &str) -> LandState {
         Ok(f) => assess(&f, scratch),
         Err(why) => LandState::Unavailable { why },
     }
+}
+
+/// One worker's branch in the fleet's clone, for the Landing trace.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct WorkerTrace {
+    pub pane: String,
+    /// Commits on its branch that the folder's branch doesn't have; `None` when unreadable.
+    pub commits: Option<u32>,
+    pub receipts: u32,
+}
+
+/// The path from worker branches to the operator's branch (D-307's Landing tab).
+/// Read only; whether it would land is `preview`'s answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Trace {
+    pub workers: Vec<WorkerTrace>,
+    pub integration: Option<String>,
+    /// Integration commits the folder's branch doesn't have.
+    pub commits: Option<u32>,
+    pub receipts_passed: u32,
+    pub receipts: u32,
+    pub into: Option<String>,
+    pub into_tip: Option<String>,
+    pub into_at_ms: Option<i64>,
+}
+
+fn ahead(f: &Fleet, base: &str, branch: &str, alt: &[(&str, &str)]) -> Option<u32> {
+    git_env(&f.clone, &["rev-list", "--count", &format!("{base}..refs/heads/{branch}")], alt)
+        .filter(|(c, _, _)| *c == 0)
+        .and_then(|(_, o, _)| o.parse().ok())
+}
+
+pub fn trace(runs_dir: &Path, id: &str) -> Result<Trace, String> {
+    let (covered, tasks) = crate::review::covered_tasks(runs_dir, id)?;
+    let mut by_pane: std::collections::BTreeMap<String, u32> = Default::default();
+    let (mut receipts, mut receipts_passed) = (0, 0);
+    for line in tasks.iter().flat_map(|t| &t.chain).filter(|l| covered.contains(&l.run)) {
+        if let fleetor_core::task::ChainEntry::Receipt { status, .. } = &line.entry {
+            receipts += 1;
+            receipts_passed += u32::from(status == "exit 0");
+            *by_pane.entry(line.from.to_string()).or_default() += 1;
+        }
+    }
+    let mut out = Trace {
+        workers: Vec::new(),
+        integration: None,
+        commits: None,
+        receipts_passed,
+        receipts,
+        into: None,
+        into_tip: None,
+        into_at_ms: None,
+    };
+    let fleet = fleet_of(runs_dir, id).ok().filter(|f| f.clone.is_dir());
+    let mut branches: Vec<(String, String)> = Vec::new();
+    if let Some(f) = &fleet {
+        let prefix = f.branch.trim_end_matches("/integration");
+        let refs = git(
+            &f.clone,
+            &[
+                "for-each-ref",
+                "--format=%(refname:short)",
+                &format!("refs/heads/{prefix}/worker-*"),
+            ],
+        )
+        .unwrap_or_default();
+        for b in refs.lines() {
+            if let Some(pane) = b.rsplit('/').next() {
+                by_pane.entry(pane.to_string()).or_default();
+                branches.push((pane.to_string(), b.to_string()));
+            }
+        }
+        out.integration = Some(f.branch.clone());
+        out.into = git(&f.folder, &["symbolic-ref", "--short", "HEAD"]);
+        out.into_tip = git(&f.folder, &["rev-parse", "HEAD"]);
+        out.into_at_ms = git(&f.folder, &["log", "-1", "--format=%ct", "HEAD"])
+            .and_then(|t| t.parse::<i64>().ok())
+            .map(|s| s * 1000);
+    }
+    let alt_objects = fleet.as_ref().and_then(|f| objects(&f.folder));
+    let base = out.into_tip.clone();
+    let count = |branch: &str| -> Option<u32> {
+        let (f, objs, base) = (fleet.as_ref()?, alt_objects.as_deref()?, base.as_deref()?);
+        ahead(f, base, branch, &[("GIT_ALTERNATE_OBJECT_DIRECTORIES", objs)])
+    };
+    out.commits = out.integration.as_deref().and_then(count);
+    out.workers = by_pane
+        .into_iter()
+        .filter(|(pane, _)| pane.starts_with("worker-"))
+        .map(|(pane, receipts)| {
+            let commits = branches.iter().find(|(p, _)| *p == pane).and_then(|(_, b)| count(b));
+            WorkerTrace { pane, commits, receipts }
+        })
+        .collect();
+    out.workers
+        .sort_by_key(|w| w.pane.trim_start_matches("worker-").parse::<u32>().unwrap_or(u32::MAX));
+    Ok(out)
 }
 
 /// The operator's press: assess again, refuse unless it is what the bar showed,
@@ -668,7 +769,7 @@ mod tests {
         let (runs, folder, scratch) = setup("untracked");
         std::fs::write(folder.join("b.txt"), "mine\n").unwrap();
         match preview(&runs, &scratch, ID) {
-            LandState::Refused { why, paths } => {
+            LandState::Refused { why, paths, .. } => {
                 assert!(why.contains("doesn't track"), "{why}");
                 assert_eq!(paths, ["b.txt"]);
             }
@@ -727,6 +828,7 @@ mod tests {
 
         let work = layout.integration_worktree(&target, &sessions);
         commit(&work, "fleet.txt", "from the fleet\n");
+        sh(&work, &["branch", &crate::placement::worker_branch(&target, &sessions, 1)]);
         let store = fleetor_db::SqliteStore::open(&shell.join("state.db")).unwrap();
         store
             .append_event(&FleetEvent::Message {
@@ -743,6 +845,38 @@ mod tests {
         runs::rotate(&shell, &runs_dir, 1_800_000_100_000);
 
         let id = runs::list(&runs_dir).first().expect("an archived run").id.clone();
+        let receipt = |status: &str| fleetor_core::task::ChainLine {
+            from: PaneId::Worker(1),
+            at: 1_800_000_050_000,
+            run: id.clone(),
+            lineage: id.clone(),
+            entry: fleetor_core::task::ChainEntry::Receipt {
+                check: "cargo test".into(),
+                status: status.into(),
+                branch: None,
+                commit: None,
+                uncommitted: false,
+                accepted: true,
+                tail: None,
+            },
+        };
+        let task = serde_json::json!({ "number": 1, "creator": "orch", "status": "done",
+            "block": { "kind": "task", "outcome": "o", "technical": [], "vision": [] },
+            "chain": [receipt("exit 1"), receipt("exit 0")] });
+        std::fs::write(
+            runs::run_dir(&runs_dir, &id).unwrap().join("tasks.json"),
+            serde_json::json!({ "tasks": [task] }).to_string(),
+        )
+        .unwrap();
+        let t = trace(&runs_dir, &id).unwrap();
+        assert_eq!(
+            t.workers,
+            vec![WorkerTrace { pane: "worker-1".into(), commits: Some(1), receipts: 2 }]
+        );
+        assert_eq!((t.commits, t.receipts, t.receipts_passed), (Some(1), 2, 1));
+        assert_eq!(t.into.as_deref(), Some("main"));
+        assert_eq!(t.into_tip, Some(sh(&target, &["rev-parse", "HEAD"])));
+
         let scratch = root.join("scratch");
         let seen = match preview(&runs_dir, &scratch, &id) {
             LandState::Ready { into, into_tip, from_tip, commits, .. } => {

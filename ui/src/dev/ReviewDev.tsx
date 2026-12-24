@@ -1,12 +1,14 @@
-// Dev route for the review sheet until S5's shell merges: ?dev=review[&k=none].
+// Dev route for the review sheet until S5's shell merges: ?dev=review[&k=none][&land=…][&panel=landing].
 import { useState } from "react";
 import { ReviewSheet } from "../components/ReviewSheet";
 import type { StandingOrdersView } from "../fleet/review";
 import { LandBar } from "../components/LandBar";
-import { landStates, noOrder, withOrder } from "./reviewFixtures";
+import { LandingPanel } from "../components/LandingPanel";
+import { landStates, noOrder, trace, withOrder } from "./reviewFixtures";
 
 export default function ReviewDev() {
   const params = new URLSearchParams(location.search);
+  if (params.get("theme")) document.documentElement.dataset.theme = params.get("theme")!;
   const none = params.get("k") === "none";
   const land = landStates[params.get("land") ?? (none ? "older" : "ready")] ?? landStates.ready;
   const review = none ? noOrder : withOrder;
@@ -21,6 +23,13 @@ export default function ReviewDev() {
     retire: async (id: string) =>
       setView((v) => ({ ...v, orders: v.orders.map((o) => (o.id === id ? { ...o, retired_at: Date.now() } : o)) })),
   };
+  if (params.get("panel") === "landing") {
+    return (
+      <div style={{ width: "31rem", minHeight: "100vh", background: "var(--panel)" }}>
+        <LandingPanel trace={params.get("trace") === "none" ? null : trace} land={land} review={review} />
+      </div>
+    );
+  }
   return (
     <div className="rv-overlay">
       <ReviewSheet

@@ -3190,6 +3190,12 @@ pub fn land_preview(id: String) -> crate::land::LandState {
     )
 }
 
+/// The Landing tab's path from worker branches to the operator's branch. Read only.
+#[tauri::command(async)]
+pub fn landing_trace(id: String) -> Result<crate::land::Trace, String> {
+    crate::land::trace(&runs::runs_dir(layout().root()), &id)
+}
+
 /// The operator's Land press (D-266, D-400). The one write to the operator's trunk;
 /// nothing else calls it.
 #[tauri::command(async)]

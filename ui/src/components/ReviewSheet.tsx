@@ -1,4 +1,4 @@
-// The after-run review (WP-45, D-256, D-403; look per S1's hi-fi, D-305).
+// The after-run review (WP-45, D-256, D-403; look per the approved spec, D-307).
 // Evidence in "order against outcome", every verdict once in "outcome and process".
 
 import { useState, type ReactNode } from "react";
@@ -20,6 +20,19 @@ const VERDICT: Record<ReviewRow["outcome"], string> = {
   gap: "Gap",
   "not-run": "Not run",
 };
+
+const FALLBACK: Record<ReviewRow["outcome"], string> = {
+  passed: "Clean.",
+  gap: "",
+  "not-run": "Never run as one command.",
+};
+
+const PATH = /([\w.-]+\/[\w./-]+\.\w+)/;
+
+/// File paths in a finding read as code.
+function withPaths(text: string): ReactNode[] {
+  return text.split(PATH).map((part, i) => (i % 2 ? <code key={i} className="rv-chip">{part}</code> : part));
+}
 
 function short(sha: string | null): string | null {
   return sha ? sha.slice(0, 7) : null;
@@ -83,20 +96,20 @@ function Editor({ finding, onSave, onCancel }: { finding: Finding; onSave: (text
       <span className="rv-editor__from">From: {finding.text}</span>
       <label className="rv-field">
         Standing order
-        <input className="rv-input" value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+        <textarea className="rv-input" rows={2} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
       </label>
       <label className="rv-field">
         <span>
-          Check <span className="rv-dim-inline">optional, a command a worker can run</span>
+          Check (optional) <span className="rv-dim-inline">a command a worker can run</span>
         </span>
         <input className="rv-input rv-mono" value={check} onChange={(e) => setCheck(e.target.value)} placeholder="cargo test -p parser" />
       </label>
       {error && <span className="rv-error">{error}</span>}
       <span className="rv-editor__acts">
-        <button className="rv-btn rv-btn--quiet" onClick={onCancel}>
+        <button className="rv-btn" onClick={onCancel}>
           Cancel
         </button>
-        <button className="rv-btn" onClick={save} disabled={saving || !text.trim()}>
+        <button className="rv-btn rv-btn--accent" onClick={save} disabled={saving || !text.trim()}>
           Save standing order
         </button>
       </span>
@@ -125,7 +138,7 @@ function Findings({ findings, orders }: { findings: Finding[]; orders?: Standing
           />
         ) : (
           <li key={i} className="rv-finding">
-            <span>{f.text}</span>
+            <span>{withPaths(f.text)}</span>
             <span className="rv-finding__kind">{KIND[f.kind]}</span>
             {orders &&
               (saved.has(i) ? (
@@ -169,7 +182,7 @@ function Standing({ orders }: { orders: StandingOrders }) {
                   {o.check ? ", " : ""}from run {o.from_run}
                 </span>
               </span>
-              <button className="rv-btn rv-btn--quiet" onClick={() => void orders.retire(o.id)}>
+              <button className="rv-btn" onClick={() => void orders.retire(o.id)}>
                 Retire
               </button>
             </li>
@@ -196,9 +209,9 @@ export function ReviewContent({
 
       {review && (
         <div className="rv-body">
-          <section className="rv-sec">
-            <h4>
-              The order{review.order?.shelved && <span className="rv-h-sub">Shelved before building.</span>}
+          <div className="rv-col">
+            <h4 className="rv-label">
+              The order{review.order?.shelved && <span className="rv-label__sub">Shelved before building.</span>}
             </h4>
             {review.order ? (
               <dl className="rv-order">
@@ -228,12 +241,9 @@ export function ReviewContent({
             ) : (
               <p className="rv-dim">This run had no order, so its goals stand in for the end state.</p>
             )}
-          </section>
 
-          <section className="rv-sec">
-            <h4>
-              Order against outcome <span className="rv-h-sub">{summary(review)}</span>
-            </h4>
+            <h4 className="rv-label">Order against outcome</h4>
+            <p className="rv-summary">{summary(review)}</p>
             <ul className="rv-rows">
               {review.rows.map((row) => (
                 <li key={row.id} className={`rv-row ${row.outcome === "gap" ? "rv-row--gap" : ""}`}>
@@ -247,10 +257,8 @@ export function ReviewContent({
                 </li>
               ))}
             </ul>
-          </section>
 
-          <section className="rv-sec">
-            <h4>Outcome and process, side by side</h4>
+            <h4 className="rv-label">Outcome and process, side by side</h4>
             <table className="rv-rate">
               <thead>
                 <tr>
@@ -266,16 +274,14 @@ export function ReviewContent({
                     <td className={row.outcome === "passed" ? "" : "rv-aware"}>{VERDICT[row.outcome]}</td>
                     <td className={row.lucky ? "rv-aware" : ""}>
                       {row.lucky && "Lucky pass. "}
-                      {row.process.length ? sentence(row.process) : row.outcome === "passed" ? "Clean." : ""}
+                      {row.process.length ? sentence(row.process) : FALLBACK[row.outcome]}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </section>
 
-          <section className="rv-sec">
-            <h4>Findings</h4>
+            <h4 className="rv-label">Findings</h4>
             <Findings findings={review.findings} orders={orders} />
             <p className="rv-counts">
               {countLine(review.counts).map(([label, n]) => (
@@ -285,7 +291,7 @@ export function ReviewContent({
               ))}
             </p>
             {orders && <Standing orders={orders} />}
-          </section>
+          </div>
         </div>
       )}
     </div>

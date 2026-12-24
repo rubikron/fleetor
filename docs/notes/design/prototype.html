@@ -112,6 +112,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round
 .usage .track { height: 3px; border-radius: 2px; background: var(--raised); overflow: hidden; }
 .usage .track i { display: block; height: 100%; background: var(--fg-dim); }
 .usage .track i.lim { background: var(--needs-you); }
+.usage .track i.near { background: var(--aware); }
 .foot .row { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
 
 /* centre */
@@ -489,6 +490,7 @@ del { color: var(--fg-mute); }
 <li><b>A flexible fleet:</b> you choose how many workers to start with; orch adds seats (D-329) and suspends them when their work is done. Suspended seats stay as muted tabs. Suspending is new and needs a decision and backend work.</li>
 <li><b>Seats are tabs</b> over the chat; a seat's terminal sits in the bottom strip (amends D-381). Drill-ins become tabs, with ← and Esc kept (amends D-384). New fleet is a dialog over the frame, on first launch and from New fleet (amends D-384 for this one overlay).</li>
 <li><b>The dialog:</b> its title row and its footer with Start stay in place; only the body between them scrolls. No shadow: the panel surface and a 1px border separate it from the scrim.</li>
+<li><b>Names:</b> a row in the sidebar, on Home and in the list of all of them is a goal; one working session on it is a sitting. The sidebar section is "Goals" and the full list is "All goals".</li>
 <li><b>Buttons and tabs:</b> one filled main action per region (a bar, a card, a dialog); a destructive action is bordered with error-coloured text. The right panel's pills are fill-only; the accent underline belongs to the centre strip and the bottom strip.</li>
 <li><b>Colour:</b> the neutrals are plain dark shades with no orange tint. The muted orange accent marks the main action, the send button, the active tab, the wordmark's L, progress ticks and Thinking. Needs-you keeps its coral and always carries words ("Needs you", a count). This relaxes "colour only means needs-you" (amends D-258). There are no highlight bars or washes; status is coloured text.</li>
 <li><b>Type and chat:</b> system sans at 14px, with mono for ids, timers, checks and code (amends D-119); the order drops its serif look (S3 amends D-258). Your messages are right-hand bubbles; replies are plain markdown; tool runs fold into one row; Thinking shows a summary when the harness writes one. The composer shows the seat read-only.</li>
@@ -536,12 +538,12 @@ let screen = 'run', state = 'overview';
 
 function sidebar(s, st) {
   const live = ['run', 'seat', 'idea'].includes(s) || (s === 'home' && (st === 'running' || st === 'draft'));
-  const runs = s === 'first' ? '<div class="item sub mute" style="cursor:default">No runs yet</div>' : `
+  const runs = s === 'first' ? '<div class="item sub mute" style="cursor:default">No goals yet</div>' : `
     <div class="item sub ${['run', 'seat', 'idea', 'review'].includes(s) || (s === 'home' && st === 'draft') ? 'on' : ''}">${I.run}<span class="t">CSV export for reports</span><span class="end ${live ? 'ny' : ''}">${live ? (s === 'idea' ? 'now' : '2') : 'Dec 21'}</span></div>
     <div class="item sub">${I.run}<span class="t">Search indexing</span><span class="end">Tue</span></div>
     <div class="item sub">${I.run}<span class="t">Flaky test sweep</span><span class="end">Dec 18</span></div>
     <div class="item sub mute">${I.run}<span class="t">Old prototype · can't reopen</span><span class="end">Dec 11</span></div>
-    <div class="item sub mute">${I.run}<span>All runs</span></div>`;
+    <div class="item sub mute">${I.run}<span>All goals</span></div>`;
   return `
   <div class="top"><span class="lights"><i></i><i></i><i></i></span><span class="wm">f<em>L</em>eetor</span><span class="grow"></span><button class="ghost" data-act="sb" title="Hide sidebar">${I.sidebar}</button></div>
   <div class="body">
@@ -549,7 +551,7 @@ function sidebar(s, st) {
     <div class="item ${s === 'home' && st !== 'draft' ? 'on' : ''}">${I.home}<span>Home</span></div>
     <div class="item ${s === 'first' ? 'on' : ''}">${I.plus}<span>New fleet</span></div>
     <div class="hair"></div>
-    <div class="sect">Runs</div>
+    <div class="sect">Goals</div>
     ${runs}
     <div class="sect">Views</div>
     <div class="item">${I.tasks}<span>Tasks</span>${live ? '<span class="end">5</span>' : ''}</div>
@@ -558,7 +560,7 @@ function sidebar(s, st) {
     <div class="item">${I.score}<span>Scoreboard</span></div>
   </div>
   <div class="foot">
-    <div class="usage"><span>Claude Max</span><span class="track"><i style="width:82%"></i></span><span class="mono mute">82%</span></div>
+    <div class="usage"><span>Claude Max</span><span class="track"><i class="near" style="width:82%"></i></span><span class="mono aw">82%</span></div>
     <div class="usage"><span>ChatGPT Pro</span><span class="track"><i class="lim" style="width:100%"></i></span><span class="mono ny">22:30</span></div>
     <div class="row"><span class="mute mono" style="font-size:11.5px">${live ? 'orch + 3 live · 1 suspended · 2 of 5 accepted' : 'plan usage this week'}</span><span class="grow"></span><button class="ghost" title="Settings">${I.gear}</button></div>
   </div>`;

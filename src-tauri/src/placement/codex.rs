@@ -1448,7 +1448,7 @@ fn install_permission_profile(
         filesystem.insert(&path(denied), toml_edit::value("deny"));
     }
     let commit = sandbox.worktree_git.as_ref().map(commit_roots).unwrap_or_default();
-    for root in commit.iter().chain([&sandbox.shell]).chain(&sandbox.allow) {
+    for root in commit.iter().chain(&sandbox.shell_writable()).chain(&sandbox.allow) {
         filesystem.insert(&path(root), toml_edit::value("write"));
     }
     let mut workspace = Table::new();
@@ -2230,13 +2230,8 @@ const WRITABLE_ROOTS: [&str; 2] = ["sandbox_workspace_write", "writable_roots"];
 
 /// The four roots a worker needs to commit in a linked worktree — never the
 /// whole `.git` (D-115).
-fn commit_roots(git: &WorktreeGit) -> [PathBuf; 4] {
-    [
-        git.git_dir.clone(),
-        git.common_dir.join("objects"),
-        git.common_dir.join("refs"),
-        git.common_dir.join("logs"),
-    ]
+fn commit_roots(git: &WorktreeGit) -> Vec<PathBuf> {
+    git.commit_paths()
 }
 
 /// Append to `writable_roots`, keeping what is there and skipping duplicates.
@@ -3806,17 +3801,23 @@ args = ["--root", "~/notes"]
             .unwrap_or_default()
     }
 
-    /// The four roots D-115 names, built from the fixture rather than from git.
-    fn the_four_roots(repo: &Path) -> Vec<String> {
+    /// What a commit on `fleet/probe` writes (D-339), built from the fixture rather than from git.
+    fn the_commit_paths(repo: &Path) -> Vec<String> {
         let git = std::fs::canonicalize(repo).expect("the repo resolves").join(".git");
-        ["worktrees/wt", "objects", "refs", "logs"]
-            .iter()
-            .map(|rel| git.join(rel).to_string_lossy().into_owned())
-            .collect()
+        [
+            "worktrees/wt",
+            "objects",
+            "refs/heads/fleet/probe",
+            "refs/heads/fleet/probe.lock",
+            "logs/refs/heads/fleet/probe",
+        ]
+        .iter()
+        .map(|rel| git.join(rel).to_string_lossy().into_owned())
+        .collect()
     }
 
     #[test]
-    fn a_worker_in_a_linked_worktree_gets_exactly_the_four_commit_roots() {
+    fn a_worker_in_a_linked_worktree_gets_exactly_its_commit_paths() {
         let machine = Machine::new("commit-roots");
         a_full_installation(&machine);
         let (repo, worktree) = a_linked_worktree(&machine);
@@ -3826,12 +3827,12 @@ args = ["--root", "~/notes"]
         machine.seed_at("worker-1", &worktree).expect("seed");
         machine.seed_at("worker-2", &deep).expect("seed");
 
-        let expected = the_four_roots(&repo);
+        let expected = the_commit_paths(&repo);
         for pane in ["worker-1", "worker-2"] {
             let roots = writable_roots(&machine.seeded(pane));
             assert_eq!(roots, expected, "{pane}");
-            for root in &roots {
-                assert!(Path::new(root).is_dir(), "{root} is not a directory git made");
+            for made in &roots[..3] {
+                assert!(Path::new(made).exists(), "{made} is not a path git made");
             }
         }
     }
@@ -3841,7 +3842,7 @@ args = ["--root", "~/notes"]
         let machine = Machine::new("commit-roots-merge");
         let (repo, worktree) = a_linked_worktree(&machine);
         let mut expected = vec!["/operators/own".to_string()];
-        expected.extend(the_four_roots(&repo));
+        expected.extend(the_commit_paths(&repo));
         // One of the fleet's roots is already the operator's: it is not doubled.
         expected.swap(1, 3);
         let theirs = [&expected[0], &expected[1]];

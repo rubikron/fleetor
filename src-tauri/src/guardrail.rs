@@ -147,6 +147,8 @@ pub struct WorkerSandbox {
     pub worktree_git: Option<crate::placement::harness::WorktreeGit>,
     /// `_shell`: the fleet's cargo and rustup homes and the private HOMEs.
     pub shell: PathBuf,
+    /// This seat's private HOME, under `_shell/home`.
+    pub home: PathBuf,
     /// `[fence] allow` roots, so the sandbox and the write guardrail agree.
     pub allow: Vec<PathBuf>,
     /// [`WORKER_HOSTS`] plus `[fence] host`, without the harness's own.
@@ -165,18 +167,19 @@ impl WorkerSandbox {
         hosts
     }
 
-    /// Where a worker may commit: D-115's four roots in a linked worktree, else the
-    /// target's `.git`.
+    /// Where a worker may commit: its worktree's git dir, the objects and its own
+    /// branch (D-339) in a linked worktree, else the target's `.git`.
     pub fn git_write_roots(&self) -> Vec<PathBuf> {
         match &self.worktree_git {
-            Some(git) => vec![
-                git.git_dir.clone(),
-                git.common_dir.join("objects"),
-                git.common_dir.join("refs"),
-                git.common_dir.join("logs"),
-            ],
+            Some(git) => git.commit_paths(),
             None => vec![self.target_git.clone()],
         }
+    }
+
+    /// What a worker may write under `_shell` (D-338): the fleet's cargo and rustup
+    /// homes and its own HOME. Never the logs, the pid registry or another seat's HOME.
+    pub fn shell_writable(&self) -> Vec<PathBuf> {
+        vec![self.shell.join("cargo"), self.shell.join("rustup"), self.home.clone()]
     }
 
     /// fLeetor's own seatbelt profile, for a harness whose command sandbox cannot
@@ -203,7 +206,7 @@ impl WorkerSandbox {
         };
         let mut writable = vec![cwd.to_path_buf()];
         writable.extend(self.git_write_roots());
-        writable.push(self.shell.clone());
+        writable.extend(self.shell_writable());
         writable.extend(self.allow.iter().cloned());
         writable.extend(["/private/tmp", "/private/var/folders", "/dev"].map(PathBuf::from));
 
@@ -974,7 +977,7 @@ mod tests {
 
     /// Last match wins in seatbelt: the locked paths come after the writable roots.
     #[test]
-    fn a_profile_locks_the_policy_after_allowing_shell() {
+    fn a_profile_locks_the_policy_after_allowing_the_shell_paths() {
         let sandbox = WorkerSandbox {
             deny_dirs: vec![PathBuf::from("/Users/op/.ssh")],
             deny_files: vec![PathBuf::from("/Users/op/.codex/auth.json")],
@@ -992,8 +995,10 @@ mod tests {
             .unwrap();
         let at = |needle: &str| sb.find(needle).unwrap_or_else(|| panic!("{needle}: {sb}"));
         assert!(at("(allow default)") < at("(deny file-read* (subpath \"/Users/op/.ssh\"))"));
-        assert!(at("(deny file-write*)\n") < at("(subpath \"/fleet/_shell\")"));
-        assert!(at("(subpath \"/fleet/_shell\")") < at("(subpath \"/fleet/_shell/pane-config\")"));
+        let cargo = "(subpath \"/fleet/_shell/cargo\")";
+        assert!(at("(deny file-write*)\n") < at(cargo));
+        assert!(at(cargo) < at("(subpath \"/fleet/_shell/pane-config\")"));
+        assert!(!sb.contains("(subpath \"/fleet/_shell\")"), "never all of _shell (D-338)");
         assert!(sb.contains("(subpath \"/repo/.git\")"), "no worktree: the whole .git");
         assert!(
             sb.contains(
