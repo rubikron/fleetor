@@ -21,6 +21,19 @@ const VERDICT: Record<ReviewRow["outcome"], string> = {
   "not-run": "Not run",
 };
 
+const FALLBACK: Record<ReviewRow["outcome"], string> = {
+  passed: "Clean.",
+  gap: "",
+  "not-run": "Never run as one command.",
+};
+
+const PATH = /([\w.-]+\/[\w./-]+\.\w+)/;
+
+/// File paths in a finding read as code.
+function withPaths(text: string): ReactNode[] {
+  return text.split(PATH).map((part, i) => (i % 2 ? <code key={i} className="rv-chip">{part}</code> : part));
+}
+
 function short(sha: string | null): string | null {
   return sha ? sha.slice(0, 7) : null;
 }
@@ -83,11 +96,11 @@ function Editor({ finding, onSave, onCancel }: { finding: Finding; onSave: (text
       <span className="rv-editor__from">From: {finding.text}</span>
       <label className="rv-field">
         Standing order
-        <input className="rv-input" value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+        <textarea className="rv-input" rows={2} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
       </label>
       <label className="rv-field">
         <span>
-          Check <span className="rv-dim-inline">optional, a command a worker can run</span>
+          Check (optional) <span className="rv-dim-inline">a command a worker can run</span>
         </span>
         <input className="rv-input rv-mono" value={check} onChange={(e) => setCheck(e.target.value)} placeholder="cargo test -p parser" />
       </label>
@@ -125,7 +138,7 @@ function Findings({ findings, orders }: { findings: Finding[]; orders?: Standing
           />
         ) : (
           <li key={i} className="rv-finding">
-            <span>{f.text}</span>
+            <span>{withPaths(f.text)}</span>
             <span className="rv-finding__kind">{KIND[f.kind]}</span>
             {orders &&
               (saved.has(i) ? (
@@ -261,7 +274,7 @@ export function ReviewContent({
                     <td className={row.outcome === "passed" ? "" : "rv-aware"}>{VERDICT[row.outcome]}</td>
                     <td className={row.lucky ? "rv-aware" : ""}>
                       {row.lucky && "Lucky pass. "}
-                      {row.process.length ? sentence(row.process) : row.outcome === "passed" ? "Clean." : ""}
+                      {row.process.length ? sentence(row.process) : FALLBACK[row.outcome]}
                     </td>
                   </tr>
                 ))}
