@@ -225,7 +225,7 @@ function Header({ sort, onSort }: HeadProps) {
     <div className="sb-row sb-row--head">
       <span>setup</span>
       <span className="r">n</span>
-      {head("confirmed", "confirmed", RANGE)}
+      {head("confirmed", "accepted", RANGE)}
       {head("rework", "rework", RANGE)}
       {head("interventions", "interventions", <small>per task</small>)}
       {head("cost", "cost per accepted")}
@@ -243,7 +243,7 @@ function TeamHeader({ sort, onSort }: HeadProps) {
       <span>team</span>
       <span className="r">runs</span>
       <span className="r">tasks</span>
-      {head("confirmed", "confirmed", RANGE)}
+      {head("confirmed", "accepted", RANGE)}
       {head("rework", "rework", RANGE)}
       {head("interventions", "interventions", <small>per task</small>)}
       {head("cost", "cost per accepted")}
@@ -400,7 +400,7 @@ function SetupsTab({
           )}
           {overlap && (
             <div className="sb-verdict">
-              no clear difference on confirmed between these{" "}
+              no clear difference on accepted between these{" "}
               {WORDS[overlap.setups] ?? overlap.setups} setups: their intervals overlap
             </div>
           )}
@@ -423,7 +423,7 @@ function SetupsTab({
   );
 }
 
-export const NO_DIFFERENCE = "≈ no clear difference on confirmed — the two intervals overlap";
+export const NO_DIFFERENCE = "≈ no clear difference on accepted — the two intervals overlap";
 
 function TeamsTab({ state, initialSort }: { state: ScoreboardState; initialSort: Sort | null }) {
   const [sort, setSort] = useState<Sort | null>(initialSort);
