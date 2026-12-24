@@ -1,6 +1,6 @@
 # WP-42 — The order and the ideation screen
 
-status: not-started size: L
+status: landed (mounting in S5's shell pending) size: L
 depends-on: 41 (prompt section `order`) blocks: 43 (approval), 44 (triggers), 45 (review)
 brief-cost: + one section in each brief
 session: S3 in [launch-sessions.md](launch-sessions.md)
@@ -62,3 +62,21 @@ First checkpoint: publish docs/notes/order-schema.md with 2-3 options and STOP f
 - [ ] Decision file for the schema pick and every default that moved.
 - [ ] Verb: both prompts + `VERBS` + clap enum + pinned tests in one commit.
 - [ ] This doc: status → landed, "How it landed"; `00-index.md` row updated last.
+
+## How it landed
+
+Landed on `wp-42-order`, schema contract first (D-340–D-347). What changed from the plan:
+
+- **No scout switch.** D-361 removed scout mode, so Approve records the approval and broadcasts once to every seat (D-343); it changes no permissions.
+- **Draft vs approve.** A draft needs only `check`; Approve needs purpose, end state and check. Orch proposes an end state with `[suggest]`, which the panel offers as "Use this".
+- **Amendments carry the whole proposed body**, one pending at a time (a newer one withdraws it); the operator's intent edit after approval is their own amendment, applied at once.
+- **Hidden operator CLI** (`fleet order intent`, `fleet order approve`) for S7's scripted runs, debug builds only (D-346).
+- **Viewer sandbox.** The spike showed a sandboxed `srcdoc` frame still reaches the network, and a script can navigate the frame past the CSP. The viewer prepends a no-network CSP and runs no scripts (D-347, `docs/notes/viewer-sandbox-notes.md`); S2's diagram rule says so.
+- **Brief cost.** About 250 words added across both briefs, mostly orch's order section; not measured with `count.py`.
+
+Open, by owner:
+
+- **S5:** mount `OrderPanel` (via `useOrder`) in the right-panel slot and `WorktreeViewer` in the Chat side slot; until then both live on `?dev=order` and `?dev=viewer`. Shelve calls S5's `fleet_stop`. Raise `amend:<n>` needs-you items once `fleetor_core::needs_you` is on master.
+- **S8:** reopen does not carry the order forward; a continued run starts a new one.
+- **Unverified:** the panel and viewer against a live fleet in the app's own webview (fixtures and the hub tests only), and the CSP block inside WKWebView rather than Safari.
+

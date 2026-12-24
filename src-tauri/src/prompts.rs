@@ -398,7 +398,7 @@ mod tests {
         let dir = temp_dir("valid");
         let mine = "# {me} in {cwd} on {branch}\n\nyou work with {peers}, under {branch_prefix}. \
              verbs: fleet send, fleet broadcast, \
-             fleet reply, fleet cmd, fleet task, fleet done, fleet handoff, fleet seat, \
+             fleet reply, fleet cmd, fleet task, fleet done, fleet handoff, fleet order, fleet seat, \
              fleet roster, fleet whoami.\n\n{delivery_contract}\n\n{broadcast_rule}\n\n{scaffolding}\n";
         std::fs::write(dir.join("worker.md"), mine).unwrap();
 
