@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WP-46 Continue — mockup</title>
+<style>
+:root {
+  --page: #f7f2ea; --surface: #efe7d8; --surface-2: #e9dfcd;
+  --fg: #2b2318; --fg-dim: #453c30; --fg-mute: #5a5244;
+  --coral: #a84c2a; --gold: #93691f; --green: #4f7a3d;
+  --border: #d9c9a8; --border-soft: #e3d6b9; --on-accent: #fff8ee;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --t-small: 0.875rem; --t-label: 0.72rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #1b1813; --surface: #201d18; --surface-2: #29251e;
+    --fg: #e9e7e2; --fg-dim: #c2baae; --fg-mute: #b6aa96;
+    --coral: #d97757; --gold: #c69a4e; --green: #7fa36a;
+    --border: #383229; --border-soft: #2c2720; --on-accent: #1b1813; color-scheme: dark;
+  }
+}
+:root { --gold-w: color-mix(in srgb, var(--gold) 14%, transparent); --coral-w: color-mix(in srgb, var(--coral) 12%, transparent); }
+body { margin: 0; background: var(--page); color: var(--fg); font-family: var(--sans); line-height: 1.55; }
+h1,h2,h3,h4,h5,p,ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+.page { max-width: 68rem; margin-inline: auto; padding: 40px 20px 72px; display: flex; flex-direction: column; gap: 44px; }
+.prose { max-width: 70ch; color: var(--fg-dim); }
+.label { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); letter-spacing: .06em; text-transform: uppercase; }
+.mono { font-family: var(--mono); font-size: .92em; }
+section { display: flex; flex-direction: column; gap: 14px; }
+.cap { display: flex; flex-direction: column; gap: 6px; max-width: 72ch; font-size: var(--t-small); color: var(--fg-dim); }
+
+.mock { min-width: 820px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--page); font-size: .8125rem; }
+.bar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--border); }
+.body { display: grid; grid-template-columns: 150px minmax(0,1fr); min-height: 380px; }
+.rail { background: var(--surface); border-right: 1px solid var(--border); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.rail .h { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); padding: 8px 10px 2px; }
+.rail span { padding: 4px 10px; border-radius: 5px; color: var(--fg-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail .on { background: var(--surface-2); color: var(--fg); font-weight: 600; }
+.main { padding: 22px 26px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+.card { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.card .k { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.card h3 { font-size: 1.15rem; line-height: 1.3; }
+.meta { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.handoff { border-left: 2px solid var(--border); padding: 2px 0 2px 12px; color: var(--fg-dim); display: flex; flex-direction: column; gap: 4px; }
+.handoff .who { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.counts { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-family: var(--mono); font-size: var(--t-label); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; color: var(--fg-dim); white-space: nowrap; }
+.seats { display: flex; flex-wrap: wrap; gap: 6px; }
+.actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.btn { border: 1px solid var(--border); border-radius: 6px; padding: 6px 14px; background: var(--page); color: var(--fg); white-space: nowrap; }
+.btn.primary { background: var(--fg); border-color: var(--fg); color: var(--page); font-weight: 600; }
+.btn.off { opacity: .45; }
+.btn.danger { border-color: var(--coral); color: var(--coral); }
+.link { color: var(--fg-dim); text-decoration: underline; text-underline-offset: 3px; }
+.why { color: var(--fg-dim); font-size: var(--t-small); }
+
+.hist h4 { font-size: .9rem; margin-bottom: 6px; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) 9rem 8rem 9rem; gap: 12px; align-items: baseline; padding: 8px 6px; border-top: 1px solid var(--border-soft); }
+.row .t { font-weight: 600; min-width: 0; }
+.row .t small { display: block; font-weight: 400; color: var(--fg-mute); font-size: .78rem; }
+.row .m { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.row .a { display: flex; gap: 10px; justify-content: flex-end; color: var(--fg-mute); font-size: .78rem; }
+.row.closed .t { color: var(--fg-mute); }
+
+.split { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); min-height: 420px; }
+.orch { border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+.orch .head { padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: baseline; }
+.orch .head b { font-family: var(--mono); }
+.term { flex: 1; padding: 12px 14px; font-family: var(--mono); font-size: .75rem; color: var(--fg-dim); display: flex; flex-direction: column; gap: 6px; }
+.term .you { color: var(--fg); }
+.composer { margin: 10px 14px 14px; border: 1px solid var(--gold); border-radius: 7px; background: var(--page); }
+.composer .tag { display: flex; justify-content: space-between; padding: 6px 10px; background: var(--gold-w); font-family: var(--mono); font-size: var(--t-label); color: var(--gold); border-bottom: 1px solid var(--gold); }
+.composer pre { margin: 0; padding: 10px 12px; font-family: var(--sans); font-size: .8rem; color: var(--fg); white-space: pre-wrap; }
+.composer .row2 { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--border-soft); }
+.over { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); }
+.seat { display: grid; grid-template-columns: 6rem 8rem minmax(0,1fr); gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--border-soft); }
+.seat b { font-family: var(--mono); }
+.seat .h { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.seat .s { color: var(--fg-mute); font-size: .78rem; }
+.stub { border: 1px dashed var(--border); border-radius: 6px; padding: 6px 10px; color: var(--fg-mute); font-size: .75rem; }
+
+.sheet-wrap { position: relative; min-height: 360px; background: color-mix(in srgb, var(--fg) 8%, var(--page)); display: flex; justify-content: center; align-items: flex-start; padding: 40px 0; }
+.sheet { width: 30rem; background: var(--page); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.sheet h4 { font-size: 1rem; }
+.sheet ul li { display: grid; grid-template-columns: 12px minmax(0,1fr); gap: 8px; color: var(--fg-dim); font-size: var(--t-small); }
+.sheet ul li::before { content: "·"; color: var(--fg-mute); }
+.keep { border: 1px solid var(--gold); background: var(--gold-w); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: var(--t-small); }
+.keep .mono { color: var(--fg); }
+.check { display: inline-flex; gap: 8px; align-items: center; }
+.check i { width: 12px; height: 12px; border: 1.5px solid var(--fg-mute); border-radius: 3px; }
+
+.small-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.decisions li { display: grid; grid-template-columns: 2.4rem minmax(0,1fr); gap: 10px; padding: 6px 0; border-top: 1px solid var(--border-soft); color: var(--fg-dim); font-size: var(--t-small); }
+.decisions li b { font-family: var(--mono); color: var(--fg-mute); font-weight: 400; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header style="display:flex;flex-direction:column;gap:10px">
+  <span class="label">WP-46 · S8 · static, example data</span>
+  <h1 style="font-size:2rem">Continue: the returning user</h1>
+  <p class="prose">This covers four screens: Home with the last-run card, the card when the run can't be continued or is still running, the fleet right after Continue, and the confirm for deleting a lineage. The canvas, rail and overview are S5's. Here they're only drawn as context, and S8 adds the card, the message-box draft and the delete confirm. Colour means "needs you" (D-258), so the primary button is neutral. Gold appears only on the draft (you have something to send) and on branches that will be kept.</p>
+</header>
+
+<!-- 1 -->
+<section>
+  <div class="cap"><span class="label">Screen 1 · Home, returning user</span>
+    <p>The card describes the newest lineage. The title is the goal: the order's intent once S3 lands, the run's label until then. The handoff is orch's last message to you, followed by counts read from the log. "Read the review" appears only once S6 can build one. Continue reopens the lineage. New goal opens S4's first screen with this folder filled in. Your history is listed below the card, one row per lineage (R12). Opening a row is the same action as Continue on that lineage.</p></div>
+  <div style="overflow-x:auto"><div class="mock">
+    <div class="bar"><i></i><i></i><i></i><span>fleetor</span></div>
+    <div class="body">
+      <div class="rail"><span class="h">PROJECTS</span><span class="on">parser-config</span><span>billing-api</span><span class="h">RUNS</span><span>Config files load…</span><span>Fuzz target in CI</span></div>
+      <div class="main">
+        <div class="card">
+          <span class="k">LAST RUN · parser-config</span>
+          <h3>Hand-written config files load without errors</h3>
+          <div class="meta"><span>ended Dec 21, 18:40</span><span>this sitting 2h 14m</span><span>reopened 1×</span></div>
+          <div class="handoff">
+            <span class="who">orch → you · 18:38</span>
+            <span>Trailing commas and error locations are merged into integration. #14 (nested arrays) is still failing on worker-3's branch, and #16 has no owner yet. I'd start the next round there.</span>
+          </div>
+          <div class="counts"><span class="chip">4 done</span><span class="chip">2 open</span><span class="chip">1 dropped</span><span class="chip">3 receipts passed</span><span class="chip">integration +6 commits</span></div>
+          <div class="seats"><span class="chip">orch · claude-code opus</span><span class="chip">worker-1 · codex</span><span class="chip">worker-2 · opencode</span><span class="chip">worker-3 · claude-code sonnet</span><span class="chip">worker-5 · codex · added by orch</span></div>
+          <div class="actions"><span class="btn primary">Continue this goal</span><span class="btn">New goal</span><span class="m-grow" style="flex:1"></span><span class="link">Read the review</span></div>
+        </div>
+        <div class="hist">
+          <h4>History</h4>
+          <div class="row"><span class="t">Fuzz target runs nightly in CI<small>billing-api · 3 done · 0 open</small></span><span class="m">Dec 18 · 52m</span><span class="m">reopened 2×</span><span class="a"><span>Open</span><span>Export</span><span>Delete</span></span></div>
+          <div class="row"><span class="t">Invoices round to the cent<small>billing-api · 5 done · 1 open</small></span><span class="m">Dec 9 · 1h 30m</span><span class="m"></span><span class="a"><span>Open</span><span>Export</span><span>Delete</span></span></div>
+          <div class="row closed"><span class="t">Release 3.3.0 smoke run<small>can’t reopen: archived before each session had its own worktrees. Its log and transcripts are intact.</small></span><span class="m">Sep 10 · 40m</span><span class="m"></span><span class="a"><span>Export</span><span>Delete</span></span></div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- 2 -->
+<section>
+  <div class="cap"><span class="label">Screen 2 · Card states</span>
+    <p>Left: the newest lineage can't be reopened. The card gives the reason in one sentence naming the seat or the target, says what is still intact, and makes New goal the primary button. Right: a fleet is already running. The card is replaced by a short pointer to it, because a running fleet is never reopened over.</p></div>
+  <div class="small-grid">
+    <div class="card">
+      <span class="k">LAST RUN · parser-config</span>
+      <h3>Hand-written config files load without errors</h3>
+      <p class="why">Can’t continue: worker-2’s session is no longer on disk, so there is nothing to resume. The log and transcripts are intact and the review still opens.</p>
+      <div class="actions"><span class="btn off">Continue this goal</span><span class="btn primary">New goal</span></div>
+    </div>
+    <div class="card">
+      <span class="k">RUNNING NOW · parser-config</span>
+      <h3>Hand-written config files load without errors</h3>
+      <div class="meta"><span>started 14:02</span><span>5 seats</span></div>
+      <div class="actions"><span class="btn primary">Go to the fleet</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section>
+  <div class="cap"><span class="label">Screen 3 · Right after Continue</span>
+    <p>Every seat the lineage ended with comes back, worker-5 included, each with its own session and in the state you left it (posture, worktree, branch). Orch's terminal shows the conversation where it stopped, with no added "you were reopened" line. The message box holds a draft built from the goal, the open tasks and any accepted findings. It is only text on screen, and nothing reaches any pane until you press Send (D-110). Discard clears it. The draft is built once per Continue and never rebuilt behind your back.</p></div>
+  <div style="overflow-x:auto"><div class="mock">
+    <div class="bar"><i></i><i></i><i></i><span>fleetor · parser-config · reopened · Dec 21</span></div>
+    <div class="split">
+      <div class="orch">
+        <div class="head"><b>orch</b><span class="mono" style="color:var(--fg-mute)">claude-code · opus</span></div>
+        <div class="term">
+          <span>… #15 merged into integration at a1b2c3d.</span>
+          <span>Trailing commas and error locations are merged into integration. #14 (nested arrays) is still failing on worker-3's branch, and #16 has no owner yet. I'd start the next round there.</span>
+          <span class="you">&gt; _</span>
+        </div>
+        <div class="composer">
+          <div class="tag"><span>DRAFT · not sent</span><span>built from the last run</span></div>
+<pre>Picking this goal back up: hand-written config files load without errors.
+
+Still open from last time:
+- #14 The parser accepts trailing commas in nested arrays (worker-3, claimed; last receipt exit 1)
+- #16 Comments are allowed after values (unowned)
+
+Standing orders from the review:
+- Run `cargo test -p parser` before `fleet done`.
+
+Let's plan the next round.</pre>
+          <div class="row2"><span class="btn">Discard</span><span class="btn primary">Send to orch</span></div>
+        </div>
+      </div>
+      <div class="over">
+        <span class="label">Overview · S5's, drawn for context</span>
+        <div class="seat"><b>orch</b><span class="h">claude-code opus</span><span class="s">resumed · waiting for you</span></div>
+        <div class="seat"><b>worker-1</b><span class="h">codex</span><span class="s">resumed · waiting</span></div>
+        <div class="seat"><b>worker-2</b><span class="h">opencode</span><span class="s">resumed · waiting</span></div>
+        <div class="seat"><b>worker-3</b><span class="h">claude-code sonnet</span><span class="s">resumed · waiting</span></div>
+        <div class="seat"><b>worker-5</b><span class="h">codex</span><span class="s">resumed · added by orch last run</span></div>
+        <div class="stub">The "Standing orders" block appears only when S6 has accepted findings. With none, the draft leaves the block out entirely instead of saying "none".</div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- 4 -->
+<section>
+  <div class="cap"><span class="label">Screen 4 · Delete a lineage</span>
+    <p>Delete removes the whole conversation (R15): every archived sitting, its sessions, and its worktrees and branches in your repo. Branches with commits that aren't in trunk are kept by default and listed by name. One unchecked box deletes them too. Commits in your repository are never destroyed without you naming them.</p></div>
+  <div style="overflow-x:auto"><div class="mock">
+    <div class="bar"><i></i><i></i><i></i><span>fleetor · History</span></div>
+    <div class="sheet-wrap">
+      <div class="sheet">
+        <h4>Delete “Fuzz target runs nightly in CI”?</h4>
+        <ul>
+          <li>3 archived sittings and their sessions</li>
+          <li>4 worktrees under ~/.fleetor, plus the integration worktree</li>
+          <li>4 branches in ~/code/billing-api that are already in trunk</li>
+        </ul>
+        <div class="keep">
+          <span>Kept, because these have commits that aren’t in <span class="mono">main</span>:</span>
+          <span class="mono">fleet/billing-api-3f1c/2026-12-18T09-12Z/worker-2 · 3 commits</span>
+          <span class="mono">fleet/billing-api-3f1c/2026-12-18T09-12Z/integration · 5 commits</span>
+          <span class="check"><i></i>Delete these 2 branches too</span>
+        </div>
+        <div class="actions" style="justify-content:flex-end"><span class="btn">Cancel</span><span class="btn danger">Delete</span></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section>
+  <span class="label">Choices taken in this mockup</span>
+  <ul class="decisions">
+    <li><b>1</b><span>The handoff is orch's last message to you plus counts read from the log. No agent writes a summary for the card (D-092).</span></li>
+    <li><b>2</b><span>Opening a History row is Continue on that lineage, with the same draft. The card is just the newest row given room.</span></li>
+    <li><b>3</b><span>New goal opens S4's first screen with the last folder filled in. S8 doesn't build that screen.</span></li>
+    <li><b>4</b><span>The primary button is neutral. Gold appears only on the unsent draft and on kept branches.</span></li>
+    <li><b>5</b><span>The draft says nothing about compaction. Orch's brief already covers D-152, and the draft stays in your words.</span></li>
+    <li><b>6</b><span>Delete keeps branches with unmerged commits unless you tick the box.</span></li>
+  </ul>
+</section>
+
+</div>
+</body>
+</html>
