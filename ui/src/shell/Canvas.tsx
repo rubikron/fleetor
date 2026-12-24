@@ -1,6 +1,7 @@
 // A seat's body in the centre (D-307): its chat over its composer. Its terminal
 // sits in the right panel's bottom strip, which replaces the Chat | Terminal toggle.
 
+import { useState } from "react";
 import { ChatInput, ChatView } from "./ChatView";
 import { useChat } from "../fleet/chat";
 import type { PaneId } from "../fleet/types";
@@ -15,12 +16,12 @@ export interface PaneModes {
 }
 
 /// `label` is the composer's read-only seat line, e.g. "orch · Claude Code · opus".
-export function SeatView({ pane, off, modes, label }: { pane: PaneId; off: boolean; modes: PaneModes; label?: string }) {
+export function SeatView({ pane, off, modes, label, suspended = false }: { pane: PaneId; off: boolean; modes: PaneModes; label?: string; suspended?: boolean }) {
   if (off) return <div className="pane-off mono">{pane} is off in this fleet</div>;
-  return <LiveSeat pane={pane} modes={modes} label={label} />;
+  return <LiveSeat pane={pane} modes={modes} label={label} suspended={suspended} />;
 }
 
-function LiveSeat({ pane, modes, label }: { pane: PaneId; modes: PaneModes; label?: string }) {
+function LiveSeat({ pane, modes, label, suspended }: { pane: PaneId; modes: PaneModes; label?: string; suspended: boolean }) {
   const chat = useChat(pane, true);
   return (
     <section className="seat-view" aria-label={pane}>
@@ -41,7 +42,11 @@ function LiveSeat({ pane, modes, label }: { pane: PaneId; modes: PaneModes; labe
           onTerminal={() => modes.onTerminal(pane)}
         />
       )}
-      <ChatInput pane={pane} label={label} />
+      {suspended ? (
+        <p className="seat-view__suspended">{pane} is suspended. Resume it to send it a message.</p>
+      ) : (
+        <ChatInput pane={pane} label={label} />
+      )}
     </section>
   );
 }
@@ -97,6 +102,47 @@ export function Panel({ title, actions, children }: PanelProps) {
         {actions}
       </header>
       <div className="panel__body">{children}</div>
+    </div>
+  );
+}
+
+const DEFAULT_REASON = "suspended by the operator";
+
+interface SuspendAskProps {
+  pane: PaneId;
+  busy: boolean;
+  error: string | null;
+  onSuspend: (reason: string) => void;
+  onCancel: () => void;
+}
+
+/// Suspend asks once, in place, like Stop (D-458): what stops, what stays, and an optional reason.
+export function SuspendAsk({ pane, busy, error, onSuspend, onCancel }: SuspendAskProps) {
+  const [reason, setReason] = useState("");
+  return (
+    <div className="stop-confirm suspend-ask" role="group" aria-label={`Suspend ${pane}`}>
+      <b className="stop-confirm__title">Suspend {pane}?</b>
+      <p className="stop-confirm__body">Its process stops; its worktree, branch and session stay, and its open claims are released.</p>
+      <input
+        className="suspend-ask__reason"
+        value={reason}
+        placeholder={DEFAULT_REASON}
+        aria-label="Reason"
+        onChange={(e) => setReason(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") onSuspend(reason.trim() || DEFAULT_REASON);
+          if (e.key === "Escape") onCancel();
+        }}
+      />
+      <span className="stop-confirm__acts">
+        <button type="button" className="btn btn--primary" disabled={busy} onClick={() => onSuspend(reason.trim() || DEFAULT_REASON)}>
+          {busy ? "Suspending…" : "Suspend"}
+        </button>
+        <button type="button" className="btn" disabled={busy} onClick={onCancel}>
+          Keep it running
+        </button>
+      </span>
+      {error && <p className="suspend-ask__error">{error}</p>}
     </div>
   );
 }

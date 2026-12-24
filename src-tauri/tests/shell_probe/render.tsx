@@ -5,7 +5,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { Sidebar } from "../../../ui/src/components/Sidebar";
 import { Sheet } from "../../../ui/src/shell/sheets";
-import { Panel, SeatView, StopConfirm } from "../../../ui/src/shell/Canvas";
+import { Panel, SeatView, StopConfirm, SuspendAsk } from "../../../ui/src/shell/Canvas";
 import { Frame, FRAME_DEFAULTS, clampSize, type FrameControls, type FrameState } from "../../../ui/src/shell/Frame";
 import { CentreTabs, CentreTop, homeMeta } from "../../../ui/src/shell/Centre";
 import { BottomStrip, RightPanel } from "../../../ui/src/shell/RightPanel";
@@ -153,6 +153,7 @@ console.log(
       ),
       seat_view: renderToStaticMarkup(<SeatView pane="worker-2" off={false} modes={modes} />),
       seat_view_off: renderToStaticMarkup(<SeatView pane="worker-4" off modes={modes} />),
+      seat_view_suspended: renderToStaticMarkup(<SeatView pane="worker-3" off={false} suspended modes={modes} />),
       frame: framed(),
       frame_hidden: framed({ sbOff: true, rpOff: true, rbFolded: true }),
       frame_clamped: [clampSize("sb", 40), clampSize("rp", 5000), clampSize("rb", 300.4)],
@@ -202,6 +203,22 @@ console.log(
       strip_folded: renderToStaticMarkup(
         <BottomStrip tab="terminal" onTab={noop} folded onFold={noop} who="worker-2" bodies={{ terminal: <i>term</i>, activity: <i>lanes</i>, feed: <i>feed</i> }} />,
       ),
+      suspend_ask: renderToStaticMarkup(<SuspendAsk pane="worker-3" busy={false} error="worker-3 is already suspended" onSuspend={noop} onCancel={noop} />),
+      tabs_suspended: renderToStaticMarkup(
+        <CentreTabs
+          seats={[{ pane: "orch" }, { pane: "worker-3", hint: "suspended", off: true }, { pane: "worker-4", hint: "resumed · acts on its next message" }]}
+          selected="orch"
+          home={false}
+          onHome={noop}
+          docs={[]}
+          active={null}
+          docLabel={() => ""}
+          onSeat={noop}
+          onDoc={noop}
+          onCloseDoc={noop}
+        />,
+      ),
+      totals_suspended: totalsLine(4, 2, 5, undefined, 0, 1),
       stop_confirming: renderToStaticMarkup(<StopConfirm stopping={false} openBlocks={2} onConfirm={noop} onCancel={noop} />),
       stop_all_accepted: renderToStaticMarkup(<StopConfirm stopping={false} openBlocks={0} onConfirm={noop} onCancel={noop} />),
       stop_stopping: renderToStaticMarkup(<StopConfirm stopping openBlocks={1} onConfirm={noop} onCancel={noop} />),

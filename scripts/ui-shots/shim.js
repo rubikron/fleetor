@@ -81,6 +81,8 @@ document.addEventListener("DOMContentLoaded", () => {
       setTimeout(() => {
         for (const e of fx.feed) emit("fleet://event", e);
         for (const e of taskSet().events) emit("fleet://task", e);
+        // `suspend=<seat>`: orch suspends that seat after launch (D-335).
+        if (q.get("suspend")) emit("fleet://event", { seq: 9100, type: "seat-suspended", pane: q.get("suspend"), by: "orch", reason: "its block closed" });
         if (q.get("grow")) {
           let seq = 9000;
           for (const [pane, harness, model] of [["worker-5", "claude", "claude-sonnet-4-6"], ["worker-6", "codex", "gpt-5.1-codex"]]) {
@@ -92,6 +94,7 @@ document.addEventListener("DOMContentLoaded", () => {
       launched = true;
       return { latest_seq: fx.feed.length };
     },
+    fleet_seat: () => q.get("seatpane") || "worker-1",
     run_review: () => ({ ...fx.review, sittings: Number(q.get("sittings") || 1) }),
     land_preview: () => {
       const st = q.get("land") || (view === "review-land" ? "conflict" : "ready");
@@ -485,6 +488,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     // The frame (D-307): `ptab` and `btab` pick the panel's and the strip's tab;
     // `fold`, `sboff` and `rpoff` fold the strip and hide the side columns.
+    // `suspendask=1` opens the shown worker's Suspend ask from the top bar (D-458).
+    if (q.get("suspendask")) (await until(() => byText(".ctop .btn", "Suspend"), "the Suspend button")).click();
     if (q.get("ptab")) (await until(() => byText(".ptab", q.get("ptab")) || [...document.querySelectorAll(".ptab")].find((e) => e.textContent.startsWith(q.get("ptab"))), "the panel tab " + q.get("ptab"))).click();
     if (q.get("btab")) (await until(() => byText(".btab", q.get("btab")), "the strip tab " + q.get("btab"))).click();
     if (q.get("fold")) (await until(() => document.querySelector(".btabs .ghost"), "the fold chevron")).click();

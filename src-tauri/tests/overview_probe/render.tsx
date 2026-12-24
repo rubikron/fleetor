@@ -112,6 +112,18 @@ console.log(
           onOpenTask={noop}
         />,
       ),
+      seats_suspended: renderToStaticMarkup(
+        <SeatRows
+          seats={["worker-1", "worker-3"]}
+          panes={{}}
+          statuses={{}}
+          attention={{}}
+          board={[]}
+          suspensions={{ "worker-3": { by: "orch", reason: "its block closed", at: new Date(2026, 11, 24, 14, 2).getTime() } }}
+          onOpenSeat={noop}
+          onOpenTask={noop}
+        />,
+      ),
     },
     null,
     2,

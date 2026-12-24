@@ -101,6 +101,16 @@ export interface FleetView {
   added: PaneId[];
   /// Seats suspended now (D-335): their tab stays, nothing spawns them.
   suspended: PaneId[];
+  /// Who suspended each seat and why; `at` only when the event arrived live.
+  suspensions: Partial<Record<PaneId, Suspension>>;
+  /// Seats let back up this run; each acts on its next message (D-110).
+  resumed: PaneId[];
+}
+
+export interface Suspension {
+  by: PaneId;
+  reason: string;
+  at?: number;
 }
 
 function asFailure(e: unknown): LaunchFailure {
@@ -121,6 +131,8 @@ export function useFleet(): FleetView {
   const [panes, setPanes] = useState<PaneIdentityMap>({});
   const [added, setAdded] = useState<PaneId[]>([]);
   const [suspended, setSuspended] = useState<PaneId[]>([]);
+  const [suspensions, setSuspensions] = useState<Partial<Record<PaneId, Suspension>>>({});
+  const [resumed, setResumed] = useState<PaneId[]>([]);
   const [configNonce, setConfigNonce] = useState(0);
   const listenerReady = useRef(false);
   const [listening, setListening] = useState(false);
@@ -136,6 +148,8 @@ export function useFleet(): FleetView {
   const arrivedAfter = useRef(new Map<number, number>());
   // The log a reattach replayed; live events at or below it are already shown.
   const replayedTo = useRef(0);
+  // The log's last seq when this fleet came up: anything after it happened while we watched.
+  const bootSeq = useRef(Number.POSITIVE_INFINITY);
 
   // Task state on a launch (D-099, Coordination A): clear, then the new fleet's
   // store arrives on `fleet://task` and through `loadTasks`.
@@ -178,6 +192,8 @@ export function useFleet(): FleetView {
     setPanes({});
     setAdded([]);
     setSuspended([]);
+    setSuspensions({});
+    setResumed([]);
     resetTasks();
     onVerdictPassed();
   }, [resetTasks]);
@@ -186,7 +202,9 @@ export function useFleet(): FleetView {
     async (source: LaunchSource, onVerdictPassed: () => void) => {
       owedReset.current = onVerdictPassed;
       try {
+        bootSeq.current = Number.POSITIVE_INFINITY;
         const snap = await launchFleet(source);
+        bootSeq.current = snap.latest_seq;
         reset();
         setSuspended(snap.suspended ?? []);
         setReady(true);
@@ -217,8 +235,17 @@ export function useFleet(): FleetView {
     // pane's identity exactly as it was rather than clearing it, so a pane
     // that has died still says what it ran.
     if (event.type === "seat-added") setAdded((a) => (a.includes(event.pane) ? a : [...a, event.pane]));
-    if (event.type === "seat-suspended") setSuspended((s) => (s.includes(event.pane) ? s : [...s, event.pane]));
-    if (event.type === "seat-resumed") setSuspended((s) => s.filter((p) => p !== event.pane));
+    if (event.type === "seat-suspended") {
+      const live = event.seq > bootSeq.current;
+      setSuspended((s) => (s.includes(event.pane) ? s : [...s, event.pane]));
+      setSuspensions((m) => ({ ...m, [event.pane]: { by: event.by, reason: event.reason, at: live ? Date.now() : undefined } }));
+      setResumed((r) => r.filter((p) => p !== event.pane));
+    }
+    if (event.type === "seat-resumed") {
+      setSuspended((s) => s.filter((p) => p !== event.pane));
+      setSuspensions(({ [event.pane]: _gone, ...rest }) => rest);
+      setResumed((r) => (r.includes(event.pane) ? r : [...r, event.pane]));
+    }
     if (event.type === "pane-state" && event.harness) {
       const { pane, harness, mark, model } = event;
       setPanes((p) => ({ ...p, [pane]: { harness, mark, model } }));
@@ -228,7 +255,11 @@ export function useFleet(): FleetView {
   // A webview reload mid-run: the live fleet's seats, and its log replayed
   // through the listener's own path (D-454).
   const reattach = useCallback(async () => {
-    const live = await reattachFleet(currentFleet, take);
+    const live = await reattachFleet(async () => {
+      const current = await currentFleet();
+      if (current) bootSeq.current = current.latest_seq;
+      return current;
+    }, take);
     if (!live) return null;
     replayedTo.current = live.replayedTo;
     setReady(true);
@@ -335,5 +366,7 @@ export function useFleet(): FleetView {
     reattach,
     added,
     suspended,
+    suspensions,
+    resumed,
   };
 }

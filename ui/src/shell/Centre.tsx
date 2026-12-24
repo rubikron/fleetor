@@ -13,6 +13,8 @@ export interface SeatTab {
   hint?: string;
   /// A seat that needs you reads in coral (D-258).
   hot?: boolean;
+  /// Suspended (D-335): muted, its label in italic.
+  off?: boolean;
 }
 
 interface CentreTopProps {
@@ -116,7 +118,7 @@ export function CentreTabs({
         type="button"
         role="tab"
         aria-selected={on}
-        className={`ctab ${on ? "ctab--on" : ""} ${s.hot && !on ? "ctab--hot" : ""}`}
+        className={["ctab", on && "ctab--on", s.hot && !on && "ctab--hot", s.off && "ctab--off"].filter(Boolean).join(" ")}
         onClick={() => onSeat(s.pane)}
       >
         {s.pane}

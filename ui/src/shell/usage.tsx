@@ -57,6 +57,14 @@ export function UsageRow({ u }: { u: PlanUsage }) {
 }
 
 /// The foot's totals line: "orch + 3 live · 2 of 5 accepted · 50 m".
-export function totalsLine(workers: number, accepted: number, tasks: number, startedMs: number | undefined, now: number): string {
-  return `orch + ${workers} live · ${accepted} of ${tasks} accepted${startedMs ? ` · ${elapsed(now - startedMs)}` : ""}`;
+export function totalsLine(
+  workers: number,
+  accepted: number,
+  tasks: number,
+  startedMs: number | undefined,
+  now: number,
+  suspended = 0,
+): string {
+  const live = `orch + ${workers - suspended} live${suspended ? ` · ${suspended} suspended` : ""}`;
+  return `${live} · ${accepted} of ${tasks} accepted${startedMs ? ` · ${elapsed(now - startedMs)}` : ""}`;
 }
