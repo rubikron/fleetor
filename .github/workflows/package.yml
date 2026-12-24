@@ -1,12 +1,40 @@
 name: Package
 
+# Release builds stay on arm64 (D-227). If no runner picks the job up, cancel the run
+# and build the same DMG on an Apple Silicon Mac with `npm run package` (D-334).
 on:
   workflow_dispatch:
+    inputs:
+      signed:
+        description: Sign with a Developer ID and notarize (needs the Apple secrets)
+        type: boolean
+        default: false
 
 jobs:
   app:
-    runs-on: macos-latest
+    runs-on: macos-26
+    timeout-minutes: 60
     steps:
+      - name: Check signing secrets
+        if: inputs.signed
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          missing=""
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            [ -n "$(printenv "$name")" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::A signed build needs these repository secrets, which are missing:$missing. See docs/release-signing.md, 'Building on CI', or run without 'signed' for an ad-hoc build."
+            exit 1
+          fi
+          echo "::error::Signing and notarization are not automated yet (docs/release-signing.md section 4). Run without 'signed' for an ad-hoc build, then sign by hand (section 5)."
+          exit 1
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.95.0
       - uses: actions/setup-node@v4
@@ -19,8 +47,17 @@ jobs:
             .
             src-tauri
       - run: npm ci
-      - run: npm run package
+      - run: npm run package | tee "$RUNNER_TEMP/package.log"
+      - name: Record the sha256
+        run: |
+          dmg=$(ls release/fLeetor-*-arm64.dmg)
+          sed -n 's/^sha256: //p' "$RUNNER_TEMP/package.log" > "$dmg.sha256"
+          test -s "$dmg.sha256"
+      # The DMG carries the app; an uploaded .app directory loses its executable bits.
       - uses: actions/upload-artifact@v4
         with:
-          name: fleetor-app
-          path: src-tauri/target/release/bundle/macos/
+          name: fleetor-dmg
+          path: |
+            release/fLeetor-*-arm64.dmg
+            release/fLeetor-*-arm64.dmg.sha256
+          if-no-files-found: error

@@ -2,6 +2,20 @@
 
 Today `npm run package` signs ad-hoc (`signingIdentity` `"-"` in `src-tauri/tauri.bundle.conf.json`), so Gatekeeper blocks a downloaded DMG until the user removes the quarantine attribute by hand. After this checklist the app and the DMG are signed with your Developer ID and the DMG is notarized, so a downloaded copy opens normally. The build stays Apple Silicon only. You can ship with today's `scripts/package.sh` by running section 5 by hand; section 4 lists what a later PR automates.
 
+## Building on CI
+
+`.github/workflows/package.yml` builds the same ad-hoc DMG as `npm run package`, on GitHub's arm64 `macos-26` runner (D-227). A run takes about six minutes. Start it from the Actions tab, or run:
+
+```bash
+gh workflow run package.yml --ref master
+```
+
+The run uploads one artifact, `fleetor-dmg`: `fLeetor-<git sha>-arm64.dmg` and a `.sha256` file holding the value `npm run package` printed. The app ships inside the DMG; the workflow does not upload the `.app` directory, because an artifact zip drops its executable bits.
+
+**If no runner picks the job up**, GitHub cancels it after about 15 minutes with "The job was not acquired by Runner of type hosted even after multiple attempts". Dispatch it again later, or build on any Apple Silicon Mac from a clean checkout of the same commit. `npm run package` builds the same app and DMG and prints its sha256 (D-334). The bytes differ between machines, so publish the sha256 of the DMG you ship. Hosted arm64 runners have left jobs unacquired before (D-268).
+
+**The `signed` input is a stub.** With it ticked, the run fails at once: it names any of `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID` that are not set as repository secrets, and otherwise says signing is not automated yet. Until the PR in section 4 lands, sign and notarize by hand (section 5). Wiring signing into CI changes `.github/`, so it needs a decision and the `ci-reviewed` label (D-124).
+
 ## 1. Account steps
 
 Do these once.
@@ -78,7 +92,7 @@ Docs and decisions:
 - `docs/roadmap/37-install.md`: its recipe notarizes the app and the DMG separately. Replace it with this doc.
 - Record a new decision for Developer ID signing, and update `D-190` and `decisions/INDEX.md`.
 
-CI signing is not part of this. It needs the certificate as a secret and the `ci-reviewed` label (D-124).
+CI signing is not part of this PR. The workflow's `signed` input is the stub it would replace ("Building on CI").
 
 ## 5. Build, notarize, staple, verify
 
