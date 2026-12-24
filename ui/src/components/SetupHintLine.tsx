@@ -65,7 +65,7 @@ export function SetupHintLine({
         </span>
       )}
       <span className="seat-row__hint-text">
-        {orch ? "goals met" : "confirmed"}
+        {orch ? "goals met" : "accepted"}
         {cost && <> · {mono(cost)} per accepted task</>} ·{" "}
         <span className="seat-row__hint-nb">
           {mono(String(row.runs))} {row.runs === 1 ? "run" : "runs"}

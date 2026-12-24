@@ -18,8 +18,8 @@ const SHOWN = 4;
 const decimals = (x: number) => String(Number(x.toFixed(2)));
 
 const OUTCOME: Record<SetupTaskOutcome, string> = {
-  confirmed: "confirmed",
-  "confirmed-after-rework": "confirmed after rework",
+  confirmed: "accepted",
+  "confirmed-after-rework": "accepted after rework",
   "needed-rework": "needed rework",
   dropped: "dropped",
   "goal-met": "goal met",
