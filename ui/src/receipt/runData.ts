@@ -1,6 +1,7 @@
 import type { LandState, ReceiptFact, Review } from "../fleet/review";
 import type { RunCard } from "../fleet/types";
 import type { RunCardData } from "./card";
+import { harnessName } from "./taskData";
 
 const repoName = (target: string | null | undefined) =>
   target
@@ -34,7 +35,7 @@ export function runCardData(review: Review, card: RunCard, land: LandState | nul
     title: review.order?.purpose || card.goal || card.label,
     repo: repoName(card.target),
     workers: card.seats.filter((s) => s.pane !== "orch").length,
-    harnesses: [...new Set(card.seats.map((s) => s.harness))],
+    harnesses: [...new Set(card.seats.map((s) => harnessName(s.harness)))],
     at: end,
     linesMet: lines.filter((r) => r.outcome === "passed").length,
     linesTotal: lines.length,
