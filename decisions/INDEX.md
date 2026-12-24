@@ -248,7 +248,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-268](D-268.md) | launch | alive | CI runs off arm64 macOS: crates and shell on macos-15-intel, frontend on ubuntu-latest |
 | [D-300](D-300.md) | launch | alive | design tokens are role names in ui/src/tokens.css; names land before values, so sessions code against them once |
 | [D-301](D-301.md) | launch | alive | the app and website use system fonts only: SF Pro, SF Mono, and New York for the order's typeset accents |
-| [D-302](D-302.md) | launch | alive | the visual direction is IDE density on the warm palette, with the typeset look kept for the order; the rail collapses while a fleet runs and a status bar holds plan usage |
+| [D-302](D-302.md) | launch | amended by D-384 | the visual direction is IDE density on the warm palette, with the typeset look kept for the order; the rail collapses while a fleet runs and a status bar holds plan usage |
 | [D-303](D-303.md) | launch | alive | the wordmark is "fLeetor" typeset in ink: SF Pro semibold in the app, New York semibold allowed on the website hero; the icon stays |
 | [D-304](D-304.md) | launch | alive | plan usage per harness is shown while a fleet runs: grey normally, gold near the limit, coral at the limit, where it also becomes a needs-you item |
 | [D-305](D-305.md) | launch | alive | the launch screens' look follows docs/notes/design/prototype.html; each screen's owner keeps its behaviour |
