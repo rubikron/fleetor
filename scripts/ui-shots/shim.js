@@ -518,6 +518,11 @@ document.addEventListener("DOMContentLoaded", () => {
       (await until(() => byText(".btn", "Stop fleet"), "Stop fleet")).click();
       await until(() => document.querySelector(".stop-confirm"), "the stop card");
     }
+    // `&newfleet=1`: New fleet opened from the sidebar over a running fleet (D-307).
+    if (q.get("newfleet")) {
+      [...document.querySelectorAll(".side__row")].find((e) => e.textContent.trim() === "New fleet").click();
+      await until(() => document.querySelector(".nf__start:not([disabled])"), "New fleet over the fleet");
+    }
     if (q.get("compose")) {
       (await until(() => document.querySelector(".seat-view .composer__input"), "the composer")).focus();
     }
