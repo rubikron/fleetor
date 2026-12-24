@@ -68,7 +68,8 @@ fn each_item_offers_its_own_actions() {
         ">Got it<",
         ">Reply<",
         ">Restart<",
-        ">Open terminal<",
+        ">Open<",
+        "worker-2 is rate-limited",
     ] {
         assert!(strip.contains(needle), "the strip lost `{needle}`:\n{strip}");
     }
