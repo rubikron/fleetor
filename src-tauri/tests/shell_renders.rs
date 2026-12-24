@@ -21,10 +21,23 @@ fn rendered() -> Option<serde_json::Value> {
 fn the_rail_lists_the_project_its_runs_and_the_sheet_views() {
     let Some(all) = rendered() else { return };
     let rail = markup(&all, "rail_fleet");
-    for needle in ["parser-config", ">Now<", "Config v1 cleanup", "All runs", ">Feed<", ">Tasks<", ">Integration<", ">Scoreboard<", ">Settings<"] {
+    for needle in [
+        "parser-config",
+        ">Now<",
+        "Config v1 cleanup",
+        "All runs",
+        ">Feed<",
+        ">Tasks<",
+        ">Integration<",
+        ">Scoreboard<",
+        ">Settings<",
+    ] {
         assert!(rail.contains(needle), "the rail lost `{needle}`:\n{rail}");
     }
-    assert!(rail.contains("rail__run rail__run--live rail__run--on"), "the live run is not marked on:\n{rail}");
+    assert!(
+        rail.contains("rail__run rail__run--live rail__run--on"),
+        "the live run is not marked on:\n{rail}"
+    );
     for gone in [">Terminals<", ">History<", ">Home<"] {
         assert!(!rail.contains(gone), "the rail still offers `{gone}`:\n{rail}");
     }
@@ -36,10 +49,14 @@ fn the_rail_lists_the_project_its_runs_and_the_sheet_views() {
 fn a_run_that_cannot_reopen_says_why_and_does_nothing() {
     let Some(all) = rendered() else { return };
     let rail = markup(&all, "rail_fleet");
-    let row = rail.split("rail__run rail__run--closed").nth(1).expect("the closed run renders closed");
+    let row =
+        rail.split("rail__run rail__run--closed").nth(1).expect("the closed run renders closed");
     let row = &row[..row.find("</button>").expect("the row closes")];
     assert!(row.contains("disabled"), "a run that cannot reopen is clickable:\n{row}");
-    assert!(row.contains("worker-2&#x27;s codex session was not archived"), "the reason is gone:\n{row}");
+    assert!(
+        row.contains("worker-2&#x27;s codex session was not archived"),
+        "the reason is gone:\n{row}"
+    );
 }
 
 #[test]
@@ -54,8 +71,14 @@ fn a_sheet_has_its_width_title_and_way_back() {
     let Some(all) = rendered() else { return };
     let sheet = markup(&all, "sheet_wide");
     assert!(sheet.contains("sheet sheet--wide"), "{sheet}");
-    assert!(sheet.contains("← <!-- -->Overview") || sheet.contains("← Overview"), "no way back:\n{sheet}");
-    assert!(sheet.contains(">Tasks<") && sheet.contains(">esc<") && sheet.contains("board"), "{sheet}");
+    assert!(
+        sheet.contains("← <!-- -->Overview") || sheet.contains("← Overview"),
+        "no way back:\n{sheet}"
+    );
+    assert!(
+        sheet.contains(">Tasks<") && sheet.contains(">esc<") && sheet.contains("board"),
+        "{sheet}"
+    );
 }
 
 #[test]
@@ -69,7 +92,10 @@ fn the_seat_sheet_holds_the_terminal_and_a_composer_for_that_seat() {
     assert!(!seat.contains("composer__target"), "a seat's composer offers a picker:\n{seat}");
     let off = markup(&all, "seat_sheet_off");
     assert!(off.contains("worker-4 is off in this fleet"), "{off}");
-    assert!(!off.contains("composer") && !off.contains("pane-slot"), "an off seat has a terminal:\n{off}");
+    assert!(
+        !off.contains("composer") && !off.contains("pane-slot"),
+        "an off seat has a terminal:\n{off}"
+    );
 }
 
 #[test]
@@ -89,5 +115,8 @@ fn stop_fleet_asks_once_in_place() {
 fn the_panel_has_a_title_actions_and_a_body() {
     let Some(all) = rendered() else { return };
     let panel = markup(&all, "panel");
-    assert!(panel.contains("panel__title\">Seats<") && panel.contains("act") && panel.contains("cards"), "{panel}");
+    assert!(
+        panel.contains("panel__title\">Seats<") && panel.contains("act") && panel.contains("cards"),
+        "{panel}"
+    );
 }
