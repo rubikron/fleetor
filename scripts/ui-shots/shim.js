@@ -107,8 +107,36 @@
     needs_you_open: () => (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: 1 }] : []),
     needs_you_resolve: () => null,
     pane_chat: (a) => {
-      if (a.cursor) return { state: "page", cursor: a.cursor, reset: false, items: [], modified_ms: Date.now() - 5000 };
-      if (/^worker-[34]$/.test(a.pane)) return { state: "no_reader" };
+      // codex (worker-2) and opencode (worker-3) seats sit on a quiet open turn, so the hint shows.
+      const quiet = a.pane === "worker-2" || a.pane === "worker-3";
+      const modified = Date.now() - (quiet ? 62000 : 5000);
+      if (a.cursor) return { state: "page", cursor: a.cursor, reset: false, items: [], modified_ms: modified };
+      if (a.pane === "worker-4") return { state: "no_reader" };
+      if (a.pane === "worker-2") {
+        return { state: "page", reset: true, modified_ms: modified, cursor: { file: "rollout.jsonl", offset: 1 }, items: [
+          { id: "u1:f0", kind: "fleet", from: "orch", to_all: false, text: "Take #3: the invoice page needs an Export PDF button that downloads the file." },
+          { id: "a1", kind: "assistant", text: "Claimed #3. I'll touch `src/invoices/page.tsx` and `src/invoices/pdf.rs`." },
+          { id: "c1", kind: "tool", name: "ran", what: "cargo test -p invoices pdf" },
+          { id: "c1", kind: "tool_done", failed: true, output: "test pdf::streams_the_file ... FAILED\n1 failed" },
+          { id: "f1", kind: "tool", name: "edited", what: "src/invoices/pdf.rs +1" },
+          { id: "f1", kind: "tool_done", failed: false, output: "" },
+          { id: "c2", kind: "tool", name: "ran", what: "cargo test -p invoices pdf" },
+          { id: "c2", kind: "tool_done", failed: false, output: "4 passed" },
+          { id: "a2", kind: "assistant", text: "Tests pass. Asking orch whether to keep the CSV export." },
+          { id: "u2:f0", kind: "fleet", from: "orch", to_all: false, text: "Keep CSV; add PDF beside it." },
+        ] };
+      }
+      if (a.pane === "worker-3") {
+        return { state: "page", reset: true, modified_ms: modified, cursor: { file: "ses_1.jsonl", offset: 1 }, items: [
+          { id: "9:f0", kind: "fleet", from: "orch", to_all: false, text: "Take #5: retries follow an exponential backoff capped at 6 hours." },
+          { id: "m1.0", kind: "assistant", text: "On it. The schedule table lives in `src/webhooks/retry.rs`." },
+          { id: "t1", kind: "tool", name: "read", what: "src/webhooks/retry.rs" },
+          { id: "t1", kind: "tool_done", failed: false, output: "88 lines" },
+          { id: "t2", kind: "tool", name: "edited", what: "src/webhooks/retry.rs" },
+          { id: "t2", kind: "tool_done", failed: false, output: "" },
+          { id: "t3", kind: "tool", name: "ran", what: "cargo test -p webhooks retry" },
+        ] };
+      }
       return {
         state: "page",
         cursor: { file: a.pane + ".jsonl", offset: 1 },
@@ -248,7 +276,14 @@
       const allTab = () => byText(".task-tab", "All 6") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("All"));
       if (rail === "home") (await until(() => document.querySelector(".rail__project"), "the project row")).click();
       else if (rail === "history") (await until(() => document.querySelector(".rail__all"), "All runs")).click();
-      else if (rail === "seat") (await until(() => document.querySelectorAll(".canvas .seat")[1], "a seat row")).click();
+      else if (rail === "seat") {
+        const want = q.get("seatpane") || "worker-1";
+        (await until(() => [...document.querySelectorAll(".canvas .seat")].find((e) => e.textContent.trim().startsWith(want)), "the seat row " + want)).click();
+        if (q.get("expand")) {
+          await until(() => document.querySelector(".sheet .chat__work-sum"), "a tool row");
+          for (const sum of document.querySelectorAll(".sheet .chat__work-sum")) sum.click();
+        }
+      }
       else if (rail !== "terminals") {
         const tab = await until(() => byText(".nav__label", RAIL[rail])?.closest(".nav"), "rail " + rail);
         tab.click();

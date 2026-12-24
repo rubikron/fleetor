@@ -940,6 +940,19 @@ impl Harness for CodexCli {
     /// re-sent context on every call, so not comparable with another harness's
     /// tokens (D-165). Codex writes no price and its per-turn record is not in the
     /// archive, so there is no timeline.
+    fn has_chat(&self) -> bool {
+        true
+    }
+
+    /// The rollout the state db names newest; written from the first message on.
+    fn chat_file(&self, source: &crate::context_gauge::TranscriptSource) -> Option<PathBuf> {
+        latest_rollout(&source.config_dir.join(STATE_DB))
+    }
+
+    fn chat_items(&self, line: &str, id: &str, _cwd: &str) -> Vec<crate::chat::ChatItem> {
+        chat_items(line, id)
+    }
+
     fn read_spend(&self, dir: &Path) -> Result<SpendLedger, SpendGap> {
         thread_spend(&dir.join(STATE_DB))
     }
@@ -5620,5 +5633,180 @@ writable_roots = [{:?}, {:?}]
         let junk = spend_dir("junk");
         std::fs::write(junk.join(STATE_DB), b"not a database at all, not even close").unwrap();
         assert!(matches!(CODEX.read_spend(&junk), Err(SpendGap::Unreadable(_))));
+    }
+}
+
+// --- chat (D-383, docs/notes/chat-view-notes.md) ---------------------------------
+
+/// Chat from a rollout's completed items; cards appear when a call finishes,
+/// which is when codex writes them.
+fn chat_items(line: &str, id: &str) -> Vec<crate::chat::ChatItem> {
+    use crate::chat::{clip, Body, ChatItem};
+    use serde_json::Value as Json;
+    if !line.contains(r#""type":"event_msg""#) {
+        return Vec::new();
+    }
+    let Ok(entry) = serde_json::from_str::<Json>(line) else { return Vec::new() };
+    let payload = &entry["payload"];
+    let text_of = |content: &Json| {
+        content
+            .as_array()
+            .map(|parts| {
+                parts.iter().filter_map(|p| p["text"].as_str()).collect::<Vec<_>>().join("\n")
+            })
+            .unwrap_or_default()
+    };
+    match payload["type"].as_str().unwrap_or_default() {
+        "turn_aborted" => vec![ChatItem::new(id, Body::Divider { text: "Interrupted".into() })],
+        "error" => {
+            let text = payload["message"].as_str().unwrap_or("codex reported an error").to_string();
+            vec![ChatItem::new(id, Body::Error { text })]
+        }
+        "item_completed" => {
+            let item = &payload["item"];
+            let key = item["id"].as_str().map(str::to_string).unwrap_or_else(|| id.to_string());
+            match item["type"].as_str().unwrap_or_default() {
+                "UserMessage" => {
+                    let text = text_of(&item["content"]);
+                    if text.starts_with('<') {
+                        return Vec::new();
+                    }
+                    crate::chat::split_frames(&text, &key)
+                }
+                "AgentMessage" => {
+                    let text = text_of(&item["content"]);
+                    let text = text.trim();
+                    if text.is_empty() {
+                        return Vec::new();
+                    }
+                    vec![ChatItem::new(key, Body::Assistant { text: text.to_string() })]
+                }
+                "CommandExecution" => {
+                    let command = match &item["command"] {
+                        Json::Array(parts) => {
+                            parts.iter().filter_map(|p| p.as_str()).collect::<Vec<_>>().join(" ")
+                        }
+                        other => other.as_str().unwrap_or_default().to_string(),
+                    };
+                    let what = command.lines().next().unwrap_or_default().to_string();
+                    let failed = item["status"].as_str() == Some("failed")
+                        || item["exit_code"].as_i64().is_some_and(|c| c != 0);
+                    let output = clip(item["aggregated_output"].as_str().unwrap_or_default());
+                    vec![
+                        ChatItem::new(key.clone(), Body::Tool { name: "ran".into(), what }),
+                        ChatItem::new(key, Body::ToolDone { failed, output }),
+                    ]
+                }
+                "FileChange" => {
+                    let paths: Vec<String> = item["changes"]
+                        .as_object()
+                        .map(|m| m.keys().cloned().collect())
+                        .unwrap_or_default();
+                    let what = match paths.len() {
+                        0 => String::new(),
+                        1 => paths[0].clone(),
+                        n => format!("{} +{}", paths[0], n - 1),
+                    };
+                    let failed = item["status"].as_str() == Some("failed");
+                    vec![
+                        ChatItem::new(key.clone(), Body::Tool { name: "edited".into(), what }),
+                        ChatItem::new(key, Body::ToolDone { failed, output: String::new() }),
+                    ]
+                }
+                "CollabAgentToolCall" => {
+                    let what = item["tool"].as_str().unwrap_or_default().to_string();
+                    let failed = item["status"].as_str() == Some("failed");
+                    vec![
+                        ChatItem::new(key.clone(), Body::Tool { name: "agent".into(), what }),
+                        ChatItem::new(key, Body::ToolDone { failed, output: String::new() }),
+                    ]
+                }
+                _ => Vec::new(),
+            }
+        }
+        _ => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod chat_tests {
+    use super::chat_items;
+    use crate::chat::Body;
+
+    fn bodies(line: &str) -> Vec<(String, Body)> {
+        chat_items(line, "7").into_iter().map(|i| (i.id, i.body)).collect()
+    }
+
+    #[test]
+    fn completed_items_become_chat_items() {
+        assert_eq!(
+            bodies(
+                r#"{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"UserMessage","id":"u1","content":[{"type":"text","text":"[fleet · orch] take #3"}]}}}"#
+            ),
+            vec![(
+                "u1:f0".into(),
+                Body::Fleet { from: "orch".into(), to_all: false, text: "take #3".into() }
+            )]
+        );
+        assert_eq!(
+            bodies(
+                r#"{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"AgentMessage","id":"a1","content":[{"type":"Text","text":"Done."}]}}}"#
+            ),
+            vec![("a1".into(), Body::Assistant { text: "Done.".into() })]
+        );
+        assert_eq!(
+            bodies(
+                r#"{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":"c1","command":["cargo","test"],"exit_code":101,"status":"completed","aggregated_output":"1 failed"}}}"#
+            ),
+            vec![
+                ("c1".into(), Body::Tool { name: "ran".into(), what: "cargo test".into() }),
+                ("c1".into(), Body::ToolDone { failed: true, output: "1 failed".into() }),
+            ]
+        );
+        assert_eq!(
+            bodies(
+                r#"{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"FileChange","id":"f1","status":"completed","changes":{"src/a.rs":{},"src/b.rs":{}}}}}"#
+            )[0],
+            ("f1".into(), Body::Tool { name: "edited".into(), what: "src/a.rs +1".into() })
+        );
+        assert_eq!(
+            bodies(
+                r#"{"type":"event_msg","payload":{"type":"turn_aborted","reason":"interrupted"}}"#
+            ),
+            vec![("7".into(), Body::Divider { text: "Interrupted".into() })]
+        );
+    }
+
+    #[test]
+    fn duplicates_and_context_are_skipped() {
+        for line in [
+            r#"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"hi"}]}}"#,
+            r#"{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"UserMessage","content":[{"type":"text","text":"<environment_context>x</environment_context>"}]}}}"#,
+            r#"{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"Reasoning","summary_text":[]}}}"#,
+            r#"{"type":"event_msg","payload":{"type":"token_count","rate_limits":{}}}"#,
+            "not json",
+        ] {
+            assert!(bodies(line).is_empty(), "{line}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod chat_smoke {
+    /// `CHAT_SMOKE=<rollout.jsonl> cargo test --lib codex::chat_smoke -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn counts_a_real_rollout() {
+        let Ok(path) = std::env::var("CHAT_SMOKE") else { return };
+        let page = crate::chat::read_page(std::path::Path::new(&path), None, |l, id| {
+            super::chat_items(l, id)
+        })
+        .unwrap();
+        let mut counts = std::collections::BTreeMap::<String, usize>::new();
+        for item in &page.items {
+            let kind = serde_json::to_value(item).unwrap()["kind"].as_str().unwrap().to_string();
+            *counts.entry(kind).or_default() += 1;
+        }
+        println!("{counts:?}");
     }
 }

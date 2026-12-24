@@ -19,6 +19,11 @@ const ITEMS: ChatItem[] = [
   { id: "5", kind: "error", text: "authentication_failed" },
 ];
 const merged = mergeChat([], ITEMS);
+const filled = mergeChat([], [
+  { id: "t9", kind: "tool", name: "ran", what: "" },
+  { id: "t9", kind: "tool_what", what: "cargo test" },
+  { id: "t9", kind: "tool_done", failed: false, output: "ok" },
+]);
 const open = mergeChat([], [{ id: "a", kind: "assistant", text: "x" }, { id: "t", kind: "tool", name: "ran", what: "slow" }]);
 const ask = mergeChat([], [{ id: "q", kind: "ask", question: "Which branch?" }]);
 
@@ -30,6 +35,7 @@ console.log(
     {
       merged_ids: merged.map((i) => i.id),
       tu1_done: merged.find((i) => i.id === "tu1"),
+      filled,
       open_turn: [turnOpen(merged), turnOpen(open), turnOpen(mergeChat(open, [{ id: "t", kind: "tool_done", failed: false, output: "" }]))],
       full: view(merged, 1000),
       quiet: view(open, QUIET_HINT_MS + 5000),

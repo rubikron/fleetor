@@ -44,6 +44,10 @@ pub enum Body {
         name: String,
         what: String,
     },
+    /// Fills in the target of the `Tool` with the same id, for a harness that names a call before its input.
+    ToolWhat {
+        what: String,
+    },
     /// Updates the `Tool` or `Ask` with the same id.
     ToolDone {
         failed: bool,
@@ -127,6 +131,22 @@ pub fn split_frames(text: &str, id: &str) -> Vec<ChatItem> {
         ));
     }
     out
+}
+
+/// A call's target from its input alone: the command, else the path, else the pattern.
+pub fn what_of(input: &serde_json::Value, cwd: &str) -> String {
+    use crate::placement::harness::Action;
+    let has = |keys: &[&str]| keys.iter().any(|k| input.get(*k).is_some());
+    let as_name = if has(&["command"]) {
+        "bash"
+    } else if has(&["file_path", "filePath", "notebook_path", "path"]) {
+        "read"
+    } else if has(&["pattern"]) {
+        "grep"
+    } else {
+        return String::new();
+    };
+    Action::of(0, as_name, input, cwd).what
 }
 
 pub fn clip(text: &str) -> String {
