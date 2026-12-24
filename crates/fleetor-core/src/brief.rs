@@ -39,8 +39,19 @@ use crate::pane::PaneId;
 
 /// Every `fleet` verb, in the order the briefs introduce them. The Phase-3 CLI
 /// asserts its clap subcommands match this list exactly.
-pub const VERBS: [&str; 10] =
-    ["send", "broadcast", "reply", "cmd", "task", "done", "handoff", "seat", "roster", "whoami"];
+pub const VERBS: [&str; 11] = [
+    "send",
+    "broadcast",
+    "reply",
+    "cmd",
+    "task",
+    "done",
+    "handoff",
+    "order",
+    "seat",
+    "roster",
+    "whoami",
+];
 
 /// The baked-in orchestrator template. Used when the operator has not put their
 /// own `orch.md` in `~/.fleetor/prompts/`, and as the fallback when the one they
@@ -382,6 +393,7 @@ mod tests {
             "task",
             "done",
             "handoff",
+            "order",
             "seat",
             "roster",
             "whoami",
@@ -748,8 +760,8 @@ mod tests {
     fn a_rewritten_template_keeps_the_clauses_it_cannot_afford_to_lose() {
         let rewritten = "# hi {me} in {cwd} on {branch}\n\nyour peers: {peers}, under \
              {branch_prefix}. use fleet send / fleet broadcast / \
-             fleet reply / fleet cmd / fleet task / fleet done / fleet handoff / fleet seat / \
-             fleet roster / fleet whoami.\n\n{delivery_contract}\n\n{broadcast_rule}\n\n{scaffolding}\n";
+             fleet reply / fleet cmd / fleet task / fleet done / fleet handoff / fleet order / \
+             fleet seat / fleet roster / fleet whoami.\n\n{delivery_contract}\n\n{broadcast_rule}\n\n{scaffolding}\n";
         validate_worker(rewritten).expect("a template with every placeholder is usable");
 
         let brief = render_worker(rewritten, PaneId::Worker(2), &roster(), CWD, BRANCH);
@@ -813,7 +825,8 @@ mod tests {
         let missing_whoami =
             "# {me} in {cwd} on {branch} under {branch_prefix}\n\npeers: {peers}. \
              fleet send / fleet broadcast / \
-             fleet reply / fleet cmd / fleet task / fleet done / fleet handoff / fleet seat / fleet roster.\n\n\
+             fleet reply / fleet cmd / fleet task / fleet done / fleet handoff / fleet order / \
+             fleet seat / fleet roster.\n\n\
              {delivery_contract}\n\n{broadcast_rule}\n\n{scaffolding}\n";
         let why = validate_worker(missing_whoami).expect_err("must not be usable");
         assert!(why.contains("fleet whoami"), "the refusal names the missing verb: {why}");

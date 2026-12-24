@@ -22,13 +22,16 @@ const SLOTS: [u8; 3] = [1, 2, 3];
 
 /// Everything the fake app wrote into a pty, in order, as (pane, exact bytes).
 type Writes = Arc<Mutex<Vec<(PaneId, String)>>>;
+/// Needs-you items the hub raised.
+type Raised = Arc<Mutex<Vec<fleetor_core::needs_you::Item>>>;
 
 /// A stand-in for the Phase-3 pty registry: it holds a fixed roster and answers
 /// `Deliver` the way the real one will — accepted only for a pane that is live.
-fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writes) {
+fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writes, Raised) {
     let (tx, mut rx) = mpsc::unbounded_channel::<AppCommand>();
     let writes: Writes = Arc::new(Mutex::new(Vec::new()));
-    let sink = writes.clone();
+    let needs_you: Raised = Arc::new(Mutex::new(Vec::new()));
+    let (sink, raised) = (writes.clone(), needs_you.clone());
     tokio::spawn(async move {
         let states: HashMap<PaneId, PaneState> = roster.iter().map(|e| (e.pane, e.state)).collect();
         while let Some(cmd) = rx.recv().await {
@@ -71,17 +74,27 @@ fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writ
                         model: None,
                     }));
                 }
+                AppCommand::RaiseNeedsYou { item } => {
+                    raised.lock().unwrap().push(item);
+                }
                 _ => {}
             }
         }
     });
-    (tx, writes)
+    (tx, writes, needs_you)
 }
 
 /// A hub wired to a fake app. The roster is the app's alone: after Phase 5 there
 /// is no configured slot list to disagree with it, because a pane the app is not
 /// running cannot be messaged and a pane it is running must be reachable.
 async fn start_hub(roster: Vec<PaneEntry>) -> (Arc<UnixTransport>, Arc<SqliteStore>, Writes) {
+    let (transport, store, writes, _) = start_hub_raising(roster).await;
+    (transport, store, writes)
+}
+
+async fn start_hub_raising(
+    roster: Vec<PaneEntry>,
+) -> (Arc<UnixTransport>, Arc<SqliteStore>, Writes, Raised) {
     let dir = std::env::temp_dir().join(format!(
         "fleetor-pane-{}-{}",
         std::process::id(),
@@ -90,11 +103,11 @@ async fn start_hub(roster: Vec<PaneEntry>) -> (Arc<UnixTransport>, Arc<SqliteSto
     std::fs::create_dir_all(&dir).unwrap();
     let transport = Arc::new(UnixTransport::new(dir.join("fleet.sock")));
     let store = Arc::new(SqliteStore::open_in_memory().unwrap());
-    let (app, writes) = spawn_app(roster);
+    let (app, writes, raised) = spawn_app(roster);
     let hub = Hub::new(store.clone(), app);
     let listener = transport.bind().await.unwrap();
     tokio::spawn(hub.serve(listener));
-    (transport, store, writes)
+    (transport, store, writes, raised)
 }
 
 /// Every pane live — the ordinary case.
@@ -880,7 +893,7 @@ fn seat_add(reason: &str, asked_by: Option<PaneId>) -> Op {
 /// and why once the app holds it. Nothing is typed into any pane.
 #[tokio::test]
 async fn only_orch_adds_a_seat_and_the_log_says_who_asked_and_why() {
-    let (transport, store, writes) = start_hub(all_live()).await;
+    let (transport, store, writes, raised) = start_hub_raising(all_live()).await;
     let mut worker = pane(&transport, PaneId::Worker(2)).await;
     let mut orch = pane(&transport, PaneId::Orch).await;
 
@@ -914,4 +927,15 @@ async fn only_orch_adds_a_seat_and_the_log_says_who_asked_and_why() {
         }]
     );
     assert!(writes.lock().unwrap().is_empty(), "adding a seat types into nobody (D-110)");
+    let raised = raised.lock().unwrap();
+    assert_eq!(raised.len(), 1, "one needs-you item, for the seat that was added (D-330)");
+    assert_eq!(raised[0].key, "seat:worker-5");
+    assert_eq!(
+        raised[0].text,
+        "orch added worker-5 (codex), asked by worker-2: two parsers to write"
+    );
+    assert_eq!(
+        raised[0].link,
+        Some(fleetor_core::needs_you::Link::Terminal { seat: PaneId::Worker(5) })
+    );
 }

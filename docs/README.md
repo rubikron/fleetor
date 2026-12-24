@@ -72,6 +72,9 @@ Each is stamped with the Claude Code version it measured; re-measure on a CC upd
 | [`wp-44-mockup.html`](./notes/wp-44-mockup.html) | The running screen: shell, overview (needs-you, activity lanes, block tiles, seat rows), sheets, chat sketch and Stop fleet (WP-44, D-381, D-382) | mockup, 2026-12 |
 | [`needs-you.md`](./notes/needs-you.md) | Launch contract 2: the needs-you item, its kinds and keys, the log and the producer API (WP-44, D-380) | contract, 2026-12 |
 | [`wp-34-mockup.html`](./notes/wp-34-mockup.html) | The WP-34 Scoreboard mockup: eight screens, every state, and the questions it raises | mockup, 2026-12 |
+| [`order-schema.md`](./notes/order-schema.md) | The order's fields, syntax and verb: launch contract 1 for S4–S7 (WP-42, D-340–D-344) | contract, 2026-12 |
+| [`wp-42-mockup.html`](./notes/wp-42-mockup.html) | The order panel (drafting, small fix, pending amendment, Shelve) and the worktree viewer (WP-42, D-345) | mockup, 2026-12 |
+| [`viewer-sandbox-notes.md`](./notes/viewer-sandbox-notes.md) | A sandboxed `srcdoc` frame blocks app access but not the network; the prepended CSP tag blocks the network (WP-42, D-264) | WebKit, Safari 27.0.1 |
 | [`design/brief.md`](./notes/design/brief.md) | The launch design brief: the user, each screen's jobs, the principles and constraints (D-258) | brief, 2026-12 |
 | [`design/wireframes.html`](./notes/design/wireframes.html) | Greyscale layout of the five launch screens and the drill-in sheet, agreed with their owners | wireframes, 2026-12 |
 | [`design/style-tiles.html`](./notes/design/style-tiles.html) | The three visual directions the operator picked from (D-302) | style tiles, 2026-12 |
