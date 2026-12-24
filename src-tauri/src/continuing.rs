@@ -63,7 +63,8 @@ pub fn card(runs_dir: &Path, id: &str) -> Result<RunCard, String> {
         .into_iter()
         .find(|r| r.id == id)
         .ok_or_else(|| format!("no row {id} in History"))?;
-    let tasks = archived_tasks(runs_dir, id);
+    let sittings = sittings(runs_dir, id);
+    let tasks = lineage_tasks(runs_dir, &sittings);
     Ok(RunCard {
         id: row.id.clone(),
         label: row.label.clone(),
@@ -73,7 +74,7 @@ pub fn card(runs_dir: &Path, id: &str) -> Result<RunCard, String> {
         ended_ms: row.ended_ms,
         reopened: row.reopened,
         handoff: handoff(runs_dir, id),
-        counts: counts(&tasks, id),
+        counts: counts(&tasks, &sittings),
         open_tasks: open_tasks(&tasks),
         seats: runs::recorded_panes(runs_dir, id)
             .into_iter()
@@ -98,7 +99,40 @@ pub fn findings(layout: &crate::placement::Layout, target: Option<&Path>) -> Vec
 
 /// Task counts for History's rows, one per listed id; an unreadable board counts nothing.
 pub fn row_counts(runs_dir: &Path, ids: &[String]) -> std::collections::HashMap<String, Counts> {
-    ids.iter().map(|id| (id.clone(), counts(&archived_tasks(runs_dir, id), id))).collect()
+    ids.iter()
+        .map(|id| {
+            let sittings = sittings(runs_dir, id);
+            (id.clone(), counts(&lineage_tasks(runs_dir, &sittings), &sittings))
+        })
+        .collect()
+}
+
+/// `id` and every sitting it was reopened from, newest first (R1).
+fn sittings(runs_dir: &Path, id: &str) -> Vec<String> {
+    let mut out = vec![id.to_string()];
+    while out.len() < 256 {
+        let parent = runs::run_dir(runs_dir, out.last().expect("never empty"))
+            .ok()
+            .and_then(|dir| runs::manifest_of(&dir))
+            .and_then(|m| m.get("run")?.get("parent")?.as_str().map(str::to_string));
+        match parent {
+            Some(p) if !out.contains(&p) => out.push(p),
+            _ => break,
+        }
+    }
+    out
+}
+
+/// The lineage's tasks. Each sitting archives only the tasks it touched, so the
+/// newest sitting's copy of a task wins and older sittings fill in the rest.
+fn lineage_tasks(runs_dir: &Path, sittings: &[String]) -> Vec<TaskRecord> {
+    let mut by_number = std::collections::BTreeMap::new();
+    for id in sittings.iter().rev() {
+        for task in archived_tasks(runs_dir, id) {
+            by_number.insert(task.number, task);
+        }
+    }
+    by_number.into_values().collect()
 }
 
 fn archived_tasks(runs_dir: &Path, id: &str) -> Vec<TaskRecord> {
@@ -128,7 +162,7 @@ fn is_open(status: TaskStatus) -> bool {
     matches!(status, TaskStatus::Planned | TaskStatus::InProgress)
 }
 
-fn counts(tasks: &[TaskRecord], id: &str) -> Counts {
+fn counts(tasks: &[TaskRecord], sittings: &[String]) -> Counts {
     let mut c = Counts::default();
     for t in tasks.iter().filter(|t| t.block.kind == Kind::Task) {
         match t.status {
@@ -140,7 +174,7 @@ fn counts(tasks: &[TaskRecord], id: &str) -> Counts {
         c.receipts_passed += t
             .chain
             .iter()
-            .filter(|l| l.run == id)
+            .filter(|l| sittings.contains(&l.run))
             .filter(
                 |l| matches!(&l.entry, ChainEntry::Receipt { status, .. } if status == "exit 0"),
             )
@@ -328,6 +362,58 @@ mod tests {
         assert_eq!(
             findings(&layout, Some(&target)),
             vec!["Run the suite. (check: cargo test)".to_string(), "Post a note.".to_string()]
+        );
+    }
+
+    /// A reopened sitting archives only the tasks it touched, so the card reads the
+    /// whole lineage: the newest copy of a task wins and older sittings fill in.
+    #[test]
+    fn a_reopened_sitting_counts_the_lineages_tasks() {
+        let runs_dir = std::env::temp_dir()
+            .join(format!("fleetor-lineage-{}", fleetor_core::ids::new_id("t")));
+        let write = |id: &str, parent: Option<&str>, tasks: Vec<TaskRecord>| {
+            let dir = runs_dir.join(id);
+            std::fs::create_dir_all(&dir).unwrap();
+            let run = match parent {
+                Some(p) => serde_json::json!({ "run": { "parent": p } }),
+                None => serde_json::json!({ "run": {} }),
+            };
+            std::fs::write(dir.join("manifest.json"), run.to_string()).unwrap();
+            std::fs::write(dir.join("state.db"), "").unwrap();
+            std::fs::write(
+                dir.join("tasks.json"),
+                serde_json::json!({ "tasks": tasks }).to_string(),
+            )
+            .unwrap();
+        };
+        write(
+            "run-1",
+            None,
+            vec![
+                task(1, Kind::Goal, "config files load", TaskStatus::Planned, &[]),
+                task(2, Kind::Task, "trailing commas", TaskStatus::Planned, &[]),
+                task(3, Kind::Task, "error lines", TaskStatus::Planned, &[]),
+            ],
+        );
+        write("run-2", Some("run-1"), vec![]);
+        write(
+            "run-3",
+            Some("run-2"),
+            vec![task(2, Kind::Task, "trailing commas", TaskStatus::Done, &[("run-3", "exit 0")])],
+        );
+
+        let sittings = sittings(&runs_dir, "run-3");
+        assert_eq!(sittings, ["run-3", "run-2", "run-1"]);
+        let tasks = lineage_tasks(&runs_dir, &sittings);
+        assert_eq!(newest_goal(&tasks).as_deref(), Some("config files load"));
+        assert_eq!(
+            counts(&tasks, &sittings),
+            Counts { done: 1, open: 1, dropped: 0, receipts_passed: 1 }
+        );
+        assert_eq!(
+            row_counts(&runs_dir, &["run-2".into()])["run-2"].open,
+            2,
+            "an idle reopen still counts"
         );
     }
 }
