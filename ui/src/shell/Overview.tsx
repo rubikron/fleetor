@@ -72,8 +72,9 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
           Got it
         </button>
       ) : (
-        item.choices.map((c, i) => (
-          <button key={c.id} type="button" className={i === 0 ? "btn btn--primary" : "btn"} onClick={() => act.onResolve(item, c.id)}>
+        // The first choice is the main action: filled, at the right edge (D-307).
+        [...item.choices.slice(1), item.choices[0]].map((c) => (
+          <button key={c.id} type="button" className={c === item.choices[0] ? "btn btn--primary" : "btn"} onClick={() => act.onResolve(item, c.id)}>
             {c.label}
           </button>
         ))
@@ -247,15 +248,16 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, ga
                 ) : (
                   <span className="seat__task seat__task--none">no task held</span>
                 )}
-                {(file || meets.length > 0) && (
+                {meets.length > 0 ? (
                   <span className="seat__sub mono">
-                    {file}
-                    {meets.map((tag) => (
+                    {meets.map((tag, i) => (
                       <span key={tag} className="seat__overlap">
-                        {file ? " · " : ""}overlaps {tag}
+                        {i > 0 ? " · " : ""}overlaps {tag}
                       </span>
                     ))}
                   </span>
+                ) : (
+                  file && <span className="seat__sub mono">{file}</span>
                 )}
               </span>
             </li>

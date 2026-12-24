@@ -66,9 +66,8 @@ interface CentreTabsProps {
   onCloseDoc: (id: number) => void;
 }
 
-/// The strip's end fade and its left padding, in px (styles.css `.ctabs__scroll`).
+/// The strip's edge fade, in px (styles.css `.ctabs__scroll`).
 const FADE_PX = 28;
-const PAD_PX = 4;
 
 export function CentreTabs({
   seats,
@@ -95,8 +94,11 @@ export function CentreTabs({
       let left = el.scrollLeft;
       if (on.offsetLeft < left) left = on.offsetLeft;
       else if (on.offsetLeft + on.offsetWidth + FADE_PX > left + el.clientWidth) left = on.offsetLeft + on.offsetWidth + FADE_PX - el.clientWidth;
-      const whole = [...el.children].find((t) => (t as HTMLElement).offsetLeft >= left - 1) as HTMLElement | undefined;
-      const target = whole ? whole.offsetLeft - PAD_PX : left;
+      // Past the start, a tab lands clear of the left fade.
+      const tabs = [...el.children] as HTMLElement[];
+      const whole = tabs.find((t) => t.offsetLeft - FADE_PX >= left - 1 && t.offsetLeft <= on.offsetLeft);
+      // At the start nothing scrolls; never past the tab on screen.
+      const target = left < 1 ? 0 : whole ? Math.max(0, whole.offsetLeft - FADE_PX) : Math.max(0, on.offsetLeft - FADE_PX);
       // Past the strip's end the browser would clamp mid-tab: make room after the last tab.
       el.style.paddingRight = "";
       const room = target - (el.scrollWidth - el.clientWidth);
