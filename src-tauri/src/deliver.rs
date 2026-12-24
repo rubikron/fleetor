@@ -51,7 +51,7 @@ use std::sync::Arc;
 use fleetor_core::event::{FleetEvent, NoticeLevel};
 use fleetor_core::pane::{PaneEntry, PaneId};
 use fleetor_core::Store;
-use fleetor_server::{AppCommand, DeliveryResult};
+use fleetor_server::{AddedSeat, AppCommand, DeliveryResult};
 use tokio::runtime::Runtime;
 use tokio::sync::{mpsc, oneshot};
 
@@ -128,6 +128,7 @@ pub fn spawn_delivery(
     mut commands: mpsc::UnboundedReceiver<AppCommand>,
     store: Arc<dyn Store>,
     gauges: Arc<GaugeSources>,
+    add_seat: impl Fn() -> Result<AddedSeat, String> + Send + 'static,
 ) {
     rt.spawn(async move {
         let mut outboxes: HashMap<PaneId, mpsc::UnboundedSender<Pending>> = HashMap::new();
@@ -151,6 +152,10 @@ pub fn spawn_delivery(
                         .map(|entry| augment_with_gauge(entry, &gauges, &store, &mut notified_80))
                         .collect();
                     let _ = ack.send(augmented);
+                }
+                // Appends a seat and types nothing (D-110).
+                AppCommand::AddSeat { ack, .. } => {
+                    let _ = ack.send(add_seat());
                 }
                 AppCommand::Deliver { to, text, ack } => {
                     let outbox =
@@ -338,6 +343,10 @@ mod tests {
         Arc::new(GaugeSources::default())
     }
 
+    fn no_seats() -> Result<AddedSeat, String> {
+        Err("no fleet".into())
+    }
+
     fn runtime() -> Runtime {
         tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap()
     }
@@ -384,7 +393,7 @@ mod tests {
     fn a_message_to_a_pane_that_is_not_running_is_refused_rather_than_dropped() {
         let rt = runtime();
         let (tx, rx) = mpsc::unbounded_channel();
-        spawn_delivery(&rt, registry(), rx, store(), gauges());
+        spawn_delivery(&rt, registry(), rx, store(), gauges(), no_seats);
 
         let (ack, answer) = oneshot::channel();
         tx.send(AppCommand::Deliver { to: PaneId::Worker(2), text: "take T-4".into(), ack })
@@ -406,7 +415,7 @@ mod tests {
     fn every_message_in_a_burst_is_answered_even_when_they_share_a_write() {
         let rt = runtime();
         let (tx, rx) = mpsc::unbounded_channel();
-        spawn_delivery(&rt, registry(), rx, store(), gauges());
+        spawn_delivery(&rt, registry(), rx, store(), gauges(), no_seats);
 
         let answers: Vec<_> = (1..=4)
             .map(|i| {
@@ -499,7 +508,7 @@ mod tests {
     fn a_command_to_a_pane_that_is_not_running_is_refused_rather_than_dropped() {
         let rt = runtime();
         let (tx, rx) = mpsc::unbounded_channel();
-        spawn_delivery(&rt, registry(), rx, store(), gauges());
+        spawn_delivery(&rt, registry(), rx, store(), gauges(), no_seats);
 
         let (ack, answer) = oneshot::channel();
         tx.send(AppCommand::Command { to: PaneId::Worker(2), command: "/clear".into(), ack })
@@ -539,7 +548,7 @@ mod tests {
     fn the_roster_answers_even_when_no_pane_has_been_spawned() {
         let rt = runtime();
         let (tx, rx) = mpsc::unbounded_channel();
-        spawn_delivery(&rt, registry(), rx, store(), gauges());
+        spawn_delivery(&rt, registry(), rx, store(), gauges(), no_seats);
 
         let (ack, answer) = oneshot::channel();
         tx.send(AppCommand::Roster { ack }).unwrap();
@@ -564,7 +573,7 @@ mod tests {
         let rt = runtime();
         let (tx, rx) = mpsc::unbounded_channel();
         let registry = registry();
-        spawn_delivery(&rt, registry, rx, store(), gauges());
+        spawn_delivery(&rt, registry, rx, store(), gauges(), no_seats);
 
         let (ack, answer) = oneshot::channel();
         tx.send(AppCommand::Roster { ack }).unwrap();
@@ -574,7 +583,7 @@ mod tests {
         // assertion worth anything: what is being asserted is the *shape* of a
         // row, so a row for every pane kind is built here rather than spawned.
         let rows: Vec<fleetor_core::pane::PaneEntry> = if roster.is_empty() {
-            fleetor_core::pane::PaneId::roster(&fleetor_core::pane::WORKER_SLOTS)
+            fleetor_core::pane::PaneId::roster(&[1, 2, 3])
                 .into_iter()
                 .map(|pane| {
                     fleetor_core::pane::PaneEntry::new(pane, fleetor_core::pane::PaneState::Live)

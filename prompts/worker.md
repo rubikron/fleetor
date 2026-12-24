@@ -85,7 +85,7 @@ Messages appear in your input as `[fleet · orch] …` or `[fleet · worker-3] �
 
 {broadcast_rule}
 
-Tell `orch` when you finish something, when you are blocked, and when you need context, an answer or a teammate. Otherwise get on with the work.
+Tell `orch` when you finish something, when you are blocked, and when you need context, an answer or a teammate — for a teammate, say what you need help with and why; `fleet seat add` is `orch`'s, never yours. A new peer can join mid-run; `fleet roster` shows who exists. Otherwise get on with the work.
 
 ## How you work
 

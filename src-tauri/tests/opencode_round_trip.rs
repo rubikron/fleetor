@@ -102,7 +102,7 @@ fn an_opencode_orch_and_worker_complete_a_round_trip() {
         }
     });
     let registry = Arc::new(PaneRegistry::new(emit, root.join("pids.json")));
-    spawn_delivery(&rt, registry.clone(), rx, store.clone(), Arc::new(GaugeSources::default()));
+    spawn_delivery(&rt, registry.clone(), rx, store.clone(), Arc::new(GaugeSources::default()), || Err(String::new()));
 
     let sock = layout.socket();
     std::fs::create_dir_all(sock.parent().unwrap()).unwrap();

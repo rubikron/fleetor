@@ -4558,7 +4558,7 @@ writable_roots = [{:?}, {:?}]
     /// `worker.md`, one `orch.md`, every harness — only the carrier varies.
     #[test]
     fn a_codex_pane_gets_the_same_rendered_brief_a_claude_code_pane_gets() {
-        use fleetor_core::pane::{PaneId, WORKER_SLOTS};
+        use fleetor_core::pane::PaneId;
 
         let machine = Machine::new("same-brief");
         let cwd = machine.cwd();
@@ -4567,7 +4567,7 @@ writable_roots = [{:?}, {:?}]
         // Claude Code pane, what it hands to `--system-prompt` instead.
         let rendered = fleetor_core::brief::worker_brief(
             me,
-            &PaneId::roster(&WORKER_SLOTS),
+            &PaneId::roster(&[1, 2, 3]),
             &cwd.to_string_lossy(),
             "fleet/codex-test-0000",
         );
@@ -4599,13 +4599,13 @@ writable_roots = [{:?}, {:?}]
     /// was gone would pass on a template that dropped the placeholder entirely.
     #[test]
     fn the_two_fragments_survive_into_the_rendered_codex_brief() {
-        use fleetor_core::pane::{PaneId, WORKER_SLOTS};
+        use fleetor_core::pane::PaneId;
 
         let machine = Machine::new("fragments");
         let cwd = machine.cwd();
         let rendered = fleetor_core::brief::worker_brief(
             PaneId::Worker(1),
-            &PaneId::roster(&WORKER_SLOTS),
+            &PaneId::roster(&[1, 2, 3]),
             &cwd.to_string_lossy(),
             "fleet/codex-test-0000",
         );

@@ -109,6 +109,19 @@ pub enum Op {
     },
     /// `fleet roster` — every pane and its state. → [`OpResult::Roster`].
     Roster,
+    /// `fleet seat add --reason "…"` — orch only (D-247). → [`OpResult::Recorded`]
+    /// naming the new pane; nothing is typed into it.
+    Seat { action: SeatAction },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum SeatAction {
+    Add {
+        reason: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        asked_by: Option<PaneId>,
+    },
 }
 
 /// Which of the three things `fleet task` does. Nested under [`Op::Task`] rather

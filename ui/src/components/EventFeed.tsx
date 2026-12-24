@@ -101,6 +101,15 @@ function render(event: FleetEvent): Rendered {
         )}${event.open?.length ? ` — still open: ${event.open.join(" · ")}` : ""}`,
         rail: true,
       };
+    case "seat-added":
+      return {
+        kind: "seat",
+        tone: "neutral",
+        text: `${event.requested_by} added ${event.pane} (${event.harness}, ${
+          event.model ?? "its default model"
+        })${event.asked_by ? ` — asked by ${event.asked_by}` : ""}: ${event.reason}`,
+        rail: false,
+      };
     // Messages have their own view; `EventFeed` filters them out before it gets
     // here, so this arm exists only to keep the switch exhaustive.
     case "message":

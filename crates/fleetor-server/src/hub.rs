@@ -35,7 +35,7 @@ use fleetor_core::handoff::Handoff;
 use fleetor_core::message::Message;
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState};
 use fleetor_core::task::{self, ChainEntry, Kind, TaskBlock, TaskRecord, TaskStatus};
-use fleetor_core::wire::{Hello, Op, OpResult, Request, Response, TaskAction};
+use fleetor_core::wire::{Hello, Op, OpResult, Request, Response, SeatAction, TaskAction};
 use fleetor_core::{ids, Store};
 use fleetor_ipc::{Conn, Transport};
 use std::collections::HashMap;
@@ -61,6 +61,17 @@ pub enum AppCommand {
     Command { to: PaneId, command: String, ack: oneshot::Sender<DeliveryResult> },
     /// Every pane the app currently holds, with its state.
     Roster { ack: oneshot::Sender<Vec<PaneEntry>> },
+    /// Append a worker seat to the running fleet (D-247). The app picks the slot,
+    /// harness and model; the pane spawns when the UI mounts it, like any seat.
+    AddSeat { reason: String, ack: oneshot::Sender<Result<AddedSeat, String>> },
+}
+
+/// The seat the app appended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AddedSeat {
+    pub pane: PaneId,
+    pub harness: String,
+    pub model: Option<String>,
 }
 
 /// The app's answer to an [`AppCommand::Deliver`]. `accepted` means the pane was
@@ -251,6 +262,46 @@ impl Hub {
                 self.handoff(from, built, evidence, open, goal)
             }
             Op::Roster => self.roster().await,
+            Op::Seat { action: SeatAction::Add { reason, asked_by } } => {
+                self.add_seat(from, reason, asked_by).await
+            }
+        }
+    }
+
+    /// `fleet seat add`: orch's alone. Logged after the app holds the seat.
+    async fn add_seat(&self, from: PaneId, reason: String, asked_by: Option<PaneId>) -> OpResult {
+        let error = |message: String| OpResult::Error { message };
+        if from != PaneId::Orch {
+            return error(format!(
+                "only orch adds a seat, and you are {from} — ask orch for a teammate: `fleet \
+                 send orch \"<what you need help with and why>\"`"
+            ));
+        }
+        let reason = reason.trim().to_string();
+        if reason.is_empty() {
+            return error("a seat needs --reason \"<why the fleet needs another worker>\"".into());
+        }
+        if asked_by.is_some_and(|p| !matches!(p, PaneId::Worker(_))) {
+            return error("--asked-by names the worker who asked, like `--asked-by 2`".into());
+        }
+        let (ack, rx) = oneshot::channel();
+        if self.app.send(AppCommand::AddSeat { reason: reason.clone(), ack }).is_err() {
+            return error(APP_GONE.to_string());
+        }
+        match rx.await {
+            Ok(Ok(seat)) => {
+                self.emit(FleetEvent::SeatAdded {
+                    pane: seat.pane,
+                    requested_by: from,
+                    asked_by,
+                    reason,
+                    harness: seat.harness,
+                    model: seat.model,
+                });
+                OpResult::Recorded { record_id: seat.pane.to_string() }
+            }
+            Ok(Err(why)) => error(why),
+            Err(_) => error(APP_DROPPED.to_string()),
         }
     }
 

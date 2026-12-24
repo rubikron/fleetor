@@ -22,7 +22,7 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use fleetor_core::pane::{PaneEntry, PaneId};
 use fleetor_core::task::{ChainEntry, Kind, TaskRecord, TaskStatus, TASK_STATUSES};
-use fleetor_core::wire::{Hello, Op, OpResult, TaskAction};
+use fleetor_core::wire::{Hello, Op, OpResult, SeatAction, TaskAction};
 use fleetor_ipc::{Client, UnixTransport};
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -150,10 +150,28 @@ enum Command {
         #[arg(long, value_name = "NUMBER")]
         goal: Option<String>,
     },
+    /// orch adds a worker seat mid-run, up to the ceiling (D-247).
+    Seat {
+        #[command(subcommand)]
+        action: SeatCmd,
+    },
     /// Who exists and whether they are live.
     Roster,
     /// Your own pane name.
     Whoami,
+}
+
+#[derive(Subcommand)]
+enum SeatCmd {
+    /// Add a worker. It gets its brief and waits for your message.
+    Add {
+        /// Why the fleet needs another worker.
+        #[arg(long, required = true)]
+        reason: String,
+        /// The worker who asked for a teammate, as `2` / `worker-2`.
+        #[arg(long = "asked-by", value_name = "PANE")]
+        asked_by: Option<String>,
+    },
 }
 
 /// What `fleet task` does. Flat flags, never JSON.
@@ -411,6 +429,14 @@ fn run() -> Result<ExitCode> {
             };
             Op::Handoff { built, evidence, open, goal }
         }
+        Command::Seat { action: SeatCmd::Add { reason, asked_by } } => Op::Seat {
+            action: SeatAction::Add {
+                reason,
+                asked_by: asked_by
+                    .map(|p| p.parse::<PaneId>().map_err(|e| anyhow::anyhow!("{e}")))
+                    .transpose()?,
+            },
+        },
         Command::Roster => Op::Roster,
         Command::Whoami => unreachable!("handled above"),
     };
