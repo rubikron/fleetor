@@ -18,6 +18,9 @@ import {
   type PaneEntry,
   type PaneId,
   type RunRecord,
+  type RunCard,
+  type RunCounts,
+  type DeletePlan,
   type SetupDetail,
   type SetupsView,
   type TaskAction,
@@ -53,8 +56,8 @@ export function launchFleet(source: LaunchSource): Promise<BootSnapshot> {
 }
 
 /// `true` once, when `--launch <spec>` asked for a fleet at startup (D-221).
-export function takePendingLaunch(): Promise<boolean> {
-  return invoke<boolean>("fleet_take_pending_launch");
+export function takePendingLaunch(): Promise<LaunchSource | null> {
+  return invoke<LaunchSource | null>("fleet_take_pending_launch");
 }
 
 /// The live fleet configuration — what a click will run, and where.
@@ -269,8 +272,20 @@ export function renameRun(id: string, label: string): Promise<void> {
 }
 
 /// Delete a run and its directory. There is no undo — the caller confirms.
-export function deleteRun(id: string): Promise<void> {
-  return invoke("run_delete", { id });
+export function deleteRun(id: string, takeUnlanded = false): Promise<void> {
+  return invoke("run_delete", { id, takeUnlanded });
+}
+
+export function deletePlan(id: string): Promise<DeletePlan> {
+  return invoke("run_delete_plan", { id });
+}
+
+export function runCard(id: string): Promise<RunCard> {
+  return invoke("run_card", { id });
+}
+
+export function runCounts(ids: string[]): Promise<Record<string, RunCounts>> {
+  return invoke("run_counts", { ids });
 }
 
 /// Save a run's JSON export. Opens a native save dialog on the Rust side, so no

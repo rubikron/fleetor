@@ -5,7 +5,7 @@
 
 The WP-25 P2 measurement issue #45 was gated on, and a **sibling** of `probe.py` and
 `trust_probe.py` rather than an edit to either (C13). Measured against
-`codex-cli 0.153.4`. Spends **zero tokens**.
+`codex-cli 0.167.0`. Spends **zero tokens**.
 
 ## Why this needed a new instrument
 
@@ -78,12 +78,14 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import uuid
 
+import probe
 import teardown
 
-BUILD = "codex-cli 0.153.4"
+BUILD = "codex-cli 0.167.0"
 
 # Short, under /tmp: codex opens `app-server-control.sock` inside CODEX_HOME and AF_UNIX
 # paths are capped near 104 bytes. `trust_probe.py` records the same constraint.
@@ -98,7 +100,7 @@ WITNESS = ROOT + "/witness.jsonl"
 # collide, with the second one's server dying on `EADDRINUSE` and its arm reporting
 # that the model was never reached (#43).
 PORT = 0
-VENDOR = os.environ.get("CODEX_BIN", "/opt/homebrew/bin/codex")
+VENDOR = os.environ.get("CODEX_BIN")  # else resolved in `main`
 
 FAILURES = []
 
@@ -188,7 +190,8 @@ def build_scratch():
         os.makedirs(d)
 
     catalog = json.loads(
-        subprocess.run([VENDOR, "debug", "models"], capture_output=True, text=True).stdout
+        subprocess.run([VENDOR, "debug", "models"], capture_output=True, text=True,
+                       env={**os.environ, "CODEX_HOME": HOME}).stdout
     )
     entry = dict(catalog["models"][0])
     entry.update(slug="probe-model", display_name="Probe")
@@ -269,14 +272,20 @@ BYPASS = "--dangerously-bypass-hook-trust"  # probe-only positive control; never
 
 
 def main():
-    if not os.path.exists(VENDOR):
-        print(f"SKIP — no codex at {VENDOR}. Set CODEX_BIN to point at one.")
+    global VENDOR
+    if not (os.path.exists(VENDOR) if VENDOR else shutil.which("codex")):
+        print("SKIP — no codex. Set CODEX_BIN to point at one.")
         return 0
-    running = subprocess.run([VENDOR, "--version"], capture_output=True, text=True).stdout.strip()
+
+    serve()
+    if not VENDOR:
+        probe.ROOT, probe.PORT = ROOT, PORT
+        VENDOR = probe.resolve_vendor()
+    running = subprocess.run([VENDOR, "--version"], capture_output=True, text=True,
+                             env={**os.environ, "CODEX_HOME": ROOT}).stdout.strip()
     if running != BUILD:
         print(f"NOTE — recorded against {BUILD}, running {running}. Findings may have drifted.")
 
-    serve()
     ours = build_scratch()
     decoy = "/usr/bin/true"
 
@@ -313,7 +322,8 @@ def main():
         if cmux and os.path.exists(cmux):
             sock = os.environ.get("CMUX_SOCKET_PATH", "")
             cmd = [cmux] + (["--socket", sock] if sock else []) + ["hooks", "codex", "inject-args"]
-            injected = subprocess.run(cmd, capture_output=True, text=True).stdout.split("\0")
+            injected = subprocess.run(cmd, capture_output=True, text=True,
+                                      env={**os.environ, "CODEX_HOME": HOME}).stdout.split("\0")
         check("the-shim-injects-the-bypass-flag", BYPASS in injected,
               "this, not the -c channel, is why cmux's own hooks run")
         arm("config-toml-fires-under-the-shim", shim, True, False,
@@ -427,9 +437,11 @@ def fleet_seeded(argv):
     if os.path.exists(OUTSIDE):
         os.unlink(OUTSIDE)
 
-    catalog = json.loads(
-        subprocess.run([binary, "debug", "models"], capture_output=True, text=True).stdout
-    )
+    with tempfile.TemporaryDirectory() as empty:
+        catalog = json.loads(subprocess.run(
+            [binary, "debug", "models"], capture_output=True, text=True,
+            env={**os.environ, "CODEX_HOME": empty},
+        ).stdout)
     entry = dict(catalog["models"][0])
     entry.update(slug="probe-model", display_name="Probe")
     json.dump({"models": [entry]}, open(home + "/models.json", "w"))

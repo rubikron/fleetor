@@ -276,7 +276,7 @@ impl Hub {
             Op::Handoff { built, evidence, open, goal } => {
                 self.handoff(from, built, evidence, open, goal)
             }
-            Op::Order { action } => self.order.serve(self.store.as_ref(), from, action),
+            Op::Order { action } => self.order.serve(self.store.as_ref(), &self.app, from, action),
             Op::Roster => self.roster().await,
             Op::Seat { action: SeatAction::Add { reason, asked_by } } => {
                 self.add_seat(from, reason, asked_by).await

@@ -13,7 +13,7 @@ export interface RunsView {
   error: string | null;
   refresh: () => void;
   rename: (id: string, label: string) => Promise<void>;
-  remove: (id: string) => Promise<void>;
+  remove: (id: string, takeUnlanded?: boolean) => Promise<void>;
   /// Resolves to where it was saved, or `null` if the dialog was dismissed.
   save: (id: string) => Promise<string | null>;
   /// The last successful save, so the view can say where the file went rather
@@ -69,8 +69,8 @@ export function useRuns(): RunsView {
   );
 
   const remove = useCallback(
-    async (id: string) => {
-      await deleteRun(id);
+    async (id: string, takeUnlanded = false) => {
+      await deleteRun(id, takeUnlanded);
       refresh();
     },
     [refresh],

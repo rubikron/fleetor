@@ -1,7 +1,9 @@
 //! `fleet order` and the operator's order acts (WP-42, D-340–D-344).
 //! The run log is the record; `order.md` is regenerated after every write.
 
+use crate::hub::AppCommand;
 use fleetor_core::event::FleetEvent;
+use fleetor_core::needs_you::{Choice, Item, Kind, Link};
 use fleetor_core::order::{
     self, AmendmentStatus, IntentFields, OrderStatus, OrderView, StandingOrder,
 };
@@ -13,6 +15,7 @@ use serde::Deserialize;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
+use tokio::sync::mpsc;
 
 /// Where the generated order and the project's standing orders live.
 #[derive(Debug, Clone)]
@@ -29,9 +32,15 @@ pub(crate) struct OrderSide {
 }
 
 impl OrderSide {
-    pub(crate) fn serve(&self, store: &dyn Store, from: PaneId, action: OrderAction) -> OpResult {
+    pub(crate) fn serve(
+        &self,
+        store: &dyn Store,
+        app: &mpsc::UnboundedSender<AppCommand>,
+        from: PaneId,
+        action: OrderAction,
+    ) -> OpResult {
         let _guard = self.write.lock().unwrap_or_else(|e| e.into_inner());
-        match self.act(store, from, action) {
+        match self.act(store, app, from, action) {
             Ok(order) => OpResult::Order { order: Box::new(order) },
             Err(message) => OpResult::Error { message },
         }
@@ -40,6 +49,7 @@ impl OrderSide {
     fn act(
         &self,
         store: &dyn Store,
+        app: &mpsc::UnboundedSender<AppCommand>,
         from: PaneId,
         action: OrderAction,
     ) -> Result<OrderView, String> {
@@ -93,6 +103,9 @@ impl OrderSide {
             format!("the log could not be written to, so nothing was recorded: {e}")
         })?;
         let view = self.view(store)?;
+        for command in needs_you(&current, &event) {
+            let _ = app.send(command);
+        }
         if let Some(paths) = self.paths.get() {
             if let Err(e) = write_private(&paths.file, &order::render(&view)) {
                 eprintln!("hub: order.md not written: {e}");
@@ -108,6 +121,53 @@ impl OrderSide {
             view.standing_orders = standing_orders(standing);
         }
         Ok(view)
+    }
+}
+
+/// An orch amendment waits on the operator as a needs-you item (D-342, D-348);
+/// it is withdrawn when superseded, decided in the panel, or the goal is shelved.
+fn needs_you(before: &OrderView, event: &FleetEvent) -> Vec<AppCommand> {
+    let pending = before.amendments.iter().find(|a| a.status == AmendmentStatus::Pending);
+    let withdraw = |n: u64| AppCommand::WithdrawNeedsYou { key: format!("amend:{n}") };
+    match event {
+        FleetEvent::OrderAmended { n, from: PaneId::Orch, note, .. } => {
+            let mut out: Vec<_> = pending.map(|a| withdraw(a.n)).into_iter().collect();
+            out.push(AppCommand::RaiseNeedsYou { item: amendment_item(*n, note) });
+            out
+        }
+        FleetEvent::OrderAmended { .. } => Vec::new(),
+        FleetEvent::OrderAmendmentDecided { n, .. } => vec![withdraw(*n)],
+        FleetEvent::OrderShelved { .. } => pending.map(|a| withdraw(a.n)).into_iter().collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn amendment_item(n: u64, note: &str) -> Item {
+    let choice = |id: &str, label: &str, draft: String| Choice {
+        id: id.into(),
+        label: label.into(),
+        draft: Some(draft),
+    };
+    Item {
+        key: format!("amend:{n}"),
+        kind: Kind::Prompt,
+        seat: Some(PaneId::Orch),
+        text: format!("Amendment {n}: {note}"),
+        ask: Some("Accept this change to the approved order?".into()),
+        choices: vec![
+            choice(
+                "accept",
+                "Accept",
+                format!("Amendment {n} accepted. `fleet order show` has the updated order."),
+            ),
+            choice(
+                "reject",
+                "Reject",
+                format!("Amendment {n} rejected. The order stands as it was."),
+            ),
+        ],
+        link: Some(Link::Order { section: None }),
+        raised_ms: 0,
     }
 }
 

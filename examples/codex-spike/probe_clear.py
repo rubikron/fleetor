@@ -3,7 +3,7 @@
 
     python3 examples/codex-spike/probe_clear.py
 
-Measured against `codex-cli 0.153.4`. Spends **zero tokens**, by the same
+Measured against `codex-cli 0.167.0`. Spends **zero tokens**, by the same
 mechanism `probe.py` uses (C13): the model provider is a local capture server
 that answers every request with `data: [DONE]`, so no request ever reaches a
 real endpoint and no assistant turn is ever completed.
@@ -15,7 +15,7 @@ is *expected* to survive — and expected is not measured. The failure it guards
 against is this arc's signature one: a pane silently loses its identity mid-run
 while looking perfectly healthy.
 
-This is a **sibling** of `probe.py`, not a ninth arm in it. `probe.py`'s eight
+This is a **sibling** of `probe.py`, not an eighth arm in it. `probe.py`'s seven
 arms and its exit-code contract are gated by `src-tauri/tests/vendor_binary_tier.rs`,
 and this file needs a capture server that numbers *every* request rather than
 overwriting one file — two turns have to be told apart. It reuses `probe.py`'s
@@ -34,9 +34,9 @@ carrier is reasoned from the other:
                                  pre-clear sentinel — the control, without which
                                  arm 3 is vacuous
   3. clear-brief-survives        **the question.** The post-clear turn's
-                                 `instructions` still carries the brief and
+                                 brief's `developer` message is still there and
                                  "You are Codex" is absent
-  4. clear-brief-identical       the `instructions` field is byte-identical across
+  4. clear-brief-identical       that message is byte-identical across
                                  the clear — rules out a partial or truncated re-read
   5. clear-brief-survives-via-flag  arm 3 again, brief carried on the command line
 
@@ -97,10 +97,10 @@ TERMINAL_REPLIES = [
     (re.compile(rb"\x1b\[c"), b"\x1b[?1;2c"),                                    # device attributes
 ]
 
-# `probe.build_scratch` names the fabricated catalog entry this. The pane's
-# status line reads `model:loading` until the config has resolved, so the slug
-# appearing is the signal that it has.
-MODEL_SLUG = "probe-model"
+# `probe.build_scratch`'s fabricated catalog entry, by display name. The status
+# line reads `model:loading` until the config has resolved, so the name appearing
+# is the signal that it has.
+MODEL_NAME = "Probe"
 
 captures = []
 
@@ -254,7 +254,7 @@ class Pane:
         while the pane is still ignoring input — the exact shape of C22's
         failure, met again in a new place.
         """
-        if MODEL_SLUG not in self.screen():
+        if MODEL_NAME not in self.screen():
             return False
         painted = len(self.buf)
         self.pump(1.5)
@@ -332,8 +332,7 @@ def turn_carrying(sentinel):
     return None
 
 
-def instructions_of(body):
-    return body.get("instructions", "") if body else ""
+instructions_of = probe.brief_message
 
 
 # --- the arm ------------------------------------------------------------------
@@ -385,11 +384,11 @@ def arm_config_carrier(home, wt, argv):
     check(
         "clear-brief-before",
         BRIEF in ins_before and VENDOR_PROMPT_OPENER not in json.dumps(before),
-        f"instructions={len(ins_before)} chars",
+        f"brief={len(ins_before)} chars",
     )
 
     # The control. If the clear did not take, the post-clear turn is only a
-    # continuation and an unchanged `instructions` proves nothing at all.
+    # continuation and an unchanged brief proves nothing at all.
     cleared = PRE not in whole_after
     check(
         "clear-actually-cleared",
@@ -403,7 +402,7 @@ def arm_config_carrier(home, wt, argv):
     check(
         "clear-brief-survives",
         BRIEF in ins_after and VENDOR_PROMPT_OPENER not in whole_after,
-        f"instructions={len(ins_after)} chars, "
+        f"brief={len(ins_after)} chars, "
         f"{'no ' if VENDOR_PROMPT_OPENER not in whole_after else ''}{VENDOR_PROMPT_OPENER!r}",
     )
 
@@ -427,7 +426,7 @@ def arm_flag_carrier(home, wt, argv):
     check(
         "clear-brief-survives-via-flag",
         BRIEF in ins_after and PRE not in whole_after and VENDOR_PROMPT_OPENER not in whole_after,
-        f"instructions={len(ins_after)} chars, cleared={PRE not in whole_after}",
+        f"brief={len(ins_after)} chars, cleared={PRE not in whole_after}",
     )
 
 
@@ -452,7 +451,7 @@ def main():
     os.makedirs(ROOT, exist_ok=True)
     probe.CODEX = probe.resolve_vendor()
 
-    actual = subprocess.run([probe.CODEX, "--version"],
+    actual = subprocess.run([probe.CODEX, "--version"], env=probe.bare_env(),
                             capture_output=True, text=True).stdout.strip()
     print(f"codex-clear-spike — recorded against {BUILD}, running against {actual}")
     print(f"  vendor binary: {probe.CODEX}\n")

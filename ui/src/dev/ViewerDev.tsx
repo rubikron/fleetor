@@ -1,14 +1,23 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { WorktreeViewer } from "../viewer/WorktreeViewer";
 import { viewerFixtures } from "./viewerFixtures";
 
 type Scenario = keyof typeof viewerFixtures;
 
-/// `?dev=viewer`: fixtures. `?dev=viewer&live&pane=worker-1`: the running fleet.
+/// `?dev=viewer`: fixtures (`&scenario=`, `&tab=<path>`, `&collapsed`). `?dev=viewer&live&pane=worker-1`: the running fleet.
 export default function ViewerDev() {
   const query = new URLSearchParams(location.search);
   const live = query.has("live");
-  const [scenario, setScenario] = useState<Scenario>("three files");
+  const [scenario, setScenario] = useState<Scenario>((query.get("scenario") as Scenario | null) ?? "two files");
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const tab = params.get("tab");
+    const target = params.has("collapsed") ? ".viewer__toggle" : tab && `[role="tab"][title="${tab}"]`;
+    if (!target) return;
+    const timer = window.setTimeout(() => document.querySelector<HTMLElement>(target)?.click(), 300);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   return (
     <div style={{ display: "flex", justifyContent: "flex-end", height: "100%" }}>
