@@ -2850,7 +2850,7 @@ button.homepage__run:disabled { cursor: default; }
   font-size: 0.74rem;
   cursor: pointer;
 }
-.chat-input__send:disabled { opacity: 0.35; cursor: default; }
+.chat-input__send:disabled { cursor: default; }
 .chat-input__note { font-size: 0.71rem; color: var(--fg-mute); padding-left: 0.2rem; }
 .chat-input__note--bad { color: var(--fg); }
 
