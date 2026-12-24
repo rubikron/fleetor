@@ -4,9 +4,9 @@
 import type { ReactNode } from "react";
 import { currentTask, ownedBy } from "../components/MissionControl";
 import { paneWord, quietFor } from "../lib/attention";
-import { stageSteps, type StageGit } from "../fleet/stages";
 import type { TaskRecord } from "../fleet/board";
-import { overlaps } from "../fleet/overlap";
+import { declaredFiles, overlaps } from "../fleet/overlap";
+import type { ContextGaugeMap } from "../fleet/useContextGauge";
 import { seatLabel } from "../lib/names";
 import type { NeedsYouItem } from "../fleet/needsYou";
 import {
@@ -40,7 +40,7 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
     return (
       <>
         <button type="button" className="btn" onClick={() => act.onOpenSeat(seat)}>
-          Open
+          Open terminal
         </button>
         {item.text === "exited" && (
           <button type="button" className="btn" onClick={() => act.onRestart(seat)}>
@@ -61,7 +61,7 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
   if (item.source === "derived") {
     return seat ? (
       <button type="button" className="btn" onClick={() => act.onOpenSeat(seat)}>
-        Open
+        Open terminal
       </button>
     ) : null;
   }
@@ -72,8 +72,8 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
           Got it
         </button>
       ) : (
-        item.choices.map((c) => (
-          <button key={c.id} type="button" className="btn" onClick={() => act.onResolve(item, c.id)}>
+        item.choices.map((c, i) => (
+          <button key={c.id} type="button" className={i === 0 ? "btn btn--primary" : "btn"} onClick={() => act.onResolve(item, c.id)}>
             {c.label}
           </button>
         ))
@@ -154,19 +154,6 @@ function Word({ status, attention }: { status: PaneStatus; attention?: Attention
   );
 }
 
-function Strip({ record, git }: { record: TaskRecord; git: StageGit }) {
-  const steps = stageSteps(record, git);
-  const failed = steps.find((s) => (s.state as string) === "bad" || (s.state as string) === "failed");
-  return (
-    <span className="seat__strip" aria-label={steps.map((s) => `${s.label} ${s.state}`).join(", ")}>
-      {steps.map((s) => (
-        <i key={s.key} className={`step${s.state === "off" ? "" : " step--on"}${s.cur ? " step--cur" : ""}`} title={s.label} />
-      ))}
-      {failed && <span className="seat__failed mono">{failed.label}</span>}
-    </span>
-  );
-}
-
 interface SeatRowsProps {
   seats: PaneId[];
   panes: PaneIdentityMap;
@@ -174,11 +161,17 @@ interface SeatRowsProps {
   attention: AttentionMap;
   board: TaskRecord[];
   lineage?: string | null;
-  git: StageGit;
-  messages: MessageEvent[];
+  /// Each seat's context gauge, read as "context 62%".
+  gauges?: ContextGaugeMap;
   onOpenSeat: (pane: PaneId) => void;
   onOpenTask: (number: number) => void;
 }
+
+const contextOf = (gauges: ContextGaugeMap | undefined, seat: PaneId): string | undefined => {
+  const reading = gauges?.[seat];
+  if (reading?.kind !== "sampled" || !reading.gauge.window_tokens) return undefined;
+  return `context ${Math.round((reading.gauge.used_tokens / reading.gauge.window_tokens) * 100)}%`;
+};
 
 /// Each seat's overlaps in declared files with other seats' open claims (D-265), as "worker-3 · src/x.rs".
 export function overlapTags(board: TaskRecord[], lineage: string | null | undefined): Map<PaneId, string[]> {
@@ -195,7 +188,8 @@ export function overlapTags(board: TaskRecord[], lineage: string | null | undefi
   return tags;
 }
 
-export function SeatRows({ seats, panes, statuses, attention, board, lineage, git, messages, onOpenSeat, onOpenTask }: SeatRowsProps) {
+/// Seats as the spec draws them (D-307): three two-line columns, no header row.
+export function SeatRows({ seats, panes, statuses, attention, board, lineage, gauges, onOpenSeat, onOpenTask }: SeatRowsProps) {
   const overlapsOf = overlapTags(board, lineage);
   return (
     <section className="ov-section" aria-label="Seats">
@@ -204,54 +198,83 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, gi
         <span className="ov-count mono">orch + {seats.length}</span>
       </header>
       <ul className="seats">
-        <li className="seat seat--head" aria-hidden="true">
-          <span>seat</span>
-          <span>state</span>
-          <span>task</span>
-          <span>stage</span>
-        </li>
         {seats.map((seat) => {
           const identity = panes[seat];
           const task = currentTask(ownedBy(board, seat, lineage));
-          const partners = talksWith(seat, messages);
+          const file = task ? declaredFiles(task)[0] : undefined;
+          const meets = overlapsOf.get(seat) ?? [];
+          const context = contextOf(gauges, seat);
           return (
             <li key={seat} className="seat" onClick={() => onOpenSeat(seat)}>
-              <span className="seat__who">
-                <span>{seat}</span>
-                {identity && (
-                  <span className="seat__harness">{seatLabel(identity.harness, identity.model)}</span>
+              <span className="seat__col">
+                <span className="seat__name">{seat}</span>
+                {identity && <span className="seat__sub mono">{seatLabel(identity.harness, identity.model)}</span>}
+              </span>
+              <span className="seat__col">
+                <Word status={statuses[seat] ?? "idle"} attention={attention[seat]} />
+                {context && <span className="seat__sub mono">{context}</span>}
+              </span>
+              <span className="seat__col">
+                {task ? (
+                  <button
+                    type="button"
+                    className="seat__task"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenTask(task.number);
+                    }}
+                  >
+                    {task.block.outcome}
+                  </button>
+                ) : (
+                  <span className="seat__task seat__task--none">no task held</span>
+                )}
+                {(file || meets.length > 0) && (
+                  <span className="seat__sub mono">
+                    {file}
+                    {meets.map((tag) => (
+                      <span key={tag} className="seat__overlap">
+                        {file ? " · " : ""}overlaps {tag}
+                      </span>
+                    ))}
+                  </span>
                 )}
               </span>
-              <Word status={statuses[seat] ?? "idle"} attention={attention[seat]} />
-              {task ? (
-                <button
-                  type="button"
-                  className="seat__task"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenTask(task.number);
-                  }}
-                >
-                  <span className="mono seat__id">#{task.number}</span> {task.block.outcome}
-                </button>
-              ) : (
-                <span className="seat__task seat__task--none">no task held</span>
-              )}
-              {task ? <Strip record={task} git={git} /> : <span />}
-              {(partners.length > 0 || overlapsOf.has(seat)) && (
-                <span className="seat__sub">
-                  {partners.length > 0 && `talks with ${partners.map(([p, n]) => `${p} ${n}`).join(" · ")}`}
-                  {(overlapsOf.get(seat) ?? []).map((tag) => (
-                    <span key={tag} className="seat__overlap">
-                      overlaps {tag}
-                    </span>
-                  ))}
-                </span>
-              )}
             </li>
           );
         })}
       </ul>
+      <p className="seats__note">orch adds seats as the work needs them, up to 8.</p>
+    </section>
+  );
+}
+
+interface WorkLineProps {
+  accepted: number;
+  total: number;
+  /// Blocks whose latest receipt passed, and blocks merged into integration.
+  passed: number;
+  merged: number;
+  onOpen: () => void;
+}
+
+/// The overview's Work summary, between Needs you and Seats (D-307).
+export function WorkLine({ accepted, total, passed, merged, onOpen }: WorkLineProps) {
+  return (
+    <section className="ov-section" aria-label="Work">
+      <header className="ov-head">
+        <h2 className="ov-title">Work</h2>
+        <span className="ov-count mono">
+          {accepted} of {total} blocks accepted
+        </span>
+        <span className="ov-grow" />
+        <button type="button" className="ov-link" onClick={onOpen}>
+          Open Work
+        </button>
+      </header>
+      <p className="work-line">
+        {passed} receipt{passed === 1 ? "" : "s"} passed · {merged} in integration
+      </p>
     </section>
   );
 }

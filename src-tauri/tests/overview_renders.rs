@@ -74,7 +74,7 @@ fn each_item_offers_its_own_actions() {
         ">Got it<",
         ">Reply<",
         ">Restart<",
-        ">Open<",
+        ">Open terminal<",
         "worker-2 is rate-limited",
         "worker-7 is waiting for permission",
         "Bash · git push",
@@ -125,16 +125,22 @@ fn only_the_needs_you_words_take_colour() {
 }
 
 #[test]
-fn a_seat_row_says_who_it_talks_with_and_the_operator_is_not_a_partner() {
+fn a_seat_row_is_three_two_line_columns_with_no_header() {
     let Some(all) = rendered() else { return };
     let seats = markup(&all, "seats");
-    let w1 = row(&seats, "worker-1");
-    assert!(w1.contains("talks with orch 2 · worker-3 1"), "{w1}");
-    assert!(!w1.contains("operator"), "{w1}");
-    assert!(
-        !row(&seats, "worker-2").contains("talks with"),
-        "a seat with no partners shows a line"
-    );
+    assert!(!seats.contains("seat--head"), "the header row is back (D-307):\n{seats}");
+    let w2 = row(&seats, "worker-2");
+    assert_eq!(w2.matches("seat__col").count(), 3, "{w2}");
+    assert!(!w2.contains("talks with"), "the spec's seat row has no partners line:\n{w2}");
+    assert!(seats.contains("orch adds seats as the work needs them, up to 8."), "{seats}");
+}
+
+#[test]
+fn the_first_choice_is_the_one_accent_action() {
+    let Some(all) = rendered() else { return };
+    let strip = markup(&all, "strip");
+    assert!(strip.contains("btn btn--primary\">Raise to $60<"), "{strip}");
+    assert_eq!(strip.matches("btn--primary").count(), 1, "more than one main action:\n{strip}");
 }
 
 #[test]
@@ -162,7 +168,7 @@ fn a_reached_plan_limit_names_its_seats_and_reset() {
     assert_eq!(plans[0]["detail"], "worker-2, worker-6 · resets 22:30");
     let strip = markup(&all, "plan_strip");
     assert!(
-        strip.contains(">Open<") && !strip.contains("Got it"),
+        strip.contains(">Open terminal<") && !strip.contains("Got it"),
         "a derived limit offers resolve:\n{strip}"
     );
 }

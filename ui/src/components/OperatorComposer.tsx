@@ -99,7 +99,7 @@ export function OperatorComposer({ replyTo, fixedTarget, roster = ROSTER }: Oper
       }}
     >
       <label className="composer__label" htmlFor={fixedTarget ? undefined : "composer-target"}>
-        as <span className="composer__me">operator</span> →{fixedTarget && ` ${fixedTarget}`}
+        As <span className="composer__me">operator</span> →{fixedTarget && ` ${fixedTarget}`}
       </label>
       {!fixedTarget && (
       <select

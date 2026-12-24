@@ -11,27 +11,6 @@ import { OPERATOR, type PaneId } from "../fleet/types";
 /// No update for this long during an open turn offers the terminal.
 export const QUIET_HINT_MS = 40_000;
 
-export type PaneMode = "chat" | "terminal";
-
-export function ModeToggle({ mode, chatOk, onMode }: { mode: PaneMode; chatOk: boolean; onMode: (mode: PaneMode) => void }) {
-  return (
-    <span className="seg" role="group" aria-label="View">
-      <button
-        type="button"
-        className={`seg__opt${mode === "chat" ? " seg__opt--on" : ""}`}
-        disabled={!chatOk}
-        title={chatOk ? undefined : "This harness has no chat view yet"}
-        onClick={() => onMode("chat")}
-      >
-        Chat
-      </button>
-      <button type="button" className={`seg__opt${mode === "terminal" ? " seg__opt--on" : ""}`} onClick={() => onMode("terminal")}>
-        Terminal
-      </button>
-    </span>
-  );
-}
-
 type Tool = Extract<ShownItem, { kind: "tool" }>;
 type Row = { kind: "item"; item: ShownItem } | { kind: "work"; id: string; tools: Tool[] };
 
@@ -67,10 +46,28 @@ export function workSummary(tools: Tool[]): string {
   return `${running ? "Working" : "Worked"} · ${parts.join(", ")}${failed ? ` · ${failed} failed` : ""}`;
 }
 
+const CHEVRON = (
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="chat__chev">
+    <path d="m6 4 4 4-4 4" />
+  </svg>
+);
+
+/// One plain line with a chevron; a failure count reads in the error colour (D-307).
 function Work({ tools }: { tools: Tool[] }) {
+  const summary = workSummary(tools);
+  const cut = summary.match(/ · (\d+ failed)$/);
   return (
     <details className="chat__work">
-      <summary className="chat__work-sum">{workSummary(tools)}</summary>
+      <summary className="chat__work-sum">
+        {CHEVRON}
+        {cut ? summary.slice(0, cut.index) : summary}
+        {cut && (
+          <>
+            {" · "}
+            <span className="chat__failed">{cut[1]}</span>
+          </>
+        )}
+      </summary>
       <ul className="chat__tools">
         {tools.map((t) => (
           <li key={t.id} className={`chat__tool${t.done?.failed ? " chat__tool--failed" : ""}`}>
@@ -85,16 +82,12 @@ function Work({ tools }: { tools: Tool[] }) {
   );
 }
 
+/// The operator's own message: a right-hand bubble (D-307).
 function Mine({ text }: { text: string }) {
-  return (
-    <div className="chat__bubble">
-      <span className="chat__who">you</span>
-      {text}
-    </div>
-  );
+  return <div className="chat__bubble">{text}</div>;
 }
 
-function Item({ item, speaker }: { item: ShownItem; speaker?: string }) {
+function Item({ item }: { item: ShownItem }) {
   switch (item.kind) {
     case "typed":
       return <Mine text={item.text} />;
@@ -102,17 +95,18 @@ function Item({ item, speaker }: { item: ShownItem; speaker?: string }) {
       if (item.from === OPERATOR) return <Mine text={item.text} />;
       return (
         <div className="chat__fleet">
-          <span className="chat__who">
-            {item.from}
+          <span className="chat__from mono">
+            fleet · <span>{item.from}</span>
             {item.to_all ? " → all" : ""}
           </span>
-          <Prose markdown={item.text} className="chat__prose" />
+          <div className="chat__fleet-body">
+            <Prose markdown={item.text} className="chat__prose" />
+          </div>
         </div>
       );
     case "assistant":
       return (
         <div className="chat__said">
-          {speaker && <span className="chat__who">{speaker}</span>}
           <Prose markdown={item.text} className="chat__prose" />
         </div>
       );
@@ -120,20 +114,20 @@ function Item({ item, speaker }: { item: ShownItem; speaker?: string }) {
       return <Work tools={[item]} />;
     case "ask":
       return (
-        <div className="chat__fleet">
-          <span className="chat__who">asked you{item.done ? " · answered" : ""}</span>
+        <div className="chat__said">
+          <span className="chat__from mono">asked you{item.done ? " · answered" : ""}</span>
           <Prose markdown={item.question} className="chat__prose" />
         </div>
       );
     case "divider":
-      return <div className="chat__divider mono">{item.text}</div>;
+      return <div className="chat__divider">{item.text}</div>;
     case "error":
       return <div className="chat__error mono">{item.text}</div>;
   }
 }
 
 /// Typed into the chat, sent through the hub as the operator: logged, and only ever `accepted` (D-381).
-export function ChatInput({ pane }: { pane: PaneId }) {
+export function ChatInput({ pane, label }: { pane: PaneId; label?: string }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -208,9 +202,14 @@ export function ChatInput({ pane }: { pane: PaneId }) {
             }
           }}
         />
-        <button className="chat-input__send" type="submit" disabled={busy || !text.trim()} aria-label="Send">
-          ↑
-        </button>
+        <div className="chat-input__row">
+          <span className="chat-input__seat">{label ?? pane}</span>
+          <button className="chat-input__send" type="submit" disabled={busy || !text.trim()} aria-label="Send">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M8 13V3M4 7l4-4 4 4" />
+            </svg>
+          </button>
+        </div>
       </div>
       {note && <span className={`chat-input__note${note.ok ? "" : " chat-input__note--bad"}`}>{note.text}</span>}
     </form>
@@ -218,8 +217,6 @@ export function ChatInput({ pane }: { pane: PaneId }) {
 }
 
 interface ChatViewProps {
-  /// Labels the pane's own messages, as the prototype does.
-  pane: PaneId;
   items: ShownItem[];
   /// The reader exists but the pane has no transcript yet.
   empty?: boolean;
@@ -232,7 +229,7 @@ interface ChatViewProps {
   side?: ReactNode;
 }
 
-export function ChatView({ pane, items, empty, modifiedMs, permission, now, onTerminal, side }: ChatViewProps) {
+export function ChatView({ items, empty, modifiedMs, permission, now, onTerminal, side }: ChatViewProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   useLayoutEffect(() => {
@@ -241,7 +238,10 @@ export function ChatView({ pane, items, empty, modifiedMs, permission, now, onTe
   }, [items]);
   const asking = [...items].reverse().find((i) => i.kind === "ask" && !i.done);
   const quietFor = modifiedMs === null ? 0 : now - modifiedMs;
-  const quiet = !asking && permission === undefined && turnOpen(items) && quietFor > QUIET_HINT_MS;
+  const open = turnOpen(items);
+  const quiet = !asking && permission === undefined && open && quietFor > QUIET_HINT_MS;
+  const last = items[items.length - 1];
+  const thinking = open && !asking && permission === undefined && !(last?.kind === "tool" && !last.done);
   return (
     <div className={`chat${side ? " chat--with-side" : ""}`}>
       <div
@@ -256,15 +256,20 @@ export function ChatView({ pane, items, empty, modifiedMs, permission, now, onTe
           {items.length === 0 && (
             <p className="chat__empty">{empty ? "No transcript yet. It starts with this pane's first message." : "Nothing in the transcript yet."}</p>
           )}
-          {chatRows(items).map((row, i, rows) => {
-            if (row.kind === "work") return <Work key={row.id} tools={row.tools} />;
-            const prev = rows[i - 1];
-            const first = row.item.kind === "assistant" && !(prev?.kind === "item" && prev.item.kind === "assistant");
-            return <Item key={row.item.id} item={row.item} speaker={first ? pane : undefined} />;
-          })}
+          {chatRows(items).map((row) =>
+            row.kind === "work" ? <Work key={row.id} tools={row.tools} /> : <Item key={row.item.id} item={row.item} />,
+          )}
+          {thinking && (
+            <div className="chat__think" role="status">
+              <span className="chat__think-word">Thinking</span>
+              <span className="chat__think-timer mono">{(quietFor / 1000).toFixed(1)}s</span>
+            </div>
+          )}
           {asking && asking.kind === "ask" && (
             <div className="chat__banner chat__banner--ask" role="status">
-              <span>A question is waiting in the terminal: {asking.question}</span>
+              <span>
+                <b className="chat__banner-label">Needs you</b> A question is waiting in the terminal: {asking.question}
+              </span>
               <button type="button" className="btn" onClick={onTerminal}>
                 Open terminal
               </button>
@@ -272,7 +277,9 @@ export function ChatView({ pane, items, empty, modifiedMs, permission, now, onTe
           )}
           {permission !== undefined && (
             <div className="chat__banner chat__banner--ask" role="status">
-              <span>Waiting for your permission in the terminal{permission ? `: ${permission}` : "."}</span>
+              <span>
+                <b className="chat__banner-label">Needs you</b> Waiting for your permission in the terminal{permission ? `: ${permission}` : "."}
+              </span>
               <button type="button" className="btn" onClick={onTerminal}>
                 Open terminal
               </button>

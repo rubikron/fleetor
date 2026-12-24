@@ -33,7 +33,8 @@ fn a_tool_result_completes_its_card_instead_of_adding_one() {
 fn who_said_it_is_told_apart() {
     let Some(all) = rendered() else { return };
     let full = markup(&all, "full");
-    assert!(full.contains("chat__fleet") && full.contains(">orch<"), "{full}");
+    assert!(full.contains("chat__fleet") && full.contains("fleet · <span>orch</span>"), "{full}");
+    assert!(!full.contains("chat__who"), "a sender label on every reply is back (D-307):\n{full}");
     assert_eq!(
         full.matches("chat__bubble").count(),
         2,
@@ -49,7 +50,12 @@ fn consecutive_tools_fold_into_one_worked_row() {
     let Some(all) = rendered() else { return };
     let full = markup(&all, "full");
     assert_eq!(full.matches("chat__work-sum").count(), 1, "{full}");
-    assert!(full.contains("Working · ran 1 command, edited 1 file · 1 failed"), "{full}");
+    assert!(
+        full.contains(
+            "Working · ran 1 command, edited 1 file · <span class=\"chat__failed\">1 failed</span>"
+        ),
+        "{full}"
+    );
 }
 
 #[test]
@@ -90,13 +96,36 @@ fn an_open_permission_dialog_replaces_the_quiet_hint() {
 }
 
 #[test]
-fn an_empty_transcript_and_a_harness_without_chat() {
+fn an_empty_transcript_says_so() {
     let Some(all) = rendered() else { return };
     assert!(markup(&all, "empty").contains("Nothing in the transcript yet."));
-    let toggle = markup(&all, "toggle_off");
-    let chat = &toggle[..toggle.find(">Chat<").expect("Chat option")];
-    assert!(chat.contains("disabled"), "Chat is clickable with nothing to read:\n{toggle}");
-    assert!(toggle.contains("seg__opt seg__opt--on\">Terminal<"), "{toggle}");
+}
+
+#[test]
+fn the_composer_shows_its_seat_read_only_beside_an_accent_send() {
+    let Some(all) = rendered() else { return };
+    let box_ = markup(&all, "composer");
+    assert!(box_.contains("chat-input__seat\">orch · Claude Code · opus<"), "{box_}");
+    assert!(box_.contains("chat-input__send") && box_.contains("aria-label=\"Send\""), "{box_}");
+    assert!(
+        !box_.contains("<select") && !box_.contains("composer__target"),
+        "a picker is back:\n{box_}"
+    );
+    let css = std::fs::read_to_string(render::root().join("ui/src/styles.css")).expect("css reads");
+    assert!(
+        css.contains("background: var(--accent); color: var(--on-accent);"),
+        "send is not the accent square"
+    );
+}
+
+#[test]
+fn an_open_turn_with_nothing_running_shows_thinking_and_a_timer() {
+    let Some(all) = rendered() else { return };
+    let thinking = markup(&all, "thinking");
+    assert!(thinking.contains("chat__think-word\">Thinking<"), "{thinking}");
+    assert!(thinking.contains("chat__think-timer mono\">14.9s<"), "{thinking}");
+    assert!(!markup(&all, "busy").contains(">Thinking<"), "a running tool is not thinking");
+    assert!(!markup(&all, "full").contains(">Thinking<"), "a finished turn still thinks");
 }
 
 #[test]

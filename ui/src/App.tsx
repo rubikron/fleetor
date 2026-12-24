@@ -39,8 +39,8 @@ import { BottomStrip, RightPanel, type PanelTabId, type StripTabId } from "./she
 import { PaneSlot } from "./shell/PaneHost";
 import { ShareIcon } from "./shell/Frame";
 import { WorktreeViewer } from "./viewer/WorktreeViewer";
-import { goalTitle, harnessName } from "./lib/names";
-import { NeedsYouStrip, SeatRows, type NeedsYouActions } from "./shell/Overview";
+import { goalTitle, harnessName, seatLabel } from "./lib/names";
+import { NeedsYouStrip, SeatRows, WorkLine, type NeedsYouActions } from "./shell/Overview";
 import { ActivityLanes, GoalTiles, goalTiles, tileState, useActivity } from "./shell/Pictures";
 import { UsageRow, totalsLine, usePlanUsage } from "./shell/usage";
 import { useRunMessages } from "./fleet/runFeed";
@@ -51,7 +51,7 @@ import { useNow } from "./components/TaskBoard";
 import { planItems, useNeedsYou, type NeedsYouItem } from "./fleet/needsYou";
 import { setDraft } from "./fleet/composerDraft";
 import { replayBoard } from "./fleet/board";
-import { useStageGit } from "./fleet/stages";
+import { stageSteps, useStageGit } from "./fleet/stages";
 import { DocHeadSlot, Sheet, SheetsProvider, useEscapeToPop, useSheetStack, type DocTab, type SheetEntry, type SheetView } from "./shell/sheets";
 import {
   killPane,
@@ -450,6 +450,13 @@ export function App() {
         }
       />
       {needsError && <p className="needs__error">{needsError}</p>}
+      <WorkLine
+        accepted={acceptedCount}
+        total={taskRecords.length}
+        passed={taskRecords.filter((r) => r.chain.some((e) => e.entry.entry === "receipt" && e.entry.accepted === true)).length}
+        merged={taskRecords.filter((r) => stageSteps(r, git).some((s) => s.key === "integration" && s.state !== "off")).length}
+        onOpen={() => setPanelTab("work")}
+      />
       <SeatRows
         seats={seats}
         panes={fleet.panes}
@@ -457,8 +464,7 @@ export function App() {
         attention={attention.map}
         board={board}
         lineage={fleet.taskStore?.lineage}
-        git={git}
-        messages={fleet.messages}
+        gauges={gauges}
         onOpenSeat={openSeat}
         onOpenTask={openTask}
       />
@@ -636,7 +642,13 @@ export function App() {
         {shownDoc ? (
           <DocHeadSlot.Provider value={docSlot}>{renderDoc(shownDoc.entry)}</DocHeadSlot.Provider>
         ) : fleetShown ? (
-          <SeatView key={selectedPane} pane={selectedPane} off={off.has(selectedPane)} modes={modes} />
+          <SeatView
+            key={selectedPane}
+            pane={selectedPane}
+            off={off.has(selectedPane)}
+            modes={modes}
+            label={[selectedPane, seatLabel(fleet.panes[selectedPane]?.harness, fleet.panes[selectedPane]?.model)].filter(Boolean).join(" · ")}
+          />
         ) : (
           home
         )}
