@@ -83,6 +83,11 @@ pub fn card(runs_dir: &Path, id: &str) -> Result<RunCard, String> {
     })
 }
 
+/// Task counts for History's rows, one per listed id; an unreadable board counts nothing.
+pub fn row_counts(runs_dir: &Path, ids: &[String]) -> std::collections::HashMap<String, Counts> {
+    ids.iter().map(|id| (id.clone(), counts(&archived_tasks(runs_dir, id), id))).collect()
+}
+
 fn archived_tasks(runs_dir: &Path, id: &str) -> Vec<TaskRecord> {
     let text = std::fs::read_to_string(runs_dir.join(id).join("tasks.json")).unwrap_or_default();
     serde_json::from_str::<serde_json::Value>(&text)
@@ -281,6 +286,9 @@ mod tests {
         assert_eq!(card.handoff.as_deref(), Some("#14 still fails; start there"));
         assert_eq!(card.goal.as_deref(), Some("config files load"));
         assert_eq!(card.counts, Counts { done: 1, open: 2, dropped: 1, receipts_passed: 1 });
+        let rows = row_counts(&runs_dir, &[card.id.clone(), "gone".into()]);
+        assert_eq!(rows[&card.id], card.counts, "History's row reads the same board");
+        assert_eq!(rows["gone"], Counts::default());
         assert_eq!(card.open_tasks.len(), 2);
         let t14 = &card.open_tasks[0];
         assert_eq!(

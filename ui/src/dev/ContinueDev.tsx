@@ -5,7 +5,10 @@ import { ReturningHome } from "../components/ReturningHome";
 import { LastRunCard } from "../components/LastRunCard";
 import { buildDraft } from "../fleet/continueRun";
 import type { RunsView } from "../fleet/useRuns";
-import { CARD, PLAN, RUNS } from "./continueFixtures";
+import { CARD, COUNTS, PLAN, RUNS } from "./continueFixtures";
+
+const params = new URLSearchParams(location.search);
+if (params.get("theme") === "light") document.documentElement.dataset.theme = "light";
 
 export default function ContinueDev() {
   const [runs, setRuns] = useState(RUNS);
@@ -29,6 +32,8 @@ export default function ContinueDev() {
         onShowFleet={() => {}}
         onReview={() => {}}
         loadPlan={async () => PLAN}
+        loadCounts={async () => COUNTS}
+        initialDelete={params.get("delete") ?? undefined}
       />
       <div className="returning-home">
         <LastRunCard

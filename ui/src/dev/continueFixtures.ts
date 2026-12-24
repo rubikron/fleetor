@@ -1,4 +1,4 @@
-import type { DeletePlan, RunCard, RunRecord } from "../fleet/types";
+import type { DeletePlan, RunCard, RunCounts, RunRecord } from "../fleet/types";
 
 export const CARD: RunCard = {
   id: "2026-12-21T16-26-00Z",
@@ -44,7 +44,7 @@ export const RUNS: RunRecord[] = [
     id: "2026-09-10T10-00-00Z",
     label: "Release 3.3.0 smoke run",
     ended_ms: Date.parse("2026-09-10T10:40:00Z"),
-    cannot_reopen: "made before fleets ran in their own copy of the repo (D-447)",
+    cannot_reopen: "made before fleets had their own copy of the repo (D-447)",
   }),
 ];
 
@@ -57,4 +57,9 @@ export const PLAN: DeletePlan = {
     { name: "fleet/billing-api-3f1c/2026-12-18T09-12-00Z/worker-2", why: "3 commits not in your branches" },
     { name: "fleet/billing-api-3f1c/2026-12-18T09-12-00Z/integration", why: "5 commits not in your branches" },
   ],
+};
+
+export const COUNTS: Record<string, RunCounts> = {
+  "2026-12-18T09-12-00Z": { done: 3, open: 1, dropped: 0, receipts_passed: 3 },
+  "2026-09-10T10-00-00Z": { done: 2, open: 0, dropped: 0, receipts_passed: 2 },
 };

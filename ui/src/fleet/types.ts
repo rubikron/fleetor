@@ -911,6 +911,13 @@ export interface SetupDetail {
   head_to_head: SetupPairing[];
 }
 
+export interface RunCounts {
+  done: number;
+  open: number;
+  dropped: number;
+  receipts_passed: number;
+}
+
 /// Home's last-run card and Continue's seed, mirroring `continuing::RunCard` (D-445).
 export interface RunCard {
   id: string;
@@ -921,7 +928,7 @@ export interface RunCard {
   ended_ms?: number | null;
   reopened: number;
   handoff?: string | null;
-  counts: { done: number; open: number; dropped: number; receipts_passed: number };
+  counts: RunCounts;
   open_tasks: {
     number: number;
     outcome: string;

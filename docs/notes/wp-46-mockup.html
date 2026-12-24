@@ -85,13 +85,12 @@ section { display: flex; flex-direction: column; gap: 14px; }
 .seat .s { color: var(--fg-mute); font-size: .78rem; }
 .stub { border: 1px dashed var(--border); border-radius: 6px; padding: 6px 10px; color: var(--fg-mute); font-size: .75rem; }
 
-.sheet-wrap { position: relative; min-height: 360px; background: color-mix(in srgb, var(--fg) 8%, var(--page)); display: flex; justify-content: center; align-items: flex-start; padding: 40px 0; }
-.sheet { width: 30rem; background: var(--page); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
-.sheet h4 { font-size: 1rem; }
-.sheet ul li { display: grid; grid-template-columns: 12px minmax(0,1fr); gap: 8px; color: var(--fg-dim); font-size: var(--t-small); }
-.sheet ul li::before { content: "·"; color: var(--fg-mute); }
-.keep { border: 1px solid var(--gold); background: var(--gold-w); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: var(--t-small); }
-.keep .mono { color: var(--fg); }
+.ask { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 14px; align-items: baseline; padding: 8px 6px; border-top: 1px solid var(--border-soft); }
+.ask .q { color: var(--fg-dim); }
+.ask .q b { color: var(--fg); }
+.ask .a2 { display: flex; gap: 8px; }
+.ask .kept { grid-column: 1 / -1; color: var(--gold); font-size: var(--t-small); }
+.ask .kept .check { color: var(--fg); margin-left: 6px; }
 .check { display: inline-flex; gap: 8px; align-items: center; }
 .check i { width: 12px; height: 12px; border: 1.5px solid var(--fg-mute); border-radius: 3px; }
 
@@ -206,24 +205,18 @@ Let's plan the next round.</pre>
 <!-- 4 -->
 <section>
   <div class="cap"><span class="label">Screen 4 · Delete a lineage</span>
-    <p>Delete removes the whole conversation (R15): every archived sitting, its sessions, and its worktrees and branches in fLeetor’s copy of the repo (D-362). Branches holding work that was never landed in your trunk are kept by default and listed by name. One unchecked box deletes them too. Unlanded work is never destroyed without you naming it.</p></div>
+    <p>Delete removes the whole conversation (R15): every archived sitting, its sessions, and its worktrees and branches in fLeetor’s copy of the repo (D-362). It is asked in place: the row turns into the question, with no overlay (D-384), and Esc keeps it. Branches holding work that was never landed in your trunk are kept by default and named. One unchecked box deletes them too. Unlanded work is never destroyed without you naming it.</p></div>
   <div style="overflow-x:auto"><div class="mock">
     <div class="bar"><i></i><i></i><i></i><span>fleetor · History</span></div>
-    <div class="sheet-wrap">
-      <div class="sheet">
-        <h4>Delete “Fuzz target runs nightly in CI”?</h4>
-        <ul>
-          <li>3 archived sittings and their sessions</li>
-          <li>4 worktrees and the integration worktree in fLeetor’s copy of billing-api</li>
-          <li>4 branches there that are already in your trunk</li>
-        </ul>
-        <div class="keep">
-          <span>Kept, because these hold work that was never landed in your <span class="mono">main</span>. This is the only copy:</span>
-          <span class="mono">fleet/billing-api-3f1c/2026-12-18T09-12Z/worker-2 · 3 commits</span>
-          <span class="mono">fleet/billing-api-3f1c/2026-12-18T09-12Z/integration · 5 commits</span>
-          <span class="check"><i></i>Delete these 2 branches too</span>
+    <div style="padding: 22px 26px">
+      <div class="hist">
+        <h4>History</h4>
+        <div class="ask">
+          <span class="q"><b>Delete “Fuzz target runs nightly in CI”?</b> Takes 3 archived sittings and their sessions, 4 worktrees, 4 branches already in your branches.</span>
+          <span class="a2"><span class="btn danger">Delete</span><span class="btn">Keep</span></span>
+          <span class="kept">Keeps <span class="mono">fleet/billing-api-3f1c/2026-12-18T09-12-00Z/worker-2</span> (3 commits not in your branches), <span class="mono">fleet/billing-api-3f1c/2026-12-18T09-12-00Z/integration</span> (5 commits not in your branches), work that never landed and fLeetor holds the only copy of. <span class="check"><i></i>Delete these 2 too</span></span>
         </div>
-        <div class="actions" style="justify-content:flex-end"><span class="btn">Cancel</span><span class="btn danger">Delete</span></div>
+        <div class="row"><span class="t">Invoices round to the cent<small>billing-api · 5 done · 1 open</small></span><span class="m">Dec 9 · 1h 30m</span><span class="m"></span><span class="a"><span>Open</span><span>Export</span><span>Delete</span></span></div>
       </div>
     </div>
   </div></div>
@@ -237,10 +230,17 @@ Let's plan the next round.</pre>
     <li><b>3</b><span>New goal opens S4's first screen with the last folder filled in. S8 doesn't build that screen.</span></li>
     <li><b>4</b><span>The primary button is neutral. Gold appears only on the unsent draft and on kept branches.</span></li>
     <li><b>5</b><span>The draft says nothing about compaction. Orch's brief already covers D-152, and the draft stays in your words.</span></li>
-    <li><b>6</b><span>Delete keeps branches with unmerged commits unless you tick the box.</span></li>
+    <li><b>6</b><span>Delete keeps branches with unmerged commits unless you tick the box, and is asked in place in the row (D-384).</span></li>
   </ul>
 </section>
 
 </div>
+<script>
+const only = new URLSearchParams(location.search).get("only");
+if (only !== null) {
+  const keep = document.querySelectorAll("section")[Number(only)];
+  [...keep.parentElement.children].forEach((el) => { if (el !== keep && el.tagName !== "SCRIPT") el.style.display = "none"; });
+}
+</script>
 </body>
 </html>

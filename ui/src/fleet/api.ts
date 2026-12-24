@@ -18,6 +18,7 @@ import {
   type PaneId,
   type RunRecord,
   type RunCard,
+  type RunCounts,
   type DeletePlan,
   type SetupDetail,
   type SetupsView,
@@ -263,6 +264,10 @@ export function deletePlan(id: string): Promise<DeletePlan> {
 
 export function runCard(id: string): Promise<RunCard> {
   return invoke("run_card", { id });
+}
+
+export function runCounts(ids: string[]): Promise<Record<string, RunCounts>> {
+  return invoke("run_counts", { ids });
 }
 
 /// Save a run's JSON export. Opens a native save dialog on the Rust side, so no

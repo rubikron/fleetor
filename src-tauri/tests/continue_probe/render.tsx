@@ -7,7 +7,7 @@ import { LastRunCard } from "../../../ui/src/components/LastRunCard";
 import { ReturningHome } from "../../../ui/src/components/ReturningHome";
 import { buildDraft } from "../../../ui/src/fleet/continueRun";
 import type { RunsView } from "../../../ui/src/fleet/useRuns";
-import { CARD, PLAN, RUNS } from "../../../ui/src/dev/continueFixtures";
+import { CARD, COUNTS, PLAN, RUNS } from "../../../ui/src/dev/continueFixtures";
 
 const noop = () => {};
 const view: RunsView = {
@@ -33,7 +33,14 @@ process.stdout.write(
     blocked: card({ cannot_reopen: "worker-2’s session is no longer on disk, so there is nothing to resume" }),
     running: card({}, true),
     home: renderToStaticMarkup(
-      <ReturningHome runs={view} card={CARD} onContinue={noop} onNewGoal={noop} onShowFleet={noop} />,
+      <ReturningHome
+        runs={view}
+        card={CARD}
+        initialCounts={COUNTS}
+        onContinue={noop}
+        onNewGoal={noop}
+        onShowFleet={noop}
+      />,
     ),
     confirm: renderToStaticMarkup(<DeleteConfirm label="Fuzz" plan={PLAN} onCancel={noop} onConfirm={noop} />),
     confirm_nothing_kept: renderToStaticMarkup(

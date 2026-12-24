@@ -29,12 +29,16 @@ fn the_card_leads_with_the_handoff_and_continue() {
     let card = markup(&all, "card");
     assert!(card.contains("Hand-written config files load without errors"), "{card}");
     assert!(
-        card.contains("orch → you") && card.contains("I&#x27;d start the next round there"),
+        card.contains("orch:</span>") && card.contains("I&#x27;d start the next round there"),
         "{card}"
     );
     assert!(
-        card.contains("4 done") && card.contains("2 open") && card.contains("3 receipts passed")
+        card.contains("done <span class=\"mono\">4</span>")
+            && card.contains("open <span class=\"mono\">2</span>")
+            && card.contains("receipts passed <span class=\"mono\">3</span>"),
+        "{card}"
     );
+    assert!(card.contains("<span class=\"mono\">orch</span> Claude Code · opus"), "{card}");
     assert!(card.contains("reopened 1×"));
     assert!(card.contains(">Continue this goal</button>") && card.contains(">New goal</button>"));
     assert!(!card.contains("Read the review"), "no review link until S6 can build one");
@@ -47,8 +51,8 @@ fn a_card_that_cannot_continue_says_why_and_offers_new_goal() {
     let card = markup(&all, "blocked");
     assert!(card.contains("Can’t continue: worker-2’s session is no longer on disk"), "{card}");
     assert!(card.contains("disabled=\"\">Continue this goal"), "Continue is not clickable: {card}");
-    assert!(card.contains("last-run__primary\">New goal"), "New goal is primary: {card}");
-    assert!(!card.contains("orch → you"), "{card}");
+    assert!(card.contains("last-run__btn--pri\">New goal"), "New goal is primary: {card}");
+    assert!(!card.contains("orch:</span>"), "{card}");
 }
 
 #[test]
@@ -70,7 +74,7 @@ fn a_history_row_that_cannot_reopen_offers_no_open() {
     assert!(!closed.contains(">Open<"), "{closed}");
     assert!(closed.contains("Its log and transcripts are intact"));
     let open = rows.iter().find(|r| r.contains("Fuzz target")).unwrap();
-    assert!(open.contains(">Open<") && open.contains("reopened 2×"), "{open}");
+    assert!(open.contains(">Open<") && open.contains("3 done · 1 open"), "{open}");
 }
 
 #[test]

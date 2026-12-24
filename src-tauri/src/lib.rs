@@ -214,6 +214,7 @@ pub fn run() {
             fleet::run_delete,
             fleet::run_delete_plan,
             fleet::run_card,
+            fleet::run_counts,
             fleet::run_export,
             fleet::scoreboard_setups,
             fleet::scoreboard_setup_detail,

@@ -41,7 +41,7 @@ export function DeleteConfirm({ label, plan, error, busy, onCancel, onConfirm }:
         <button className="delete-confirm__delete" onClick={() => onConfirm(take)} disabled={!plan || busy}>
           {busy ? "Deleting…" : "Delete"}
         </button>
-        <button onClick={onCancel} disabled={busy} autoFocus>
+        <button onClick={onCancel} disabled={busy}>
           Keep
         </button>
       </span>

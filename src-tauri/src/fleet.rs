@@ -2970,6 +2970,14 @@ pub fn run_card(id: String) -> Result<crate::continuing::RunCard, String> {
     crate::continuing::card(&runs::runs_dir(layout().root()), &id)
 }
 
+/// History rows' task counts (D-305's home).
+#[tauri::command(async)]
+pub fn run_counts(
+    ids: Vec<String>,
+) -> std::collections::HashMap<String, crate::continuing::Counts> {
+    crate::continuing::row_counts(&runs::runs_dir(layout().root()), &ids)
+}
+
 /// What deleting a row would remove and keep, for its confirm (D-446).
 #[tauri::command(async)]
 pub fn run_delete_plan(id: String) -> Result<crate::lineage::DeletePlan, String> {

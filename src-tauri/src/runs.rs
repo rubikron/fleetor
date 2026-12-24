@@ -1477,7 +1477,7 @@ fn reopen_blocker(runs: &Path, id: &str) -> Option<String> {
         .and_then(|dir| manifest_of(&dir))
         .is_some_and(|m| m.get("run").and_then(|r| r.get("clone")).is_some_and(|c| c.is_string()));
     if !cloned {
-        return Some("made before fleets ran in their own copy of the repo (D-447)".into());
+        return Some("made before fleets had their own copy of the repo (D-447)".into());
     }
 
     // **The seats come from the lineage, not from this run alone.**
