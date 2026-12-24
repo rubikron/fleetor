@@ -210,19 +210,25 @@ impl FleetSeats {
         self
     }
 
-    /// Append one worker seat (D-247). Slots are never reused.
-    fn add_seat(&mut self) -> Result<(u8, SeatChoice), String> {
+    /// Append one worker seat (D-247). Slots are never reused. `pick` gets the live
+    /// worker count and answers with D-248's pick; with none, the seat copies the
+    /// last live worker.
+    fn add_seat(
+        &mut self,
+        pick: impl FnOnce(usize) -> Option<SeatChoice>,
+    ) -> Result<(u8, SeatChoice), String> {
         if self.workers.len() >= usize::from(SEAT_CEILING) {
             return Err(format!(
                 "this fleet is at its ceiling of {SEAT_CEILING} worker seats — reassign the work \
                  to a worker you have, or ask the operator to raise the ceiling"
             ));
         }
-        // TODO(S4): fleet::pick_seat (D-248) replaces this copy.
-        let choice = self.live().last().map_or_else(
-            || SeatChoice { harness: self.orch.harness.clone(), model: None },
-            |(_, seat)| seat.clone(),
-        );
+        let choice = pick(self.live().count()).unwrap_or_else(|| {
+            self.live().last().map_or_else(
+                || SeatChoice { harness: self.orch.harness.clone(), model: None },
+                |(_, seat)| seat.clone(),
+            )
+        });
         self.workers.push(Some(choice.clone()));
         Ok((self.workers.len() as u8, choice))
     }
@@ -793,6 +799,9 @@ pub struct GateHold {
     from_spec: AtomicBool,
     /// The last pre-fill the gate offered, recorded with the run it launches (D-248).
     picks: Mutex<BTreeMap<String, crate::seat_pick::Pick>>,
+    /// The Scoreboard rows that pre-fill read, so `fleet seat add` picks from the
+    /// same evidence without reading the Scoreboard on the delivery loop (D-331).
+    rows: Mutex<Vec<fleetor_core::scoreboard::SetupRow>>,
     /// The next fleet's limits (D-259).
     limits: Mutex<crate::limits::Limits>,
     /// Hosts the operator added for the next fleet's workers, beside D-233's (D-263).
@@ -814,6 +823,19 @@ impl GateHold {
         let mut held = self.held();
         *held = Some(seats.clone());
         seats
+    }
+
+    /// The harnesses this machine can seat, from the probe the gate already ran.
+    fn available(&self) -> Vec<crate::seat_pick::Available> {
+        let (readings, _) = self.harnesses.read();
+        readings
+            .iter()
+            .filter(|r| r.login.can_take_a_seat())
+            .map(|r| crate::seat_pick::Available {
+                name: r.harness.name.to_string(),
+                orchestrator: r.harness.takes_the_operators_seat(),
+            })
+            .collect()
     }
 
     /// Keep what a probe said until there is a feed for it.
@@ -1523,7 +1545,11 @@ fn build(
         app_rx,
         store.clone(),
         gauges.clone(),
-        seat_adder(seats.clone()),
+        seat_adder(
+            seats.clone(),
+            gate.available(),
+            gate.rows.lock().map(|r| r.clone()).unwrap_or_default(),
+        ),
     );
     // The hub takes its own clone; `fleet_roster` sends into the original (see the
     // `Fleet::app` doc).
@@ -1586,13 +1612,21 @@ fn build(
     })
 }
 
-/// What [`AppCommand::AddSeat`] does: append to the running fleet's seats. The
-/// pane spawns through [`spawn_pane`] like any other.
+/// What [`AppCommand::AddSeat`] does: append to the running fleet's seats, picked
+/// by D-248 from what the gate read at launch (D-331). The pane spawns through
+/// [`spawn_pane`] like any other.
 fn seat_adder(
     seats: Arc<Mutex<FleetSeats>>,
+    available: Vec<crate::seat_pick::Available>,
+    rows: Vec<fleetor_core::scoreboard::SetupRow>,
 ) -> impl Fn() -> Result<AddedSeat, String> + Send + 'static {
     move || {
-        let (slot, choice) = running(&seats).add_seat()?;
+        let pick = |spread| {
+            let role = fleetor_core::scoreboard::Role::Worker;
+            crate::seat_pick::pick_seat(role, &available, &rows, spread)
+                .map(|p| SeatChoice { harness: p.harness, model: p.model })
+        };
+        let (slot, choice) = running(&seats).add_seat(pick)?;
         Ok(AddedSeat { pane: PaneId::Worker(slot), harness: choice.harness, model: choice.model })
     }
 }
@@ -2741,15 +2775,7 @@ pub fn fleet_seat_picks(
     state: State<'_, FleetState>,
     gate: State<'_, Arc<GateHold>>,
 ) -> Result<BTreeMap<String, crate::seat_pick::Pick>, String> {
-    let (readings, _) = gate.harnesses.read();
-    let available: Vec<crate::seat_pick::Available> = readings
-        .iter()
-        .filter(|r| r.login.can_take_a_seat())
-        .map(|r| crate::seat_pick::Available {
-            name: r.harness.name.to_string(),
-            orchestrator: r.harness.takes_the_operators_seat(),
-        })
-        .collect();
+    let available = gate.available();
     let all = fleetor_core::scoreboard::Filter { repo: None, since_ms: None };
     let view = with_live_run(&state, |live, runs| {
         crate::scoreboard::setups_cached(crate::scoreboard::cache(), runs, live, &all)
@@ -2765,6 +2791,7 @@ pub fn fleet_seat_picks(
         }
     }
     *gate.picks.lock().map_err(|e| e.to_string())? = picks.clone();
+    *gate.rows.lock().map_err(|e| e.to_string())? = view.setups.rows;
     Ok(picks)
 }
 
@@ -3687,29 +3714,43 @@ mod tests {
     }
 
     #[test]
-    fn an_added_seat_takes_the_next_slot_and_copies_the_last_live_worker() {
+    fn an_added_seat_takes_the_next_slot_and_copies_the_last_live_worker_without_a_pick() {
         let mut seats = FleetSeats::unpicked();
         seats.workers[2] = codex_on("m3");
-        let (slot, choice) = seats.add_seat().expect("below the ceiling");
+        let (slot, choice) = seats.add_seat(|_| None).expect("below the ceiling");
         assert_eq!((slot, Some(choice)), (4, codex_on("m3")));
 
         seats.workers[1] = None;
         seats.workers[3] = None;
-        assert_eq!(seats.add_seat().expect("below the ceiling").0, 5, "no slot is reused");
+        assert_eq!(seats.add_seat(|_| None).expect("below the ceiling").0, 5, "no slot is reused");
         assert!(seats.is_off(PaneId::Worker(2)));
 
         seats.workers.iter_mut().for_each(|seat| *seat = None);
-        let (_, choice) = seats.add_seat().unwrap();
+        let (_, choice) = seats.add_seat(|_| None).unwrap();
         assert_eq!(choice, SeatChoice { harness: "claude-code".into(), model: None });
+    }
+
+    #[test]
+    fn an_added_seat_takes_the_pick_spread_by_the_live_workers() {
+        let mut seats = FleetSeats::unpicked();
+        let available = vec![
+            crate::seat_pick::Available { name: "claude-code".into(), orchestrator: true },
+            crate::seat_pick::Available { name: "codex".into(), orchestrator: false },
+        ];
+        let adder = seat_adder(Arc::new(Mutex::new(seats.clone())), available, Vec::new());
+        let added = adder().expect("below the ceiling");
+        assert_eq!((added.pane, added.harness.as_str()), (PaneId::Worker(4), "codex"));
+        let (_, choice) = seats.add_seat(|spread| codex_on(&format!("m{spread}"))).unwrap();
+        assert_eq!(Some(choice), codex_on("m3"), "the pick sees three live workers");
     }
 
     #[test]
     fn a_seat_is_refused_at_the_ceiling() {
         let mut seats = FleetSeats::unpicked();
         for _ in DEFAULT_WORKERS..SEAT_CEILING {
-            seats.add_seat().expect("below the ceiling");
+            seats.add_seat(|_| None).expect("below the ceiling");
         }
-        let why = seats.add_seat().expect_err("the ceiling");
+        let why = seats.add_seat(|_| None).expect_err("the ceiling");
         assert!(why.contains("ceiling of 8") && why.contains("reassign"), "{why}");
         assert_eq!(seats.workers.len(), usize::from(SEAT_CEILING));
     }
@@ -3760,7 +3801,7 @@ mod tests {
         let added = rx.blocking_recv().expect("answered").expect("below the ceiling");
         assert_eq!(added.pane, PaneId::Worker(4));
         assert_eq!(added.harness, "claude-code");
-        assert_eq!(added.model.as_deref(), Some("claude-opus-4"));
+        assert_eq!(added.model, None, "D-248's pick with no evidence, not worker-3's model");
         assert_eq!(snapshot(fleet).unwrap().seats.last().unwrap(), "worker-4");
     }
 
