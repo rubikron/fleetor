@@ -5,7 +5,7 @@ status: **picked 2026-12-23 (D-340–D-344).** Consumers (S4, S5, S6, S7) code a
 ## Settled
 
 - **The event log is the record.** Every write is a `FleetEvent` in the run's `_shell/state.db`; the order is a fold of those events, like the task board. `_shell/order.md` is regenerated after every write for agents to read, and is archived into `runs/<id>/` with the run. Editing `order.md` by hand changes nothing.
-- **Verb:** `fleet order draft <path>` replaces the whole draft (before approval), `fleet order amend --seats <s,…> <path>` proposes a numbered amendment (after approval), `fleet order show` prints the current order. No agent can approve.
+- **Verb:** `fleet order draft <path>` replaces the whole draft (before approval), `fleet order amend --seats <s,…> <path>` proposes a numbered amendment (after approval), `fleet order show` prints the current order. No agent can approve. Hidden `fleet order intent` and `fleet order approve` exist for a scripted operator in debug builds only (D-346).
 - **Operator-only acts** (Tauri commands, recorded as `Operator`): edit intent, Approve, Accept / Reject an amendment, Shelve. The hub refuses these from any pane.
 - **Approve** names the draft number it approves; the hub refuses if a newer draft exists. It records `OrderApproved { draft }`, and the UI then broadcasts one operator message to every seat.
 - **Amendments** are numbered by the hub, name the seats they affect, and stay `pending` until the operator accepts or rejects. An accepted amendment becomes the order's body; the approved draft stays in the log.

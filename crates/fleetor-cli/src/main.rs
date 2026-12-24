@@ -168,6 +168,20 @@ enum OrderCmd {
     Draft { path: std::path::PathBuf },
     /// Print the order as it stands.
     Show,
+    /// Operator only, debug builds (D-346): set the intent, as the panel does.
+    #[command(hide = true)]
+    Intent {
+        #[arg(long)]
+        purpose: Option<String>,
+        #[arg(long)]
+        end_state: Option<String>,
+    },
+    /// Operator only, debug builds (D-346): approve, as the panel's button does.
+    #[command(hide = true)]
+    Approve {
+        #[arg(long)]
+        draft: Option<u64>,
+    },
 }
 
 /// What `fleet task` does. Flat flags, never JSON.
@@ -406,6 +420,12 @@ fn run() -> Result<ExitCode> {
             Op::Order { action: OrderAction::Draft { text } }
         }
         Command::Order { action: OrderCmd::Show } => Op::Order { action: OrderAction::Show },
+        Command::Order { action: OrderCmd::Intent { purpose, end_state } } => {
+            Op::Order { action: OrderAction::Intent { purpose, end_state } }
+        }
+        Command::Order { action: OrderCmd::Approve { draft } } => {
+            Op::Order { action: OrderAction::Approve { draft } }
+        }
         Command::Roster => Op::Roster,
         Command::Whoami => unreachable!("handled above"),
     };
@@ -1015,6 +1035,17 @@ mod tests {
         let names: Vec<String> =
             Cli::command().get_subcommands().map(|c| c.get_name().to_string()).collect();
         assert_eq!(names, fleetor_core::brief::VERBS.to_vec());
+    }
+
+    /// The operator's order acts parse for the test runner but are never taught (D-346).
+    #[test]
+    fn the_operator_order_acts_are_hidden() {
+        let cli = Cli::try_parse_from(["fleet", "order", "approve", "--draft", "3"]).unwrap();
+        assert!(matches!(cli.command, Command::Order { action: OrderCmd::Approve { draft: Some(3) } }));
+        let cli = Cli::try_parse_from(["fleet", "order", "intent", "--purpose", "p", "--end-state", "e"]).unwrap();
+        assert!(matches!(cli.command, Command::Order { action: OrderCmd::Intent { .. } }));
+        let order = Cli::command().find_subcommand("order").unwrap().clone().render_help().to_string();
+        assert!(!order.contains("approve") && !order.contains("intent"), "{order}");
     }
 
     /// A model writing `fleet send 2 take the parser` must not lose "the parser".
