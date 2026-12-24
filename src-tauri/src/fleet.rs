@@ -1384,6 +1384,9 @@ fn teardown(slot: &mut Option<Fleet>, registry: &Arc<PaneRegistry>) {
         drop(fleet.recorder.take());
     }
     crate::needs_you::open(None);
+    if let Ok(mut slot) = ORDER_HUB.lock() {
+        *slot = None;
+    }
     crate::pty::kill_all(registry);
     if let Some(fleet) = slot.take() {
         fleet.shutdown.notify_one();
@@ -1593,6 +1596,10 @@ fn build(
     );
 
     crate::needs_you::open(Some(dir.join(crate::needs_you::FILE)));
+    if let Ok(mut slot) = ORDER_HUB.lock() {
+        *slot = Some((hub.clone(), rt.handle().clone()));
+    }
+    crate::needs_you::on_resolved("amend:", decide_amendment);
     Ok(Fleet {
         rt,
         store,
@@ -2196,7 +2203,30 @@ fn as_operator(state: &State<'_, FleetState>, op: Op, idle: &str) -> Result<OpRe
         let fleet = guard.as_ref().ok_or(idle)?;
         (fleet.hub.clone(), fleet.rt.handle().clone())
     };
-    Ok(handle.block_on(hub.handle(PaneId::Operator, op)))
+    Ok(operator_op_on(&hub, &handle, op))
+}
+
+fn operator_op_on(hub: &Arc<Hub>, handle: &tokio::runtime::Handle, op: Op) -> OpResult {
+    handle.block_on(hub.handle(PaneId::Operator, op))
+}
+
+/// The live fleet's hub, for a needs-you resolution, which arrives with no state.
+static ORDER_HUB: Mutex<Option<(Arc<Hub>, tokio::runtime::Handle)>> = Mutex::new(None);
+
+/// Accept or Reject picked on an `amend:<n>` item: the same decide the panel
+/// sends (D-348). The message to orch is the choice's draft in the composer.
+fn decide_amendment(resolution: &crate::needs_you::Resolution) {
+    let Some(n) = resolution.key.strip_prefix("amend:").and_then(|n| n.parse().ok()) else {
+        return;
+    };
+    let Some((hub, handle)) = ORDER_HUB.lock().ok().and_then(|slot| slot.clone()) else {
+        return;
+    };
+    let accept = resolution.choice == "accept";
+    let op = Op::Order { action: OrderAction::Decide { n, accept } };
+    if let OpResult::Error { message } = operator_op_on(&hub, &handle, op) {
+        eprintln!("needs-you: amendment {n} was not decided: {message}");
+    }
 }
 
 /// Every chain entry for the Tasks view, and whether it can be written to.
