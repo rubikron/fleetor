@@ -13,19 +13,19 @@ A new user goes from opening the app to agents working in under two minutes: a f
 
 ### Technical
 
-- [ ] **First checkpoint: scout-mode spike** per harness (Claude Code, codex, opencode): can a worker be made read-only and later switched to write without a restart? Version-stamped notes in `docs/notes/scout-mode-notes.md`. If a harness can't, its workers spawn at approval instead (D-250's reverse condition).
-- [ ] First screen: native folder picker with "new folder", a goal box, Start. The current seat pickers move behind "change" on one collapsed fleet line (D-250, D-194 amended). The all-not-installed state still renders (D-194 test).
-- [ ] Start launches orch and the workers; the goal is delivered to orch as the operator's message. No other message is sent by the app (D-110).
-- [ ] Seats filled by orch's pick from available plans and Scoreboard evidence (D-248); the operator can override on the fleet line.
-- [ ] On the order's approval event (WP-42), scouts switch to build.
-- [ ] Limits (D-259): per-run caps on spend, wall-clock and attempts, enforced outside the agent; a breach raises a needs-you item (S5's contract) and stops the block, never kills a message in flight.
-- [ ] Measured: time from app open to first agent turn, on a machine with one CLI logged in.
+- [x] **First checkpoint: scout-mode spike** per harness (Claude Code, codex, opencode): can a worker be made read-only and later switched to write without a restart? Version-stamped notes in `docs/notes/scout-mode-notes.md`. If a harness can't, its workers spawn at approval instead (D-250's reverse condition). Dropped (D-361).
+- [x] First screen: native folder picker with "new folder", a goal box, Start. The current seat pickers move behind "change" on one collapsed fleet line (D-250, D-194 amended). The all-not-installed state still renders (D-194 test). The goal moved to orch's chat (D-360).
+- [x] Start launches orch and the workers; the goal is delivered to orch as the operator's message. No other message is sent by the app (D-110). The goal is the operator's first message in orch's chat (D-360).
+- [x] Seats filled by orch's pick from available plans and Scoreboard evidence (D-248); the operator can override on the fleet line.
+- [x] On the order's approval event (WP-42), scouts switch to build. Dropped (D-361).
+- [x] Limits (D-259): per-run caps on spend, wall-clock and attempts, enforced outside the agent; a breach raises a needs-you item (S5's contract) and stops the block, never kills a message in flight. Needs-you items: D-366.
+- [x] Measured: time from app open to first agent turn, on a machine with one CLI logged in. About 11 s of machine time (`first-turn-timing-notes.md`).
 
-- [ ] Browser access at setup (D-263): the fleet line's "change" offers network access per run: the D-233 defaults, plus hosts the operator adds (docs sites, localhost, github.com). Optionally a browser tool for workers; spike first which harnesses can take one inside the sandbox (`docs/notes/browser-access-notes.md`).
+- [x] Browser access at setup (D-263): the fleet line's "change" offers network access per run: the D-233 defaults, plus hosts the operator adds (docs sites, localhost, github.com). Optionally a browser tool for workers; spike first which harnesses can take one inside the sandbox (`docs/notes/browser-access-notes.md`). No browser tool (D-365).
 
 ### Semantic
 
-- [ ] A first-time user never sees a model picker unless they ask for it.
+- [x] A first-time user never sees a model picker unless they ask for it.
 
 ## Invariant guardrails
 
@@ -54,8 +54,8 @@ First checkpoint: the scout-mode spike per harness, spike-first (building.md §4
 
 ## Session exit checklist
 
-- [ ] Spike notes committed, version-stamped, indexed in `docs/README.md`.
-- [ ] Decision file for every default that moved.
+- [x] Spike notes committed, version-stamped, indexed in `docs/README.md`.
+- [x] Decision file for every default that moved.
 - [ ] This doc: status → landed, "How it landed"; `00-index.md` row updated last.
 
 ## How it landed
