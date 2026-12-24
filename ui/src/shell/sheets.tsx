@@ -12,7 +12,8 @@ export type SheetView = "feed" | "tasks" | "integration" | "history" | "scoreboa
 export type SheetEntry =
   | { kind: "view"; view: SheetView }
   | { kind: "seat"; pane: PaneId }
-  | { kind: "review"; run: string; label: string };
+  | { kind: "review"; run: string; label: string }
+  | { kind: "share"; run: string; label: string };
 
 export type SheetWidth = "seat" | "wide";
 

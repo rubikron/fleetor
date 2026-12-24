@@ -18,6 +18,7 @@ import { continueRun } from "./fleet/continueRun";
 import { useLastRunCard } from "./fleet/useLastRunCard";
 import { RunHistory } from "./components/RunHistory";
 import { RunReview } from "./components/RunReview";
+import { RunShareCard } from "./receipt/RunShareCard";
 import { Scoreboard } from "./components/Scoreboard";
 import { useScoreboard } from "./fleet/useScoreboard";
 import { FeedView } from "./components/FeedView";
@@ -73,7 +74,7 @@ const SHEET_TITLE: Record<SheetView, string> = {
 };
 
 const entryLabel = (entry: SheetEntry): string =>
-  entry.kind === "view" ? SHEET_TITLE[entry.view] : entry.kind === "review" ? "Review" : entry.pane;
+  entry.kind === "view" ? SHEET_TITLE[entry.view] : entry.kind === "seat" ? entry.pane : entry.kind === "review" ? "Review" : "Share card";
 
 export function App() {
   // The canvas. Always Home at launch: no fleet is running yet.
@@ -453,7 +454,21 @@ export function App() {
         modes={modes}
       />
     ) : top.kind === "review" ? (
-      <RunReview run={top.run} label={top.label} backLabel={backLabel} onBack={sheets.pop} />
+      <RunReview
+        run={top.run}
+        label={top.label}
+        backLabel={backLabel}
+        onBack={sheets.pop}
+        headActions={
+          <button type="button" className="btn" onClick={() => pushSheet({ ...top, kind: "share" })}>
+            Share card
+          </button>
+        }
+      />
+    ) : top.kind === "share" ? (
+      <Sheet width="wide" title="Share card" meta={top.label} backLabel={backLabel} onBack={sheets.pop}>
+        <RunShareCard run={top.run} />
+      </Sheet>
     ) : (
       <Sheet width="wide" title={SHEET_TITLE[top.view]} backLabel={backLabel} onBack={sheets.pop}>
         {renderView(top.view)}

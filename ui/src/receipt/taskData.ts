@@ -7,6 +7,7 @@ import type { TaskStoreInfo } from "../fleet/useFleet";
 import type { TaskCardData } from "./card";
 
 const HARNESS: Record<string, string> = { "claude-code": "Claude Code" };
+export const harnessName = (id: string) => HARNESS[id] ?? id;
 
 /// Null when the task has no receipt.
 export function taskCardData(
@@ -32,7 +33,7 @@ export function taskCardData(
     repo: store?.target.split("/").filter(Boolean).pop() ?? null,
     goal: goal?.block.outcome ?? null,
     seat: event.from,
-    harness: pane ? (HARNESS[pane.harness] ?? pane.harness) : null,
+    harness: pane ? harnessName(pane.harness) : null,
     model: pane?.model ?? null,
     at: event.at,
     check: receipt.check,
