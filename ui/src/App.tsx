@@ -27,10 +27,13 @@ import { usePaneJump } from "./ui/usePaneJump";
 import { useWindowState } from "./ui/useWindowState";
 import { useTheme } from "./ui/useTheme";
 import { FleetPanes } from "./shell/FleetPanes";
-import { Canvas, Panel, SeatSheet, StopFleet } from "./shell/Canvas";
+import { Canvas, Panel, SeatSheet, StopConfirm, type PaneModes } from "./shell/Canvas";
+import type { PaneMode } from "./shell/ChatView";
 import { NeedsYouStrip, SeatRows, type NeedsYouActions } from "./shell/Overview";
-import { ActivityLanes, GoalTiles, useActivity } from "./shell/Pictures";
+import { ActivityLanes, GoalTiles, tileState, useActivity } from "./shell/Pictures";
+import { StatusBar, usePlanUsage } from "./shell/StatusBar";
 import { useNow } from "./components/TaskBoard";
+import { currentTask, ownedBy } from "./components/MissionControl";
 import { useNeedsYou, type NeedsYouItem } from "./fleet/needsYou";
 import { setDraft } from "./fleet/composerDraft";
 import { replayBoard } from "./fleet/board";
@@ -84,6 +87,8 @@ export function App() {
   const [statuses, setStatuses] = useState<Record<PaneId, PaneStatus>>({});
   const [selectedPane, setSelectedPane] = useState<PaneId>(ORCH);
   const [unreadPanes, setUnreadPanes] = useState<Set<PaneId>>(() => new Set());
+  // Chat is each pane's default view; Terminal is one click away (D-383).
+  const [paneModes, setPaneModes] = useState<Record<PaneId, PaneMode>>({});
   const fleet = useFleet();
   const runs = useRuns();
   const refreshRuns = runs.refresh;
@@ -154,6 +159,7 @@ export function App() {
     (pane: PaneId) => {
       setView("fleet");
       openSeat(pane);
+      setPaneModes((m) => ({ ...m, [pane]: "terminal" }));
       window.setTimeout(() => paneFocusRegistry.current[pane]?.(), 0);
     },
     [openSeat],
@@ -232,13 +238,29 @@ export function App() {
     setStatuses((prev) => ({ ...prev, [pane]: "dead" }));
   }, []);
 
+  const [stopAsk, setStopAsk] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const stop = useCallback(async () => {
-    await stopFleet();
-    setStopped(true);
-    setStarted(false);
-    closeSheets();
-    refreshRuns();
+    setStopping(true);
+    try {
+      await stopFleet();
+      setStopped(true);
+      setStarted(false);
+      closeSheets();
+      refreshRuns();
+    } finally {
+      setStopping(false);
+      setStopAsk(false);
+    }
   }, [closeSheets, refreshRuns]);
+  useEffect(() => {
+    if (!stopAsk) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setStopAsk(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [stopAsk]);
 
   // The workers this fleet placed. One list, so a growing fleet (WP-40) changes only this.
   const seats = useMemo(() => WORKER_SLOTS.map(workerPane).filter((p) => !off.has(p)), [off]);
@@ -248,6 +270,17 @@ export function App() {
   const [needsError, setNeedsError] = useState<string | null>(null);
   const activity = useActivity(started && view === "fleet");
   const now = useNow();
+  const modes: PaneModes = {
+    mode: (pane) => paneModes[pane] ?? "chat",
+    setMode: (pane, mode) => setPaneModes((m) => ({ ...m, [pane]: mode })),
+    now,
+  };
+  const usage = usePlanUsage(started);
+  const taskRecords = useMemo(
+    () => board.filter((r) => r.block.kind === "task" && r.status !== "dropped" && r.status !== "removed"),
+    [board],
+  );
+  const acceptedCount = taskRecords.filter((r) => tileState(r, git) === "accepted").length;
   const hotSeats = useMemo(() => new Set(needs.flatMap((i) => (i.seat ? [i.seat] : []))), [needs]);
   const focusComposer = (pane: PaneId) =>
     window.setTimeout(() => {
@@ -294,7 +327,18 @@ export function App() {
     </Panel>
   ) : (
     <div className="panel overview">
-      <NeedsYouStrip items={needs} act={act} actions={started && <StopFleet seats={1 + seats.length} onStop={stop} />} />
+      <NeedsYouStrip
+        items={needs}
+        act={act}
+        actions={
+          started && (
+            <button type="button" className="btn" onClick={() => setStopAsk(true)}>
+              Stop fleet
+            </button>
+          )
+        }
+        notice={stopAsk && <StopConfirm stopping={stopping} onConfirm={() => void stop()} onCancel={() => setStopAsk(false)} />}
+      />
       {needsError && <p className="needs__error">{needsError}</p>}
       <ActivityLanes activity={activity} seats={seats} now={now} />
       <GoalTiles board={board} git={git} hotSeats={hotSeats} onOpenTask={openTask} />
@@ -346,9 +390,14 @@ export function App() {
       <SeatSheet
         pane={top.pane}
         identity={fleet.panes[top.pane]}
+        task={(() => {
+          const held = currentTask(ownedBy(board, top.pane, fleet.taskStore?.lineage));
+          return held ? `#${held.number} ${held.block.outcome}` : undefined;
+        })()}
         off={off.has(top.pane)}
         backLabel={backLabel}
         onBack={sheets.pop}
+        modes={modes}
       />
     ) : (
       <Sheet width="wide" title={SHEET_TITLE[top.view]} backLabel={backLabel} onBack={sheets.pop}>
@@ -383,7 +432,7 @@ export function App() {
           />
           <main className="workspace">
             <div className={`stage-view ${view === "fleet" ? "" : "is-hidden"}`}>
-              <Canvas panel={panel} />
+              <Canvas panel={panel} modes={modes} orch={fleet.panes[ORCH]} />
             </div>
             <div className={`stage-view ${view === "home" ? "" : "is-hidden"}`}>
               <Homepage
@@ -420,6 +469,16 @@ export function App() {
             />
           </main>
         </div>
+        {started && (
+          <StatusBar
+            usage={usage}
+            workers={seats.length}
+            accepted={acceptedCount}
+            tasks={taskRecords.length}
+            startedMs={runs.runs.find((r) => r.state === "running")?.started_ms}
+            now={now}
+          />
+        )}
       </div>
     </SheetsProvider>
   );
