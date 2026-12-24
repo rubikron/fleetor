@@ -24,10 +24,13 @@ function span(ms: number): string {
 export function headLine(r: Review | null, now = new Date()): string {
   if (!r?.ended_ms) return "Review";
   const parts = [`ended ${clock(r.ended_ms, now)}`];
-  if (r.started_ms) {
+  // A reopened sitting records its lineage's start, so this spans the lineage.
+  const ran = r.started_ms ? r.ended_ms - r.started_ms : null;
+  if (ran !== null) {
     const seats = r.seats ? ` with ${r.seats} seat${r.seats === 1 ? "" : "s"}` : "";
-    parts.push(`ran ${span(r.ended_ms - r.started_ms)}${seats}`);
+    parts.push(`ran ${span(ran)}${seats}`);
   }
+  if (r.sittings && r.sittings > 1) parts.push(`${r.sittings} sittings`);
   return parts.join(" · ");
 }
 

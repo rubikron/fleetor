@@ -67,6 +67,8 @@ export interface Review {
   started_ms?: number | null;
   ended_ms?: number | null;
   seats?: number;
+  /// Sittings covered: a reopened goal's newest sitting covers its lineage.
+  sittings?: number;
 }
 
 export interface StandingOrderEntry {

@@ -300,6 +300,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-404](D-404.md) | launch | alive | standing orders live in targets/<slug>/standing-orders.json, start from templates, and are retired not deleted |
 | [D-405](D-405.md) | launch | alive | the review opens as a shell sheet from All runs and from the stopped run's panel; a dev route shows it with sample data |
 | [D-406](D-406.md) | launch | alive | the Land press merges exactly what the bar showed; refuses on a mid-merge folder or a file in the way; undoes a merge git stops and reports why |
+| [D-407](D-407.md) | launch | alive | a reopened goal's newest sitting reviews its whole lineage; an older sitting reviews itself |
 | [D-440](D-440.md) | WP-46 | alive | Continue reopens the same panes and pre-fills orch's message box with a draft from the goal, open tasks and accepted findings; nothing is sent until the operator sends it |
 | [D-441](D-441.md) | WP-46 | alive | a reopened seat comes back exactly as it was left, posture and phase included; Continue starts no new order round |
 | [D-442](D-442.md) | WP-46 | alive | integration worktrees and branches are per session; S4's clone layout (D-362) builds them and S8 consumes it |
