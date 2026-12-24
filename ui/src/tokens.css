@@ -1,28 +1,40 @@
 /* Design tokens: role names (D-300). Components read these, never raw values.
-   Names are final; values follow the gate-1 direction (D-302) and the D-208
-   warm palette, no blue. Kept by S1. */
+   Names are final; values follow the approved spec (D-307,
+   docs/notes/design/prototype.html): warm-tinted neutrals, a muted orange
+   accent, no blue. Text pairs pass WCAG AA. Kept by S1. */
 
 :root {
-  /* Depths (D-258, D-302): rail darkest, then canvas, panel, raised. */
-  --rail: #1b1813;
-  --titlebar: #1b1813;
-  --canvas: #201d18;
-  --panel: #24201a;
-  --raised: #2b2620; /* cards, inputs and rows lifted off a panel */
+  /* Depths (D-307): the chat sits on canvas; the sidebar, right panel and top bars on panel. */
+  --rail: #1c1612;
+  --titlebar: #1c1612;
+  --canvas: #16110e;
+  --panel: #1c1612;
+  --raised: #29201a; /* the selected item, the active pill tab, a lifted row */
+  --field: #211a15; /* the composer, inputs, the Thinking pill */
+  --chip: #2a211b; /* inline code */
+  --bubble: #33241c; /* the operator's own message */
   --paper: #fbf8f3; /* the worktree viewer's page: light in both themes, as agent HTML assumes */
-  --hover: #29251e;
-  --active: #312c25;
+  --hover: #221b16;
+  --active: #29201a;
 
-  /* Signals: colour means needs-you (D-258). --needs-you is the only eye-catch. */
-  --needs-you: #d97757;
+  /* Lines (D-307): hairlines between panels and rows; field and control edges. */
+  --border-field: #3b2f26;
+  --border-control: #4b3d32; /* compact bordered buttons */
+
+  /* The accent (D-307): the main action, send, the active tab, the wordmark, progress. */
+  --accent: #c98564;
+  --on-accent: #1a120d;
+
+  /* Signals: needs-you is coral and always carries words (D-258, D-307). */
+  --needs-you: #d27c5a;
   --needs-you-wash: color-mix(in srgb, var(--needs-you) 13%, transparent);
   --aware: #c69a4e;
   --aware-wash: color-mix(in srgb, var(--aware) 14%, transparent);
   --passed: var(--fg); /* passed states are ink, not green (D-382) */
   --passed-wash: color-mix(in srgb, var(--fg) 8%, transparent);
   --error: #d66f66;
-  --on-signal: #1b1813; /* text on a filled signal; dark in both themes */
-  --focus-ring: var(--needs-you);
+  --on-signal: #1a120d; /* text on a filled signal; dark in both themes */
+  --focus-ring: var(--fg); /* focus is an ink border (#163) */
 
   /* Text and lines keep their names: --fg, --fg-dim, --fg-mute, --border,
      --border-soft. Type keeps --sans, --mono and the --t-* scale. */
@@ -38,7 +50,8 @@
   --space-7: 2rem;
   --space-8: 3rem;
 
-  --radius-lg: 0.5rem; /* panels and cards; --radius and --radius-sm stay */
+  --radius-lg: 0.5556rem; /* 10px: the composer and dialogs; --radius and --radius-sm stay */
+  --control-h: 1.5556rem; /* 28px: buttons, fields and selects in one row share it */
 
   /* Elevation (D-302): tone and hairlines, no shadows. */
   --elev-panel: none;
@@ -59,28 +72,41 @@
 
 /* Signals are deepened, not reused: each is also text, and must pass AA on cream. */
 :root[data-theme="light"] {
-  --rail: #efe7d8;
-  --titlebar: #efe7d8;
-  --canvas: #f7f2ea;
-  --panel: #fffaf2;
-  --raised: #ffffff;
-  --hover: #e9dfcd;
-  --active: #ded1b6;
-  --needs-you: #a84c2a;
-  --aware: #93691f;
-  --error: #b23f39;
+  --rail: #f4eee7;
+  --titlebar: #f4eee7;
+  --canvas: #fbf7f3;
+  --panel: #f4eee7;
+  --raised: #eae1d7;
+  --field: #f1eae2;
+  --chip: #ebe2d8;
+  --bubble: #f0e3da;
+  --hover: #efe7de;
+  --active: #eae1d7;
+  --border-field: #d9cdbf;
+  --border-control: #c9bbab;
+  --accent: #9f5f39;
+  --on-accent: #ffffff;
+  --needs-you: #a34a2c;
+  --aware: #7f5a1a;
+  --error: #a83a34;
 }
 
 /* Registered so the theme switch morphs them with the rest (styles.css, THEME MORPH). */
-@property --rail { syntax: "<color>"; inherits: true; initial-value: #1b1813; }
-@property --titlebar { syntax: "<color>"; inherits: true; initial-value: #1b1813; }
-@property --canvas { syntax: "<color>"; inherits: true; initial-value: #201d18; }
-@property --panel { syntax: "<color>"; inherits: true; initial-value: #24201a; }
-@property --raised { syntax: "<color>"; inherits: true; initial-value: #2b2620; }
-@property --hover { syntax: "<color>"; inherits: true; initial-value: #29251e; }
-@property --active { syntax: "<color>"; inherits: true; initial-value: #312c25; }
-@property --needs-you { syntax: "<color>"; inherits: true; initial-value: #d97757; }
+@property --rail { syntax: "<color>"; inherits: true; initial-value: #1c1612; }
+@property --titlebar { syntax: "<color>"; inherits: true; initial-value: #1c1612; }
+@property --canvas { syntax: "<color>"; inherits: true; initial-value: #16110e; }
+@property --panel { syntax: "<color>"; inherits: true; initial-value: #1c1612; }
+@property --raised { syntax: "<color>"; inherits: true; initial-value: #29201a; }
+@property --hover { syntax: "<color>"; inherits: true; initial-value: #221b16; }
+@property --active { syntax: "<color>"; inherits: true; initial-value: #29201a; }
+@property --needs-you { syntax: "<color>"; inherits: true; initial-value: #d27c5a; }
 @property --aware { syntax: "<color>"; inherits: true; initial-value: #c69a4e; }
+@property --field { syntax: "<color>"; inherits: true; initial-value: #211a15; }
+@property --chip { syntax: "<color>"; inherits: true; initial-value: #2a211b; }
+@property --bubble { syntax: "<color>"; inherits: true; initial-value: #33241c; }
+@property --border-field { syntax: "<color>"; inherits: true; initial-value: #3b2f26; }
+@property --border-control { syntax: "<color>"; inherits: true; initial-value: #4b3d32; }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #c98564; }
 @property --error { syntax: "<color>"; inherits: true; initial-value: #d66f66; }
 
 @media (prefers-reduced-motion: reduce) {
