@@ -7,7 +7,7 @@ import { monitorFlags } from "../fleet/flags";
 import type { StageGit } from "../fleet/stages";
 import { WORKER_SLOTS, workerPane, type ChainEntry, type ChainEvent, type PaneId, type PaneIdentityMap, type TaskAction, type TimelineExtra } from "../fleet/types";
 import type { TaskStoreInfo } from "../fleet/useFleet";
-import { ShareCardSheet } from "../receipt/ShareCardSheet";
+import { ShareCardView } from "../receipt/ShareCardView";
 import { taskCardData } from "../receipt/taskData";
 import { Actions } from "./TaskActions";
 import {
@@ -588,6 +588,8 @@ export function TaskPage({
   const tasks = isTask ? [] : (byGoal(board).find((g) => g.goal?.number === record.number)?.tasks ?? []);
   const live = tasks.filter((t) => t.status !== "removed");
 
+  if (sharing && card) return <ShareCardView kind="task" data={card} onClose={() => setSharing(false)} />;
+
   return (
     <article className="task-page">
       <div className="task-page__main">
@@ -816,7 +818,6 @@ export function TaskPage({
           {record.creator} · <span className="mono">{dayClock(chain[0].at)}</span>
         </Fact>
       </aside>
-      {sharing && card && <ShareCardSheet kind="task" data={card} onClose={() => setSharing(false)} />}
     </article>
   );
 }

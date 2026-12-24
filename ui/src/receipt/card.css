@@ -1,19 +1,13 @@
-.share-scrim { position: fixed; inset: 0; background: var(--scrim); z-index: var(--z-scrim); }
-.share-sheet {
-  position: fixed; top: 0; right: 0; bottom: 0; width: var(--sheet-w-wide); z-index: var(--z-sheet);
-  display: flex; flex-direction: column; background: var(--sheet); box-shadow: var(--elev-sheet); color: var(--fg);
-  animation: share-in var(--dur-sheet) var(--ease-out);
-}
-@keyframes share-in { from { transform: translateX(100%); } }
+.share-view { display: flex; flex-direction: column; min-height: 100%; background: var(--canvas); color: var(--fg); }
 .share-head { padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--border-soft); }
 .share-body { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); padding: var(--space-6); overflow: auto; }
 .share-preview { width: 600px; max-width: 100%; aspect-ratio: 16 / 9; flex: none; }
 .share-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-3); }
-.share-sheet button { font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
-.share-sheet button:focus-visible, .share-sheet input:focus-visible { outline: 2px solid var(--fg-mute); outline-offset: 2px; }
+.share-view button { font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.share-view button:focus-visible, .share-view input:focus-visible { outline: 2px solid var(--fg-mute); outline-offset: 2px; }
 .share-back { background: none; border: 0; padding: 0; font-weight: 600; }
 .share-btn { background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-4); }
-.share-sheet .share-btn--primary { background: var(--fg); border-color: var(--fg); color: var(--canvas); font-weight: 600; }
+.share-view .share-btn--primary { background: var(--fg); border-color: var(--fg); color: var(--canvas); font-weight: 600; }
 .share-tog { display: flex; gap: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--space-1); }
 .share-tog button { background: none; border: 0; border-radius: var(--radius-sm); padding: var(--space-1) var(--space-3); }
 .share-tog button[aria-pressed="true"] { background: var(--active); }

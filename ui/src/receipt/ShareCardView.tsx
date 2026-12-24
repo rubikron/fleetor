@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { cardPng, drawRunCard, drawTaskCard, type CardTheme, type RunCardData, type TaskCardData } from "./card";
 import "./card.css";
 
 type Props = ({ kind: "task"; data: TaskCardData } | { kind: "run"; data: RunCardData }) & { onClose: () => void };
 
-export function ShareCardSheet(props: Props) {
+export function ShareCardView(props: Props) {
   const { onClose } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const [theme, setTheme] = useState<CardTheme>("dark");
@@ -49,47 +48,43 @@ export function ShareCardSheet(props: Props) {
     }
   };
 
-  return createPortal(
-    <>
-      <div className="share-scrim" onClick={onClose} />
-      <div className="share-sheet" role="dialog" aria-modal="true" aria-label="Share card">
-        <div className="share-head">
-          <button type="button" className="share-back" autoFocus onClick={onClose}>
-            ← Share card
-          </button>
-        </div>
-        <div className="share-body">
-          <canvas ref={canvas} className="share-preview" width={2400} height={1350} aria-label="card preview" />
-          <div className="share-row">
-            <span className="share-tog" role="group" aria-label="card theme">
-              {(["dark", "light"] as const).map((t) => (
-                <button key={t} type="button" aria-pressed={theme === t} onClick={() => setTheme(t)}>
-                  {t === "dark" ? "Dark" : "Light"}
-                </button>
-              ))}
-            </span>
-            <label className="share-check">
-              <input type="checkbox" checked={hideRepo} onChange={(e) => setHideRepo(e.target.checked)} />
-              Hide repo name
-            </label>
-          </div>
-          <div className="share-row">
-            <button type="button" className="share-btn share-btn--primary" onClick={save}>
-              Save image…
-            </button>
-            {copyFailed ? (
-              <span className="share-note">Copy isn't available here; use Save image.</span>
-            ) : (
-              <button type="button" className="share-btn" onClick={copy}>
-                Copy image
-              </button>
-            )}
-            <span className="share-note">Made on this Mac; nothing is uploaded.</span>
-          </div>
-          {error && <p className="share-note">{error}</p>}
-        </div>
+  return (
+    <section className="share-view" aria-label="Share card">
+      <div className="share-head">
+        <button type="button" className="share-back" autoFocus onClick={onClose}>
+          ← Share card
+        </button>
       </div>
-    </>,
-    document.body,
+      <div className="share-body">
+        <canvas ref={canvas} className="share-preview" width={2400} height={1350} aria-label="card preview" />
+        <div className="share-row">
+          <span className="share-tog" role="group" aria-label="card theme">
+            {(["dark", "light"] as const).map((t) => (
+              <button key={t} type="button" aria-pressed={theme === t} onClick={() => setTheme(t)}>
+                {t === "dark" ? "Dark" : "Light"}
+              </button>
+            ))}
+          </span>
+          <label className="share-check">
+            <input type="checkbox" checked={hideRepo} onChange={(e) => setHideRepo(e.target.checked)} />
+            Hide repo name
+          </label>
+        </div>
+        <div className="share-row">
+          <button type="button" className="share-btn share-btn--primary" onClick={save}>
+            Save image…
+          </button>
+          {copyFailed ? (
+            <span className="share-note">Copy isn't available here; use Save image.</span>
+          ) : (
+            <button type="button" className="share-btn" onClick={copy}>
+              Copy image
+            </button>
+          )}
+          <span className="share-note">Made on this Mac; nothing is uploaded.</span>
+        </div>
+        {error && <p className="share-note">{error}</p>}
+      </div>
+    </section>
   );
 }
