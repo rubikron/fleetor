@@ -200,6 +200,16 @@ export function killPane(pane: PaneId): Promise<void> {
   return invoke("pty_kill", { pane });
 }
 
+export interface Activity {
+  attention: { ts: number; pane: PaneId; word: string | null }[];
+  messages: { seq: number; at: number; from: PaneId; to: PaneId }[];
+}
+
+/// The live run's attention changes and message times, for the activity lanes (D-382).
+export function fetchActivity(): Promise<Activity> {
+  return invoke<Activity>("fleet_activity");
+}
+
 /// The live run's open logged needs-you items (D-380).
 export function fetchNeedsYou(): Promise<NeedsYouItem[]> {
   return invoke<NeedsYouItem[]>("needs_you_open");

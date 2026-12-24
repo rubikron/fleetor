@@ -29,6 +29,8 @@ import { useTheme } from "./ui/useTheme";
 import { FleetPanes } from "./shell/FleetPanes";
 import { Canvas, Panel, SeatSheet, StopFleet } from "./shell/Canvas";
 import { NeedsYouStrip, SeatRows, type NeedsYouActions } from "./shell/Overview";
+import { ActivityLanes, GoalTiles, useActivity } from "./shell/Pictures";
+import { useNow } from "./components/TaskBoard";
 import { useNeedsYou, type NeedsYouItem } from "./fleet/needsYou";
 import { setDraft } from "./fleet/composerDraft";
 import { replayBoard } from "./fleet/board";
@@ -244,6 +246,9 @@ export function App() {
   const git = useStageGit(board, undefined, started && view === "fleet");
   const needs = useNeedsYou(fleet.ready && started, attention.map, fleet.messages);
   const [needsError, setNeedsError] = useState<string | null>(null);
+  const activity = useActivity(started && view === "fleet");
+  const now = useNow();
+  const hotSeats = useMemo(() => new Set(needs.flatMap((i) => (i.seat ? [i.seat] : []))), [needs]);
   const focusComposer = (pane: PaneId) =>
     window.setTimeout(() => {
       const scope = pane === ORCH ? ".orch-column" : ".sheet";
@@ -291,6 +296,8 @@ export function App() {
     <div className="panel overview">
       <NeedsYouStrip items={needs} act={act} actions={started && <StopFleet seats={1 + seats.length} onStop={stop} />} />
       {needsError && <p className="needs__error">{needsError}</p>}
+      <ActivityLanes activity={activity} seats={seats} now={now} />
+      <GoalTiles board={board} git={git} hotSeats={hotSeats} onOpenTask={openTask} />
       <SeatRows
         seats={seats}
         panes={fleet.panes}
