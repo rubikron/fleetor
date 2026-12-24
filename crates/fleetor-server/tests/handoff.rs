@@ -60,6 +60,7 @@ fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writ
                 AppCommand::Roster { ack } => {
                     let _ = ack.send(roster.clone());
                 }
+                _ => {}
             }
         }
     });

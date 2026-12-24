@@ -92,6 +92,8 @@
     pty_resize: () => null,
     pty_kill: () => null,
     fleet_stop: () => null,
+    needs_you_open: () => (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: 1 }] : []),
+    needs_you_resolve: () => null,
     "plugin:window|available_monitors": () => [],
     "plugin:window|is_maximized": () => false,
     "plugin:window|outer_size": () => ({ width: 1500, height: 1000 }),

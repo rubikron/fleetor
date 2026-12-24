@@ -30,7 +30,7 @@ const ALL_PANES: PaneId[] = [ORCH, ...WORKER_SLOTS.map(workerPane)];
 const lastAt = (r: TaskRecord) => r.chain[r.chain.length - 1]?.at ?? 0;
 
 /// The task a worker holds, else the one it finished or dropped last.
-function currentTask(owned: TaskRecord[]): TaskRecord | undefined {
+export function currentTask(owned: TaskRecord[]): TaskRecord | undefined {
   const held = owned.filter((r) => r.status === "in-progress");
   const pool = held.length > 0 ? held : owned.filter((r) => r.status === "done" || r.status === "dropped");
   return pool.reduce<TaskRecord | undefined>((a, r) => (!a || lastAt(r) >= lastAt(a) ? r : a), undefined);
@@ -53,7 +53,7 @@ const clock = (at: number) =>
 
 /// A pane's tasks are the ones it owns in this session; an earlier run's owner
 /// of the same name is somebody else.
-const ownedBy = (board: TaskRecord[], pane: PaneId, lineage: string | null | undefined) =>
+export const ownedBy = (board: TaskRecord[], pane: PaneId, lineage: string | null | undefined) =>
   board.filter((r) => r.block.kind === "task" && r.owner?.pane === pane && r.owner.lineage === lineage);
 
 /// The latest done task this pane is the named reviewer of, if it was named
