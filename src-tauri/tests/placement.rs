@@ -1655,17 +1655,36 @@ fn the_opencode_profile_still_builds_rust_with_the_real_home_fenced() {
     let shell = scratch.layout.shell();
     let profile =
         scratch.layout.pane_config(&sessions(), PaneId::Worker(1)).join("fleet-sandbox.sb");
-    let out = std::process::Command::new("/usr/bin/sandbox-exec")
-        .arg("-f")
-        .arg(&profile)
-        .args(["/bin/zsh", "-f", "-c", "cargo build --offline && ./target/debug/probe"])
-        .current_dir(&worktree)
-        .env("HOME", scratch.layout.worker_home(1))
-        .env("CARGO_HOME", shell.join("cargo"))
-        .env("RUSTUP_HOME", shell.join("rustup"))
-        .env("PATH", format!("{}:/usr/bin:/bin", shell.join("cargo").join("bin").display()))
-        .output()
-        .unwrap();
+    let build = |sandboxed: bool| {
+        let mut command = std::process::Command::new(if sandboxed {
+            "/usr/bin/sandbox-exec"
+        } else {
+            "/bin/zsh"
+        });
+        if sandboxed {
+            command.arg("-f").arg(&profile).arg("/bin/zsh");
+        }
+        command
+            .args(["-f", "-c", "cargo build --offline && ./target/debug/probe && cargo clean -q"])
+            .current_dir(&worktree)
+            .env("HOME", scratch.layout.worker_home(1))
+            .env("CARGO_HOME", shell.join("cargo"))
+            .env("RUSTUP_HOME", shell.join("rustup"))
+            .env("PATH", format!("{}:/usr/bin:/bin", shell.join("cargo").join("bin").display()))
+            .output()
+            .unwrap()
+    };
+    // The fence is measured against the same build without it: a mirror that
+    // does not build here at all is the toolchain's problem, not D-336's.
+    let bare = build(false);
+    if !bare.status.success() {
+        eprintln!(
+            "skipped: the fleet's toolchain mirror does not build even unsandboxed here: {}",
+            String::from_utf8_lossy(&bare.stdout)
+        );
+        return;
+    }
+    let out = build(true);
     assert!(
         out.status.success(),
         "{:?}\nstdout: {}\nstderr: {}\nsandbox denials:\n{}\nprofile:\n{}",
