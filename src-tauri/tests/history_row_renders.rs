@@ -40,7 +40,7 @@ fn a_row_that_cannot_reopen_says_why_and_offers_nothing_to_click() {
         .find(|r| r.contains("worker-2’s session is no longer on disk"))
         .unwrap_or_else(|| panic!("the blocked row no longer renders its cause:\n{list}"));
     assert!(
-        blocked.contains("Can’t reopen — worker-2’s session is no longer on disk"),
+        blocked.contains("Can’t reopen: worker-2’s session is no longer on disk"),
         "the cause must be stated as a refusal, not left as a bare fragment:\n{blocked}"
     );
     assert!(
@@ -67,7 +67,7 @@ fn when_nothing_opens_what_survives_is_said_once() {
     let rows = rows(&list);
     assert_eq!(rows.len(), 2, "{list}");
     assert!(
-        rows.iter().all(|r| r.contains("Can’t reopen — ")),
+        rows.iter().all(|r| r.contains("Can’t reopen: ")),
         "each row still states its own cause:\n{list}"
     );
 }

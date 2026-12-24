@@ -114,39 +114,45 @@ function GoalRow({
           }}
         />
       )}
-      <span className="run__links">
-        {archived && (
-          <span className="run__quiet">
-            <button onClick={onSave} title="Save this goal's log as JSON">
-              Export
-            </button>
-            <button onClick={() => setDraft(run.label)}>Rename</button>
-            <button onClick={onAskDelete}>Delete</button>
-          </span>
-        )}
-        {archived && (
-          <button className="btn-link" onClick={onReview}>
-            Review
-          </button>
-        )}
-      </span>
-      <span className="run__go">
-        {run.state === "running" ? (
+      {run.state === "running" ? (
+        <span className="run__go run__go--wide">
           <button className="btn" onClick={onShowFleet} title="Go to the running fleet">
             Go to the fleet
           </button>
-        ) : archived && !blocked ? (
-          <button className="btn" onClick={onOpen} disabled={busy} title="Open this goal — the fleet you have now is archived first">
-            Open
-          </button>
-        ) : null}
-      </span>
+        </span>
+      ) : (
+        <>
+          <span className="run__links">
+            {archived && (
+              <span className="run__quiet">
+                <button onClick={onSave} title="Save this goal's log as JSON">
+                  Export
+                </button>
+                <button onClick={() => setDraft(run.label)}>Rename</button>
+                <button onClick={onAskDelete}>Delete</button>
+              </span>
+            )}
+            {archived && (
+              <button className="btn-link" onClick={onReview}>
+                Review
+              </button>
+            )}
+          </span>
+          <span className="run__go">
+            {archived && !blocked && (
+              <button className="btn" onClick={onOpen} disabled={busy} title="Open this goal — the fleet you have now is archived first">
+                Open
+              </button>
+            )}
+          </span>
+        </>
+      )}
       <span className="run__meta mono" title={detail(run)}>
         {meta(run, counts, project)}
       </span>
       {blocked && (
         <span className="run__why">
-          Can’t reopen — {blocked}.{!intactSaidAbove && " Its log and transcripts are intact and still export."}
+          Can’t reopen: {blocked}.{!intactSaidAbove && " Its log and transcripts are intact and still export."}
         </span>
       )}
     </li>
@@ -213,7 +219,7 @@ export function RunHistory({
       {runs.saved && <div className="run-note run-note--ok">Exported to {runs.saved}</div>}
       {nothingOpens && (
         <div className="run-note">
-          None of these can be reopened — each says why. Their logs and transcripts are intact and still export.
+          None of these can be reopened; each says why. Their logs and transcripts are intact and still export.
         </div>
       )}
       {runs.runs.length === 0 && !runs.error ? (

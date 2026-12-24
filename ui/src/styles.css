@@ -2110,7 +2110,7 @@ button.homepage__run:disabled { cursor: default; }
 .goals { display: flex; flex-direction: column; width: 100%; max-width: 44rem; box-sizing: border-box; padding: var(--space-6) var(--space-7); }
 .goals .run-note { padding: 0 0 var(--space-3); }
 .goals__head { margin: 0 0 var(--space-3); font-size: var(--t-small); color: var(--fg-mute); }
-.run-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--space-5); }
+.run-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
 .run { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; row-gap: var(--space-1); box-sizing: border-box; min-height: 4rem; padding: var(--space-3) 0; border-top: 1px solid var(--border); }
 .run__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-body); line-height: var(--control-h); color: var(--fg); }
 .run--closed .run__label { color: var(--fg-mute); }
@@ -2119,13 +2119,15 @@ button.homepage__run:disabled { cursor: default; }
 .run__meta, .run__why { grid-column: 1 / -1; }
 .run__meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-label); color: var(--fg-mute); }
 .run__why { font-size: var(--t-small); color: var(--fg-mute); }
-.run__links { display: flex; gap: var(--space-4); align-items: center; justify-content: flex-end; height: var(--control-h); }
+.run__links { display: flex; gap: var(--space-4); align-items: center; justify-content: flex-end; height: var(--control-h); padding-left: var(--space-5); }
 .run__quiet { display: flex; gap: var(--space-4); opacity: 0; }
 .run:hover .run__quiet, .run:focus-within .run__quiet { opacity: 1; }
 .run__quiet button { all: unset; color: var(--fg-dim); cursor: pointer; font-size: var(--t-small); text-decoration: underline; text-underline-offset: 3px; }
 .run__quiet button:hover { color: var(--fg); }
 .run__quiet button:focus-visible { outline: 1px solid var(--focus-ring); outline-offset: 2px; }
-.run__go { display: flex; justify-content: flex-end; }
+.run__go { display: flex; justify-content: flex-end; padding-left: var(--space-5); }
+.run__go:empty { padding-left: 0; }
+.run__go--wide { grid-column: 2 / -1; justify-self: end; }
 .run--confirm { display: block; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
 .run--confirm + .run { border-top: 0; }
 .run-note {
