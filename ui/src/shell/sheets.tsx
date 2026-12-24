@@ -11,7 +11,8 @@ export type SheetView = "feed" | "tasks" | "integration" | "history" | "scoreboa
 /// Add a variant here for a new kind of sheet, and a case in App's renderSheet.
 export type SheetEntry =
   | { kind: "view"; view: SheetView }
-  | { kind: "seat"; pane: PaneId };
+  | { kind: "seat"; pane: PaneId }
+  | { kind: "review"; run: string; label: string };
 
 export type SheetWidth = "seat" | "wide";
 
