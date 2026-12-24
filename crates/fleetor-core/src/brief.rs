@@ -1270,6 +1270,8 @@ mod tests {
         assert!(orch.contains("fleet seat add --reason"));
         assert!(orch.contains("Never add a seat to replace a stuck worker"));
         assert!(orch.contains("message it first"), "D-110: the new seat waits");
+        assert!(orch.contains("fleet seat suspend 3 --reason"), "D-335");
+        assert!(orch.contains("resume it before adding another"), "D-335");
         let worker = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
         assert!(worker.contains("`fleet seat add` is `orch`'s, never yours"));
         assert!(worker.contains("what you need help with and why"));

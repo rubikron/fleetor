@@ -7,7 +7,7 @@
 use fleetor_core::event::FleetEvent;
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState};
 use fleetor_core::task::{ChainEntry, Field, Kind, TaskRecord, TaskStatus};
-use fleetor_core::wire::{Hello, Op, OpResult, TaskAction};
+use fleetor_core::wire::{Hello, Op, OpResult, SeatAction, TaskAction};
 use fleetor_core::Store;
 use fleetor_db::SqliteStore;
 use fleetor_ipc::{Client, Transport, UnixTransport};
@@ -65,6 +65,12 @@ fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writ
                 }
                 AppCommand::Roster { ack } => {
                     let _ = ack.send(roster.clone());
+                }
+                AppCommand::SuspendSeat { pane, ack } => {
+                    let _ = ack.send(Ok(format!("fleet/x/{pane} @ c0ffee1")));
+                }
+                AppCommand::ResumeSeat { ack, .. } => {
+                    let _ = ack.send(Ok(()));
                 }
                 _ => {}
             }
@@ -877,4 +883,86 @@ async fn a_hub_without_a_task_store_refuses_task_operations() {
     }
     assert!(store.events_since(0).unwrap().is_empty());
     assert_eq!(asks.load(Ordering::Relaxed), 0);
+}
+
+fn suspend(pane: u8, reason: &str) -> Op {
+    Op::Seat { action: SeatAction::Suspend { pane: PaneId::Worker(pane), reason: reason.into() } }
+}
+
+fn resume(pane: u8) -> Op {
+    Op::Seat { action: SeatAction::Resume { pane: PaneId::Worker(pane) } }
+}
+
+/// D-335: orch or the operator suspends a worker; its open claim is released with
+/// the reason, sends to it are refused, a broadcast skips it, and a resume types
+/// nothing into it.
+#[tokio::test]
+async fn a_suspended_seat_releases_its_claim_refuses_sends_and_resumes_silently() {
+    let fleet = start_hub().await;
+    let mut orch = pane(&fleet, PaneId::Orch).await;
+    let mut operator = pane(&fleet, PaneId::Operator).await;
+    let mut worker = pane(&fleet, PaneId::Worker(2)).await;
+    let mut other = pane(&fleet, PaneId::Worker(3)).await;
+    let goal = number(orch.call(open_goal("one grammar")).await.unwrap());
+    let task = number(orch.call(open_task("nested groups parse", Some(goal))).await.unwrap());
+    worker.call(take(task, &["src/parse.rs"])).await.unwrap();
+
+    let why = refusal(other.call(suspend(2, "idle")).await.unwrap());
+    assert!(why.contains("only orch or the operator") && why.contains("fleet send orch"), "{why}");
+    let why = refusal(orch.call(suspend(2, " ")).await.unwrap());
+    assert!(why.contains("--reason"), "{why}");
+    let why = refusal(orch.call(resume(2)).await.unwrap());
+    assert!(why.contains("not suspended"), "{why}");
+
+    let done = orch.call(suspend(2, "its block closed")).await.unwrap();
+    assert_eq!(done, OpResult::Recorded { record_id: "worker-2".into() });
+    let why = refusal(operator.call(suspend(2, "again")).await.unwrap());
+    assert!(why.contains("already suspended"), "{why}");
+
+    let record = list(&mut orch).await.remove(1);
+    assert_eq!((record.status, record.owner.clone()), (TaskStatus::Planned, None));
+    let ChainEntry::Released { why, place, on_behalf_of, .. } = &record.chain.last().unwrap().entry
+    else {
+        panic!("the last entry is the release")
+    };
+    assert_eq!(why, "worker-2 suspended by orch: its block closed");
+    assert_eq!(
+        (place.as_str(), *on_behalf_of),
+        ("fleet/x/worker-2 @ c0ffee1", Some(PaneId::Worker(2)))
+    );
+
+    let send = |text: &str| Op::Send { to: PaneId::Worker(2), text: text.into() };
+    let why = refusal(orch.call(send("one more")).await.unwrap());
+    assert!(why.contains("suspended") && why.contains("fleet seat resume 2"), "{why}");
+    let sent = orch.call(Op::Broadcast { text: "standup".into() }).await.unwrap();
+    assert!(matches!(sent, OpResult::Delivered { accepted: true, .. }), "{sent:?}");
+    assert!(fleet.writes.lock().unwrap().iter().all(|(to, _)| *to != PaneId::Worker(2)));
+
+    let back = operator.call(resume(2)).await.unwrap();
+    assert_eq!(back, OpResult::Recorded { record_id: "worker-2".into() });
+    assert!(
+        fleet.writes.lock().unwrap().iter().all(|(to, _)| *to != PaneId::Worker(2)),
+        "a resume types into nobody (D-110)"
+    );
+    let seat_events: Vec<FleetEvent> = fleet
+        .store
+        .events_since(0)
+        .unwrap()
+        .into_iter()
+        .map(|(_, e)| e)
+        .filter(|e| matches!(e, FleetEvent::SeatSuspended { .. } | FleetEvent::SeatResumed { .. }))
+        .collect();
+    assert_eq!(
+        seat_events,
+        vec![
+            FleetEvent::SeatSuspended {
+                pane: PaneId::Worker(2),
+                by: PaneId::Orch,
+                reason: "its block closed".into(),
+            },
+            FleetEvent::SeatResumed { pane: PaneId::Worker(2), by: PaneId::Operator },
+        ]
+    );
+    let sent = orch.call(send("welcome back")).await.unwrap();
+    assert!(matches!(sent, OpResult::Delivered { accepted: true, .. }), "{sent:?}");
 }
