@@ -3088,6 +3088,19 @@ pub fn fleet_stop(
     let _ = app.emit(EVENT_ARCHIVED, ());
 }
 
+/// The overview's activity lanes: attention changes and message times (D-382).
+#[tauri::command]
+pub fn fleet_activity(state: State<'_, FleetState>) -> Result<crate::activity::Activity, String> {
+    let shell = {
+        let guard = state.0.lock().map_err(|e| e.to_string())?;
+        match guard.as_ref() {
+            Some(fleet) => fleet.layout.shell(),
+            None => return Ok(crate::activity::Activity::default()),
+        }
+    };
+    Ok(crate::activity::read(&shell))
+}
+
 /// Tear down, **then** archive. A function of its own so the order is something a
 /// test holds rather than two lines that happen to be in sequence: `archive::freeze`
 /// cannot take a database out of WAL mode while another connection has it open, and
