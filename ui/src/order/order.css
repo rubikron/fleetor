@@ -1,13 +1,13 @@
 /* The order: the app's one typeset surface (D-258). */
 .order {
-  --order-serif: var(--serif, ui-serif, "New York", Georgia, serif);
+  --order-serif: var(--serif);
   display: flex;
   flex-direction: column;
   height: 100%;
   min-width: 0;
   min-height: 0;
   border-left: 1px solid var(--border);
-  background: var(--panel, var(--surface));
+  background: var(--panel);
   color: var(--fg);
 }
 .order:focus {
@@ -113,7 +113,7 @@
 .order__done {
   border: 1px solid var(--border);
   border-radius: 3px;
-  background: var(--raised, var(--bg-2));
+  background: var(--raised);
   padding: 0.375rem 0.5625rem;
   font-style: italic;
   font-size: 0.875rem;
@@ -135,14 +135,14 @@
   border-radius: var(--radius-sm);
 }
 .order__value:hover {
-  background: var(--hover, var(--bg-2));
+  background: var(--hover);
 }
 .order__editing {
   display: block;
 }
 .order__field {
   display: block;
-  background: var(--panel, var(--surface));
+  background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   resize: vertical;
@@ -157,7 +157,7 @@
   background: none;
   border: 0;
   padding: 0;
-  margin-left: var(--space-3, 0.5rem);
+  margin-left: var(--space-3);
   font-size: inherit;
   font-weight: 600;
   color: var(--fg);
@@ -210,7 +210,7 @@
 .order .prose ol,
 .order .prose pre,
 .order .prose table {
-  margin-top: var(--space-2, 0.25rem);
+  margin-top: var(--space-2);
 }
 .order .prose ul,
 .order .prose ol {
@@ -221,7 +221,7 @@
 .order .prose h3,
 .order .prose h4 {
   font-size: inherit;
-  margin: var(--space-3, 0.5rem) 0 0;
+  margin: var(--space-3) 0 0;
 }
 .order .prose code,
 .order__sec code {
@@ -238,7 +238,7 @@
 .order .prose th,
 .order .prose td {
   border: 1px solid var(--border);
-  padding: 0 var(--space-3, 0.5rem);
+  padding: 0 var(--space-3);
 }
 /* lets the last paragraph run into the options that follow it */
 .order .order__flow {
@@ -249,12 +249,12 @@
 }
 .order__amend {
   margin: 0 1.125rem 0.5rem;
-  border-left: 2px solid var(--needs-you, var(--accent));
-  background: var(--needs-you-wash, var(--coral-w));
+  border-left: 2px solid var(--needs-you);
+  background: var(--needs-you-wash);
   padding: 0.3125rem 0.5rem;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2, 0.25rem);
+  gap: var(--space-2);
   font-family: var(--sans);
   font-size: 0.75rem;
   color: var(--fg-dim);
@@ -263,32 +263,32 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-3, 0.5rem);
+  gap: var(--space-3);
 }
 .order__amend h3 {
   font-family: var(--mono);
   font-size: var(--t-label);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--needs-you, var(--accent));
+  color: var(--needs-you);
 }
 .order__seat {
   font-family: var(--mono);
   border: 1px solid var(--border);
   border-radius: 999px;
   font-size: 0.625rem;
-  padding: 0 var(--space-3, 0.5rem);
+  padding: 0 var(--space-3);
   color: var(--fg);
 }
 .order__actions {
   display: flex;
   justify-content: flex-end;
-  gap: var(--space-3, 0.5rem);
+  gap: var(--space-3);
 }
 
 .order .ins {
   text-decoration: underline;
-  text-decoration-color: var(--needs-you, var(--accent));
+  text-decoration-color: var(--needs-you);
   text-underline-offset: 3px;
 }
 .order .del {
@@ -300,8 +300,8 @@
   font-size: 0.66rem;
   font-weight: 400;
   letter-spacing: 0;
-  color: var(--needs-you, var(--accent));
-  margin-left: var(--space-2, 0.25rem);
+  color: var(--needs-you);
+  margin-left: var(--space-2);
   vertical-align: 1px;
 }
 .order__unchanged,
@@ -319,7 +319,7 @@
 }
 .order__hint {
   display: inline-block;
-  margin-left: var(--space-2, 0.25rem);
+  margin-left: var(--space-2);
 }
 .order__editing .order__hint {
   display: block;
@@ -334,7 +334,7 @@
   border: 1px solid var(--border);
   border-radius: 5px;
   padding: 0 0.625rem;
-  background: var(--raised, var(--bg-2));
+  background: var(--raised);
   color: var(--fg);
   font-family: var(--sans);
   font-size: 0.75rem;
@@ -344,7 +344,7 @@
 .order__btn--ink {
   background: var(--fg);
   border-color: var(--fg);
-  color: var(--canvas, var(--page));
+  color: var(--canvas);
 }
 .order__btn--strong {
   border-color: var(--fg);
@@ -370,7 +370,7 @@
   align-items: center;
   gap: 0.5rem;
   border-top: 1px solid var(--border);
-  background: var(--canvas, var(--page));
+  background: var(--canvas);
   padding: 0.5625rem 1.125rem;
   font-family: var(--sans);
   font-size: 0.75rem;
@@ -388,11 +388,11 @@
   color: var(--fg);
 }
 .order__error {
-  padding: var(--space-2, 0.25rem) 1.125rem;
+  padding: var(--space-2) 1.125rem;
   font-family: var(--sans);
   font-size: var(--t-small);
-  color: var(--error, var(--red));
-  background: var(--panel, var(--surface));
+  color: var(--error);
+  background: var(--panel);
 }
 
 /* S1's edit cue for the operator's purpose (gate 2). */
