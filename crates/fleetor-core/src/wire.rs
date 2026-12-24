@@ -113,6 +113,19 @@ pub enum Op {
     Order { action: OrderAction },
     /// `fleet roster` — every pane and its state. → [`OpResult::Roster`].
     Roster,
+    /// `fleet seat add --reason "…"` — orch only (D-247). → [`OpResult::Recorded`]
+    /// naming the new pane; nothing is typed into it.
+    Seat { action: SeatAction },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum SeatAction {
+    Add {
+        reason: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        asked_by: Option<PaneId>,
+    },
 }
 
 /// What `fleet order` does. `Intent`, `Approve` and `Shelve` are the
@@ -166,9 +179,8 @@ pub enum TaskAction {
         outcome: String,
         #[serde(default)]
         technical: Vec<String>,
+        #[serde(default)]
         vision: Vec<String>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        owner: Option<PaneId>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         instructions: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -176,7 +188,18 @@ pub enum TaskAction {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         converges_on: Option<u64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        reviewer: Option<PaneId>,
+        kill: Option<String>,
+    },
+    /// Claim a task with the files it expects to touch. The CLI broadcasts the
+    /// backbrief itself, after this is recorded (D-322).
+    Take {
+        task: u64,
+        #[serde(default)]
+        files: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        approach: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        out: Option<String>,
     },
     /// Append a claim to a block already on the board. Anyone may; the `from` on
     /// the resulting event is the accountability.
@@ -187,7 +210,12 @@ pub enum TaskAction {
         note: Option<String>,
     },
     /// Add a comment; status and owner stay as they are.
-    Comment { task: u64, text: String },
+    Comment {
+        task: u64,
+        text: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        tags: Vec<String>,
+    },
     /// Replace whole fields. An empty list means that field is not edited.
     Edit {
         task: u64,
@@ -197,10 +225,7 @@ pub enum TaskAction {
         technical: Vec<String>,
         #[serde(default)]
         vision: Vec<String>,
-        /// Name the reviewer. orch and the operator only, whoever opened it.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        reviewer: Option<PaneId>,
-        /// Put the task under this goal. orch and the operator only.
+        /// Put the task under this goal.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent: Option<u64>,
     },
@@ -211,13 +236,6 @@ pub enum TaskAction {
     /// Undo a removal.
     Restore {
         task: u64,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        reason: Option<String>,
-    },
-    /// A verdict on a task's work. Anyone but its owner.
-    Review {
-        task: u64,
-        met: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
     },
@@ -234,6 +252,9 @@ pub enum TaskAction {
         /// sender is the owner.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         here: Option<String>,
+        /// The kill criterion tripped.
+        #[serde(default)]
+        killed: bool,
     },
     /// Put a `fleet done` receipt on the task's chain. Sent after the receipt
     /// message, in a call of its own.
@@ -347,9 +368,9 @@ mod tests {
             "the parser accepts nested groups",
             &["cargo test -p parser".to_string()],
             &["one grammar".to_string()],
-            Some(PaneId::Worker(2)),
             Some("start from the tokenizer"),
             Some(11),
+            None,
             None,
         )
         .unwrap();
@@ -387,11 +408,18 @@ mod tests {
                     outcome: "the parser accepts nested groups".into(),
                     technical: vec!["cargo test -p parser".into()],
                     vision: vec!["one grammar".into()],
-                    owner: Some(PaneId::Worker(2)),
                     instructions: Some("start from the tokenizer".into()),
                     parent: Some(11),
                     converges_on: None,
-                    reviewer: None,
+                    kill: Some("two failed tries".into()),
+                },
+            },
+            Op::Task {
+                action: TaskAction::Take {
+                    task: 14,
+                    files: vec!["src/lex.rs".into()],
+                    approach: Some("one rule".into()),
+                    out: None,
                 },
             },
             Op::Task {
@@ -402,14 +430,19 @@ mod tests {
                 },
             },
             Op::Task { action: TaskAction::Show { task: 14 } },
-            Op::Task { action: TaskAction::Comment { task: 14, text: "found a leak".into() } },
+            Op::Task {
+                action: TaskAction::Comment {
+                    task: 14,
+                    text: "found a leak".into(),
+                    tags: vec!["blocked".into()],
+                },
+            },
             Op::Task {
                 action: TaskAction::Edit {
                     task: 14,
                     outcome: Some("nested groups parse".into()),
                     technical: vec![],
                     vision: vec!["one grammar".into()],
-                    reviewer: None,
                     parent: None,
                 },
             },

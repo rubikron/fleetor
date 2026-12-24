@@ -50,13 +50,13 @@ fn the_populated_view_answers_at_a_glance() {
 
     let w3 = row_of(&html, "worker-3 \u{b7} #16");
     assert!(
-        w3.contains("<span class=\"pill pill--bad\">conflict</span>")
-            && w3.contains("rowedge--hot"),
+        w3.contains("<span class=\"pill ig-pill--failed\">conflict</span>")
+            && w3.contains("rowedge--ink"),
         "{w3}"
     );
     assert!(
         w3.contains(
-            "conflicts with integration in <span class=\"mono\">src/parser/comments.rs</span> and 1 more \u{b7} not met"
+            "conflicts with integration in <span class=\"mono\">src/parser/comments.rs</span> and 1 more</span>"
         ),
         "{w3}"
     );
@@ -64,24 +64,24 @@ fn the_populated_view_answers_at_a_glance() {
 
     let w2 = row_of(&html, "worker-2 \u{b7} #14");
     assert!(
-        w2.contains("<span class=\"pill pill--wait\">waiting on review</span>")
-            && w2.contains("rowedge--warm")
-            && w2.contains("no verdict yet \u{b7} clean against integration"),
+        w2.contains("<span class=\"pill ig-pill--ready\">ready</span>")
+            && !w2.contains("rowedge")
+            && w2.contains("receipt passed at the tip \u{b7} clean against integration"),
         "{w2}"
     );
 
     let w1 = row_of(&html, "worker-1 \u{b7} #15");
-    assert!(
-        w1.contains(">merged<") && w1.contains("met by orch") && w1.contains("0 ahead"),
-        "{w1}"
-    );
+    assert!(w1.contains(">merged<") && w1.contains("0 ahead"), "{w1}");
     assert!(
         w1.contains("exit 0 @ c3a91b2") && !w1.contains("ig-flag"),
-        "a reviewed merge is not flagged: {w1}"
+        "a merge with a receipt is not flagged: {w1}"
     );
 
     let w4 = row_of(&html, "worker-4 \u{b7} #17");
-    assert!(w4.contains("<span class=\"ig-flag\">merged, no verdict</span>"), "{w4}");
+    assert!(!w4.contains("ig-flag"), "no verdict is needed to land: {w4}");
+    for gone in ["verdict", "review", "pill--ok", "pill--bad", "pill--wait"] {
+        assert!(!html.contains(gone), "{gone}:\n{html}");
+    }
 
     assert_eq!(html.matches("<button").count(), 1, "only the conflict row opens: {html}");
     assert!(
@@ -100,33 +100,33 @@ fn each_state_has_its_pill_and_detail_line() {
     let cases = [
         (
             "worker-1 \u{b7} #21",
-            "pill pill--bad\">conflict<",
-            "conflicts with integration in <span class=\"mono\">src/parser.rs</span> and 1 more \u{b7} not met by worker-4",
+            "pill ig-pill--failed\">conflict<",
+            "conflicts with integration in <span class=\"mono\">src/parser.rs</span> and 1 more</span>",
         ),
         (
             "worker-2 \u{b7} #22",
-            "pill pill--bad\">receipt stale<",
-            "branch is at <span class=\"mono\">2b2b2b2</span>, after the receipt \u{b7} met by worker-4",
+            "pill ig-pill--failed\">receipt stale<",
+            "branch is at <span class=\"mono\">2b2b2b2</span>, after the receipt</span>",
         ),
         (
             "worker-5 \u{b7} #25",
-            "pill pill--wait\">waiting on review<",
-            "no verdict from worker-4 yet \u{b7} clean against integration",
+            "pill ig-pill--quiet\">needs a passing receipt<",
+            "latest receipt: exit 101</span>",
         ),
         (
             "worker-7 \u{b7} #27",
-            "pill pill--wait\">waiting on review<",
-            "verdict by worker-4 predates the receipt \u{b7} clean against integration",
+            "pill ig-pill--quiet\">predicting<",
+            "not measured: git merge-tree failed</span>",
         ),
         (
             "worker-6 \u{b7} #26",
-            "pill pill--ok\">ready<",
-            "met by worker-4 \u{b7} clean against integration",
+            "pill ig-pill--ready\">ready<",
+            "receipt passed at the tip \u{b7} clean against integration</span>",
         ),
         (
             "worker-3 \u{b7} #23",
-            "pill pill--ok ig-pill--muted\">merged<",
-            "in <span class=\"mono\">fleet/integration</span> at <span class=\"mono\">3333333</span> \u{b7} met by worker-4",
+            "pill ig-pill--ready ig-pill--muted\">merged<",
+            "in <span class=\"mono\">fleet/integration</span> at <span class=\"mono\">3333333</span></span>",
         ),
         ("worker-4 \u{b7} #24", "pill ig-pill--quiet\">nothing to land<", "0 ahead of integration"),
     ];
@@ -138,16 +138,16 @@ fn each_state_has_its_pill_and_detail_line() {
             "{title} line {line}: {r}"
         );
     }
-    assert!(row_of(&html, "worker-1 \u{b7} #21").contains("rowedge--hot"));
-    assert!(row_of(&html, "worker-2 \u{b7} #22").contains("rowedge--hot"));
-    assert!(row_of(&html, "worker-5 \u{b7} #25").contains("rowedge--warm"));
-    for quiet in ["worker-6 \u{b7} #26", "worker-3 \u{b7} #23", "worker-4 \u{b7} #24"] {
-        assert!(!row_of(&html, quiet).contains("rowedge"), "{quiet} has no edge");
+    assert!(row_of(&html, "worker-1 \u{b7} #21").contains("rowedge--ink"));
+    assert!(row_of(&html, "worker-2 \u{b7} #22").contains("rowedge--ink"));
+    for quiet in [5, 7, 6, 3, 4] {
+        let title = format!("worker-{quiet} \u{b7} #2{quiet}");
+        assert!(!row_of(&html, &title).contains("rowedge"), "{title} has no edge");
     }
 }
 
-/// Conflict and receipt stale first, then waiting on review, ready, merged, nothing to
-/// land; seat order breaks ties.
+/// Conflict and receipt stale first, then needs a passing receipt and predicting,
+/// ready, merged, nothing to land; seat order breaks ties.
 #[test]
 fn incoming_rows_sort_by_state_then_seat() {
     let Some(all) = rendered() else { return };
@@ -171,19 +171,21 @@ fn the_state_follows_its_precedence() {
         ("merged", "merged"),
         ("mergedBeatsNothing", "merged"),
         ("nothing", "nothing to land"),
-        ("nothingBeatsWaiting", "nothing to land"),
+        ("nothingBeatsNeedsReceipt", "nothing to land"),
         ("nothingWithoutIntegration", "nothing to land"),
-        ("waitingNoVerdict", "waiting on review"),
-        ("waitingNotMet", "waiting on review"),
-        ("waitingOlderVerdict", "waiting on review"),
-        ("waitingUnpredicted", "waiting on review"),
+        ("needsNoReceipt", "needs a passing receipt"),
+        ("needsFailed", "needs a passing receipt"),
+        ("needsUnknownTip", "needs a passing receipt"),
+        ("needsBeatsPredicting", "needs a passing receipt"),
+        ("predictingPending", "predicting"),
+        ("predictingUnmeasured", "predicting"),
         ("ready", "ready"),
     ] {
         assert_eq!(word(case), expect, "{case}");
     }
 }
 
-/// A merge with no receipt says so, and takes precedence over no verdict.
+/// A merge with no receipt says so.
 #[test]
 fn a_merge_before_any_receipt_is_flagged_as_such() {
     let Some(all) = rendered() else { return };
@@ -279,7 +281,7 @@ fn error_shared_checkout_and_no_fleet_replace_the_table() {
     assert!(err.contains("retrying every 10 s") && !err.contains("ig-br"), "{err}");
     let shared = markup(&all, "shared");
     assert!(
-        shared.contains("Review has no meaning here") && shared.contains("/work/repo"),
+        shared.contains("Nothing to integrate here") && shared.contains("/work/repo"),
         "{shared}"
     );
     assert!(!shared.contains("ig-br"), "{shared}");
@@ -292,8 +294,7 @@ fn card(html: &str) -> String {
     rest.split("class=\"ig-sec\"").next().unwrap().to_string()
 }
 
-/// A clean merge is green and counts commits; carried tasks name who met them,
-/// and a merge with no verdict is the one coral phrase.
+/// A clean merge says so and counts commits; carried tasks show their receipt.
 #[test]
 fn the_readiness_card_says_the_branch_merges_cleanly() {
     let Some(all) = rendered() else { return };
@@ -305,20 +306,16 @@ fn the_readiness_card_says_the_branch_merges_cleanly() {
             && c.contains("7 commits ahead of main"),
         "{c}"
     );
-    assert!(
-        c.contains("<b class=\"mono\">#15</b> Errors name the file and line")
-            && c.contains(" \u{b7} <span>met by orch</span>"),
-        "a met verdict is not coral: {c}"
-    );
-    assert!(
-        c.contains("<b class=\"mono\">#17</b> Duplicate keys are reported")
-            && c.contains("<span class=\"ig-bad\">no verdict</span>"),
-        "merged with no verdict is coral: {c}"
-    );
-    assert!(!c.contains("conflicts with"), "{c}");
+    for carried in [
+        "<b class=\"mono\">#15</b> Errors name the file and line \u{b7} exit 0</span>",
+        "<b class=\"mono\">#17</b> Duplicate keys are reported \u{b7} exit 0</span>",
+    ] {
+        assert!(c.contains(carried), "{carried}: {c}");
+    }
+    assert!(!c.contains("conflicts with") && !c.contains("verdict"), "{c}");
 }
 
-/// A predicted conflict turns the card coral and names the file.
+/// A predicted conflict marks the card and names the file.
 #[test]
 fn the_readiness_card_names_the_conflicting_file() {
     let Some(all) = rendered() else { return };

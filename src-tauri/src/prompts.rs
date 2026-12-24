@@ -117,7 +117,7 @@ pub struct PaneContext {
     /// sets it from the gate's seats.
     pub worker_seats: Vec<fleetor_core::brief::WorkerSeat>,
     /// The worker slots that are not `off`, so the briefs name only them (D-222).
-    /// Every slot until `fleet.rs` sets it from the gate's seats.
+    /// The default fleet's slots until `fleet.rs` sets it from the fleet's seats.
     pub live_workers: Vec<u8>,
     /// Announcements for the Activity feed, in the order they happened. Carried
     /// rather than emitted so this module stays testable without a store.
@@ -144,7 +144,7 @@ impl PaneContext {
             resume: std::collections::BTreeMap::new(),
             startup: fleetor_core::brief::Startup::Ask,
             worker_seats: Vec::new(),
-            live_workers: fleetor_core::pane::WORKER_SLOTS.to_vec(),
+            live_workers: (1..=fleetor_core::pane::DEFAULT_WORKERS).collect(),
             // A complaint here is a bug in what we shipped, not in what the
             // operator wrote, so it is an error rather than a warning.
             notices: complaints
@@ -351,7 +351,7 @@ pub fn override_dir(fleetor_dir: &Path) -> PathBuf {
 mod tests {
     use super::*;
     use fleetor_core::brief::{render_worker, DEFAULT_WORKER};
-    use fleetor_core::pane::{PaneId, WORKER_SLOTS};
+    use fleetor_core::pane::PaneId;
 
     fn temp_dir(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
@@ -398,8 +398,8 @@ mod tests {
         let dir = temp_dir("valid");
         let mine = "# {me} in {cwd} on {branch}\n\nyou work with {peers}, under {branch_prefix}. \
              verbs: fleet send, fleet broadcast, \
-             fleet reply, fleet cmd, fleet task, fleet done, fleet handoff, fleet order, fleet roster, \
-             fleet whoami.\n\n{delivery_contract}\n\n{broadcast_rule}\n\n{scaffolding}\n";
+             fleet reply, fleet cmd, fleet task, fleet done, fleet handoff, fleet order, fleet seat, \
+             fleet roster, fleet whoami.\n\n{delivery_contract}\n\n{broadcast_rule}\n\n{scaffolding}\n";
         std::fs::write(dir.join("worker.md"), mine).unwrap();
 
         let ctx = PaneContext::resolve(&dir);
@@ -418,7 +418,7 @@ mod tests {
         let brief = render_worker(
             &ctx.worker_template,
             PaneId::Worker(2),
-            &PaneId::roster(&WORKER_SLOTS),
+            &PaneId::roster(&[1, 2, 3]),
             "/tmp/wt",
             "fleet/wt-0000",
         );

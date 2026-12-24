@@ -3,9 +3,8 @@
 //! A worker finishing a task block runs `fleet done <task-id> "<check>"`. The
 //! check runs **here**, in this process, in the worker's own worktree; the hub
 //! never executes anything and never sees the command. What crosses the socket is
-//! an ordinary [`Op::Send`] to `orch` carrying the receipt as its body — no new
-//! op, no new event kind, no schema. The message path's diff for this package is
-//! empty by construction, not by care.
+//! an ordinary [`Op::Send`] to `orch` carrying one line (D-321); the output tail
+//! goes on the task's chain in a second call.
 //!
 //! **The CLI's exit code still means delivery, and only delivery.** The check's
 //! own exit code travels *in the body*, where a reader can see it. Conflating the
@@ -18,21 +17,13 @@
 //! finishes. The pane's own Bash tool already has a timeout, and it is the caller's
 //! to set.
 //!
-//! Nothing here judges. A non-zero check is reported as faithfully as a zero one,
-//! because the receipt is evidence and the judgement is the reviewer's (Tier 1.8).
+//! Nothing here judges. A non-zero check is reported as faithfully as a zero one.
 
 use anyhow::{bail, Result};
 use fleetor_core::pane::PaneId;
 use fleetor_core::wire::Op;
 use std::path::Path;
 use std::process::Command;
-
-/// How much of the check's output travels with the receipt.
-///
-/// About a test summary and its first failure: enough to act on, not enough for
-/// one worker's `cargo test` to eat a pane's context window. The reader who needs
-/// more can run the command themselves — the receipt says exactly which one.
-pub const TAIL_CAP: usize = 2048;
 
 /// The receipt chain entry's `tail`: at most this many lines and bytes (D-122).
 pub const TAIL_LINES: usize = 20;
@@ -48,12 +39,6 @@ pub struct Check {
     /// an `i32`, because a command a signal killed has no exit code at all and
     /// `exit -1` would be an invention.
     pub status: String,
-    /// stdout and stderr as the terminal would have shown them, already capped.
-    pub output: String,
-    /// Bytes dropped off the front of `output` by the cap. Named on the receipt
-    /// rather than silently truncated — a tail that pretends to be the whole
-    /// output is the same lie as `accepted` rendering as "delivered" (L3).
-    pub dropped: usize,
     /// The last lines of output for the chain entry; `None` when it printed nothing.
     pub tail: Option<String>,
 }
@@ -132,16 +117,12 @@ fn run(command: &str) -> Result<Check> {
         })?;
 
     let raw = String::from_utf8_lossy(&output.stdout);
-    let text = readable(&raw);
-    let (kept, dropped) = tail_of(&text);
     Ok(Check {
         command: command.trim().to_string(),
         status: match output.status.code() {
             Some(code) => format!("exit {code}"),
             None => "killed by a signal".to_string(),
         },
-        output: kept,
-        dropped,
         tail: last_lines(&readable(&strip_ansi(&raw))),
     })
 }
@@ -178,66 +159,32 @@ fn git(dir: &Path, args: &[&str]) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
-/// The receipt itself. Pure, so the format is pinned by tests rather than by a
-/// live worker having run something.
+/// The receipt message: one line to orch (D-321). The output tail goes on the
+/// task's chain, not into orch's context.
 ///
 /// ```text
-/// [receipt] task-1-0 · fleet/worker-2 @ a1b2c3d · exit 0
-/// $ cargo test -p parser
+/// [receipt] 14 · fleet/worker-2 @ a1b2c3d · exit 0 · `cargo test -p parser` — output: fleet task show 14
 /// ```
-///
-/// One line answers *what, where, did it pass*; the command is quoted so the
-/// reader can run it themselves; the output follows in a fenced block.
 pub fn receipt(task: &str, place: &Place, check: &Check) -> String {
-    let mut lines = vec![
-        format!("[receipt] {task} · {} · {}", describe(place), check.status),
-        format!("$ {}", check.command),
-    ];
-
-    if check.output.is_empty() {
-        lines.push("(the check printed nothing)".to_string());
-        return lines.join("\n");
-    }
-
-    let fence = fence_for(&check.output);
-    lines.push(fence.clone());
-    if check.dropped > 0 {
-        lines.push(format!(
-            "… {} earlier bytes dropped — this is the last {} of the output",
-            check.dropped,
-            check.output.len()
-        ));
-    }
-    lines.push(check.output.clone());
-    lines.push(fence);
-    lines.join("\n")
+    let n = task.trim().trim_start_matches('#');
+    format!(
+        "[receipt] {n} · {} · {} · `{}` — output: fleet task show {n}",
+        describe(place),
+        check.status,
+        check.command
+    )
 }
 
 /// `fleet/worker-2 @ a1b2c3d`, and what to say when git cannot supply one half or
-/// the other. Never invents a hash: a receipt that named a commit which does not
-/// exist would send its reviewer to look at nothing.
+/// the other. Never invents a hash: a receipt must name a commit that exists.
 fn describe(place: &Place) -> String {
     let dirty = if place.dirty { " + uncommitted changes" } else { "" };
     match (&place.branch, &place.commit) {
         (Some(branch), Some(commit)) => format!("{branch} @ {commit}{dirty}"),
         (Some(branch), None) => format!("{branch} @ no commit yet{dirty}"),
         (None, Some(commit)) => format!("detached @ {commit}{dirty}"),
-        (None, None) => "not a git checkout — nothing here can be reviewed by branch".to_string(),
+        (None, None) => "not a git checkout".to_string(),
     }
-}
-
-/// Keep the **last** `TAIL_CAP` bytes, and say how many went. The tail rather
-/// than the head because that is where a test summary and the first failure are;
-/// a head-capped receipt of a long build is all compiler noise and no verdict.
-fn tail_of(text: &str) -> (String, usize) {
-    if text.len() <= TAIL_CAP {
-        return (text.to_string(), 0);
-    }
-    let want = text.len() - TAIL_CAP;
-    // Slice on a char boundary, or a multi-byte character straddling the cap
-    // would panic on a receipt whose output happened to contain one.
-    let start = text.char_indices().map(|(i, _)| i).find(|i| *i >= want).unwrap_or(text.len());
-    (text[start..].to_string(), start)
 }
 
 /// The last [`TAIL_LINES`] lines, cut from the front at a line boundary to fit
@@ -298,21 +245,6 @@ fn strip_ansi(raw: &str) -> String {
     out
 }
 
-/// A fence longer than any run of backticks inside it, so output that itself
-/// contains a code block cannot end the block that carries it. The same class of
-/// bug as `message::sanitize`'s bracketed-paste escape, one layer up and with
-/// nothing at stake but legibility.
-fn fence_for(text: &str) -> String {
-    let longest = text
-        .chars()
-        .fold((0usize, 0usize), |(max, run), c| {
-            let run = if c == '`' { run + 1 } else { 0 };
-            (max.max(run), run)
-        })
-        .0;
-    "`".repeat(longest.max(2) + 1)
-}
-
 /// Drop what a terminal would act on rather than print, keeping newlines and tabs.
 ///
 /// This is a **legibility and budget** filter, not a security one: the pty
@@ -349,32 +281,8 @@ mod tests {
         Check {
             command: "cargo test -p parser".into(),
             status: status.into(),
-            output: output.into(),
-            dropped: 0,
-            tail: None,
+            tail: Some(output.into()).filter(|o: &String| !o.is_empty()),
         }
-    }
-
-    /// The first line is the whole point of the format: what block, which branch
-    /// and commit, and whether the check passed — one glance, before any output.
-    #[test]
-    fn the_first_line_says_what_where_and_whether_it_passed() {
-        let body = receipt("task-1-0", &place(), &check("exit 0", "test result: ok"));
-        let first = body.lines().next().unwrap();
-        assert_eq!(first, "[receipt] task-1-0 · fleet/worker-2 @ a1b2c3d · exit 0");
-        assert!(body.contains("$ cargo test -p parser"), "the command is reproducible: {body}");
-        assert!(body.contains("test result: ok"), "{body}");
-    }
-
-    /// A failing check is evidence, not something to soften. The exit code goes on
-    /// the receipt exactly as the command produced it — this file forms no opinion
-    /// about whether a block is done.
-    #[test]
-    fn a_failing_check_is_reported_as_faithfully_as_a_passing_one() {
-        let body = receipt("task-1-0", &place(), &check("exit 101", "1 failed"));
-        assert!(body.starts_with("[receipt] task-1-0 · fleet/worker-2 @ a1b2c3d · exit 101"));
-        assert!(body.contains("1 failed"));
-        assert!(!body.to_lowercase().contains("fail to"), "no verdict, only the facts: {body}");
     }
 
     /// A command a signal killed has no exit code. Rendering one would be an
@@ -411,53 +319,6 @@ mod tests {
         assert!(body.contains("fleet/worker-1 @ no commit yet"), "{body}");
     }
 
-    /// The cap keeps the *tail*, because that is where the summary is — and it
-    /// says what it dropped, because a tail pretending to be the whole output is
-    /// the same class of lie as `accepted` rendering as "delivered".
-    #[test]
-    fn the_tail_is_capped_and_the_receipt_says_what_it_dropped() {
-        let long = format!("{}\ntest result: ok. 12 passed", "noise\n".repeat(2000));
-        let (kept, dropped) = tail_of(&long);
-        assert!(kept.len() <= TAIL_CAP, "kept {} bytes", kept.len());
-        assert!(dropped > 0);
-        assert!(kept.ends_with("test result: ok. 12 passed"), "the summary survives");
-
-        let body =
-            receipt("task-1-0", &place(), &Check { output: kept, dropped, ..check("exit 0", "") });
-        assert!(body.contains(&format!("{dropped} earlier bytes dropped")), "{body}");
-    }
-
-    /// Short output is not touched at all — no marker, no truncation note.
-    #[test]
-    fn output_under_the_cap_arrives_whole_and_unannotated() {
-        let (kept, dropped) = tail_of("test result: ok");
-        assert_eq!(kept, "test result: ok");
-        assert_eq!(dropped, 0);
-        let body = receipt("task-1-0", &place(), &check("exit 0", "test result: ok"));
-        assert!(!body.contains("dropped"), "{body}");
-    }
-
-    /// Capping must not panic on output that happens to contain a multi-byte
-    /// character across the boundary. Test output contains `→`, `≈` and worse.
-    #[test]
-    fn the_cap_lands_on_a_character_boundary() {
-        let text = "→".repeat(4000);
-        let (kept, dropped) = tail_of(&text);
-        assert!(kept.len() <= TAIL_CAP);
-        assert!(dropped > 0);
-        assert!(kept.starts_with('→'), "the slice began mid-character");
-    }
-
-    /// Output containing a fenced block of its own must not end the fence carrying
-    /// it — a receipt whose tail escaped its own block reads as prose.
-    #[test]
-    fn the_fence_is_longer_than_any_backtick_run_in_the_output() {
-        assert_eq!(fence_for("plain output"), "```");
-        assert_eq!(fence_for("see ```rust\nfn x(){}\n```"), "````");
-        let body = receipt("task-1-0", &place(), &check("exit 0", "```\nnested\n```"));
-        assert!(body.contains("````"), "{body}");
-    }
-
     /// Escapes are dropped before the cap, so the 2 KB a reviewer gets is 2 KB of
     /// readable output rather than colour codes.
     #[test]
@@ -466,14 +327,6 @@ mod tests {
         assert!(!cleaned.contains('\x1b'), "{cleaned:?}");
         assert!(cleaned.contains('\t'), "a tab is layout: {cleaned:?}");
         assert!(cleaned.contains("\nline"), "CRLF collapses: {cleaned:?}");
-    }
-
-    /// An empty check output says so. A bare empty fence reads as a broken receipt.
-    #[test]
-    fn a_silent_check_says_it_printed_nothing() {
-        let body = receipt("task-1-0", &place(), &check("exit 0", ""));
-        assert!(body.contains("(the check printed nothing)"), "{body}");
-        assert!(!body.contains("```"), "no empty fence: {body}");
     }
 
     // --- the chain entry's tail (D-122) -----------------------------------------
@@ -552,7 +405,8 @@ mod tests {
             .expect("a failing check is a receipt, never a CLI failure");
         let Op::Send { text, .. } = op else { panic!("expected a send") };
         assert!(text.contains("· exit 7"), "the check's code is in the body: {text}");
-        assert!(text.contains("boom"), "and so is what it said: {text}");
+        let (_, _, check) = checked(PaneId::Worker(3), "14", "echo boom; exit 7").unwrap();
+        assert!(check.tail.unwrap().contains("boom"), "what it said goes on the chain");
     }
 
     /// The check runs in **this** process's working directory — the worker's own
@@ -560,17 +414,18 @@ mod tests {
     #[test]
     fn the_check_runs_where_the_cli_runs() {
         let cwd = std::env::current_dir().unwrap();
-        let op = op(PaneId::Worker(1), "task-1-0", "pwd").expect("a receipt");
-        let Op::Send { text, .. } = op else { panic!("expected a send") };
+        let (_, _, check) = checked(PaneId::Worker(1), "task-1-0", "pwd").expect("a receipt");
+        let text = check.tail.unwrap();
         assert!(text.contains(&cwd.to_string_lossy().to_string()), "{text}");
     }
 
     /// stdout and stderr interleave in the order the worker would have seen them.
     #[test]
     fn stderr_travels_with_stdout_in_the_order_it_happened() {
-        let op = op(PaneId::Worker(1), "task-1-0", "echo first; echo second >&2; echo third")
-            .expect("a receipt");
-        let Op::Send { text, .. } = op else { panic!("expected a send") };
+        let (_, _, check) =
+            checked(PaneId::Worker(1), "task-1-0", "echo first; echo second >&2; echo third")
+                .expect("a receipt");
+        let text = check.tail.unwrap();
         let (first, second, third) = (
             text.find("first").expect(&text),
             text.find("second").expect(&text),

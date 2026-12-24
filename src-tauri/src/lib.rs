@@ -10,6 +10,7 @@
 //! A registry that could only be exercised through a GUI would be a registry
 //! nothing tests.
 
+pub mod activity;
 pub mod app_log;
 pub mod attention;
 pub mod attention_record;
@@ -180,6 +181,7 @@ pub fn run() {
             pty::pty_kill,
             fleet::fleet_launch,
             fleet::fleet_stop,
+            fleet::fleet_activity,
             needs_you::needs_you_open,
             needs_you::needs_you_resolve,
             fleet::fleet_config,

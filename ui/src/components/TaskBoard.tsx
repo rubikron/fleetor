@@ -9,13 +9,14 @@ import { useEffect, useMemo, useState } from "react";
 import { fetchTaskTimeline } from "../fleet/api";
 import { byGoal, flaggers, replayBoard, type TaskRecord } from "../fleet/board";
 import { NEVER_TAKEN_UP_MS, assignedAt, elapsed, evidence, monitorFlags } from "../fleet/flags";
-import { ago, awaitingVerdict, inFlight, isStale, landedThisRun, lastActivity, nowList, staleText } from "../fleet/now";
+import { ago, inFlight, isStale, landedThisRun, lastActivity, nowList, staleText } from "../fleet/now";
+import { declaredFiles, overlapsFor } from "../fleet/overlap";
 import { useStageGit, type StageGit } from "../fleet/stages";
 import { WORKER_SLOTS, workerPane, type ChainEvent, type PaneId, type PaneIdentityMap, type StageFact, type TaskStatus, type TimelineExtra } from "../fleet/types";
 import type { TaskStoreInfo } from "../fleet/useFleet";
 import { NewForm } from "./TaskForm";
 import { TaskPage, type Mode } from "./TaskPage";
-import { Chips, NEEDS_FLEET, StageStrip, Status, carriedFrom, clock, earlier, isOpen, runStarts, summary, useNow, type TaskOps } from "./taskKit";
+import { Chips, NEEDS_FLEET, StageStrip, Status, carriedFrom, clock, earlier, isOpen, runStarts, summary, tagged, useNow, type TaskOps } from "./taskKit";
 
 export { summary, useNow, type TaskOps };
 
@@ -96,7 +97,7 @@ function Latest({ record }: { record: TaskRecord }) {
   const release = [...chain].reverse().find((e) => e.entry.entry === "released");
   const clip = (text: string) => (text.length > 80 ? `${text.slice(0, 79)}…` : text);
   const quote = (e: ChainEvent) => (e.entry.entry === "released" ? `: "${clip(e.entry.why)}"` : "");
-  const what = latest.entry.entry === "commented" ? `commented: "${clip(latest.entry.text)}"` : summary(latest) + quote(latest);
+  const what = latest.entry.entry === "commented" ? `commented: "${clip(tagged(latest.entry.text, latest.entry.tags))}"` : summary(latest) + quote(latest);
   return (
     <span className="task-row__latest">
       {latest.from} {what} · {clock(latest.at)}
@@ -109,16 +110,37 @@ function Latest({ record }: { record: TaskRecord }) {
   );
 }
 
-type Tone = "bad" | "wait" | "ok";
+type Tone = "wait";
 type Signal = { key: string; text: string; cls: string; tone?: Tone };
 
-const PILL: Record<Tone, string> = { bad: "pill pill--bad", wait: "pill pill--wait", ok: "pill pill--ok" };
-const pill = (tone: Tone | undefined) => (tone ? ` ${PILL[tone]}` : "");
+const WAIT = "pill pill--wait";
 
-/// What a row says about its task, each with the tone it earns: coral is a problem, gold needs awareness, green is good.
+/// The last tag on the latest tagged comment.
+function latestTag(record: TaskRecord): string | null {
+  for (let i = record.chain.length - 1; i >= 0; i--) {
+    const { entry } = record.chain[i];
+    if (entry.entry === "commented" && entry.tags?.length) return entry.tags[entry.tags.length - 1];
+  }
+  return null;
+}
+
+/// Who else's open claim meets this task's declared files.
+function overlapText(record: TaskRecord, board: TaskRecord[], store: TaskStoreInfo | null): string | null {
+  const { owner, status } = record;
+  if (status !== "in-progress" || !owner || owner.lineage !== store?.lineage) return null;
+  const hits = overlapsFor(board, owner.pane, store.lineage, declaredFiles(record));
+  return hits.length === 0 ? null : `overlaps ${hits.map((o) => `#${o.task} ${o.owner}`).join(", ")}`;
+}
+
+function Files({ record }: { record: TaskRecord }) {
+  const files = declaredFiles(record);
+  return files.length === 0 ? null : <span className="task-row__files mono">{files.join(" · ")}</span>;
+}
+
+/// What a row says about its task; gold needs awareness, the rest is ink.
 function signalsOf(record: TaskRecord, board: TaskRecord[], now: number, store: TaskStoreInfo | null): Signal[] {
   const comments = record.chain.filter((e) => e.entry.entry === "commented").length;
-  const { receipt, verdict } = evidence(record);
+  const { receipt } = evidence(record);
   const flagged = flaggers(record);
   const assigned = assignedAt(record, store?.lineage);
   const waited = assigned === null ? null : now - assigned;
@@ -128,43 +150,33 @@ function signalsOf(record: TaskRecord, board: TaskRecord[], now: number, store: 
   const out: Signal[] = [];
   if (comments > 0) out.push({ key: "comments", cls: "task-row__sig", text: `${comments} comment${comments === 1 ? "" : "s"}` });
   if (waited !== null) {
-    const tone = late ? "wait" : undefined;
+    const tone = late ? ("wait" as const) : undefined;
     out.push({
       key: "waiting",
-      cls: `task-row__sig${pill(tone)} task-row__waiting ${late ? "is-late" : ""}`,
+      cls: `task-row__sig${late ? ` ${WAIT}` : ""} task-row__waiting ${late ? "is-late" : ""}`,
       text: `assigned ${elapsed(waited)} ago, not taken up`,
       tone,
     });
   }
   if (receipt) {
-    const tone = receipt.status === "exit 0" ? undefined : "bad";
-    out.push({ key: "receipt", cls: `task-row__sig${pill(tone)} task-row__receipt`, text: receipt.status, tone });
+    const failed = receipt.status === "exit 0" ? "" : " is-failed";
+    out.push({ key: "receipt", cls: `task-row__sig task-row__receipt${failed}`, text: receipt.status });
   } else if (record.block.kind === "task" && record.status === "in-progress") {
     out.push({ key: "no-receipt", cls: "task-row__sig", text: "no receipt" });
   }
-  if (verdict) {
-    const tone = verdict.met ? "ok" : "bad";
-    out.push({
-      key: "verdict",
-      cls: `task-row__sig${pill(tone)}`,
-      text: `reviewed${verdict.requested ? "" : " (unrequested)"}: ${verdict.met ? "met" : "not met"}`,
-      tone,
-    });
-  }
   if (flagged > 0) {
-    out.push({ key: "flagged", cls: `task-row__sig${pill("wait")} task-row__flagged`, text: `flagged by ${flagged}`, tone: "wait" });
+    out.push({ key: "flagged", cls: `task-row__sig ${WAIT} task-row__flagged`, text: `flagged by ${flagged}`, tone: "wait" });
   }
-  for (const flag of flags) out.push({ key: flag.kind, cls: `${PILL.wait} task-flag`, text: flag.text, tone: "wait" });
+  for (const flag of flags) out.push({ key: flag.kind, cls: `${WAIT} task-flag`, text: flag.text, tone: "wait" });
+  const tag = latestTag(record);
+  if (tag) out.push({ key: "tag", cls: "task-row__sig task-row__tag", text: tag });
+  const overlap = overlapText(record, board, store);
+  if (overlap) out.push({ key: "overlap", cls: "task-row__sig task-row__overlap", text: overlap });
   return out;
 }
 
-/// The row's left edge: coral for a problem, gold for awareness.
-const edgeOf = (signals: Signal[]): string =>
-  signals.some((s) => s.tone === "bad")
-    ? "rowedge rowedge--hot"
-    : signals.some((s) => s.tone === "wait")
-      ? "rowedge rowedge--warm"
-      : "";
+/// The row's left edge: gold for awareness.
+const edgeOf = (signals: Signal[]): string => (signals.some((s) => s.tone === "wait") ? "rowedge rowedge--warm" : "");
 
 function Signals({ signals }: { signals: Signal[] }) {
   return (
@@ -199,6 +211,7 @@ function Row({ record, store, board, now, starts, git, onOpen }: RowProps) {
         <span className="task-row__outcome">{record.block.outcome}</span>
         {carried && <span className="task-carried"> · {carried}</span>}
         <Latest record={record} />
+        <Files record={record} />
         {record.status === "removed" ? <Status status="removed" /> : <StageStrip record={record} git={git} />}
       </span>
       <span className="task-row__owner">
@@ -214,22 +227,18 @@ function sentence(event: ChainEvent): string {
   const { entry } = event;
   const clip = (text: string) => (text.length > 80 ? `${text.slice(0, 79)}…` : text);
   if (entry.entry === "receipt") return "sent a receipt";
-  if (entry.entry === "reviewed") return `gave a verdict, ${entry.met ? "met" : "not met"}`;
-  if (entry.entry === "commented") return `commented: "${clip(entry.text)}"`;
+  if (entry.entry === "commented") return `commented: "${clip(tagged(entry.text, entry.tags))}"`;
   return summary(event);
 }
 
-/// What a Now row's right column shows: the alert pills, then the exit code.
+/// What a Now row's right column shows: the alert pills, then the facts in ink.
 function nowSignals(record: TaskRecord, board: TaskRecord[], now: number, store: TaskStoreInfo | null): Signal[] {
   const all = signalsOf(record, board, now, store);
-  const waiting = awaitingVerdict(record);
   const alerts: Signal[] = [
-    ...(isStale(record, now) ? [{ key: "stale", cls: PILL.wait, text: staleText(record, now), tone: "wait" as Tone }] : []),
-    ...(waiting ? [{ key: "awaiting", cls: PILL.wait, text: waiting, tone: "wait" as Tone }] : []),
+    ...(isStale(record, now) ? [{ key: "stale", cls: WAIT, text: staleText(record, now), tone: "wait" as const }] : []),
     ...all.filter((s) => s.tone),
   ];
-  const exit = all.find((s) => s.key === "receipt" && !s.tone);
-  return exit ? [...alerts, exit] : alerts;
+  return [...alerts, ...all.filter((s) => ["receipt", "tag", "overlap"].includes(s.key))];
 }
 
 function NowRow({ record, store, board, now, git, panes, onOpen }: RowProps & { panes: PaneIdentityMap }) {
@@ -248,6 +257,7 @@ function NowRow({ record, store, board, now, git, panes, onOpen }: RowProps & { 
           {goal && `#${goal.number} ${goal.block.outcome} · `}
           {latest.from} {sentence(latest)} · {ago(now - lastActivity(record))}
         </span>
+        <Files record={record} />
         <StageStrip record={record} git={git} />
       </span>
       <span className="task-row__owner">
