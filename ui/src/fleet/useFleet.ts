@@ -99,6 +99,8 @@ export interface FleetView {
   reattach: () => Promise<{ off: PaneId[]; seats: PaneId[] } | null>;
   /// Workers orch added mid-run, in arrival order (D-247).
   added: PaneId[];
+  /// Seats suspended now (D-335): their tab stays, nothing spawns them.
+  suspended: PaneId[];
 }
 
 function asFailure(e: unknown): LaunchFailure {
@@ -118,6 +120,7 @@ export function useFleet(): FleetView {
   const [config, setConfig] = useState<FleetConfig | null>(null);
   const [panes, setPanes] = useState<PaneIdentityMap>({});
   const [added, setAdded] = useState<PaneId[]>([]);
+  const [suspended, setSuspended] = useState<PaneId[]>([]);
   const [configNonce, setConfigNonce] = useState(0);
   const listenerReady = useRef(false);
   const [listening, setListening] = useState(false);
@@ -174,6 +177,7 @@ export function useFleet(): FleetView {
     setCommands([]);
     setPanes({});
     setAdded([]);
+    setSuspended([]);
     resetTasks();
     onVerdictPassed();
   }, [resetTasks]);
@@ -212,6 +216,8 @@ export function useFleet(): FleetView {
     // pane's identity exactly as it was rather than clearing it, so a pane
     // that has died still says what it ran.
     if (event.type === "seat-added") setAdded((a) => (a.includes(event.pane) ? a : [...a, event.pane]));
+    if (event.type === "seat-suspended") setSuspended((s) => (s.includes(event.pane) ? s : [...s, event.pane]));
+    if (event.type === "seat-resumed") setSuspended((s) => s.filter((p) => p !== event.pane));
     if (event.type === "pane-state" && event.harness) {
       const { pane, harness, mark, model } = event;
       setPanes((p) => ({ ...p, [pane]: { harness, mark, model } }));
@@ -327,5 +333,6 @@ export function useFleet(): FleetView {
     launch,
     reattach,
     added,
+    suspended,
   };
 }

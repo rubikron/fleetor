@@ -40,7 +40,7 @@ use fleetor_core::task::{self, ChainEntry, Kind, TaskBlock, TaskRecord, TaskStat
 use fleetor_core::wire::{Hello, Op, OpResult, Request, Response, SeatAction, TaskAction};
 use fleetor_core::{ids, Store};
 use fleetor_ipc::{Conn, Transport};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock};
 use tokio::sync::{mpsc, oneshot};
 
@@ -66,6 +66,11 @@ pub enum AppCommand {
     /// Append a worker seat to the running fleet (D-247). The app picks the slot,
     /// harness and model; the pane spawns when the UI mounts it, like any seat.
     AddSeat { reason: String, ack: oneshot::Sender<Result<AddedSeat, String>> },
+    /// Stop a live worker seat's process and keep the seat (D-335). Answers with
+    /// where its work sits, `<branch> @ <commit>`, for the claims it releases.
+    SuspendSeat { pane: PaneId, ack: oneshot::Sender<Result<String, String>> },
+    /// Let a suspended seat spawn again; the pane comes up when the UI mounts it.
+    ResumeSeat { pane: PaneId, ack: oneshot::Sender<Result<(), String>> },
     /// Raise a needs-you item from a verb handler (D-380); the app logs it.
     RaiseNeedsYou { item: fleetor_core::needs_you::Item },
     /// The condition behind an open item went away without the operator.
@@ -112,6 +117,17 @@ struct HubState {
     /// resolves to. Only successful deliveries land here: replying to a pane that
     /// never actually heard from you is not a reply.
     last_inbound_from: Mutex<HashMap<PaneId, PaneId>>,
+    /// Seats suspended in this run (D-335): sends are refused, broadcasts skip them.
+    suspended: Mutex<HashSet<PaneId>>,
+}
+
+impl HubState {
+    fn new() -> Arc<Self> {
+        Arc::new(HubState {
+            last_inbound_from: Mutex::new(HashMap::new()),
+            suspended: Mutex::new(HashSet::new()),
+        })
+    }
 }
 
 /// The routing hub. Cheap to clone (everything shared behind `Arc`).
@@ -158,7 +174,7 @@ impl Hub {
     /// refuse, and pretending otherwise is what a `None` app would have bought.
     pub fn new(store: Arc<dyn Store>, app: mpsc::UnboundedSender<AppCommand>) -> Arc<Hub> {
         Arc::new(Hub {
-            state: Arc::new(HubState { last_inbound_from: Mutex::new(HashMap::new()) }),
+            state: HubState::new(),
             store,
             app,
             tasks: None,
@@ -175,7 +191,7 @@ impl Hub {
         ctx: TaskContext,
     ) -> Arc<Hub> {
         Arc::new(Hub {
-            state: Arc::new(HubState { last_inbound_from: Mutex::new(HashMap::new()) }),
+            state: HubState::new(),
             store,
             app,
             tasks: Some(TaskSide { store: tasks, ctx, write: Mutex::new(()) }),
@@ -192,6 +208,12 @@ impl Hub {
         allow_unverified_operator: bool,
     ) -> Arc<Self> {
         let _ = self.peers.set(PeerCheck { identity, allow_unverified_operator });
+        self
+    }
+
+    /// Seats a reopened run ended with suspended (D-335).
+    pub fn with_suspended(self: Arc<Self>, panes: impl IntoIterator<Item = PaneId>) -> Arc<Self> {
+        self.suspended().extend(panes);
         self
     }
 
@@ -285,6 +307,10 @@ impl Hub {
             Op::Seat { action: SeatAction::Add { reason, asked_by } } => {
                 self.add_seat(from, reason, asked_by).await
             }
+            Op::Seat { action: SeatAction::Suspend { pane, reason } } => {
+                self.suspend_seat(from, pane, reason).await
+            }
+            Op::Seat { action: SeatAction::Resume { pane } } => self.resume_seat(from, pane).await,
         }
     }
 
@@ -344,6 +370,67 @@ impl Hub {
             Ok(Err(why)) => error(why),
             Err(_) => error(APP_DROPPED.to_string()),
         }
+    }
+
+    /// `fleet seat suspend`: orch's or the operator's (D-335). The app stops the
+    /// process; the seat's open claims are released with the reason.
+    async fn suspend_seat(&self, from: PaneId, pane: PaneId, reason: String) -> OpResult {
+        let error = |message: String| OpResult::Error { message };
+        if let Err(why) = seat_changer(from, pane, "suspends") {
+            return error(why);
+        }
+        let reason = reason.trim().to_string();
+        if reason.is_empty() {
+            return error(format!("a suspend needs --reason \"<why {pane} stops now>\""));
+        }
+        if self.suspended().contains(&pane) {
+            return error(format!("{pane} is already suspended"));
+        }
+        let (ack, rx) = oneshot::channel();
+        if self.app.send(AppCommand::SuspendSeat { pane, ack }).is_err() {
+            return error(APP_GONE.to_string());
+        }
+        let place = match rx.await {
+            Ok(Ok(place)) => place,
+            Ok(Err(why)) => return error(why),
+            Err(_) => return error(APP_DROPPED.to_string()),
+        };
+        self.suspended().insert(pane);
+        let why = format!("{pane} suspended by {from}: {reason}");
+        if let Some(side) = &self.tasks {
+            side.release_claims(from, pane, &why, &place);
+        }
+        self.emit(FleetEvent::SeatSuspended { pane, by: from, reason });
+        OpResult::Recorded { record_id: pane.to_string() }
+    }
+
+    /// `fleet seat resume`: the seat may spawn again, on its session. Nothing is
+    /// typed into it, so it acts only on the next message (D-110).
+    async fn resume_seat(&self, from: PaneId, pane: PaneId) -> OpResult {
+        let error = |message: String| OpResult::Error { message };
+        if let Err(why) = seat_changer(from, pane, "resumes") {
+            return error(why);
+        }
+        if !self.suspended().contains(&pane) {
+            return error(format!("{pane} is not suspended"));
+        }
+        let (ack, rx) = oneshot::channel();
+        if self.app.send(AppCommand::ResumeSeat { pane, ack }).is_err() {
+            return error(APP_GONE.to_string());
+        }
+        match rx.await {
+            Ok(Ok(())) => {
+                self.suspended().remove(&pane);
+                self.emit(FleetEvent::SeatResumed { pane, by: from });
+                OpResult::Recorded { record_id: pane.to_string() }
+            }
+            Ok(Err(why)) => error(why),
+            Err(_) => error(APP_DROPPED.to_string()),
+        }
+    }
+
+    fn suspended(&self) -> std::sync::MutexGuard<'_, HashSet<PaneId>> {
+        self.state.suspended.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// `fleet handoff --built "…" --evidence "…"` — `orch` declaring the whole
@@ -520,7 +607,14 @@ impl Hub {
     /// reach the panes that exist, not the panes someone once declared.
     async fn broadcast(&self, from: PaneId, text: String) -> OpResult {
         let targets: Vec<PaneId> = match self.app_roster().await {
-            Ok(panes) => panes.into_iter().map(|e| e.pane).filter(|p| *p != from).collect(),
+            Ok(panes) => {
+                let suspended = self.suspended().clone();
+                panes
+                    .into_iter()
+                    .map(|e| e.pane)
+                    .filter(|p| *p != from && !suspended.contains(p))
+                    .collect()
+            }
             Err(e) => return e,
         };
         if targets.is_empty() {
@@ -614,6 +708,12 @@ impl Hub {
     async fn deliver(&self, msg: Message) -> OpResult {
         if !msg.to.has_pty() {
             return self.record(msg);
+        }
+        if self.suspended().contains(&msg.to) {
+            let (to, slot) = (msg.to, msg.to.to_string().replace("worker-", ""));
+            return OpResult::Error {
+                message: format!("{to} is suspended — `fleet seat resume {slot}` first"),
+            };
         }
         let outcome = self.ask_app(msg.to, msg.framed()).await;
         let msg_id = msg.id.clone();
@@ -890,6 +990,27 @@ impl TaskSide {
         OpResult::Board { tasks, lineage: Some(self.ctx.lineage.clone()) }
     }
 
+    /// Hand back every open task `pane` holds, as a release by `from` (D-335).
+    /// A release that cannot be written is left for orch to see on the board.
+    fn release_claims(&self, from: PaneId, pane: PaneId, why: &str, place: &str) {
+        let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
+        let Ok(board) = self.board() else { return };
+        let held = board.iter().filter(|r| {
+            r.block.kind != Kind::Goal
+                && matches!(r.status, TaskStatus::Planned | TaskStatus::InProgress)
+                && r.owned_by(pane, &self.ctx.lineage)
+        });
+        for record in held {
+            let done = "see the chain and the branch at --where";
+            let left = "the task's outcome, from where the branch stops";
+            let place = record.receipt_place().unwrap_or_else(|| place.to_string());
+            let entry = ChainEntry::release(why, done, left, &place, Some(pane), false);
+            if let Ok(entry) = entry {
+                let _ = self.append(record.number, from, entry);
+            }
+        }
+    }
+
     fn board(&self) -> Result<Vec<TaskRecord>, String> {
         let log = self
             .store
@@ -930,6 +1051,20 @@ fn kill_item(from: PaneId, task: u64, why: &str) -> Item {
         link: Some(Link::Task { number: task }),
         raised_ms: 0,
     }
+}
+
+/// Who may suspend or resume `pane`: orch or the operator, and only a worker seat.
+fn seat_changer(from: PaneId, pane: PaneId, verb: &str) -> Result<(), String> {
+    if !matches!(from, PaneId::Orch | PaneId::Operator) {
+        return Err(format!(
+            "only orch or the operator {verb} a seat, and you are {from} — tell orch: `fleet \
+             send orch \"<why>\"`"
+        ));
+    }
+    if !matches!(pane, PaneId::Worker(_)) {
+        return Err(format!("{pane} is not a worker seat; name one like `3`"));
+    }
+    Ok(())
 }
 
 fn seat_item(seat: &AddedSeat, asked_by: Option<PaneId>, reason: &str) -> Item {

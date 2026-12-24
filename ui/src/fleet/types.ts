@@ -499,6 +499,10 @@ export type FleetEvent =
       harness: string;
       model?: string;
     }
+  /// orch or the operator stopped a worker's process; its seat stays (D-335).
+  | { seq: number; type: "seat-suspended"; pane: PaneId; by: PaneId; reason: string }
+  /// A suspended seat was let back up; it acts on its next message (D-335).
+  | { seq: number; type: "seat-resumed"; pane: PaneId; by: PaneId }
   | { seq: number; type: "notice"; level: NoticeLevel; text: string };
 
 /// **What a pane was actually placed as**, folded out of its spawn event (#50,

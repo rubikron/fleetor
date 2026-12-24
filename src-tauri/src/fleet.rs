@@ -26,7 +26,7 @@
 //! bootstrap and held on [`Fleet`]. This module keeps the store, the bus, the hub,
 //! the target, the operator's composer and the run commands.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -1051,6 +1051,8 @@ struct Fleet {
     /// the run's recorded ones for a reopen (D-095), plus what orch adds (D-247).
     /// Editing the gate afterwards describes the next fleet, never this one.
     seats: Arc<Mutex<FleetSeats>>,
+    /// Seats whose process orch or the operator stopped (D-335); `spawn_pane` refuses them.
+    suspended: Arc<Mutex<HashSet<PaneId>>>,
     /// The id this run is archived under and its lineage's seat directory, which
     /// differ on a reopen. Neither is shared with any other run or lineage.
     /// Held for the task store (D-099, Coordination D).
@@ -1549,17 +1551,32 @@ fn build(
     let (app_tx, app_rx) = mpsc::unbounded_channel();
     let gauges = Arc::new(GaugeSources::default());
     let seats = Arc::new(Mutex::new(plan.seats));
+    let suspended = Arc::new(Mutex::new(HashSet::new()));
+    let (worktrees, branches) = (layout.clone(), (target.clone(), sessions.clone()));
     deliver::spawn_delivery(
         &rt,
         registry.clone(),
         app_rx,
         store.clone(),
         gauges.clone(),
-        seat_adder(
-            seats.clone(),
-            gate.available(),
-            gate.rows.lock().map(|r| r.clone()).unwrap_or_default(),
-        ),
+        RunningSeats {
+            add: seat_adder(
+                seats.clone(),
+                gate.available(),
+                gate.rows.lock().map(|r| r.clone()).unwrap_or_default(),
+            ),
+            seats: seats.clone(),
+            suspended: suspended.clone(),
+            registry: registry.clone(),
+            place: Box::new(move |slot| {
+                let (target, sessions) = &branches;
+                let branch = placement::worker_branch(target, sessions, slot);
+                match git_tip(&worktrees.worktree(target, sessions, slot)) {
+                    Some(tip) => format!("{branch} @ {tip}"),
+                    None => branch,
+                }
+            }),
+        },
     );
     // The hub takes its own clone; `fleet_roster` sends into the original (see the
     // `Fleet::app` doc).
@@ -1611,6 +1628,7 @@ fn build(
         rt,
         store,
         tasks,
+        suspended,
         shutdown,
         config,
         target: Target::new(target),
@@ -1649,6 +1667,55 @@ fn seat_adder(
         let (slot, choice) = running(&seats).add_seat(pick)?;
         Ok(AddedSeat { pane: PaneId::Worker(slot), harness: choice.harness, model: choice.model })
     }
+}
+
+/// What the app does with the running fleet's seats (D-247, D-335).
+struct RunningSeats<A> {
+    add: A,
+    seats: Arc<Mutex<FleetSeats>>,
+    suspended: Arc<Mutex<HashSet<PaneId>>>,
+    registry: Arc<PaneRegistry>,
+    /// Where a worker's work sits, `<branch> @ <commit>`.
+    place: Box<dyn Fn(u8) -> String + Send>,
+}
+
+impl<A: Fn() -> Result<AddedSeat, String> + Send + 'static> deliver::SeatOps for RunningSeats<A> {
+    fn add(&self) -> Result<AddedSeat, String> {
+        (self.add)()
+    }
+
+    fn suspend(&self, pane: PaneId) -> Result<String, String> {
+        let PaneId::Worker(slot) = pane else {
+            return Err(format!("{pane} is not a worker seat"));
+        };
+        if running(&self.seats).is_off(pane) {
+            return Err(format!("{pane} is not a seat in this fleet"));
+        }
+        if !self.suspended.lock().unwrap_or_else(|e| e.into_inner()).insert(pane) {
+            return Err(format!("{pane} is already suspended"));
+        }
+        // A pane that already exited has nothing to stop.
+        let _ = self.registry.kill(pane);
+        Ok((self.place)(slot))
+    }
+
+    fn resume(&self, pane: PaneId) -> Result<(), String> {
+        if !self.suspended.lock().unwrap_or_else(|e| e.into_inner()).remove(&pane) {
+            return Err(format!("{pane} is not suspended"));
+        }
+        Ok(())
+    }
+}
+
+/// The short commit `dir` is checked out at.
+fn git_tip(dir: &Path) -> Option<String> {
+    let out = std::process::Command::new("git")
+        .args(["rev-parse", "--short", "HEAD"])
+        .current_dir(dir)
+        .output()
+        .ok()
+        .filter(|o| o.status.success())?;
+    Some(String::from_utf8(out.stdout).ok()?.trim().to_string()).filter(|s| !s.is_empty())
 }
 
 /// The running fleet's seats. A poisoned lock still hands them back.
@@ -1734,6 +1801,10 @@ pub(crate) fn spawn_pane(
     let (target, layout, store, context, gauges, seats) = {
         let guard = fleet.0.lock().map_err(|e| e.to_string())?;
         let f = guard.as_ref().ok_or("fleet not bootstrapped")?;
+        if f.suspended.lock().unwrap_or_else(|e| e.into_inner()).contains(&pane) {
+            let slot = pane.to_string().replace("worker-", "");
+            return Err(format!("{pane} is suspended — `fleet seat resume {slot}` brings it back"));
+        }
         let seats = running(&f.seats).clone();
         (
             f.target.get(),
@@ -4114,6 +4185,32 @@ mod tests {
         assert_eq!((added.pane, added.harness.as_str()), (PaneId::Worker(4), "codex"));
         let (_, choice) = seats.add_seat(|spread| codex_on(&format!("m{spread}"))).unwrap();
         assert_eq!(Some(choice), codex_on("m3"), "the pick sees three live workers");
+    }
+
+    /// D-335: only a live worker is suspended, once; a resume needs a suspend.
+    #[test]
+    fn a_live_worker_is_suspended_once_and_resumed_only_after() {
+        use crate::deliver::SeatOps;
+        let mut picked = FleetSeats::unpicked();
+        picked.workers[2] = None;
+        let path =
+            std::env::temp_dir().join(format!("fleetor-suspend-{}.pids", std::process::id()));
+        let ops = RunningSeats {
+            add: || Err("unused".to_string()),
+            seats: Arc::new(Mutex::new(picked)),
+            suspended: Arc::new(Mutex::new(HashSet::new())),
+            registry: Arc::new(PaneRegistry::new(Arc::new(|_, _| {}), path)),
+            place: Box::new(|slot| format!("fleet/x/worker-{slot} @ c0ffee1")),
+        };
+        assert_eq!(ops.suspend(PaneId::Worker(2)).unwrap(), "fleet/x/worker-2 @ c0ffee1");
+        assert!(ops.suspended.lock().unwrap().contains(&PaneId::Worker(2)));
+        assert!(ops.suspend(PaneId::Worker(2)).unwrap_err().contains("already suspended"));
+        assert!(ops.suspend(PaneId::Worker(3)).unwrap_err().contains("not a seat"), "off");
+        assert!(ops.suspend(PaneId::Worker(7)).unwrap_err().contains("not a seat"));
+        assert!(ops.suspend(PaneId::Orch).unwrap_err().contains("not a worker"));
+        assert!(ops.resume(PaneId::Worker(1)).unwrap_err().contains("not suspended"));
+        ops.resume(PaneId::Worker(2)).unwrap();
+        assert!(ops.suspended.lock().unwrap().is_empty());
     }
 
     #[test]

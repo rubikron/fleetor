@@ -122,13 +122,32 @@ struct Run {
 /// caller asked. Nothing in the `Deliver`/`Command` arms below reads either —
 /// the message path stays exactly what it was (WP-04 performance criteria:
 /// "the delivery diff is empty").
+/// What the app does with a running fleet's seats (D-247, D-335). A bare
+/// closure answers `add` and refuses the rest.
+pub trait SeatOps: Send + 'static {
+    fn add(&self) -> Result<AddedSeat, String>;
+    /// Stop `pane`'s process; answers where its work sits, `<branch> @ <commit>`.
+    fn suspend(&self, pane: PaneId) -> Result<String, String> {
+        Err(format!("{pane} cannot be suspended in this fleet"))
+    }
+    fn resume(&self, pane: PaneId) -> Result<(), String> {
+        Err(format!("{pane} cannot be resumed in this fleet"))
+    }
+}
+
+impl<F: Fn() -> Result<AddedSeat, String> + Send + 'static> SeatOps for F {
+    fn add(&self) -> Result<AddedSeat, String> {
+        self()
+    }
+}
+
 pub fn spawn_delivery(
     rt: &Runtime,
     registry: Arc<PaneRegistry>,
     mut commands: mpsc::UnboundedReceiver<AppCommand>,
     store: Arc<dyn Store>,
     gauges: Arc<GaugeSources>,
-    add_seat: impl Fn() -> Result<AddedSeat, String> + Send + 'static,
+    seat_ops: impl SeatOps,
 ) {
     rt.spawn(async move {
         let mut outboxes: HashMap<PaneId, mpsc::UnboundedSender<Pending>> = HashMap::new();
@@ -155,7 +174,14 @@ pub fn spawn_delivery(
                 }
                 // Appends a seat and types nothing (D-110).
                 AppCommand::AddSeat { ack, .. } => {
-                    let _ = ack.send(add_seat());
+                    let _ = ack.send(seat_ops.add());
+                }
+                // Stops the process only; the seat, its worktree and session stay (D-335).
+                AppCommand::SuspendSeat { pane, ack } => {
+                    let _ = ack.send(seat_ops.suspend(pane));
+                }
+                AppCommand::ResumeSeat { pane, ack } => {
+                    let _ = ack.send(seat_ops.resume(pane));
                 }
                 AppCommand::Deliver { to, text, ack } => {
                     let outbox =
