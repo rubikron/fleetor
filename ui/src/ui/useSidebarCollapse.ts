@@ -42,6 +42,7 @@ function isSidebarToggleKey(e: KeyboardEvent): boolean {
 export interface SidebarCollapseControls {
   collapsed: boolean;
   toggle: () => void;
+  set: (collapsed: boolean) => void;
 }
 
 export function useSidebarCollapse(): SidebarCollapseControls {
@@ -67,5 +68,5 @@ export function useSidebarCollapse(): SidebarCollapseControls {
     return () => window.removeEventListener("keydown", handler, true);
   }, [toggle]);
 
-  return { collapsed, toggle };
+  return { collapsed, toggle, set: setCollapsed };
 }
