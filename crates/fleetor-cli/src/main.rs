@@ -224,6 +224,19 @@ enum SeatCmd {
         #[arg(long = "asked-by", value_name = "PANE")]
         asked_by: Option<String>,
     },
+    /// Stop a worker's process and keep its seat; its open tasks are released.
+    Suspend {
+        /// The worker, as `3` / `worker-3`.
+        pane: String,
+        /// Why it stops now.
+        #[arg(long, required = true)]
+        reason: String,
+    },
+    /// Bring a suspended worker back on its session. It waits for your message.
+    Resume {
+        /// The worker, as `3` / `worker-3`.
+        pane: String,
+    },
 }
 
 /// What `fleet task` does. Flat flags, never JSON.
@@ -452,6 +465,8 @@ fn run() -> Result<ExitCode> {
         ),
         Command::Task { action: TaskCmd::Tags } => After::Tags,
         Command::Order { action: OrderCmd::Draft { .. } } => After::Drafted,
+        Command::Seat { action: SeatCmd::Suspend { .. } } => After::Suspended,
+        Command::Seat { action: SeatCmd::Resume { .. } } => After::Resumed,
         Command::Order { action: OrderCmd::Amend { .. } } => After::Amended,
         _ => After::Report,
     };
@@ -491,6 +506,12 @@ fn run() -> Result<ExitCode> {
                     .transpose()?,
             },
         },
+        Command::Seat { action: SeatCmd::Suspend { pane, reason } } => {
+            Op::Seat { action: SeatAction::Suspend { pane: worker(&pane)?, reason } }
+        }
+        Command::Seat { action: SeatCmd::Resume { pane } } => {
+            Op::Seat { action: SeatAction::Resume { pane: worker(&pane)? } }
+        }
         Command::Order { action: OrderCmd::Draft { path } } => {
             let text = std::fs::read_to_string(&path)
                 .with_context(|| format!("reading {}", path.display()))?;
@@ -572,6 +593,18 @@ fn run() -> Result<ExitCode> {
                 )])),
                 other => Shown::Result(other),
             }),
+            After::Suspended => Ok(match result {
+                OpResult::Recorded { record_id } => Shown::Lines(Ok(vec![format!(
+                    "suspended {record_id} — its open tasks are released; `fleet task list` shows them"
+                )])),
+                other => Shown::Result(other),
+            }),
+            After::Resumed => Ok(match result {
+                OpResult::Recorded { record_id } => Shown::Lines(Ok(vec![format!(
+                    "resumed {record_id} — it acts on your next message"
+                )])),
+                other => Shown::Result(other),
+            }),
             _ => Ok(Shown::Result(result)),
         }
     })?;
@@ -598,6 +631,13 @@ enum After {
     Tags,
     Drafted,
     Amended,
+    Suspended,
+    Resumed,
+}
+
+/// A worker named as `3` or `worker-3`.
+fn worker(pane: &str) -> Result<PaneId> {
+    pane.trim().parse::<PaneId>().map_err(|e| anyhow::anyhow!("{e}"))
 }
 
 enum Shown {
@@ -1674,6 +1714,25 @@ mod tests {
         assert!(lines[0].contains("live"), "{}", lines[0]);
         assert!(lines[0].contains('≈'), "every figure carries its honesty label: {}", lines[0]);
         assert!(lines[0].contains("50%"), "{}", lines[0]);
+    }
+
+    /// D-335: suspend needs a reason; both take the worker as `3` or `worker-3`.
+    #[test]
+    fn seat_suspend_needs_a_reason_and_resume_takes_a_worker() {
+        let parse = |argv: &[&str]| Cli::try_parse_from(argv).map(|cli| cli.command);
+        assert!(parse(&["fleet", "seat", "suspend", "3"]).is_err());
+        let Ok(Command::Seat { action: SeatCmd::Suspend { pane, reason } }) =
+            parse(&["fleet", "seat", "suspend", "3", "--reason", "block closed"])
+        else {
+            panic!("expected a suspend")
+        };
+        assert_eq!((worker(&pane).unwrap(), reason.as_str()), (PaneId::Worker(3), "block closed"));
+        let Ok(Command::Seat { action: SeatCmd::Resume { pane } }) =
+            parse(&["fleet", "seat", "resume", "worker-3"])
+        else {
+            panic!("expected a resume")
+        };
+        assert_eq!(worker(&pane).unwrap(), PaneId::Worker(3));
     }
 
     // --- goals and tasks (D-100) -----------------------------------------------

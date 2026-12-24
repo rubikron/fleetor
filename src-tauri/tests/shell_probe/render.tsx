@@ -1,10 +1,15 @@
-// The render probe behind `tests/shell_renders.rs` (WP-44). It renders the real
-// rail, sheet, seat sheet and Stop fleet with data only and prints the markup as JSON.
+// The render probe behind `tests/shell_renders.rs` (WP-44, D-307). It renders the
+// real rail, frame, tabs, panel, strip, seat view and Stop fleet with data only and
+// prints the markup as JSON.
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { Sidebar } from "../../../ui/src/components/Sidebar";
 import { Sheet } from "../../../ui/src/shell/sheets";
-import { Panel, SeatSheet, StopConfirm } from "../../../ui/src/shell/Canvas";
+import { Panel, SeatView, StopConfirm } from "../../../ui/src/shell/Canvas";
+import { Frame, FRAME_DEFAULTS, clampSize, type FrameControls, type FrameState } from "../../../ui/src/shell/Frame";
+import { CentreTabs, CentreTop } from "../../../ui/src/shell/Centre";
+import { BottomStrip, RightPanel } from "../../../ui/src/shell/RightPanel";
+import { NO_TABS, closing, pushing } from "../../../ui/src/shell/sheets";
 import { bootFleet, reattachFleet } from "../../../ui/src/fleet/reattach";
 import { seatLabel } from "../../../ui/src/lib/names";
 import type { FleetEvent, Reattach } from "../../../ui/src/fleet/types";
@@ -36,8 +41,7 @@ const rail = (view: Parameters<typeof Sidebar>[0]["view"], runs = RUNS) =>
       view={view}
       onSelect={() => {}}
       messageCount={3}
-      collapsed={false}
-      onToggleCollapse={() => {}}
+      onHide={() => {}}
       project="parser-config"
       runs={runs}
       onOpenRun={() => {}}
@@ -45,7 +49,30 @@ const rail = (view: Parameters<typeof Sidebar>[0]["view"], runs = RUNS) =>
   );
 
 const noop = () => {};
-const modes = { mode: () => "terminal" as const, setMode: noop, permission: () => undefined, now: 0 };
+const modes = { permission: () => undefined, now: 0, onTerminal: noop };
+
+const frame = (patch: Partial<FrameState> = {}): FrameControls => ({
+  state: { ...FRAME_DEFAULTS, ...patch },
+  resize: noop,
+  reset: noop,
+  toggle: noop,
+  set: noop,
+});
+const framed = (patch?: Partial<FrameState>) =>
+  renderToStaticMarkup(<Frame frame={frame(patch)} sidebar={<i>rail</i>} centre={<i>chat</i>} panel={<i>tabs</i>} strip={<i>strip</i>} />);
+
+// Opening Tasks from orch, a task's review from Tasks, then closing the review.
+const tabs = (() => {
+  const tasks = pushing(NO_TABS, { kind: "view", view: "tasks" });
+  const review = pushing(tasks, { kind: "review", run: "r8", label: "Config v1 cleanup" });
+  const again = pushing(review, { kind: "view", view: "tasks" });
+  const back = closing(review, review.active!);
+  const closedUnder = closing(review, tasks.active!);
+  return { tasks, review, again, back, closedUnder };
+})();
+
+const DOCS = tabs.review.docs;
+const docLabel = (d: (typeof DOCS)[number]) => (d.entry.kind === "view" ? "Tasks" : "Review");
 
 const LIVE: Reattach = {
   latest_seq: 7,
@@ -91,8 +118,7 @@ console.log(
           onSelect={() => {}}
           messageCount={0}
           needs={{ count: 3, title: "3 waiting on you: limit, orch prompt, worker-2 pane" }}
-          collapsed
-          onToggleCollapse={() => {}}
+          onHide={() => {}}
           runs={RUNS}
           onOpenRun={() => {}}
         />,
@@ -101,20 +127,47 @@ console.log(
       seats_old_backend: liveSeats([], [], new Set(["worker-3"])),
       seats_eight: liveSeats(["orch", "worker-1"], ["worker-2", "worker-3", "worker-4", "worker-5", "worker-6", "worker-7", "worker-8"], new Set()),
       sheet_wide: renderToStaticMarkup(
-        <Sheet width="wide" title="Tasks" backLabel="Overview" onBack={noop}>
+        <Sheet title="Tasks" backLabel="orch" onBack={noop}>
           <p>board</p>
         </Sheet>,
       ),
-      seat_sheet: renderToStaticMarkup(
-        <SeatSheet pane="worker-2" identity={{ harness: "codex", model: "gpt-5" }} off={false} backLabel="Tasks" onBack={noop} modes={modes} />,
+      seat_view: renderToStaticMarkup(<SeatView pane="worker-2" off={false} modes={modes} />),
+      seat_view_off: renderToStaticMarkup(<SeatView pane="worker-4" off modes={modes} />),
+      frame: framed(),
+      frame_hidden: framed({ sbOff: true, rpOff: true, rbFolded: true }),
+      frame_clamped: [clampSize("sb", 40), clampSize("rp", 5000), clampSize("rb", 300.4)],
+      tabs,
+      centre_top: renderToStaticMarkup(<CentreTop title="Invoice PDF export" id="run 09:40" actions={<button className="btn">Stop fleet</button>} />),
+      centre_tabs: renderToStaticMarkup(
+        <CentreTabs
+          seats={[{ pane: "orch", hint: "Claude Code" }, { pane: "worker-1", hint: "Claude Code" }, { pane: "worker-2", hint: "codex", hot: true }]}
+          selected="worker-1"
+          docs={DOCS}
+          active={null}
+          docLabel={docLabel}
+          onSeat={noop}
+          onDoc={noop}
+          onCloseDoc={noop}
+        />,
       ),
-      seat_sheet_off: renderToStaticMarkup(<SeatSheet pane="worker-4" off backLabel="Overview" onBack={noop} modes={modes} />),
+      centre_tabs_doc: renderToStaticMarkup(
+        <CentreTabs seats={[]} selected="orch" docs={DOCS} active={DOCS[1].id} docLabel={docLabel} onSeat={noop} onDoc={noop} onCloseDoc={noop} />,
+      ),
+      right_panel: renderToStaticMarkup(
+        <RightPanel
+          status={<span className="rtop__need">2 need you</span>}
+          tab="order"
+          onTab={noop}
+          counts={{ overview: { n: 2, hot: true } }}
+          bodies={{ overview: <i>ov</i>, work: <i>wk</i>, order: <i>the order</i>, files: <i>fl</i>, landing: <i>ld</i> }}
+        />,
+      ),
+      strip_folded: renderToStaticMarkup(
+        <BottomStrip tab="terminal" onTab={noop} folded onFold={noop} who="worker-2" bodies={{ terminal: <i>term</i>, activity: <i>lanes</i>, feed: <i>feed</i> }} />,
+      ),
       stop_confirming: renderToStaticMarkup(<StopConfirm stopping={false} openBlocks={2} onConfirm={noop} onCancel={noop} />),
       stop_all_accepted: renderToStaticMarkup(<StopConfirm stopping={false} openBlocks={0} onConfirm={noop} onCancel={noop} />),
       stop_stopping: renderToStaticMarkup(<StopConfirm stopping openBlocks={1} onConfirm={noop} onCancel={noop} />),
-      seat_sheet_claude: renderToStaticMarkup(
-        <SeatSheet pane="worker-1" identity={{ harness: "claude", model: "claude-sonnet-4-6" }} off={false} backLabel="Overview" onBack={noop} modes={modes} />,
-      ),
       labels: [seatLabel("claude", "claude-opus-4-7"), seatLabel("claude-code", null), seatLabel("codex", "gpt-5.1-codex"), seatLabel("opencode", "kimi-k2")],
       panel: renderToStaticMarkup(
         <Panel title="Seats" actions={<i>act</i>}>
