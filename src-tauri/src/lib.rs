@@ -146,6 +146,7 @@ pub fn run() {
             needs_you::set_emitter(Box::new(move |open| {
                 let _ = handle.emit("fleet://needs-you", open);
             }));
+            needs_you::on_resolved("limit:", limits::on_resolved);
             // Built here rather than by the runtime, so a test root gets a webview data
             // store of its own and two instances never share `localStorage` (D-220,
             // docs/notes/test-mode-notes.md).

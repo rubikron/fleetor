@@ -75,5 +75,5 @@ What shipped:
 - **Plan usage** for S5 (D-304, D-364): Claude Code status-line and codex rollout `rate_limits`; opencode exposes nothing (`plan-usage-notes.md`).
 - **Measured:** about 11 s of machine time from app open to orch's first turn (`first-turn-timing-notes.md`).
 
-Open, waiting on other PRs: limit breaches become S5 needs-you items (#128); the approved order's limits replace the first screen's (S3's order types); the worker stepper moves to S2's ceiling of 8 (#130). `codex_trust_gate` and `vendor_binary_tier` fail on codex drift (recorded against 0.153.4, this machine 0.167.0), not on this work.
+Limit breaches are needs-you items (D-366): raise the limit or keep the pause. Open, waiting on other PRs: the approved order's limits replace the first screen's (S3's order types); the worker stepper moves to S2's ceiling of 8 (#126, which carries #130). `codex_trust_gate` and `vendor_binary_tier` fail on codex drift (recorded against 0.153.4, this machine 0.167.0), not on this work.
 
