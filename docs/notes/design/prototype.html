@@ -435,15 +435,15 @@ del { color: var(--fg-mute); }
 :root {
   --canvas: #16110e; --panel: #1c1612; --raised: #29201a; --field: #211a15; --chip: #2a211b; --bubble: #33241c;
   --border: #30261e; --border-field: #3b2f26; --border-control: #4b3d32;
-  --fg: #eee5dd; --fg-dim: #b0a296; --fg-mute: #85776b;
+  --fg: #eee5dd; --fg-dim: #b0a296; --fg-mute: #9c8d80;
   --accent: #c98564; --on-accent: #1a120d; --needs-you: #d27c5a;
   --needs-you-wash: color-mix(in srgb, var(--needs-you) 10%, transparent);
 }
 [data-theme="light"] {
   --canvas: #fbf7f3; --panel: #f4eee7; --raised: #eae1d7; --field: #f1eae2; --chip: #ebe2d8; --bubble: #f0e3da;
   --border: #e5dbcf; --border-field: #d9cdbf; --border-control: #c9bbab;
-  --fg: #231b15; --fg-dim: #5f5248; --fg-mute: #8a7b6e;
-  --accent: #b9724f; --on-accent: #ffffff; --needs-you: #b25433;
+  --fg: #231b15; --fg-dim: #5f5248; --fg-mute: #6f6257;
+  --accent: #9f5f39; --on-accent: #ffffff; --needs-you: #a34a2c; --aware: #7f5a1a; --error: #a83a34;
 }
 .btn.light { font-weight: 500; }
 .tab.on, .btabs .ptab.on { border-bottom-color: color-mix(in srgb, var(--accent) 75%, transparent); }
@@ -487,7 +487,7 @@ del { color: var(--fg-mute); }
 <li><b>Seats are tabs</b> over the chat; a seat's terminal sits in the bottom strip (amends D-381). Drill-ins become tabs, with ← and Esc kept (amends D-384). New fleet is a dialog over the frame, on first launch and from New fleet (amends D-384 for this one overlay).</li>
 <li><b>Colour:</b> the orange accent marks the main action, the send button, the active tab, the wordmark's L, progress ticks and Thinking. Needs-you keeps its coral and always carries words ("Needs you", a count). This relaxes "colour only means needs-you" (amends D-258). There are no highlight bars or washes; status is coloured text.</li>
 <li><b>Type and chat:</b> system sans at 14px, with mono for ids, timers, checks and code (amends D-119); the order drops its serif look (S3 amends D-258). Your messages are right-hand bubbles; replies are plain markdown; tool runs fold into one row; Thinking shows a summary when the harness writes one. The composer shows the seat read-only.</li>
-<li><b>Tokens:</b> --canvas #151110, --panel #1b1917, --raised #272523, --field #201e1c, --chip #262221, --bubble #2a1e1d, --border #2c2826, --border-field #373533, --border-control #434140, --accent #d97757, ink #eae8e6, dim #a5a09c, mute #7c7774. Controls in one row share a height.</li>
+<li><b>Tokens:</b> --canvas #16110e, --panel #1c1612, --raised #29201a, --field #211a15, --chip #2a211b, --bubble #33241c, --border #30261e, --border-field #3b2f26, --border-control #4b3d32, --accent #c98564, ink #eee5dd, dim #b0a296, mute #9c8d80 (AA). Controls in one row share a height.</li>
 <li><b>This page is the spec</b>, in place of the gate-2 prototype (amends D-305). The sample goal is a CSV export, so "rate-limited" only ever means a seat's plan limit.</li>
 </ul></div>
 <script>
