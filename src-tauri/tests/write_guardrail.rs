@@ -272,7 +272,10 @@ fn a_write_outside_the_roots_is_refused_with_a_reason_a_pane_can_act_on() {
     assert!(why.contains("/Users/somebody/notes.txt"), "it names the path: {why}");
     assert!(why.contains("worker-1"), "and whose workspace it is outside of: {why}");
     assert!(why.contains(&pane.cwd.display().to_string()), "and where it may write: {why}");
-    assert!(why.contains("Reading is not restricted"), "and what the rule actually is: {why}");
+    assert!(
+        why.contains("This check is about writes only"),
+        "and what the rule actually is: {why}"
+    );
     assert!(why.contains("fleet send operator"), "and what to do if it truly belongs there: {why}");
     assert!(
         why.contains("Retrying the same path will be refused again"),
