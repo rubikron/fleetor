@@ -22,7 +22,8 @@ export function useLastRunCard(runs: RunRecord[]): RunCard | null {
   const running = runs.find((r) => r.state === "running");
   const newest = runs.find((r) => r.state === "archived");
   const [card, setCard] = useState<RunCard | null>(null);
-  const id = newest?.id;
+  // A reopened fleet keeps its lineage's card; a fresh one has only its own row.
+  const id = running ? running.parent : newest?.id;
   useEffect(() => {
     if (!id) return setCard(null);
     let live = true;
@@ -34,5 +35,6 @@ export function useLastRunCard(runs: RunRecord[]): RunCard | null {
       live = false;
     };
   }, [id]);
-  return running ? runningCard(running) : card;
+  if (running) return running.parent && card?.id === running.parent ? card : runningCard(running);
+  return card;
 }

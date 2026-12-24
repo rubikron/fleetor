@@ -106,9 +106,20 @@ document.addEventListener("DOMContentLoaded", () => {
     run_rename: () => null,
     run_delete: () => null,
     run_export: () => null,
-    run_card: () => fx.runCard,
+    run_card: () =>
+      view === "returning-cant"
+        ? { ...fx.runCard, cannot_reopen: "worker-2 ran codex, which is no longer installed" }
+        : view === "returning-long"
+          ? { ...fx.runCard, goal: "Invoices, credit notes and statements download as PDF from their headers, and large ones stream instead of timing out" }
+          : fx.runCard,
     run_counts: () => fx.runCounts,
-    run_delete_plan: () => ({ sittings: 2, worktrees: 4, branches: 4, repo: null, kept: [] }),
+    run_delete_plan: () => ({
+      sittings: 2,
+      worktrees: 4,
+      branches: 4,
+      repo: null,
+      kept: view === "returning-delete" || view === "returning-delete-last" ? [{ name: "fleet/invoices/r3/worker-2", why: "3 commits not in your branches" }] : [],
+    }),
     scoreboard_setups: () => fx.setups[q.get("state") || "default"],
     scoreboard_teams: () => fx.teams[q.get("state") || "default"] || fx.teams.default,
     scoreboard_setup_detail: (a) => fx.setupDetails[a.model] || fx.setupDetails.default,
@@ -324,8 +335,26 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     // A returning user lands on Home's card (D-445); New goal opens the start gate.
     await until(() => document.querySelector(".returning-home .last-run"), "Home's last-run card");
-    if (view !== "returning") {
-      byText(".last-run__btn", "New goal").click();
+    const home = view.startsWith("returning") && view !== "returning-running";
+    if (view === "returning-delete") {
+      byText(".history-row__quiet button", "Delete").click();
+      await until(() => document.querySelector(".history-row--confirm .delete-confirm__kept"), "the delete ask");
+    }
+    if (view === "returning-delete-last") {
+      byText(".returning-home__delete-last button", "Delete the last run").click();
+      await until(() => document.querySelector(".returning-home > .delete-confirm .delete-confirm__kept"), "the delete ask");
+    }
+    // Hover can't be shot headless; keyboard focus shows the same row actions.
+    if (view === "returning-hover") byText(".history-row__quiet button", "Export").focus();
+    if (view === "continue-draft") {
+      byText(".last-run .btn", "Continue this goal").click();
+      await until(() => document.querySelector(".chat-input__draftnote"), "the draft note");
+      await wait(1500);
+      console.log("SHOT-READY");
+      return;
+    }
+    if (!home) {
+      byText(".last-run .btn", "New goal").click();
       await until(() => document.querySelector(".homepage__start, .start__primary:not([disabled])"), "the start gate");
     }
     // `sheet=<n>` opens the fleet sheet behind "change" and steps the workers to n.
@@ -340,10 +369,17 @@ document.addEventListener("DOMContentLoaded", () => {
         await wait(100);
       }
     }
-    if (view !== "gate" && view !== "returning" && !q.get("focus")) {
+    if (view !== "gate" && !home && !q.get("focus")) {
       document.querySelector(".homepage__start, .start__primary").click();
       await until(() => document.querySelector(".terminal-host"), "launch");
       await wait(600);
+      if (view === "returning-running") {
+        (await until(() => document.querySelector(".rail__project"), "the project row")).click();
+        await until(() => document.querySelector('.last-run[aria-label="Running now"]'), "the running card");
+        await wait(1500);
+        console.log("SHOT-READY");
+        return;
+      }
       const rail = view.startsWith("task-") || view === "task" ? "tasks" : view.startsWith("review") ? "history" : view;
       const byGoal = view === "tasks-bygoal" || view === "tasksall" || view === "taskdone" || view === "task" || view.startsWith("task-");
       const allTab = () => byText(".task-tab", "All 6") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("All"));

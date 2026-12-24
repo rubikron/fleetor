@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import type { AttentionMap, RunRecord } from "../fleet/types";
 import { needYou, needYouTitle } from "../lib/attention";
+import { goalTitle } from "../lib/names";
 import { PanelIcon } from "../shell/Frame";
 import { latestPerGoal } from "../lib/goals";
 
@@ -205,7 +206,7 @@ export function Sidebar({
           <Row
             icon="run"
             className="side__run--live"
-            text={live.label || liveTitle || "Running fleet"}
+            text={goalTitle(live.label, live.target) || liveTitle || "Running fleet"}
             meta={needCount > 0 ? count(needCount, true) : meta(hhmm(live.started_ms))}
             on={view === "fleet" && !shownRun}
             title={needCount > 0 ? needTitle : undefined}
@@ -216,12 +217,12 @@ export function Sidebar({
           <Row
             key={run.id}
             icon="run"
-            text={run.label}
+            text={`${goalTitle(run.label, run.target)}${run.cannot_reopen ? " · can’t reopen" : ""}`}
             meta={meta(railWhen(run.started_ms))}
             on={run.id === shownRun}
             muted={!!run.cannot_reopen}
             disabled={!!run.cannot_reopen}
-            title={run.cannot_reopen ? `${run.label}: ${run.cannot_reopen}` : run.label}
+            title={run.cannot_reopen ? `Can’t reopen: ${run.cannot_reopen}` : goalTitle(run.label, run.target)}
             onClick={() => onOpenRun(run.id)}
             className={run.cannot_reopen ? "side__run--closed" : ""}
           />

@@ -39,7 +39,7 @@ import { BottomStrip, RightPanel, type PanelTabId, type StripTabId } from "./she
 import { PaneSlot } from "./shell/PaneHost";
 import { ShareIcon } from "./shell/Frame";
 import { WorktreeViewer } from "./viewer/WorktreeViewer";
-import { harnessName } from "./lib/names";
+import { goalTitle, harnessName } from "./lib/names";
 import { NeedsYouStrip, SeatRows, type NeedsYouActions } from "./shell/Overview";
 import { ActivityLanes, GoalTiles, goalTiles, tileState, useActivity } from "./shell/Pictures";
 import { UsageRow, totalsLine, usePlanUsage } from "./shell/usage";
@@ -409,7 +409,7 @@ export function App() {
     }
   }, [pastRun]);
   const running = runs.runs.find((r) => r.state === "running");
-  const runTitle = running?.label || order?.intent.purpose || "Running fleet";
+  const runTitle = (running && goalTitle(running.label, running.target)) || order?.intent.purpose || "Running fleet";
   // The Order tab comes forward until the order is approved, then the overview; a pending amendment brings it back (D-350).
   useEffect(() => {
     setPanelTab((t) => (showOrder ? "order" : t === "order" ? "overview" : t));

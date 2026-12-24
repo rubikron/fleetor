@@ -75,7 +75,7 @@ fn a_run_that_cannot_reopen_stays_one_line_with_its_reason_on_hover() {
     let row = &row[..row.find("</button>").expect("the row closes")];
     assert!(row.contains("disabled"), "a run that cannot reopen is clickable:\n{row}");
     assert!(
-        row.contains("title=\"Lexer speedup: worker-2&#x27;s codex session was not archived\""),
+        row.contains("title=\"Can’t reopen: worker-2&#x27;s codex session was not archived\""),
         "the reason is not on hover:\n{row}"
     );
     assert!(!row.contains(">worker-2&#x27;s"), "the reason wraps under the row:\n{row}");
