@@ -49,6 +49,16 @@ impl Scratch {
         Self { layout: Layout::under(root.join("state")), root, target }
     }
 
+    /// orch's cwd: its own checkout in the fleet's clone (D-362).
+    fn orch_cwd(&self) -> PathBuf {
+        self.layout.orch_worktree(
+            &self.target,
+            &fleetor_shell::placement::SessionsId::new(
+                fleetor_shell::placement::UNASSIGNED_SESSIONS,
+            ),
+        )
+    }
+
     /// The shell command Claude Code will run for every matched tool call, read
     /// out of the `settings.json` placement just wrote for this pane.
     fn hook_command(&self, pane: PaneId) -> String {
@@ -261,8 +271,12 @@ fn the_orchestrator_may_write_in_its_target_and_the_fleets_own_state_root() {
     let roots = scratch.guardrail_roots(PaneId::Orch);
     assert_eq!(
         roots,
-        vec![scratch.target.display().to_string(), scratch.layout.shell().display().to_string(),],
-        "orch's roots are its cwd and `_shell`, in that order, and nothing else",
+        vec![
+            scratch.orch_cwd().display().to_string(),
+            scratch.layout.shell().display().to_string(),
+            scratch.layout.project_dir(&scratch.target).display().to_string(),
+        ],
+        "orch's roots are its cwd, `_shell` and its project (D-362), in that order, and nothing else",
     );
 
     // The one directory inside the roots that is still off limits: every pane's
@@ -311,6 +325,7 @@ fn the_operators_extra_write_roots_reach_the_orchestrator() {
 #[test]
 fn placing_the_orchestrator_returns_the_notices_the_operator_should_read() {
     let scratch = Scratch::new("notices");
+    init_repo(&scratch.target);
 
     let placed = placement::place(
         PaneSpec::orch(claude_code()),
@@ -362,6 +377,7 @@ fn placing_the_orchestrator_returns_the_notices_the_operator_should_read() {
 #[test]
 fn a_machine_with_no_fleet_binary_is_warned_about_first() {
     let scratch = Scratch::new("no-fleet-bin");
+    init_repo(&scratch.target);
 
     let placed = placement::place(
         PaneSpec::orch(claude_code()),
@@ -736,75 +752,40 @@ fn a_target_that_is_not_a_repository_is_initialized_and_the_worker_gets_a_worktr
     assert_eq!(String::from_utf8_lossy(&log.stdout), "fleet: initial commit\n");
 }
 
-/// **A target that cannot be made a repository degrades to the shared checkout,
-/// loudly.**
+/// **A target that cannot be made a repository refuses the pane** (D-084, D-362).
 ///
-/// The operator's home directory is the case D-084 refuses, so it is the case the
-/// fallback is still for. The wording has had a test; the trigger has not. A fleet
-/// that fell back silently would look identical to a working one right up until an
-/// operator trusted a reviewed `done` that nobody could have reviewed.
+/// There is no shared-checkout fallback any more: a worker in the operator's folder
+/// is exactly what D-362 forbids, so the operator gets the reason instead.
 #[test]
-fn a_target_that_cannot_be_made_a_repository_falls_back_and_says_what_review_loses() {
+fn a_target_that_cannot_be_made_a_repository_refuses_with_the_reason() {
     let scratch = Scratch::new("fallback");
     let host = Host {
         operator_home: Some(scratch.target.clone()),
         ..host_for_worker(&scratch.root.join("fleet"))
     };
 
-    let placed = placement::place(
+    let refused = placement::place(
         PaneSpec::worker(4, claude_code()),
         &scratch.layout,
         &host,
         &scratch.target,
         &PaneContext::baked(),
     )
-    .expect("a target that is not a repository still places a worker");
+    .map(|_| ())
+    .expect_err("the home directory is never a fleet's origin");
 
+    assert!(refused.contains("your home directory"), "why: {refused}");
     assert!(!scratch.target.join(".git").exists(), "the home directory is never initialized");
-    let warning = placed
-        .notices
-        .iter()
-        .find(|(level, _)| *level == NoticeLevel::Warn)
-        .map(|(_, text)| text.as_str())
-        .expect("the fallback is announced, never silent");
-    assert!(warning.contains("worker-4"), "which worker: {warning}");
-    assert!(warning.contains("your home directory"), "why it was not initialized: {warning}");
-    assert!(warning.contains("share the checkout"), "what happened: {warning}");
-    assert!(
-        warning.contains("Peer review is degraded"),
-        "what is degraded — the point of the notice: {warning}",
-    );
-    assert!(warning.contains("git diff fleet/worker-N"), "the move that stops working: {warning}",);
-    assert!(
-        warning.contains("treat a reviewed `done` as unreviewed"),
-        "and what the operator should do about it: {warning}",
-    );
-
-    // The worker really did land in the shared checkout, and no worktree was
-    // invented beside it.
-    assert_eq!(
-        placed.gauge.expect("a worker records a gauge source").cwd,
-        scratch.target,
-        "the fallback cwd is the target itself",
-    );
-    assert!(
-        !scratch
-            .layout
-            .worktree(
-                &scratch.target,
-                &fleetor_shell::placement::SessionsId::new(
-                    fleetor_shell::placement::UNASSIGNED_SESSIONS
-                ),
-                4
-            )
-            .exists(),
-        "no worktree is created when git could not oblige",
-    );
-    assert_eq!(
-        scratch.guardrail_roots(PaneId::Worker(4)).first().map(String::as_str),
-        Some(scratch.target.display().to_string().as_str()),
-        "the guardrail follows the cwd the pane will really run in",
-    );
+    assert!(!scratch
+        .layout
+        .worktree(
+            &scratch.target,
+            &fleetor_shell::placement::SessionsId::new(
+                fleetor_shell::placement::UNASSIGNED_SESSIONS
+            ),
+            4
+        )
+        .exists());
 }
 
 /// **The successful worktree path, against a real repository.**
@@ -842,7 +823,11 @@ fn a_worker_gets_its_own_worktree_and_branch_in_a_real_repository() {
     // The branch peer review will diff against. Asserted by shape rather than by
     // recomputing the target slug, so this pins what a reviewer needs — a branch of
     // this worker's own, namespaced under the target — and not the hash function.
-    let found = branches(&scratch.target);
+    assert!(
+        !branches(&scratch.target).iter().any(|b| b.starts_with("fleet/")),
+        "no fleet branch in the operator's repo (D-362)",
+    );
+    let found = branches(&scratch.layout.clone_root(&scratch.target));
     assert_eq!(
         found.iter().filter(|b| b.starts_with("fleet/") && b.ends_with("/worker-1")).count(),
         1,
@@ -917,7 +902,7 @@ fn the_config_seed_is_keyed_to_the_target_the_pane_will_run_in() {
         serde_json::from_str(&std::fs::read_to_string(&seed).unwrap()).unwrap();
     assert_eq!(value["hasCompletedOnboarding"], serde_json::json!(true));
 
-    let key = std::fs::canonicalize(&scratch.target).unwrap().display().to_string();
+    let key = std::fs::canonicalize(scratch.orch_cwd()).unwrap().display().to_string();
     assert_eq!(
         value["projects"][&key]["hasTrustDialogAccepted"],
         serde_json::json!(true),
@@ -1082,7 +1067,7 @@ fn orchs_brief_names_the_integration_worktree_under_its_layout() {
     let argv: Vec<String> =
         placed.command.get_argv().iter().map(|a| a.to_string_lossy().into_owned()).collect();
     let brief = &argv[argv.iter().position(|a| a == "--system-prompt").expect("briefed") + 1];
-    let expected = bench.layout.integration_worktree();
+    let expected = bench.layout.integration_worktree(&bench.target, &bench.context.sessions);
     assert!(expected.starts_with(bench.layout.root()));
     assert!(brief.contains(&format!("I={}\n", expected.display())), "{brief}");
     let _ = std::fs::remove_dir_all(&bench.root);
@@ -1185,7 +1170,8 @@ fn a_claude_worker_gets_the_command_sandbox_and_orch_does_not() {
     assert!(!deny_read.iter().any(|p| p.ends_with("/.codex")), "codex lives in ~/.codex");
 
     let allow_write = strings(&sandbox["filesystem"]["allowWrite"]);
-    let dot_git = std::fs::canonicalize(scratch.target.join(".git")).unwrap();
+    let dot_git =
+        std::fs::canonicalize(scratch.layout.clone_root(&scratch.target).join(".git")).unwrap();
     assert_eq!(
         allow_write,
         vec![
@@ -1267,7 +1253,8 @@ fn a_codex_worker_gets_the_permission_profile_and_orch_does_not() {
     assert!(fs.get(format!("{op}/.codex").as_str()).is_none(), "codex lives in ~/.codex");
     assert_eq!(fs[":workspace_roots"]["."].as_str(), Some("write"));
     assert_eq!(fs[scratch.layout.shell().display().to_string().as_str()].as_str(), Some("write"));
-    let common = std::fs::canonicalize(scratch.target.join(".git")).unwrap();
+    let common =
+        std::fs::canonicalize(scratch.layout.clone_root(&scratch.target).join(".git")).unwrap();
     for root in ["objects", "refs", "logs"] {
         let key = common.join(root).display().to_string();
         assert_eq!(fs[key.as_str()].as_str(), Some("write"), "D-115 commit root {root}: {text}");
@@ -1343,7 +1330,8 @@ fn an_opencode_worker_gets_the_fleet_profile_and_orch_does_not() {
     assert!(sb.contains("(deny network*)\n"), "{sb}");
     let socket = scratch.layout.socket().display().to_string();
     assert!(sb.contains(&format!("(remote unix-socket (path-literal \"{socket}\"))")), "{sb}");
-    let common = std::fs::canonicalize(scratch.target.join(".git")).unwrap();
+    let common =
+        std::fs::canonicalize(scratch.layout.clone_root(&scratch.target).join(".git")).unwrap();
     for root in ["objects", "refs", "logs"] {
         assert!(sb.contains(&format!("\"{}\"", common.join(root).display())), "{root}: {sb}");
     }

@@ -293,7 +293,12 @@ impl Pass {
     /// The unattended seat's own working directory, and the attended one's.
     pub fn cwd_of(&self, seat: &str) -> PathBuf {
         match seat {
-            "orch" => self.target.clone(),
+            "orch" => self.layout.orch_worktree(
+                &self.target,
+                &fleetor_shell::placement::SessionsId::new(
+                    fleetor_shell::placement::UNASSIGNED_SESSIONS,
+                ),
+            ),
             _ => self.worker_cwd.clone(),
         }
     }
