@@ -1,0 +1,70 @@
+/* Design tokens: role names (D-300). Components read these, never raw values.
+   Names are final; values still point at the D-208 palette in styles.css and
+   change in place when the style tiles are picked, so code written against
+   these names does not migrate again. Kept by S1. */
+
+:root {
+  /* Depths (D-258): rail, canvas, panel, sheet. */
+  --rail: var(--surface);
+  --titlebar: var(--bg-2);
+  --canvas: var(--page);
+  --panel: var(--surface);
+  --sheet: var(--surface);
+  --raised: var(--bg-2); /* cards, inputs and rows lifted off a panel */
+  --hover: var(--bg-2);
+  --active: var(--bg-3);
+  --scrim: color-mix(in srgb, var(--bg-0) 55%, transparent);
+
+  /* Signals: colour means needs-you (D-258). --needs-you is the only eye-catch. */
+  --needs-you: var(--accent);
+  --needs-you-wash: var(--coral-w);
+  --aware: var(--gold);
+  --aware-wash: var(--gold-w);
+  --passed: var(--green);
+  --passed-wash: var(--green-w);
+  --error: var(--red);
+  --on-signal: var(--on-accent);
+  --focus-ring: var(--accent);
+
+  /* Text and lines keep their names: --fg, --fg-dim, --fg-mute, --border,
+     --border-soft. Type keeps --sans, --mono and the --t-* scale. */
+  --serif: ui-serif, "New York", Georgia, serif; /* the order only (D-301) */
+
+  /* Spacing, in rem so it follows zoom. */
+  --space-1: 0.125rem;
+  --space-2: 0.25rem;
+  --space-3: 0.5rem;
+  --space-4: 0.75rem;
+  --space-5: 1rem;
+  --space-6: 1.5rem;
+  --space-7: 2rem;
+  --space-8: 3rem;
+
+  --radius-lg: 0.5rem; /* sheets and cards; --radius and --radius-sm stay */
+
+  /* Elevation: flat today (D-208); the sheet gets its shadow with the tiles. */
+  --elev-panel: none;
+  --elev-sheet: 0 0 0 1px var(--border);
+
+  /* Layout of the shell (S5 builds it; these fix the shared measures). */
+  --rail-w: 13rem;
+  --orch-w: 42%;
+  --sheet-w: 64%;
+  --z-scrim: 30;
+  --z-sheet: 40;
+
+  /* Motion: transform and opacity only; durations collapse under reduced motion. */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 80ms;
+  --dur-base: 140ms;
+  --dur-sheet: 220ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-sheet: 0ms;
+  }
+}

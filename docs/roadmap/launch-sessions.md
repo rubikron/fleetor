@@ -21,7 +21,7 @@ Each owner publishes its contract as its **first checkpoint**, before other work
 2. **Needs-you item** (owner S5) → `docs/notes/needs-you.md`. One item shape: source seat, kind (trigger, limit, pane state, orch prompt), text, the decision asked, link target. Producers: S3 (assumption broke, amendment pending), S4 (limit breached), S2 (kill criterion hit, seat added).
 3. **App shell** (owner S5): left rail, orch column, a right-panel slot and a sheet primitive. Until it lands, S3, S6 and S8 build their panels as standalone components shown on a dev route (`ui/src/dev/`).
 4. **Prompt sections** (owner S2): S2's first commit adds marked sections to `prompts/orch.md` and `prompts/worker.md`: `<!-- section:order -->`, `<!-- section:scout -->`, `<!-- section:limits -->`, `<!-- section:diagrams -->`. S3 and S4 edit only inside their sections; S2 owns everything else in those files.
-5. **Tokens** (owner S1): until S1's tokens land, use the existing D-208 palette and add no new colours. After they land, each session migrates its own components.
+5. **Tokens** (owner S1): role names land first in `ui/src/tokens.css`, mapped to today's D-208 values (D-300); code against those names and add no new colours. Values change in place after the style tiles, so nobody migrates twice. Each session moves its own components off the retired names. Shared layout: `docs/notes/design/wireframes.html`.
 
 ## How branches merge
 

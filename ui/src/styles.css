@@ -22,6 +22,8 @@
    it. `--red` also moved (warmer + lighter) — it was failing AA as text in
    `.line__kind--red`, not just decoration, so it isn't purely cosmetic. */
 
+@import "./tokens.css";
+
 :root {
   /* ZOOM PIVOT — the only value a Cmd+/Cmd-/Cmd+0 zoom feature needs to touch.
      Every font-size below (and any spacing that should grow with text) is
