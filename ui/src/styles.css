@@ -2491,7 +2491,7 @@ button.homepage__run:disabled { cursor: default; }
 
 /* WP-46 Continue: last-run card, history rows, delete asked in place (D-445, D-446, D-384).
    Drawn to S1's hi-fi home (D-305). */
-.returning-home { display: flex; flex-direction: column; gap: var(--space-6); max-width: 52rem; padding: var(--space-6) var(--space-7); }
+.returning-home { display: flex; flex-direction: column; gap: var(--space-6); width: 100%; max-width: 52rem; box-sizing: border-box; padding: var(--space-6) var(--space-7); }
 .last-run { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-5) var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); }
 .last-run__head { display: flex; align-items: baseline; gap: var(--space-4); flex-wrap: wrap; }
 .last-run__title { margin: 0; font-size: var(--t-title); font-weight: 600; letter-spacing: -0.01em; color: var(--fg); }
@@ -2574,7 +2574,7 @@ button.homepage__run:disabled { cursor: default; }
 .rail__run:hover:not(:disabled) { background: var(--hover); }
 .rail__run--on { background: var(--raised); color: var(--fg); }
 .rail__run--closed { cursor: default; color: var(--fg-mute); }
-.rail__run-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; }
+.rail__run-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 0; }
 .rail__run-time { font-size: 0.74rem; color: var(--fg-mute); }
 .rail__run-why { flex-basis: 100%; font-size: 0.71rem; color: var(--fg-mute); white-space: normal; }
 .rail__live-dot { width: 0.47rem; height: 0.47rem; border-radius: 50%; background: var(--off); flex: none; }

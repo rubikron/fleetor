@@ -127,6 +127,17 @@ const hhmm = (ms?: number) => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
+/// A past run's time as the rail shows it: today's clock, this week's day, else the date.
+export function railWhen(ms: number | undefined, now = Date.now()): string {
+  if (!ms) return "";
+  const d = new Date(ms);
+  const today = new Date(now);
+  if (d.toDateString() === today.toDateString()) return hhmm(ms);
+  const days = (new Date(today.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86_400_000;
+  if (days > 0 && days < 7) return d.toLocaleDateString("en-US", { weekday: "short" });
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
 export function Sidebar({
   view,
   onSelect,
@@ -206,6 +217,7 @@ export function Sidebar({
             onClick={() => onOpenRun(run.id)}
           >
             <span className="rail__run-label">{run.label}</span>
+            <span className="rail__run-time mono">{railWhen(run.started_ms)}</span>
             {run.cannot_reopen && <span className="rail__run-why">{run.cannot_reopen}</span>}
           </button>
         ))}
