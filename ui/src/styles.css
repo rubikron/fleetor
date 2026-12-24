@@ -2869,3 +2869,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .lp__none { color: var(--fg-mute); }
 .lp__down { text-align: center; color: var(--fg-mute); padding: 0.2222rem 0; }
 .lp__v.rv-aware { color: var(--aware); }
+
+/* While a handle drags, nothing on the page selects. */
+.frame-dragging, .frame-dragging * { user-select: none !important; -webkit-user-select: none !important; }
+.frame__handle { user-select: none; -webkit-user-select: none; }
