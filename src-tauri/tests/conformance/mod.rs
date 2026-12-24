@@ -328,7 +328,14 @@ impl Pass {
     /// the target it handed it. Those two are the whole of what a placement may
     /// name.
     pub fn is_contained(&self, path: &Path) -> bool {
-        let resolved = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        // A root that does not exist yet resolves through its nearest existing parent.
+        let resolved = path
+            .ancestors()
+            .find_map(|up| {
+                let real = std::fs::canonicalize(up).ok()?;
+                Some(real.join(path.strip_prefix(up).ok()?))
+            })
+            .unwrap_or_else(|| path.to_path_buf());
         [self.layout.root().to_path_buf(), self.target.clone()].iter().any(|allowed| {
             let allowed = std::fs::canonicalize(allowed).unwrap_or_else(|_| allowed.clone());
             resolved.starts_with(&allowed)
