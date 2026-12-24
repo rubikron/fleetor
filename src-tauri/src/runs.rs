@@ -110,6 +110,10 @@ pub struct RunRecord {
     /// unopenable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sessions: Option<String>,
+    /// fLeetor's clone this run's fleet lived in (D-362). `None` on a run from
+    /// before the clone, which does not reopen (D-447).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clone: Option<String>,
     /// The run this one was reopened from (WP-27, R1). Walked to build a lineage;
     /// History shows one row per lineage, the newest (R12).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -687,6 +691,7 @@ pub fn finish(shell: &Path, runs: &Path, id: &str) -> Vec<(NoticeLevel, String)>
             // The two identity fields a reopen is gated on (R4, R1), off the
             // run's own meta because neither is derivable from the log.
             record.sessions = meta.sessions.clone();
+            record.clone = meta.clone.clone();
             record.parent = meta.parent.clone();
             if let Err(e) = write_agent_view(&dir, &record, &meta.panes) {
                 notices.push((
@@ -1195,6 +1200,7 @@ fn bare_record(id: &str, meta: &LiveMeta) -> RunRecord {
         bytes: 0,
         transcripts: 0,
         sessions: None,
+        clone: None,
         parent: None,
         reopened: 0,
         cannot_reopen: None,
@@ -1295,6 +1301,7 @@ fn digest_record(db: &Path, id: &str, target: Option<&str>) -> Result<RunRecord,
         bytes: 0,
         transcripts: 0,
         sessions: None,
+        clone: None,
         parent: None,
         reopened: 0,
         cannot_reopen: None,
@@ -1428,6 +1435,14 @@ fn reopen_blocker(runs: &Path, id: &str) -> Option<String> {
     else {
         return Some("archived before sessions were recorded".into());
     };
+    let root = lineage_runs(runs, id).into_iter().next().unwrap_or_else(|| id.to_string());
+    let cloned = run_dir(runs, &root)
+        .ok()
+        .and_then(|dir| manifest_of(&dir))
+        .is_some_and(|m| m.get("run").and_then(|r| r.get("clone")).is_some_and(|c| c.is_string()));
+    if !cloned {
+        return Some("made before fleets ran in their own copy of the repo (D-447)".into());
+    }
 
     // **The seats come from the lineage, not from this run alone.**
     //
@@ -1646,6 +1661,27 @@ mod tests {
         ));
         std::fs::create_dir_all(dir.join("_shell")).unwrap();
         dir
+    }
+
+    /// A run begun the way a launch begins one since D-362: in a clone. A
+    /// pre-clone run is begun through `super::begin`.
+    fn begin(
+        shell: &Path,
+        started_ms: i64,
+        target: &Path,
+        sessions: &SessionsId,
+        parent: Option<&str>,
+    ) {
+        let clone = Path::new("/tmp/fleetor-test-clone");
+        super::begin_run(
+            shell,
+            None,
+            started_ms,
+            target,
+            sessions,
+            parent,
+            Some((clone, "fleet/x/integration")),
+        );
     }
 
     fn write_live(shell: &Path, bodies: &[&str]) {
@@ -2142,6 +2178,31 @@ mod tests {
             all[0].cannot_reopen,
         );
         assert!(reopen_blocker_for(&runs, &all[0].id).is_none());
+    }
+
+    /// D-447: a lineage begun before the clone refuses, and says why.
+    #[test]
+    fn a_lineage_from_before_the_clone_does_not_reopen() {
+        let root = scratch("pre-clone");
+        let shell = root.join("_shell");
+        let runs = runs_dir(&root);
+        let project = shell.join("pane-config/run-1/orch/projects/-tmp-slug");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(project.join("abc.jsonl"), r#"{"type":"user"}"#).unwrap();
+        super::begin(
+            &shell,
+            1_800_000_000_000,
+            Path::new("/tmp/logstat"),
+            &SessionsId::new("run-1"),
+            None,
+        );
+        record_pane(&shell, "orch", crate::placement::harness::claude_code().spec(), None);
+        write_live(&shell, &["take the parser"]);
+        rotate(&shell, &runs, 0);
+
+        let row = &list(&runs)[0];
+        let why = row.cannot_reopen.as_deref().expect("a pre-clone lineage refuses");
+        assert!(why.contains("own copy of the repo"), "{why}");
     }
 
     /// R12 in the backend: an older member of a lineage refuses, archived child
