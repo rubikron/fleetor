@@ -32,12 +32,3 @@ export function landedThisRun(board: TaskRecord[], run: string | null): number {
     return closing?.run === run;
   }).length;
 }
-
-/// A receipt with no verdict since it, for a task still in flight.
-export function awaitingVerdict(record: TaskRecord): string | null {
-  const last = record.chain.map((e) => e.entry.entry);
-  const receipt = last.lastIndexOf("receipt");
-  if (receipt < 0 || last.indexOf("reviewed", receipt) >= 0) return null;
-  const reviewer = record.block.reviewer;
-  return reviewer ? `receipt, no verdict from ${reviewer}` : "receipt, no verdict yet";
-}

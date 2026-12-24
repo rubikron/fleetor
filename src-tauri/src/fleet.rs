@@ -33,12 +33,12 @@ use std::sync::{Arc, Mutex};
 
 use fleetor_core::brief::Startup;
 use fleetor_core::event::{FleetEvent, NoticeLevel};
-use fleetor_core::pane::{PaneEntry, PaneId, PaneState};
+use fleetor_core::pane::{PaneEntry, PaneId, PaneState, DEFAULT_WORKERS, SEAT_CEILING};
 use fleetor_core::wire::{Op, OpResult, TaskAction};
 use fleetor_core::Store;
 use fleetor_db::SqliteStore;
 use fleetor_ipc::UnixTransport;
-use fleetor_server::{AppCommand, BroadcastStore, Hub, TaskContext};
+use fleetor_server::{AddedSeat, AppCommand, BroadcastStore, Hub, TaskContext};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 use tokio::runtime::Runtime;
@@ -78,8 +78,10 @@ pub struct WireEvent {
 #[derive(Debug, Serialize)]
 pub struct BootSnapshot {
     latest_seq: i64,
-    /// The worker seats this fleet left `off` (D-222), which the grid never spawns.
+    /// Worker slots up to the ceiling with no live seat (D-222), which the grid never spawns.
     off: Vec<String>,
+    /// orch, then every live worker in slot order.
+    seats: Vec<String>,
 }
 
 /// The fleet's live configuration, surfaced to the top bar so it shows *facts*
@@ -122,14 +124,14 @@ pub struct SeatChoice {
 
 /// **What the operator picked, for every seat that may carry a choice** (C23).
 ///
-/// Five seats: the orchestrator and the four workers.
+/// The orchestrator and one to [`SEAT_CEILING`] worker seats (D-247).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct FleetSeats {
     /// The operator's own seat.
     pub orch: SeatChoice,
-    /// The four fenced workers, in slot order — the row C23 says a disclosure
-    /// expands into four. `None` is an `off` seat (D-222): never spawned, never
-    /// checked by the gate, never named in a brief.
+    /// The fenced workers: index + 1 is the slot, and the list only grows while a
+    /// fleet runs. `None` is an `off` seat (D-222): never spawned, never checked by
+    /// the gate, never named in a brief.
     pub workers: Vec<Option<SeatChoice>>,
 }
 
@@ -138,11 +140,8 @@ impl FleetSeats {
     /// sentinel.
     fn unpicked() -> Self {
         let claude = harness::claude_code().spec().name.to_string();
-        // orch + 3 workers by default; the fourth slot is `off` until the operator adds it (D-247).
-        let workers = fleetor_core::pane::WORKER_SLOTS
-            .iter()
-            .map(|&slot| (slot <= 3).then(|| SeatChoice { harness: claude.clone(), model: None }))
-            .collect();
+        let worker = SeatChoice { harness: claude.clone(), model: None };
+        let workers = vec![Some(worker); usize::from(DEFAULT_WORKERS)];
         Self { orch: SeatChoice { harness: claude, model: None }, workers }
     }
 
@@ -154,9 +153,11 @@ impl FleetSeats {
     /// other kind of problem entirely — it is real, it is #36's, and refusing it
     /// here would refuse it silently at the wrong moment.
     fn validated(self) -> Result<Self, String> {
-        let expected = fleetor_core::pane::WORKER_SLOTS.len();
-        if self.workers.len() != expected {
-            return Err(format!("a fleet has {expected} worker seats, not {}", self.workers.len()));
+        if !(1..=usize::from(SEAT_CEILING)).contains(&self.workers.len()) {
+            return Err(format!(
+                "a fleet has 1 to {SEAT_CEILING} worker seats, not {}",
+                self.workers.len()
+            ));
         }
         for seat in std::iter::once(&self.orch).chain(self.workers.iter().flatten()) {
             if seat.harness == "cursor" {
@@ -182,19 +183,48 @@ impl FleetSeats {
         mut self,
         recorded: &std::collections::BTreeMap<String, runs::PaneRecord>,
     ) -> Self {
-        let slots = fleetor_core::pane::WORKER_SLOTS.iter().map(|&slot| PaneId::Worker(slot));
-        let seats = std::iter::once(Some(&mut self.orch))
-            .chain(self.workers.iter_mut().map(Option::as_mut));
-        for (pane, seat) in std::iter::once(PaneId::Orch).chain(slots).zip(seats) {
-            let Some(seat) = seat else { continue };
-            let Some(rec) = recorded.get(&pane.to_string()) else { continue };
-            if harness::by_name(&rec.harness).is_none() {
-                continue;
+        let usable = |pane: PaneId| {
+            recorded
+                .get(&pane.to_string())
+                .filter(|rec| harness::by_name(&rec.harness).is_some())
+                .map(|rec| SeatChoice { harness: rec.harness.clone(), model: rec.model.clone() })
+        };
+        if let Some(choice) = usable(PaneId::Orch) {
+            self.orch = choice;
+        }
+        let last = (1..=SEAT_CEILING)
+            .rev()
+            .find(|&slot| recorded.contains_key(&PaneId::Worker(slot).to_string()))
+            .map_or(0, usize::from);
+        let picked = self.workers.len();
+        if last > picked {
+            self.workers.resize(last, None);
+        }
+        for (at, (seat, slot)) in self.workers.iter_mut().zip(1u8..).enumerate() {
+            let Some(choice) = usable(PaneId::Worker(slot)) else { continue };
+            // A picked `off` seat stays off; a slot grown here takes the record.
+            if seat.is_some() || at >= picked {
+                *seat = Some(choice);
             }
-            seat.harness = rec.harness.clone();
-            seat.model = rec.model.clone();
         }
         self
+    }
+
+    /// Append one worker seat (D-247). Slots are never reused.
+    fn add_seat(&mut self) -> Result<(u8, SeatChoice), String> {
+        if self.workers.len() >= usize::from(SEAT_CEILING) {
+            return Err(format!(
+                "this fleet is at its ceiling of {SEAT_CEILING} worker seats — reassign the work \
+                 to a worker you have, or ask the operator to raise the ceiling"
+            ));
+        }
+        // TODO(S4): fleet::pick_seat (D-248) replaces this copy.
+        let choice = self.live().last().map_or_else(
+            || SeatChoice { harness: self.orch.harness.clone(), model: None },
+            |(_, seat)| seat.clone(),
+        );
+        self.workers.push(Some(choice.clone()));
+        Ok((self.workers.len() as u8, choice))
     }
 
     /// The spec one seat places as, resolved against the registry.
@@ -216,16 +246,15 @@ impl FleetSeats {
     fn live(&self) -> impl Iterator<Item = (u8, &SeatChoice)> {
         self.workers
             .iter()
-            .zip(fleetor_core::pane::WORKER_SLOTS)
+            .zip(1u8..)
             .filter_map(|(seat, slot)| seat.as_ref().map(|seat| (slot, seat)))
     }
 
-    /// Whether this pane is a worker seat that is `off` (D-222).
+    /// Whether this pane is a worker slot with no live seat: `off` (D-222), or not
+    /// in the list.
     fn is_off(&self, pane: PaneId) -> bool {
         match pane {
-            PaneId::Worker(slot) => {
-                matches!(self.workers.get(usize::from(slot).wrapping_sub(1)), Some(None))
-            }
+            PaneId::Worker(slot) => !self.live().any(|(live, _)| live == slot),
             _ => false,
         }
     }
@@ -430,9 +459,8 @@ fn credential_gap(harness: &str, gap: Gap) -> String {
 }
 
 /// `worker seat 3`, `worker seats 1 and 2`, `all 4 worker seats`.
-fn worker_seat_phrase(slots: &[u8]) -> String {
-    let all = fleetor_core::pane::WORKER_SLOTS.len();
-    if slots.len() == all {
+fn worker_seat_phrase(slots: &[u8], all: usize) -> String {
+    if slots.len() == all && all > 1 {
         return format!("all {all} worker seats");
     }
     let named: Vec<String> = slots.iter().map(|slot| slot.to_string()).collect();
@@ -504,7 +532,7 @@ impl StartVerdict {
             }
         }
         for (name, slots) in grouped {
-            let phrase = worker_seat_phrase(&slots);
+            let phrase = worker_seat_phrase(&slots, seats.workers.len());
             plan_slots.extend(slots.iter().copied());
             cost.push(CostLine {
                 seats: phrase.clone(),
@@ -630,8 +658,7 @@ fn settle_models(
     readings: &[harness::HarnessReadiness],
 ) -> (FleetSeats, Vec<ModelFallback>) {
     let mut fallbacks = Vec::new();
-    let panes = std::iter::once(PaneId::Orch)
-        .chain(fleetor_core::pane::WORKER_SLOTS.iter().map(|slot| PaneId::Worker(*slot)));
+    let panes = std::iter::once(PaneId::Orch).chain((1..=SEAT_CEILING).map(PaneId::Worker));
     let all =
         std::iter::once(Some(&mut seats.orch)).chain(seats.workers.iter_mut().map(Option::as_mut));
     for (pane, seat) in panes.zip(all) {
@@ -992,10 +1019,10 @@ struct Fleet {
     /// **The handoff watch holds a clone of this same cell, not a copy of its
     /// value** (D14) — see [`Target`] for what that fixed.
     target: Target,
-    /// The seats this fleet places, fixed at launch (D-099): the gate's settled
-    /// picks for a fresh launch, the run's recorded ones for a reopen (D-095).
+    /// The seats this fleet places: the gate's settled picks for a fresh launch,
+    /// the run's recorded ones for a reopen (D-095), plus what orch adds (D-247).
     /// Editing the gate afterwards describes the next fleet, never this one.
-    seats: FleetSeats,
+    seats: Arc<Mutex<FleetSeats>>,
     /// The id this run is archived under and its lineage's seat directory, which
     /// differ on a reopen. Neither is shared with any other run or lineage.
     /// Held for the task store (D-099, Coordination D).
@@ -1473,9 +1500,10 @@ fn build(
             &store,
             NoticeLevel::Info,
             &format!(
-                "reopened from run {} — {} of 5 seats resume their own session",
+                "reopened from run {} — {} of {} seats resume their own session",
                 r.parent,
-                context.resume.len()
+                context.resume.len(),
+                1 + plan.seats.live().count()
             ),
         );
     }
@@ -1488,7 +1516,15 @@ fn build(
     // purpose — a bounded channel would make a busy fleet block a send (D-034).
     let (app_tx, app_rx) = mpsc::unbounded_channel();
     let gauges = Arc::new(GaugeSources::default());
-    deliver::spawn_delivery(&rt, registry.clone(), app_rx, store.clone(), gauges.clone());
+    let seats = Arc::new(Mutex::new(plan.seats));
+    deliver::spawn_delivery(
+        &rt,
+        registry.clone(),
+        app_rx,
+        store.clone(),
+        gauges.clone(),
+        seat_adder(seats.clone()),
+    );
     // The hub takes its own clone; `fleet_roster` sends into the original (see the
     // `Fleet::app` doc).
     // The fleet target's task store, never the gate's (D-099, Coordination B).
@@ -1532,7 +1568,7 @@ fn build(
         shutdown,
         config,
         target: Target::new(target),
-        seats: plan.seats,
+        seats,
         run_id,
         sessions,
         context,
@@ -1548,6 +1584,22 @@ fn build(
         layout,
         hub,
     })
+}
+
+/// What [`AppCommand::AddSeat`] does: append to the running fleet's seats. The
+/// pane spawns through [`spawn_pane`] like any other.
+fn seat_adder(
+    seats: Arc<Mutex<FleetSeats>>,
+) -> impl Fn() -> Result<AddedSeat, String> + Send + 'static {
+    move || {
+        let (slot, choice) = running(&seats).add_seat()?;
+        Ok(AddedSeat { pane: PaneId::Worker(slot), harness: choice.harness, model: choice.model })
+    }
+}
+
+/// The running fleet's seats. A poisoned lock still hands them back.
+fn running(seats: &Mutex<FleetSeats>) -> std::sync::MutexGuard<'_, FleetSeats> {
+    seats.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 // --- panes --------------------------------------------------------------------
@@ -1628,13 +1680,14 @@ pub(crate) fn spawn_pane(
     let (target, layout, store, context, gauges, seats) = {
         let guard = fleet.0.lock().map_err(|e| e.to_string())?;
         let f = guard.as_ref().ok_or("fleet not bootstrapped")?;
+        let seats = running(&f.seats).clone();
         (
             f.target.get(),
             f.layout.clone(),
             f.store.clone(),
             f.context.clone(),
             f.gauges.clone(),
-            f.seats.clone(),
+            seats,
         )
     };
 
@@ -2298,16 +2351,17 @@ pub async fn fleet_integration(
     receipts: Vec<ReceiptArg>,
     predict: bool,
 ) -> Result<Option<IntegrationRead>, String> {
-    let (target, sessions) = {
+    let (target, sessions, slots) = {
         let guard = state.0.lock().map_err(|e| e.to_string())?;
         let Some(fleet) = guard.as_ref() else { return Ok(None) };
-        (fleet.target.get(), fleet.sessions.clone())
+        let slots: Vec<u8> = running(&fleet.seats).live().map(|(slot, _)| slot).collect();
+        (fleet.target.get(), fleet.sessions.clone(), slots)
     };
     let layout = layout();
     tauri::async_runtime::spawn_blocking(move || {
-        let seats = fleetor_core::pane::WORKER_SLOTS
-            .iter()
-            .map(|&slot| (slot, placement::worker_branch(&target, &sessions, slot)))
+        let seats = slots
+            .into_iter()
+            .map(|slot| (slot, placement::worker_branch(&target, &sessions, slot)))
             .collect();
         let receipts: Vec<_> = receipts
             .into_iter()
@@ -2887,8 +2941,8 @@ pub fn scoreboard_teams(
     })
 }
 
-/// The evidence behind one Setups row (WP-38, D-204): its tasks, context, record as a
-/// reviewer, guardrail blocks and head-to-head, under the table's own filters. Reads
+/// The evidence behind one Setups row (WP-38, D-204): its tasks, context,
+/// guardrail blocks and head-to-head, under the table's own filters. Reads
 /// the stores and git only; nothing here starts or wakes an agent (D-110).
 #[tauri::command(async)]
 pub fn scoreboard_setup_detail(
@@ -2933,13 +2987,17 @@ fn scoreboard_read(
         None => Vec::new(),
     };
     let chain: Vec<FleetEvent> = chain.into_iter().map(|(_, event)| event).collect();
+    let (run_id, lineage) = (fleet.run_id.clone(), fleet.sessions.to_string());
+    let target = fleet.target.get();
+    drop(guard);
     Ok(Some(crate::scoreboard::live_counts(
         &runs::runs_dir(layout.root()),
         &layout.shell(),
-        &fleet.run_id,
-        &fleet.sessions.to_string(),
+        &run_id,
+        &lineage,
         &log,
         &chain,
+        &target,
     )))
 }
 
@@ -3111,13 +3169,18 @@ fn archive_after_teardown(shell: &Path, runs_dir: &Path, gate: &GateHold, teardo
 }
 
 fn snapshot(fleet: &Fleet) -> Result<BootSnapshot, String> {
-    let off = fleetor_core::pane::WORKER_SLOTS
-        .iter()
-        .map(|&slot| PaneId::Worker(slot))
-        .filter(|&pane| fleet.seats.is_off(pane))
+    let fleet_seats = running(&fleet.seats);
+    let off = (1..=SEAT_CEILING)
+        .map(PaneId::Worker)
+        .filter(|&pane| fleet_seats.is_off(pane))
         .map(|pane| pane.to_string())
         .collect();
-    Ok(BootSnapshot { latest_seq: fleet.store.latest_seq().map_err(|e| e.to_string())?, off })
+    let seats = std::iter::once(PaneId::Orch)
+        .chain(fleet_seats.live().map(|(slot, _)| PaneId::Worker(slot)))
+        .map(|pane| pane.to_string())
+        .collect();
+    let latest_seq = fleet.store.latest_seq().map_err(|e| e.to_string())?;
+    Ok(BootSnapshot { latest_seq, off, seats })
 }
 
 // --- display ------------------------------------------------------------------
@@ -3327,6 +3390,7 @@ mod tests {
             app_rx,
             store.clone(),
             Arc::new(GaugeSources::default()),
+            || Err(String::new()),
         );
         let (_hub, shutdown) = spawn_hub(&rt, store.clone(), None, app_tx, sock.clone(), registry);
 
@@ -3604,16 +3668,100 @@ mod tests {
     fn seats_on(orch: &str, worker: &str) -> FleetSeats {
         FleetSeats {
             orch: SeatChoice { harness: orch.to_string(), model: None },
-            workers: fleetor_core::pane::WORKER_SLOTS
-                .iter()
-                .map(|_| Some(SeatChoice { harness: worker.to_string(), model: Some("m".into()) }))
-                .collect(),
+            workers: vec![
+                Some(SeatChoice { harness: worker.to_string(), model: Some("m".into()) });
+                4
+            ],
         }
     }
 
     /// A machine with a readable login for both harnesses.
     fn logins() -> PlanOffer {
         PlanOffer::new(vec!["claude-code".into(), "codex".into()])
+    }
+
+    // --- a growing fleet (D-247) ----------------------------------------------
+
+    fn codex_on(model: &str) -> Option<SeatChoice> {
+        Some(SeatChoice { harness: "codex".into(), model: Some(model.into()) })
+    }
+
+    #[test]
+    fn an_added_seat_takes_the_next_slot_and_copies_the_last_live_worker() {
+        let mut seats = FleetSeats::unpicked();
+        seats.workers[2] = codex_on("m3");
+        let (slot, choice) = seats.add_seat().expect("below the ceiling");
+        assert_eq!((slot, Some(choice)), (4, codex_on("m3")));
+
+        seats.workers[1] = None;
+        seats.workers[3] = None;
+        assert_eq!(seats.add_seat().expect("below the ceiling").0, 5, "no slot is reused");
+        assert!(seats.is_off(PaneId::Worker(2)));
+
+        seats.workers.iter_mut().for_each(|seat| *seat = None);
+        let (_, choice) = seats.add_seat().unwrap();
+        assert_eq!(choice, SeatChoice { harness: "claude-code".into(), model: None });
+    }
+
+    #[test]
+    fn a_seat_is_refused_at_the_ceiling() {
+        let mut seats = FleetSeats::unpicked();
+        for _ in DEFAULT_WORKERS..SEAT_CEILING {
+            seats.add_seat().expect("below the ceiling");
+        }
+        let why = seats.add_seat().expect_err("the ceiling");
+        assert!(why.contains("ceiling of 8") && why.contains("reassign"), "{why}");
+        assert_eq!(seats.workers.len(), usize::from(SEAT_CEILING));
+    }
+
+    #[test]
+    fn a_reopen_grows_to_every_recorded_seat_and_leaves_the_gaps_off() {
+        let mut picked = FleetSeats::unpicked();
+        picked.workers.truncate(2);
+        let record: runs::PaneRecord = serde_json::from_value(serde_json::json!({
+            "harness": "codex", "model": "m5", "transcript_format": "codex"
+        }))
+        .expect("a pane record");
+        let recorded = [("worker-5".to_string(), record)].into_iter().collect();
+        let seats = picked.with_recorded(&recorded);
+        assert_eq!(seats.workers.len(), 5);
+        assert_eq!(seats.workers[4], codex_on("m5"));
+        assert_eq!(seats.workers[2..4], [None, None]);
+        assert!(seats.workers[0].is_some(), "the gate's pick stands where nothing was recorded");
+    }
+
+    #[test]
+    fn a_fleet_has_one_to_eight_worker_seats() {
+        let sized = |n: usize| {
+            let mut seats = FleetSeats::unpicked();
+            seats.workers = vec![seats.workers[0].clone(); n];
+            seats.validated()
+        };
+        assert!(sized(1).is_ok() && sized(8).is_ok());
+        assert!(sized(0).is_err() && sized(9).is_err());
+    }
+
+    #[test]
+    fn an_added_seat_is_answered_and_listed_after_orch_and_the_live_workers() {
+        let bench = Bench::new("add-seat");
+        let mut seats = seats_on("claude-code", "claude-code");
+        seats.workers.truncate(3);
+        seats.workers[1] = None;
+        seats.workers[2].as_mut().unwrap().model = Some("claude-opus-4".into());
+        bench.gate.store_seats(seats);
+        let snap = bench.launch(LaunchSource::Fresh).expect("a fresh launch");
+        assert_eq!(snap.seats, ["orch", "worker-1", "worker-3"]);
+        assert!(snap.off.contains(&"worker-2".to_string()));
+
+        let slot = bench.state.0.lock().unwrap();
+        let fleet = slot.as_ref().expect("a live fleet");
+        let (ack, rx) = oneshot::channel();
+        fleet.app.send(AppCommand::AddSeat { reason: "more".into(), ack }).unwrap();
+        let added = rx.blocking_recv().expect("answered").expect("below the ceiling");
+        assert_eq!(added.pane, PaneId::Worker(4));
+        assert_eq!(added.harness, "claude-code");
+        assert_eq!(added.model.as_deref(), Some("claude-opus-4"));
+        assert_eq!(snapshot(fleet).unwrap().seats.last().unwrap(), "worker-4");
     }
 
     // --- one launch (D-099) ---------------------------------------------------
@@ -3734,11 +3882,9 @@ mod tests {
         fn placing(&self) -> Option<(Option<String>, Option<String>, PathBuf)> {
             let slot = self.state.0.lock().unwrap();
             let fleet = slot.as_ref()?;
-            Some((
-                fleet.seats.orch.model.clone(),
-                fleet.seats.workers[0].as_ref().unwrap().model.clone(),
-                fleet.target.get(),
-            ))
+            let seats = running(&fleet.seats).clone();
+            let worker = seats.workers[0].as_ref().unwrap().model.clone();
+            Some((seats.orch.model, worker, fleet.target.get()))
         }
 
         fn runs_dir(&self) -> PathBuf {
@@ -3758,11 +3904,10 @@ mod tests {
                 outcome: outcome.into(),
                 technical: vec![],
                 vision: vec!["it reads as one thing".into()],
-                owner: None,
                 instructions: None,
                 parent: None,
                 converges_on: None,
-                reviewer: None,
+                kill: None,
             })
         }
 
@@ -4268,7 +4413,7 @@ mod tests {
         let refused = StartVerdict::for_seats(&seats, &out, Vec::new(), &logins());
         assert_eq!(
             refused.refusals.len(),
-            1 + fleetor_core::pane::WORKER_SLOTS.len(),
+            1 + seats.workers.len(),
             "every seat on the logged-out harness is named, not just the first",
         );
         let why = refused.why_it_will_not_start().expect("a logged-out fleet may not start");
@@ -4658,7 +4803,7 @@ mod tests {
             );
             assert_eq!(
                 refused.refusals.len(),
-                1 + fleetor_core::pane::WORKER_SLOTS.len(),
+                1 + seats.workers.len(),
                 "every seat on the harness is named, exactly once — three broken keys \
                  must not become fifteen sentences nobody reads to the end of",
             );

@@ -69,7 +69,13 @@ async fn a_scoreboard_read_asks_the_app_for_nothing_and_changes_no_later_send() 
     let before = writes.lock().unwrap().clone();
 
     let log = store.events_since(0).unwrap();
-    let board = tally(&log, &[], "lin", &[RunBound { run: "r".into(), last_seq: i64::MAX }]);
+    let board = tally(
+        &log,
+        &[],
+        "lin",
+        &[RunBound { run: "r".into(), last_seq: i64::MAX }],
+        &Default::default(),
+    );
     assert!(!board.seats.is_empty(), "the fold saw the send's message");
     assert_eq!(asks.load(Ordering::Relaxed), asks_before, "the read asked the app for nothing");
     assert_eq!(*writes.lock().unwrap(), before, "and nothing reached a pty");
