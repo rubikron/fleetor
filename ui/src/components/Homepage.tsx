@@ -1,12 +1,12 @@
 // The first screen (WP-43, D-360, D-362): a folder, one fleet line and Start. The goal is
 // the operator's first message to orch after Start, never a field here.
 
-import { useCallback, useState, useEffect } from "react";
+import { useCallback, useState, useEffect, type ReactNode } from "react";
 import { fetchNextConfig, gateHosts, gateLimits, newTarget, pickTarget } from "../fleet/api";
 import {
   DEFAULT_YOUR_LOGIN,
   ORCH,
-  WORKER_SLOTS,
+  SEAT_CEILING,
   canTakeASeat,
   workerPane,
   type FleetConfig,
@@ -116,6 +116,8 @@ export interface StartPanelProps {
   onStart: () => void;
   onRecheck: () => void;
   rechecking: boolean;
+  /// The fleet panel, shown inline under the fleet line while open (D-384: no overlays).
+  sheet?: ReactNode;
 }
 
 /// The folder row, the fleet line and Start. Pure, so a render probe can mount every state.
@@ -132,6 +134,7 @@ export function StartPanel({
   onStart,
   onRecheck,
   rechecking,
+  sheet,
 }: StartPanelProps) {
   const folder = config?.target_path ?? "";
   const refusals = gate?.verdict.refusals ?? [];
@@ -177,11 +180,12 @@ export function StartPanel({
           </span>
         )}
         {gate && (
-          <button className="start__link" onClick={onChange}>
-            change
+          <button className="start__link" onClick={onChange} aria-expanded={!!sheet}>
+            {sheet ? "done" : "change"}
           </button>
         )}
       </div>
+      {sheet}
 
       {config && config.dirty > 0 && (
         <p className="start__dirty">
@@ -345,19 +349,18 @@ interface FleetSheetProps {
 
 /// "change": seats, worker count and, on request, models. Network and limits join later
 /// (D-263, D-259). A stand-in for S5's sheet primitive.
-function FleetSheet({ gate, network, pickers, setups, onScoreboard, onClose }: FleetSheetProps) {
+export function FleetSheet({ gate, network, pickers, setups, onScoreboard, onClose }: FleetSheetProps) {
   const [showModels, setShowModels] = useState(false);
   const workers = gate.seats.workers;
   const count = workers.filter((s) => s !== null).length;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   return (
-    <div className="start-sheet" role="dialog" aria-label="Change the fleet">
-      <div className="start-sheet__head">
-        <h2>Fleet</h2>
-        <button className="start__link" onClick={onClose}>
-          done
-        </button>
-      </div>
+    <section className="start-sheet" aria-label="Change the fleet">
       <ul className="start-sheet__seats pane-gate__facts">
         <SeatRow
           label="orch"
@@ -374,8 +377,8 @@ function FleetSheet({ gate, network, pickers, setups, onScoreboard, onClose }: F
           showFacts={false}
           aside={whyFor(pickers.picks[ORCH], gate.seats.orch)}
         />
-        {WORKER_SLOTS.map((slot) => {
-          const seat = workers[slot - 1];
+        {workers.map((seat, at) => {
+          const slot = at + 1;
           if (!seat) return null;
           return (
             <SeatRow
@@ -409,7 +412,7 @@ function FleetSheet({ gate, network, pickers, setups, onScoreboard, onClose }: F
         <button
           className="start__btn"
           aria-label="one more worker"
-          disabled={count >= WORKER_SLOTS.length}
+          disabled={count >= SEAT_CEILING}
           onClick={() => pickers.setWorkerCount(count + 1)}
         >
           +
@@ -426,7 +429,7 @@ function FleetSheet({ gate, network, pickers, setups, onScoreboard, onClose }: F
           {pickers.rechecking ? "Re-checking…" : "Re-check logins"}
         </button>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -445,6 +448,7 @@ export function Homepage({
   const [config, setConfig] = useState<FleetConfig | null>(null);
   const [pickError, setPickError] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
+  const closeSheet = useCallback(() => setSheet(false), []);
   // The pre-fill and the remembered overrides are per folder (D-248).
   const pickers = useSeatPickers(config ? config.target_path : pickError ? null : undefined);
   const network = useHosts(config?.target_path);
@@ -484,10 +488,22 @@ export function Homepage({
           errors={errors}
           onChoose={adopt(pickTarget)}
           onNew={adopt(newTarget)}
-          onChange={() => setSheet(true)}
+          onChange={() => setSheet(!sheet)}
           onStart={onStart}
           onRecheck={pickers.recheck}
           rechecking={pickers.rechecking}
+          sheet={
+            sheet && pickers.gate ? (
+              <FleetSheet
+                gate={pickers.gate}
+                network={network}
+                pickers={pickers}
+                setups={setups}
+                onScoreboard={onScoreboard}
+                onClose={closeSheet}
+              />
+            ) : undefined
+          }
         />
         {runs.runs.length > 0 && (
           <div className="homepage__sessions">
@@ -534,19 +550,6 @@ export function Homepage({
           </div>
         )}
       </div>
-      {sheet && pickers.gate && (
-        <>
-          <div className="start-scrim" onClick={() => setSheet(false)} />
-          <FleetSheet
-            gate={pickers.gate}
-            network={network}
-            pickers={pickers}
-            setups={setups}
-            onScoreboard={onScoreboard}
-            onClose={() => setSheet(false)}
-          />
-        </>
-      )}
     </div>
   );
 }

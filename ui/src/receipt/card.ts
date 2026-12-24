@@ -179,7 +179,7 @@ export function drawRunCard(ctx: CanvasRenderingContext2D, data: RunCardData, th
     [`${data.linesMet}/${data.linesTotal}`, "end-state lines met"],
     [String(data.receiptsPassed), "receipts passed"],
     [String(data.commitsLanded), "commits landed"],
-    [span(data.durationMs), "start to land"],
+    [span(data.durationMs), "run time"],
   ];
   let x = LEFT;
   for (const [value, label] of stats) {
