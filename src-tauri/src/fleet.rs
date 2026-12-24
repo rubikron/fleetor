@@ -2086,14 +2086,14 @@ pub fn worktree_doc(
     crate::worktree_docs::read(&pane_root(&state, &pane)?, &path)
 }
 
-/// Where a pane works: the target for orch, its own worktree for a worker.
+/// Where a pane works: each seat's own checkout in the fleet's clone (D-362).
 fn pane_root(state: &State<'_, FleetState>, pane: &str) -> Result<PathBuf, String> {
     let pane = pane.parse::<PaneId>().map_err(|e| e.to_string())?;
     let guard = state.0.lock().map_err(|e| e.to_string())?;
     let fleet = guard.as_ref().ok_or("start a fleet to see its files")?;
     let target = fleet.target.get();
     match pane {
-        PaneId::Orch => Ok(target),
+        PaneId::Orch => Ok(fleet.layout.orch_worktree(&target, &fleet.sessions)),
         PaneId::Worker(slot) => Ok(fleet.layout.worktree(&target, &fleet.sessions, slot)),
         other => Err(format!("{other} has no worktree")),
     }
