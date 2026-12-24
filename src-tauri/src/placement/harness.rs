@@ -959,6 +959,23 @@ impl Default for OperatorLogin {
 pub struct WorktreeGit {
     pub git_dir: PathBuf,
     pub common_dir: PathBuf,
+    /// The branch checked out, as `refs/heads/…`; `None` when detached.
+    pub branch: Option<String>,
+}
+
+impl WorktreeGit {
+    /// What a commit here writes, and nothing else (D-339): this worktree's git
+    /// dir, the object store, and this branch's ref, its lock and its reflog. No
+    /// other branch, and no shared config.
+    pub fn commit_paths(&self) -> Vec<PathBuf> {
+        let mut paths = vec![self.git_dir.clone(), self.common_dir.join("objects")];
+        if let Some(branch) = &self.branch {
+            paths.push(self.common_dir.join(branch));
+            paths.push(self.common_dir.join(format!("{branch}.lock")));
+            paths.push(self.common_dir.join("logs").join(branch));
+        }
+        paths
+    }
 }
 
 #[derive(Debug, Clone)]

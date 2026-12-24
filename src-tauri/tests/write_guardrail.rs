@@ -244,10 +244,15 @@ fn the_allowlist_holds_for_the_work_a_worker_actually_does() {
     // Reads are open, deliberately and structurally: the hook is not even
     // registered for the tools that do them.
     assert_eq!(pane.ask("Read", serde_json::json!({ "file_path": "/etc/hosts" })), None);
-    // And the two roots themselves: its own worktree, and the fleet's state root —
-    // both the real ones placement chose, not directories this test invented.
+    // And the roots themselves: its own worktree, the fleet's cargo home and its own
+    // HOME — the real ones placement chose, not directories this test invented.
+    // The rest of `_shell` is the fleet's, not the worker's (D-338).
+    let shell = bench.layout.shell();
     assert_eq!(pane.touch(worktree, "x"), None);
-    assert_eq!(pane.touch(&bench.layout.shell(), "x"), None);
+    assert_eq!(pane.touch(&shell.join("cargo"), "x"), None);
+    assert_eq!(pane.touch(&bench.layout.worker_home(1), "x"), None);
+    assert!(pane.touch(&shell, "panes.pids").is_some(), "the pid registry is the app's");
+    assert!(pane.touch(&bench.layout.worker_home(2), "x").is_some(), "another seat's HOME");
 }
 
 /// **A write outside it is refused with a usable reason.** The refusal is

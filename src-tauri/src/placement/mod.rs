@@ -1362,6 +1362,8 @@ pub fn ensure_fleet(
     let branch = integration_branch(target, sessions);
     let mut notices = Vec::new();
     let _ = git(&clone, &["worktree", "prune"]);
+    // Packing would delete the loose ref files a worker may write (D-339).
+    let _ = git(&clone, &["config", "gc.packRefs", "false"]);
     if !git(&clone, &["rev-parse", "--verify", "-q", &format!("refs/heads/{branch}")]) {
         let base = git_out(target, &["rev-parse", "HEAD"])
             .ok_or_else(|| format!("could not read HEAD in {}", target.display()))?;
@@ -1424,12 +1426,13 @@ fn ensure_worktree(
     sessions: &SessionsId,
 ) -> Result<PathBuf, String> {
     let dir = layout.worktree(target, sessions, slot);
+    let clone = layout.clone_root(target);
+    let branch = worker_branch(target, sessions, slot);
     if dir.join(".git").exists() {
+        loosen_ref(&clone, &branch);
         return Ok(dir);
     }
-    let clone = layout.clone_root(target);
     let _ = git(&clone, &["worktree", "prune"]);
-    let branch = worker_branch(target, sessions, slot);
     if git(&clone, &["rev-parse", "--verify", "-q", &format!("refs/heads/{branch}")]) {
         add_worktree(&clone, &dir, &[], &[&branch])?;
     } else {
@@ -1437,6 +1440,18 @@ fn ensure_worktree(
         add_worktree(&clone, &dir, &["-b", &branch], &[&start])?;
     }
     Ok(dir)
+}
+
+/// A worker may write only its own ref file (D-339), so the file must exist: a
+/// packed ref is written back out as a loose one.
+fn loosen_ref(clone: &Path, branch: &str) {
+    let name = format!("refs/heads/{branch}");
+    if clone.join(".git").join(&name).is_file() {
+        return;
+    }
+    if let Some(tip) = git_out(clone, &["rev-parse", "--verify", "-q", &name]) {
+        let _ = git(clone, &["update-ref", &name, tip.trim()]);
+    }
 }
 
 /// `git worktree add <before…> <dir> <after…>`.
@@ -1545,7 +1560,16 @@ pub(crate) fn worktree_git(cwd: &Path) -> Option<harness::WorktreeGit> {
     };
     let git_dir = ask(&["--absolute-git-dir"])?;
     let common_dir = ask(&["--path-format=absolute", "--git-common-dir"])?;
-    (git_dir != common_dir).then_some(harness::WorktreeGit { git_dir, common_dir })
+    let branch = std::process::Command::new("git")
+        .arg("-C")
+        .arg(cwd)
+        .args(["symbolic-ref", "-q", "HEAD"])
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
+        .filter(|name| name.starts_with("refs/heads/") && !name.contains(".."));
+    (git_dir != common_dir).then_some(harness::WorktreeGit { git_dir, common_dir, branch })
 }
 
 /// Write `text` to `rel` inside the pane's checkout and keep it out of git: one
@@ -1662,6 +1686,10 @@ fn guardrail_notices(
 ) -> Result<Vec<(NoticeLevel, String)>, String> {
     let shell = layout.shell();
     let mut roots = guardrail::roots_for(cwd, &shell, &context.launch.fence_allow);
+    // A worker's file tools write where its commands may, never the rest of `_shell` (D-338).
+    if let Some(sandbox) = sandbox {
+        roots.splice(1..2, sandbox.shell_writable());
+    }
     // orch merges in the fleet's integration worktree, which lives in the project (D-362).
     if let Some(project) = project {
         roots.insert(2, project.to_path_buf());
@@ -1726,6 +1754,7 @@ fn worker_sandbox(
         target_git: std::fs::canonicalize(&git).unwrap_or(git),
         worktree_git: worktree_git(cwd),
         shell: layout.shell(),
+        home: home.to_path_buf(),
         allow: context.launch.fence_allow.iter().map(PathBuf::from).collect(),
         hosts,
         socket: layout.socket(),

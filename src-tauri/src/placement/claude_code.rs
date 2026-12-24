@@ -699,8 +699,13 @@ fn add_sandbox(
     let path = |p: &PathBuf| p.to_string_lossy().into_owned();
     let deny_read: Vec<String> =
         sandbox.deny_dirs.iter().chain(&sandbox.deny_files).map(path).collect();
-    let allow_write: Vec<String> =
-        [&sandbox.target_git, &sandbox.shell].into_iter().chain(&sandbox.allow).map(path).collect();
+    let allow_write: Vec<String> = sandbox
+        .git_write_roots()
+        .iter()
+        .chain(&sandbox.shell_writable())
+        .chain(&sandbox.allow)
+        .map(path)
+        .collect();
     root.insert(
         "sandbox".into(),
         serde_json::json!({

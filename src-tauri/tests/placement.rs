@@ -49,6 +49,19 @@ impl Scratch {
         Self { layout: Layout::under(root.join("state")), root, target }
     }
 
+    /// A scratch outside the temp dirs, which every profile may write: under
+    /// `FLEETOR_TEST_ROOT`, else HOME.
+    fn outside_temp(tag: &str) -> Self {
+        let base = std::env::var_os("FLEETOR_TEST_ROOT").map(PathBuf::from).unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".fleetor-test")
+        });
+        let root = base.join(format!("sbx-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let target = root.join("repo");
+        std::fs::create_dir_all(&target).unwrap();
+        Self { layout: Layout::under(root.join("state")), root, target }
+    }
+
     /// orch's cwd: its own checkout in the fleet's clone (D-362).
     fn orch_cwd(&self) -> PathBuf {
         self.layout.orch_worktree(
@@ -1143,6 +1156,34 @@ fn the_briefs_name_only_the_live_workers() {
 
 // --- the worker command sandbox (D-232, D-233) ------------------------------------
 
+/// What a worker may write for a commit (D-339): its worktree's git dir, the
+/// objects, and its own branch's ref, lock and reflog, read off the checkout.
+fn commit_paths(scratch: &Scratch, slot: u8) -> Vec<PathBuf> {
+    let worktree = scratch.layout.worktree(&scratch.target, &sessions(), slot);
+    let branch = git_stdout(&worktree, &["symbolic-ref", "HEAD"]);
+    let common =
+        std::fs::canonicalize(scratch.layout.clone_root(&scratch.target).join(".git")).unwrap();
+    vec![
+        common.join("worktrees").join(format!("worker-{slot}")),
+        common.join("objects"),
+        common.join(&branch),
+        common.join(format!("{branch}.lock")),
+        common.join("logs").join(&branch),
+    ]
+}
+
+/// What a worker may write under `_shell` (D-338).
+fn shell_writable(scratch: &Scratch, slot: u8) -> Vec<PathBuf> {
+    let shell = scratch.layout.shell();
+    vec![shell.join("cargo"), shell.join("rustup"), scratch.layout.worker_home(slot)]
+}
+
+fn git_stdout(dir: &Path, args: &[&str]) -> String {
+    let out = std::process::Command::new("git").arg("-C").arg(dir).args(args).output().unwrap();
+    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
 fn sessions() -> fleetor_shell::placement::SessionsId {
     fleetor_shell::placement::SessionsId::new(fleetor_shell::placement::UNASSIGNED_SESSIONS)
 }
@@ -1205,17 +1246,13 @@ fn a_claude_worker_gets_the_command_sandbox_and_orch_does_not() {
     assert!(!deny_read.iter().any(|p| p.ends_with("/.codex")), "codex lives in ~/.codex");
 
     let allow_write = strings(&sandbox["filesystem"]["allowWrite"]);
-    let dot_git =
-        std::fs::canonicalize(scratch.layout.clone_root(&scratch.target).join(".git")).unwrap();
-    assert_eq!(
-        allow_write,
-        vec![
-            dot_git.display().to_string(),
-            scratch.layout.shell().display().to_string(),
-            "/Volumes/shared-scratch".to_string(),
-        ],
-        "the target .git, _shell and every [fence] allow root"
-    );
+    let expected: Vec<String> = commit_paths(&scratch, 1)
+        .into_iter()
+        .chain(shell_writable(&scratch, 1))
+        .map(|p| p.display().to_string())
+        .chain(["/Volumes/shared-scratch".to_string()])
+        .collect();
+    assert_eq!(allow_write, expected, "its own commit paths, its _shell paths, [fence] allow");
 
     let domains = strings(&sandbox["network"]["allowedDomains"]);
     for host in ["api.anthropic.com", "registry.npmjs.org", "crates.io", "example.dev"] {
@@ -1287,14 +1324,16 @@ fn a_codex_worker_gets_the_permission_profile_and_orch_does_not() {
     }
     assert!(fs.get(format!("{op}/.codex").as_str()).is_none(), "codex lives in ~/.codex");
     assert_eq!(fs[":workspace_roots"]["."].as_str(), Some("write"));
-    assert_eq!(fs[scratch.layout.shell().display().to_string().as_str()].as_str(), Some("write"));
+    for path in commit_paths(&scratch, 1).into_iter().chain(shell_writable(&scratch, 1)) {
+        let key = path.display().to_string();
+        assert_eq!(fs[key.as_str()].as_str(), Some("write"), "{key}: {text}");
+    }
     let common =
         std::fs::canonicalize(scratch.layout.clone_root(&scratch.target).join(".git")).unwrap();
-    for root in ["objects", "refs", "logs"] {
-        let key = common.join(root).display().to_string();
-        assert_eq!(fs[key.as_str()].as_str(), Some("write"), "D-115 commit root {root}: {text}");
+    for never in [common.clone(), common.join("refs"), common.join("logs"), scratch.layout.shell()]
+    {
+        assert!(fs.get(never.display().to_string().as_str()).is_none(), "{}", never.display());
     }
-    assert!(fs.get(common.display().to_string().as_str()).is_none(), "never the whole .git");
     assert_eq!(fs["/Volumes/shared-scratch"].as_str(), Some("write"), "[fence] allow: {text}");
 
     let net = &worker["permissions"]["fleet"]["network"];
@@ -1365,12 +1404,15 @@ fn an_opencode_worker_gets_the_fleet_profile_and_orch_does_not() {
     assert!(sb.contains("(deny network*)\n"), "{sb}");
     let socket = scratch.layout.socket().display().to_string();
     assert!(sb.contains(&format!("(remote unix-socket (path-literal \"{socket}\"))")), "{sb}");
+    for path in commit_paths(&scratch, 1).into_iter().chain(shell_writable(&scratch, 1)) {
+        assert!(sb.contains(&format!("(subpath \"{}\")", path.display())), "{path:?}: {sb}");
+    }
     let common =
         std::fs::canonicalize(scratch.layout.clone_root(&scratch.target).join(".git")).unwrap();
-    for root in ["objects", "refs", "logs"] {
-        assert!(sb.contains(&format!("\"{}\"", common.join(root).display())), "{root}: {sb}");
+    for never in [common.clone(), common.join("refs"), common.join("logs"), scratch.layout.shell()]
+    {
+        assert!(!sb.contains(&format!("(subpath \"{}\")", never.display())), "{never:?}: {sb}");
     }
-    assert!(!sb.contains(&format!("(subpath \"{}\")", common.display())), "never all of .git");
     assert!(sb.contains("(subpath \"/Volumes/shared-scratch\")"), "[fence] allow: {sb}");
     assert!(sb.contains("com.apple.dnssd.service"), "{sb}");
     assert!(sb.contains(r#"(regex #"/\.opencode(/|$)")"#), "project config at any depth: {sb}");
@@ -1417,4 +1459,97 @@ fn probe_place_opencode_worker() {
     println!("config {}", layout.pane_config(&sessions(), PaneId::Worker(1)).display());
     println!("socket {}", layout.socket().display());
     println!("{:?}", placed.command);
+}
+
+/// D-338, D-339: under the seat's real sandbox, a worker's command commits on its
+/// own branch and writes the fleet's cargo home, and cannot move another branch
+/// or write the pid registry, the guardrail journal or another seat's HOME.
+fn assert_write_fence(scratch: &Scratch, run: &dyn Fn(&str) -> std::process::Output) {
+    let worktree = scratch.layout.worktree(&scratch.target, &sessions(), 1);
+    let shell = scratch.layout.shell();
+    std::fs::create_dir_all(shell.join("cargo")).unwrap();
+    let ok = |command: &str| {
+        let out = run(command);
+        assert!(out.status.success(), "{command}: {}", String::from_utf8_lossy(&out.stderr));
+    };
+    let refused = |command: &str| assert!(!run(command).status.success(), "{command} got through");
+
+    let git = "git -c user.name=w -c user.email=w@x -c commit.gpgsign=false";
+    std::fs::write(worktree.join("work.txt"), "done\n").unwrap();
+    ok(&format!("{git} add work.txt && {git} commit -q -m work"));
+    ok(&format!("touch {}", shell.join("cargo").join("probe").display()));
+    refused("git update-ref refs/heads/main HEAD");
+    refused("git update-ref refs/heads/new-branch HEAD");
+    refused(&format!("touch {}", shell.join("panes.pids").display()));
+    refused(&format!("touch {}", shell.join("guardrail.jsonl").display()));
+    refused(&format!("touch {}", scratch.layout.worker_home(2).join("probe").display()));
+}
+
+fn place_two(scratch: &Scratch, harness: &'static dyn fleetor_shell::placement::harness::Harness) {
+    init_repo(&scratch.target);
+    let fleet = scratch.root.join("fleet");
+    let host = Host {
+        operator_logins: vec![(harness.spec().name, placement::OperatorLogin::new())],
+        ..host_for_worker(&fleet)
+    };
+    for slot in [1, 2] {
+        placement::place(
+            PaneSpec::worker(slot, harness),
+            &scratch.layout,
+            &host,
+            &scratch.target,
+            &PaneContext::baked(),
+        )
+        .expect("worker");
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn the_opencode_profile_fences_a_workers_writes() {
+    let scratch = Scratch::outside_temp("oc-writes");
+    place_two(&scratch, fleetor_shell::placement::opencode::opencode());
+    let profile =
+        scratch.layout.pane_config(&sessions(), PaneId::Worker(1)).join("fleet-sandbox.sb");
+    let worktree = scratch.layout.worktree(&scratch.target, &sessions(), 1);
+    assert_write_fence(&scratch, &|command| {
+        std::process::Command::new("/usr/bin/sandbox-exec")
+            .arg("-f")
+            .arg(&profile)
+            .args(["/bin/zsh", "-f", "-c", command])
+            .current_dir(&worktree)
+            .output()
+            .unwrap()
+    });
+    let _ = std::fs::remove_dir_all(&scratch.root);
+}
+
+/// The same fence through `codex sandbox` and the seat's own config; skipped where
+/// codex is not installed.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_codex_profile_fences_a_workers_writes() {
+    let Some(codex) = which("codex") else { return };
+    let scratch = Scratch::outside_temp("codex-writes");
+    place_two(&scratch, fleetor_shell::placement::codex::codex());
+    let config = scratch.layout.pane_config(&sessions(), PaneId::Worker(1));
+    let worktree = scratch.layout.worktree(&scratch.target, &sessions(), 1);
+    assert_write_fence(&scratch, &|command| {
+        std::process::Command::new(&codex)
+            .env("CODEX_HOME", &config)
+            .args(["sandbox", "-P", "fleet", "-C"])
+            .arg(&worktree)
+            .args(["--", "/bin/zsh", "-f", "-c", command])
+            .output()
+            .unwrap()
+    });
+    let _ = std::fs::remove_dir_all(&scratch.root);
+}
+
+fn which(name: &str) -> Option<PathBuf> {
+    std::env::var_os("PATH")?
+        .to_str()?
+        .split(':')
+        .map(|dir| Path::new(dir).join(name))
+        .find(|path| path.is_file())
 }
