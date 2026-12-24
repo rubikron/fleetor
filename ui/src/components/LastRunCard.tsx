@@ -30,7 +30,7 @@ export interface LastRunCardProps {
 }
 
 export function LastRunCard({ card, running, launching, onContinue, onNewGoal, onShowFleet, onReview }: LastRunCardProps) {
-  const title = card.goal ?? card.label;
+  const title = card.goal || card.label || (running ? "The running fleet" : card.id);
   const blocked = card.cannot_reopen;
   const meta = running
     ? ["running now"]

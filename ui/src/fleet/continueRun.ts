@@ -24,17 +24,18 @@ export function buildDraft(card: RunCard): string {
 }
 
 export interface ContinueDeps {
-  /// The reopen the rail and Home already use.
-  open: (id: string) => Promise<void> | void;
+  /// The reopen the rail and Home already use; false when no fleet came up.
+  open: (id: string) => Promise<boolean | void> | boolean | void;
   /// S5's `setDraft` on orch's message box.
   setDraft: (text: string) => void;
   card?: (id: string) => Promise<RunCard>;
 }
 
 /// Read the lineage's card before reopening (the reopen archives the live run),
-/// reopen, then leave the draft.
+/// reopen, then leave the draft. A card that can't be read still reopens, without one.
 export async function continueRun(id: string, deps: ContinueDeps): Promise<void> {
-  const card = await (deps.card ?? runCard)(id);
-  await deps.open(id);
+  const card = await (deps.card ?? runCard)(id).catch(() => null);
+  const opened = await deps.open(id);
+  if (opened === false || !card) return;
   deps.setDraft(buildDraft(card));
 }

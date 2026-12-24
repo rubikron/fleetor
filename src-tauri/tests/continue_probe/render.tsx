@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { DeleteConfirm } from "../../../ui/src/components/DeleteConfirm";
 import { LastRunCard } from "../../../ui/src/components/LastRunCard";
 import { ReturningHome } from "../../../ui/src/components/ReturningHome";
-import { buildDraft } from "../../../ui/src/fleet/continueRun";
+import { buildDraft, continueRun } from "../../../ui/src/fleet/continueRun";
 import type { RunsView } from "../../../ui/src/fleet/useRuns";
 import { CARD, COUNTS, PLAN, RUNS } from "../../../ui/src/dev/continueFixtures";
 
@@ -24,8 +24,29 @@ const card = (over = {}, running = false) =>
     <LastRunCard card={{ ...CARD, ...over }} running={running} onContinue={noop} onNewGoal={noop} onShowFleet={noop} />,
   );
 
-process.stdout.write(
+async function continued(opened: boolean | void, cardFails = false) {
+  const steps: string[] = [];
+  await continueRun("r", {
+    card: async () => {
+      steps.push("card");
+      if (cardFails) throw new Error("gone");
+      return CARD;
+    },
+    open: async () => {
+      steps.push("open");
+      return opened;
+    },
+    setDraft: () => steps.push("draft"),
+  });
+  return steps;
+}
+
+void Promise.all([continued(true), continued(false), continued(true, true)]).then(([ok, refused, noCard]) =>
+  process.stdout.write(
   JSON.stringify({
+    continue_ok: ok,
+    continue_refused: refused,
+    continue_no_card: noCard,
     card: card(),
     with_review: renderToStaticMarkup(
       <LastRunCard card={CARD} onContinue={noop} onNewGoal={noop} onShowFleet={noop} onReview={noop} />,
@@ -49,4 +70,5 @@ process.stdout.write(
     draft: buildDraft(CARD),
     draft_bare: buildDraft({ ...CARD, open_tasks: [], findings: [] }),
   }),
+),
 );

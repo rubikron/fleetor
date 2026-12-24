@@ -2649,6 +2649,7 @@ button.homepage__run:disabled { cursor: default; }
 .history-row:hover .history-row__quiet, .history-row:focus-within .history-row__quiet { opacity: 1; }
 .history-row__quiet button, .returning-home__delete-last button { background: none; border: 0; color: var(--fg-mute); cursor: pointer; padding: 0; font-size: var(--t-label); }
 .returning-home__delete-last { margin: 0; }
+.returning-home__error { margin: 0; color: var(--needs-you); font-size: var(--t-small); }
 .history-row--confirm { display: block; }
 .delete-confirm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2) var(--space-4); align-items: baseline; }
 .delete-confirm p { margin: 0; }

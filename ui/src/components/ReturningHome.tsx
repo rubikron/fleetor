@@ -13,6 +13,8 @@ export interface ReturningHomeProps {
   /// The newest lineage's card; null while it loads.
   card: RunCard | null;
   launching?: boolean;
+  /// Why the last launch brought no fleet up.
+  error?: string | null;
   onContinue: (id: string) => void;
   onNewGoal: () => void;
   onShowFleet: () => void;
@@ -38,6 +40,7 @@ export function ReturningHome({
   runs,
   card,
   launching,
+  error: launchError,
   onContinue,
   onNewGoal,
   onShowFleet,
@@ -94,6 +97,7 @@ export function ReturningHome({
 
   return (
     <div className="returning-home">
+      {launchError && <p className="returning-home__error">{launchError}</p>}
       {card && (
         <LastRunCard
           card={card}

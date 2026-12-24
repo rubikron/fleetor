@@ -1,6 +1,6 @@
 # WP-46 — Continue: the returning user and reopen
 
-status: landed (shell mount, S6 findings pending) size: L
+status: landed (S6 findings pending) size: L
 depends-on: 29, 31; 45 (accepted findings, stub until landed); 44 (home slot, stub) blocks: —
 brief-cost: 0
 session: S8 in [launch-sessions.md](launch-sessions.md)
@@ -84,11 +84,10 @@ Slices, in order:
 PR #129, merging after S4's #123. Decisions D-440 to D-451.
 
 - **Continue** (D-440, D-441): `continueRun(id, { open, setDraft })` reads the lineage's card, reopens, and leaves a draft in orch's message box: the goal, open tasks, and accepted findings once S6 has them. Nothing reaches a pane until the operator sends it. A reopened seat comes back exactly as it was left.
-- **Home** (D-445): `continuing::card` gives orch's last message to the operator, the newest goal, counts, open tasks and seats. `LastRunCard` (normal, can't-continue and running states), `ReturningHome` and `DeleteConfirm` (asked in place in the history row, D-384) are render-tested (`continue_renders.rs`) and shown on `?dev=continue`. Mockup: `docs/notes/wp-46-mockup.html`. S1's hi-fi (`prototype.html`, D-305) is the visual spec.
+- **Home** (D-445): `continuing::card` gives orch's last message to the operator, the newest goal, counts, open tasks and seats. `LastRunCard` (normal, can't-continue and running states), `ReturningHome` and `DeleteConfirm` (asked in place in the history row, D-384) are render-tested (`continue_renders.rs`). Home shows them whenever a past run exists, and New goal opens S4's start screen. The rail, History and Home all open a run through `continueRun`, which leaves a draft only after a reopen that succeeded. `scripts/ui-shots.sh returning` renders Home. Mockup: `docs/notes/wp-46-mockup.html`. S1's hi-fi (`prototype.html`, D-305) is the visual spec.
 - **Reopen:** an older sitting is refused in the backend (R12). Reopen places the seats the lineage recorded, whatever the gate holds (D-443). A reopen names the same integration tree as its first launch (D-442). A spec can reopen a run (D-451).
 - **WP-29 and WP-31:** see their "How it landed". Live: `reopen-live-notes.md` (D-444).
 
 **Pending, each with its owner:**
-- Mount `ReturningHome` in S5's shell (#125) and swap the rail's `onOpenRun` for `continueRun`.
 - Feed S6's accepted findings into `RunCard.findings`.
 - The codex orch startup hang (WP-29), which needs an operator decision.

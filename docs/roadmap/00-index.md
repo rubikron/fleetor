@@ -61,7 +61,7 @@ The Blackboard vision, split into nine session-sized work packages. The vision i
 | 43 | `43-goal-first-start.md` | Goal-first start, scouts, seats and limits | 41, 42 | L | in review — PR #123; D-360–D-365; three wirings wait on #128, S3, #130 |
 | 44 | `44-running-screen.md` | The running screen and the chat view | — | L | not started — launch session S5; D-254, D-255, D-258 |
 | 45 | `45-review-and-return.md` | After-run review and landing to trunk | 42, 44 | L | not started — launch session S6; D-256, D-266 |
-| 46 | `46-continue-and-reopen.md` | Continue: the returning user and reopen | 29, 31, 45, 44 | L | **landed, mount pending** — S8, #129, D-440–D-451: Continue with an unsent draft, Home drawn to the hi-fi with in-place delete on `?dev=continue`, R12 in the backend, recorded seats on reopen, live mixed-fleet reopen. Pending: mount in S5's shell, S6's findings, the codex orch hang |
+| 46 | `46-continue-and-reopen.md` | Continue: the returning user and reopen | 29, 31, 45, 44 | L | **landed** — S8, #129, D-440–D-451: Continue with an unsent draft from the rail, History and Home; Home drawn to the hi-fi with in-place delete; R12 in the backend, recorded seats on reopen, live mixed-fleet reopen. Pending: S6's findings, the codex orch hang |
 
 **WP-26 is deliberately absent.** The parked branch `wp-26-view-resume-past-runs` carries
 its own `26-resume-past-runs.md` for an earlier design of the same feature. That work is

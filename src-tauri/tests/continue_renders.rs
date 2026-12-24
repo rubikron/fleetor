@@ -106,3 +106,19 @@ fn the_draft_carries_open_tasks_and_findings_and_drops_empty_sections() {
     let bare = markup(&all, "draft_bare");
     assert!(!bare.contains("Still open") && !bare.contains("Standing orders"), "{bare}");
 }
+
+#[test]
+fn continue_reads_the_card_before_the_reopen_and_drafts_only_after_one() {
+    let Some(all) = rendered() else { return };
+    let steps = |k: &str| {
+        all[k]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(steps("continue_ok"), ["card", "open", "draft"]);
+    assert_eq!(steps("continue_refused"), ["card", "open"], "no draft when no fleet came up");
+    assert_eq!(steps("continue_no_card"), ["card", "open"], "an unreadable card still reopens");
+}
