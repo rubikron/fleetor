@@ -2,7 +2,7 @@
 // the operator's first message to orch after Start, never a field here.
 
 import { useCallback, useState, useEffect } from "react";
-import { fetchNextConfig, gateLimits, newTarget, pickTarget } from "../fleet/api";
+import { fetchNextConfig, gateHosts, gateLimits, newTarget, pickTarget } from "../fleet/api";
 import {
   DEFAULT_YOUR_LOGIN,
   ORCH,
@@ -66,8 +66,46 @@ export function nothingRunnable(gate: GateState): boolean {
   return !gate.harnesses.some(canTakeASeat);
 }
 
+/// The fleet line's network word: D-233's defaults, plus what the operator added.
+export function networkWord(hosts: string[]): string {
+  return hosts.length === 0 ? "defaults" : `defaults + ${hosts.length}`;
+}
+
+const HOSTS_KEY = "fleetor:hosts";
+
+/// Added hosts are remembered per folder (WP-43).
+function useHosts(target: string | undefined) {
+  const [hosts, setHosts] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const push = useCallback(
+    (next: string[]) => {
+      void gateHosts(next)
+        .then((clean) => {
+          setHosts(clean);
+          setError(null);
+          if (target) window.localStorage.setItem(`${HOSTS_KEY}:${target}`, JSON.stringify(clean));
+        })
+        .catch((e) => setError(String(e)));
+    },
+    [target],
+  );
+  useEffect(() => {
+    if (target === undefined) return;
+    let saved: unknown = [];
+    try {
+      saved = JSON.parse(window.localStorage.getItem(`${HOSTS_KEY}:${target}`) ?? "[]");
+    } catch {
+      saved = [];
+    }
+    push(Array.isArray(saved) ? saved.filter((h): h is string => typeof h === "string") : []);
+  }, [target, push]);
+  return { hosts, error, push };
+}
+
 export interface StartPanelProps {
   config: FleetConfig | null;
+  /// Extra worker hosts for the fleet line's network word.
+  hosts?: string[];
   gate: GateState | null;
   loading: boolean;
   launching: boolean;
@@ -83,6 +121,7 @@ export interface StartPanelProps {
 /// The folder row, the fleet line and Start. Pure, so a render probe can mount every state.
 export function StartPanel({
   config,
+  hosts = [],
   gate,
   loading,
   launching,
@@ -129,7 +168,8 @@ export function StartPanel({
         {parts ? (
           <span className="start__fleet-text">
             Fleet · orch <span className="mono">{parts.orch}</span> · {parts.workers} worker
-            {parts.workers === 1 ? "" : "s"} <span className="mono">{parts.harnesses}</span>
+            {parts.workers === 1 ? "" : "s"} <span className="mono">{parts.harnesses}</span> · network:{" "}
+            {networkWord(hosts)}
           </span>
         ) : (
           <span className="start__fleet-text">
@@ -250,8 +290,53 @@ function LimitsPanel() {
   );
 }
 
+/// Worker network for this run (D-263): D-233's defaults, plus hosts the operator adds.
+function NetworkPanel({ hosts, error, onChange }: { hosts: string[]; error: string | null; onChange: (h: string[]) => void }) {
+  const [draft, setDraft] = useState("");
+  const add = () => {
+    const host = draft.trim();
+    if (!host) return;
+    onChange([...hosts, host]);
+    setDraft("");
+  };
+  return (
+    <div className="start-sheet__section">
+      <h3>Network for workers</h3>
+      <div className="start-sheet__chips">
+        <span className="start-sheet__chip" title="package registries and each harness's own API host (D-233)">
+          registries + harness API
+        </span>
+        {hosts.map((h) => (
+          <span key={h} className="start-sheet__chip mono">
+            {h}
+            <button aria-label={`remove ${h}`} onClick={() => onChange(hosts.filter((x) => x !== h))}>
+              ×
+            </button>
+          </span>
+        ))}
+      </div>
+      <div className="start-sheet__row">
+        <input
+          className="start-sheet__host mono"
+          placeholder="docs.rs, localhost, github.com"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") add();
+          }}
+        />
+        <button className="start__btn" onClick={add} disabled={!draft.trim()}>
+          Add host
+        </button>
+      </div>
+      {error && <p className="start__error">{error}</p>}
+    </div>
+  );
+}
+
 interface FleetSheetProps {
   gate: GateState;
+  network: { hosts: string[]; error: string | null; push: (h: string[]) => void };
   pickers: SeatPickers;
   setups: SetupsView | null;
   onScoreboard?: (key: SetupKey) => void;
@@ -260,7 +345,7 @@ interface FleetSheetProps {
 
 /// "change": seats, worker count and, on request, models. Network and limits join later
 /// (D-263, D-259). A stand-in for S5's sheet primitive.
-function FleetSheet({ gate, pickers, setups, onScoreboard, onClose }: FleetSheetProps) {
+function FleetSheet({ gate, network, pickers, setups, onScoreboard, onClose }: FleetSheetProps) {
   const [showModels, setShowModels] = useState(false);
   const workers = gate.seats.workers;
   const count = workers.filter((s) => s !== null).length;
@@ -334,6 +419,7 @@ function FleetSheet({ gate, pickers, setups, onScoreboard, onClose }: FleetSheet
           {showModels ? "hide models" : "show models"}
         </button>
       </div>
+      <NetworkPanel hosts={network.hosts} error={network.error} onChange={network.push} />
       <LimitsPanel />
       <div className="start-sheet__row">
         <button className="start__btn" onClick={pickers.recheck} disabled={pickers.rechecking}>
@@ -361,6 +447,7 @@ export function Homepage({
   const [sheet, setSheet] = useState(false);
   // The pre-fill and the remembered overrides are per folder (D-248).
   const pickers = useSeatPickers(config ? config.target_path : pickError ? null : undefined);
+  const network = useHosts(config?.target_path);
   const setups = useGateSetups();
 
   const loadConfig = useCallback(() => {
@@ -390,6 +477,7 @@ export function Homepage({
       <div className="homepage">
         <StartPanel
           config={config}
+          hosts={network.hosts}
           gate={pickers.gate}
           loading={pickers.loading}
           launching={launching}
@@ -451,6 +539,7 @@ export function Homepage({
           <div className="start-scrim" onClick={() => setSheet(false)} />
           <FleetSheet
             gate={pickers.gate}
+            network={network}
             pickers={pickers}
             setups={setups}
             onScoreboard={onScoreboard}

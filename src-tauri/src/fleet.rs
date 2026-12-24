@@ -768,6 +768,8 @@ pub struct GateHold {
     picks: Mutex<BTreeMap<String, crate::seat_pick::Pick>>,
     /// The next fleet's limits (D-259).
     limits: Mutex<crate::limits::Limits>,
+    /// Hosts the operator added for the next fleet's workers, beside D-233's (D-263).
+    hosts: Mutex<Vec<String>>,
 }
 
 impl GateHold {
@@ -1403,6 +1405,12 @@ fn build(
         );
     }
     let config = fleet_config_for(&target);
+    // The hosts the operator added on the first screen join `[fence] host` (D-263).
+    for host in gate.hosts.lock().map(|h| h.clone()).unwrap_or_default() {
+        if !context.launch.fence_hosts.contains(&host) {
+            context.launch.fence_hosts.push(host);
+        }
+    }
 
     // What the gate's probe said before there was a feed, and what this launch's
     // own probe said if nothing had probed.
@@ -1812,6 +1820,29 @@ pub fn fleet_set_limits(
     *fleet.limits.lock().map_err(|e| e.to_string())? = limits;
     crate::limits::clear(&fleet.layout.shell());
     Ok(())
+}
+
+/// The next fleet's extra worker hosts (D-263): read, or replace with `hosts`. Each is a
+/// bare hostname or `*.` and one, as `[fence] host` takes.
+#[tauri::command]
+pub fn fleet_gate_hosts(
+    gate: State<'_, Arc<GateHold>>,
+    hosts: Option<Vec<String>>,
+) -> Result<Vec<String>, String> {
+    let mut held = gate.hosts.lock().map_err(|e| e.to_string())?;
+    if let Some(hosts) = hosts {
+        let mut clean = Vec::new();
+        for host in hosts {
+            let name = crate::prompts::host_name(host.trim()).ok_or_else(|| {
+                format!("`{host}` is not a hostname (e.g. docs.rs or *.github.io)")
+            })?;
+            if !clean.contains(&name) {
+                clean.push(name);
+            }
+        }
+        *held = clean;
+    }
+    Ok(held.clone())
 }
 
 /// The next fleet's limits, set on the first screen (D-259).

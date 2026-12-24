@@ -21,7 +21,10 @@ fn the_first_screen_has_no_goal_box_and_one_fleet_line() {
         let m = markup(&all, key);
         assert!(!m.contains("<textarea"), "`{key}` has a goal box (D-360):\n{m}");
         assert!(!m.contains("What are you taking on"), "`{key}` asks for the goal (D-360):\n{m}");
-        assert!(m.contains("Fleet · orch <span class=\"mono\">alpha-cli</span> · 3 worker"), "`{key}`:\n{m}");
+        assert!(
+            m.contains("Fleet · orch <span class=\"mono\">alpha-cli</span> · 3 worker"),
+            "`{key}`:\n{m}"
+        );
         assert!(!m.contains("seat-row__model"), "`{key}` shows a model picker unasked:\n{m}");
     }
 }
@@ -38,6 +41,7 @@ fn start_waits_for_a_folder_and_says_what_it_does() {
     assert!(ready.contains("<button class=\"start__primary\">Start <span"), "{ready}");
     assert!(ready.contains("Orch and three workers start in their own clone"), "{ready}");
     assert!(ready.contains("Logged in: alpha-cli"), "{ready}");
+    assert!(ready.contains("network: defaults"), "{ready}");
     assert!(!ready.contains("uncommitted"), "a clean folder gets no note:\n{ready}");
 }
 

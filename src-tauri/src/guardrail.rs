@@ -758,7 +758,11 @@ mod tests {
         assert_eq!(config["model"], serde_json::json!("opus"), "an unrelated setting survived");
         assert!(config["hooks"]["Stop"].is_array(), "another event's hooks survived");
         let pre = config["hooks"]["PreToolUse"].as_array().unwrap();
-        assert_eq!(pre.len(), 3, "the operator's hook, our write guard and our halt check: {pre:#?}");
+        assert_eq!(
+            pre.len(),
+            3,
+            "the operator's hook, our write guard and our halt check: {pre:#?}"
+        );
         assert_eq!(pre[0]["hooks"][0]["command"], serde_json::json!("/usr/bin/true"));
         assert!(pre[1]["hooks"][0]["command"].as_str().unwrap().contains(HOOK_FILE));
         assert_eq!(pre[2]["matcher"], serde_json::json!("*"), "the halt check (D-363)");

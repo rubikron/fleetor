@@ -67,6 +67,11 @@ export function fetchNextConfig(): Promise<FleetConfig> {
 
 /// Ask the operator for a repo to point the next fleet at. Resolves to `null` if the
 /// picker was dismissed.
+/// Read, or with `hosts` replace, the next fleet's extra worker hosts (D-263).
+export function gateHosts(hosts?: string[]): Promise<string[]> {
+  return invoke<string[]>("fleet_gate_hosts", { hosts: hosts ?? null });
+}
+
 /// Read, or with `limits` replace, the next fleet's limits (D-259).
 export function gateLimits(limits?: Limits): Promise<Limits> {
   return invoke<Limits>("fleet_gate_limits", { limits: limits ?? null });
