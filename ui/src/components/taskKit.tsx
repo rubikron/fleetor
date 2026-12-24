@@ -98,7 +98,7 @@ export function Status({ status }: { status: TaskStatus }) {
   return <span className={`task__status task__status--${status}`}>{status}</span>;
 }
 
-/// The five-step strip under a task's title (D-201).
+/// The stage strip under a task's title (D-201).
 export function StageStrip({ record, git }: { record: TaskRecord; git: StageGit }) {
   const steps = stageSteps(record, git);
   return (
@@ -119,6 +119,13 @@ const FIELD: Record<string, string> = {
   vision: "the vision criteria",
 };
 
+export const tagged = (text: string, tags: string[] = []): string => [...tags.map((t) => `[${t}]`), text].join(" ");
+
+export const fileCount = (files: string[] = []): string =>
+  files.length === 0 ? "" : ` · ${files.length} file${files.length === 1 ? "" : "s"}`;
+
+export const HISTORY = " (before review was removed)";
+
 /// One chain entry in a sentence, for a row's "latest" line.
 export function summary(event: ChainEvent): string {
   const { entry } = event;
@@ -126,19 +133,19 @@ export function summary(event: ChainEvent): string {
     case "opened":
       return "opened this";
     case "taken-up":
-      return "took this up";
+      return `took this up${fileCount(entry.files)}`;
     case "status":
       return `marked it ${entry.status}`;
     case "commented":
-      return entry.text;
+      return tagged(entry.text, entry.tags);
     case "edited":
       return `edited ${FIELD[entry.field]}`;
     case "receipt":
       return `ran a check · ${entry.status}`;
     case "reviewer-set":
-      return `named ${entry.new} reviewer`;
+      return `named ${entry.new} reviewer${HISTORY}`;
     case "reviewed":
-      return `reviewed it${entry.requested ? "" : " (unrequested)"}: ${entry.met ? "met" : "not met"}`;
+      return `reviewed it${entry.requested ? "" : " (unrequested)"}: ${entry.met ? "met" : "not met"}${HISTORY}`;
     case "flagged":
       return "flagged it as not worth doing";
     case "removed":
@@ -150,7 +157,7 @@ export function summary(event: ChainEvent): string {
     case "handoff":
       return "handed off this goal";
     case "released":
-      return entry.on_behalf_of ? `released this on behalf of ${entry.on_behalf_of}` : "released this";
+      return `released this${entry.on_behalf_of ? ` on behalf of ${entry.on_behalf_of}` : ""}${entry.killed ? " (kill criterion tripped)" : ""}`;
   }
 }
 

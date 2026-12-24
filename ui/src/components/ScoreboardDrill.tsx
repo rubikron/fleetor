@@ -1,5 +1,5 @@
 // A Setups row's drill-in (WP-38, D-204, D-205): the evidence behind its numbers. It
-// states counts and what came after a verdict; it never ranks or grades. Every number
+// states counts; it never ranks or grades. Every number
 // comes from `fleetor_core::scoreboard::setup_detail`.
 
 import { useEffect, useState } from "react";
@@ -7,7 +7,6 @@ import { scoreboardSetupDetail } from "../fleet/api";
 import type {
   SetupAvailability,
   SetupDetail,
-  SetupReviewer,
   SetupRow,
   SetupTaskLine,
   SetupTaskOutcome,
@@ -18,17 +17,16 @@ import { clock, duration } from "./taskKit";
 const SHOWN = 4;
 const decimals = (x: number) => String(Number(x.toFixed(2)));
 
-const OUTCOME: Record<SetupTaskOutcome, { word: string; tone: string }> = {
-  confirmed: { word: "confirmed", tone: "ok" },
-  "confirmed-after-rework": { word: "confirmed after rework", tone: "ok" },
-  "needed-rework": { word: "needed rework", tone: "wait" },
-  dropped: { word: "dropped", tone: "quiet" },
-  "goal-met": { word: "goal met", tone: "ok" },
-  open: { word: "open", tone: "quiet" },
+const OUTCOME: Record<SetupTaskOutcome, string> = {
+  confirmed: "confirmed",
+  "confirmed-after-rework": "confirmed after rework",
+  "needed-rework": "needed rework",
+  dropped: "dropped",
+  "goal-met": "goal met",
+  open: "open",
 };
 
 function TaskItem({ line, onOpen }: { line: SetupTaskLine; onOpen?: (task: number) => void }) {
-  const { word, tone } = OUTCOME[line.outcome];
   return (
     <li>
       <span className="sb-dr__id">#{line.task}</span>
@@ -39,7 +37,7 @@ function TaskItem({ line, onOpen }: { line: SetupTaskLine; onOpen?: (task: numbe
       ) : (
         <span className="sb-dr__title">{line.title}</span>
       )}
-      <span className={`pill pill--${tone}`}>{word}</span>
+      <span className="pill pill--quiet">{OUTCOME[line.outcome]}</span>
     </li>
   );
 }
@@ -89,32 +87,6 @@ function Context({ detail, noun }: { detail: SetupDetail; noun: string }) {
           <span className="sb-mute">collecting</span>
         )}
       </div>
-    </div>
-  );
-}
-
-const HOW = {
-  reopened: "reopened after met",
-  reworked: "reworked after met",
-  "not-reached-trunk": "never reached trunk after met",
-} as const;
-
-function Reviewer({ r }: { r: SetupReviewer }) {
-  const verdicts = `${r.gave} verdict${r.gave === 1 ? "" : "s"}`;
-  return (
-    <div>
-      <div className="sb-dr__h">As reviewer</div>
-      {r.gave === 0 ? (
-        <span>gave no verdicts</span>
-      ) : (
-        <span>
-          gave {verdicts} · {r.met} met · {r.contradicted} later contradicted
-          {r.first && ` (#${r.first.task} ${HOW[r.first.how]})`}
-        </span>
-      )}
-      <span className="sb-dr__note">
-        contradicted = reopened, reworked, or never reached trunk after a met verdict
-      </span>
     </div>
   );
 }
@@ -229,7 +201,6 @@ export function Drill({
     <div className="sb-dr">
       <Tasks detail={detail} onOpen={onOpenTask} />
       <Context detail={detail} noun={noun} />
-      <Reviewer r={detail.reviewer} />
       <Guardrail detail={detail} noun={noun} />
       <Availability a={detail.availability} />
       <HeadToHead detail={detail} />

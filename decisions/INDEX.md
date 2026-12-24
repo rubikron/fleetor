@@ -170,7 +170,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-181](D-181.md) | WP-36 | alive | per-session integration branch and worktree deferred to WP-31; `fleet/integration` and the flat path stay |
 | [D-182](D-182.md) | WP-36 | alive | trunk is the target's HEAD branch; main/master only for an unborn HEAD; detached shows unknown |
 | [D-183](D-183.md) | WP-36 | alive | conflict prediction is `git merge-tree --write-tree` with objects quarantined outside the target |
-| [D-184](D-184.md) | WP-36 | alive | "merged" is tip-is-ancestor; "merged, no verdict" and "merged, no receipt" show in the Integration view only |
+| [D-184](D-184.md) | WP-36 | amended by D-328 | "merged" is tip-is-ancestor; "merged, no verdict" and "merged, no receipt" show in the Integration view only |
 | [D-185](D-185.md) | WP-36 | alive | the Integration view refreshes on open and every 10 s, counts first then predictions; no watcher |
 | [D-190](D-190.md) | WP-37 | alive | the install is the Tauri bundle finished in place: FLEETOR.app, `fleet` sidecar, ad-hoc signed, Apple Silicon only |
 | [D-191](D-191.md) | WP-37 | alive | `smoke-bundle.sh` proves the built app launches and its `fleet` runs in a Finder-like environment; it cannot start a fleet |
@@ -246,6 +246,15 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-266](D-266.md) | launch | alive | the operator lands fleet/integration into trunk with one action from the review sheet, after the conflict prediction |
 | [D-267](D-267.md) | launch | alive | the growing fleet is a launch goal: orch adds workers mid-run, built after the open-fleet protocol in the same session |
 | [D-268](D-268.md) | launch | alive | CI runs off arm64 macOS: crates and shell on macos-15-intel, frontend on ubuntu-latest |
+| [D-320](D-320.md) | WP-41 | alive | a task needs only an outcome; its owner comes only from a claim (`--to` is gone); a task may carry a kill criterion, and a release says when it tripped |
+| [D-321](D-321.md) | WP-41 | alive | `fleet done` sends orch one line; the full receipt (check, exit, branch, commit, output tail) lives only on the task |
+| [D-322](D-322.md) | WP-41 | alive | a claim is `fleet task take <n> --files … --approach … [--out …]`: it records the owner and the declared files, then broadcasts one backbrief; `fleet task overlap` reads who else holds those files |
+| [D-323](D-323.md) | WP-41 | alive | the board refuses only what breaks its shape or the operator's records; anyone may take over, finish, drop, edit, move or remove any other task |
+| [D-324](D-324.md) | WP-41 | alive | action tags: a comment may carry free tags (`fleet task comment 14 --tag integrate "…"`); the vocabulary is open and nothing reads a tag to act |
+| [D-325](D-325.md) | WP-41 | alive | accepted = the latest receipt passed and its commit is in the fleet's integration branch or trunk; the Scoreboard drops every review measure |
+| [D-326](D-326.md) | WP-41 | alive | workers never merge: a worker asks orch to integrate, and orch merges its branch into the fleet's integration worktree |
+| [D-327](D-327.md) | WP-41 | alive | the briefs carry `<!-- section:NAME -->` markers for order, limits and diagrams; render drops the marker lines |
+| [D-328](D-328.md) | WP-41 | alive | the stage strip is claimed › receipt › integration › trunk in ink; Integration states drop review; a task page never ticks criteria |
 | [D-360](D-360.md) | WP-43 | alive | the first screen is a folder and Start; the goal is the operator's first message in orch's chat (amends D-250) |
 | [D-361](D-361.md) | WP-43 | alive | no scout mode: workers start with write access in their own worktrees; approval changes no permissions (amends D-250) |
 | [D-362](D-362.md) | WP-43 | alive | every fleet lives in a fleetor-owned clone under ~/.fleetor/projects; the operator's folder is untouched until landing |

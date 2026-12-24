@@ -21,18 +21,13 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 pub struct Counts {
     /// Tasks this seat took up (once per task, however often it retook it).
     pub claimed: u32,
-    /// Tasks this seat owned when last taken up whose last review is met and
-    /// came after the last receipt (D-160).
+    /// Tasks this seat owned when last taken up whose last receipt is `exit 0`
+    /// with a landed commit (D-253).
     pub accepted: u32,
-    /// Tasks whose last receipt is `exit 0` with no review after it.
+    /// Tasks whose last receipt is `exit 0` and not known to have landed.
     pub receipt_only: u32,
     pub receipts_ok: u32,
     pub receipts_other: u32,
-    /// Reviews of this seat's work, by verdict.
-    pub reviews_met: u32,
-    pub reviews_rework: u32,
-    /// Reviews this seat wrote.
-    pub reviews_given: u32,
     pub released: u32,
     pub handoffs: u32,
     /// `fleet cmd` `/clear` and `/compact` that reached this seat's pty. Sent,
@@ -51,9 +46,6 @@ impl Counts {
             Count::ReceiptOnly => &mut self.receipt_only,
             Count::ReceiptOk => &mut self.receipts_ok,
             Count::ReceiptOther => &mut self.receipts_other,
-            Count::ReviewMet => &mut self.reviews_met,
-            Count::ReviewRework => &mut self.reviews_rework,
-            Count::ReviewGiven => &mut self.reviews_given,
             Count::Released => &mut self.released,
             Count::Handoff => &mut self.handoffs,
             Count::SentClear => &mut self.sent_clear,
@@ -71,9 +63,6 @@ enum Count {
     ReceiptOnly,
     ReceiptOk,
     ReceiptOther,
-    ReviewMet,
-    ReviewRework,
-    ReviewGiven,
     Released,
     Handoff,
     SentClear,
@@ -100,21 +89,20 @@ pub struct SeatRow {
     pub runs: Vec<RunCounts>,
 }
 
-/// How a task stands, by D-160's definitions.
+/// How a task stands, by its latest receipt (D-253).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Standing {
     Accepted,
     ReceiptOnly,
-    /// The last review after the last receipt is not met.
-    Rework,
-    /// Taken up and nothing the definitions count yet.
+    /// The last receipt is not `exit 0`.
+    Failing,
+    /// Taken up and no receipt.
     Open,
 }
 
 /// A span a seat held a task, for spreading spend over tasks (slice 5). It ends
-/// at the release, the close or another seat taking the task up, so a review the
-/// seat writes mid-task falls inside it: an approximation the view states.
+/// at the release, the close or another seat taking the task up.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Window {
     pub seat: PaneId,
@@ -130,43 +118,24 @@ pub struct TaskFinding {
     pub seat: PaneId,
     pub claimed_by: Vec<PaneId>,
     pub standing: Standing,
-    /// Not-met reviews of the task.
+    /// Failed receipts a later one passed, plus worker releases.
     pub rework_rounds: u32,
     pub windows: Vec<Window>,
-    /// Met by a peer after a receipt that exited 0, and not dropped (D-205).
+    /// Accepted and not dropped (D-205).
     pub confirmed: bool,
-    /// Needed at least one not-met review or a release.
     pub rework: bool,
-    /// A receipt that exited 0 was followed by a not-met review.
-    pub check_gap: bool,
     pub dropped: bool,
     /// The run of the take-up that credits the seat.
     pub run: String,
     pub taken_ms: i64,
-    /// When the last review met it, for a confirmed task.
-    pub met_ms: Option<i64>,
+    /// When the last receipt ran, for a confirmed task.
+    pub accepted_ms: Option<i64>,
     /// Operator comments and flags on the task.
     pub interventions: u32,
     /// The commit of the last receipt, when it named one.
     pub commit: Option<String>,
     /// Accepted fleet messages that quote the task (D-210).
     pub messages: u32,
-}
-
-/// A review verdict a seat wrote, and what came after it on the task.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Verdict {
-    pub task: u64,
-    pub reviewer: PaneId,
-    pub met: bool,
-    pub run: String,
-    pub at: i64,
-    /// The commit of the last receipt before the review.
-    pub commit: Option<String>,
-    /// The task was taken up again, released or set back to planned or in progress.
-    pub reopened_after: bool,
-    /// A later review of the task was not met.
-    pub reworked_after: bool,
 }
 
 /// A goal an orch opened, and whether it ended done.
@@ -194,7 +163,6 @@ pub struct Scoreboard {
     pub tasks: Vec<TaskFinding>,
     pub goals: Vec<GoalName>,
     pub goal_findings: Vec<GoalFinding>,
-    pub verdicts: Vec<Verdict>,
 }
 
 /// Where one run's slice of a lineage's log ends. A reopen copies its parent's
@@ -211,12 +179,14 @@ pub struct RunBound {
 /// `log` is the newest run's log (the whole lineage, each event once). `chain`
 /// is every chain entry the task stores hold for the lineage's tasks; only
 /// entries stamped with `lineage` are counted, but the rest still name a task's
-/// goal and outcome. `runs` is the lineage oldest first.
+/// goal and outcome. `runs` is the lineage oldest first; `landed` is what git
+/// said about the [`receipt_commits`].
 pub fn tally(
     log: &[(i64, FleetEvent)],
     chain: &[FleetEvent],
     lineage: &str,
     runs: &[RunBound],
+    landed: &Landed,
 ) -> Scoreboard {
     let run_of_seq = |seq: i64| {
         runs.iter()
@@ -282,9 +252,9 @@ pub fn tally(
     }
     let mut found = Found::default();
     for (number, lines) in by_task {
-        replay_task(number, &lines, lineage, &mut credits, &mut seen, &mut found);
+        replay_task(number, &lines, lineage, landed, &mut credits, &mut seen, &mut found);
     }
-    let Found { mut tasks, mut goal_findings, verdicts } = found;
+    let Found { mut tasks, mut goal_findings } = found;
     for (_, event) in log {
         if let FleetEvent::Message { body, accepted: true, .. } = event {
             for t in tasks.iter_mut().filter(|t| quotes_task(body, t.task)) {
@@ -324,46 +294,57 @@ pub fn tally(
         seats.push(SeatRow { pane: *pane, harness, model, total, runs });
     }
 
-    Scoreboard { runs: order, seats, tasks, goals, goal_findings, verdicts }
+    Scoreboard { runs: order, seats, tasks, goals, goal_findings }
 }
 
 #[derive(Default)]
 struct Found {
     tasks: Vec<TaskFinding>,
     goal_findings: Vec<GoalFinding>,
-    verdicts: Vec<Verdict>,
+}
+
+/// The (run, commit) pairs of a lineage's receipts, for the shell to check against git.
+pub fn receipt_commits(chain: &[FleetEvent], lineage: &str) -> Vec<(String, String)> {
+    let out: BTreeSet<(String, String)> = chain
+        .iter()
+        .filter_map(|event| match event {
+            FleetEvent::Chain {
+                run,
+                lineage: l,
+                entry: ChainEntry::Receipt { commit: Some(c), .. },
+                ..
+            } if l == lineage => Some((run.clone(), c.clone())),
+            _ => None,
+        })
+        .collect();
+    out.into_iter().collect()
 }
 
 fn replay_task(
     number: u64,
     lines: &[&FleetEvent],
     lineage: &str,
+    landed: &Landed,
     credits: &mut Vec<(PaneId, String, Count)>,
     seen: &mut BTreeSet<PaneId>,
     found: &mut Found,
 ) {
     let mut outcome = String::new();
-    let mut owner: Option<PaneId> = None;
     let mut last_taker: Option<PaneId> = None;
     let mut claimed: Vec<PaneId> = Vec::new();
     let mut windows: Vec<Window> = Vec::new();
     let mut rework_rounds = 0;
-    // (passed, run) of the last receipt, (met, run) of the last review, and
-    // whether a review came after the last receipt.
-    let mut last_receipt: Option<(bool, String)> = None;
-    let mut last_review: Option<(bool, String)> = None;
-    let mut review_after_receipt = false;
+    // Failed receipts no later one has passed yet.
+    let mut failed = 0;
+    // (passed, run, at) of the last receipt.
+    let mut last_receipt: Option<(bool, String, i64)> = None;
     let mut goal_opener: Option<PaneId> = None;
     let mut status = TaskStatus::Planned;
-    let mut released = false;
-    let mut check_gap = false;
     let mut take_run = String::new();
     let mut taken_ms = 0;
     let mut goal_run = String::new();
-    let mut last_review_at = 0;
     let mut interventions = 0;
     let mut commit: Option<String> = None;
-    let mut mine: Vec<Verdict> = Vec::new();
 
     for line in lines {
         let FleetEvent::Chain { from, at, run, lineage: line_lineage, entry, .. } = line else {
@@ -380,21 +361,16 @@ fn replay_task(
             continue;
         }
         match entry {
-            ChainEntry::Opened { block } => {
-                owner = block.owner;
-                if block.kind == Kind::Goal && from.is_orch() {
-                    goal_opener = Some(*from);
-                    goal_run = run.clone();
-                    seen.insert(*from);
-                }
+            ChainEntry::Opened { block } if block.kind == Kind::Goal && from.is_orch() => {
+                goal_opener = Some(*from);
+                goal_run = run.clone();
+                seen.insert(*from);
             }
             ChainEntry::TakenUp { .. } => {
-                reopen(&mut mine);
                 status = TaskStatus::InProgress;
                 seen.insert(*from);
                 close_window(&mut windows, *at);
                 windows.push(Window { seat: *from, from_ms: *at, to_ms: None });
-                owner = Some(*from);
                 last_taker = Some(*from);
                 take_run = run.clone();
                 taken_ms = *at;
@@ -404,19 +380,14 @@ fn replay_task(
                 }
             }
             ChainEntry::Released { on_behalf_of, .. } => {
-                reopen(&mut mine);
                 let who = on_behalf_of.unwrap_or(*from);
                 seen.insert(who);
                 credits.push((who, run.clone(), Count::Released));
                 close_window(&mut windows, *at);
-                owner = None;
-                released |= !who.is_orch();
+                rework_rounds += u32::from(!who.is_orch());
                 status = TaskStatus::Planned;
             }
             ChainEntry::Status { status: next, .. } => {
-                if matches!(next, TaskStatus::Planned | TaskStatus::InProgress) {
-                    reopen(&mut mine);
-                }
                 status = *next;
                 if matches!(next, TaskStatus::Done | TaskStatus::Dropped) {
                     close_window(&mut windows, *at);
@@ -431,39 +402,12 @@ fn replay_task(
                     run.clone(),
                     if ok { Count::ReceiptOk } else { Count::ReceiptOther },
                 ));
-                last_receipt = Some((ok, run.clone()));
-                review_after_receipt = false;
-            }
-            ChainEntry::Reviewed { met, .. } => {
-                seen.insert(*from);
-                credits.push((*from, run.clone(), Count::ReviewGiven));
-                if let Some(owned) = owner.or(last_taker) {
-                    credits.push((
-                        owned,
-                        run.clone(),
-                        if *met { Count::ReviewMet } else { Count::ReviewRework },
-                    ));
+                last_receipt = Some((ok, run.clone(), *at));
+                if ok {
+                    rework_rounds += std::mem::take(&mut failed);
+                } else {
+                    failed += 1;
                 }
-                if !met {
-                    rework_rounds += 1;
-                    check_gap |= matches!(last_receipt, Some((true, _)));
-                    for v in mine.iter_mut().filter(|v| v.met) {
-                        v.reworked_after = true;
-                    }
-                }
-                mine.push(Verdict {
-                    task: number,
-                    reviewer: *from,
-                    met: *met,
-                    run: run.clone(),
-                    at: *at,
-                    commit: commit.clone(),
-                    reopened_after: false,
-                    reworked_after: false,
-                });
-                last_review = Some((*met, run.clone()));
-                last_review_at = *at;
-                review_after_receipt = true;
             }
             ChainEntry::Commented { .. } | ChainEntry::Flagged { .. } if from.is_operator() => {
                 interventions += 1;
@@ -472,7 +416,6 @@ fn replay_task(
         }
     }
 
-    found.verdicts.append(&mut mine);
     if let Some(seat) = goal_opener {
         found.goal_findings.push(GoalFinding {
             task: number,
@@ -485,28 +428,23 @@ fn replay_task(
         return;
     }
     let Some(seat) = last_taker else { return };
-    let standing = match (&last_receipt, &last_review) {
-        (Some(_), Some((true, _))) if review_after_receipt => Standing::Accepted,
-        (Some(_), Some((false, _))) if review_after_receipt => Standing::Rework,
-        (Some((true, _)), _) if !review_after_receipt => Standing::ReceiptOnly,
-        _ => Standing::Open,
+    let has_landed = |run: &String| {
+        commit.as_ref().and_then(|c| landed.get(&(run.clone(), c.clone()))) == Some(&true)
     };
-    match standing {
-        Standing::Accepted => {
-            if let Some((_, run)) = &last_review {
-                credits.push((seat, run.clone(), Count::Accepted));
-            }
+    let standing = match &last_receipt {
+        Some((true, run, _)) if has_landed(run) => Standing::Accepted,
+        Some((true, ..)) => Standing::ReceiptOnly,
+        Some(_) => Standing::Failing,
+        None => Standing::Open,
+    };
+    if let Some((_, run, _)) = &last_receipt {
+        match standing {
+            Standing::Accepted => credits.push((seat, run.clone(), Count::Accepted)),
+            Standing::ReceiptOnly => credits.push((seat, run.clone(), Count::ReceiptOnly)),
+            _ => {}
         }
-        Standing::ReceiptOnly => {
-            if let Some((_, run)) = &last_receipt {
-                credits.push((seat, run.clone(), Count::ReceiptOnly));
-            }
-        }
-        _ => {}
     }
-    let confirmed = standing == Standing::Accepted
-        && matches!(last_receipt, Some((true, _)))
-        && status != TaskStatus::Dropped;
+    let confirmed = standing == Standing::Accepted && status != TaskStatus::Dropped;
     found.tasks.push(TaskFinding {
         task: number,
         outcome,
@@ -516,22 +454,15 @@ fn replay_task(
         rework_rounds,
         windows,
         confirmed,
-        rework: rework_rounds > 0 || released,
-        check_gap,
+        rework: rework_rounds > 0,
         dropped: status == TaskStatus::Dropped,
         run: take_run,
         taken_ms,
-        met_ms: confirmed.then_some(last_review_at),
+        accepted_ms: last_receipt.filter(|_| confirmed).map(|(_, _, at)| at),
         interventions,
         commit,
         messages: 0,
     });
-}
-
-fn reopen(verdicts: &mut [Verdict]) {
-    for v in verdicts.iter_mut().filter(|v| v.met) {
-        v.reopened_after = true;
-    }
 }
 
 fn close_window(windows: &mut [Window], at: i64) {
@@ -619,7 +550,7 @@ pub enum Role {
 }
 
 /// One setup: role, harness and model as the runs recorded them. An orch row's
-/// `confirmed` is goals met over goals opened and it has no rework or check gap.
+/// `confirmed` is goals met over goals opened and it has no rework.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SetupRow {
     pub role: Role,
@@ -631,11 +562,10 @@ pub struct SetupRow {
     pub enough: bool,
     pub confirmed: Measure,
     pub rework: Option<Measure>,
-    pub check_gap: Option<Measure>,
     pub interventions: Interventions,
     pub cost: Cost,
-    /// Median milliseconds from taken up to met over confirmed tasks; `None` when
-    /// there are none, and always for an orch row (a goal carries no verdict).
+    /// Median milliseconds from taken up to the accepting receipt over confirmed
+    /// tasks; `None` when there are none, and always for an orch row.
     pub median_ms: Option<i64>,
 }
 
@@ -746,7 +676,6 @@ struct Tally {
     n: u32,
     confirmed: u32,
     rework: u32,
-    check_gap: u32,
     comments: u32,
     touched: u32,
     durations: Vec<i64>,
@@ -836,12 +765,11 @@ pub fn setups_filtered<'a>(
             g.n += 1;
             g.confirmed += u32::from(t.confirmed);
             g.rework += u32::from(t.rework);
-            g.check_gap += u32::from(t.check_gap);
             g.runs.insert((idx, t.run.clone()));
             g.comments += t.interventions;
             g.touched += u32::from(t.interventions > 0 || seat_messages(t.seat, &t.run) > 0);
-            if let Some(met) = t.met_ms {
-                g.durations.push((met - t.taken_ms).max(0));
+            if let Some(done) = t.accepted_ms {
+                g.durations.push((done - t.taken_ms).max(0));
             }
             if g.seen.insert((idx, t.seat, t.run.clone())) {
                 g.figures.push(figure_in(spend, t.seat, &t.run));
@@ -879,7 +807,6 @@ pub fn setups_filtered<'a>(
                 enough: g.n >= MIN_N,
                 confirmed: Measure::of(g.confirmed, g.n),
                 rework: worker.then(|| Measure::of(g.rework, g.n)),
-                check_gap: worker.then(|| Measure::of(g.check_gap, g.n)),
                 interventions: Interventions::of(g.comments, g.touched, g.n),
                 cost: cost_of(&g.figures, g.confirmed),
                 median_ms: if worker { median(g.durations) } else { None },
@@ -1084,8 +1011,12 @@ pub fn teams_filtered<'a>(
 /// A setup as the table keys it.
 pub type SetupKey = (Role, Option<String>, Option<String>);
 
-/// Whether a receipt commit is an ancestor of trunk, by (run, commit). A pair that
-/// is absent is unknown: the repo could not be read or the commit is not in it.
+/// Whether a receipt commit is an ancestor of the integration branch or of trunk,
+/// by (run, commit). A pair that is absent is unknown: the repo could not be read
+/// or the commit is not in it.
+pub type Landed = HashMap<(String, String), bool>;
+
+/// The same, for trunk alone.
 pub type Trunk = HashMap<(String, String), bool>;
 
 fn role_of(pane: PaneId) -> Role {
@@ -1162,28 +1093,6 @@ pub struct Context {
     pub clears_compacts: u32,
     pub clears_compacts_per_task: f64,
     pub survival: Survival,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Contradicted {
-    Reopened,
-    Reworked,
-    NotReachedTrunk,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct FirstContradiction {
-    pub task: u64,
-    pub how: Contradicted,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Reviewer {
-    pub gave: u32,
-    pub met: u32,
-    pub contradicted: u32,
-    pub first: Option<FirstContradiction>,
 }
 
 /// One line of the guardrail journal (`write_guardrail.py`).
@@ -1369,7 +1278,6 @@ pub struct SetupDetail {
     /// Newest first.
     pub tasks: Vec<TaskLine>,
     pub context: Context,
-    pub reviewer: Reviewer,
     pub guardrail: Guardrail,
     pub availability: Availability,
     pub head_to_head: Vec<Pairing>,
@@ -1392,46 +1300,13 @@ pub fn survival(confirmed: &[(String, String)], trunk: &Trunk) -> Survival {
     Survival::Reached { k: known.iter().filter(|r| **r).count() as u32, n: known.len() as u32 }
 }
 
-/// A seat's verdicts, and the met ones that a reopen, a rework or a commit that
-/// never reached trunk contradicted. `first` is the earliest such verdict.
-pub fn reviewer_record(verdicts: &[&Verdict], trunk: &Trunk) -> Reviewer {
-    let how = |v: &Verdict| {
-        if !v.met {
-            return None;
-        }
-        if v.reopened_after {
-            return Some(Contradicted::Reopened);
-        }
-        if v.reworked_after {
-            return Some(Contradicted::Reworked);
-        }
-        let reached = v.commit.as_ref().and_then(|c| trunk.get(&(v.run.clone(), c.clone())));
-        (reached == Some(&false)).then_some(Contradicted::NotReachedTrunk)
-    };
-    let mut bad: Vec<(&Verdict, Contradicted)> =
-        verdicts.iter().filter_map(|v| how(v).map(|h| (*v, h))).collect();
-    bad.sort_by_key(|(v, _)| (v.at, v.task));
-    Reviewer {
-        gave: verdicts.len() as u32,
-        met: verdicts.iter().filter(|v| v.met).count() as u32,
-        contradicted: bad.len() as u32,
-        first: bad.first().map(|(v, h)| FirstContradiction { task: v.task, how: *h }),
-    }
-}
-
 fn phrase(t: &TaskFinding) -> String {
     match outcome_of(t) {
         TaskOutcome::Dropped => "dropped".into(),
-        TaskOutcome::Confirmed => "met first review".into(),
-        TaskOutcome::ConfirmedAfterRework if t.rework_rounds > 0 => {
-            format!("met after {} rework", t.rework_rounds)
-        }
-        TaskOutcome::ConfirmedAfterRework => "met after a release".into(),
-        TaskOutcome::NeededRework if t.rework_rounds > 0 => {
-            format!("needed {} rework", t.rework_rounds)
-        }
-        TaskOutcome::NeededRework => "was released".into(),
-        _ if t.standing == Standing::ReceiptOnly => "receipt, no verdict".into(),
+        TaskOutcome::Confirmed => "accepted".into(),
+        TaskOutcome::ConfirmedAfterRework => format!("accepted after {} rework", t.rework_rounds),
+        TaskOutcome::NeededRework => format!("needed {} rework", t.rework_rounds),
+        _ if t.standing == Standing::ReceiptOnly => "receipt, not landed".into(),
         _ => "still open".into(),
     }
 }
@@ -1445,7 +1320,7 @@ fn setup_label(key: &SetupKey, other: &SetupKey) -> String {
 }
 
 /// The (run, commit) pairs whose trunk reach [`setup_detail`] reads: the commits of the
-/// setup's confirmed tasks and of its met verdicts. The shell checks them against git.
+/// setup's confirmed tasks. The shell checks them against git.
 pub fn trunk_questions<'a>(
     lineages: impl IntoIterator<Item = Lineage<'a>>,
     filter: &Filter,
@@ -1456,11 +1331,6 @@ pub fn trunk_questions<'a>(
         for t in board.tasks.iter().filter(|t| key_in(board, t.seat) == *key) {
             if let (true, Some(c), true) = (t.confirmed, &t.commit, filter.keeps(runs, &t.run)) {
                 out.insert((t.run.clone(), c.clone()));
-            }
-        }
-        for v in board.verdicts.iter().filter(|v| v.met && key_in(board, v.reviewer) == *key) {
-            if let (Some(c), true) = (&v.commit, filter.keeps(runs, &v.run)) {
-                out.insert((v.run.clone(), c.clone()));
             }
         }
     }
@@ -1478,7 +1348,6 @@ pub fn setup_detail<'a>(
     let mut lines: Vec<(i64, TaskLine)> = Vec::new();
     let (mut messages, mut clears) = (0, 0);
     let mut confirmed: Vec<(String, String)> = Vec::new();
-    let mut verdicts: Vec<&Verdict> = Vec::new();
     type Worked = Vec<(SetupKey, String)>;
     let mut worked: BTreeMap<(String, u64), (String, Worked)> = BTreeMap::new();
     let lineages: Vec<Lineage> = lineages.into_iter().collect();
@@ -1545,12 +1414,6 @@ pub fn setup_detail<'a>(
                 },
             ));
         }
-        verdicts.extend(
-            board
-                .verdicts
-                .iter()
-                .filter(|v| key_in(board, v.reviewer) == *key && filter.keeps(runs, &v.run)),
-        );
     }
 
     lines.sort_by_key(|(at, l)| std::cmp::Reverse((*at, l.task)));
@@ -1589,7 +1452,6 @@ pub fn setup_detail<'a>(
             clears_compacts_per_task: per_task(clears, n),
             survival: survival(&confirmed, trunk),
         },
-        reviewer: reviewer_record(&verdicts, trunk),
         guardrail: Guardrail::NotAvailable,
         availability: Availability::Collecting,
         head_to_head,
@@ -1615,7 +1477,7 @@ mod tests {
             instructions: None,
             parent,
             converges_on: None,
-            reviewer: None,
+            kill: None,
         }
     }
 
@@ -1624,7 +1486,7 @@ mod tests {
     }
 
     fn take() -> ChainEntry {
-        ChainEntry::TakenUp { note: None }
+        ChainEntry::TakenUp { note: None, files: vec![], approach: None, out: None }
     }
 
     fn receipt(status: &str) -> ChainEntry {
@@ -1632,7 +1494,7 @@ mod tests {
             check: "cargo test".into(),
             status: status.into(),
             branch: None,
-            commit: None,
+            commit: Some("c".into()),
             uncommitted: false,
             accepted: true,
             tail: None,
@@ -1650,11 +1512,23 @@ mod tests {
             left: "l".into(),
             place: "p".into(),
             on_behalf_of: None,
+            killed: false,
         }
     }
 
     fn opened(task: u64) -> FleetEvent {
         line(task, PaneId::Orch, 1, "r1", ChainEntry::Opened { block: block(Some(9)) })
+    }
+
+    /// `tally` with every receipt's commit landed.
+    fn count(
+        log: &[(i64, FleetEvent)],
+        chain: &[FleetEvent],
+        lineage: &str,
+        runs: &[RunBound],
+    ) -> Scoreboard {
+        let landed = receipt_commits(chain, lineage).into_iter().map(|k| (k, true)).collect();
+        tally(log, chain, lineage, runs, &landed)
     }
 
     fn one_run() -> Vec<RunBound> {
@@ -1665,59 +1539,63 @@ mod tests {
         board.seats.iter().find(|s| s.pane == pane).expect("seat")
     }
 
-    #[test]
-    fn a_met_review_after_the_last_receipt_is_accepted_and_credited_to_the_owner() {
-        let chain = vec![
-            opened(1),
-            line(1, W1, 2, "r1", take()),
-            line(1, W1, 3, "r1", receipt("exit 0")),
-            line(1, W2, 4, "r1", review(true)),
-        ];
-        let board = tally(&[], &chain, LIN, &one_run());
-        let w1 = seat(&board, W1);
-        assert_eq!((w1.total.claimed, w1.total.accepted, w1.total.receipts_ok), (1, 1, 1));
-        assert_eq!(w1.total.reviews_met, 1);
-        assert_eq!(seat(&board, W2).total.reviews_given, 1);
-        assert_eq!(board.tasks[0].standing, Standing::Accepted);
-    }
-
-    #[test]
-    fn a_passing_receipt_with_no_review_is_receipt_only_not_accepted() {
+    fn passed_once(landed: &Landed) -> Scoreboard {
         let chain =
             vec![opened(1), line(1, W1, 2, "r1", take()), line(1, W1, 3, "r1", receipt("exit 0"))];
-        let board = tally(&[], &chain, LIN, &one_run());
-        let w1 = seat(&board, W1);
-        assert_eq!((w1.total.accepted, w1.total.receipt_only), (0, 1));
+        tally(&[], &chain, LIN, &one_run(), landed)
     }
 
     #[test]
-    fn not_met_then_a_new_receipt_and_met_is_accepted_with_one_rework_round() {
-        let chain = vec![
-            opened(1),
-            line(1, W1, 2, "r1", take()),
-            line(1, W1, 3, "r1", receipt("exit 0")),
-            line(1, W2, 4, "r1", review(false)),
-            line(1, W1, 5, "r1", receipt("exit 0")),
+    fn accepted_needs_a_passing_receipt_whose_commit_landed() {
+        let at = |reached| Landed::from([(("r1".to_string(), "c".to_string()), reached)]);
+        for unlanded in [at(false), Landed::new()] {
+            let board = passed_once(&unlanded);
+            let w1 = seat(&board, W1);
+            assert_eq!((w1.total.accepted, w1.total.receipt_only), (0, 1));
+            assert_eq!(board.tasks[0].standing, Standing::ReceiptOnly);
+            assert!(!board.tasks[0].confirmed);
+        }
+        let board = passed_once(&at(true));
+        let w1 = seat(&board, W1);
+        assert_eq!((w1.total.accepted, w1.total.receipt_only), (1, 0));
+        assert_eq!(board.tasks[0].standing, Standing::Accepted);
+        assert_eq!(board.tasks[0].accepted_ms, Some(3));
+    }
+
+    #[test]
+    fn a_failed_receipt_then_a_passing_one_is_rework() {
+        let mut chain =
+            vec![opened(1), line(1, W1, 2, "r1", take()), line(1, W1, 3, "r1", receipt("exit 1"))];
+        let board = count(&[], &chain, LIN, &one_run());
+        assert_eq!(board.tasks[0].standing, Standing::Failing);
+        assert!(!board.tasks[0].rework);
+        chain.push(line(1, W1, 4, "r1", receipt("exit 0")));
+        let board = count(&[], &chain, LIN, &one_run());
+        assert_eq!(board.tasks[0].standing, Standing::Accepted);
+        assert_eq!((board.tasks[0].rework, board.tasks[0].rework_rounds), (true, 1));
+    }
+
+    #[test]
+    fn an_old_runs_review_entries_load_and_change_nothing() {
+        let chain =
+            vec![opened(1), line(1, W1, 2, "r1", take()), line(1, W1, 3, "r1", receipt("exit 0"))];
+        let mut old = chain.clone();
+        old.extend([
+            line(1, PaneId::Orch, 4, "r1", ChainEntry::ReviewerSet { old: None, new: W2 }),
+            line(1, W2, 5, "r1", review(false)),
             line(1, W2, 6, "r1", review(true)),
-        ];
-        let board = tally(&[], &chain, LIN, &one_run());
-        let w1 = seat(&board, W1);
-        assert_eq!((w1.total.accepted, w1.total.reviews_met, w1.total.reviews_rework), (1, 1, 1));
-        assert_eq!(board.tasks[0].rework_rounds, 1);
-    }
-
-    #[test]
-    fn a_met_review_followed_by_a_new_receipt_is_no_longer_accepted() {
-        let chain = vec![
-            opened(1),
-            line(1, W1, 2, "r1", take()),
-            line(1, W1, 3, "r1", receipt("exit 0")),
-            line(1, W2, 4, "r1", review(true)),
-            line(1, W1, 5, "r1", receipt("exit 0")),
-        ];
-        let board = tally(&[], &chain, LIN, &one_run());
-        let w1 = seat(&board, W1);
-        assert_eq!((w1.total.accepted, w1.total.receipt_only), (0, 1));
+        ]);
+        let old: Vec<FleetEvent> = old
+            .iter()
+            .map(|e| serde_json::from_str(&serde_json::to_string(e).unwrap()).unwrap())
+            .collect();
+        let at = Landed::from([(("r1".to_string(), "c".to_string()), true)]);
+        for landed in [at, Landed::new()] {
+            assert_eq!(
+                tally(&[], &old, LIN, &one_run(), &landed),
+                tally(&[], &chain, LIN, &one_run(), &landed)
+            );
+        }
     }
 
     #[test]
@@ -1728,12 +1606,11 @@ mod tests {
             line(1, W1, 3, "r1", release()),
             line(1, W2, 4, "r1", take()),
             line(1, W2, 5, "r1", receipt("exit 0")),
-            line(1, PaneId::Orch, 6, "r1", review(true)),
         ];
-        let board = tally(&[], &chain, LIN, &one_run());
+        let board = count(&[], &chain, LIN, &one_run());
         let (w1, w2) = (seat(&board, W1), seat(&board, W2));
         assert_eq!((w1.total.claimed, w1.total.released, w1.total.accepted), (1, 1, 0));
-        assert_eq!((w2.total.claimed, w2.total.accepted, w2.total.reviews_met), (1, 1, 1));
+        assert_eq!((w2.total.claimed, w2.total.accepted), (1, 1));
         assert_eq!(board.tasks[0].seat, W2);
         assert_eq!(board.tasks[0].windows.len(), 2);
         assert_eq!(board.tasks[0].windows[0].to_ms, Some(3));
@@ -1756,7 +1633,7 @@ mod tests {
             RunBound { run: "parent".into(), last_seq: 6 },
             RunBound { run: "child".into(), last_seq: 9 },
         ];
-        let board = tally(&log, &[], LIN, &runs);
+        let board = count(&log, &[], LIN, &runs);
         let w1 = seat(&board, W1);
         assert_eq!(w1.total.sent_clear, 3);
         assert_eq!(w1.runs[0].counts.sent_clear, 2);
@@ -1779,7 +1656,7 @@ mod tests {
             (2, cmd("/compact", false)),
             (3, cmd("/compact keep the plan", true)),
         ];
-        let board = tally(&log, &[], LIN, &one_run());
+        let board = count(&log, &[], LIN, &one_run());
         assert_eq!(seat(&board, W1).total.sent_compact, 2);
     }
 
@@ -1793,7 +1670,7 @@ mod tests {
             lineage: "elsewhere".into(),
             entry: take(),
         };
-        let board = tally(&[], &[opened(1), other], LIN, &one_run());
+        let board = count(&[], &[opened(1), other], LIN, &one_run());
         assert!(board.seats.is_empty());
         assert!(board.tasks.is_empty());
     }
@@ -1818,14 +1695,14 @@ mod tests {
             detail: None,
         };
         let log = vec![(1, spawn(W1, "sonnet")), (2, spawn(W1, "opus")), (3, say)];
-        let board = tally(&log, &[], LIN, &one_run());
+        let board = count(&log, &[], LIN, &one_run());
         assert_eq!(board.seats.len(), 1);
         assert_eq!(board.seats[0].model.as_deref(), Some("opus"));
     }
 
     #[test]
     fn a_log_with_nothing_counted_has_no_seats() {
-        assert!(tally(&[], &[], LIN, &one_run()).seats.is_empty());
+        assert!(count(&[], &[], LIN, &one_run()).seats.is_empty());
     }
 
     // --- setups (WP-38) ---
@@ -1874,11 +1751,11 @@ mod tests {
     }
 
     /// W1 on sonnet, six tasks, counted by hand:
-    /// #1 take, exit 0, met: confirmed.
-    /// #2 take, exit 0, not met, exit 0, met: confirmed, rework, check gap.
-    /// #3 take, release, retake, exit 0, met: confirmed, rework.
+    /// #1 take, exit 0: confirmed.
+    /// #2 take, exit 1, exit 0: confirmed, rework.
+    /// #3 take, release, retake, exit 0: confirmed, rework.
     /// #4 take, exit 1: nothing yet.
-    /// #5 take, exit 0, met, dropped: a failure, not confirmed.
+    /// #5 take, exit 0, dropped: a failure, not confirmed.
     /// #6 take only.
     #[test]
     fn each_measure_is_counted_per_task_and_a_dropped_task_is_a_failure() {
@@ -1886,38 +1763,32 @@ mod tests {
             opened(1),
             line(1, W1, 2, "r1", take()),
             line(1, W1, 3, "r1", receipt("exit 0")),
-            line(1, W2, 4, "r1", review(true)),
             opened(2),
             line(2, W1, 2, "r1", take()),
-            line(2, W1, 3, "r1", receipt("exit 0")),
-            line(2, W2, 4, "r1", review(false)),
+            line(2, W1, 3, "r1", receipt("exit 1")),
             line(2, W1, 5, "r1", receipt("exit 0")),
-            line(2, W2, 6, "r1", review(true)),
             opened(3),
             line(3, W1, 2, "r1", take()),
             line(3, W1, 3, "r1", release()),
             line(3, W1, 4, "r1", take()),
             line(3, W1, 5, "r1", receipt("exit 0")),
-            line(3, W2, 6, "r1", review(true)),
             opened(4),
             line(4, W1, 2, "r1", take()),
             line(4, W1, 3, "r1", receipt("exit 1")),
             opened(5),
             line(5, W1, 2, "r1", take()),
             line(5, W1, 3, "r1", receipt("exit 0")),
-            line(5, W2, 4, "r1", review(true)),
             line(5, W1, 5, "r1", status(TaskStatus::Dropped)),
             opened(6),
             line(6, W1, 2, "r1", take()),
         ];
-        let board = label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let board = label(count(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
         let s = setups([&board]);
         let r = row(&s, Role::Worker, "sonnet");
         assert_eq!(r.n, 6);
         assert_eq!(r.runs, 1);
         assert_eq!((r.confirmed.k, r.confirmed.n), (3, 6));
         assert_eq!(r.rework.unwrap().k, 2);
-        assert_eq!(r.check_gap.unwrap().k, 1);
         assert!(r.confirmed.interval.is_some());
         assert_eq!(s.tasks, 6);
     }
@@ -1931,9 +1802,8 @@ mod tests {
             line(1, PaneId::Orch, 4, "r1", release()),
             line(1, W1, 5, "r1", take()),
             line(1, W1, 6, "r1", receipt("exit 0")),
-            line(1, W2, 7, "r1", review(true)),
         ];
-        let board = label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let board = label(count(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
         let r = setups([&board]).rows.remove(0);
         assert_eq!((r.confirmed.k, r.rework.unwrap().k), (1, 0));
     }
@@ -1942,7 +1812,7 @@ mod tests {
     fn under_five_tasks_a_row_has_counts_and_no_interval() {
         let chain: Vec<FleetEvent> =
             (1..=4).flat_map(|t| vec![opened(t), line(t, W1, 2, "r1", take())]).collect();
-        let four = label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let four = label(count(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
         let r = setups([&four]).rows.remove(0);
         assert!(
             !r.enough && r.confirmed.interval.is_none() && r.rework.unwrap().interval.is_none()
@@ -1950,11 +1820,9 @@ mod tests {
 
         let mut chain = chain;
         chain.extend([opened(5), line(5, W1, 2, "r1", take())]);
-        let five = label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let five = label(count(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
         let r = setups([&five]).rows.remove(0);
-        assert!(
-            r.enough && r.confirmed.interval.is_some() && r.check_gap.unwrap().interval.is_some()
-        );
+        assert!(r.enough && r.confirmed.interval.is_some() && r.rework.unwrap().interval.is_some());
     }
 
     #[test]
@@ -1965,10 +1833,9 @@ mod tests {
             line(1, W1, 3, "r1", release()),
             line(1, W2, 4, "r1", take()),
             line(1, W2, 5, "r1", receipt("exit 0")),
-            line(1, PaneId::Orch, 6, "r1", review(true)),
         ];
         let board = label(
-            tally(&[], &chain, LIN, &one_run()),
+            count(&[], &chain, LIN, &one_run()),
             &[(W1, "claude", "sonnet"), (W2, "codex", "gpt")],
         );
         let s = setups([&board]);
@@ -1988,9 +1855,9 @@ mod tests {
             line(1, W1, 2, "r1", take()),
             line(1, W1, 3, "r1", receipt("exit 0")),
             line(1, W1, 12, "r2", take()),
-            line(1, W2, 13, "r2", review(true)),
+            line(1, W2, 13, "r2", receipt("exit 0")),
         ];
-        let first = label(tally(&[], &chain, LIN, &two_runs), &[(W1, "claude", "sonnet")]);
+        let first = label(count(&[], &chain, LIN, &two_runs), &[(W1, "claude", "sonnet")]);
         let mut other = vec![opened(1), line(1, W1, 2, "r9", take())];
         other = other
             .into_iter()
@@ -2002,7 +1869,7 @@ mod tests {
             })
             .collect();
         let second = label(
-            tally(&[], &other, "lin2", &[RunBound { run: "r9".into(), last_seq: 5 }]),
+            count(&[], &other, "lin2", &[RunBound { run: "r9".into(), last_seq: 5 }]),
             &[(W1, "claude", "sonnet")],
         );
         assert_eq!(row(&setups([&first]), Role::Worker, "sonnet").n, 1);
@@ -2012,7 +1879,7 @@ mod tests {
     }
 
     #[test]
-    fn an_orch_row_is_goals_met_over_goals_opened_with_no_rework_or_check_gap() {
+    fn an_orch_row_is_goals_met_over_goals_opened_with_no_rework() {
         let goal =
             |n: u64| line(n, PaneId::Orch, 1, "r1", ChainEntry::Opened { block: goal_block() });
         let chain = vec![
@@ -2026,13 +1893,13 @@ mod tests {
             line(4, W1, 2, "r1", take()),
         ];
         let board = label(
-            tally(&[], &chain, LIN, &one_run()),
+            count(&[], &chain, LIN, &one_run()),
             &[(PaneId::Orch, "claude", "opus"), (W1, "claude", "sonnet")],
         );
         let s = setups([&board]);
         let r = row(&s, Role::Orch, "opus");
         assert_eq!((r.n, r.confirmed.k), (3, 2));
-        assert!(r.rework.is_none() && r.check_gap.is_none() && !r.enough);
+        assert!(r.rework.is_none() && !r.enough);
         assert_eq!(s.rows[0].role, Role::Orch, "orch comes first");
         assert_eq!(s.tasks, 1, "goals are not worker tasks");
     }
@@ -2047,17 +1914,14 @@ mod tests {
             for j in 0..*n {
                 chain.extend([opened(next), line(next, pane, 2, "r1", take())]);
                 if j < *k {
-                    chain.extend([
-                        line(next, pane, 3, "r1", receipt("exit 0")),
-                        line(next, PaneId::Orch, 4, "r1", review(true)),
-                    ]);
+                    chain.push(line(next, pane, 3, "r1", receipt("exit 0")));
                 }
                 next += 1;
             }
         }
         let who: Vec<(PaneId, &str, &str)> =
             labels.iter().map(|(p, h, m)| (*p, h.as_str(), m.as_str())).collect();
-        let board = label(tally(&[], &chain, LIN, &one_run()), &who);
+        let board = label(count(&[], &chain, LIN, &one_run()), &who);
         setups([&board])
     }
 
@@ -2084,8 +1948,7 @@ mod tests {
         vec![
             opened(task),
             line(task, pane, took, run, take()),
-            line(task, pane, took + 1, run, receipt("exit 0")),
-            line(task, W2, at, run, review(true)),
+            line(task, pane, at, run, receipt("exit 0")),
         ]
     }
 
@@ -2120,13 +1983,19 @@ mod tests {
             chain.extend([opened(t), line(t, W1, 2, "r1", take())]);
         }
         chain.extend([
-            line(1, OP, 3, "r1", ChainEntry::Commented { text: "c".into() }),
+            line(1, OP, 3, "r1", ChainEntry::Commented { text: "c".into(), tags: vec![] }),
             line(1, OP, 4, "r1", ChainEntry::Flagged { reason: "f".into() }),
-            line(2, PaneId::Orch, 3, "r1", ChainEntry::Commented { text: "orch".into() }),
+            line(
+                2,
+                PaneId::Orch,
+                3,
+                "r1",
+                ChainEntry::Commented { text: "orch".into(), tags: vec![] },
+            ),
         ]);
         let log =
             vec![(1, msg(OP, W1, true)), (2, msg(OP, W1, false)), (3, msg(PaneId::Orch, W1, true))];
-        let board = label(tally(&log, &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let board = label(count(&log, &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
         let r = one(&board, &[], &[], &Filter::default()).rows.remove(0);
         assert_eq!(r.n, 4);
         assert_eq!(r.interventions.total, 3, "two on task 1 and one accepted message");
@@ -2145,9 +2014,9 @@ mod tests {
             line(1, W1, 2, "r1", take()),
             opened(2),
             line(2, W1, 2, "r1", take()),
-            line(2, OP, 3, "r1", ChainEntry::Commented { text: "c".into() }),
+            line(2, OP, 3, "r1", ChainEntry::Commented { text: "c".into(), tags: vec![] }),
         ];
-        let board = label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let board = label(count(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
         let r = one(&board, &[], &[], &Filter::default()).rows.remove(0);
         assert_eq!((r.interventions.total, r.interventions.k, r.interventions.n), (1, 1, 2));
     }
@@ -2155,7 +2024,7 @@ mod tests {
     fn priced_board() -> Scoreboard {
         let mut chain = confirmed_task(1, W1, "r1", 10, 2);
         chain.extend([opened(2), line(2, W1, 3, "r1", take())]);
-        label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")])
+        label(count(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")])
     }
 
     #[test]
@@ -2183,7 +2052,7 @@ mod tests {
             RunBound { run: "r1".into(), last_seq: 10 },
             RunBound { run: "r2".into(), last_seq: 20 },
         ];
-        let board = label(tally(&[], &chain, LIN, &runs), &[(W1, "claude", "sonnet")]);
+        let board = label(count(&[], &chain, LIN, &runs), &[(W1, "claude", "sonnet")]);
         let mixed = [
             figure(W1, "r1", SpendKind::Priced, Some(1.0)),
             figure(W1, "r2", SpendKind::TokensOnly, None),
@@ -2201,27 +2070,27 @@ mod tests {
     #[test]
     fn cost_is_not_available_with_no_confirmed_task() {
         let chain = vec![opened(1), line(1, W1, 2, "r1", take())];
-        let board = label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let board = label(count(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
         let spend = [figure(W1, "r1", SpendKind::Priced, Some(2.0))];
         let r = one(&board, &[], &spend, &Filter::default()).rows.remove(0);
         assert_eq!(r.cost, Cost::NotAvailable);
     }
 
     #[test]
-    fn median_time_runs_from_taken_up_to_met_over_confirmed_tasks_only() {
+    fn median_time_runs_from_taken_up_to_accepted_over_confirmed_tasks_only() {
         let mut chain = confirmed_task(1, W1, "r1", 12, 2);
         chain.extend(confirmed_task(2, W1, "r1", 40, 20));
         chain.extend(confirmed_task(3, W1, "r1", 100, 60));
         chain.extend([opened(4), line(4, W1, 5, "r1", take())]);
-        let board = label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let board = label(count(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
         let r = one(&board, &[], &[], &Filter::default()).rows.remove(0);
         assert_eq!(r.median_ms, Some(20), "10, 20 and 40, the open task left out");
         chain.extend(confirmed_task(5, W1, "r1", 90, 50));
-        let board = label(tally(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let board = label(count(&[], &chain, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
         let r = one(&board, &[], &[], &Filter::default()).rows.remove(0);
         assert_eq!(r.median_ms, Some(30), "10, 20, 40, 40: the middle two average");
         let none = vec![opened(1), line(1, W1, 2, "r1", take())];
-        let board = label(tally(&[], &none, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
+        let board = label(count(&[], &none, LIN, &one_run()), &[(W1, "claude", "sonnet")]);
         assert_eq!(one(&board, &[], &[], &Filter::default()).rows[0].median_ms, None);
     }
 
@@ -2234,7 +2103,7 @@ mod tests {
             RunBound { run: "r1".into(), last_seq: 10 },
             RunBound { run: "r2".into(), last_seq: 20 },
         ];
-        let board = label(tally(&[], &chain, LIN, &runs), &[(W1, "claude", "sonnet")]);
+        let board = label(count(&[], &chain, LIN, &runs), &[(W1, "claude", "sonnet")]);
         let facts = [facts("r1", 1_000, "alpha"), facts("r2", 9_000, "beta")];
         let n = |f: &Filter| one(&board, &facts, &[], f).rows.first().map_or(0, |r| r.n);
         assert_eq!(n(&Filter::default()), 3);
@@ -2250,7 +2119,7 @@ mod tests {
     #[test]
     fn a_run_with_no_facts_is_dropped_by_any_filter_and_kept_without_one() {
         let board = label(
-            tally(&[], &confirmed_task(1, W1, "r1", 10, 2), LIN, &one_run()),
+            count(&[], &confirmed_task(1, W1, "r1", 10, 2), LIN, &one_run()),
             &[(W1, "claude", "sonnet")],
         );
         let by_time = Filter { repo: None, since_ms: Some(0) };
@@ -2266,7 +2135,7 @@ mod tests {
             RunBound { run: "r1".into(), last_seq: 10 },
             RunBound { run: "r2".into(), last_seq: 20 },
         ];
-        let board = label(tally(&[], &chain, LIN, &runs), &[(W1, "claude", "sonnet")]);
+        let board = label(count(&[], &chain, LIN, &runs), &[(W1, "claude", "sonnet")]);
         let spend = [
             figure(W1, "r1", SpendKind::Priced, Some(1.0)),
             figure(W1, "r2", SpendKind::Priced, Some(3.0)),
@@ -2303,7 +2172,7 @@ mod tests {
     }
 
     fn drill_board(chain: &[FleetEvent], log: &[(i64, FleetEvent)]) -> Scoreboard {
-        label(tally(log, chain, LIN, &one_run()), &[(W1, "claude", SONNET), (W2, "claude", OPUS)])
+        label(count(log, chain, LIN, &one_run()), &[(W1, "claude", SONNET), (W2, "claude", OPUS)])
     }
 
     fn detail_of(board: &Scoreboard, trunk: &Trunk) -> SetupDetail {
@@ -2348,23 +2217,17 @@ mod tests {
 
     fn five_tasks() -> Vec<FleetEvent> {
         let mut chain = Vec::new();
-        // #1 confirmed first time, #2 confirmed after one rework, #3 needed rework and
-        // is still not met, #4 dropped, #5 open.
+        // #1 confirmed first time, #2 confirmed after one rework, #3 released and still
+        // failing, #4 dropped, #5 open.
         chain.extend([opened(1), line(1, W1, 10, "r1", take())]);
-        chain
-            .extend([line(1, W1, 11, "r1", receipt_at("c1")), line(1, W2, 12, "r1", review(true))]);
+        chain.push(line(1, W1, 11, "r1", receipt_at("c1")));
         chain.extend([opened(2), line(2, W1, 20, "r1", take())]);
-        chain.extend([
-            line(2, W1, 21, "r1", receipt("exit 0")),
-            line(2, W2, 22, "r1", review(false)),
-        ]);
-        chain
-            .extend([line(2, W1, 23, "r1", receipt_at("c2")), line(2, W2, 24, "r1", review(true))]);
+        chain.push(line(2, W1, 21, "r1", receipt("exit 1")));
+        chain.push(line(2, W1, 23, "r1", receipt_at("c2")));
         chain.extend([opened(3), line(3, W1, 30, "r1", take())]);
-        chain.extend([
-            line(3, W1, 31, "r1", receipt("exit 0")),
-            line(3, W2, 32, "r1", review(false)),
-        ]);
+        chain.push(line(3, W1, 31, "r1", release()));
+        chain.push(line(3, W1, 32, "r1", take()));
+        chain.push(line(3, W1, 33, "r1", receipt("exit 1")));
         chain.extend([opened(4), line(4, W1, 40, "r1", take())]);
         chain.push(line(4, PaneId::Orch, 41, "r1", status(TaskStatus::Dropped)));
         chain.extend([opened(5), line(5, W1, 50, "r1", take())]);
@@ -2428,76 +2291,11 @@ mod tests {
         assert_eq!(two.context.survival, Survival::Reached { k: 1, n: 2 });
         let one_known = detail_of(&board, &trunk_of(&[("c2", true)]));
         assert_eq!(one_known.context.survival, Survival::Reached { k: 1, n: 1 });
-        let no_commit = drill_board(
-            &[
-                opened(1),
-                line(1, W1, 2, "r1", take()),
-                line(1, W1, 3, "r1", receipt("exit 0")),
-                line(1, W2, 4, "r1", review(true)),
-            ],
-            &[],
-        );
-        assert_eq!(
-            detail_of(&no_commit, &trunk_of(&[("c1", true)])).context.survival,
-            Survival::Collecting,
-            "a confirmed task with no receipt commit cannot be checked"
-        );
-    }
-
-    fn reviewed_chain() -> Vec<FleetEvent> {
-        let mut chain = Vec::new();
-        // #1 met, left alone. #2 met, then taken up again. #3 met, then not met.
-        // #4 met, commit d4 never reached trunk. #5 not met. #6 met, d6 reached trunk.
-        for (task, base) in [(1, 10), (2, 20), (3, 30), (4, 40), (6, 60)] {
-            chain.extend([opened(task), line(task, W2, base, "r1", take())]);
-            chain.push(line(task, W2, base + 1, "r1", receipt_at(&format!("d{task}"))));
-            chain.push(line(task, W1, base + 2, "r1", review(true)));
-        }
-        chain.push(line(2, W2, 25, "r1", take()));
-        chain.push(line(3, W1, 35, "r1", review(false)));
-        chain.extend([opened(5), line(5, W2, 50, "r1", take())]);
-        chain.extend([
-            line(5, W2, 51, "r1", receipt_at("d5")),
-            line(5, W1, 52, "r1", review(false)),
-        ]);
-        chain
     }
 
     #[test]
-    fn reviewer_record_counts_verdicts_and_names_the_first_contradicted_met_one() {
-        let board = drill_board(&reviewed_chain(), &[]);
-        let trunk = trunk_of(&[("d1", true), ("d4", false), ("d6", true)]);
-        let r = detail_of(&board, &trunk).reviewer;
-        assert_eq!((r.gave, r.met), (7, 5), "five met and two not met, all by sonnet");
-        assert_eq!(r.contradicted, 3, "#2 reopened, #3 reworked, #4 never reached trunk");
-        assert_eq!(r.first, Some(FirstContradiction { task: 2, how: Contradicted::Reopened }));
-    }
-
-    #[test]
-    fn a_commit_that_could_not_be_checked_does_not_contradict_a_verdict() {
-        let board = drill_board(&reviewed_chain(), &[]);
-        let r = detail_of(&board, &Trunk::new()).reviewer;
-        assert_eq!(r.contradicted, 2, "only the reopen and the rework; trunk is unknown");
-        let only_trunk = drill_board(
-            &[
-                opened(4),
-                line(4, W2, 40, "r1", take()),
-                line(4, W2, 41, "r1", receipt_at("d4")),
-                line(4, W1, 42, "r1", review(true)),
-            ],
-            &[],
-        );
-        let r = detail_of(&only_trunk, &trunk_of(&[("d4", false)])).reviewer;
-        assert_eq!(
-            r.first,
-            Some(FirstContradiction { task: 4, how: Contradicted::NotReachedTrunk })
-        );
-        assert_eq!(detail_of(&only_trunk, &trunk_of(&[("d4", true)])).reviewer.contradicted, 0);
-    }
-
-    #[test]
-    fn questions_for_git_are_the_confirmed_and_met_commits_of_the_setup_only() {
-        let board = drill_board(&reviewed_chain(), &[]);
+    fn questions_for_git_are_the_confirmed_commits_of_the_setup_only() {
+        let board = drill_board(&five_tasks(), &[]);
         let runs = [facts("r1", 0, "repo")];
         let asked = trunk_questions(
             [Lineage { board: &board, runs: &runs, spend: &[] }],
@@ -2505,7 +2303,7 @@ mod tests {
             &sonnet_key(),
         );
         let commits: Vec<&str> = asked.iter().map(|(_, c)| c.as_str()).collect();
-        assert_eq!(commits, ["d1", "d2", "d3", "d4", "d6"], "d5 was not met; opus has no verdict");
+        assert_eq!(commits, ["c1", "c2"]);
     }
 
     fn live_board() -> Scoreboard {
@@ -2556,14 +2354,13 @@ mod tests {
         let alone = detail_of(&drill_board(&five_tasks(), &[]), &Trunk::new());
         assert!(alone.head_to_head.is_empty(), "no other setup touched these tasks");
 
-        // #7: sonnet took it, released it, opus took it and was met.
+        // #7: sonnet took it, released it, opus took it and was accepted.
         let chain = vec![
             opened(7),
             line(7, W1, 70, "r1", take()),
             line(7, W1, 71, "r1", release()),
             line(7, W2, 72, "r1", take()),
             line(7, W2, 73, "r1", receipt("exit 0")),
-            line(7, PaneId::Orch, 74, "r1", review(true)),
         ];
         let board = drill_board(&chain, &[]);
         let pairs = detail_of(&board, &Trunk::new()).head_to_head;
@@ -2572,29 +2369,29 @@ mod tests {
         assert_eq!((p.task, p.this.as_str(), p.other.as_str()), (7, "sonnet", "opus"));
         assert_eq!(
             (p.this_what.as_str(), p.other_what.as_str()),
-            ("released it", "met after a release")
+            ("released it", "accepted after 1 rework")
         );
     }
 
     #[test]
-    fn head_to_head_pairs_one_task_met_in_two_lineages_by_two_setups() {
+    fn head_to_head_pairs_one_task_worked_in_two_lineages_by_two_setups() {
         let a = drill_board(
             &[
                 opened(12),
                 line(12, W1, 10, "r1", take()),
                 line(12, W1, 11, "r1", receipt("exit 0")),
-                line(12, W2, 12, "r1", review(true)),
             ],
             &[],
         );
         let b = label(
-            tally(
+            count(
                 &[],
                 &[
                     opened(12),
                     line(12, W1, 10, "r2", take()),
-                    line(12, W1, 11, "r2", receipt("exit 0")),
-                    line(12, W2, 12, "r2", review(false)),
+                    line(12, W1, 11, "r2", receipt("exit 1")),
+                    line(12, W1, 12, "r2", release()),
+                    line(12, W1, 13, "r2", take()),
                 ],
                 LIN,
                 &[RunBound { run: "r2".into(), last_seq: 100 }],
@@ -2612,7 +2409,7 @@ mod tests {
         assert_eq!(d.head_to_head.len(), 1);
         assert_eq!(
             (d.head_to_head[0].this_what.as_str(), d.head_to_head[0].other_what.as_str()),
-            ("met first review", "needed 1 rework")
+            ("accepted", "needed 1 rework")
         );
         let other_repo = [facts("r2", 0, "elsewhere")];
         let apart = [
@@ -2637,7 +2434,7 @@ mod tests {
         };
         assert_eq!(kept(&Filter { repo: Some("repo".into()), since_ms: Some(500) }).n, 5);
         assert_eq!(kept(&Filter { repo: Some("other".into()), since_ms: None }).n, 0);
-        assert_eq!(kept(&Filter { repo: None, since_ms: Some(2_000) }).reviewer.gave, 0);
+        assert_eq!(kept(&Filter { repo: None, since_ms: Some(2_000) }).n, 0);
     }
 
     #[test]
@@ -2645,7 +2442,7 @@ mod tests {
         let goal = line(9, PaneId::Orch, 1, "r1", ChainEntry::Opened { block: goal_block() });
         let done = line(9, PaneId::Orch, 5, "r1", status(TaskStatus::Done));
         let board = label(
-            tally(&[said("how is #9")], &[goal, done], LIN, &one_run()),
+            count(&[said("how is #9")], &[goal, done], LIN, &one_run()),
             &[(PaneId::Orch, "claude", OPUS)],
         );
         let runs = [facts("r1", 0, "repo")];
@@ -2745,13 +2542,12 @@ mod tests {
                     opened(n),
                     line(n, W1, 2, run, take()),
                     line(n, W1, 3, run, receipt("exit 0")),
-                    line(n, PaneId::Orch, 4, run, review(true)),
                 ]);
                 n += 1;
             }
         }
         chain.extend([
-            line(1, OP, 5, "r1", ChainEntry::Commented { text: "c".into() }),
+            line(1, OP, 5, "r1", ChainEntry::Commented { text: "c".into(), tags: vec![] }),
             opened(n),
             line(n, W1, 2, "r3", take()),
         ]);
@@ -2761,7 +2557,7 @@ mod tests {
             RunBound { run: "r3".into(), last_seq: 30 },
         ];
         let log = vec![(1, msg(OP, PaneId::Orch, true))];
-        let board = tally(&log, &chain, LIN, &runs);
+        let board = count(&log, &chain, LIN, &runs);
         let a = [(PaneId::Orch, "claude", "opus"), (W1, "claude", "sonnet")];
         let b = [(W1, "claude", "sonnet"), (PaneId::Orch, "claude", "opus")];
         let c = [(PaneId::Orch, "claude", "opus"), (W1, "claude", "haiku")];
@@ -2801,7 +2597,7 @@ mod tests {
     #[test]
     fn a_run_with_no_recorded_fleet_counts_in_no_team() {
         let chain = vec![opened(1), line(1, W1, 2, "r1", take())];
-        let board = tally(&[], &chain, LIN, &one_run());
+        let board = count(&[], &chain, LIN, &one_run());
         let t = teams_filtered(
             [(Lineage { board: &board, runs: &[], spend: &[] }, &[][..])],
             &Filter::default(),
@@ -2827,7 +2623,7 @@ mod tests {
         }
         let runs: Vec<RunBound> =
             (1..=4).map(|i| RunBound { run: format!("r{i}"), last_seq: i * 10 }).collect();
-        let board = tally(&[], &chain, LIN, &runs);
+        let board = count(&[], &chain, LIN, &runs);
         let t = teams_filtered(
             [(Lineage { board: &board, runs: &[], spend: &[] }, &fleets[..])],
             &Filter::default(),

@@ -2,7 +2,7 @@
 // entry that names the branch (WP-36). Nothing here is stored.
 
 import type { TaskRecord } from "./board";
-import { integrationVerdict, mergedFlag } from "./flags";
+import { mergedFlag } from "./flags";
 import type {
   IntegrationBranch,
   IntegrationPrediction,
@@ -25,18 +25,16 @@ export type Landing =
 export type IncomingState =
   | "conflict"
   | "receipt stale"
-  | "waiting on review"
-  | "ready"
   | "merged"
-  | "nothing to land";
+  | "nothing to land"
+  | "needs a passing receipt"
+  | "predicting"
+  | "ready";
 
 export interface IntegrationRow {
   git: IntegrationBranch;
   pane: PaneId;
   task: TaskRecord | null;
-  verdict: "met" | "not met" | null;
-  verdictBy: string | null;
-  verdictOlder: boolean;
   receiptStatus: string | null;
   prediction: IntegrationPrediction | null;
   landing: Landing;
@@ -45,22 +43,21 @@ export interface IntegrationRow {
 }
 
 /// One state per branch, first match wins (D-203).
-export function incomingState(
-  row: Pick<IntegrationRow, "git" | "prediction" | "verdict" | "verdictOlder">,
-): IncomingState {
-  const { git, prediction, verdict, verdictOlder } = row;
+export function incomingState(row: Pick<IntegrationRow, "git" | "prediction" | "receiptStatus">): IncomingState {
+  const { git, prediction, receiptStatus } = row;
   if (prediction?.state === "conflict") return "conflict";
   if (git.receipt?.known && git.exists && git.receipt.at_tip === false) return "receipt stale";
   if (git.in_integration) return "merged";
   if (!git.exists || (git.vs_integration ?? git.vs_trunk)?.ahead === 0) return "nothing to land";
-  if (verdict !== "met" || verdictOlder) return "waiting on review";
-  return prediction?.state === "clean" ? "ready" : "waiting on review";
+  if (receiptStatus !== "exit 0" || git.receipt?.at_tip !== true) return "needs a passing receipt";
+  return prediction?.state === "clean" ? "ready" : "predicting";
 }
 
 const ORDER: Record<IncomingState, number> = {
   conflict: 0,
   "receipt stale": 0,
-  "waiting on review": 1,
+  "needs a passing receipt": 1,
+  predicting: 1,
   ready: 2,
   merged: 3,
   "nothing to land": 4,
@@ -143,8 +140,6 @@ export function integrationRows(
 ): IntegrationRow[] {
   const rows = view.rows.map((git) => {
     const task = taskOf(board, git, lineage);
-    const verdictEntry = task ? integrationVerdict(task) : undefined;
-    const verdictEvent = verdictEntry ? task?.chain.find((e) => e.entry === verdictEntry) : undefined;
     const receipt = latestReceipt(board, git.branch);
     const cached = predictions.get(git.branch);
     const prediction = git.prediction ?? cached ?? null;
@@ -154,13 +149,10 @@ export function integrationRows(
       git,
       pane: workerPane(git.slot),
       task,
-      verdict: verdictEntry ? (verdictEntry.met ? ("met" as const) : ("not met" as const)) : null,
-      verdictBy: verdictEvent?.from || null,
-      verdictOlder: !!verdictEvent && !!receipt && verdictEvent.at < receipt.at,
       receiptStatus: receipt?.status ?? null,
       prediction,
       landing,
-      flag: mergedFlag(merged, !!git.receipt, !!verdictEntry),
+      flag: mergedFlag(merged, !!git.receipt),
     };
     return { ...row, state: incomingState(row) };
   });

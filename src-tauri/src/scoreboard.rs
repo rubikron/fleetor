@@ -6,15 +6,16 @@
 //! starts or wakes an agent (D-110).
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use fleetor_core::event::FleetEvent;
 use fleetor_core::pane::PaneId;
 use fleetor_core::scoreboard::{
-    availability, guardrail_blocks, parse_attention_line, parse_guardrail_line, setup_detail,
-    setups_filtered, tally, teams_filtered, trunk_questions, AttendedRun, AttentionLine, Filter,
-    FleetSeat, Guardrail, GuardrailLine, Lineage, RunBound, RunFact, RunFleet, Scoreboard,
-    SetupDetail, SetupKey, Setups, SpendFigure, SpendKind, Teams, Trunk,
+    availability, guardrail_blocks, parse_attention_line, parse_guardrail_line, receipt_commits,
+    setup_detail, setups_filtered, tally, teams_filtered, trunk_questions, AttendedRun,
+    AttentionLine, Filter, FleetSeat, Guardrail, GuardrailLine, Landed, Lineage, RunBound, RunFact,
+    RunFleet, Scoreboard, SetupDetail, SetupKey, Setups, SpendFigure, SpendKind, Teams, Trunk,
 };
 use fleetor_core::task::TaskRecord;
 use serde::Serialize;
@@ -299,9 +300,70 @@ fn spend_for_board(
         .collect()
 }
 
+/// Which receipt commits are in the integration branch or trunk, and which in trunk,
+/// by one read-only git read per target. A commit git cannot place is in neither map.
+fn reach_of(
+    questions: impl IntoIterator<Item = (PathBuf, (String, String))>,
+) -> (Landed, Trunk) {
+    let mut by_target: HashMap<PathBuf, Vec<(String, String)>> = HashMap::new();
+    for (target, pair) in questions {
+        by_target.entry(target).or_default().push(pair);
+    }
+    let (mut landed, mut trunk) = (Landed::new(), Trunk::new());
+    for (target, pairs) in by_target {
+        let mut commits: Vec<String> = pairs.iter().map(|(_, c)| c.clone()).collect();
+        commits.sort();
+        commits.dedup();
+        let facts: HashMap<String, _> = crate::integration::stage_facts(
+            &target,
+            crate::placement::INTEGRATION_BRANCH,
+            &commits,
+        )
+        .into_iter()
+        .map(|f| (f.commit.clone(), f))
+        .collect();
+        for pair in pairs {
+            let Some(fact) = facts.get(&pair.1) else { continue };
+            if fact.in_integration.is_some() || fact.in_trunk.is_some() {
+                let reached = fact.in_integration == Some(true) || fact.in_trunk == Some(true);
+                landed.insert(pair.clone(), reached);
+            }
+            if let Some(reached) = fact.in_trunk {
+                trunk.insert(pair, reached);
+            }
+        }
+    }
+    (landed, trunk)
+}
+
+/// What an archived lineage's count is folded from, kept so it can be counted again
+/// as its commits land.
+struct Source {
+    id: String,
+    lineage: String,
+    log: Vec<(i64, FleetEvent)>,
+    chain: Vec<FleetEvent>,
+    bounds: Vec<RunBound>,
+}
+
+impl Source {
+    fn board(&self, runs_dir: &Path, landed: &Landed) -> Scoreboard {
+        let mut board = tally(&self.log, &self.chain, &self.lineage, &self.bounds, landed);
+        fill_labels(runs_dir, &self.id, &mut board);
+        board
+    }
+
+    fn questions(&self, runs_dir: &Path) -> Vec<(PathBuf, (String, String))> {
+        receipt_commits(&self.chain, &self.lineage)
+            .into_iter()
+            .filter_map(|pair| Some((runs::recorded_target(runs_dir, &pair.0)?, pair)))
+            .collect()
+    }
+}
+
 /// The lineage whose newest run is `id` counted once however many times it was
-/// reopened (D-160), without spend.
-fn archived_counts(runs_dir: &Path, id: &str) -> Result<ScoreboardView, String> {
+/// reopened (D-160), without spend and with nothing yet known to have landed.
+fn archived_counts(runs_dir: &Path, id: &str) -> Result<(ScoreboardView, Source), String> {
     let chain = runs::lineage_runs(runs_dir, id);
     let lineage = runs::run_dir(runs_dir, id)
         .ok()
@@ -328,9 +390,17 @@ fn archived_counts(runs_dir: &Path, id: &str) -> Result<ScoreboardView, String> 
     }
     let log = newest.ok_or_else(|| format!("no run {id}"))?;
     let events = archived_chain(runs_dir, &chain, &mut errors);
-    let mut board = tally(&log, &events, &lineage, &bounds);
-    fill_labels(runs_dir, id, &mut board);
-    Ok(ScoreboardView { id: id.to_string(), lineage, live: false, runs: metas, board, errors })
+    let source = Source {
+        id: id.to_string(),
+        lineage: lineage.clone(),
+        log,
+        chain: events,
+        bounds,
+    };
+    let board = source.board(runs_dir, &Landed::new());
+    let view =
+        ScoreboardView { id: id.to_string(), lineage, live: false, runs: metas, board, errors };
+    Ok((view, source))
 }
 
 /// A running seat's spend from its own directory: the lineage's sessions so far,
@@ -372,6 +442,7 @@ pub fn live_counts(
     lineage: &str,
     log: &[(i64, FleetEvent)],
     chain: &[FleetEvent],
+    target: &Path,
 ) -> ScoreboardView {
     let parents = runs::live_parent(shell)
         .map(|parent| runs::lineage_runs(runs_dir, &parent))
@@ -386,7 +457,9 @@ pub fn live_counts(
     }
     bounds.push(RunBound { run: run_id.to_string(), last_seq: i64::MAX });
     metas.push(RunMeta { id: run_id.to_string(), started_ms: None });
-    let mut board = tally(log, chain, lineage, &bounds);
+    let asked = receipt_commits(chain, lineage).into_iter().map(|p| (target.to_path_buf(), p));
+    let (landed, _) = reach_of(asked);
+    let mut board = tally(log, chain, lineage, &bounds, &landed);
     fill_labels(runs_dir, run_id, &mut board);
     ScoreboardView {
         id: run_id.to_string(),
@@ -518,12 +591,15 @@ fn fleets_of(runs_dir: &Path, runs: &[String]) -> Vec<RunFleet> {
 }
 
 /// One archived lineage as the Scoreboard reads it, with the stamp of the files it came
-/// from. Archived runs do not change, so the entry is good until a stamp differs.
+/// from. Archived runs do not change, so the entry is good until a stamp differs; what
+/// has landed does change, so `source` is counted again on every read.
 #[derive(Clone)]
 struct CachedLineage {
     stamp: Vec<Option<std::time::SystemTime>>,
     lineage: String,
     board: Scoreboard,
+    /// `None` for the live run, whose board arrives already counted.
+    source: Option<Arc<Source>>,
     facts: Vec<RunFact>,
     fleets: Vec<RunFleet>,
     attention: Vec<Option<Vec<AttentionLine>>>,
@@ -577,7 +653,7 @@ fn lineage_read(cache: &LineageCache, runs_dir: &Path, id: &str) -> Result<Cache
             return Ok(hit);
         }
     }
-    let view = archived_counts(runs_dir, id)?;
+    let (view, source) = archived_counts(runs_dir, id)?;
     let mut spend_errors = Vec::new();
     let seats = spend_for_board(runs_dir, &chain, &view.board, &mut spend_errors);
     cache.misses.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -589,6 +665,7 @@ fn lineage_read(cache: &LineageCache, runs_dir: &Path, id: &str) -> Result<Cache
         attention: attentions_of(runs_dir, &chain),
         spend: seats.iter().flat_map(figures_of).collect(),
         board: view.board,
+        source: Some(Arc::new(source)),
         count_errors: view.errors,
         spend_errors,
     };
@@ -657,6 +734,7 @@ fn read_lineages(
             stamp: Vec::new(),
             lineage: live.view.lineage.clone(),
             board: live.view.board.clone(),
+            source: None,
             facts,
             fleets,
             attention,
@@ -665,6 +743,17 @@ fn read_lineages(
             spend_errors: Vec::new(),
         };
         reads.push(Read { entry, live: true });
+    }
+    let questions: Vec<_> = reads
+        .iter()
+        .filter_map(|r| r.entry.source.as_ref())
+        .flat_map(|s| s.questions(runs_dir))
+        .collect();
+    let (landed, _) = reach_of(questions);
+    for read in &mut reads {
+        if let Some(source) = &read.entry.source {
+            read.entry.board = source.board(runs_dir, &landed);
+        }
     }
     (reads, errors)
 }
@@ -703,11 +792,8 @@ pub fn teams_cached(
     TeamsView { teams, lineages: reads.len(), errors }
 }
 
-/// Only trunk is read here, in the operator's folder; integration lives in the clone (D-362).
-const NO_INTEGRATION: &str = "";
-
 /// The evidence behind one setup's row (WP-38, D-204): the same lineages and filter as
-/// the table, with receipt commits checked against trunk by read-only git. `live` is
+/// the table, with confirmed commits checked against trunk by read-only git. `live` is
 /// the fleet that is up and its target; `journal` is the guardrail journal.
 pub fn setup_detail_cached(
     cache: &LineageCache,
@@ -724,28 +810,15 @@ pub fn setup_detail_cached(
         .unwrap_or_default();
     let (reads, _) = read_lineages(cache, runs_dir, live.map(|(l, _)| l));
 
-    let mut trunk = Trunk::new();
-    let mut by_target: HashMap<std::path::PathBuf, Vec<(String, String)>> = HashMap::new();
-    for (run, commit) in trunk_questions(lineages_of(&reads), filter, key) {
-        let at = if live_runs.contains(&run) {
+    let asked = trunk_questions(lineages_of(&reads), filter, key).into_iter().filter_map(|pair| {
+        let at = if live_runs.contains(&pair.0) {
             target.clone()
         } else {
-            runs::recorded_target(runs_dir, &run)
+            runs::recorded_target(runs_dir, &pair.0)
         };
-        if let Some(at) = at {
-            by_target.entry(at).or_default().push((run, commit));
-        }
-    }
-    for (at, pairs) in by_target {
-        let commits: Vec<String> = pairs.iter().map(|(_, c)| c.clone()).collect();
-        let facts = crate::integration::stage_facts(&at, NO_INTEGRATION, &commits);
-        for (run, commit) in pairs {
-            let reached = facts.iter().find(|f| f.commit == commit).and_then(|f| f.in_trunk);
-            if let Some(reached) = reached {
-                trunk.insert((run, commit), reached);
-            }
-        }
-    }
+        Some((at?, pair))
+    });
+    let (_, trunk) = reach_of(asked);
 
     let mut detail = setup_detail(lineages_of(&reads), filter, key, &trunk);
     for line in &mut detail.tasks {
@@ -806,7 +879,7 @@ mod tests {
     }
 
     fn archived_spend(runs_dir: &Path, id: &str) -> (ScoreboardView, Vec<SeatSpend>) {
-        let mut view = archived_counts(runs_dir, id).unwrap();
+        let mut view = archived_counts(runs_dir, id).unwrap().0;
         let chain = runs::lineage_runs(runs_dir, id);
         let spend = spend_for_board(runs_dir, &chain, &view.board, &mut view.errors);
         (view, spend)
@@ -862,7 +935,7 @@ mod tests {
             instructions: None,
             parent: None,
             converges_on: None,
-            reviewer: None,
+            kill: None,
         };
         TaskRecord {
             number,
@@ -892,7 +965,7 @@ mod tests {
     #[test]
     fn a_second_read_with_another_filter_reuses_the_cache_and_a_changed_file_rereads() {
         let runs = scratch("cache");
-        let take = || ChainEntry::TakenUp { note: None };
+        let take = || ChainEntry::TakenUp { note: None, files: vec![], approach: None, out: None };
         archive_run(&runs, "a", None, "a", 0);
         write_tasks(&runs, "a", &[task(1, "a", "a", vec![(PaneId::Worker(1), take())])]);
         let cache = LineageCache::default();
@@ -918,7 +991,7 @@ mod tests {
         let runs = scratch("lineage");
         archive_run(&runs, "a", None, "a", 3);
         archive_run(&runs, "b", Some("a"), "a", 2);
-        let view = archived_counts(&runs, "b").unwrap();
+        let view = archived_counts(&runs, "b").unwrap().0;
         let seat = view.board.seats.iter().find(|s| s.pane == PaneId::Worker(1)).unwrap();
         assert_eq!(seat.total.sent_clear, 5, "3 inherited by b, not counted twice, plus 2 new");
         assert_eq!(seat.runs.iter().map(|r| r.counts.sent_clear).collect::<Vec<_>>(), vec![3, 2]);
@@ -934,7 +1007,7 @@ mod tests {
         archive_run(&runs, "a", None, "a", 1);
         archive_run(&runs, "b", Some("a"), "a", 0);
         let w1 = PaneId::Worker(1);
-        let first = task(1, "a", "a", vec![(w1, ChainEntry::TakenUp { note: None })]);
+        let first = task(1, "a", "a", vec![(w1, ChainEntry::TakenUp { note: None, files: vec![], approach: None, out: None })]);
         let mut full = first.clone();
         full.chain.push(ChainLine {
             from: w1,
@@ -953,7 +1026,7 @@ mod tests {
         });
         write_tasks(&runs, "a", &[first]);
         write_tasks(&runs, "b", &[full]);
-        let view = archived_counts(&runs, "b").unwrap();
+        let view = archived_counts(&runs, "b").unwrap().0;
         let seat = view.board.seats.iter().find(|s| s.pane == w1).unwrap();
         assert_eq!(
             (seat.total.claimed, seat.total.receipts_ok, seat.total.receipt_only),
@@ -963,7 +1036,7 @@ mod tests {
         assert_eq!(seat.runs[1].counts.receipts_ok, 1);
 
         std::fs::write(runs.join("a").join("tasks.json"), "{ not json").unwrap();
-        let view = archived_counts(&runs, "b").unwrap();
+        let view = archived_counts(&runs, "b").unwrap().0;
         assert_eq!(view.errors.len(), 1);
         assert_eq!(view.errors[0].run, "a");
         assert_eq!(view.board.seats.iter().find(|s| s.pane == w1).unwrap().total.claimed, 1);
@@ -1082,7 +1155,7 @@ mod tests {
     #[test]
     fn teams_group_runs_by_their_launched_seats_and_reuse_the_cache() {
         let runs = scratch("teams");
-        let take = || ChainEntry::TakenUp { note: None };
+        let take = || ChainEntry::TakenUp { note: None, files: vec![], approach: None, out: None };
         for id in ["a", "c", "d"] {
             archive_run(&runs, id, None, id, 0);
             write_tasks(&runs, id, &[task(1, id, id, vec![(PaneId::Worker(1), take())])]);
@@ -1108,7 +1181,7 @@ mod tests {
     fn setups_regroup_every_lineage_once_and_the_live_run_replaces_its_own() {
         let runs = scratch("setups");
         let w1 = PaneId::Worker(1);
-        let take = || ChainEntry::TakenUp { note: None };
+        let take = || ChainEntry::TakenUp { note: None, files: vec![], approach: None, out: None };
         archive_run(&runs, "a", None, "a", 0);
         archive_run(&runs, "b", Some("a"), "a", 0);
         archive_run(&runs, "c", None, "c", 0);
@@ -1212,11 +1285,9 @@ mod tests {
         archive_run(&runs, "a", None, "a", 0);
         archive_run(&runs, "b", None, "b", 0);
         let w1 = PaneId::Worker(1);
-        let take = || ChainEntry::TakenUp { note: None };
-        let met = || ChainEntry::Reviewed { met: true, reason: None, requested: true };
-        let done = |n, run: &str| {
-            task(n, run, run, vec![(w1, take()), (w1, receipt_commit("c")), (PaneId::Orch, met())])
-        };
+        let take = || ChainEntry::TakenUp { note: None, files: vec![], approach: None, out: None };
+        let done =
+            |n, run: &str| task(n, run, run, vec![(w1, take()), (w1, receipt_commit("c"))]);
         write_tasks(&runs, "a", &[done(1, "a")]);
         write_tasks(&runs, "b", &[done(1, "b")]);
         let record = [
@@ -1262,6 +1333,11 @@ mod tests {
         std::fs::write(repo.join("f"), "2").unwrap();
         git(&repo, &["commit", "-am", "two"]);
         let stray = git(&repo, &["rev-parse", "HEAD"]);
+        git(&repo, &["checkout", "-b", crate::placement::INTEGRATION_BRANCH, "main"]);
+        std::fs::write(repo.join("g"), "3").unwrap();
+        git(&repo, &["add", "g"]);
+        git(&repo, &["commit", "-m", "three"]);
+        let merged = git(&repo, &["rev-parse", "HEAD"]);
         git(&repo, &["checkout", "main"]);
 
         archive_run(&runs, "a", None, "a", 0);
@@ -1271,35 +1347,28 @@ mod tests {
         m["run"]["target"] = repo.to_string_lossy().to_string().into();
         std::fs::write(&manifest, m.to_string()).unwrap();
         let w1 = PaneId::Worker(1);
-        let take = || ChainEntry::TakenUp { note: None };
-        let met = || ChainEntry::Reviewed { met: true, reason: None, requested: true };
-        let done = |n, commit: &str| {
-            task(
-                n,
-                "a",
-                "a",
-                vec![(w1, take()), (w1, receipt_commit(commit)), (PaneId::Orch, met())],
-            )
-        };
-        write_tasks(&runs, "a", &[done(1, &landed), done(2, &stray)]);
+        let take = || ChainEntry::TakenUp { note: None, files: vec![], approach: None, out: None };
+        let done =
+            |n, commit: &str| task(n, "a", "a", vec![(w1, take()), (w1, receipt_commit(commit))]);
+        write_tasks(&runs, "a", &[done(1, &landed), done(2, &stray), done(3, &merged)]);
 
         let cache = LineageCache::default();
         let row = setups_cached(&cache, &runs, None, &Filter::default()).setups.rows.remove(0);
+        assert_eq!(row.confirmed.k, 2, "trunk and integration count as landed; a side branch no");
         let key = (Role::Worker, row.harness, row.model);
         let journal = runs.join("guardrail.jsonl");
         let read =
             |journal: &Path, f: &Filter| setup_detail_cached(&cache, &runs, None, journal, &key, f);
 
         let d = read(&journal, &Filter::default());
-        assert_eq!(d.n, 2);
+        assert_eq!(d.n, 3);
         assert_eq!(d.context.survival, Survival::Reached { k: 1, n: 2 });
-        assert_eq!(d.reviewer.gave, 0, "the orch wrote both, so the worker setup gave none");
         assert!(d.tasks.iter().all(|t| !t.open_in_app), "an archived task has no page to open");
         assert_eq!(d.guardrail, Guardrail::NotAvailable, "no journal file is not zero");
 
         std::fs::write(&journal, "").unwrap();
         let d = read(&journal, &Filter::default());
-        assert_eq!(d.guardrail, Guardrail::Read { blocks: 0, tasks: 2, latest: None });
+        assert_eq!(d.guardrail, Guardrail::Read { blocks: 0, tasks: 3, latest: None });
 
         let line =
             r#"{"ts": 1, "pane": "worker-1", "tool": "Write", "paths": ["/x"], "level": "warn"}"#;
@@ -1311,5 +1380,9 @@ mod tests {
 
         let none = Filter { repo: Some("nowhere".into()), since_ms: None };
         assert_eq!(read(&journal, &none).n, 0);
+
+        git(&repo, &["merge", "--no-ff", "-m", "land", "side"]);
+        let row = setups_cached(&cache, &runs, None, &Filter::default()).setups.rows.remove(0);
+        assert_eq!(row.confirmed.k, 3, "a later merge is seen past the cache");
     }
 }

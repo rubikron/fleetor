@@ -74,7 +74,9 @@ pub struct TaskBlock {
     pub outcome: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub technical: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub vision: Vec<String>,
+    /// Set at open by runs before D-320; an owner now comes only from a claim.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<PaneId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -84,87 +86,44 @@ pub struct TaskBlock {
     pub parent: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub converges_on: Option<u64>,
-    /// Who is expected to review it. Shown, never acted on.
+    /// When to stop and report instead of pushing on (D-259).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reviewer: Option<PaneId>,
+    pub kill: Option<String>,
 }
 
 impl TaskBlock {
-    /// Name the reviewer. Who may is [`may_open`]'s to say.
-    pub fn with_reviewer(mut self, reviewer: Option<PaneId>) -> Result<Self, String> {
-        if let Some(reviewer) = reviewer {
-            if self.kind == Kind::Goal {
-                return Err(
-                    "a goal has no reviewer — drop --reviewer; its tasks are what get reviewed"
-                        .into(),
-                );
-            }
-            if self.owner == Some(reviewer) {
-                return Err(format!(
-                    "{reviewer} cannot both own and review this task — name a different pane \
-                     with --reviewer"
-                ));
-            }
-        }
-        self.reviewer = reviewer;
-        Ok(self)
-    }
-
-    /// Checks the text only. Who may open it is [`may_open`]; whether the
-    /// parent exists is the hub's to answer.
+    /// Only the outcome is required (D-320). Whether the parent exists is the
+    /// hub's to answer.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         kind: Kind,
         outcome: &str,
         technical: &[String],
         vision: &[String],
-        owner: Option<PaneId>,
         instructions: Option<&str>,
         parent: Option<u64>,
         converges_on: Option<u64>,
+        kill: Option<&str>,
     ) -> Result<Self, String> {
         let outcome = plain(outcome);
         if outcome.is_empty() {
             return Err("--outcome cannot be empty — say what this enables when it is done".into());
         }
-        let technical = kept(technical);
-        let vision = kept(vision);
-        if vision.is_empty() {
-            return Err("--crit-s is required at least once — say which part of the vision \
-                        this serves"
+        if kind == Kind::Goal && parent.is_some() {
+            return Err("a goal has no parent — drop --parent, or drop --goal to open a task \
+                        under that goal"
                 .into());
-        }
-        match kind {
-            Kind::Goal => {
-                if owner.is_some() {
-                    return Err(
-                        "a goal has no owner — drop --to; its tasks are what get owned".into()
-                    );
-                }
-                if parent.is_some() {
-                    return Err("a goal has no parent — drop --parent, or drop --goal to open a \
-                                task under that goal"
-                        .into());
-                }
-            }
-            Kind::Task => {
-                if technical.is_empty() {
-                    return Err("--crit-t is required at least once — a check someone else \
-                                could run, like `cargo test -p parser`, not \"works well\""
-                        .into());
-                }
-            }
         }
         Ok(Self {
             kind,
             outcome,
-            technical,
-            vision,
-            owner,
+            technical: kept(technical),
+            vision: kept(vision),
+            owner: None,
             instructions: instructions.map(plain).filter(|text| !text.is_empty()),
             parent,
             converges_on,
-            reviewer: None,
+            kill: kill.map(plain).filter(|text| !text.is_empty()),
         })
     }
 }
@@ -176,19 +135,29 @@ pub enum ChainEntry {
     Opened {
         block: TaskBlock,
     },
-    /// `--status in-progress`: the author becomes the owner.
+    /// A claim: the author becomes the owner. `fleet task take` adds the files
+    /// it expects to touch and its backbrief (D-322); the latest claim wins.
     TakenUp {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         note: Option<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        files: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        approach: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        out: Option<String>,
     },
     Status {
         status: TaskStatus,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         note: Option<String>,
     },
-    /// Leaves status and owner as they were.
+    /// Leaves status and owner as they were. Tags are labels anyone may coin;
+    /// nothing reads them to act (D-324).
     Commented {
         text: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        tags: Vec<String>,
     },
     /// One field replaced whole. `old` and `new` are the field's full value
     /// before and after; the outcome is a one-item list.
@@ -208,14 +177,17 @@ pub enum ChainEntry {
         /// The owner, when someone else released for them.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         on_behalf_of: Option<PaneId>,
+        /// The task's kill criterion tripped (D-259).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        killed: bool,
     },
-    /// The task's named reviewer changed.
+    /// History: runs before D-253 named a reviewer. No longer written.
     ReviewerSet {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         old: Option<PaneId>,
         new: PaneId,
     },
-    /// A verdict on the work. It changes neither status nor owner.
+    /// History: a peer's verdict, before D-253. No longer written.
     Reviewed {
         met: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -294,17 +266,40 @@ impl ChainEntry {
     pub fn status(status: TaskStatus, note: Option<&str>) -> Self {
         let note = note.map(plain).filter(|text| !text.is_empty());
         match status {
-            TaskStatus::InProgress => ChainEntry::TakenUp { note },
+            TaskStatus::InProgress => {
+                ChainEntry::TakenUp { note, files: vec![], approach: None, out: None }
+            }
             status => ChainEntry::Status { status, note },
         }
     }
 
-    pub fn comment(text: &str) -> Result<Self, String> {
+    /// `fleet task take`: a claim with the files it expects to touch.
+    pub fn take(files: &[String], approach: Option<&str>, out: Option<&str>) -> Self {
+        let text = |t: Option<&str>| t.map(plain).filter(|t| !t.is_empty());
+        let mut files: Vec<String> =
+            files.iter().map(|f| path_key(f)).filter(|f| !f.is_empty()).collect();
+        files.dedup();
+        ChainEntry::TakenUp { note: None, files, approach: text(approach), out: text(out) }
+    }
+
+    pub fn comment(text: &str, tags: &[String]) -> Result<Self, String> {
         let text = plain(text);
         if text.is_empty() {
             return Err("a comment needs text — `fleet task comment 14 \"what you found\"`".into());
         }
-        Ok(ChainEntry::Commented { text })
+        let mut kept = Vec::new();
+        for raw in tags {
+            let tag = tag_key(raw);
+            if tag.is_empty() {
+                return Err(format!(
+                    "{raw:?} is not a tag — use letters, digits and dashes, like `integrate`"
+                ));
+            }
+            if !kept.contains(&tag) {
+                kept.push(tag);
+            }
+        }
+        Ok(ChainEntry::Commented { text, tags: kept })
     }
 
     pub fn flag(reason: &str) -> Result<Self, String> {
@@ -318,18 +313,6 @@ impl ChainEntry {
         Ok(ChainEntry::Flagged { reason })
     }
 
-    /// `--not-met` needs a reason; `--met` may carry one.
-    pub fn review(met: bool, reason: Option<&str>, requested: bool) -> Result<Self, String> {
-        let reason = reason.map(plain).filter(|text| !text.is_empty());
-        if !met && reason.is_none() {
-            return Err(
-                "--not-met needs the reason — say which criterion is not met and what you saw"
-                    .into(),
-            );
-        }
-        Ok(ChainEntry::Reviewed { met, reason, requested })
-    }
-
     /// All four fields must say something.
     pub fn release(
         why: &str,
@@ -337,6 +320,7 @@ impl ChainEntry {
         left: &str,
         place: &str,
         on_behalf_of: Option<PaneId>,
+        killed: bool,
     ) -> Result<Self, String> {
         let fields = [
             ("--why", plain(why)),
@@ -355,7 +339,7 @@ impl ChainEntry {
             ));
         }
         let [why, done, left, place] = fields.map(|(_, text)| text);
-        Ok(ChainEntry::Released { why, done, left, place, on_behalf_of })
+        Ok(ChainEntry::Released { why, done, left, place, on_behalf_of, killed })
     }
 
     pub fn into_event(self, task: u64, from: PaneId, run: &str, lineage: &str) -> FleetEvent {
@@ -403,11 +387,34 @@ pub struct TaskRecord {
 }
 
 impl TaskRecord {
-    /// The creator; orch on workers' tasks; the operator on any.
+    /// Anyone, except on what the operator opened (D-323).
     pub fn may_edit(&self, from: PaneId) -> bool {
-        from == PaneId::Operator
-            || from == self.creator
-            || (from == PaneId::Orch && matches!(self.creator, PaneId::Worker(_)))
+        from == PaneId::Operator || self.creator != PaneId::Operator
+    }
+
+    fn operators(&self, verb: &str) -> String {
+        format!(
+            "#{} was opened by the operator, and only the operator may {verb} it — say what \
+             should change with `fleet task comment {} \"…\"`",
+            self.number, self.number
+        )
+    }
+
+    /// The files the current owner's latest claim declared.
+    pub fn declared_files(&self) -> &[String] {
+        let Some(owner) = &self.owner else { return &[] };
+        self.chain
+            .iter()
+            .rev()
+            .find_map(|line| match &line.entry {
+                ChainEntry::TakenUp { files, .. }
+                    if line.from == owner.pane && line.lineage == owner.lineage =>
+                {
+                    Some(files.as_slice())
+                }
+                _ => None,
+            })
+            .unwrap_or(&[])
     }
 
     /// The entries a whole-field edit by `from` produces: one per field whose
@@ -421,12 +428,7 @@ impl TaskRecord {
     ) -> Result<Vec<ChainEntry>, String> {
         let n = self.number;
         if !self.may_edit(from) {
-            return Err(format!(
-                "#{n} was opened by {}, and only its creator, orch (for a worker's task) or the \
-                 operator may edit it — you are {from}. Say what should change with `fleet task \
-                 comment {n} \"…\"`",
-                self.creator
-            ));
+            return Err(self.operators("edit"));
         }
         let given = [
             (
@@ -482,67 +484,11 @@ impl TaskRecord {
         Ok(self.owner.as_ref().filter(|_| !self.owned_by(from, lineage)).map(|owner| owner.pane))
     }
 
-    /// Anyone but the owner may review a task. Returns whether `from` is its
-    /// named reviewer.
-    pub fn may_review(&self, from: PaneId, lineage: &str) -> Result<bool, String> {
-        let n = self.number;
-        if self.block.kind == Kind::Goal {
-            return Err(format!(
-                "#{n} is a goal, and a verdict belongs on one of its tasks (`fleet task list`)"
-            ));
-        }
-        if self.owned_by(from, lineage) {
-            return Err(format!(
-                "you own #{n}, and nobody reviews their own work — ask its reviewer{} to look",
-                self.block.reviewer.map(|r| format!(", {r},")).unwrap_or_default()
-            ));
-        }
-        Ok(self.block.reviewer == Some(from))
-    }
-
-    /// orch and the operator name the reviewer, on any task.
-    pub fn set_reviewer(
-        &self,
-        from: PaneId,
-        lineage: &str,
-        new: PaneId,
-    ) -> Result<ChainEntry, String> {
-        let n = self.number;
-        if !matches!(from, PaneId::Orch | PaneId::Operator) {
-            return Err(format!(
-                "orch and the operator name a task's reviewer, and you are {from} — ask orch"
-            ));
-        }
-        if self.block.kind == Kind::Goal {
-            return Err(format!(
-                "#{n} is a goal, and a goal has no reviewer — name one on its tasks"
-            ));
-        }
-        if self.owned_by(new, lineage) {
-            return Err(format!(
-                "{new} owns #{n}, and nobody reviews their own work — name a different pane"
-            ));
-        }
-        if self.block.reviewer == Some(new) {
-            return Err(format!("{new} is already #{n}'s reviewer — nothing changed"));
-        }
-        Ok(ChainEntry::ReviewerSet { old: self.block.reviewer, new })
-    }
-
-    /// orch and the operator remove and restore; orch never the operator's.
     fn may_curate(&self, from: PaneId, verb: &str) -> Result<(), String> {
-        let n = self.number;
-        match from {
-            PaneId::Operator => Ok(()),
-            PaneId::Orch if self.creator != PaneId::Operator => Ok(()),
-            PaneId::Orch => Err(format!(
-                "#{n} was opened by the operator, and only the operator may {verb} it — flag it \
-                 instead: `fleet task flag {n} \"<reason>\"`"
-            )),
-            _ => Err(format!(
-                "orch and the operator {verb} tasks, and you are {from} — flag it instead: \
-                 `fleet task flag {n} \"<reason>\"`"
-            )),
+        if self.may_edit(from) {
+            Ok(())
+        } else {
+            Err(self.operators(verb))
         }
     }
 
@@ -571,14 +517,11 @@ impl TaskRecord {
         Ok(ChainEntry::Restored { reason: reason.map(plain).filter(|text| !text.is_empty()) })
     }
 
-    /// orch and the operator put a task under a goal. Whether `goal` is one
-    /// is the hub's to answer.
+    /// Whether `goal` is a goal is the hub's to answer.
     pub fn attach(&self, from: PaneId, goal: u64) -> Result<ChainEntry, String> {
         let n = self.number;
-        if !matches!(from, PaneId::Orch | PaneId::Operator) {
-            return Err(format!(
-                "orch and the operator attach a task to a goal, and you are {from} — ask orch"
-            ));
+        if !self.may_edit(from) {
+            return Err(self.operators("move"));
         }
         if self.block.kind == Kind::Goal {
             return Err(format!("#{n} is a goal, and a goal has no parent — attach its tasks"));
@@ -615,8 +558,8 @@ impl TaskRecord {
         self.owner.as_ref().is_some_and(|owner| owner.pane == from && owner.lineage == lineage)
     }
 
-    /// Whether `from`, speaking in `lineage`, may set `status`.
-    pub fn may_set(&self, from: PaneId, lineage: &str, status: TaskStatus) -> Result<(), String> {
+    /// Whether `from` may set `status`.
+    pub fn may_set(&self, from: PaneId, status: TaskStatus) -> Result<(), String> {
         let n = self.number;
         match status {
             TaskStatus::InProgress | TaskStatus::Done if self.block.kind == Kind::Goal => {
@@ -628,56 +571,10 @@ impl TaskRecord {
             TaskStatus::Removed => Err(format!(
                 "a task is removed with `fleet task remove {n} \"<reason>\"`, not with --status"
             )),
-            TaskStatus::InProgress if self.block.reviewer == Some(from) => Err(format!(
-                "you are #{n}'s reviewer, and nobody reviews their own work — ask orch to name \
-                 another reviewer first (`fleet task edit {n} --reviewer <pane>`)"
-            )),
-            TaskStatus::InProgress => Ok(()),
-            TaskStatus::Done => match &self.owner {
-                Some(owner) if owner.pane == from && owner.lineage == lineage => Ok(()),
-                owner => Err(format!(
-                    "only the owner marks a task done, and #{n}'s owner is {} — you are {from}. \
-                     If this is your work, take it up first: `fleet task update {n} --status \
-                     in-progress`",
-                    match owner {
-                        Some(owner) if owner.lineage == lineage => owner.pane.to_string(),
-                        Some(owner) => format!("{}, earlier run", owner.pane),
-                        None => "nobody".to_string(),
-                    }
-                )),
-            },
+            TaskStatus::InProgress | TaskStatus::Done => Ok(()),
             TaskStatus::Planned | TaskStatus::Dropped if self.may_edit(from) => Ok(()),
-            TaskStatus::Planned | TaskStatus::Dropped => Err(format!(
-                "#{n} was opened by {}, and only its creator, orch (for a worker's task) or the \
-                 operator may drop or reopen it — you are {from}",
-                self.creator
-            )),
+            TaskStatus::Planned | TaskStatus::Dropped => Err(self.operators("drop or reopen")),
         }
-    }
-}
-
-/// Who may open what: goals belong to orch and the operator, orch's tasks
-/// must name a goal, and a worker's task starts unowned.
-pub fn may_open(from: PaneId, block: &TaskBlock) -> Result<(), String> {
-    match (from, block.kind) {
-        (PaneId::Worker(_), Kind::Goal) => Err(format!(
-            "goals are opened by orch and the operator, and you are {from} — to record work you \
-             found, open a task: drop --goal"
-        )),
-        (PaneId::Worker(_), Kind::Task) if block.owner.is_some() => Err(
-            "a task you open starts unowned — drop --to, then message the peer or orch about it"
-                .to_string(),
-        ),
-        (PaneId::Worker(_), Kind::Task) if block.reviewer.is_some() => {
-            Err("orch and the operator name a task's reviewer — drop --reviewer and ask orch"
-                .to_string())
-        }
-        (PaneId::Orch, Kind::Task) if block.parent.is_none() => Err(
-            "a task must serve a goal — add --parent <goal number> (`fleet task list` shows the \
-             goals), or open the goal first with `fleet task post --goal`"
-                .to_string(),
-        ),
-        _ => Ok(()),
     }
 }
 
@@ -755,9 +652,8 @@ pub fn board<'a>(events: impl IntoIterator<Item = &'a FleetEvent>) -> Vec<TaskRe
                 record.block.parent = Some(*new);
                 record.chain.push(line);
             }
-            ChainEntry::ReviewerSet { new, .. } => {
+            ChainEntry::ReviewerSet { .. } => {
                 let Some(record) = records.get_mut(task) else { continue };
-                record.block.reviewer = Some(*new);
                 record.chain.push(line);
             }
             ChainEntry::Handoff { .. } => {
@@ -784,6 +680,79 @@ pub fn board<'a>(events: impl IntoIterator<Item = &'a FleetEvent>) -> Vec<TaskRe
     }
 
     order.into_iter().filter_map(|number| records.remove(&number)).collect()
+}
+
+/// Another seat's open claim whose declared files meet the ones asked about.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Overlap {
+    pub task: u64,
+    pub owner: PaneId,
+    /// (theirs, yours) for each pair that meets.
+    pub pairs: Vec<(String, String)>,
+}
+
+/// In-progress tasks of this lineage owned by someone other than `me` whose
+/// declared files meet `files`. A directory meets everything under it.
+pub fn overlaps(board: &[TaskRecord], me: PaneId, lineage: &str, files: &[String]) -> Vec<Overlap> {
+    let mine: Vec<String> = files.iter().map(|f| path_key(f)).filter(|f| !f.is_empty()).collect();
+    board
+        .iter()
+        .filter(|r| r.status == TaskStatus::InProgress)
+        .filter_map(|r| {
+            let owner = r.owner.as_ref().filter(|o| o.lineage == lineage && o.pane != me)?;
+            let pairs: Vec<(String, String)> = r
+                .declared_files()
+                .iter()
+                .flat_map(|theirs| {
+                    mine.iter().filter(|m| meets(theirs, m)).map(|m| (theirs.clone(), m.clone()))
+                })
+                .collect();
+            (!pairs.is_empty()).then_some(Overlap { task: r.number, owner: owner.pane, pairs })
+        })
+        .collect()
+}
+
+fn meets(a: &str, b: &str) -> bool {
+    let under = |parent: &str, child: &str| {
+        child.len() > parent.len()
+            && child.starts_with(parent)
+            && child.as_bytes()[parent.len()] == b'/'
+    };
+    a == b || under(a, b) || under(b, a)
+}
+
+/// Every tag used on the board, most used first: (tag, count, latest note).
+pub fn tags(board: &[TaskRecord]) -> Vec<(String, usize, String)> {
+    let mut seen: Vec<(String, usize, String)> = Vec::new();
+    for line in board.iter().flat_map(|r| &r.chain) {
+        let ChainEntry::Commented { text, tags } = &line.entry else { continue };
+        for tag in tags {
+            match seen.iter_mut().find(|(t, ..)| t == tag) {
+                Some(entry) => {
+                    entry.1 += 1;
+                    entry.2 = text.clone();
+                }
+                None => seen.push((tag.clone(), 1, text.clone())),
+            }
+        }
+    }
+    seen.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    seen
+}
+
+/// A path as typed, compared without `./` or a trailing `/`.
+fn path_key(raw: &str) -> String {
+    let t = plain(raw);
+    let t = t.trim().trim_start_matches("./").trim_end_matches('/');
+    t.to_string()
+}
+
+/// `Needs Review` → `needs-review`; anything else but letters, digits and
+/// dashes is dropped.
+fn tag_key(raw: &str) -> String {
+    let lowered = raw.trim().to_lowercase().replace([' ', '_'], "-");
+    let kept: String = lowered.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
+    kept.trim_matches('-').to_string()
 }
 
 fn kept(raw: &[String]) -> Vec<String> {
@@ -830,18 +799,25 @@ mod tests {
         .unwrap()
     }
 
+    /// `owner` stands in for a run before D-320, when a task could be opened owned.
     fn task(owner: Option<PaneId>, parent: Option<u64>) -> TaskBlock {
-        TaskBlock::new(
+        let mut block = TaskBlock::new(
             Kind::Task,
             "the parser accepts nested groups",
             &crits(&["cargo test -p parser"]),
             &crits(&["one grammar"]),
-            owner,
             None,
             parent,
             None,
+            None,
         )
-        .unwrap()
+        .unwrap();
+        block.owner = owner;
+        block
+    }
+
+    fn files(items: &[&str]) -> Vec<String> {
+        crits(items)
     }
 
     fn opened(number: u64, from: PaneId, block: TaskBlock) -> FleetEvent {
@@ -853,54 +829,17 @@ mod tests {
     }
 
     #[test]
-    fn a_goal_needs_only_an_outcome_and_a_vision_criterion() {
-        assert_eq!(goal().technical, Vec::<String>::new());
-        let why = TaskBlock::new(Kind::Goal, "x", &[], &[], None, None, None, None).unwrap_err();
-        assert!(why.contains("--crit-s"), "{why}");
-        let why = TaskBlock::new(
-            Kind::Goal,
-            "x",
-            &[],
-            &crits(&["v"]),
-            Some(PaneId::Worker(1)),
-            None,
-            None,
-            None,
-        )
-        .unwrap_err();
-        assert!(why.contains("--to"), "{why}");
-        let why = TaskBlock::new(Kind::Goal, "x", &[], &crits(&["v"]), None, None, Some(3), None)
-            .unwrap_err();
-        assert!(why.contains("--parent"), "{why}");
-    }
-
-    #[test]
-    fn a_task_needs_a_technical_criterion_and_an_owner_is_optional() {
-        assert_eq!(task(None, Some(1)).owner, None);
-        let why = TaskBlock::new(
-            Kind::Task,
-            "x",
-            &crits(&["", " "]),
-            &crits(&["v"]),
-            None,
-            None,
-            Some(1),
-            None,
-        )
-        .unwrap_err();
-        assert!(why.contains("--crit-t") && why.contains("cargo test"), "{why}");
-        let why = TaskBlock::new(
-            Kind::Task,
-            " ",
-            &crits(&["t"]),
-            &crits(&["v"]),
-            None,
-            None,
-            Some(1),
-            None,
-        )
-        .unwrap_err();
+    fn only_the_outcome_is_required() {
+        let block =
+            TaskBlock::new(Kind::Task, "x", &[], &[], None, None, None, Some(" two tries "))
+                .unwrap();
+        assert!(block.technical.is_empty() && block.vision.is_empty());
+        assert_eq!(block.kill.as_deref(), Some("two tries"));
+        assert!(TaskBlock::new(Kind::Goal, "x", &[], &[], None, None, None, None).is_ok());
+        let why = TaskBlock::new(Kind::Task, " ", &[], &[], None, None, None, None).unwrap_err();
         assert!(why.contains("--outcome"), "{why}");
+        let why = TaskBlock::new(Kind::Goal, "x", &[], &[], None, Some(3), None, None).unwrap_err();
+        assert!(why.contains("--parent"), "{why}");
     }
 
     #[test]
@@ -911,8 +850,8 @@ mod tests {
             &crits(&["cargo\ttest"]),
             &crits(&["one\r\ngrammar"]),
             None,
-            None,
             Some(1),
+            None,
             None,
         )
         .unwrap();
@@ -928,23 +867,6 @@ mod tests {
         for status in TASK_STATUSES {
             assert!(why.contains(status), "the refusal names {status}: {why}");
         }
-    }
-
-    #[test]
-    fn who_may_open_what() {
-        assert!(may_open(PaneId::Orch, &goal()).is_ok());
-        assert!(may_open(PaneId::Operator, &goal()).is_ok());
-        let why = may_open(PaneId::Worker(2), &goal()).unwrap_err();
-        assert!(why.contains("orch and the operator"), "{why}");
-
-        let why = may_open(PaneId::Orch, &task(Some(PaneId::Worker(2)), None)).unwrap_err();
-        assert!(why.contains("--parent"), "{why}");
-        assert!(may_open(PaneId::Orch, &task(Some(PaneId::Worker(2)), Some(1))).is_ok());
-        assert!(may_open(PaneId::Operator, &task(None, None)).is_ok());
-
-        assert!(may_open(PaneId::Worker(2), &task(None, None)).is_ok());
-        let why = may_open(PaneId::Worker(2), &task(Some(PaneId::Worker(3)), None)).unwrap_err();
-        assert!(why.contains("unowned"), "{why}");
     }
 
     #[test]
@@ -968,30 +890,23 @@ mod tests {
     }
 
     #[test]
-    fn done_is_the_owners_in_this_lineage_and_taking_up_is_anyones() {
+    fn anyone_takes_up_or_finishes_a_task_but_a_goal_is_neither() {
         let log = vec![
             opened(1, PaneId::Orch, goal()),
-            opened(2, PaneId::Orch, task(None, Some(1))),
+            opened(2, PaneId::Operator, task(None, Some(1))),
             set(2, PaneId::Worker(2), TaskStatus::InProgress),
         ];
         let board = board(&log);
-        let record = &board[1];
-        assert!(record.may_set(PaneId::Worker(2), LINEAGE, TaskStatus::Done).is_ok());
-        assert!(record.may_set(PaneId::Worker(3), LINEAGE, TaskStatus::InProgress).is_ok());
-
-        let why = record.may_set(PaneId::Worker(3), LINEAGE, TaskStatus::Done).unwrap_err();
-        assert!(why.contains("owner is worker-2") && why.contains("--status in-progress"), "{why}");
-        let why = record.may_set(PaneId::Operator, LINEAGE, TaskStatus::Done).unwrap_err();
-        assert!(why.contains("only the owner"), "{why}");
-        let why = record.may_set(PaneId::Worker(2), "lin-2", TaskStatus::Done).unwrap_err();
-        assert!(why.contains("worker-2, earlier run"), "{why}");
-
-        let why = board[0].may_set(PaneId::Orch, LINEAGE, TaskStatus::Done).unwrap_err();
+        for from in [PaneId::Worker(2), PaneId::Worker(3), PaneId::Orch] {
+            assert!(board[1].may_set(from, TaskStatus::Done).is_ok());
+            assert!(board[1].may_set(from, TaskStatus::InProgress).is_ok());
+        }
+        let why = board[0].may_set(PaneId::Orch, TaskStatus::Done).unwrap_err();
         assert!(why.contains("is a goal"), "{why}");
     }
 
     #[test]
-    fn dropping_and_reopening_follow_who_created_the_task() {
+    fn dropping_and_reopening_are_anyones_except_on_the_operators_tasks() {
         let log = vec![
             opened(1, PaneId::Orch, goal()),
             opened(2, PaneId::Worker(2), task(None, None)),
@@ -999,19 +914,11 @@ mod tests {
         ];
         let board = board(&log);
         for status in [TaskStatus::Dropped, TaskStatus::Planned] {
-            assert!(board[0].may_set(PaneId::Orch, LINEAGE, status).is_ok(), "its creator");
-            assert!(board[1].may_set(PaneId::Worker(2), LINEAGE, status).is_ok(), "its creator");
-            assert!(board[1].may_set(PaneId::Orch, LINEAGE, status).is_ok(), "orch on a worker's");
-            assert!(board[1].may_set(PaneId::Worker(3), LINEAGE, status).is_err(), "a peer");
-            assert!(
-                board[2].may_set(PaneId::Orch, LINEAGE, status).is_err(),
-                "orch on the operator's"
-            );
-            assert!(board[2].may_set(PaneId::Operator, LINEAGE, status).is_ok());
-            assert!(
-                board[0].may_set(PaneId::Operator, LINEAGE, status).is_ok(),
-                "the operator on any"
-            );
+            assert!(board[0].may_set(PaneId::Worker(3), status).is_ok());
+            assert!(board[1].may_set(PaneId::Orch, status).is_ok());
+            let why = board[2].may_set(PaneId::Orch, status).unwrap_err();
+            assert!(why.contains("opened by the operator"), "{why}");
+            assert!(board[2].may_set(PaneId::Operator, status).is_ok());
         }
     }
 
@@ -1020,7 +927,7 @@ mod tests {
         let log = vec![
             opened(1, PaneId::Orch, goal()),
             opened(2, PaneId::Orch, task(Some(PaneId::Worker(2)), Some(1))),
-            ChainEntry::comment(" the tokenizer leaks ").unwrap().into_event(
+            ChainEntry::comment(" the tokenizer leaks ", &[]).unwrap().into_event(
                 2,
                 PaneId::Worker(3),
                 RUN,
@@ -1032,9 +939,9 @@ mod tests {
         assert_eq!(record.owner.unwrap().pane, PaneId::Worker(2));
         assert_eq!(
             record.chain[1].entry,
-            ChainEntry::Commented { text: "the tokenizer leaks".into() }
+            ChainEntry::Commented { text: "the tokenizer leaks".into(), tags: vec![] }
         );
-        assert!(ChainEntry::comment("  ").unwrap_err().contains("needs text"));
+        assert!(ChainEntry::comment("  ", &[]).unwrap_err().contains("needs text"));
     }
 
     #[test]
@@ -1074,8 +981,13 @@ mod tests {
         assert!(why.contains("changes nothing"), "{why}");
         let why = record.edits(PaneId::Orch, None, &crits(&[" "]), &[]).unwrap_err();
         assert!(why.contains("--crit-t cannot be replaced with nothing"), "{why}");
-        let why = record.edits(PaneId::Worker(2), Some("easier"), &[], &[]).unwrap_err();
-        assert!(why.contains("opened by orch") && why.contains("fleet task comment 2"), "{why}");
+        assert!(record.edits(PaneId::Worker(2), Some("easier"), &[], &[]).is_ok());
+        let theirs = board(&[opened(3, PaneId::Operator, task(None, None))]).remove(0);
+        let why = theirs.edits(PaneId::Orch, Some("easier"), &[], &[]).unwrap_err();
+        assert!(
+            why.contains("opened by the operator") && why.contains("fleet task comment 3"),
+            "{why}"
+        );
     }
 
     #[test]
@@ -1084,12 +996,21 @@ mod tests {
             opened(1, PaneId::Orch, goal()),
             opened(2, PaneId::Orch, task(Some(PaneId::Worker(2)), Some(1))),
             set(2, PaneId::Worker(2), TaskStatus::InProgress),
-            ChainEntry::comment("found a leak").unwrap().into_event(
+            ChainEntry::comment("found a leak", &crits(&["integrate"])).unwrap().into_event(
                 2,
                 PaneId::Worker(3),
                 RUN,
                 LINEAGE,
             ),
+            ChainEntry::take(&files(&["src/lex.rs"]), Some("one rule"), None).into_event(
+                2,
+                PaneId::Worker(2),
+                RUN,
+                LINEAGE,
+            ),
+            ChainEntry::release("stuck", "half", "rest", "fleet/w2 @ abc", None, true)
+                .unwrap()
+                .into_event(2, PaneId::Worker(2), RUN, LINEAGE),
             ChainEntry::Edited { field: Field::Outcome, old: crits(&["a"]), new: crits(&["b"]) }
                 .into_event(2, PaneId::Orch, RUN, LINEAGE),
             ChainEntry::status(TaskStatus::Done, Some("cargo test passes")).into_event(
@@ -1140,5 +1061,85 @@ mod tests {
     fn a_stored_receipt_from_before_tail_still_parses() {
         let old = r#"{"entry":"receipt","check":"cargo test -p parser","status":"exit 1","branch":"fleet/worker-2","commit":"a1b2c3d","accepted":true}"#;
         assert_eq!(serde_json::from_str::<ChainEntry>(old).unwrap(), receipt(None));
+    }
+
+    #[test]
+    fn tags_are_kebab_case_and_listed_by_use() {
+        let entry =
+            ChainEntry::comment("ready", &crits(&["Needs Review", "integrate", "integrate"]))
+                .unwrap();
+        assert_eq!(
+            entry,
+            ChainEntry::Commented {
+                text: "ready".into(),
+                tags: crits(&["needs-review", "integrate"])
+            }
+        );
+        assert!(ChainEntry::comment("x", &crits(&["!!"])).unwrap_err().contains("not a tag"));
+        let log = vec![
+            opened(1, PaneId::Orch, goal()),
+            entry.into_event(1, PaneId::Worker(2), RUN, LINEAGE),
+            ChainEntry::comment("merged", &crits(&["integrate"])).unwrap().into_event(
+                1,
+                PaneId::Orch,
+                RUN,
+                LINEAGE,
+            ),
+        ];
+        let tags = tags(&board(&log));
+        assert_eq!(tags[0], ("integrate".into(), 2, "merged".into()));
+        assert_eq!(tags[1].0, "needs-review");
+    }
+
+    #[test]
+    fn the_latest_claim_declares_the_files_and_overlap_reads_them() {
+        let take = |task, from, lineage, f: &[&str]| {
+            ChainEntry::take(&files(f), None, None).into_event(task, from, RUN, lineage)
+        };
+        let log = vec![
+            opened(1, PaneId::Orch, goal()),
+            opened(2, PaneId::Orch, task(None, Some(1))),
+            take(2, PaneId::Worker(3), LINEAGE, &["./src/parser/", "README.md"]),
+            take(2, PaneId::Worker(3), LINEAGE, &["src/parser/"]),
+            opened(3, PaneId::Orch, task(None, Some(1))),
+            take(3, PaneId::Worker(4), "lin-0", &["src/cli.rs"]),
+        ];
+        let board = board(&log);
+        assert_eq!(board[1].declared_files(), &files(&["src/parser"])[..]);
+        let asked = files(&["src/parser/lex.rs", "src/cli.rs", "src/parse.rs"]);
+        assert_eq!(
+            overlaps(&board, PaneId::Worker(2), LINEAGE, &asked),
+            vec![Overlap {
+                task: 2,
+                owner: PaneId::Worker(3),
+                pairs: vec![("src/parser".into(), "src/parser/lex.rs".into())]
+            }],
+            "a directory meets what is under it; a sibling prefix and an earlier lineage do not",
+        );
+        assert!(overlaps(&board, PaneId::Worker(3), LINEAGE, &files(&["src/parser"])).is_empty());
+    }
+
+    #[test]
+    fn old_review_entries_still_fold_and_change_nothing() {
+        let log = vec![
+            opened(1, PaneId::Orch, goal()),
+            ChainEntry::ReviewerSet { old: None, new: PaneId::Worker(3) }.into_event(
+                1,
+                PaneId::Orch,
+                RUN,
+                LINEAGE,
+            ),
+            ChainEntry::Reviewed { met: true, reason: None, requested: true }.into_event(
+                1,
+                PaneId::Worker(3),
+                RUN,
+                LINEAGE,
+            ),
+        ];
+        let line = r#"{"type":"chain","task":1,"from":"orch","at":0,"run":"r","lineage":"l","entry":{"entry":"opened","block":{"kind":"task","outcome":"o","vision":["v"],"reviewer":"worker-3"}}}"#;
+        assert!(serde_json::from_str::<FleetEvent>(line).is_ok(), "an old reviewer still parses");
+        let record = board(&log).remove(0);
+        assert_eq!(record.chain.len(), 3);
+        assert_eq!(record.status, TaskStatus::Planned);
     }
 }

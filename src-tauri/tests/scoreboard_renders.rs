@@ -33,7 +33,6 @@ fn rows_are_setups_and_the_per_lineage_table_is_gone() {
         ">orch<",
         "confirmed",
         "rework",
-        "check gap",
     ] {
         assert!(html.contains(needle), "the Scoreboard no longer renders `{needle}`:\n{html}");
     }
@@ -67,7 +66,7 @@ fn interval_rows_plot_and_small_rows_show_pips_under_the_divider() {
         assert!(below.contains(needle), "the small rows no longer render `{needle}`:\n{below}");
     }
     assert_eq!(below.matches("<i class=\"f\"></i>").count(), 5, "{below}");
-    assert_eq!(below.matches("<i class=\"\"></i>").count(), 7, "{below}");
+    assert_eq!(below.matches("<i class=\"\"></i>").count(), 4, "{below}");
     let (orch, worker) = below.split_once("opencode").expect("opencode row");
     assert!(orch.contains("claude-opus-4-7") && !worker.contains("claude-opus-4-7"), "orch first");
 }
@@ -233,7 +232,6 @@ fn each_column_sorts_alone_and_cells_with_no_number_sort_last() {
     order("confirmed:asc", ["mid-a", "none-c", "low-b"]);
     order("confirmed:desc", ["low-b", "none-c", "mid-a"]);
     order("rework:asc", ["low-b", "mid-a", "none-c"]);
-    order("check_gap:asc", ["low-b", "mid-a", "none-c"]);
     order("interventions:asc", ["low-b", "mid-a", "none-c"]);
     order("interventions:desc", ["none-c", "mid-a", "low-b"]);
 }
@@ -248,7 +246,7 @@ fn small_rows_never_rise_above_the_divider_under_any_sort() {
     for (key, html) in all["sorts"].as_object().expect("sorts") {
         pages.push((key.clone(), html.as_str().expect("markup").to_string()));
     }
-    assert_eq!(pages.len(), 13);
+    assert_eq!(pages.len(), 11);
     for (key, html) in pages {
         let (above, below) =
             html.split_once(divider).unwrap_or_else(|| panic!("{key}: no divider"));
@@ -328,7 +326,7 @@ fn drill(all: &serde_json::Value, key: &str) -> String {
     rest[..rest.find("<div class=\"sb-row").unwrap_or(rest.len())].to_string()
 }
 
-/// **An open row shows its six blocks, the tasks linked only where the app can open them,
+/// **An open row shows its five blocks, the tasks linked only where the app can open them,
 /// four at a time with the rest counted, each outcome in its own pill** (D-204, D-205).
 #[test]
 fn an_open_row_renders_the_drill_in_blocks() {
@@ -343,9 +341,6 @@ fn an_open_row_renders_the_drill_in_blocks() {
         "clears / compacts per task",
         "<span>0.11</span>",
         "survival after trunk",
-        "As reviewer",
-        "gave 6 verdicts · 5 met · 1 later contradicted (#9 reopened after met)",
-        "contradicted = reopened, reworked, or never reached trunk after a met verdict",
         "Guardrail blocks",
         "2 across 9 tasks",
         "write outside worktree refused · 14:02",
@@ -356,9 +351,9 @@ fn an_open_row_renders_the_drill_in_blocks() {
     let page = all["drills"]["full"].as_str().expect("markup");
     assert!(page.contains("aria-expanded=\"true\"") && page.contains("▾"), "{page}");
     assert_eq!(html.matches("<li>").count(), 4, "four tasks show before the rest:\n{html}");
-    assert!(html.contains("pill pill--ok\">confirmed after rework<"), "{html}");
-    assert!(html.contains("pill pill--ok\">confirmed<"), "{html}");
-    assert!(html.contains("pill pill--wait\">needed rework<"), "{html}");
+    assert!(html.contains("pill pill--quiet\">confirmed after rework<"), "{html}");
+    assert!(html.contains("pill pill--quiet\">confirmed<"), "{html}");
+    assert!(html.contains("pill pill--quiet\">needed rework<"), "{html}");
     assert!(html.contains("pill pill--quiet\">dropped<"), "{html}");
     assert!(!html.contains("an old open task"), "the fifth task waits behind `… 2 more`");
     assert_eq!(html.matches("sb-dr__link\"").count(), 1, "only #14 is a live task:\n{html}");
@@ -429,7 +424,7 @@ fn head_to_head_is_absent_when_no_pair_exists() {
     let some = drill(&all, "full");
     for needle in [
         "Head-to-head",
-        "#12 lexer keeps line numbers: sonnet met first review · opus needed 1 rework",
+        "#12 lexer keeps line numbers: sonnet accepted · opus needed 1 rework",
         "shown because this pair worked the same task; one task is an example, not a comparison",
     ] {
         assert!(some.contains(needle), "head-to-head no longer renders `{needle}`:\n{some}");
@@ -437,7 +432,7 @@ fn head_to_head_is_absent_when_no_pair_exists() {
 }
 
 /// **Survival after trunk reads "collecting" until a commit could be checked, then k of n**
-/// (D-205), and a seat that wrote no verdict says so rather than "0 met".
+/// (D-205).
 #[test]
 fn survival_reads_collecting_until_there_is_data() {
     let Some(all) = rendered() else { return };
@@ -447,8 +442,6 @@ fn survival_reads_collecting_until_there_is_data() {
     let reached = drill(&all, "reached");
     assert!(reached.contains("<span>5 of 7 reached trunk</span>"), "{reached}");
     assert!(!reached.contains("<span class=\"sb-mute\">collecting</span>"), "{reached}");
-    let quiet = drill(&all, "noVerdicts");
-    assert!(quiet.contains("gave no verdicts") && !quiet.contains("0 met"), "{quiet}");
     assert!(drill(&all, "loading").contains("Reading the evidence"));
 }
 
