@@ -172,6 +172,15 @@ struct LiveMeta {
     /// unopenable and is why the History row says so (R8).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sessions: Option<String>,
+    /// fLeetor's clone of the target and this fleet's integration branch in it (D-362).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    clone: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    integration_branch: Option<String>,
+    /// What the gate pre-filled per seat, beside `panes` (what launched), so D-248's
+    /// "overridden most of the time" can be counted.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    picked: BTreeMap<String, crate::seat_pick::Pick>,
     /// The run this one was reopened from, if any (WP-27, R1). One link, walked to
     /// build a lineage; the row the operator sees is the newest of the chain (R12).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -314,7 +323,7 @@ pub fn begin(
     sessions: &SessionsId,
     parent: Option<&str>,
 ) {
-    begin_run(shell, None, started_ms, target, sessions, parent);
+    begin_run(shell, None, started_ms, target, sessions, parent, None);
 }
 
 /// [`begin`] for a run whose id was claimed at launch, so the fleet and the
@@ -326,8 +335,9 @@ pub fn begin_as(
     target: &Path,
     sessions: &SessionsId,
     parent: Option<&str>,
+    fleet: Option<(&Path, &str)>,
 ) {
-    begin_run(shell, Some(id), started_ms, target, sessions, parent);
+    begin_run(shell, Some(id), started_ms, target, sessions, parent, fleet);
 }
 
 /// An id for the run starting at `started_ms` that no archive and no seat
@@ -353,6 +363,7 @@ fn begin_run(
     target: &Path,
     sessions: &SessionsId,
     parent: Option<&str>,
+    fleet: Option<(&Path, &str)>,
 ) {
     // The panes are empty here and are filled in one at a time by
     // [`record_pane`], because at bootstrap there are none: rotation has just run
@@ -362,6 +373,9 @@ fn begin_run(
         started_ms: Some(started_ms),
         target: Some(target.display().to_string()),
         sessions: Some(sessions.to_string()),
+        clone: fleet.map(|(c, _)| c.display().to_string()),
+        integration_branch: fleet.map(|(_, b)| b.to_string()),
+        picked: BTreeMap::new(),
         parent: parent.map(str::to_string),
         panes: BTreeMap::new(),
     };
@@ -397,6 +411,15 @@ pub fn record_pane(shell: &Path, pane: &str, harness: &'static HarnessSpec, mode
             session_id: None,
         },
     );
+    if let Ok(text) = serde_json::to_string_pretty(&meta) {
+        let _ = write_private(&live_meta(shell), text);
+    }
+}
+
+/// Write down the gate's pre-fill for this run (D-248).
+pub fn record_picked(shell: &Path, picked: BTreeMap<String, crate::seat_pick::Pick>) {
+    let mut meta = read_live_meta(shell);
+    meta.picked = picked;
     if let Ok(text) = serde_json::to_string_pretty(&meta) {
         let _ = write_private(&live_meta(shell), text);
     }

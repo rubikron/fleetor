@@ -25,6 +25,15 @@ Everything FLEETOR writes at runtime lives here, and nowhere else — that is Ti
                      the repo's prompts/ (orch.md, worker.md, the fragments,
                      launch.conf). Read once at fleet start; absent files fall back
                      to the compiled-in copies. prompts/README.md has the rules.
+  projects/          EVERY FLEET'S GIT (D-362). The operator's folder is only the
+    <target-slug>/   origin: no fleet branch or worktree is ever written there
+      repo/            `git clone --local --no-checkout` of the folder; a fresh
+                       fleet fetches the folder's branches first, a reopen does not
+      worktrees/
+        <sessions>/    one fleet (a lineage): branches fleet/<target-slug>/<sessions>/*
+          orch/          orch's cwd, detached at the fleet's base commit
+          integration/   the fleet's integration branch; landing fetches it (D-266)
+          worker-N/      the worker's own branch, started from integration
   _shell/            everything the running fleet owns
     fleet.sock         the unix socket the `fleet` CLI dials (fleetor-ipc)
     state.db           the event log of the LIVE run only — one SQLite table,
@@ -48,11 +57,6 @@ Everything FLEETOR writes at runtime lives here, and nowhere else — that is Ti
         settings.json    the PreToolUse hook, merged into whatever the operator
                          has already put there
         write-guardrail.py  the decision, rewritten from the binary every spawn
-    worktrees/         namespaced by target: <repo-name>-<hash>/worker-N
-      <target-slug>/   one subdirectory per target repo (dirname + 4-char path hash)
-        worker-N/      git worktree on branch fleet/worker-N; switching targets
-                       reuses the existing worktrees for that target, not teardown/recreate
-                       reviewed work merges to fleet/integration, never trunk (D-050)
     home/              the Fence (D-052): a private HOME per worker
       worker-N/        so ~/.ssh and the operator's dotfiles stop resolving by
                        name; exactly one file seeded — .gitconfig, because
