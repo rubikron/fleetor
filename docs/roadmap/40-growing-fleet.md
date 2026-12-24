@@ -12,19 +12,19 @@ The fleet stops being a fixed five. It starts with orch and three workers. When 
 
 ### Technical
 
-- [ ] A fresh launch with gate defaults spawns orch + 3 workers.
-- [ ] The gate's worker count is editable from 1 to the ceiling; the launch spawns exactly that many.
-- [ ] `fleet seat add --reason "<text>"` from orch spawns `worker-N` (N = next free slot) mid-run; from any other pane it is refused.
-- [ ] A spawned worker receives its brief and nothing else until orch messages it (D-110 tripwire test stays green).
-- [ ] `fleet seat add` at the ceiling is refused with a message orch can read and act on.
-- [ ] The Feed shows each added seat with its reason, harness, model and who requested it.
-- [ ] The terminal grid, Tasks, Scoreboard and archive handle any seat count from 1 to the ceiling.
-- [ ] `VERBS`, the clap enum, both prompt files and pinned tests move in one commit.
+- [x] A fresh launch with gate defaults spawns orch + 3 workers.
+- [ ] The gate's worker count is editable from 1 to the ceiling; the launch spawns exactly that many. *(Pending: S4's stepper, on `s4/goal-first-start`, not yet merged.)*
+- [x] `fleet seat add --reason "<text>"` from orch spawns `worker-N` (N = next free slot) mid-run; from any other pane it is refused.
+- [x] A spawned worker receives its brief and nothing else until orch messages it (D-110 tripwire test stays green).
+- [x] `fleet seat add` at the ceiling is refused with a message orch can read and act on.
+- [x] The Feed shows each added seat with its reason, harness, model and who requested it.
+- [x] The terminal grid, Tasks, Scoreboard and archive handle any seat count from 1 to the ceiling. *(Terminal grid and overview: S5's #142. Tasks: #141, D-332.)*
+- [x] `VERBS`, the clap enum, both prompt files and pinned tests move in one commit.
 
 ### Semantic
 
-- [ ] The operator talks to orch only; seat count follows the work, not the UI.
-- [ ] Every added seat is explainable in the deep dive: who asked, why, which model it got.
+- [x] The operator talks to orch only; seat count follows the work, not the UI.
+- [x] Every added seat is explainable in the deep dive: who asked, why, which model it got.
 
 ## Invariant guardrails
 
@@ -75,11 +75,11 @@ D-247 and D-248 record the design; amend them if the build differs. No live spen
 
 ## Session exit checklist
 
-- [ ] D-247 and D-248 cited in commit subjects; how they landed is D-329.
-- [ ] Verb added: both prompt files + `VERBS` + clap enum + pinned tests in one commit.
-- [ ] `docs/fleet-comms-map.md` updated for the add-seat path.
-- [ ] This doc: status → landed, "How it landed" appended.
-- [ ] `00-index.md` status column updated — the last act of the session.
+- [x] D-247 and D-248 cited in commit subjects; how they landed is D-329.
+- [x] Verb added: both prompt files + `VERBS` + clap enum + pinned tests in one commit.
+- [x] `docs/fleet-comms-map.md` updated for the add-seat path.
+- [x] This doc: status → landed, "How it landed" appended.
+- [x] `00-index.md` status column updated — the last act of the session.
 
 ## How it landed (2026-12-23)
 

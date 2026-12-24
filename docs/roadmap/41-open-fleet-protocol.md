@@ -13,26 +13,26 @@ The fleet works like an open team, not a chain of command. Orch captures the ope
 
 ### Technical
 
-- [ ] `--reviewer`, `fleet task review` and met / not-met verdicts are removed from the CLI, `VERBS`, the clap enum, the hub and the prompts, with pinned tests updated in the same commit.
-- [ ] `fleet task post` requires only `--outcome`; criteria, check and kill criterion (`--kill`, D-259) are optional. A block records its owner as the seat that claimed it.
-- [ ] Workers can claim a block (`fleet task take` or the existing take-up path, whichever exists; verify) and the board shows the owner.
-- [ ] Scoreboard "accepted" = the latest receipt passed and its commit is merged (D-253, D-184). `crates/fleetor-core/src/scoreboard.rs` tests updated; old runs with verdicts still load.
-- [ ] Stage strip is claimed › receipt › integration › trunk (`ui/src/fleet/stages.ts`, D-201, D-209 amended).
-- [ ] Integration view drops "waiting on review" (`ui/src/fleet/integration.ts`, `IntegrationView.tsx`, D-213 amended); a task page never shows verdict ticks (D-224 amended).
-- [ ] `prompts/orch.md` and `prompts/worker.md` rewritten: orch as mentor (D-252); workers claim, broadcast one backbrief before editing (goal, approach, files, out of scope), may message the operator directly, may ask a peer to look as an ordinary message. Marked sections `order`, `scout`, `limits` exist for S3 and S4 (first commit).
-- [ ] `cargo test`, `cargo clippy -D warnings`, frontend build all green (D-124).
+- [x] `--reviewer`, `fleet task review` and met / not-met verdicts are removed from the CLI, `VERBS`, the clap enum, the hub and the prompts, with pinned tests updated in the same commit.
+- [x] `fleet task post` requires only `--outcome`; criteria, check and kill criterion (`--kill`, D-259) are optional. A block records its owner as the seat that claimed it.
+- [x] Workers can claim a block (`fleet task take` or the existing take-up path, whichever exists; verify) and the board shows the owner.
+- [x] Scoreboard "accepted" = the latest receipt passed and its commit is merged (D-253, D-184). `crates/fleetor-core/src/scoreboard.rs` tests updated; old runs with verdicts still load.
+- [x] Stage strip is claimed › receipt › integration › trunk (`ui/src/fleet/stages.ts`, D-201, D-209 amended).
+- [x] Integration view drops "waiting on review" (`ui/src/fleet/integration.ts`, `IntegrationView.tsx`, D-213 amended); a task page never shows verdict ticks (D-224 amended).
+- [x] `prompts/orch.md` and `prompts/worker.md` rewritten: orch as mentor (D-252); workers claim, broadcast one backbrief before editing (goal, approach, files, out of scope), may message the operator directly, may ask a peer to look as an ordinary message. Marked sections `order`, `scout`, `limits` exist for S3 and S4 (first commit). *(Landed as `order`, `limits`, `diagrams`; scout went with scout mode, D-327, D-361.)*
+- [x] `cargo test`, `cargo clippy -D warnings`, frontend build all green (D-124).
 
-- [ ] Overlap data (D-265): a claim and a backbrief declare the files a worker expects to touch; the board stores them. A query verb (working name `fleet overlap`) lets any agent see who else touches those files, on its own initiative. The app never messages agents about overlap (D-110).
-- [ ] Diagram rule in both briefs (D-264): diagrams are self-contained HTML files saved in the worktree (no Mermaid, no external scripts or fonts), named so the viewer lists them.
+- [x] Overlap data (D-265): a claim and a backbrief declare the files a worker expects to touch; the board stores them. A query verb (working name `fleet overlap`) lets any agent see who else touches those files, on its own initiative. The app never messages agents about overlap (D-110).
+- [x] Diagram rule in both briefs (D-264): diagrams are self-contained HTML files saved in the worktree (no Mermaid, no external scripts or fonts), named so the viewer lists them.
 
 ### Semantic
 
-- [ ] Read as a worker: nothing in the brief tells you to wait for orch's assignment or a reviewer's verdict.
-- [ ] Read as the operator: the board still tells you who owns what and what has a receipt.
+- [x] Read as a worker: nothing in the brief tells you to wait for orch's assignment or a reviewer's verdict.
+- [x] Read as the operator: the board still tells you who owns what and what has a receipt.
 
 ### Then, in the same slot: WP-40
 
-- [ ] Once this package lands, build [WP-40](40-growing-fleet.md) as written (D-247, D-248, D-267): orch adds a seat with `fleet seat add --reason` up to the ceiling; a worker asks orch, never spawns; reopen restores every seat. Seat auto-fill at Start (D-248) is S4's; coordinate on the shared seat model.
+- [x] Once this package lands, build [WP-40](40-growing-fleet.md) as written (D-247, D-248, D-267): orch adds a seat with `fleet seat add --reason` up to the ceiling; a worker asks orch, never spawns; reopen restores every seat. Seat auto-fill at Start (D-248) is S4's; coordinate on the shared seat model.
 
 ## Invariant guardrails
 
@@ -67,10 +67,10 @@ First commit: add the marked prompt sections (order, scout, limits) so S3 and S4
 
 ## Session exit checklist
 
-- [ ] Decision file for every default that moved; D-numbers in commit subjects.
-- [ ] Verb changes: both prompt files + `VERBS` + clap enum + pinned tests in one commit.
-- [ ] `docs/fleet-comms-map.md` updated for anything on the message path.
-- [ ] This doc: status → landed, "How it landed" appended; `00-index.md` row updated last.
+- [x] Decision file for every default that moved; D-numbers in commit subjects.
+- [x] Verb changes: both prompt files + `VERBS` + clap enum + pinned tests in one commit.
+- [x] `docs/fleet-comms-map.md` updated for anything on the message path.
+- [x] This doc: status → landed, "How it landed" appended; `00-index.md` row updated last.
 
 ## How it landed (2026-12-23)
 
