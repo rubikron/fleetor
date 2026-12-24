@@ -1,9 +1,8 @@
 // Home's last-run card (D-445), drawn to S1's hi-fi (D-305): the newest lineage,
 // its handoff, and Continue.
 
+import { harnessName } from "../receipt/taskData";
 import type { RunCard } from "../fleet/types";
-
-const HARNESS: Record<string, string> = { "claude-code": "Claude Code" };
 
 function when(ms?: number | null): string | null {
   if (ms == null) return null;
@@ -73,7 +72,7 @@ export function LastRunCard({ card, running, launching, onContinue, onNewGoal, o
             <div className="last-run__chips">
               {card.seats.map((s) => (
                 <span key={s.pane} className="last-run__chip">
-                  <span className="mono">{s.pane}</span> {HARNESS[s.harness] ?? s.harness}
+                  <span className="mono">{s.pane}</span> {harnessName(s.harness)}
                   {s.model ? ` · ${s.model}` : ""}
                 </span>
               ))}

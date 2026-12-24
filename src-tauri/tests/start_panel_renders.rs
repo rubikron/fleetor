@@ -96,3 +96,12 @@ fn change_opens_the_fleet_panel_inline_above_start() {
     assert!(m.contains(">done</button>"), "the link closes it:\n{m}");
     assert!(!m.contains("scrim"), "no overlay:\n{m}");
 }
+
+#[test]
+fn the_first_screen_names_harnesses_by_their_display_names() {
+    let Some(all) = rendered() else { return };
+    let m = markup(&all, "claude");
+    assert!(m.contains("orch <span class=\"mono\">Claude Code</span>"), "{m}");
+    assert!(m.contains("Logged in: Claude Code"), "{m}");
+    assert!(!m.contains("claude-code"), "a harness id leaks:\n{m}");
+}
