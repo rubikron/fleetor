@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fLeetor launch screens: wireframes</title>
+<style>
+:root{--w0:#fff;--worker-1:#f5f5f4;--worker-2:#e9e9e7;--worker-3:#d6d6d3;--g4:#a3a3a0;--g5:#737370;--g6:#4a4a48;--ink:#222221;--hl:#3a3a38;
+  --sans:system-ui,-apple-system,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace;--serif:ui-serif,"New York",Georgia,serif}
+*{box-sizing:border-box}
+body{margin:0;background:#ecebe8;color:var(--ink);font:14px/1.45 var(--sans)}
+.page{max-width:1320px;margin:0 auto;padding:32px 24px 80px}
+h1{font-size:24px;margin:0 0 6px}
+.lede{max-width:760px;color:var(--g6);margin:0 0 20px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--g6);margin-bottom:28px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:22px;height:14px;border:1px solid var(--g4);display:inline-block}
+nav.toc{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:28px}
+nav.toc a{font-size:13px;color:var(--ink);text-decoration:none;border:1px solid var(--worker-3);background:var(--w0);padding:6px 10px;border-radius:6px}
+section{margin:0 0 56px}
+section>h2{font-size:18px;margin:0 0 4px}
+.owner{font-size:12px;color:var(--g5);margin:0 0 12px}
+.row{display:grid;grid-template-columns:1fr 280px;gap:20px;align-items:start}
+.notes{font-size:13px;color:var(--g6)}
+.notes ol{margin:0;padding-left:20px}.notes li{margin:0 0 8px}
+.notes b{color:var(--ink)}
+/* window */
+.win{width:100%;aspect-ratio:16/10;min-height:620px;background:var(--worker-1);border:1px solid var(--g4);border-radius:10px;overflow:hidden;display:grid;grid-template-rows:30px 1fr;position:relative;box-shadow:0 1px 0 rgba(0,0,0,.04)}
+.title{display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--worker-2);border-bottom:1px solid var(--worker-3);font:12px var(--mono);color:var(--g5)}
+.lights{display:flex;gap:7px;margin-right:12px}.lights i{width:11px;height:11px;border-radius:50%;background:var(--worker-3);border:1px solid var(--g4)}
+.body{display:grid;grid-template-columns:190px 1fr;min-height:0}
+.body.no-rail{grid-template-columns:1fr}
+/* rail */
+.rail{background:var(--worker-2);border-right:1px solid var(--worker-3);display:flex;flex-direction:column;padding:10px 8px;font-size:12px;min-height:0}
+.wm{font-weight:700;font-size:14px;padding:2px 6px 10px}
+.rl{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--g5);padding:8px 6px 4px}
+.proj{padding:4px 6px;font-weight:600}
+.run{padding:3px 6px 3px 16px;color:var(--g6);display:flex;gap:6px;align-items:center;border-radius:4px}
+.run.on{background:var(--w0);color:var(--ink);border:1px solid var(--worker-3)}
+.run .t{font-family:var(--mono);font-size:11px;color:var(--g5)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--g4);flex:none}.dot.live{background:var(--hl)}
+.rail .spacer{flex:1}
+.nav{padding:4px 6px;color:var(--g6)}
+/* canvas */
+.canvas{display:grid;grid-template-columns:minmax(280px,38%) 1fr;min-height:0}
+.orch{border-right:1px solid var(--worker-3);display:grid;grid-template-rows:auto 1fr auto;min-height:0;background:var(--worker-1)}
+.ph{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--worker-3);font-size:12px}
+.ph b{font-size:13px}
+.ph .mono{font-family:var(--mono);color:var(--g5);font-size:11px}
+.tog{margin-left:auto;display:inline-flex;border:1px solid var(--g4);border-radius:5px;overflow:hidden;font-size:11px}
+.tog span{padding:2px 8px}.tog span.on{background:var(--g6);color:#fff}
+.chat{padding:12px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.msg{max-width:88%;padding:8px 10px;border-radius:8px;background:var(--w0);border:1px solid var(--worker-3);font-size:12.5px}
+.msg.me{align-self:flex-end;background:var(--worker-2)}
+.msg .who{font-size:10px;color:var(--g5);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+.tool{font:11px var(--mono);color:var(--g5);border:1px dashed var(--g4);border-radius:6px;padding:5px 8px;max-width:88%}
+.compose{border-top:1px solid var(--worker-3);padding:10px 12px;display:flex;gap:8px}
+.compose .in{flex:1;height:34px;border:1px solid var(--g4);border-radius:6px;background:var(--w0);font-size:12px;color:var(--g5);padding:8px}
+.compose.draft .in{border-width:2px;border-style:solid;border-color:var(--hl)}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 12px;border-radius:6px;border:1px solid var(--g4);background:var(--w0);font-size:12px;white-space:nowrap}
+.btn.p{background:var(--g6);border-color:var(--g6);color:#fff}
+.btn.sm{height:24px;padding:0 8px;font-size:11px}
+.panel{background:var(--w0);min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.sec{padding:12px 16px;border-bottom:1px solid var(--worker-2)}
+.sh{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--g5);margin:0 0 6px;display:flex;gap:8px;align-items:center}
+.ln{height:8px;background:var(--worker-2);border-radius:3px;margin:6px 0}
+.ln.s{width:55%}.ln.m{width:75%}.ln.l{width:92%}
+.mono{font-family:var(--mono)}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--worker-3);background:var(--worker-1);border-radius:999px;padding:1px 8px;font-size:11px;margin:0 4px 4px 0}
+.chip .mono{font-size:10.5px}
+.tag{font-size:10px;border:1px solid var(--g4);border-radius:3px;padding:0 4px;color:var(--g6)}
+/* needs-you */
+.ny{border:2px solid var(--hl);border-radius:8px;padding:8px 10px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;margin-bottom:6px;background:var(--worker-1)}
+.ny small{color:var(--g5);font-size:11px}
+/* seat rows */
+.seat{display:grid;grid-template-columns:112px 58px 1fr 72px 56px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--worker-2);font-size:12px}
+.seat .mono{font-size:10.5px;color:var(--g5);white-space:nowrap}
+.strip{display:flex;gap:3px}.strip i{flex:1;height:6px;border-radius:2px;background:var(--worker-3)}.strip i.f{background:var(--g5)}
+.talk{font:11px var(--mono);color:var(--g5)}
+.prog{height:8px;background:var(--worker-2);border-radius:4px;overflow:hidden}.prog i{display:block;height:100%;width:45%;background:var(--g5)}
+/* order */
+.order{font-family:var(--serif)}
+.order .sh{font-family:var(--sans)}
+.order h3{font-size:18px;margin:0 0 4px;font-weight:600}
+.intent{border:2px solid var(--g4);border-radius:6px;padding:8px 10px;background:var(--worker-1)}
+.intent .who{font:10px var(--sans);text-transform:uppercase;letter-spacing:.05em;color:var(--g5)}
+.ordfoot{margin-top:auto;padding:10px 16px;border-top:1px solid var(--worker-3);display:flex;gap:8px;align-items:center;background:var(--worker-1)}
+/* sheet */
+.scrim{position:absolute;inset:30px 0 0 190px;background:rgba(30,30,28,.28)}
+.sheet{position:absolute;top:30px;right:0;bottom:0;width:calc((100% - 190px) * .6);background:var(--w0);border-left:1px solid var(--g4);box-shadow:-8px 0 24px rgba(0,0,0,.12);display:flex;flex-direction:column}
+.sheet .ph{background:var(--worker-1)}
+.sheet.wide{width:auto;left:290px}
+.ph .mono{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.tog{flex:none}
+.term{flex:1;margin:12px;background:var(--g6);border-radius:6px;padding:10px;font:11px var(--mono);color:#ddd;opacity:.9}
+/* start */
+.start{display:flex;align-items:center;justify-content:center;background:var(--worker-1)}
+.startcard{width:560px;display:flex;flex-direction:column;gap:14px}
+.startcard h3{font-size:26px;margin:0;font-weight:600}
+.field{border:1px solid var(--g4);background:var(--w0);border-radius:8px;padding:10px 12px;font-size:13px;color:var(--g5)}
+.field.goal{height:110px}
+.fleetline{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;color:var(--g6);border-top:1px solid var(--worker-3);border-bottom:1px solid var(--worker-3);padding:8px 2px}
+.fleetline a{margin-left:auto;color:var(--ink);text-decoration:underline}
+/* home */
+.home{padding:24px 32px;overflow:hidden;background:var(--worker-1)}
+.card{background:var(--w0);border:1px solid var(--g4);border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.card h3{font-size:20px;margin:0}
+.meta{font:11px var(--mono);color:var(--g5)}
+.handoff{border-left:3px solid var(--g4);padding:4px 10px;font-size:13px;color:var(--g6)}
+.hist{margin-top:18px}
+.hrow{display:grid;grid-template-columns:1fr 120px 120px 70px;gap:12px;padding:8px 2px;border-bottom:1px solid var(--worker-3);font-size:12px;align-items:center}
+/* review */
+.rv{display:grid;grid-template-columns:1fr 70px 1fr;gap:10px;padding:6px 0;border-bottom:1px solid var(--worker-2);font-size:12px;align-items:center}
+.find{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--worker-2);font-size:12px}
+.find .ln{flex:1;margin:0}
+.rate{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rate div{border:1px solid var(--worker-3);border-radius:6px;padding:8px}
+.c{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--ink);color:#fff;font:600 10px var(--sans);margin-right:4px;vertical-align:middle}
+.callout{position:absolute;z-index:3}
+.lanes{display:grid;grid-template-columns:52px 1fr;gap:5px 8px;align-items:center;font:11px var(--mono);color:var(--g5)}
+.lane{display:flex;height:11px;gap:1px;position:relative}
+.lane i{display:block;height:100%;border-radius:2px}
+.lane .wk{background:var(--g5)}.lane .id{background:var(--worker-3)}.lane .qt{background:repeating-linear-gradient(45deg,var(--worker-2) 0 3px,var(--g4) 3px 4px)}.lane .ny{background:var(--worker-1);outline:2px solid var(--hl);outline-offset:-2px}
+.axis{display:flex;justify-content:space-between;font:10px var(--mono);color:var(--g4);grid-column:2}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.tile{border:1px solid var(--g4);border-radius:6px;padding:5px 7px;font-size:11px;display:flex;flex-direction:column;gap:3px}
+.tile .bo{display:flex;justify-content:space-between;align-items:center;font:10px var(--mono);color:var(--g5)}
+.tile.acc{background:var(--g6);border-color:var(--g6);color:#fff}.tile.acc .bo{color:#ddd}
+.tile.todo{border-style:dashed;color:var(--g5)}
+.tile.hot{border:2px solid var(--hl)}
+.tile .strip{width:48px}
+.seat .sub{grid-column:1/-1;font:10.5px var(--mono);color:var(--g5);margin-top:-4px}
+
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Launch screens: wireframes</h1>
+<p class="lede">Greyscale structure for the five launch screens (brief: <span class="mono">docs/notes/design/brief.md</span>). S1 owns the layout: the rail, the canvas, panels and sheets. Each screen's owner owns its behaviour and content, and mocks them inside these frames. Darker outlines mark where colour will later mean "needs you". Numbered dots match the notes beside each frame.</p>
+<div class="legend">
+  <span><i class="sw" style="background:var(--worker-2)"></i>rail</span>
+  <span><i class="sw" style="background:var(--worker-1)"></i>canvas (orch column)</span>
+  <span><i class="sw" style="background:var(--w0)"></i>panel</span>
+  <span><i class="sw" style="background:var(--w0);box-shadow:-4px 0 6px rgba(0,0,0,.2)"></i>sheet, slides over</span>
+  <span><i class="sw" style="border:2px solid var(--hl);background:var(--worker-1)"></i>needs-you slot</span>
+</div>
+<nav class="toc"><a href="#s1">1 First launch</a><a href="#s2">2 Ideation</a><a href="#s3">3 Running overview</a><a href="#s3b">3b Drill-in sheet</a><a href="#s4">4 After-run review</a><a href="#s5">5 Returning home</a></nav>
+
+<!-- 1 FIRST LAUNCH -->
+<section id="s1">
+<h2>1 · First launch</h2>
+<p class="owner">Behaviour: S4 (WP-43). Decisions: D-250, D-360, D-361, D-362, D-110.</p>
+<div class="row">
+<div class="win">
+  <div class="title"><span class="lights"><i></i><i></i><i></i></span>fleetor</div>
+  <div class="body">
+    <aside class="rail">
+      <div class="wm">fLeetor</div>
+      <div class="rl">Projects</div>
+      <div class="run" style="color:var(--g5)">No projects yet</div>
+      <div class="spacer"></div>
+      <div class="nav">Scoreboard</div><div class="nav">Settings</div>
+    </aside>
+    <main class="start">
+      <div class="startcard">
+        <h3><span class="c">1</span>Open a folder</h3>
+        <div style="display:flex;gap:8px"><div class="field mono" style="flex:1"><span class="c">2</span>~/code/my-repo</div><span class="btn">Choose folder…</span><span class="btn">New folder</span></div>
+        <div class="fleetline"><span class="c">3</span>Fleet: orch <span class="mono">claude-code</span> · 3 workers <span class="mono">claude-code, codex, opencode</span> · network: defaults <a>change</a></div>
+        <div style="display:flex;align-items:center;gap:10px"><span class="btn p" style="height:36px;padding:0 22px"><span class="c" style="background:#fff;color:var(--ink)">4</span>Start</span><span style="font-size:12px;color:var(--g5)">Orch and the workers start, each in its own worktree. Nobody acts until you message orch.</span></div>
+        <div style="border:1px dashed var(--g5);border-radius:6px;padding:6px 10px;font-size:12px;color:var(--g6)"><span class="c">5</span>This folder has uncommitted changes. The fleet starts from HEAD <span class="mono">a3f9c21</span>; your edits stay here.</div>
+      </div>
+    </main>
+  </div>
+</div>
+<div class="notes"><ol>
+<li><b>One step, centred on the canvas.</b> No goal box: the goal is the operator's first message to orch after Start (D-360). No rail content yet, no panels; the rail is present so the next screen does not jump. Heading copy is S4's.</li>
+<li><b>Folder row:</b> native picker plus "New folder"; the path is mono.</li>
+<li><b>One collapsed fleet line.</b> "change" opens a sheet with orch's seat pick (D-248), network (D-263) and per-run limits (D-259). No model picker unless asked for.</li>
+<li><b>Start is the only primary action.</b> The line under it says what Start does in plain words; there is no read-only phase (D-361). If no CLI is logged in, this area becomes the setup message (D-194 state).</li>
+<li><b>Dirty-folder note</b>, shown only when the folder has uncommitted changes: the fleet works in its own clone from HEAD (D-362), so the note is awareness (gold in colour), not a blocker. Copy is S4's.</li>
+</ol></div>
+</div>
+</section>
+
+<!-- 2 IDEATION -->
+<section id="s2">
+<h2>2 · Ideation</h2>
+<p class="owner">Behaviour: S3 (WP-42). Decisions: D-251, D-252, D-264.</p>
+<div class="row">
+<div class="win">
+  <div class="title"><span class="lights"><i></i><i></i><i></i></span>fleetor · my-repo · run 14:02</div>
+  <div class="body">
+    <aside class="rail">
+      <div class="wm">fLeetor</div>
+      <div class="rl">Projects</div>
+      <div class="proj">my-repo</div>
+      <div class="run on"><i class="dot live"></i>Rate limiter <span class="t">14:02</span></div>
+      <div class="spacer"></div>
+      <div class="nav">Tasks</div><div class="nav">Feed</div><div class="nav">Integration</div><div class="nav">Scoreboard</div><div class="nav">Settings</div>
+    </aside>
+    <div class="canvas">
+      <div class="orch">
+        <div class="ph"><span class="c">1</span><b>orch</b><span class="mono">claude-code · opus</span><span class="tog"><span class="on">Chat</span><span>Terminal</span></span></div>
+        <div class="chat">
+          <div class="msg me"><div class="who">you · first message</div>Add a per-tenant rate limiter to the API gateway.</div>
+          <div class="msg"><div class="who">orch</div><div class="ln l"></div><div class="ln m"></div></div>
+          <div class="tool">fleet order --section situation</div>
+          <div class="msg"><div class="who">orch</div><div class="ln l"></div><div class="ln s"></div></div>
+          <div class="msg me"><div class="who">you</div><div class="ln m"></div></div>
+        </div>
+        <div class="compose"><div class="in">Message orch…</div><span class="btn">Send</span></div>
+      </div>
+      <div class="panel order">
+        <div class="sec" style="display:flex;align-items:center;gap:8px;font-family:var(--sans);font-size:12px;color:var(--g6)"><span class="c">2</span>Sections appear as orch fills them <span class="tag" style="margin-left:auto">order draft · rev 4</span></div>
+        <div class="sec"><h3>Rate limiter for the gateway</h3>
+          <div class="intent"><div class="who"><span class="c">3</span>Intent · written by you</div><div class="ln l"></div><div class="ln m"></div></div></div>
+        <div class="sec"><div class="sh">Situation</div><div class="ln l"></div></div>
+        <div class="sec"><div class="sh">Assumptions · with check</div><div class="ln m"></div></div>
+        <div class="sec"><div class="sh">Approach</div><div class="ln l"></div></div>
+        <div class="sec"><div class="sh">Blocks · check · kill</div>
+          <div style="display:flex;gap:8px;font:11px var(--mono);color:var(--g5)"><span style="font-family:var(--serif);color:var(--ink);font-size:13px">Token bucket</span><span>check: cargo test limit</span><span>kill: 3 attempts</span></div>
+          <div style="display:flex;gap:8px;font:11px var(--mono);color:var(--g5)"><span style="font-family:var(--serif);color:var(--ink);font-size:13px">Redis store</span><span>check: cargo test store</span></div></div>
+        <div class="sec"><div class="sh">Predicted result · Limits · What needs you · Standing orders</div><div class="ln m"></div></div>
+        <div class="ordfoot"><span class="c">4</span><span class="btn p">Approve and build</span><span class="btn">Shelve</span><span style="margin-left:auto;font:11px var(--sans);color:var(--g5)">Schema: S3's pick</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes"><ol>
+<li><b>Orch column, left, the same on every run screen.</b> Chat | Terminal toggle in its head (D-255); composer at the foot. After Start the operator lands here, and the composer's placeholder asks "What are you taking on?"; their first message is the goal (D-360). Its width is shared by ideation and the overview so approval does not move it.</li>
+<li><b>Each section renders only when it has content</b>, in S3's order: Intent, Situation, Assumptions, Approach, Blocks, Predicted result, Limits, What needs you, Standing orders. Workers are reachable from the rail and drill-in sheets, not shown here.</li>
+<li><b>The order is the right panel</b>, typeset (the only typeset surface). Intent is the one field the operator writes; the rest renders from orch's file. Blocks carry a check and an optional kill criterion but no owner: the owner is whoever claims the task (D-259).</li>
+<li><b>Approve is pinned</b> at the panel's foot. At approval the panel swaps to the overview in place.</li>
+</ol></div>
+</div>
+</section>
+
+<!-- 3 RUNNING -->
+<section id="s3">
+<h2>3 · Running overview</h2>
+<p class="owner">Behaviour: S5 (WP-44), which also owns the shell itself. Decisions: D-254, D-265.</p>
+<div class="row">
+<div class="win">
+  <div class="title"><span class="lights"><i></i><i></i><i></i></span>fleetor · my-repo · run 14:02</div>
+  <div class="body">
+    <aside class="rail">
+      <div class="wm">fLeetor</div>
+      <div class="rl">Projects</div>
+      <div class="proj">my-repo</div>
+      <div class="run on"><i class="dot live"></i>Rate limiter <span class="t">14:02</span></div>
+      <div class="run"><i class="dot"></i>Auth cleanup <span class="t">Tue</span></div>
+            <div class="spacer"></div>
+      <div class="nav">Tasks</div><div class="nav">Feed</div><div class="nav">Integration</div><div class="nav">Scoreboard</div><div class="nav">Settings</div>
+    </aside>
+    <div class="canvas">
+      <div class="orch">
+        <div class="ph"><b>orch</b><span class="mono">claude-code · opus</span><span class="tog"><span class="on">Chat</span><span>Terminal</span></span></div>
+        <div class="chat">
+          <div class="msg"><div class="who">orch</div><div class="ln l"></div><div class="ln m"></div></div>
+          <div class="tool">fleet done #12 → exit 0 · a3f9c21</div>
+          <div class="msg"><div class="who">orch</div><div class="ln m"></div></div>
+          <div class="msg me"><div class="who">you</div><div class="ln s"></div></div>
+        </div>
+        <div class="compose"><div class="in">Message orch…</div><span class="btn">Send</span></div>
+      </div>
+      <div class="panel">
+        <div class="sec"><div class="sh"><span class="c">1</span>Needs you · 1<span class="btn sm" style="margin-left:auto;text-transform:none;letter-spacing:0">Stop fleet</span></div>
+          <div class="ny"><div><b style="font-size:12px">Assumption broke: Redis is not available in CI</b><br><small>from worker-2 · trigger in the order · decide: allow in-memory fallback?</small></div><span class="btn sm">Resolve</span></div>
+        </div>
+        <div class="sec"><div class="sh"><span class="c">2</span>Activity · last 90 m</div>
+          <div class="lanes">
+            <span>orch</span><div class="lane"><i class="wk" style="width:8%"></i><i class="id" style="width:22%"></i><i class="wk" style="width:30%"></i><i class="id" style="width:40%"></i></div>
+            <span>worker-1</span><div class="lane"><i class="wk" style="width:55%"></i><i class="qt" style="width:8%"></i><i class="wk" style="width:37%"></i></div>
+            <span>worker-2</span><div class="lane"><i class="wk" style="width:38%"></i><i class="id" style="width:8%"></i><i class="wk" style="width:34%"></i><i class="ny" style="width:20%"></i></div>
+            <span>worker-3</span><div class="lane"><i class="wk" style="width:25%"></i><i class="qt" style="width:16%"></i><i class="wk" style="width:29%"></i><i class="id" style="width:30%"></i></div>
+            <div class="axis"><span>−90 m</span><span>−60 m</span><span>−30 m</span><span>now</span></div>
+          </div>
+        </div>
+        <div class="sec"><div class="sh"><span class="c">3</span>Goal · 2 of 5 blocks accepted</div>
+          <div class="ln l" style="margin-top:2px"></div>
+          <div class="tiles">
+            <div class="tile acc"><span>Token bucket</span><span class="bo"><span>worker-1</span><span>accepted</span></span></div>
+            <div class="tile acc"><span>Quota headers</span><span class="bo"><span>worker-3</span><span>accepted</span></span></div>
+            <div class="tile hot"><span>Redis store</span><span class="bo"><span>worker-2</span><span class="strip"><i class="f"></i><i></i><i></i><i></i></span></span></div>
+            <div class="tile"><span>Config reload</span><span class="bo"><span>worker-1</span><span class="strip"><i class="f"></i><i class="f"></i><i></i><i></i></span></span></div>
+            <div class="tile todo"><span>Load test</span><span class="bo"><span>unclaimed</span><span></span></span></div>
+          </div>
+        </div>
+        <div class="sec" style="flex:1"><div class="sh"><span class="c">4</span>Seats · orch + 3</div>
+          <div class="seat"><span><b>worker-1</b> <span class="mono">codex · gpt</span></span><span>working</span><span>#12 config reload</span><span class="strip"><i class="f"></i><i class="f"></i><i></i><i></i></span><span></span><span class="sub">talks with orch 4 · worker-3 2</span></div>
+          <div class="seat"><span><b>worker-2</b> <span class="mono">cc · sonnet</span></span><span style="font-weight:700">waiting</span><span>#14 Redis store</span><span class="strip"><i class="f"></i><i></i><i></i><i></i></span><span></span><span class="sub">talks with orch 2 · overlaps worker-3 · src/limit/store.rs</span></div>
+          <div class="seat"><span><b>worker-3</b> <span class="mono">opencode · kimi</span></span><span>idle</span><span>#13 headers</span><span class="strip"><i class="f"></i><i class="f"></i><i class="f"></i><i></i></span><span></span><span class="sub">talks with worker-1 2 · overlaps worker-2 · src/limit/store.rs</span></div>
+          <div style="font-size:11px;color:var(--g5);margin-top:8px"><span class="c">5</span>Click a row or tile to drill in (sheet)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes"><ol>
+<li><b>Needs-you first</b>, with Stop fleet (neutral) in its head. Empty means one quiet line. Each item names the source seat, the decision asked and one action (S5's needs-you contract).</li>
+<li><b>Activity:</b> one lane per seat over the last 90 minutes, from <span class="mono">attention.jsonl</span>: working, idle, quiet (hatched), needs-you. Message stems join sender to receiver (S5's mockup).</li>
+<li><b>Goal:</b> the intent, then one tile per order block. Filled is accepted, outlined is in progress with its stage strip, dashed is not started; a tile whose owner waits on the operator takes the needs-you outline.</li>
+<li><b>One row per seat:</b> harness and model, attention word, current task, stage strip, and a second line with who it talks with and any overlap (D-265). Seats orch added are marked.</li>
+<li><b>Drill-in is a sheet</b> (3b). Four actions only: message orch, resolve, drill in, Stop fleet. Passed states are ink, never coloured (D-382).</li>
+</ol></div>
+</div>
+</section>
+
+<!-- 3b SHEET -->
+<section id="s3b">
+<h2>3b · Drill-in sheet over the overview</h2>
+<p class="owner">The sheet primitive: S5 (its mockup <span class="mono">wp-44-mockup.html</span>). Its contents: S5 (pane), S3 (worktree viewer slot), task page (existing).</p>
+<div class="row">
+<div class="win">
+  <div class="title"><span class="lights"><i></i><i></i><i></i></span>fleetor · my-repo · run 14:02</div>
+  <div class="body">
+    <aside class="rail">
+      <div class="wm">fLeetor</div>
+      <div class="rl">Projects</div>
+      <div class="proj">my-repo</div>
+      <div class="run on"><i class="dot live"></i>Rate limiter <span class="t">14:02</span></div>
+      <div class="spacer"></div>
+      <div class="nav">Tasks</div><div class="nav">Feed</div><div class="nav">Integration</div><div class="nav">Scoreboard</div><div class="nav">Settings</div>
+    </aside>
+    <div class="canvas">
+      <div class="orch"><div class="ph"><b>orch</b></div><div class="chat"><div class="msg"><div class="ln l"></div></div></div><div></div></div>
+      <div class="panel"><div class="sec"><div class="ln m"></div></div></div>
+    </div>
+  </div>
+  <div class="scrim"></div>
+  <div class="sheet">
+    <div class="ph"><span class="c">1</span><span style="color:var(--g4)">←</span><b>worker-2</b><span class="mono">claude-code · sonnet · #14 Redis store</span><span class="tog"><span class="on">Chat</span><span>Terminal</span></span><span class="btn sm" style="margin-left:8px">Esc</span></div>
+    <div style="display:grid;grid-template-columns:1fr 40%;flex:1;min-height:0">
+      <div class="chat"><div class="msg"><div class="who">worker-2</div><div class="ln l"></div><div class="ln m"></div></div><div class="tool">cargo test rate_limit → exit 101</div><div class="msg"><div class="who">worker-2</div><div class="ln m"></div></div></div>
+      <div style="border-left:1px solid var(--worker-3);padding:12px"><div class="sh"><span class="c">2</span>Worktree viewer slot · Chat mode</div><div class="chip">design/limiter.html</div><div class="chip">notes.md</div><div class="ln l"></div><div class="ln m"></div><div class="ln l"></div></div>
+    </div>
+    <div class="compose"><span class="c">3</span><div class="in">Message worker-2…</div><span class="btn">Send</span></div>
+  </div>
+</div>
+<div class="notes"><ol>
+<li><b>A seat's sheet is about 60% of the canvas</b>, so orch stays fully readable beside it. Sheets keep a back stack: opening a task from here pushes onto the same sheet, ← pops, Esc pops one level.</li>
+<li><b>Side slot</b> for S3's worktree viewer (D-264), shown in Chat mode.</li>
+<li><b>A composer for this seat</b> at the sheet's foot; Chat | Terminal in its head (D-255).</li>
+</ol></div>
+</div>
+</section>
+
+<!-- 4 REVIEW -->
+<section id="s4">
+<h2>4 · After-run review</h2>
+<p class="owner">Behaviour: S6 (WP-45). Decisions: D-256, D-266, D-092.</p>
+<div class="row">
+<div class="win">
+  <div class="title"><span class="lights"><i></i><i></i><i></i></span>fleetor · my-repo · run 14:02 · ended</div>
+  <div class="body">
+    <aside class="rail">
+      <div class="wm">fLeetor</div>
+      <div class="rl">Projects</div>
+      <div class="proj">my-repo</div>
+      <div class="run on"><i class="dot"></i>Rate limiter <span class="t">14:02</span></div>
+      <div class="spacer"></div>
+      <div class="nav">Tasks</div><div class="nav">Feed</div><div class="nav">Integration</div><div class="nav">Scoreboard</div><div class="nav">Settings</div>
+    </aside>
+    <div class="canvas"><div class="orch"><div class="ph"><b>orch</b></div><div></div><div></div></div><div class="panel"></div></div>
+  </div>
+  <div class="scrim"></div>
+  <div class="sheet wide">
+    <div class="ph"><b>Review · Rate limiter for the gateway</b><span class="mono">ended 15:21 · 1 h 19 m</span><span class="btn sm" style="margin-left:auto">Close</span></div>
+    <div style="overflow:hidden">
+      <div class="sec"><div class="sh"><span class="c">1</span>Order against outcome</div>
+        <div class="rv"><span>Requests over quota get 429</span><span class="tag">receipt</span><span class="mono" style="font-size:11px">cargo test limit · exit 0 · a3f9c21</span></div>
+        <div class="rv"><span>Per-tenant config reload</span><span class="tag">receipt</span><span class="mono" style="font-size:11px">cargo test reload · exit 0 · 9be0d14</span></div>
+        <div class="rv"><span style="font-weight:700">Redis store in CI</span><span class="tag" style="border-color:var(--hl);font-weight:700">gap</span><span class="ln m" style="margin:0"></span></div>
+      </div>
+      <div class="sec"><div class="sh"><span class="c">2</span>Process and outcome, rated apart</div><div class="rate"><div><div class="sh">Process</div><div class="ln m"></div></div><div><div class="sh">Outcome</div><div class="ln s"></div></div></div></div>
+      <div class="sec"><div class="sh"><span class="c">3</span>Findings</div>
+        <div class="find"><span class="ln l"></span><span class="btn sm">Accept as standing order</span></div>
+        <div class="find"><span class="ln m"></span><span class="btn sm">Accept as standing order</span></div>
+        <div class="find" style="color:var(--g5);font-size:11px">Also: rework 2 · interventions 1 · blocks never closed 1 · duplicated files 0 · silent seats 0</div>
+      </div>
+      <div class="sec" style="display:flex;align-items:center;gap:10px"><span class="c">4</span><span style="font-size:12px"><span class="mono">fleet/&lt;session&gt;/integration</span> → main · prediction: <span class="mono">clean</span></span><span class="btn p" style="margin-left:auto">Land to trunk</span></div>
+    </div>
+  </div>
+</div>
+<div class="notes"><ol>
+<li><b>A wide sheet over the ended run</b>, read top to bottom like a debrief. Each end-state line shows its receipt in mono, or a named gap. The gap is the one outlined row.</li>
+<li><b>Process and outcome side by side</b>, so a lucky pass is visible.</li>
+<li><b>Findings with one action each</b>; accepted ones become standing orders. Counts of the failure modes sit underneath as one line.</li>
+<li><b>Land to trunk</b> at the foot, after the conflict prediction (D-266). It is the sheet's only primary button, and the only moment the operator's folder changes (D-362).</li>
+</ol></div>
+</div>
+</section>
+
+<!-- 5 HOME -->
+<section id="s5">
+<h2>5 · Returning home</h2>
+<p class="owner">Behaviour: S8 (WP-46, its mockup <span class="mono">wp-46-mockup.html</span>). Decisions: D-257.</p>
+<div class="row">
+<div class="win">
+  <div class="title"><span class="lights"><i></i><i></i><i></i></span>fleetor · my-repo</div>
+  <div class="body">
+    <aside class="rail">
+      <div class="wm">fLeetor</div>
+      <div class="rl">Projects</div>
+      <div class="proj">my-repo</div>
+      <div class="run"><i class="dot"></i>Rate limiter <span class="t">14:02</span></div>
+      <div class="run"><i class="dot"></i>Auth cleanup <span class="t">Tue</span></div>
+            <div class="spacer"></div>
+      <div class="nav">Tasks</div><div class="nav">Feed</div><div class="nav">Integration</div><div class="nav">Scoreboard</div><div class="nav">Settings</div>
+    </aside>
+    <main class="home">
+      <div class="card">
+        <div style="display:flex;align-items:baseline;gap:10px"><span class="c">1</span><h3>Rate limiter for the gateway</h3><span class="meta" style="margin-left:auto">ended yesterday 15:21 · 1 h 19 m · reopened 1×</span></div>
+        <div class="handoff"><span class="c">2</span>orch: <span class="ln l" style="display:inline-block;width:70%;vertical-align:middle;margin:0"></span></div>
+        <div><span class="chip">done <span class="mono">4</span></span><span class="chip">open <span class="mono">1</span></span><span class="chip">dropped <span class="mono">0</span></span><span class="chip">receipts passed <span class="mono">4</span></span><span class="chip">integration commits <span class="mono">6</span></span></div>
+        <div><span class="chip mono">orch cc·opus</span><span class="chip mono">worker-1 codex</span><span class="chip mono">worker-2 cc·sonnet</span><span class="chip mono">worker-3 opencode</span><span class="chip mono">worker-4 cc·haiku · added</span></div>
+        <div style="display:flex;gap:8px;align-items:center"><span class="c">3</span><span class="btn p">Continue this goal</span><span class="btn">New goal</span><a style="font-size:12px;margin-left:8px;text-decoration:underline">Read the review</a></div>
+      </div>
+      <div class="hist"><div class="sh"><span class="c">4</span>History</div>
+        <div class="hrow"><span>Auth cleanup</span><span class="mono" style="font-size:11px">Tue 10:40</span><span class="mono" style="font-size:11px">3 done · 0 open</span><span class="btn sm">Open</span></div>
+        <div class="hrow"><span>Flaky test sweep</span><span class="mono" style="font-size:11px">Dec 18</span><span class="mono" style="font-size:11px">5 done · 2 open</span><span class="btn sm">Open</span></div>
+        <div class="hrow" style="color:var(--g5)"><span>Old prototype · can't reopen: worktree deleted</span><span class="mono" style="font-size:11px">Dec 11</span><span class="mono" style="font-size:11px">2 done</span><span></span></div>
+      </div>
+    </main>
+  </div>
+</div>
+<div class="notes"><ol>
+<li><b>The last run leads</b>, as one card on the canvas; no orch column because no fleet is running. States S8 owns: normal, "can't continue" (reason line, New goal primary), and "running now" (only "Go to the fleet").</li>
+<li><b>The handoff</b> is orch's last message to the operator, quoted.</li>
+<li><b>Continue is the primary action</b>; it lands on the phase the run was left in (screen 2 or 3), with an unsent draft in orch's composer, outlined in the aware colour (gold), since nothing is sent until the operator sends it.</li>
+<li><b>History below</b>, one row per lineage; rows that cannot reopen say why and offer no Open. Deleting confirms in a sheet.</li>
+</ol></div>
+</div>
+</section>
+
+<section>
+<h2>Shared structure, for every owner</h2>
+<div class="notes" style="max-width:820px"><ol>
+<li><b>Rail (<span class="mono">--rail-w</span>, collapses with Cmd+B):</b> wordmark, the current project and its runs (no project switching, D-381) (live dot on a running one), then a lower group for Tasks, Feed, Integration, Scoreboard and Settings.</li>
+<li><b>Canvas:</b> the orch column on the left at a fixed share, and one right panel that swaps by phase: order during ideation, overview while running. With no fleet running, the canvas holds a single centred column (screens 1 and 5).</li>
+<li><b>Sheets:</b> slide from the right over the canvas, never over the rail; one at a time, with a back stack (← pops, Esc pops one level). Two widths: a seat's sheet is about 60% of the canvas (<span class="mono">--sheet-w</span>) so orch stays readable; rail views (Tasks, Feed, Integration, Scoreboard) and the review are wide (<span class="mono">--sheet-w-wide</span>) and leave a sliver of orch visible, so its prompts are never fully hidden. Also used for "change" on the fleet line and delete confirms.</li>
+<li><b>Title bar:</b> <span class="mono">fleetor · &lt;repo&gt; · run &lt;HH:MM&gt;</span> (D-119), after the traffic lights.</li>
+<li><b>Needs-you is the only emphasis.</b> In these wireframes it is the dark outline; in the style tiles it becomes colour.</li>
+</ol></div>
+</section>
+</div>
+</body>
+</html>

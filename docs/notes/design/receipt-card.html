@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fLeetor receipt card (L12)</title>
+<style>
+:root{--sans:system-ui,-apple-system,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace;--serif:ui-serif,"New York",Georgia,serif}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e4da;color:#2b2318;font:15px/1.5 var(--sans)}
+.page{max-width:1300px;margin:0 auto;padding:30px 24px 80px}
+h1{font-size:26px;margin:0 0 4px}
+.lede{max-width:900px;color:#453c30;margin:0 0 22px}
+h2{font-size:18px;margin:30px 0 10px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.spec{max-width:900px;font-size:14px;color:#453c30}
+.spec li{margin:0 0 6px}
+code{font:12.5px var(--mono)}
+/* export size 1200 x 675 (16:9), drawn here at half scale */
+.rc{width:600px;height:337.5px;border-radius:12px;padding:28px 32px;display:flex;flex-direction:column;background:#201d18;color:#e9e7e2;border:1px solid #383229;--dim:#c2baae;--mute:#b6aa96;--ln:#383229}
+.rc.lt{background:#fffaf2;color:#2b2318;border-color:#d9c9a8;--dim:#453c30;--mute:#5a5244;--ln:#d9c9a8}
+.top{display:flex;justify-content:space-between;align-items:baseline;font:11px var(--mono);color:var(--mute)}
+.wm{font:650 16px var(--sans);letter-spacing:-.02em;color:inherit}
+h3{font:600 23px/1.25 var(--serif);margin:14px 0 4px}
+.sub{font-size:12.5px;color:var(--dim)}
+.stats{display:flex;gap:28px;margin-top:auto}
+.stats div{display:flex;flex-direction:column}
+.stats b{font:600 22px var(--mono)}
+.stats span{font-size:11px;color:var(--mute)}
+.rec{margin-top:auto;border:1px solid var(--ln);border-radius:6px;padding:10px 12px;display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font:12px var(--mono)}
+.rec .k{color:var(--mute);font-family:var(--sans);font-size:11px}
+.rec .ok::before{content:"✓ ";}
+.foot{display:flex;justify-content:space-between;margin-top:14px;padding-top:10px;border-top:1px solid var(--ln);font:10.5px var(--mono);color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Receipt card (L12)</h1>
+<p class="lede">A shareable image of what a task or a run actually proved, made on the operator's Mac with no server (D-262). Two kinds: a task card from a task page, and a run card from the after-run review. Drawn at half of the 1200 × 675 export size. Ink only: passed is a tick in ink (D-382), never green.</p>
+
+<h2>Task card</h2>
+<div class="row">
+<div class="rc"><div class="top"><span class="wm">fLeetor</span><span>task receipt · 2026-12-23 14:51</span></div>
+ <h3>#12 Token bucket per tenant</h3><div class="sub">gateway · Rate limiter for the gateway · worker-1 on Claude Code · sonnet</div>
+ <div class="rec"><span class="k">check</span><span>cargo test limit::bucket</span><span class="k">exit</span><span class="ok">0</span><span class="k">commit</span><span>a3f9c21 on fleet/rate-limiter/integration</span></div>
+ <div class="foot"><span>claimed 14:06 · done 14:51</span><span>accepted: receipt passed, merged</span></div></div>
+<div class="rc lt"><div class="top"><span class="wm">fLeetor</span><span>task receipt · 2026-12-23 14:51</span></div>
+ <h3>#12 Token bucket per tenant</h3><div class="sub">gateway · Rate limiter for the gateway · worker-1 on Claude Code · sonnet</div>
+ <div class="rec"><span class="k">check</span><span>cargo test limit::bucket</span><span class="k">exit</span><span class="ok">0</span><span class="k">commit</span><span>a3f9c21 on fleet/rate-limiter/integration</span></div>
+ <div class="foot"><span>claimed 14:06 · done 14:51</span><span>accepted: receipt passed, merged</span></div></div>
+</div>
+
+<h2>Run card</h2>
+<div class="row">
+<div class="rc"><div class="top"><span class="wm">fLeetor</span><span>run receipt · 2026-12-23</span></div>
+ <h3>Rate limiter for the gateway</h3><div class="sub">gateway · orch + 3 · Claude Code, codex, opencode</div>
+ <div class="stats"><div><b>4/5</b><span>end-state lines met</span></div><div><b>4</b><span>receipts passed</span></div><div><b>6</b><span>commits landed</span></div><div><b>1 h 19 m</b><span>start to land</span></div></div>
+ <div class="foot"><span>cargo test limit::bucket · exit 0 · a3f9c21</span><span>+3 receipts</span></div></div>
+<div class="rc lt"><div class="top"><span class="wm">fLeetor</span><span>run receipt · 2026-12-23</span></div>
+ <h3>Rate limiter for the gateway</h3><div class="sub">gateway · orch + 3 · Claude Code, codex, opencode</div>
+ <div class="stats"><div><b>4/5</b><span>end-state lines met</span></div><div><b>4</b><span>receipts passed</span></div><div><b>6</b><span>commits landed</span></div><div><b>1 h 19 m</b><span>start to land</span></div></div>
+ <div class="foot"><span>cargo test limit::bucket · exit 0 · a3f9c21</span><span>+3 receipts</span></div></div>
+</div>
+
+<h2>Rules for the app</h2>
+<ul class="spec">
+<li><b>Where:</b> "Share card" on a task page (task card) and in the after-run review's head (run card). It opens a sheet with the preview, a Dark | Light choice, <b>Save image…</b> (native save dialog, PNG, 1200 × 675 at 2×) and <b>Copy image</b>.</li>
+<li><b>What it shows:</b> only facts the app recorded: task or goal title, repo name, seats and harnesses, the receipt's check command, exit code and commit, times, counts. No cost, no model ranking, no claim that the code is correct.</li>
+<li><b>What it never shows:</b> file contents, paths outside the repo, diffs, prompts, or anything from a transcript. The repo name is the folder's name; the operator can hide it with one toggle before saving.</li>
+<li><b>Only accepted work earns a tick.</b> A task whose receipt failed or whose commit has not merged shows its exit code without a tick and says "not accepted yet".</li>
+<li><b>Local only:</b> the image is drawn on the Mac and written where the operator chooses; nothing is uploaded (D-262).</li>
+</ul>
+</div>
+</body>
+</html>
