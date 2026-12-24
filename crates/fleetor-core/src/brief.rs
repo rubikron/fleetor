@@ -245,8 +245,24 @@ pub fn render_worker(
 /// not `format!`: a template read from disk is not a literal, and prose that
 /// happens to contain a brace must not be an error the operator has to debug.
 pub fn render(template: &str, vars: &[(&str, &str)]) -> String {
-    vars.iter()
-        .fold(template.to_string(), |acc, (name, value)| acc.replace(&format!("{{{name}}}"), value))
+    vars.iter().fold(strip_sections(template), |acc, (name, value)| {
+        acc.replace(&format!("{{{name}}}"), value)
+    })
+}
+
+/// The sections other launch sessions own in the briefs (launch-sessions.md).
+pub const SECTIONS: [&str; 3] = ["order", "limits", "diagrams"];
+
+/// Drops `<!-- section:x -->` and `<!-- /section:x -->` lines; what sits between stays.
+fn strip_sections(template: &str) -> String {
+    template
+        .split_inclusive('\n')
+        .filter(|line| {
+            let t = line.trim();
+            !(t.starts_with("<!-- section:") || t.starts_with("<!-- /section:"))
+                || !t.ends_with("-->")
+        })
+        .collect()
 }
 
 // --- validation ---------------------------------------------------------------
@@ -1219,5 +1235,27 @@ mod tests {
     fn a_brace_in_prose_survives_rendering() {
         let rendered = render("use {me} for `Vec<{}>` and {unknown}", &[("me", "worker-1")]);
         assert_eq!(rendered, "use worker-1 for `Vec<{}>` and {unknown}");
+    }
+
+    /// S3 and S4 write only inside these markers; agents never see the markers.
+    #[test]
+    fn both_templates_carry_every_section_and_briefs_drop_the_markers() {
+        for template in [DEFAULT_ORCH, DEFAULT_WORKER] {
+            for name in SECTIONS {
+                let open = template.find(&format!("<!-- section:{name} -->\n"));
+                let close = template.find(&format!("<!-- /section:{name} -->\n"));
+                assert!(open.is_some() && open < close, "section {name} is paired");
+            }
+        }
+        let orch = orch_brief(&roster(), CWD, BRANCH);
+        let worker = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
+        for brief in [orch, worker] {
+            assert!(!brief.contains("section:"));
+            assert!(!brief.contains("\n\n\n"), "an empty section leaves no gap");
+        }
+        assert_eq!(
+            render("a\n<!-- section:order -->\nkept\n<!-- /section:order -->\nb", &[]),
+            "a\nkept\nb"
+        );
     }
 }

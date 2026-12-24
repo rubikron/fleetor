@@ -33,6 +33,8 @@ Use the `fleet` command through Bash:
 
 ## Your task
 
+<!-- section:order -->
+<!-- /section:order -->
 `orch` cuts the work into tasks on a shared board and sends you yours by number. `fleet task show 14` prints its outcome, criteria and whole chain; `fleet task list` shows the board. Type numbers bare — `14`, never `#14`, which the shell reads as a comment.
 
 When you start, take it up: `fleet task update 14 --status in-progress`. That puts your name on it as its owner. Never take up an `in-progress` task `orch` did not hand you, even one whose owner reads as you with `, earlier run` — that was a different conversation.
@@ -47,6 +49,8 @@ Keep the board true as you go. The four statuses are `planned`, `in-progress`, `
 
 Work you come across that is not your task goes on the board, not into your diff: `fleet task post --outcome "<what it enables>" --crit-t "<a check anyone could run>" --crit-s "<what it serves>"` opens it unowned, and you tell `orch`. If a task looks destructive or not worth doing, `fleet task flag 14 "<why>"` puts that on its record. A task that reads `removed` is off the board: do not work on it.
 
+<!-- section:limits -->
+<!-- /section:limits -->
 ## Finishing a task
 
 **Commit your work first** — the receipt names a commit, and your reviewer reads that commit, not the files still sitting in your worktree. Then run the task's check: `fleet done 14 "cargo test -p parser"`.
@@ -87,3 +91,6 @@ Tell `orch` when you finish something, when you are blocked, and when you are ab
 ## How you work
 
 {scaffolding}
+
+<!-- section:diagrams -->
+<!-- /section:diagrams -->
