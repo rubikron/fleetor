@@ -27,8 +27,12 @@ pub struct Choice {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "to", rename_all = "snake_case")]
 pub enum Link {
-    Terminal { seat: PaneId },
-    Task { number: u64 },
+    Terminal {
+        seat: PaneId,
+    },
+    Task {
+        number: u64,
+    },
     Order {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         section: Option<String>,
@@ -68,7 +72,9 @@ pub fn open_items(lines: impl IntoIterator<Item = Line>) -> Vec<Item> {
                 open.retain(|i| i.key != item.key);
                 open.push(item);
             }
-            Line::Resolved { key, .. } | Line::Withdrawn { key, .. } => open.retain(|i| i.key != key),
+            Line::Resolved { key, .. } | Line::Withdrawn { key, .. } => {
+                open.retain(|i| i.key != key)
+            }
         }
     }
     open
@@ -85,7 +91,11 @@ mod tests {
             seat: None,
             text: text.into(),
             ask: None,
-            choices: vec![Choice { id: "raise-60".into(), label: "Raise to $60".into(), draft: None }],
+            choices: vec![Choice {
+                id: "raise-60".into(),
+                label: "Raise to $60".into(),
+                draft: None,
+            }],
             link: None,
             raised_ms: 1,
         }
@@ -103,7 +113,12 @@ mod tests {
         assert_eq!(open.len(), 1, "a re-raise must not add a second item");
         assert_eq!(open[0].text, "$60 of $60", "a re-raise replaces the text");
         let mut more = lines;
-        more.push(Line::Resolved { at: 5, key: "limit:spend".into(), choice: "raise-60".into(), note: None });
+        more.push(Line::Resolved {
+            at: 5,
+            key: "limit:spend".into(),
+            choice: "raise-60".into(),
+            note: None,
+        });
         assert!(open_items(more).is_empty());
     }
 
@@ -111,7 +126,11 @@ mod tests {
     fn lines_spell_the_contracts_json() {
         let raised = Line::Raised {
             at: 7,
-            item: Item { link: Some(Link::Terminal { seat: PaneId::Worker(2) }), seat: Some(PaneId::Worker(2)), ..item("k", "t") },
+            item: Item {
+                link: Some(Link::Terminal { seat: PaneId::Worker(2) }),
+                seat: Some(PaneId::Worker(2)),
+                ..item("k", "t")
+            },
         };
         let json = serde_json::to_value(&raised).unwrap();
         assert_eq!(json["event"], "raised");

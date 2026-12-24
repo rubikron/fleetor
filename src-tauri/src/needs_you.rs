@@ -9,8 +9,8 @@ use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-pub use fleetor_core::needs_you::{Choice, Item, Kind, Line, Link};
 use fleetor_core::needs_you::open_items;
+pub use fleetor_core::needs_you::{Choice, Item, Kind, Line, Link};
 
 pub const FILE: &str = "needs-you.jsonl";
 
@@ -79,11 +79,21 @@ impl Log {
         Ok(true)
     }
 
-    pub fn resolve(&self, key: &str, choice: &str, note: Option<String>) -> Result<Resolution, String> {
+    pub fn resolve(
+        &self,
+        key: &str,
+        choice: &str,
+        note: Option<String>,
+    ) -> Result<Resolution, String> {
         if !self.open()?.iter().any(|i| i.key == key) {
             return Err(format!("no open needs-you item `{key}`"));
         }
-        let line = Line::Resolved { at: now_ms(), key: key.to_string(), choice: choice.to_string(), note: note.clone() };
+        let line = Line::Resolved {
+            at: now_ms(),
+            key: key.to_string(),
+            choice: choice.to_string(),
+            note: note.clone(),
+        };
         self.append(&line)?;
         Ok(Resolution { key: key.to_string(), choice: choice.to_string(), note })
     }
@@ -182,7 +192,11 @@ mod tests {
             seat: None,
             text: text.into(),
             ask: None,
-            choices: vec![Choice { id: "raise-60".into(), label: "Raise to $60".into(), draft: None }],
+            choices: vec![Choice {
+                id: "raise-60".into(),
+                label: "Raise to $60".into(),
+                draft: None,
+            }],
             link: None,
             raised_ms: 0,
         }
@@ -203,16 +217,27 @@ mod tests {
         assert!(open[0].raised_ms > 0, "raise stamps the time");
 
         assert!(!log.withdraw("amend:9").unwrap());
-        assert_eq!(std::fs::read_to_string(&log.0).unwrap().lines().count(), 2, "withdrawing a closed key writes nothing");
+        assert_eq!(
+            std::fs::read_to_string(&log.0).unwrap().lines().count(),
+            2,
+            "withdrawing a closed key writes nothing"
+        );
 
         assert!(log.resolve("amend:9", "accept", None).is_err());
         let r = log.resolve("limit:spend", "raise-60", Some("one more block".into())).unwrap();
         assert_eq!(r.choice, "raise-60");
         assert!(log.open().unwrap().is_empty());
         let last = std::fs::read_to_string(&log.0).unwrap().lines().last().unwrap().to_string();
-        assert!(last.contains(r#""event":"resolved""#) && last.contains("one more block"), "{last}");
+        assert!(
+            last.contains(r#""event":"resolved""#) && last.contains("one more block"),
+            "{last}"
+        );
         use std::os::unix::fs::PermissionsExt as _;
-        assert_eq!(std::fs::metadata(&log.0).unwrap().permissions().mode() & 0o777, 0o600, "the log is private (D-244)");
+        assert_eq!(
+            std::fs::metadata(&log.0).unwrap().permissions().mode() & 0o777,
+            0o600,
+            "the log is private (D-244)"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
