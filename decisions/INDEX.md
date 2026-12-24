@@ -256,3 +256,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-445](D-445.md) | WP-46 | alive | Home leads with the last lineage's card: orch's last message plus counts as the handoff; opening any History row is Continue on that lineage |
 | [D-446](D-446.md) | WP-46 | alive | deleting a lineage removes its archives, sessions, worktrees and branches, but keeps branches with unlanded work unless the operator ticks a box |
 | [D-447](D-447.md) | WP-46 | alive | a lineage made before D-362's per-fleet clone does not reopen; its History row says so |
+| [D-448](D-448.md) | WP-29 | alive | codex workers also turn off the features 0.167.0 enables by default: in-app and external browser, browser annotation, apps, multi_agent_v2 and the daemon |

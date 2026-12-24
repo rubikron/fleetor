@@ -339,6 +339,14 @@ const WORKER_FEATURE_OVERRIDES: &[(&str, &str)] = &[
     ("features.computer_use", "false"),
     // And the same reach under the vendor's in-app name for it.
     ("features.in_app_local_automation", "false"),
+    // On by default in 0.167.0 (D-448): more browser reach, the vendor's connected
+    // apps, the second subagent generation, and a daemon that outlives the pane.
+    ("features.in_app_browser", "false"),
+    ("features.browser_use_external", "false"),
+    ("features.browser_annotation_api", "false"),
+    ("features.apps", "false"),
+    ("features.multi_agent_v2", "false"),
+    ("features.daemon_auto_start", "false"),
 ];
 
 /// Codex runs a command as `zsh -lc` unless this is false, and a login shell on a
@@ -2081,10 +2089,11 @@ const TRUST_WHY: &str =
      your `~/.codex` is untouched, and what the pane may write is still bounded by the \
      sandbox, not by this key";
 
-/// Why the four features are off, and the one seat they are not off on.
+/// Why these features are off, and the one seat they are not off on.
 const FEATURES_WHY: &str =
     "the sandbox bounds the filesystem and the network, and it does not bound a pane \
-     driving a browser or a desktop, or one fanning out into threads the run manifest \
+     driving a browser or a desktop, reaching the vendor's connected apps, leaving a \
+     daemon running after it is killed, or fanning out into threads the run manifest \
      never sees. Your orchestrator keeps this flag — it is your own pane";
 
 /// The pane this seed is for, by name.
@@ -4075,7 +4084,7 @@ writable_roots = [{:?}, {:?}]
     }
 
     #[test]
-    fn the_four_features_are_off_on_a_worker_and_untouched_on_the_orchestrator() {
+    fn the_fenced_features_are_off_on_a_worker_and_untouched_on_the_orchestrator() {
         // **C21, both halves.** The sandbox bounds the filesystem and the network;
         // it does not bound a pane driving a browser or a desktop, and it does not
         // bound a pane fanning out into threads the run manifest never sees — the
@@ -4105,8 +4114,9 @@ writable_roots = [{:?}, {:?}]
                 "the orchestrator is the operator's own pane and `{key}` is theirs to set",
             );
         }
-        // Four features, five rows: `browser_use` carries its full-CDP companion.
-        assert_eq!(WORKER_FEATURE_OVERRIDES.len(), 5);
+        // C21's four (five rows: `browser_use` carries its full-CDP companion),
+        // plus the six 0.167.0 enables by default (D-448).
+        assert_eq!(WORKER_FEATURE_OVERRIDES.len(), 11);
     }
 
     #[test]
