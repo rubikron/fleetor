@@ -63,3 +63,24 @@ export interface Review {
   findings: Finding[];
   counts: ReviewCounts;
 }
+
+export interface StandingOrderEntry {
+  id: string;
+  text: string;
+  check?: string;
+  from_run: string;
+  at: number;
+  retired_at?: number;
+}
+
+export interface StandingOrdersView {
+  project: string;
+  orders: StandingOrderEntry[];
+}
+
+/// What the sheet needs to accept and retire standing orders; the dev route fakes it.
+export interface StandingOrders {
+  view: StandingOrdersView | null;
+  add: (text: string, check: string | null) => Promise<void>;
+  retire: (order: string) => Promise<void>;
+}

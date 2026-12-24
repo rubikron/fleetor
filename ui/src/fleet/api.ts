@@ -7,6 +7,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { NeedsYouItem } from "./needsYou";
 import type { ChatAnswer, ChatCursor } from "./chat";
 import type { Review } from "./review";
+import type { Review, StandingOrderEntry, StandingOrdersView } from "./review";
 import {
   paneKey,
   type Attention,
@@ -270,6 +271,19 @@ export function runEvents(id: string, after = 0): Promise<FleetEvent[]> {
 /// The after-run review of one archived run (WP-45): counts and facts, written by no agent.
 export function runReview(id: string): Promise<Review> {
   return invoke<Review>("run_review", { id });
+}
+
+/// The standing orders of the project run `id` was against (D-404).
+export function standingOrders(id: string): Promise<StandingOrdersView> {
+  return invoke<StandingOrdersView>("standing_orders_list", { id });
+}
+
+export function addStandingOrder(id: string, text: string, check: string | null): Promise<StandingOrderEntry> {
+  return invoke<StandingOrderEntry>("standing_order_add", { id, text, check });
+}
+
+export function retireStandingOrder(id: string, order: string): Promise<void> {
+  return invoke("standing_order_retire", { id, order });
 }
 
 /// Give a run a name that means something. The only mutable thing about an archive.

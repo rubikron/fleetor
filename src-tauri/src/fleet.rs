@@ -2995,6 +2995,41 @@ pub fn run_review(id: String) -> Result<fleetor_core::review::Review, String> {
     crate::review::archived_review(&runs::runs_dir(layout().root()), &id)
 }
 
+/// The project an archived run was against, for its standing orders.
+fn run_target(id: &str) -> Result<std::path::PathBuf, String> {
+    runs::recorded_target(&runs::runs_dir(layout().root()), id)
+        .ok_or_else(|| format!("run {id} recorded no project"))
+}
+
+#[derive(serde::Serialize)]
+pub struct StandingOrdersView {
+    pub project: String,
+    pub orders: Vec<crate::standing_orders::Entry>,
+}
+
+/// The standing orders of the project run `id` was against (D-404), retired ones included.
+#[tauri::command]
+pub fn standing_orders_list(id: String) -> Result<StandingOrdersView, String> {
+    let target = run_target(&id)?;
+    let project = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    Ok(StandingOrdersView { project, orders: crate::standing_orders::all(&layout(), &target)? })
+}
+
+/// Accept a finding as a standing order. The operator's act; no agent calls this.
+#[tauri::command]
+pub fn standing_order_add(
+    id: String,
+    text: String,
+    check: Option<String>,
+) -> Result<crate::standing_orders::Entry, String> {
+    crate::standing_orders::add(&layout(), &run_target(&id)?, &text, check.as_deref(), &id)
+}
+
+#[tauri::command]
+pub fn standing_order_retire(id: String, order: String) -> Result<(), String> {
+    crate::standing_orders::retire(&layout(), &run_target(&id)?, &order)
+}
+
 /// Replay one archived run's log, for the read-only History views.
 #[tauri::command]
 pub fn run_events(id: String, after: i64) -> Result<Vec<WireEvent>, String> {

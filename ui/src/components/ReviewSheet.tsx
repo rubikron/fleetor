@@ -1,8 +1,8 @@
 // The after-run review (WP-45, D-256, D-403; look per S1's hi-fi, D-305).
 // Evidence in "order against outcome", every verdict once in "outcome and process".
 
-import type { ReactNode } from "react";
-import type { Finding, Review, ReviewCounts, ReviewRow } from "../fleet/review";
+import { useState, type ReactNode } from "react";
+import type { Finding, Review, ReviewCounts, ReviewRow, StandingOrders } from "../fleet/review";
 
 const KIND: Record<Finding["kind"], string> = {
   rework: "Rework",
@@ -66,6 +66,120 @@ function countLine(c: ReviewCounts): [string, number | null][] {
   ];
 }
 
+function Editor({ finding, onSave, onCancel }: { finding: Finding; onSave: (text: string, check: string | null) => Promise<void>; onCancel: () => void }) {
+  const [text, setText] = useState(finding.template);
+  const [check, setCheck] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const save = () => {
+    setSaving(true);
+    onSave(text, check.trim() || null).catch((e) => {
+      setError(String(e));
+      setSaving(false);
+    });
+  };
+  return (
+    <li className="rv-editor">
+      <span className="rv-editor__from">From: {finding.text}</span>
+      <label className="rv-field">
+        Standing order
+        <input className="rv-input" value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+      </label>
+      <label className="rv-field">
+        <span>
+          Check <span className="rv-dim-inline">optional, a command a worker can run</span>
+        </span>
+        <input className="rv-input rv-mono" value={check} onChange={(e) => setCheck(e.target.value)} placeholder="cargo test -p parser" />
+      </label>
+      {error && <span className="rv-error">{error}</span>}
+      <span className="rv-editor__acts">
+        <button className="rv-btn rv-btn--quiet" onClick={onCancel}>
+          Cancel
+        </button>
+        <button className="rv-btn" onClick={save} disabled={saving || !text.trim()}>
+          Save standing order
+        </button>
+      </span>
+    </li>
+  );
+}
+
+function Findings({ findings, orders }: { findings: Finding[]; orders?: StandingOrders }) {
+  const [editing, setEditing] = useState<number | null>(null);
+  const [saved, setSaved] = useState<Set<number>>(() => new Set());
+  if (findings.length === 0) return <p className="rv-dim">Nothing to change: every count below is zero.</p>;
+  return (
+    <ul className="rv-findings">
+      {findings.map((f, i) =>
+        editing === i && orders ? (
+          <Editor
+            key={i}
+            finding={f}
+            onCancel={() => setEditing(null)}
+            onSave={(text, check) =>
+              orders.add(text, check).then(() => {
+                setSaved((s) => new Set(s).add(i));
+                setEditing(null);
+              })
+            }
+          />
+        ) : (
+          <li key={i} className="rv-finding">
+            <span>{f.text}</span>
+            <span className="rv-finding__kind">{KIND[f.kind]}</span>
+            {orders &&
+              (saved.has(i) ? (
+                <span className="rv-finding__saved">Saved</span>
+              ) : (
+                <button className="rv-btn" onClick={() => setEditing(i)}>
+                  Make standing order
+                </button>
+              ))}
+          </li>
+        ),
+      )}
+    </ul>
+  );
+}
+
+function Standing({ orders }: { orders: StandingOrders }) {
+  const [open, setOpen] = useState(false);
+  const view = orders.view;
+  if (!view) return null;
+  const active = view.orders.filter((o) => !o.retired_at);
+  const n = active.length;
+  return (
+    <div className="rv-standing">
+      <p className="rv-standing__line">
+        {n === 0 ? `No standing orders for ${view.project} yet.` : `${n} standing order${n === 1 ? "" : "s"} for ${view.project}.`}{" "}
+        {n > 0 && (
+          <button className="rv-link" onClick={() => setOpen(!open)} aria-expanded={open}>
+            {open ? "Hide" : "Show"}
+          </button>
+        )}
+      </p>
+      {open && (
+        <ul className="rv-findings">
+          {active.map((o) => (
+            <li key={o.id} className="rv-so">
+              <span>
+                {o.text}
+                <span className="rv-so__sub">
+                  {o.check && <span className="rv-mono">{o.check}</span>}
+                  {o.check ? ", " : ""}from run {o.from_run}
+                </span>
+              </span>
+              <button className="rv-btn rv-btn--quiet" onClick={() => void orders.retire(o.id)}>
+                Retire
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function ReviewSheet({
   title,
   meta,
@@ -73,6 +187,7 @@ export function ReviewSheet({
   error,
   onClose,
   headActions,
+  orders,
 }: {
   title: string;
   meta?: string;
@@ -81,6 +196,7 @@ export function ReviewSheet({
   onClose: () => void;
   /// Beside Close, for actions other sessions own (S1's run card).
   headActions?: ReactNode;
+  orders?: StandingOrders;
 }) {
   return (
     <section className="rv" aria-label={`Review of ${title}`}>
@@ -173,18 +289,7 @@ export function ReviewSheet({
 
           <section className="rv-sec">
             <h4>Findings</h4>
-            {review.findings.length === 0 ? (
-              <p className="rv-dim">Nothing to change: every count below is zero.</p>
-            ) : (
-              <ul className="rv-findings">
-                {review.findings.map((f, i) => (
-                  <li key={i} className="rv-finding">
-                    <span>{f.text}</span>
-                    <span className="rv-finding__kind">{KIND[f.kind]}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <Findings findings={review.findings} orders={orders} />
             <p className="rv-counts">
               {countLine(review.counts).map(([label, n]) => (
                 <span key={label}>
@@ -192,6 +297,7 @@ export function ReviewSheet({
                 </span>
               ))}
             </p>
+            {orders && <Standing orders={orders} />}
           </section>
         </div>
       )}

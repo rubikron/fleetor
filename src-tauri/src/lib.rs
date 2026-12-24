@@ -43,6 +43,7 @@ pub mod runs;
 pub mod safe_write;
 pub mod scoreboard;
 pub mod seat_pick;
+pub mod standing_orders;
 pub mod testbed;
 pub mod timeline;
 pub mod worktree_docs;
@@ -218,6 +219,9 @@ pub fn run() {
             fleet::runs_list,
             fleet::run_events,
             fleet::run_review,
+            fleet::standing_orders_list,
+            fleet::standing_order_add,
+            fleet::standing_order_retire,
             fleet::run_rename,
             fleet::run_delete,
             fleet::run_delete_plan,
