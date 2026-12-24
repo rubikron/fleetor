@@ -42,9 +42,10 @@ Colour (the spec's rules)
 - Muted text is still readable. Flag text that looks too faint, in either theme.
 
 Controls
-- Buttons in one row share a height (28 CSS px in panels). Compact bordered buttons: 1 px border, about 5 px radius, no fill. Ghost icon buttons have no border. Only the main action is filled.
+- Buttons in one row share a height (28 CSS px in panels). Compact bordered buttons: 1 px border, about 5 px radius, no fill. Ghost icon buttons have no border.
+- One filled main action per region (a bar, a card, a dialog). A destructive action is bordered, with error-coloured text.
 - Fields and buttons in the same row line up top and bottom.
-- Tabs: the active underline sits on the hairline; inactive tabs are dimmer; tab text doesn't jump in size.
+- Underline tabs (the centre strip, the bottom strip): the active accent underline sits on the hairline. The right panel's pills are fill-only. Inactive tabs are dimmer; tab text doesn't jump in size.
 
 Themes
 - Compare dark against light for the same state: a border or text that disappears, a surface that inverts wrongly, contrast that drops.
