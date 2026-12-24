@@ -656,6 +656,7 @@ export function App() {
           key={`fleet-${generation}`}
           started={started}
           seats={seats}
+          suspended={fleet.suspended}
           statuses={statuses}
           panes={fleet.panes}
           fontSize={zoom.terminalFontSize}

@@ -113,8 +113,8 @@ pub enum Op {
     Order { action: OrderAction },
     /// `fleet roster` — every pane and its state. → [`OpResult::Roster`].
     Roster,
-    /// `fleet seat add --reason "…"` — orch only (D-247). → [`OpResult::Recorded`]
-    /// naming the new pane; nothing is typed into it.
+    /// `fleet seat add|suspend|resume` (D-247, D-335). → [`OpResult::Recorded`]
+    /// naming the pane; nothing is typed into it.
     Seat { action: SeatAction },
     /// The operator's pick on a needs-you item, as its button does (D-380). Operator
     /// only, debug builds (D-346, D-369). → [`OpResult::Recorded`] naming the key.
@@ -129,6 +129,10 @@ pub enum SeatAction {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         asked_by: Option<PaneId>,
     },
+    /// Stop a worker's process and keep its seat (D-335). Orch or the operator.
+    Suspend { pane: PaneId, reason: String },
+    /// Restart a suspended worker on its session; nothing is typed into it (D-335).
+    Resume { pane: PaneId },
 }
 
 /// What `fleet order` does. `Intent`, `Approve` and `Shelve` are the
