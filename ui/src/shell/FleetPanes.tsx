@@ -24,6 +24,8 @@ interface FleetPanesProps {
   started: boolean;
   /// The live workers (D-247); a seat added mid-run mounts here, and its mount spawns it.
   seats: PaneId[];
+  /// Suspended seats (D-335): mounted, never spawned; a resume spawns them.
+  suspended: PaneId[];
   statuses: Record<PaneId, PaneStatus>;
   panes: PaneIdentityMap;
   fontSize: number;
@@ -36,7 +38,7 @@ interface FleetPanesProps {
 }
 
 export function FleetPanes(props: FleetPanesProps) {
-  const { started, seats, statuses, panes, fontSize, theme, onStatus, onRestart, onRegisterFocus, gauges, attention } =
+  const { started, seats, suspended, statuses, panes, fontSize, theme, onStatus, onRestart, onRegisterFocus, gauges, attention } =
     props;
   return (
     <PaneHost
@@ -47,7 +49,7 @@ export function FleetPanes(props: FleetPanesProps) {
             pane={pane}
             label={label}
             scrollback={scrollback}
-            started={started}
+            started={started && !suspended.includes(pane)}
             status={statuses[pane] ?? "idle"}
             identity={panes[pane]}
             fontSize={fontSize}

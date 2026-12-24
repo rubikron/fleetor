@@ -3,11 +3,11 @@
 // simply indexes into it.
 //
 // Registered on `window` in the **capture phase**, exactly like
-// useZoom.ts / useSidebarCollapse.ts: a terminal holds keyboard focus almost
+// useZoom.ts / shell/Frame.tsx: a terminal holds keyboard focus almost
 // always and would otherwise swallow the digit before it bubbles anywhere.
 // Digit1-Digit5 don't collide with the zoom shortcuts (Equal/Minus/Digit0 —
 // see useZoom.ts's isZoomInKey/isZoomOutKey/isZoomResetKey) or with Cmd+B
-// (sidebar — useSidebarCollapse.ts's isSidebarToggleKey).
+// (the sidebar — shell/Frame.tsx).
 //
 // This hook only recognizes the keystroke and reports which pane was asked
 // for; it does not own any navigation state itself (App.tsx already does) — the caller decides what "jump to this pane" means

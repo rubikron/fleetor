@@ -4,6 +4,7 @@
    accent, no blue. Text pairs pass WCAG AA. Kept by S1. */
 
 :root {
+  color-scheme: dark; /* native controls (checkboxes, scrollbars) follow the theme */
   /* Depths (D-307): the chat sits on canvas; the sidebar, right panel and top bars on panel. */
   --rail: #1b1917;
   --titlebar: #1b1917;
@@ -14,6 +15,7 @@
   --chip: #262221; /* inline code */
   --bubble: #282423; /* the operator's own message */
   --paper: #fbf8f3; /* the worktree viewer's page: light in both themes, as agent HTML assumes */
+  --dialog-scrim: rgb(8 6 5 / 0.62); /* behind the New fleet dialog, the one overlay (D-307) */
   --hover: #211f1d;
   --active: #272523;
 
@@ -38,7 +40,7 @@
 
   /* Text and lines keep their names: --fg, --fg-dim, --fg-mute, --border,
      --border-soft. Type keeps --sans, --mono and the --t-* scale. */
-  --serif: ui-serif, "New York", Georgia, serif; /* the order only (D-301) */
+  --serif: ui-serif, "New York", Georgia, serif; /* retired by D-307: the order is sans; removed once unused */
 
   /* Spacing, in rem so it follows zoom. */
   --space-1: 0.125rem;
@@ -72,6 +74,8 @@
 
 /* Signals are deepened, not reused: each is also text, and must pass AA on cream. */
 :root[data-theme="light"] {
+  color-scheme: light;
+  --dialog-scrim: rgb(40 32 24 / 0.28);
   --rail: #f4f1ec;
   --titlebar: #f4f1ec;
   --canvas: #fbf9f6;
