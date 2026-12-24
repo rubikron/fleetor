@@ -13,10 +13,10 @@ import type { ITheme } from "@xterm/xterm";
 // blocks) specifically so it can track whichever of warmTheme/warmThemeLight
 // TerminalPane.tsx currently hands to xterm.
 export const warmTheme: ITheme = {
-  background: "#16110e",
-  foreground: "#eee5dd",
+  background: "#151110",
+  foreground: "#eae8e6",
   cursor: "#c98564",
-  cursorAccent: "#16110e",
+  cursorAccent: "#151110",
   selectionBackground: "#45423d",
   selectionForeground: "#e9e7e2",
 
@@ -50,10 +50,10 @@ export const warmTheme: ITheme = {
 // brightWhite = foreground (darkest, most prominent), mirroring warmTheme's
 // own brightWhite = foreground pattern.
 export const warmThemeLight: ITheme = {
-  background: "#fbf7f3",
-  foreground: "#231b15",
+  background: "#fbf9f6",
+  foreground: "#221d19",
   cursor: "#9f5f39",
-  cursorAccent: "#fbf7f3",
+  cursorAccent: "#fbf9f6",
   selectionBackground: "#ded1b6",
   selectionForeground: "#2b2318",
 
