@@ -652,7 +652,7 @@ pub fn stage(
         }
     }
     lock_down(&dir);
-    for file in [crate::attention_record::FILE, ORDER_FILE] {
+    for file in [crate::attention_record::FILE, ORDER_FILE, crate::needs_you::FILE] {
         let from = shell.join(file);
         if from.is_file() {
             let _ = std::fs::rename(&from, dir.join(file));
@@ -1938,6 +1938,31 @@ mod tests {
         let dir = run_dir(&runs_dir(&root), &id).unwrap();
         assert!(std::fs::read_to_string(dir.join(ORDER_FILE)).unwrap().contains("check"));
         assert!(!shell.join(ORDER_FILE).exists(), "the next run starts with no order");
+    }
+
+    #[test]
+    fn the_needs_you_log_is_archived_with_its_run_and_leaves_the_live_slot() {
+        let root = scratch("needs-you-archive");
+        let shell = root.join("_shell");
+        begin(
+            &shell,
+            1_800_000_000_000,
+            Path::new("/tmp/logstat"),
+            &SessionsId::new("run-1"),
+            None,
+        );
+        write_live(&shell, &["take the parser"]);
+        let line = "{\"event\":\"withdrawn\",\"at\":1,\"key\":\"limit:time\"}\n";
+        std::fs::write(shell.join(crate::needs_you::FILE), line).unwrap();
+        rotate(&shell, &runs_dir(&root), 0);
+
+        let id = list(&runs_dir(&root))[0].id.clone();
+        let dir = run_dir(&runs_dir(&root), &id).unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join(crate::needs_you::FILE)).unwrap(), line);
+        assert!(
+            !shell.join(crate::needs_you::FILE).exists(),
+            "the next run starts with no open items"
+        );
     }
 
     #[test]
