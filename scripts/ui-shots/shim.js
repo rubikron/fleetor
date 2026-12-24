@@ -54,7 +54,10 @@
     fleet_pick_target: () => null,
     fleet_set_target: (a) => a.path,
     fleet_roster: () => fx.roster,
-    fleet_attention: () => fx.attention,
+    fleet_attention: () =>
+      q.get("permission")
+        ? fx.attention.map((a) => (a.pane === q.get("permission") ? { pane: a.pane, state: "permission", text: "Bash · git push origin pdf-export" } : a))
+        : fx.attention,
     fleet_tasks: () => (launched ? taskSet() : fx.idleTasks),
     fleet_integration: () => fx.integrationVariants[q.get("integration")] || fx.integration,
     fleet_stage_git: (a) => fx.stageGit.filter((f) => (a.commits || []).includes(f.commit)),

@@ -39,13 +39,13 @@ const firstLine = (body: string) => {
   return line.length > 140 ? `${line.slice(0, 139)}…` : line;
 };
 
-/// One item per pane that is rate-limited, errored or exited.
+/// One item per pane that is rate-limited, waiting for permission (D-452), errored or exited.
 export function paneItems(attention: AttentionMap): NeedsYouItem[] {
   return needYou(attention).map((a) => ({
     key: `pane:${a.pane}`,
     kind: "pane",
     seat: a.pane,
-    text: a.state,
+    text: a.state === "permission" ? "waiting for permission" : a.state,
     detail: a.text ?? a.error,
     choices: [],
     link: { to: "terminal", seat: a.pane },

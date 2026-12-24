@@ -31,7 +31,7 @@ fn rows_are_setups_and_the_per_lineage_table_is_gone() {
         "claude · claude-opus-4-7",
         ">worker<",
         ">orch<",
-        "confirmed",
+        "accepted",
         "rework",
     ] {
         assert!(html.contains(needle), "the Scoreboard no longer renders `{needle}`:\n{html}");
@@ -91,7 +91,7 @@ fn no_clear_difference_is_worded_only_when_every_interval_overlaps() {
     let html = markup(&all, "populated");
     assert!(
         html.contains(
-            "no clear difference on confirmed between these three setups: their intervals overlap"
+            "no clear difference on accepted between these three setups: their intervals overlap"
         ),
         "{html}"
     );
@@ -351,8 +351,8 @@ fn an_open_row_renders_the_drill_in_blocks() {
     let page = all["drills"]["full"].as_str().expect("markup");
     assert!(page.contains("aria-expanded=\"true\"") && page.contains("▾"), "{page}");
     assert_eq!(html.matches("<li>").count(), 4, "four tasks show before the rest:\n{html}");
-    assert!(html.contains("pill pill--quiet\">confirmed after rework<"), "{html}");
-    assert!(html.contains("pill pill--quiet\">confirmed<"), "{html}");
+    assert!(html.contains("pill pill--quiet\">accepted after rework<"), "{html}");
+    assert!(html.contains("pill pill--quiet\">accepted<"), "{html}");
     assert!(html.contains("pill pill--quiet\">needed rework<"), "{html}");
     assert!(html.contains("pill pill--quiet\">dropped<"), "{html}");
     assert!(!html.contains("an old open task"), "the fifth task waits behind `… 2 more`");
@@ -449,7 +449,7 @@ fn teams(all: &serde_json::Value, key: &str) -> String {
     all["teams"][key].as_str().unwrap_or_else(|| panic!("no teams rendering {key}")).to_string()
 }
 
-const NO_DIFFERENCE: &str = "≈ no clear difference on confirmed — the two intervals overlap";
+const NO_DIFFERENCE: &str = "≈ no clear difference on accepted — the two intervals overlap";
 
 /// **A Teams row is one fleet composition: its name, runs, tasks, both measures, the
 /// interventions and the cost, each cost in the Setups wording** (D-204, D-205).
@@ -464,7 +464,7 @@ fn teams_render_one_row_per_composition_with_its_name_and_measures() {
         ">team<",
         ">runs<",
         ">tasks<",
-        ">confirmed",
+        ">accepted",
         ">rework",
         "interventions",
         "cost per accepted",

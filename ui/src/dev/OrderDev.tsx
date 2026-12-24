@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { OrderPanel } from "../order/OrderPanel";
 import type { Amendment, OrderView } from "../order/types";
 import { useOrder } from "../order/useOrder";
@@ -6,7 +7,7 @@ import { orderFixtures } from "./orderFixtures";
 
 /// `?dev=order&live`: the running fleet's real order.
 function LiveOrder() {
-  const { order, error, busy, approve, shelve, editIntent, accept, reject } = useOrder();
+  const { order, error, busy, approve, shelve, editIntent, accept, reject } = useOrder(() => invoke("fleet_stop"));
   if (!order) return <p style={{ padding: "1rem" }}>{error ?? "Loading the order…"}</p>;
   return (
     <div style={{ width: 620, height: "100%", margin: "0 auto" }}>

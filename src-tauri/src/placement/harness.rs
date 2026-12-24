@@ -1386,6 +1386,12 @@ pub trait Harness: std::fmt::Debug + Send + Sync + 'static {
         None
     }
 
+    /// What an open permission dialog in the pane asks for, from a marker the
+    /// harness's own hook wrote (D-452). `None`: no dialog, or no hook.
+    fn read_permission(&self, _source: &crate::context_gauge::TranscriptSource) -> Option<String> {
+        None
+    }
+
     /// **What this harness's vendor wrote about what a seat spent** (WP-34, D-164).
     ///
     /// `dir` holds one seat's transcripts: an archive's `transcripts/<seat>/`, or a

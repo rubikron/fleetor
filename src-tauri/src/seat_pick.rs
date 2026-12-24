@@ -59,7 +59,7 @@ pub fn pick_seat(
     spread: usize,
 ) -> Option<Pick> {
     if let Some(row) = best(role, available, rows) {
-        let what = if role == Role::Orch { "goals met" } else { "tasks confirmed" };
+        let what = if role == Role::Orch { "goals met" } else { "tasks accepted" };
         return Some(Pick {
             harness: row.harness.clone().unwrap_or_default(),
             model: row.model.clone(),

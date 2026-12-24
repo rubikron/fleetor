@@ -132,6 +132,12 @@ impl GaugeSources {
         source.harness.read_attention(&source, spawned)
     }
 
+    /// What an open permission dialog in this pane asks for (D-452).
+    pub fn permission(&self, pane: PaneId) -> Option<String> {
+        let source = self.0.lock().ok()?.get(&pane).map(|(s, _)| s.clone())?;
+        source.harness.read_permission(&source)
+    }
+
     /// Sample this pane's transcript right now, or `None` if it was never
     /// recorded, has no transcript on disk yet, or the transcript has no
     /// completed turn yet. Re-reads the directory every call rather than

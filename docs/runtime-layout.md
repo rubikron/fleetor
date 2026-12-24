@@ -67,7 +67,7 @@ Everything FLEETOR writes at runtime lives here, and nowhere else — that is Ti
                        receipts made worker commits load-bearing
                        (docs/notes/fence-notes.md)
     cargo/             the fleet's CARGO_HOME (D-069). ONE directory, shared by
-      bin/             all four workers — two concurrent builds serialize on
+      bin/             every worker — two concurrent builds serialize on
                        cargo's own package lock, and the per-worker state that
                        does need splitting (target/) already lives in each
                        worktree. bin/ holds eight shims symlinked to the
@@ -85,7 +85,7 @@ Everything FLEETOR writes at runtime lives here, and nowhere else — that is Ti
 
 Points that bite:
 
-- **The orchestrator is exempt from most of this.** It runs as the operator's own `claude` — their login, their model, their HOME — in the target repo (or the testbed). Only workers get `home/` and worktrees; that asymmetry is the product, not an accident. Since WP-14 it shares exactly one thing with them: a `pane-config/` directory of its own.
+- **The orchestrator is exempt from most of this.** It runs as the operator's own `claude` — their login, their model, their HOME — in its own worktree of the fleet's clone (D-362), or in the testbed when no folder is set. Only workers get `home/` and worktrees; that asymmetry is the product, not an accident. Since WP-14 it shares exactly one thing with them: a `pane-config/` directory of its own.
 - **Workers must not see `ANTHROPIC_API_KEY`.** Every worker runs the operator's own login (D-118); the spawn env is curated in `src-tauri/src/spawn.rs`, and the three env settings there each wedge a pane forever if wrong (`prompts/README.md` names them).
 - **`prompts/` overrides take effect at the next fleet start**, not live — they are read once at bootstrap (D-042).
 - **The Fence is a fence, not a sandbox** (D-052): name resolution stops; absolute paths, `SSH_AUTH_SOCK` and inherited PATH entries do not. `docs/notes/fence-notes.md` carries the breakage catalogue.

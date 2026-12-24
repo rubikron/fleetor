@@ -18,7 +18,7 @@ import {
   type PaneStatus,
 } from "../fleet/types";
 
-const NEEDS_YOU_STATES = new Set(["rate-limited", "errored", "exited"]);
+const NEEDS_YOU_STATES = new Set(["rate-limited", "permission", "errored", "exited"]);
 
 export interface NeedsYouActions {
   onOpenSeat: (pane: PaneId) => void;
@@ -49,7 +49,7 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
       </>
     );
   }
-  if (item.kind === "prompt" && seat) {
+  if (item.kind === "prompt" && seat && item.choices.length === 0) {
     return (
       <button type="button" className="btn" onClick={() => act.onReply(seat)}>
         Reply

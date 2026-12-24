@@ -90,8 +90,11 @@ a second terminal for a second fleet at `<worktree-name>-side`.
 }
 ```
 
-  Every field is required, `model: null` is `default (your login)`, there are exactly four
-  `workers`, and orch cannot be `off`. An `off` worker is never spawned, checked by the gate
+  `target`, `orch` and `workers` are required, `model: null` is `default (your login)`,
+  there are 1 to 8 `workers` (D-247), and orch cannot be `off`. An optional
+  `"limits": { "spend_usd": 25, "time_min": 240, "attempts": 3 }` sets the run's limits
+  (D-363); `"time_min": 0` breaches at the first check, which is how to see a needs-you
+  limit item without spend. An `off` worker is never spawned, checked by the gate
   or named in a brief, and a `fleet send` to it is `not delivered` (D-222).
 - A debug binary built with `cargo build` loads the Vite dev server. Don't use 5173; build with
   `TAURI_CONFIG='{"build":{"devUrl":"http://localhost:5199"}}' cargo build` and run

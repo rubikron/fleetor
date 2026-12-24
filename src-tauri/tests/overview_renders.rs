@@ -51,7 +51,8 @@ fn logged_items_come_first_newest_first_then_prompts_then_panes() {
             "prompt:6",
             "pane:worker-2",
             "pane:worker-4",
-            "pane:worker-6"
+            "pane:worker-6",
+            "pane:worker-7"
         ],
         "worker-3's prompt was answered at seq 5 and must be gone"
     );
@@ -70,6 +71,8 @@ fn each_item_offers_its_own_actions() {
         ">Restart<",
         ">Open<",
         "worker-2 is rate-limited",
+        "worker-7 is waiting for permission",
+        "Bash · git push",
     ] {
         assert!(strip.contains(needle), "the strip lost `{needle}`:\n{strip}");
     }
@@ -105,6 +108,7 @@ fn only_the_needs_you_words_take_colour() {
         ("worker-4", ">exited<", true),
         ("worker-5", ">quiet", false),
         ("worker-6", ">errored<", true),
+        ("worker-7", ">permission<", true),
     ] {
         let r = row(&seats, seat);
         assert!(r.contains(word), "{seat} lost `{word}`:\n{r}");
@@ -112,7 +116,7 @@ fn only_the_needs_you_words_take_colour() {
     }
     assert!(row(&seats, "worker-5").contains("2 m"), "quiet no longer says for how long");
     assert!(row(&seats, "worker-2").contains("codex · gpt-5"), "the harness and model are gone");
-    assert!(seats.contains("orch + <!-- -->6") || seats.contains("orch + 6"), "{seats}");
+    assert!(seats.contains("orch + <!-- -->7") || seats.contains("orch + 7"), "{seats}");
 }
 
 #[test]

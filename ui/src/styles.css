@@ -17,10 +17,8 @@
    roughly doubled) and, for `--fg-mute` and `--fg-dim` specifically, more
    lightness so measured contrast rose on every surface step, not just the
    ones that were failing. This is how "gold in the background" happens
-   without spending `--gold` itself: the token still means exactly what it
-   meant before, awareness/unread/pending/cost, and nothing new reaches for
-   it. `--red` also moved (warmer + lighter) — it was failing AA as text in
-   `.line__kind--red`, not just decoration, so it isn't purely cosmetic. */
+   without spending `--aware` itself. Colour tokens are role names in
+   tokens.css (D-300). */
 
 @import "./tokens.css";
 
@@ -31,41 +29,14 @@
      hairlines are intentionally left in px — they are structural, not type. */
   font-size: 18px; /* must equal ROOT_FONT_SIZE_PX in ui/zoomConstants.ts */
 
-  --bg-0: #1b1813;
-  --bg-1: #201d18;
-  --bg-2: #29251e;
-  --bg-3: #312c25;
-
   --fg: #e9e7e2;
   --fg-dim: #c2baae;
   --fg-mute: #b6aa96; /* 6.05:1+ on every surface step, bg-3 included */
 
-  --accent: #d97757; /* coral — attention / active / the one eye-catch */
-  --coral: var(--accent);
-  --gold: #c69a4e; /* awareness — review / pending / unread / cost */
-  --green: #7fa36a;
-  --red: #d66f66; /* was failing AA as text (.line__kind--red); relit warmer */
-
   --border: #383229;
   --border-soft: #2c2720;
 
-  /* D-208 washes: a tint of each signal colour over whatever it sits on, for
-     pills and rows. Derived, so they follow both themes. */
-  --coral-w: color-mix(in srgb, var(--coral) 13%, transparent);
-  --gold-w: color-mix(in srgb, var(--gold) 14%, transparent);
-  --green-w: color-mix(in srgb, var(--green) 14%, transparent);
-
-  /* Text color for content sitting on a filled --accent surface (e.g. the
-     start-fleet button). Split out from the bg ramp on purpose: --bg-0 used
-     to double as this value (dark enough for AA contrast on coral), which
-     worked only because --bg-0 was itself always dark. Light mode needs
-     --bg-0 to be a light chrome surface, so this token exists to keep
-     text-on-accent pinned to a value that stays legible on coral in both
-     themes, independent of what --bg-0 means. Not redeclared in the light
-     block below — same value in both themes, by design. */
-  --on-accent: #1b1813;
-
-  /* The terminal pane's own background — kept apart from --bg-1 because
+  /* The terminal pane's own background — kept apart from --canvas because
      xterm paints its canvas from a hardcoded hex in theme.ts
      (warmTheme/warmThemeLight), outside CSS's reach, and `.terminal-host`'s
      padding shows this value in the ring around that canvas. Redeclared in
@@ -75,10 +46,6 @@
      TerminalPane.tsx currently hands to xterm for the active theme. */
   --term-bg: #201d18;
 
-  /* The mockup's surface roles: views sit on --page, the rail and cards on
-     --surface, the title bar and active nav on --bg-2. */
-  --page: var(--bg-0);
-  --surface: var(--bg-1);
   /* the mockup's main padding (16px 18px 20px at its 13px base) */
   --main-pad: 1.125rem 1.3125rem 1.4375rem;
 
@@ -166,37 +133,14 @@
 }
 
 /* LIGHT THEME — set via `data-theme="light"` on <html> (see ui/useTheme.ts).
-   Same warm family as the dark palette above (gold's ~38° hue, no blue
-   anywhere), re-lit for a light surface rather than a straight inversion:
-   --bg-0/1 stay the lightest steps (chrome recedes a shade below content,
-   mirroring dark mode's rail-is-darker-than-content relationship) while
-   --bg-2/3 step progressively deeper for hover/active, since "more
-   prominent" means darker on a light surface, not lighter. --accent/--gold
-   /--green/--red are deepened from their dark-mode hex, not just reused —
-   each of those is used as *text* somewhere (nav__count, line__kind, …) and
-   the original values were tuned for legibility on --bg-1's near-black, not
-   on cream; reused as-is they fail AA as text here. --on-accent is
-   deliberately absent — see its definition above. --term-bg IS redeclared
-   here (unlike --on-accent), matching warmThemeLight.background in
-   theme.ts — see that token's comment above for why the two must move
-   together. */
+   Text and lines here; depths and signals in tokens.css. --term-bg must match
+   warmThemeLight.background in theme.ts (see its comment above). */
 :root[data-theme="light"] {
-  --bg-0: #efe7d8;
-  --bg-1: #f7f2ea;
-  --bg-2: #e9dfcd;
-  --bg-3: #ded1b6;
   --term-bg: #f7f2ea;
-  --page: var(--bg-1);
-  --surface: var(--bg-0);
 
   --fg: #2b2318;
   --fg-dim: #453c30;
   --fg-mute: #5a5244; /* ≥5:1 on every surface step, bg-3 included */
-
-  --accent: #a84c2a;
-  --gold: #93691f;
-  --green: #4f7a3d;
-  --red: #b23f39;
 
   --border: #d9c9a8;
   --border-soft: #e3d6b9;
@@ -220,43 +164,31 @@
    operator makes. xterm paints its canvas outside CSS, so TerminalPane tweens
    it itself: THEME_MORPH_MS and easeThemeMorph in theme.ts must move with the
    duration and curve below. */
-@property --bg-0 { syntax: "<color>"; inherits: true; initial-value: #1b1813; }
-@property --bg-1 { syntax: "<color>"; inherits: true; initial-value: #201d18; }
-@property --bg-2 { syntax: "<color>"; inherits: true; initial-value: #29251e; }
-@property --bg-3 { syntax: "<color>"; inherits: true; initial-value: #312c25; }
 @property --term-bg { syntax: "<color>"; inherits: true; initial-value: #201d18; }
 @property --fg { syntax: "<color>"; inherits: true; initial-value: #e9e7e2; }
 @property --fg-dim { syntax: "<color>"; inherits: true; initial-value: #c2baae; }
 @property --fg-mute { syntax: "<color>"; inherits: true; initial-value: #b6aa96; }
-@property --accent { syntax: "<color>"; inherits: true; initial-value: #d97757; }
-@property --gold { syntax: "<color>"; inherits: true; initial-value: #c69a4e; }
-@property --green { syntax: "<color>"; inherits: true; initial-value: #7fa36a; }
-@property --red { syntax: "<color>"; inherits: true; initial-value: #d66f66; }
 @property --border { syntax: "<color>"; inherits: true; initial-value: #383229; }
 @property --border-soft { syntax: "<color>"; inherits: true; initial-value: #2c2720; }
 
 :root[data-theme-morph] {
   transition-property:
-    --bg-0,
-    --bg-1,
-    --bg-2,
-    --bg-3,
     --term-bg,
     --fg,
     --fg-dim,
     --fg-mute,
-    --accent,
-    --gold,
-    --green,
-    --red,
     --border,
     --border-soft,
     --rail,
     --titlebar,
     --canvas,
     --panel,
-    --sheet,
-    --raised;
+    --raised,
+    --hover,
+    --active,
+    --needs-you,
+    --aware,
+    --error;
   transition-duration: 600ms;
   transition-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
 }
@@ -558,7 +490,7 @@ textarea {
 .sidebar__toggle:hover { background: var(--panel); color: var(--fg-dim); }
 
 /* ---- workspace ---- */
-/* Views sit flush on --page; each view's own container carries --main-pad. */
+/* Views sit flush on --canvas; each view's own container carries --main-pad. */
 .workspace {
   flex: 1 1 auto;
   min-width: 0;
@@ -2168,7 +2100,7 @@ button.homepage__run:disabled { cursor: default; }
 /* history — past runs (WP-11). Reuses the .events-view card shell, so the
    catalogue reads as one more view of the same app rather than a side panel.
    Status is never colour alone here either: the delete confirmation says
-   "Delete for good?" in words, and --red only underlines it. */
+   "Delete for good?" in words, and --error only underlines it. */
 .run-list {
   list-style: none;
   margin: 0;
@@ -2559,7 +2491,7 @@ button.homepage__run:disabled { cursor: default; }
 
 /* WP-46 Continue: last-run card, history rows, delete asked in place (D-445, D-446, D-384).
    Drawn to S1's hi-fi home (D-305). */
-.returning-home { display: flex; flex-direction: column; gap: var(--space-6); max-width: 52rem; padding: var(--space-6) var(--space-7); }
+.returning-home { display: flex; flex-direction: column; gap: var(--space-6); width: 100%; max-width: 52rem; box-sizing: border-box; padding: var(--space-6) var(--space-7); }
 .last-run { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-5) var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); }
 .last-run__head { display: flex; align-items: baseline; gap: var(--space-4); flex-wrap: wrap; }
 .last-run__title { margin: 0; font-size: var(--t-title); font-weight: 600; letter-spacing: -0.01em; color: var(--fg); }
@@ -2642,7 +2574,7 @@ button.homepage__run:disabled { cursor: default; }
 .rail__run:hover:not(:disabled) { background: var(--hover); }
 .rail__run--on { background: var(--raised); color: var(--fg); }
 .rail__run--closed { cursor: default; color: var(--fg-mute); }
-.rail__run-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; }
+.rail__run-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 0; }
 .rail__run-time { font-size: 0.74rem; color: var(--fg-mute); }
 .rail__run-why { flex-basis: 100%; font-size: 0.71rem; color: var(--fg-mute); white-space: normal; }
 .rail__live-dot { width: 0.47rem; height: 0.47rem; border-radius: 50%; background: var(--off); flex: none; }
@@ -2740,7 +2672,7 @@ button.homepage__run:disabled { cursor: default; }
 .btn--primary:hover:not(:disabled) { background: var(--fg-dim); }
 
 /* full-view drill-ins (D-384) */
-.sheet { position: absolute; inset: 0; z-index: var(--z-sheet, 40); display: flex; flex-direction: column; min-height: 0; background: var(--canvas); }
+.sheet { position: absolute; inset: 0; z-index: var(--z-sheet); display: flex; flex-direction: column; min-height: 0; background: var(--canvas); }
 .sheet__back { all: unset; cursor: pointer; color: var(--fg-mute); padding-right: 0.2rem; }
 .sheet__back:hover { color: var(--fg); }
 .sheet__kbd { font: 0.67rem var(--mono); color: var(--fg-mute); border: 1px solid var(--border); border-radius: 0.2rem; padding: 0 0.27rem; }
@@ -2972,16 +2904,16 @@ button.homepage__run:disabled { cursor: default; }
 .sidebar--collapsed .sidebar__footer { margin-top: 0; }
 .seat__overlap { margin-left: 0.4rem; color: var(--fg-dim); border: 1px solid var(--border); border-radius: 0.2rem; padding: 0 0.27rem; }
 /* After-run review (WP-45). S1 token names (D-300). */
-.rv-overlay { position: fixed; inset: 0; z-index: var(--z-sheet, 40); display: flex; justify-content: flex-end; background: var(--scrim, color-mix(in srgb, var(--bg-0) 55%, transparent)); }
-.rv-overlay > .rv-frame { width: var(--sheet-w-wide); display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--sheet); box-shadow: var(--elev-sheet); }
+.rv-overlay { position: fixed; inset: 0; z-index: var(--z-sheet); display: flex; background: var(--canvas); }
+.rv-overlay > .rv-frame { flex: 1; display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--canvas); }
 .rv { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; color: var(--fg); font-size: var(--t-small); }
 .rv-head { display: flex; align-items: baseline; gap: 12px; padding: 14px 24px 10px; border-bottom: 1px solid var(--border); }
 .rv-head h3 { margin: 0; font-size: var(--t-body); font-weight: 600; }
 .rv-head__meta { color: var(--fg-mute); font-family: var(--mono); font-size: 0.75rem; }
 .rv-head__grow { flex: 1 1 auto; }
-.rv-btn { height: 26px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--raised, var(--bg-2)); color: var(--fg); font: inherit; cursor: pointer; }
+.rv-btn { height: 26px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--raised); color: var(--fg); font: inherit; cursor: pointer; }
 .rv-btn:hover { border-color: var(--fg-mute); }
-.rv-btn:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; }
+.rv-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .rv-note { padding: 16px 24px; color: var(--fg-dim); margin: 0; }
 .rv-body { overflow-y: auto; padding: 4px 24px 24px; display: flex; flex-direction: column; }
 .rv-sec { padding: 16px 0; border-bottom: 1px solid var(--border-soft); }
@@ -2997,7 +2929,7 @@ button.homepage__run:disabled { cursor: default; }
 .rv-rows, .rv-findings { list-style: none; margin: 0; padding: 0; }
 .rv-row { display: grid; grid-template-columns: 16rem minmax(0, 1fr) 6rem; gap: 12px; align-items: baseline; padding: 6px 8px; border-top: 1px solid var(--border-soft); }
 .rv-row:first-child { border-top: 0; }
-.rv-row--gap { border: 1px solid var(--aware, var(--gold)); background: var(--aware-wash, color-mix(in srgb, var(--gold) 14%, transparent)); border-radius: var(--radius-sm); }
+.rv-row--gap { border: 1px solid var(--aware); background: var(--aware-wash); border-radius: var(--radius-sm); }
 .rv-row--gap + .rv-row { border-top: 0; }
 .rv-row__tasks { color: var(--fg-mute); font-family: var(--mono); font-size: 0.75rem; white-space: nowrap; text-align: right; }
 .rv-ev__why { color: var(--fg-dim); }
@@ -3007,7 +2939,7 @@ button.homepage__run:disabled { cursor: default; }
 .rv-rate td { padding: 6px 8px; border-top: 1px solid var(--border-soft); vertical-align: baseline; }
 .rv-rate td:first-child { width: 30%; }
 .rv-rate td:nth-child(2) { width: 7rem; }
-.rv-aware { color: var(--aware, var(--gold)); }
+.rv-aware { color: var(--aware); }
 .rv-finding { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: baseline; padding: 6px 8px; border-top: 1px solid var(--border-soft); }
 .rv-finding:first-child { border-top: 0; }
 .rv-finding__kind { color: var(--fg-mute); white-space: nowrap; }
@@ -3017,14 +2949,14 @@ button.homepage__run:disabled { cursor: default; }
 .rv-finding__saved { color: var(--fg-mute); padding: 0 10px; }
 .rv-btn--quiet { background: transparent; border-color: transparent; color: var(--fg-dim); }
 .rv-btn:disabled { opacity: 0.45; cursor: default; }
-.rv-editor { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; margin: 4px 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--canvas, var(--page)); }
+.rv-editor { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; margin: 4px 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--canvas); }
 .rv-editor__from { color: var(--fg-mute); }
 .rv-editor__acts { display: flex; justify-content: flex-end; gap: 8px; }
 .rv-field { display: flex; flex-direction: column; gap: 4px; color: var(--fg-dim); }
 .rv-dim-inline { color: var(--fg-mute); }
-.rv-input { font: inherit; color: var(--fg); background: var(--raised, var(--bg-2)); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 5px 8px; }
-.rv-input:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 1px; }
-.rv-error { color: var(--needs-you, var(--accent)); }
+.rv-input { font: inherit; color: var(--fg); background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 5px 8px; }
+.rv-input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.rv-error { color: var(--needs-you); }
 .rv-standing { margin-top: 10px; padding: 0 8px; }
 .rv-standing__line { margin: 0; color: var(--fg-dim); }
 .rv-link { font: inherit; color: var(--fg); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
@@ -3033,7 +2965,7 @@ button.homepage__run:disabled { cursor: default; }
 .land { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; align-items: center; padding: 12px 24px; border-top: 1px solid var(--border); color: var(--fg); font-size: var(--t-small); }
 .land__line { grid-column: 1; }
 .land__sub { grid-column: 1; color: var(--fg-mute); }
-.land__btn { grid-column: 2; grid-row: 1 / span 2; height: 30px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--fg); background: var(--fg); color: var(--page); font: inherit; font-weight: 600; cursor: pointer; }
+.land__btn { grid-column: 2; grid-row: 1 / span 2; height: 30px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--fg); background: var(--fg); color: var(--canvas); font: inherit; font-weight: 600; cursor: pointer; }
 .land__btn:disabled { opacity: 0.35; cursor: default; }
 .land__btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .land--refused { box-shadow: inset 2px 0 0 var(--needs-you); }

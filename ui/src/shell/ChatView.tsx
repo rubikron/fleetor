@@ -212,13 +212,15 @@ interface ChatViewProps {
   /// The reader exists but the pane has no transcript yet.
   empty?: boolean;
   modifiedMs: number | null;
+  /// An open permission dialog's subject; "" when it has none (D-452).
+  permission?: string;
   now: number;
   onTerminal: () => void;
   /// S3's worktree viewer (D-264) mounts here.
   side?: ReactNode;
 }
 
-export function ChatView({ pane, items, empty, modifiedMs, now, onTerminal, side }: ChatViewProps) {
+export function ChatView({ pane, items, empty, modifiedMs, permission, now, onTerminal, side }: ChatViewProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   useLayoutEffect(() => {
@@ -227,7 +229,7 @@ export function ChatView({ pane, items, empty, modifiedMs, now, onTerminal, side
   }, [items]);
   const asking = [...items].reverse().find((i) => i.kind === "ask" && !i.done);
   const quietFor = modifiedMs === null ? 0 : now - modifiedMs;
-  const quiet = !asking && turnOpen(items) && quietFor > QUIET_HINT_MS;
+  const quiet = !asking && permission === undefined && turnOpen(items) && quietFor > QUIET_HINT_MS;
   return (
     <div className={`chat${side ? " chat--with-side" : ""}`}>
       <div
@@ -251,6 +253,14 @@ export function ChatView({ pane, items, empty, modifiedMs, now, onTerminal, side
           {asking && asking.kind === "ask" && (
             <div className="chat__banner chat__banner--ask" role="status">
               <span>A question is waiting in the terminal: {asking.question}</span>
+              <button type="button" className="btn" onClick={onTerminal}>
+                Open terminal
+              </button>
+            </div>
+          )}
+          {permission !== undefined && (
+            <div className="chat__banner chat__banner--ask" role="status">
+              <span>Waiting for your permission in the terminal{permission ? `: ${permission}` : "."}</span>
               <button type="button" className="btn" onClick={onTerminal}>
                 Open terminal
               </button>
