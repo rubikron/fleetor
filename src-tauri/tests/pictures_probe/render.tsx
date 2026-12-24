@@ -2,7 +2,7 @@
 // and goal tiles from data only, plus the lane and tile rules they draw from.
 
 import { renderToStaticMarkup } from "react-dom/server";
-import { ActivityLanes, GoalTiles, laneSegments, tileState } from "../../../ui/src/shell/Pictures";
+import { ActivityLanes, GoalTiles, goalTiles, laneSegments, tileState } from "../../../ui/src/shell/Pictures";
 import type { TaskRecord } from "../../../ui/src/fleet/board";
 import type { ChainEntry, ChainEvent, StageFact } from "../../../ui/src/fleet/types";
 
@@ -56,6 +56,26 @@ console.log(
       tile_states: BOARD.map((r) => [r.number, tileState(r, GIT)]),
       lanes: renderToStaticMarkup(<ActivityLanes activity={{ attention: ATTENTION, messages: MESSAGES }} seats={seats} now={NOW} />),
       tiles: renderToStaticMarkup(<GoalTiles board={BOARD} git={GIT} hotSeats={new Set(["worker-2"])} onOpenTask={() => {}} />),
+      order_tiles: goalTiles(BOARD, GIT, {
+        status: "approved",
+        draft: 2,
+        drafted_at: 0,
+        approved: { draft: 2, at: 0 },
+        intent: { purpose: "p", end_state: "e" },
+        body: { blocks: [{ outcome: "Task 2 outcome" }, { outcome: "Task 4" }, { outcome: "Never claimed" }] },
+        standing_orders: [],
+        amendments: [],
+      }),
+      draft_tiles: goalTiles(BOARD, GIT, {
+        status: "drafting",
+        draft: 1,
+        drafted_at: 0,
+        approved: null,
+        intent: { purpose: null, end_state: null },
+        body: { blocks: [{ outcome: "x" }] },
+        standing_orders: [],
+        amendments: [],
+      }).fromOrder,
       tiles_empty: renderToStaticMarkup(<GoalTiles board={[]} git={new Map()} hotSeats={new Set()} onOpenTask={() => {}} />),
     },
     null,

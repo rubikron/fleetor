@@ -6,6 +6,7 @@ import { fetchActivity, type Activity } from "../fleet/api";
 import { stageSteps, type StageGit } from "../fleet/stages";
 import type { TaskRecord } from "../fleet/board";
 import { ORCH, type PaneId } from "../fleet/types";
+import type { OrderView } from "../order/types";
 
 const POLL_MS = 15_000;
 export const WINDOW_MS = 90 * 60_000;
@@ -141,42 +142,83 @@ interface GoalTilesProps {
   /// Seats in needs-you: their tiles take the coral edge.
   hotSeats: Set<PaneId>;
   onOpenTask: (number: number) => void;
+  /// Once approved, the order's blocks are the tiles (D-382).
+  order?: OrderView | null;
 }
 
-/// One tile per task until the order's blocks exist (WP-42).
-export function GoalTiles({ board, git, hotSeats, onOpenTask }: GoalTilesProps) {
+interface Tile {
+  key: string;
+  name: string;
+  state: TileState;
+  owner?: PaneId;
+  number?: number;
+}
+
+const norm = (s: string) => s.trim().toLowerCase();
+
+/// One tile per order block once the order is approved, its state from the board
+/// task with the same outcome; before that, one tile per task.
+export function goalTiles(board: TaskRecord[], git: StageGit, order?: OrderView | null): { tiles: Tile[]; fromOrder: boolean } {
   const tasks = board.filter((r) => r.block.kind === "task" && r.status !== "dropped" && r.status !== "removed");
+  const blocks = order?.status === "approved" ? (order.body.blocks ?? []) : [];
+  if (blocks.length > 0) {
+    return {
+      fromOrder: true,
+      tiles: blocks.map((b, i) => {
+        const want = norm(b.outcome);
+        const task = tasks.find((r) => {
+          const have = norm(r.block.outcome);
+          return have === want || have.startsWith(want) || want.startsWith(have);
+        });
+        return task
+          ? { key: `b${i}`, name: b.outcome, state: tileState(task, git), owner: task.owner?.pane, number: task.number }
+          : { key: `b${i}`, name: b.outcome, state: "todo" as const };
+      }),
+    };
+  }
+  return {
+    fromOrder: false,
+    tiles: tasks.map((r) => ({ key: `t${r.number}`, name: r.block.outcome, state: tileState(r, git), owner: r.owner?.pane, number: r.number })),
+  };
+}
+
+const hhmm = (ms: number) => {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
+export function GoalTiles({ board, git, hotSeats, onOpenTask, order }: GoalTilesProps) {
+  const { tiles, fromOrder } = goalTiles(board, git, order);
   const goal = board.find((r) => r.block.kind === "goal" && r.status !== "removed");
-  const states = tasks.map((r) => tileState(r, git));
-  const accepted = states.filter((s) => s === "accepted").length;
+  const intent = fromOrder ? (order?.intent.end_state ?? order?.intent.purpose) : goal?.block.outcome;
+  const accepted = tiles.filter((t) => t.state === "accepted").length;
+  const approvedAt = fromOrder && order?.approved ? ` · approved ${hhmm(order.approved.at)}` : "";
   return (
     <section className="ov-section" aria-label="Goal">
       <header className="ov-head">
         <h2 className="ov-title">Goal</h2>
         <span className="ov-count mono">
-          {accepted} of {tasks.length} accepted
+          {accepted} of {tiles.length} {fromOrder ? "blocks " : ""}accepted{approvedAt}
         </span>
       </header>
-      {goal && <p className="goal__intent">{goal.block.outcome}</p>}
-      {tasks.length === 0 ? (
+      {intent && <p className="goal__intent">{intent}</p>}
+      {tiles.length === 0 ? (
         <p className="needs__calm">No tasks yet.</p>
       ) : (
         <ul className="tiles">
-          {tasks.map((r, i) => {
-            const state = states[i];
-            const owner = r.owner?.pane;
-            const hot = owner !== undefined && hotSeats.has(owner);
+          {tiles.map((t) => {
+            const hot = t.owner !== undefined && hotSeats.has(t.owner);
             return (
-              <li key={r.number}>
+              <li key={t.key}>
                 <button
                   type="button"
-                  className={`tile tile--${state}${hot ? " tile--hot" : ""}`}
-                  onClick={() => onOpenTask(r.number)}
+                  className={`tile tile--${t.state}${hot ? " tile--hot" : ""}`}
+                  onClick={() => t.number !== undefined && onOpenTask(t.number)}
                 >
-                  <span className="tile__name">{r.block.outcome}</span>
+                  <span className="tile__name">{t.name}</span>
                   <span className="tile__meta mono">
-                    <span>{owner ?? "unclaimed"}</span>
-                    <span>{state === "accepted" ? "accepted" : `#${r.number}`}</span>
+                    <span>{t.owner ?? "unclaimed"}</span>
+                    <span>{t.state === "accepted" ? "accepted" : t.number !== undefined ? `#${t.number}` : ""}</span>
                   </span>
                 </button>
               </li>

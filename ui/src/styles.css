@@ -2813,7 +2813,8 @@ button.homepage__run:disabled { cursor: default; }
 .chat { flex: 1; min-height: 0; display: flex; }
 .chat__list { flex: 1; min-width: 0; overflow-y: auto; }
 .chat__column { display: flex; flex-direction: column; gap: 0.67rem; padding: 0.81rem 0.94rem; }
-.chat__side { width: var(--viewer-width, 44%); border-left: 1px solid var(--border-soft); background: var(--panel); overflow: auto; }
+.chat { container-type: inline-size; }
+.chat__side { flex: none; display: flex; min-height: 0; --viewer-width: 44cqw; background: var(--panel); }
 .chat__empty { margin: auto; padding-top: 3rem; max-width: 20rem; text-align: center; color: var(--fg-mute); font-size: var(--t-small); }
 .chat__who { display: block; font-size: 0.71rem; color: var(--fg-mute); margin-bottom: 1px; }
 .chat__bubble {

@@ -6,6 +6,7 @@ import { PaneSlot } from "./PaneHost";
 import { Sheet } from "./sheets";
 import { ChatInput, ChatView, ModeToggle, type PaneMode } from "./ChatView";
 import { useChat } from "../fleet/chat";
+import { WorktreeViewer } from "../viewer/WorktreeViewer";
 import { ORCH, type PaneId, type PaneIdentity } from "../fleet/types";
 
 export interface PaneModes {
@@ -15,7 +16,7 @@ export interface PaneModes {
 }
 
 /// A pane's body: its chat, or its terminal when chat is off or has nothing to read.
-function usePaneBody(pane: PaneId, modes: PaneModes) {
+function usePaneBody(pane: PaneId, modes: PaneModes, side?: ReactNode) {
   const wanted = modes.mode(pane);
   const chat = useChat(pane, wanted === "chat");
   const chatOk = chat.supported !== false;
@@ -30,6 +31,7 @@ function usePaneBody(pane: PaneId, modes: PaneModes) {
         modifiedMs={chat.modifiedMs}
         now={modes.now}
         onTerminal={() => modes.setMode(pane, "terminal")}
+        side={side}
       />
     ) : (
       <PaneSlot pane={pane} />
@@ -87,7 +89,7 @@ export function SeatSheet({ pane, identity, task, off, backLabel, onBack, modes 
 }
 
 function LiveSeatSheet({ pane, meta, backLabel, onBack, modes }: { pane: PaneId; meta?: string; backLabel: string; onBack: () => void; modes: PaneModes }) {
-  const { toggle, body } = usePaneBody(pane, modes);
+  const { toggle, body } = usePaneBody(pane, modes, <WorktreeViewer pane={pane} />);
   return (
     <Sheet
       width="seat"

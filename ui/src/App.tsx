@@ -35,6 +35,8 @@ import type { PaneMode } from "./shell/ChatView";
 import { NeedsYouStrip, SeatRows, type NeedsYouActions } from "./shell/Overview";
 import { ActivityLanes, GoalTiles, tileState, useActivity } from "./shell/Pictures";
 import { StatusBar, usePlanUsage } from "./shell/StatusBar";
+import { OrderPanel } from "./order/OrderPanel";
+import { useOrder } from "./order/useOrder";
 import { useNow } from "./components/TaskBoard";
 import { currentTask, ownedBy } from "./components/MissionControl";
 import { planItems, useNeedsYou, type NeedsYouItem } from "./fleet/needsYou";
@@ -344,10 +346,26 @@ export function App() {
     unreadPanes,
   };
 
+  const orderState = useOrder();
+  const order = orderState.order;
+  // The right panel is the order until it is approved, then the overview (WP-42).
+  const showOrder = started && order !== null && order.status !== "approved";
   const panel = stopped ? (
     <Panel title="Run stopped">
       <p className="panel__note">Every pane was stopped and the run is archived. Its review will appear here.</p>
     </Panel>
+  ) : showOrder && order ? (
+    <OrderPanel
+      order={order}
+      seatCount={1 + seats.length}
+      busy={orderState.busy}
+      error={orderState.error}
+      onApprove={orderState.approve}
+      onShelve={orderState.shelve}
+      onEditIntent={orderState.editIntent}
+      onAccept={orderState.accept}
+      onReject={orderState.reject}
+    />
   ) : (
     <div className="panel overview">
       <NeedsYouStrip
@@ -364,7 +382,7 @@ export function App() {
       />
       {needsError && <p className="needs__error">{needsError}</p>}
       <ActivityLanes activity={activity} seats={seats} now={now} />
-      <GoalTiles board={board} git={git} hotSeats={hotSeats} onOpenTask={openTask} />
+      <GoalTiles board={board} git={git} hotSeats={hotSeats} onOpenTask={openTask} order={order} />
       <SeatRows
         seats={seats}
         panes={fleet.panes}
