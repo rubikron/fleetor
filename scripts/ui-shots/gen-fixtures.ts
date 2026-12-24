@@ -4,7 +4,7 @@
 export const NOW = Date.UTC(2026, 11, 1, 10, 30, 0);
 const ago = (min: number) => NOW - min * 60_000;
 
-import { landStates, withOrder } from "../../ui/src/dev/reviewFixtures";
+import { landStates, trace, withOrder } from "../../ui/src/dev/reviewFixtures";
 
 const TARGET = "/Users/demo/projects/ledgerline";
 const LIVE = "2026-12-01T09-40-00Z";
@@ -658,6 +658,7 @@ console.log(
       runCounts,
       review: withOrder,
       landStates,
+      trace,
       standing: { project: "ledgerline", orders: [{ id: "so-1", text: "Run the task's check before claiming it with fleet done.", from_run: "2026-12-20T09-12-00Z", at: NOW }] },
     },
     null,

@@ -10,6 +10,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ErrorBanner } from "./components/TopBar";
 import { Sidebar, type View } from "./components/Sidebar";
 import { IntegrationView } from "./components/IntegrationView";
+import { LandingPanel } from "./components/LandingPanel";
+import { useRunReview } from "./fleet/useRunReview";
 import { TaskBoard } from "./components/TaskBoard";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { Homepage } from "./components/Homepage";
@@ -86,6 +88,9 @@ export function App() {
   // New goal opens S4's start screen; Home from the rail, or a launch, comes back to the card.
   const [startingNew, setStartingNew] = useState(false);
   const sheets = useSheetStack();
+  const activeDoc = sheets.docs.find((d) => d.id === sheets.active)?.entry;
+  const reviewRun = activeDoc?.kind === "review" ? activeDoc.run : null;
+  const reviewData = useRunReview(reviewRun);
   useEscapeToPop(sheets);
   const top = sheets.shown;
   const sheetView = top?.kind === "view" ? top.view : null;
@@ -383,6 +388,10 @@ export function App() {
     setReviewAfter(undefined);
     openSheet({ kind: "review", run: lastArchived.id, label: lastArchived.label });
   }, [reviewAfter, stopped, lastArchived, openSheet]);
+  // A review brings its Landing tab forward, as the spec's Review screen shows (D-307).
+  useEffect(() => {
+    if (reviewRun) setPanelTab("landing");
+  }, [reviewRun]);
   // The Order tab comes forward until the order is approved, then the overview; a pending amendment brings it back (D-350).
   useEffect(() => {
     setPanelTab((t) => (showOrder ? "order" : t === "order" ? "overview" : t));
@@ -463,7 +472,11 @@ export function App() {
       ) : (
         <p className="pbody__note">A worker&apos;s tab shows its files here.</p>
       ),
-    landing: <IntegrationView active={panelTab === "landing"} chain={fleet.chain} store={fleet.taskStore} panes={fleet.panes} />,
+    landing: reviewRun ? (
+      <LandingPanel trace={reviewData.trace} land={reviewData.land} review={reviewData.review} error={reviewData.traceError} />
+    ) : (
+      <IntegrationView active={panelTab === "landing"} chain={fleet.chain} store={fleet.taskStore} panes={fleet.panes} />
+    ),
   };
   const stripBodies: Record<StripTabId, ReactNode> = {
     terminal:
@@ -512,6 +525,7 @@ export function App() {
         label={entry.label}
         backLabel={backLabel}
         onBack={sheets.pop}
+        data={reviewData}
         headActions={
           <button type="button" className="btn" onClick={() => pushSheet({ ...entry, kind: "share" })}>
             Share card
