@@ -19,7 +19,7 @@ A returning user lands on their last run and continues the same fleet: same seat
 - [x] WP-31 closed: worktrees belong to a session, not a repo; lineage-scoped delete (R15) included.
 - [x] R12 backend enforcement closed.
 - [x] opencode reopen verified live through the reopen path (D-151).
-- [ ] Reopen restores every seat the run ended with, including seats orch added (D-247).
+- [x] Reopen restores every seat the run ended with, including seats orch added (D-247, D-443; `a_seat_orch_added_comes_back`).
 - [x] Tests: reopen per harness; a reopened pane keeps every posture argument a fresh one gets (D-089).
 
 ### Semantic
