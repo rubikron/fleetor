@@ -872,9 +872,7 @@ async fn a_slash_command_aimed_at_the_operator_is_refused_rather_than_attempted(
 }
 
 fn seat_add(reason: &str, asked_by: Option<PaneId>) -> Op {
-    Op::Seat {
-        action: fleetor_core::wire::SeatAction::Add { reason: reason.into(), asked_by },
-    }
+    Op::Seat { action: fleetor_core::wire::SeatAction::Add { reason: reason.into(), asked_by } }
 }
 
 /// D-247: only orch adds a seat, it needs a reason, and the log says who asked
