@@ -359,6 +359,7 @@
       }
     }
     if (q.get("focus")) {
+      if (!document.querySelector(".start-sheet")) (await until(() => byText(".start__link", "change"), "the fleet's change link")).click();
       (await until(() => document.querySelectorAll(".seat-row__hint-link")[1], "the gate hint link")).click();
       await until(() => document.querySelector(".sb-chip--focus"), "the setup focus chip");
     }
