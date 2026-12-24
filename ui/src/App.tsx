@@ -27,7 +27,8 @@ import { usePaneJump } from "./ui/usePaneJump";
 import { useWindowState } from "./ui/useWindowState";
 import { useTheme } from "./ui/useTheme";
 import { FleetPanes } from "./shell/FleetPanes";
-import { Canvas, Panel, SeatSheet, StopFleet } from "./shell/Canvas";
+import { Canvas, Panel, SeatSheet, StopFleet, type PaneModes } from "./shell/Canvas";
+import type { PaneMode } from "./shell/ChatView";
 import { NeedsYouStrip, SeatRows, type NeedsYouActions } from "./shell/Overview";
 import { ActivityLanes, GoalTiles, useActivity } from "./shell/Pictures";
 import { useNow } from "./components/TaskBoard";
@@ -84,6 +85,8 @@ export function App() {
   const [statuses, setStatuses] = useState<Record<PaneId, PaneStatus>>({});
   const [selectedPane, setSelectedPane] = useState<PaneId>(ORCH);
   const [unreadPanes, setUnreadPanes] = useState<Set<PaneId>>(() => new Set());
+  // Chat is each pane's default view; Terminal is one click away (D-383).
+  const [paneModes, setPaneModes] = useState<Record<PaneId, PaneMode>>({});
   const fleet = useFleet();
   const runs = useRuns();
   const refreshRuns = runs.refresh;
@@ -154,6 +157,7 @@ export function App() {
     (pane: PaneId) => {
       setView("fleet");
       openSeat(pane);
+      setPaneModes((m) => ({ ...m, [pane]: "terminal" }));
       window.setTimeout(() => paneFocusRegistry.current[pane]?.(), 0);
     },
     [openSeat],
@@ -248,6 +252,11 @@ export function App() {
   const [needsError, setNeedsError] = useState<string | null>(null);
   const activity = useActivity(started && view === "fleet");
   const now = useNow();
+  const modes: PaneModes = {
+    mode: (pane) => paneModes[pane] ?? "chat",
+    setMode: (pane, mode) => setPaneModes((m) => ({ ...m, [pane]: mode })),
+    now,
+  };
   const hotSeats = useMemo(() => new Set(needs.flatMap((i) => (i.seat ? [i.seat] : []))), [needs]);
   const focusComposer = (pane: PaneId) =>
     window.setTimeout(() => {
@@ -349,6 +358,7 @@ export function App() {
         off={off.has(top.pane)}
         backLabel={backLabel}
         onBack={sheets.pop}
+        modes={modes}
       />
     ) : (
       <Sheet width="wide" title={SHEET_TITLE[top.view]} backLabel={backLabel} onBack={sheets.pop}>
@@ -383,7 +393,7 @@ export function App() {
           />
           <main className="workspace">
             <div className={`stage-view ${view === "fleet" ? "" : "is-hidden"}`}>
-              <Canvas panel={panel} />
+              <Canvas panel={panel} modes={modes} orch={fleet.panes[ORCH]} />
             </div>
             <div className={`stage-view ${view === "home" ? "" : "is-hidden"}`}>
               <Homepage

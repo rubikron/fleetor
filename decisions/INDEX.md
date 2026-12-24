@@ -255,3 +255,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-380](D-380.md) | WP-44 | alive | a needs-you item has one shape: derived for pane states and prompts, logged in needs-you.jsonl for triggers and limits; producers declare choices and a draft for orch is never sent by the app |
 | [D-381](D-381.md) | WP-44 | alive | the running shell: a rail of project, runs and views; orch's column with a hub composer; drill-ins and rail views open as sheets, one at a time with a back stack; the terminal grid stops being a view |
 | [D-382](D-382.md) | WP-44 | alive | the overview reads top to bottom: needs-you, activity lanes, block tiles, seat rows; the stage strip, receipt chips and Integration states are ink everywhere |
+| [D-383](D-383.md) | WP-44 | alive | the chat view tails each harness's live transcript in Rust and polls it while open; Chat is a pane's default view; a quiet turn offers Terminal and never claims a wait |

@@ -41,6 +41,7 @@ const rail = (view: Parameters<typeof Sidebar>[0]["view"], runs = RUNS) =>
   );
 
 const noop = () => {};
+const modes = { mode: () => "terminal" as const, setMode: noop, now: 0 };
 
 console.log(
   JSON.stringify(
@@ -66,9 +67,9 @@ console.log(
         </Sheet>,
       ),
       seat_sheet: renderToStaticMarkup(
-        <SeatSheet pane="worker-2" identity={{ harness: "codex", model: "gpt-5" }} off={false} backLabel="Tasks" onBack={noop} />,
+        <SeatSheet pane="worker-2" identity={{ harness: "codex", model: "gpt-5" }} off={false} backLabel="Tasks" onBack={noop} modes={modes} />,
       ),
-      seat_sheet_off: renderToStaticMarkup(<SeatSheet pane="worker-4" off backLabel="Overview" onBack={noop} />),
+      seat_sheet_off: renderToStaticMarkup(<SeatSheet pane="worker-4" off backLabel="Overview" onBack={noop} modes={modes} />),
       stop_idle: renderToStaticMarkup(
         <StopFleetView seats={4} confirming={false} stopping={false} onAsk={noop} onConfirm={noop} onCancel={noop} />,
       ),

@@ -3101,6 +3101,29 @@ pub fn fleet_activity(state: State<'_, FleetState>) -> Result<crate::activity::A
     Ok(crate::activity::read(&shell))
 }
 
+/// **The chat view's read** (D-255, D-383): new chat items from `pane`'s live
+/// transcript since `cursor`. `None` when the pane's harness has no chat reader
+/// or the pane has no transcript yet; the UI then offers Terminal only.
+#[tauri::command]
+pub fn pane_chat(
+    state: State<'_, FleetState>,
+    pane: PaneId,
+    cursor: Option<crate::chat::Cursor>,
+) -> Result<Option<crate::chat::Page>, String> {
+    let source = {
+        let guard = state.0.lock().map_err(|e| e.to_string())?;
+        let Some(fleet) = guard.as_ref() else { return Ok(None) };
+        fleet.gauges.source(pane)
+    };
+    let Some(source) = source else { return Ok(None) };
+    let Some(file) = source.harness.chat_file(&source) else { return Ok(None) };
+    let cwd = source.cwd.display().to_string();
+    crate::chat::read_page(&file, cursor.as_ref(), |line, id| {
+        source.harness.chat_items(line, id, &cwd)
+    })
+    .map(Some)
+}
+
 /// Tear down, **then** archive. A function of its own so the order is something a
 /// test holds rather than two lines that happen to be in sequence: `archive::freeze`
 /// cannot take a database out of WAL mode while another connection has it open, and

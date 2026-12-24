@@ -1397,6 +1397,20 @@ pub trait Harness: std::fmt::Debug + Send + Sync + 'static {
     fn read_actions(&self, _dir: &Path) -> Option<Vec<Action>> {
         None
     }
+
+    /// **The live transcript the chat view tails** (D-255, D-383). `None` is "this
+    /// harness has no chat reader yet", and its panes show Terminal only.
+    fn chat_file(
+        &self,
+        _source: &crate::context_gauge::TranscriptSource,
+    ) -> Option<std::path::PathBuf> {
+        None
+    }
+
+    /// One transcript line as chat items; `id` is unique to the line, `cwd` the pane's.
+    fn chat_items(&self, _line: &str, _id: &str, _cwd: &str) -> Vec<crate::chat::ChatItem> {
+        Vec::new()
+    }
 }
 
 /// One tool call as a transcript records it: `tool` is `read`, `ran`, `edited`,
