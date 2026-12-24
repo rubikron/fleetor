@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import type { AttentionMap, RunRecord } from "../fleet/types";
 import { needYou, needYouTitle } from "../lib/attention";
 import { PanelIcon } from "../shell/Frame";
+import { latestPerGoal } from "../lib/goals";
 
 // Where the operator can be. `home` and `fleet` are the centre's own tabs; the
 // rest open as document tabs. `src-tauri/tests/views.rs` reads this union.
@@ -167,7 +168,9 @@ export function Sidebar({
   const panes = needYou(attention);
   const needCount = needs?.count ?? panes.length;
   const needTitle = needs?.title ?? (panes.length > 0 ? needYouTitle(panes) : undefined);
-  const past = runs.filter((r) => r.state !== "running").slice(0, RAIL_RUNS);
+  // Rows are goals (D-307): the live run's goal, then each other goal's newest sitting.
+  const goals = latestPerGoal(live ? [live, ...runs.filter((r) => r !== live)] : runs);
+  const past = goals.filter((r) => r.state !== "running").slice(0, RAIL_RUNS);
   const count = (n: number, hot = false) =>
     n > 0 ? <span className={hot ? "nav__count nav__count--attention" : "nav__count"}>{n}</span> : undefined;
   const meta = (text: string) => (text ? <span className="side__meta">{text}</span> : undefined);
@@ -245,7 +248,7 @@ export function Sidebar({
       <div className="side__foot">
         {usage}
         <div className="side__totals">
-          <span className="side__totals-text">{totals ?? "plan usage this week"}</span>
+          <span className="side__totals-text">{totals ?? (usage ? "plan usage this week" : "Plan usage shows once a fleet runs.")}</span>
           <button type="button" className="ghost" onClick={() => onSelect("settings")} title="Settings" aria-label="Settings">
             <Icon name="gear" />
           </button>

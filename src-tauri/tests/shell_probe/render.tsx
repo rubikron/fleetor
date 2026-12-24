@@ -123,6 +123,7 @@ console.log(
       rail_empty: rail("home", []),
       home_meta: [homeMeta("/Users/someone/code/analytics", [...RUNS, run("r6", "again", { sessions: "r8" })]), homeMeta(undefined, [])],
       rail_review: rail("fleet", RUNS, { shownRun: "r8" }),
+      rail_lineage: rail("home", [run("r6", "Config v1, second sitting", { sessions: "r5" }), run("r5", "Config v1", { sessions: "r5" }), run("r4", "Lexer")]),
       rail_untitled: rail("fleet", [run("r9", "", { state: "running", started_ms: Date.UTC(2026, 11, 23, 20, 56) })], { liveTitle: "CSV export for reports" }),
       rail_foot: rail("fleet", RUNS, {
         usage: USAGE.map((u) => <UsageRow key={u.harness} u={u as never} />),

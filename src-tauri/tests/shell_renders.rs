@@ -386,3 +386,18 @@ fn home_names_its_folder_and_goal_count() {
         "a reopened run is the same goal"
     );
 }
+
+#[test]
+fn the_sidebar_lists_one_row_per_goal_and_says_when_usage_shows() {
+    let Some(all) = rendered() else { return };
+    let rail = markup(&all, "rail_lineage");
+    assert!(
+        rail.contains(">Config v1, second sitting<") && !rail.contains(">Config v1<"),
+        "a reopened goal is listed twice:\n{rail}"
+    );
+    assert!(rail.contains(">Lexer<"), "{rail}");
+    assert!(
+        rail.contains(">Plan usage shows once a fleet runs.<"),
+        "no reading leaves a bare caption:\n{rail}"
+    );
+}

@@ -670,9 +670,7 @@ export function App() {
               shownRun={pastRun ?? undefined}
               taskCount={started ? taskRecords.length : 0}
               onOpenRun={continueLineage}
-              usage={usage.map((u) => (
-                <UsageRow key={u.harness} u={u} />
-              ))}
+              usage={usage.length > 0 ? usage.map((u) => <UsageRow key={u.harness} u={u} />) : undefined}
               totals={started ? totalsLine(seats.length, acceptedCount, taskRecords.length, running?.started_ms, now) : undefined}
             />
           }

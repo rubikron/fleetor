@@ -2888,6 +2888,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .ctabs__pin { flex: none; display: flex; padding-left: 0.78rem; box-shadow: 1px 0 0 var(--border); }
 .ctabs__scroll { position: relative; flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 0.11rem; padding: 0 0.78rem 0 0.22rem; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; scroll-padding-inline: 0.22rem 1.5rem; mask-image: linear-gradient(to right, var(--fg) calc(100% - 1.5rem), transparent); /* a mask reads alpha only */ }
 .ctabs__scroll > .ctab { scroll-snap-align: start; }
+.ctabs__scroll--left { mask-image: linear-gradient(to right, transparent, var(--fg) 1.5rem, var(--fg) calc(100% - 1.5rem), transparent); }
 
 /* The live bar's meta never gives way; a document's title holds to 60% and its meta gives way. */
 .ctop > .ctop__title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -2918,7 +2919,8 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 }
 
 /* The feed's composer sits flush at the column's bottom. */
-.events-view > .composer { margin: auto calc(-1 * var(--main-pad)) calc(-1 * var(--main-pad)); }
+/* --main-pad is a three-value shorthand, so its sides are spelled out here. */
+.events-view > .composer { margin: auto -1.3125rem -1.4375rem; }
 
 /* The Landing tab (D-307): three boxes joined by the step between them. */
 .lp { display: flex; flex-direction: column; padding: 0.7778rem 0.8889rem; font-size: 0.7222rem; color: var(--fg); }

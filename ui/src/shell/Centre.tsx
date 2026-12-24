@@ -5,6 +5,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import type { DocTab } from "./sheets";
 import type { RunRecord } from "../fleet/types";
+import { goalKey } from "../lib/goals";
 
 export interface SeatTab {
   pane: string;
@@ -99,6 +100,7 @@ export function CentreTabs({
       const room = target - (el.scrollWidth - el.clientWidth);
       if (room > 0) el.style.paddingRight = `${parseFloat(getComputedStyle(el).paddingRight) + room}px`;
       el.scrollLeft = target;
+      el.classList.toggle("ctabs__scroll--left", el.scrollLeft > 0);
     };
     align();
     const seen = new ResizeObserver(align);
@@ -126,7 +128,11 @@ export function CentreTabs({
   return (
     <div className="ctabs" role="tablist" aria-label="Seats and documents">
       {pinned && <div className="ctabs__pin">{seatTab(pinned)}</div>}
-      <div className="ctabs__scroll" ref={strip}>
+      <div
+        className="ctabs__scroll"
+        ref={strip}
+        onScroll={(e) => e.currentTarget.classList.toggle("ctabs__scroll--left", e.currentTarget.scrollLeft > 0)}
+      >
         {rest.map(seatTab)}
         {home && (
           <button
@@ -168,7 +174,7 @@ export function CentreTabs({
 
 /// Home's top-bar meta: the folder's path, then how many goals it has (one per lineage).
 export function homeMeta(path: string | undefined, runs: RunRecord[]): string | undefined {
-  const goals = new Set(runs.map((r) => r.sessions ?? r.id)).size;
+  const goals = new Set(runs.map(goalKey)).size;
   const parts = [path?.replace(/^\/Users\/[^/]+/, "~"), goals > 0 ? `${goals} goal${goals === 1 ? "" : "s"}` : undefined];
   return parts.filter(Boolean).join(" · ") || undefined;
 }
