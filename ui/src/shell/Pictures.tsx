@@ -37,6 +37,7 @@ const BAND: Record<string, Band> = {
   idle: "idle",
   quiet: "quiet",
   "rate-limited": "hot",
+  permission: "hot",
   errored: "hot",
   exited: "hot",
 };

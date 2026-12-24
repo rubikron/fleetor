@@ -27,6 +27,7 @@ const ATTENTION: AttentionMap = {
   "worker-4": at("worker-4", { state: "exited" }),
   "worker-5": at("worker-5", { state: "quiet", quiet_ms: 125_000 }),
   "worker-6": at("worker-6", { state: "errored", error: "authentication_failed", text: "Please run /login" }),
+  "worker-7": at("worker-7", { state: "permission", text: "Bash · git push" }),
 };
 
 const MESSAGES: MessageEvent[] = [

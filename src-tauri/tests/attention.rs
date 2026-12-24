@@ -39,7 +39,7 @@ fn wait_for(what: &str, mut ready: impl FnMut() -> bool) {
 }
 
 fn state_at(observed: Observed, now_ms: u64) -> Option<AttentionState> {
-    fold(&PaneSignals { now_ms, observed, transcript: None }).map(|a| a.state)
+    fold(&PaneSignals { now_ms, observed, transcript: None, permission: None }).map(|a| a.state)
 }
 
 #[test]

@@ -36,7 +36,7 @@ The Rust struct mirrors this with serde (`snake_case`, `kind` and `link.to` as t
 
 | kind | producer | key | source |
 |---|---|---|---|
-| `pane` | S5, from `fleet_attention` | `pane:<seat>` | derived: open while the seat is rate-limited, errored or exited |
+| `pane` | S5, from `fleet_attention` | `pane:<seat>` | derived: open while the seat is rate-limited, waiting for permission (D-453), errored or exited |
 | `prompt` | S5, from the message log | `prompt:<seq>` | derived: a seat wrote to the operator and the operator has not written to that seat since |
 | `trigger` | S3 | `amend:<n>`, `assumption:<id>` | logged |
 | `trigger` | S2 | `kill:<task>`, `seat:<pane>` | logged |

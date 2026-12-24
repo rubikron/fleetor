@@ -42,7 +42,7 @@ const rail = (view: Parameters<typeof Sidebar>[0]["view"], runs = RUNS) =>
   );
 
 const noop = () => {};
-const modes = { mode: () => "terminal" as const, setMode: noop, now: 0 };
+const modes = { mode: () => "terminal" as const, setMode: noop, permission: () => undefined, now: 0 };
 
 console.log(
   JSON.stringify(
