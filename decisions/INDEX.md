@@ -253,6 +253,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-344](D-344.md) | WP-42 | alive | Shelve records the order as shelved, then stops the fleet through the existing teardown, archiving the run |
 | [D-345](D-345.md) | WP-42 | alive | the UI renders Markdown with react-markdown and remark-gfm, shared by the order panel and the worktree viewer; raw HTML in Markdown is not rendered |
 | [D-346](D-346.md) | WP-42 | alive | hidden `fleet order intent` and `fleet order approve` let a scripted operator act in debug builds; agents are never taught them and the hub refuses them from any pane (amends D-341) |
+| [D-347](D-347.md) | WP-42 | alive | the worktree viewer runs no scripts: agent HTML renders in `sandbox=""` with a no-network CSP, so diagrams are static HTML, CSS and inline SVG (amends D-264) |
 | [D-380](D-380.md) | WP-44 | alive | a needs-you item has one shape: derived for pane states and prompts, logged in needs-you.jsonl for triggers and limits; producers declare choices and a draft for orch is never sent by the app |
 | [D-381](D-381.md) | WP-44 | alive | the running shell: a rail of project, runs and views; orch's column with a hub composer; drill-ins and rail views open as sheets, one at a time with a back stack; the terminal grid stops being a view |
 | [D-382](D-382.md) | WP-44 | alive | the overview reads top to bottom: needs-you, activity lanes, block tiles, seat rows; the stage strip, receipt chips and Integration states are ink everywhere |

@@ -1893,6 +1893,34 @@ pub fn fleet_order(state: State<'_, FleetState>, action: OrderAction) -> Result<
     }
 }
 
+/// A pane's HTML and Markdown files for the worktree viewer (D-264).
+#[tauri::command]
+pub fn worktree_docs(
+    state: State<'_, FleetState>,
+    pane: String,
+) -> Result<Vec<crate::worktree_docs::DocEntry>, String> {
+    Ok(crate::worktree_docs::list(&pane_root(&state, &pane)?))
+}
+
+/// One of those files' text; refused outside the worktree or through a link.
+#[tauri::command]
+pub fn worktree_doc(state: State<'_, FleetState>, pane: String, path: String) -> Result<String, String> {
+    crate::worktree_docs::read(&pane_root(&state, &pane)?, &path)
+}
+
+/// Where a pane works: the target for orch, its own worktree for a worker.
+fn pane_root(state: &State<'_, FleetState>, pane: &str) -> Result<PathBuf, String> {
+    let pane = pane.parse::<PaneId>().map_err(|e| e.to_string())?;
+    let guard = state.0.lock().map_err(|e| e.to_string())?;
+    let fleet = guard.as_ref().ok_or("start a fleet to see its files")?;
+    let target = fleet.target.get();
+    match pane {
+        PaneId::Orch => Ok(target),
+        PaneId::Worker(slot) => Ok(fleet.layout.worktree(&target, &fleet.sessions, slot)),
+        other => Err(format!("{other} has no worktree")),
+    }
+}
+
 /// One store-only op as the operator: the one call site the D-110 guard counts
 /// for board and order acts, neither of which reaches a terminal.
 fn as_operator(state: &State<'_, FleetState>, op: Op, idle: &str) -> Result<OpResult, String> {
