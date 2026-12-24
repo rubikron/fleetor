@@ -66,7 +66,7 @@ const LEGACY_PLAN = ":plan";
 
 /// A stored value read back, with anything that is not the shape above dropped.
 ///
-/// The same validated-read pattern `useSidebarCollapse` uses and for the same reason: a
+/// The same validated-read pattern `useFrame` uses and for the same reason: a
 /// corrupt, missing, or stale value must fall back to the current default and never
 /// throw or wedge the app.
 /// Overrides are remembered per folder (D-248), so a pick made for one repo never

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { diffBodies, isMarked, type Row } from "./diff";
+import { diffBodies, type Row } from "./diff";
 import { Prose } from "./Prose";
 import type { Amendment, Limits, OrderView } from "./types";
 import "./order.css";
@@ -26,29 +26,14 @@ function metaLine(order: OrderView): string | null {
   return order.draft === null ? null : `draft · rev ${order.draft}`;
 }
 
-function Mark({ n }: { n: number }) {
-  return <span className="mark">A{n}</span>;
-}
-
-function RowText({ row, text, n }: { row: Row<unknown>; text: string; n: number }) {
+/// Inserted text is plain; a coral tag says what changed (D-307).
+function RowText({ row, text }: { row: Row<unknown>; text: string }) {
   if (row.state === "removed") return <span className="del">{text}</span>;
-  if (row.state === "new") return <span className="ins">{text}<Mark n={n} /></span>;
-  if (row.state === "edited" && row.inserted) {
-    const [start, end] = row.inserted;
-    return (
-      <>
-        {text.slice(0, start)}
-        <span className="ins">{text.slice(start, end)}</span>
-        {text.slice(end)}
-        <Mark n={n} />
-      </>
-    );
-  }
-  return <>{text}</>;
+  const tag = row.state === "new" ? "new" : row.state === "edited" || row.detailChanged ? "edited" : null;
+  return <>{text}{tag && <span className="mark">{tag}</span>}</>;
 }
 
-const detailTone = (row: Row<unknown>) =>
-  row.state === "removed" ? "del" : row.state === "new" || row.detailChanged ? "ins" : undefined;
+const detailTone = (row: Row<unknown>) => (row.state === "removed" ? "del" : undefined);
 
 function IntentValue({
   label, value, editable, hint, prefix, unset, onSave,
@@ -171,17 +156,17 @@ export function OrderPanel({
 
   const suggestion = body.suggested_end_state;
 
-  type Section = { title: string; name: string; note?: string; content: ReactNode; changed: boolean; marked: boolean };
+  type Section = { title: string; name: string; note?: string; content: ReactNode; changed: boolean };
   const sections: Section[] = [];
-  /// `name` stands for the section in the unchanged line; `marked`: the content carries its own A{n}.
-  const add = (title: string, name: string, content: ReactNode, changed = false, marked = false, note?: string) =>
-    sections.push({ title, name, content, changed, marked, note });
+  /// `name` stands for the section in the unchanged line.
+  const add = (title: string, name: string, content: ReactNode, changed = false, note?: string) =>
+    sections.push({ title, name, content, changed, note });
 
   add(
     "Intent",
     "intent",
     <>
-      <div className="order__intent">
+      <div className={editable ? "order__intent" : "order__intent order__intent--read"}>
         <IntentValue
           label="End state"
           value={intent.end_state}
@@ -205,8 +190,7 @@ export function OrderPanel({
       </div>
     </>,
     diff.changed.check,
-    false,
-    "only you edit the purpose and end state",
+    editable ? "only you edit the purpose and end state" : undefined,
   );
 
   const prose = (current: string | undefined, next: string | undefined) => {
@@ -222,27 +206,20 @@ export function OrderPanel({
     add(
       "Assumptions",
       "assumptions",
-      <ul>
+      <ul className="order__lines">
         {diff.assumptions.map((row, i) => (
           <li key={i}>
-            <RowText row={row} text={row.item.text} n={n} />
+            <RowText row={row} text={row.item.text} />
             {row.item.check && <> <code className={detailTone(row)}>{row.item.check}</code></>}
-            {row.state === "same" && row.detailChanged && <Mark n={n} />}
           </li>
         ))}
       </ul>,
       diff.changed.assumptions,
-      diff.assumptions.some((r) => isMarked(r) && r.state !== "removed"),
     );
   }
 
   if (body.approach || shown.approach || diff.options.length) {
-    const option = (row: Row<{ text: string }>, text: string) => (
-      <>
-        <RowText row={row} text={text} n={n} />
-        {row.state === "same" && row.detailChanged && <Mark n={n} />}
-      </>
-    );
+    const option = (row: Row<{ text: string }>, text: string) => <RowText row={row} text={text} />;
     const rejected = diff.options.filter((r) => !r.item.chosen);
     add(
       "Approach",
@@ -269,12 +246,10 @@ export function OrderPanel({
         )}
       </div>,
       diff.changed.approach,
-      !diff.changed.approachProse && diff.options.some((r) => isMarked(r) && r.state !== "removed"),
     );
   }
 
   if (diff.blocks.length) {
-    const kills = diff.blocks.some((row) => row.item.kill);
     add(
       "Blocks",
       "blocks",
@@ -283,46 +258,47 @@ export function OrderPanel({
           <tr>
             <th>Outcome</th>
             <th>Check</th>
-            {kills && <th>Kill</th>}
           </tr>
         </thead>
         <tbody>
           {diff.blocks.map((row, i) => (
             <tr key={i}>
-              <td><RowText row={row} text={row.item.outcome} n={n} /></td>
-              <td className={detailTone(row)}>
-                {row.item.check && <code>{row.item.check}</code>}
-                {row.state === "same" && row.detailChanged && <Mark n={n} />}
+              <td>
+                <RowText row={row} text={row.item.outcome} />
+                {row.item.kill && <div className={`order__kill ${detailTone(row) ?? ""}`}>kill: {row.item.kill}</div>}
               </td>
-              {kills && <td className={`order__kill ${detailTone(row) ?? ""}`}>{row.item.kill}</td>}
+              <td className={detailTone(row)}>{row.item.check && <code>{row.item.check}</code>}</td>
             </tr>
           ))}
         </tbody>
       </table>,
       diff.changed.blocks,
-      diff.blocks.some((r) => isMarked(r) && r.state !== "removed"),
     );
   }
 
-  const limitsText = (l: Limits = {}) =>
+  const limitsOf = (l: Limits = {}) =>
     [
       l.spend_usd != null && `$${l.spend_usd}`,
       l.time_min != null && `${l.time_min} min`,
       l.attempts != null && `${l.attempts} attempts per block`,
-    ].filter(Boolean).join(" · ");
-  const limits = limitsText(shown.limits);
-  const oldLimits = limitsText(body.limits);
+    ].filter((v): v is string => Boolean(v));
+  const newLimits = limitsOf(shown.limits);
+  const limits = newLimits.length ? newLimits : limitsOf(body.limits);
 
-  if (body.predicted || shown.predicted || limits || oldLimits) {
+  if (body.predicted || shown.predicted || limits.length) {
     add(
       "Predicted result · Limits",
-      "limits",
-      <div>
-        {prose(body.predicted, shown.predicted)}{" "}
-        {(limits || oldLimits) && (
-          <span className={limits ? "order__mono" : "order__mono del"}>{limits || oldLimits}</span>
+      "predicted result and limits",
+      <>
+        <div>{prose(body.predicted, shown.predicted)}</div>
+        {limits.length > 0 && (
+          <div className={newLimits.length ? "order__limits" : "order__limits del"}>
+            {limits.map((v, i) => (
+              <span key={v}>{i > 0 && " · "}<span className="order__nowrap">{v}</span></span>
+            ))}
+          </div>
         )}
-      </div>,
+      </>,
       diff.changed.predicted || diff.changed.limits,
     );
   }
@@ -330,34 +306,30 @@ export function OrderPanel({
   if (diff.triggers.length || order.standing_orders.length) {
     add(
       "What needs you · Standing orders",
-      "standing orders",
-      <p>
+      "what needs you and standing orders",
+      <ul className="order__lines">
         {diff.triggers.map((row, i) => (
-          <span key={i}>
-            <RowText row={row} text={row.item} n={n} />
-            {/[.!?]$/.test(row.item) ? "" : "."}{" "}
-          </span>
+          <li key={`t${i}`}>
+            <RowText row={row} text={row.item} />
+          </li>
         ))}
-        {order.standing_orders.length > 0 && "Standing: "}
         {order.standing_orders.map((s, i) => (
-          <span key={i}>
+          <li key={`s${i}`}>
+            <span className="order__mute">Standing order · </span>
             {s.text}
             {s.check && <> <code>{s.check}</code></>}
-            {s.from_run && <span className="order__mute"> from the last run's review</span>}{" "}
-          </span>
+            {s.from_run && <span className="order__mute"> · from the last run's review</span>}
+          </li>
         ))}
-      </p>,
+      </ul>,
       diff.changed.triggers,
-      diff.triggers.some((r) => isMarked(r) && r.state !== "removed"),
     );
   }
 
   const visible = proposed ? sections.filter((s) => s.changed) : sections;
   const unchanged = proposed ? sections.filter((s) => !s.changed).map((s) => s.name) : [];
-  const unchangedLine = unchanged.length === 0 ? "" : (() => {
-    const list = unchanged.length === 1 ? unchanged[0] : `${unchanged.slice(0, -1).join(", ")} and ${unchanged[unchanged.length - 1]}`;
-    return `${list[0].toUpperCase()}${list.slice(1)} ${unchanged.length === 1 ? "is" : "are"} unchanged.`;
-  })();
+  // names hold their own "and", so the list reads as a colon list
+  const unchangedLine = unchanged.length === 0 ? "" : `Unchanged: ${unchanged.join(", ")}.`;
 
   const missing =
     draft === null ? "Waiting for orch's first draft."
@@ -421,14 +393,14 @@ export function OrderPanel({
               </p>
             )}
             {status === "shelved" && (
-              <p className="order__note-line">Shelved — this goal was closed without building.</p>
+              <p className="order__note-line">This goal was closed without building.</p>
             )}
             {pending && <AmendmentCard amendment={pending} busy={busy} onAccept={onAccept} onReject={onReject} />}
             {visible.map((s) => (
               <div className="order__sec" key={s.name}>
                 <h3 className="order__label">
                   <span>{s.title}</span>
-                  {proposed && s.changed && !s.marked && <Mark n={n} />}
+                  {proposed && s.changed && <span className="mark">A{n}</span>}
                   {s.note && <span className="order__label-note">{s.note}</span>}
                 </h3>
                 {s.content}

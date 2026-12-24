@@ -203,6 +203,10 @@ pub enum FleetEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         model: Option<String>,
     },
+    /// A worker seat's process was stopped; its seat stays (D-335).
+    SeatSuspended { pane: PaneId, by: PaneId, reason: String },
+    /// A suspended seat was let back up; it acts on its next message (D-335).
+    SeatResumed { pane: PaneId, by: PaneId },
     /// Free-form operational note. The honest-failure channel: a target that
     /// could not be read, a `fleet` binary that is not there, a socket that would
     /// not bind. Everything that would otherwise leave the shell looking fine
@@ -236,6 +240,8 @@ impl FleetEvent {
             FleetEvent::OrderAmendmentDecided { .. } => "order-amendment-decided",
             FleetEvent::PaneState { .. } => "pane-state",
             FleetEvent::SeatAdded { .. } => "seat-added",
+            FleetEvent::SeatSuspended { .. } => "seat-suspended",
+            FleetEvent::SeatResumed { .. } => "seat-resumed",
             FleetEvent::Notice { .. } => "notice",
         }
     }
@@ -250,6 +256,12 @@ mod tests {
     #[test]
     fn kind_matches_the_serialized_type_tag() {
         let events = [
+            FleetEvent::SeatSuspended {
+                pane: PaneId::Worker(3),
+                by: PaneId::Orch,
+                reason: "its block closed".into(),
+            },
+            FleetEvent::SeatResumed { pane: PaneId::Worker(3), by: PaneId::Operator },
             FleetEvent::SeatAdded {
                 pane: PaneId::Worker(5),
                 requested_by: PaneId::Orch,

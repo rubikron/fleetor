@@ -394,6 +394,13 @@ export function taskOp(action: TaskAction): Promise<string> {
   return invoke<string>("fleet_task", { action });
 }
 
+/// The operator suspends or resumes a worker (D-335). A suspend needs a non-empty
+/// reason. Resolves to the pane; rejects with the hub's refusal.
+export type SeatAction = { action: "suspend"; pane: PaneId; reason: string } | { action: "resume"; pane: PaneId };
+export function seatOp(action: SeatAction): Promise<string> {
+  return invoke<string>("fleet_seat", { action });
+}
+
 /// "Finish remaining tasks upon startup", as stored in `~/.fleetor/config.json`.
 export function getStartupTasks(): Promise<boolean> {
   return invoke<boolean>("startup_tasks_get");

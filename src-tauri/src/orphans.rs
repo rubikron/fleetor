@@ -30,7 +30,12 @@ pub(crate) fn write_registry(path: &Path, pids: &[u32]) {
     if std::fs::create_dir_all(parent).is_err() {
         return;
     }
-    let text = pids.iter().map(u32::to_string).collect::<Vec<_>>().join("\n");
+    // Each pid with its start, so a later launch acts only on the process it spawned (D-337).
+    let text = pids
+        .iter()
+        .filter_map(|&pid| Some(format!("{pid} {}", started(pid as i32)?)))
+        .collect::<Vec<_>>()
+        .join("\n");
     // Sibling temp file + rename, same as `placement::json_seed::seed_json_document`: a
     // half-written registry must never be read back as "these pids are live"
     // when it is actually truncated.
@@ -63,7 +68,7 @@ fn sweep_at(path: &Path) {
 /// registry a small database whose schema has to survive a crash mid-write,
 /// which is a strictly worse trade than confirming against a slightly wider set
 /// of names — the widening cannot reach the operator's own processes, because
-/// [`reap_if_named`] never signals a pid that was not recorded here in the first
+/// [`reap_if_ours`] never signals a pid that was not recorded here in the first
 /// place.
 fn confirmable_comm_suffixes() -> Vec<&'static str> {
     crate::placement::harness::registered()
@@ -81,8 +86,8 @@ fn confirmable_comm_suffixes() -> Vec<&'static str> {
 #[cfg(unix)]
 fn sweep_at_named(path: &Path, expected_comm_suffixes: &[&str]) {
     if let Ok(text) = std::fs::read_to_string(path) {
-        for pid in text.lines().filter_map(|line| line.trim().parse::<i32>().ok()) {
-            reap_if_named(pid, expected_comm_suffixes);
+        for (pid, start) in text.lines().filter_map(recorded) {
+            reap_if_ours(pid, start, expected_comm_suffixes);
         }
     }
     let _ = std::fs::remove_file(path);
@@ -93,10 +98,46 @@ fn sweep_at_named(path: &Path, _expected_comm_suffixes: &[&str]) {
     let _ = std::fs::remove_file(path);
 }
 
-/// A pid alone is not enough to act on: pids recycle, and a stale one can by
-/// now name some unrelated process that just happens to have inherited the
-/// number. Confirm it still matches one of `expected_comm_suffixes` before
-/// signalling it; anything else — including "already gone" — is left alone.
+/// One registry line, `<pid> <start>`. A bare pid names nothing: it may have been
+/// written by something other than this app (D-337).
+fn recorded(line: &str) -> Option<(i32, u64)> {
+    let (pid, start) = line.trim().split_once(' ')?;
+    Some((pid.parse().ok()?, start.trim().parse().ok()?))
+}
+
+/// When `pid` started, as an opaque token that two processes sharing a pid never
+/// share. `None` when it is gone.
+#[cfg(target_os = "macos")]
+pub(crate) fn started(pid: i32) -> Option<u64> {
+    let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
+    let size = std::mem::size_of::<libc::proc_bsdinfo>() as libc::c_int;
+    let got = unsafe {
+        libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDTBSDINFO,
+            0,
+            (&mut info as *mut libc::proc_bsdinfo).cast(),
+            size,
+        )
+    };
+    (got == size).then(|| info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec)
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+pub(crate) fn started(pid: i32) -> Option<u64> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    stat.rsplit_once(')')?.1.split_whitespace().nth(19)?.parse().ok()
+}
+
+#[cfg(not(unix))]
+pub(crate) fn started(_pid: i32) -> Option<u64> {
+    None
+}
+
+/// A pid alone is not enough to act on: pids recycle, and a registry line may
+/// not be this app's. Act only on a process that started when the line says,
+/// leads its own session as every pane does (`openpty`), and still matches one
+/// of `expected_comm_suffixes`; anything else is left alone (D-337).
 ///
 /// **The names are a filter on recorded pids, never a search key.** Every pid
 /// reaching here came out of the registry FLEETOR wrote, so a name that matches
@@ -104,13 +145,18 @@ fn sweep_at_named(path: &Path, _expected_comm_suffixes: &[&str]) {
 /// operator's own harness — whose pid was never recorded — is out of reach no
 /// matter what the registered harnesses are called.
 #[cfg(unix)]
-fn reap_if_named(pid: i32, expected_comm_suffixes: &[&str]) {
-    if !process_is_named(pid, expected_comm_suffixes) {
+fn reap_if_ours(pid: i32, start: u64, expected_comm_suffixes: &[&str]) {
+    let ours = || {
+        started(pid) == Some(start)
+            && unsafe { libc::getsid(pid) } == pid
+            && process_is_named(pid, expected_comm_suffixes)
+    };
+    if !ours() {
         return;
     }
     unsafe { libc::killpg(pid, libc::SIGTERM) };
     std::thread::sleep(std::time::Duration::from_millis(200));
-    if process_is_named(pid, expected_comm_suffixes) {
+    if ours() {
         unsafe { libc::killpg(pid, libc::SIGKILL) };
     }
 }
@@ -147,10 +193,48 @@ mod tests {
     }
 
     #[test]
-    fn the_registry_round_trips_whatever_pids_were_live() {
+    fn the_registry_records_each_live_pid_with_its_start_and_drops_the_gone() {
         let path = temp_registry("roundtrip");
-        write_registry(&path, &[111, 222, 333]);
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "111\n222\n333");
+        let me = std::process::id();
+        write_registry(&path, &[me, 999_999]);
+        let start = started(me as i32).expect("this process has a start");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), format!("{me} {start}"));
+    }
+
+    /// D-337: a line a worker could have written names nothing the sweep acts
+    /// on: a bare pid, a wrong start, or a process that leads no session of its own.
+    #[cfg(unix)]
+    #[test]
+    fn a_forged_line_is_left_alone() {
+        use std::os::unix::process::CommandExt;
+        let mut leader = std::process::Command::new("sleep");
+        leader.arg("300");
+        unsafe {
+            leader.pre_exec(|| {
+                libc::setsid();
+                Ok(())
+            });
+        }
+        let mut leader = leader.spawn().unwrap();
+        let mut member = std::process::Command::new("sleep").arg("300").spawn().unwrap();
+        let (pid, other) = (leader.id() as i32, member.id() as i32);
+        let start = started(pid).unwrap();
+
+        let path = temp_registry("forged");
+        let lines = [
+            format!("{pid}"),
+            format!("{pid} {}", start + 1),
+            format!("{other} {}", started(other).unwrap()),
+        ];
+        std::fs::write(&path, lines.join("\n")).unwrap();
+        sweep_at_named(&path, &["sleep"]);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert!(matches!(leader.try_wait(), Ok(None)), "a bare pid or a wrong start reaped it");
+        assert!(matches!(member.try_wait(), Ok(None)), "a non-leader was reaped");
+        for child in [&mut leader, &mut member] {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
     }
 
     #[test]
@@ -259,7 +343,7 @@ mod tests {
 
     /// The scenario this module exists for: fleetor-shell is killed before its
     /// close handlers can run, and something must still be able to reap the
-    /// pane it left behind. Goes through [`reap_if_named`] rather than
+    /// pane it left behind. Goes through [`reap_if_ours`] rather than
     /// `sweep_at` directly, against an *unmodified*
     /// `/bin/sleep` — a copy renamed to `claude` loses its code signature on
     /// macOS and the OS's own signing checks make its behavior unpredictable,
@@ -285,11 +369,11 @@ mod tests {
         let mut child = command.spawn().expect("spawn the stand-in");
         let pid = child.id() as i32;
 
-        reap_if_named(pid, &["sleep"]);
+        reap_if_ours(pid, started(pid).expect("a live child"), &["sleep"]);
 
         // `try_wait`, not `kill(pid, 0)`: a killed child is a *zombie* until its
         // parent reaps it, and a zombie's pid is still "reachable" — checking
-        // liveness that way here would pass even if `reap_if_named` did
+        // liveness that way here would pass even if `reap_if_ours` did
         // nothing at all. The orphan-sweep's real targets don't have this
         // wrinkle: their original parent is already gone, so `launchd` reaps
         // them; only in this test are we the parent ourselves.
@@ -302,7 +386,7 @@ mod tests {
             }
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
-        assert!(exited, "reap_if_named left the process running");
+        assert!(exited, "reap_if_ours left the process running");
 
         let _ = child.kill();
         let _ = child.wait();

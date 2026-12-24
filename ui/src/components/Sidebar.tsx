@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import type { AttentionMap, RunRecord } from "../fleet/types";
 import { needYou, needYouTitle } from "../lib/attention";
+import { PanelIcon } from "../shell/Frame";
 
 // Where the operator can be. `home` and `fleet` are canvases, the rest open as
 // sheets. `src-tauri/tests/views.rs` reads this union.
@@ -31,8 +32,8 @@ interface SidebarProps {
   attention?: AttentionMap;
   /// Every open needs-you item (D-380); without it the rail counts panes from `attention`.
   needs?: { count: number; title: string };
-  collapsed: boolean;
-  onToggleCollapse: () => void;
+  /// Hides the sidebar (D-307); it no longer collapses to icons.
+  onHide: () => void;
   /// The target folder's name.
   project?: string;
   runs: RunRecord[];
@@ -144,8 +145,7 @@ export function Sidebar({
   messageCount,
   attention = {},
   needs,
-  collapsed,
-  onToggleCollapse,
+  onHide,
   project,
   runs,
   onOpenRun,
@@ -162,8 +162,7 @@ export function Sidebar({
       aria-selected={view === item.view}
       className={`nav ${view === item.view ? "nav--active" : ""}`}
       onClick={() => onSelect(item.view)}
-      title={collapsed ? item.label : item.hint}
-      aria-label={collapsed ? item.label : undefined}
+      title={item.hint}
     >
       <span className="nav__icon">{ICONS[item.view]}</span>
       <span className="nav__label">{item.label}</span>
@@ -172,18 +171,11 @@ export function Sidebar({
   );
 
   return (
-    <nav className={`sidebar ${collapsed ? "sidebar--collapsed" : ""}`}>
-      <button
-        type="button"
-        className="rail__tile"
-        onClick={() => onSelect(live ? "fleet" : "home")}
-        title={needCount > 0 ? needTitle : (project ?? "fleetor")}
-        aria-label={project ?? "fleetor"}
-      >
-        {(project ?? "f").charAt(0).toUpperCase()}
-        {needCount > 0 && <span className="rail__badge">{needCount}</span>}
-      </button>
-      <div className="rail__wordmark">fLeetor</div>
+    <nav className="sidebar">
+      <div className="rail__top" data-tauri-drag-region="deep">
+        <div className="rail__wordmark">fLeetor</div>
+        <PanelIcon side="left" onClick={onHide} label="Hide sidebar (⌘B)" />
+      </div>
       <div className="rail__label">Project</div>
       <button
         type="button"
@@ -247,24 +239,6 @@ export function Sidebar({
 
       <div className="sidebar__footer">
         {navButton({ view: "settings", label: "Settings" })}
-        <button
-          type="button"
-          className="sidebar__toggle"
-          onClick={onToggleCollapse}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          title={`${collapsed ? "Expand" : "Collapse"} sidebar (⌘B)`}
-        >
-          <span className="nav__icon">
-            <svg {...ICON_PROPS}>
-              {collapsed ? (
-                <polyline points="6.4,3.8 10.4,8 6.4,12.2" />
-              ) : (
-                <polyline points="9.6,3.8 5.6,8 9.6,12.2" />
-              )}
-            </svg>
-          </span>
-          <span className="nav__label">Collapse</span>
-        </button>
       </div>
     </nav>
   );
