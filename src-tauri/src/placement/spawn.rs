@@ -852,9 +852,23 @@ fn seed_fleet_cargo_home(dir: &Path, operator: &OperatorToolchain) -> Result<(),
     std::fs::create_dir_all(&bin)
         .map_err(|e| format!("create fleet cargo bin {}: {e}", bin.display()))?;
     for shim in TOOLCHAIN_SHIMS {
-        link(&operator.rustup_bin, &bin.join(shim))?;
+        link(&shim_target(operator, shim), &bin.join(shim))?;
     }
     Ok(())
+}
+
+/// What the fleet's `shim` links to (D-480): the operator's own proxy of that name
+/// beside `rustup`, where there is one, else `rustup` itself. Homebrew's `rustup`
+/// is a wrapper that `exec`s the real binary and so loses the name it was called
+/// by; its per-name wrappers keep it. rustup.rs's proxies are links to `rustup`.
+pub(crate) fn shim_target(operator: &OperatorToolchain, shim: &str) -> PathBuf {
+    let real = std::fs::canonicalize(&operator.rustup_bin).ok();
+    let found = [operator.rustup_bin.parent(), real.as_deref().and_then(Path::parent)]
+        .into_iter()
+        .flatten()
+        .map(|dir| dir.join(shim))
+        .find(|proxy| proxy.is_file());
+    found.unwrap_or_else(|| operator.rustup_bin.clone())
 }
 
 /// The fleet's `RUSTUP_HOME`: a **mirror**, not a copy. `settings.toml` is
@@ -1820,6 +1834,95 @@ mod tests {
             );
         }
         assert!(TOOLCHAIN_SHIMS.contains(&"cargo") && TOOLCHAIN_SHIMS.contains(&"rustc"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A stand-in `rustup` that prints the name it was called by, as rustup
+    /// dispatches on it.
+    fn named_by_argv0(at: &Path) {
+        std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+        std::fs::write(at, "#!/bin/sh\nbasename \"$0\"\n").unwrap();
+        std::fs::set_permissions(at, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    }
+
+    /// What the fleet's shim answers as when run.
+    fn answers_as(fleet: &FleetToolchain, shim: &str) -> String {
+        let out = std::process::Command::new(fleet.cargo_home.join("bin").join(shim)).output();
+        String::from_utf8_lossy(&out.unwrap().stdout).trim().to_string()
+    }
+
+    /// D-480: under Homebrew, whose `rustup` and each proxy are wrappers that
+    /// `exec` the real binary, every fleet shim still answers as itself.
+    #[test]
+    fn a_homebrew_rustups_shims_answer_as_themselves() {
+        let (root, mut operator) = fake_operator_toolchain("seed-brew");
+        let cellar = root.join("Cellar/rustup/1.29.4");
+        named_by_argv0(&cellar.join("libexec/bin/rustup"));
+        for shim in TOOLCHAIN_SHIMS {
+            let real = cellar.join("libexec/bin").join(shim);
+            if shim != "rustup" {
+                std::os::unix::fs::symlink("rustup", &real).unwrap();
+            }
+            let wrapper = cellar.join("bin").join(shim);
+            std::fs::create_dir_all(wrapper.parent().unwrap()).unwrap();
+            std::fs::write(&wrapper, format!("#!/bin/bash\nexec \"{}\" \"$@\"\n", real.display()))
+                .unwrap();
+            std::fs::set_permissions(&wrapper, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+                .unwrap();
+        }
+        let linked = root.join("usr-local-bin");
+        std::fs::create_dir_all(&linked).unwrap();
+        std::os::unix::fs::symlink(cellar.join("bin/rustup"), linked.join("rustup")).unwrap();
+        operator.rustup_bin = linked.join("rustup");
+
+        let fleet = fleet_dirs(&root);
+        seed_fleet_toolchain(&fleet, &operator).unwrap();
+        for shim in TOOLCHAIN_SHIMS {
+            assert_eq!(answers_as(&fleet, shim), shim, "the fleet's {shim}");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The same under rustup.rs, whose proxies are links to `rustup` itself.
+    #[test]
+    fn a_rustup_rs_installs_shims_answer_as_themselves() {
+        let (root, mut operator) = fake_operator_toolchain("seed-rustup-rs");
+        let bin = root.join("dot-cargo/bin");
+        named_by_argv0(&bin.join("rustup"));
+        std::os::unix::fs::symlink("rustup", bin.join("cargo")).unwrap();
+        operator.rustup_bin = bin.join("rustup");
+
+        let fleet = fleet_dirs(&root);
+        seed_fleet_toolchain(&fleet, &operator).unwrap();
+        for shim in TOOLCHAIN_SHIMS {
+            assert_eq!(answers_as(&fleet, shim), shim, "the fleet's {shim}");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// On this machine's real toolchain, the mirrored `cargo` is cargo. Skipped
+    /// where there is no rustup.
+    #[test]
+    fn the_mirrored_cargo_answers_as_cargo_on_this_machines_toolchain() {
+        let Some(operator) = operator_toolchain() else { return };
+        let root = std::env::temp_dir().join(format!("fleetor-real-mirror-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let fleet = fleet_dirs(&root);
+        seed_fleet_toolchain(&fleet, &operator).unwrap();
+        let out = std::process::Command::new(fleet.cargo_home.join("bin").join("cargo"))
+            .arg("--version")
+            .env("CARGO_HOME", &fleet.cargo_home)
+            .env("RUSTUP_HOME", &fleet.rustup_home)
+            .current_dir(&root)
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            said.starts_with("cargo "),
+            "the mirror's cargo ({}) said: {said}{}",
+            operator.rustup_bin.display(),
+            String::from_utf8_lossy(&out.stderr)
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
