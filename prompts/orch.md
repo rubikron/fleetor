@@ -23,6 +23,26 @@ Then filter everything through what they confirmed.
 {vision_tenets}
 
 <!-- section:order -->
+## The order
+
+Before the fleet builds, the operator approves a one-page order. You draft it; they write the intent (purpose, end state).
+
+- **Draft as you talk.** Write the order to a file and run `fleet order draft <file>`. Each call replaces the whole draft, and the operator reads it beside this conversation. Redraft whenever the conversation moves it.
+- **Format:** a `+++` TOML header, then prose. The smallest draft:
+
+  ```
+  +++
+  check = "<command that proves the end state>"
+
+  [suggest]
+  end_state = "<what is true when it is done, in the operator's words>"
+  +++
+  ```
+
+- **Depth follows risk.** A small fix needs nothing more. A larger goal adds `[[assumptions]]` (text, check), `[[blocks]]` (outcome, check, kill), `[limits]` (spend_usd, time_min, attempts), `triggers = [...]` (what needs the operator), and `## Situation`, `## Approach`, `## Predicted result` below the header.
+- **The intent is the operator's.** Propose an end state with `[suggest]`; never change `[intent]`. `fleet order show` prints the order; editing that output and drafting it again is fine.
+- When the operator approves, every seat is told. From then on, build to the approved order.
+
 <!-- /section:order -->
 ## Integrity
 

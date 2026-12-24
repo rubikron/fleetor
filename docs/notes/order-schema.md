@@ -13,12 +13,12 @@ status: **picked 2026-12-23 (D-340–D-344).** Consumers (S4, S5, S6, S7) code a
 
 ## Fields
 
-Required in every draft: `purpose`, `end_state`, `check` (the three-line order). Everything else is optional; depth follows risk.
+Approve needs `purpose`, `end_state` and `check` (the three-line order). A draft needs only `check`: purpose and end state are the operator's, so orch's draft may omit `[intent]`, or repeat it unchanged (as `fleet order show` prints it), and is refused if it changes it. Orch proposes an end state with `[suggest] end_state = "…"`. Everything else is optional; depth follows risk.
 
 | Field | Shape | Written by | Read by |
 |---|---|---|---|
 | `intent.purpose` | prose | operator (seeded from the Start goal) | all |
-| `intent.end_state` | prose; orch may suggest, the operator accepts | operator | S6 |
+| `intent.end_state` | prose; orch suggests via `suggest.end_state`, the operator accepts | operator | S6 |
 | `check` | command or prose that proves the end state | orch | S6, S7 |
 | `situation` | prose, incl. scout findings | orch | — |
 | `assumptions[]` | `{ text, check? }` | orch | S5 (an assumption that broke raises needs-you) |

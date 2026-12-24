@@ -1,0 +1,186 @@
+//! `fleet order` through the hub (WP-42, D-340–D-344).
+
+use fleetor_core::event::FleetEvent;
+use fleetor_core::order::{self, OrderStatus, OrderView};
+use fleetor_core::pane::PaneId;
+use fleetor_core::wire::{Op, OpResult, OrderAction};
+use fleetor_core::Store;
+use fleetor_db::SqliteStore;
+use fleetor_server::order::OrderPaths;
+use fleetor_server::{AppCommand, Hub};
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+use std::sync::Arc;
+use tokio::sync::mpsc;
+
+const SMALL: &str = "+++\ncheck = \"cargo test paths_with_spaces\"\n\n[suggest]\nend_state = \"Paths with spaces open.\"\n+++\n";
+
+struct Fixture {
+    hub: Arc<Hub>,
+    store: Arc<SqliteStore>,
+    _app: mpsc::UnboundedReceiver<AppCommand>,
+}
+
+fn fixture() -> Fixture {
+    let store = Arc::new(SqliteStore::open_in_memory().unwrap());
+    let (tx, rx) = mpsc::unbounded_channel();
+    Fixture { hub: Hub::new(store.clone(), tx), store, _app: rx }
+}
+
+async fn act(f: &Fixture, from: PaneId, action: OrderAction) -> Result<OrderView, String> {
+    match f.hub.handle(from, Op::Order { action }).await {
+        OpResult::Order { order } => Ok(*order),
+        OpResult::Error { message } => Err(message),
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+fn draft(text: &str) -> OrderAction {
+    OrderAction::Draft { text: text.into() }
+}
+
+fn intent(purpose: Option<&str>, end_state: Option<&str>) -> OrderAction {
+    OrderAction::Intent { purpose: purpose.map(Into::into), end_state: end_state.map(Into::into) }
+}
+
+async fn ready(f: &Fixture) {
+    act(f, PaneId::Operator, intent(Some("Fix the space crash."), Some("Paths with spaces open."))).await.unwrap();
+    act(f, PaneId::Orch, draft(SMALL)).await.unwrap();
+}
+
+#[tokio::test]
+async fn drafts_are_numbered_and_logged() {
+    let f = fixture();
+    assert_eq!(act(&f, PaneId::Orch, draft(SMALL)).await.unwrap().draft, Some(1));
+    let view = act(&f, PaneId::Orch, draft(SMALL)).await.unwrap();
+    assert_eq!((view.draft, view.status), (Some(2), OrderStatus::Drafting));
+    let drafted = f.store.events_since(0).unwrap().into_iter()
+        .filter(|(_, e)| matches!(e, FleetEvent::OrderDrafted { .. }))
+        .count();
+    assert_eq!(drafted, 2);
+}
+
+#[tokio::test]
+async fn only_orch_or_the_operator_drafts() {
+    let f = fixture();
+    let why = act(&f, PaneId::Worker(2), draft(SMALL)).await.unwrap_err();
+    assert!(why.contains("only orch drafts"), "{why}");
+}
+
+#[tokio::test]
+async fn a_draft_without_a_check_is_refused() {
+    let f = fixture();
+    let why = act(&f, PaneId::Orch, draft("+++\ntriggers = [\"x\"]\n+++\n")).await.unwrap_err();
+    assert!(why.contains("check"), "{why}");
+}
+
+#[tokio::test]
+async fn a_draft_may_repeat_the_intent_but_not_change_it() {
+    let f = fixture();
+    act(&f, PaneId::Operator, intent(Some("Fix the crash."), None)).await.unwrap();
+    let same = "+++\ncheck = \"t\"\n\n[intent]\npurpose = \"Fix the crash.\"\n+++\n";
+    act(&f, PaneId::Orch, draft(same)).await.unwrap();
+    let changed = "+++\ncheck = \"t\"\n\n[intent]\npurpose = \"Rewrite it all.\"\n+++\n";
+    let why = act(&f, PaneId::Orch, draft(changed)).await.unwrap_err();
+    assert!(why.contains("intent.purpose is the operator's"), "{why}");
+    let set_end = "+++\ncheck = \"t\"\n\n[intent]\nend_state = \"Done.\"\n+++\n";
+    assert!(act(&f, PaneId::Orch, draft(set_end)).await.is_err());
+}
+
+#[tokio::test]
+async fn operator_acts_are_refused_from_panes() {
+    let f = fixture();
+    ready(&f).await;
+    for pane in [PaneId::Orch, PaneId::Worker(1)] {
+        assert!(act(&f, pane, intent(Some("x"), None)).await.unwrap_err().contains("only the operator"));
+        assert!(act(&f, pane, OrderAction::Approve { draft: None }).await.unwrap_err().contains("only the operator"));
+        assert!(act(&f, pane, OrderAction::Shelve).await.unwrap_err().contains("only the operator"));
+    }
+}
+
+#[tokio::test]
+async fn approve_needs_a_complete_current_draft() {
+    let f = fixture();
+    let none = act(&f, PaneId::Operator, OrderAction::Approve { draft: None }).await.unwrap_err();
+    assert!(none.contains("no draft"), "{none}");
+
+    act(&f, PaneId::Orch, draft(SMALL)).await.unwrap();
+    let missing = act(&f, PaneId::Operator, OrderAction::Approve { draft: Some(1) }).await.unwrap_err();
+    assert!(missing.contains("purpose, end state"), "{missing}");
+
+    act(&f, PaneId::Operator, intent(Some("Fix it."), Some("It works."))).await.unwrap();
+    act(&f, PaneId::Orch, draft(SMALL)).await.unwrap();
+    let stale = act(&f, PaneId::Operator, OrderAction::Approve { draft: Some(1) }).await.unwrap_err();
+    assert!(stale.contains("latest is 2"), "{stale}");
+
+    let view = act(&f, PaneId::Operator, OrderAction::Approve { draft: Some(2) }).await.unwrap();
+    assert_eq!(view.status, OrderStatus::Approved);
+    assert_eq!(view.approved.map(|a| a.draft), Some(2));
+    let approved = f.store.events_since(0).unwrap().into_iter()
+        .any(|(_, e)| matches!(e, FleetEvent::OrderApproved { draft: 2, from: PaneId::Operator, .. }));
+    assert!(approved);
+}
+
+#[tokio::test]
+async fn an_approved_order_takes_no_drafts_intent_or_second_approval() {
+    let f = fixture();
+    ready(&f).await;
+    act(&f, PaneId::Operator, OrderAction::Approve { draft: None }).await.unwrap();
+    assert!(act(&f, PaneId::Orch, draft(SMALL)).await.unwrap_err().contains("amendment"));
+    assert!(act(&f, PaneId::Operator, intent(Some("x"), None)).await.is_err());
+    assert!(act(&f, PaneId::Operator, OrderAction::Approve { draft: None }).await.unwrap_err().contains("already approved"));
+}
+
+#[tokio::test]
+async fn shelve_closes_the_goal_once() {
+    let f = fixture();
+    ready(&f).await;
+    assert_eq!(act(&f, PaneId::Operator, OrderAction::Shelve).await.unwrap().status, OrderStatus::Shelved);
+    assert!(act(&f, PaneId::Operator, OrderAction::Shelve).await.is_err());
+    assert!(act(&f, PaneId::Orch, draft(SMALL)).await.unwrap_err().contains("shelved"));
+}
+
+#[tokio::test]
+async fn any_pane_can_read_the_order() {
+    let f = fixture();
+    ready(&f).await;
+    let view = act(&f, PaneId::Worker(3), OrderAction::Show).await.unwrap();
+    assert_eq!(view.body.check.as_deref(), Some("cargo test paths_with_spaces"));
+}
+
+fn temp_dir(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("fleetor-order-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[tokio::test]
+async fn order_md_is_regenerated_private_and_reads_back_as_a_draft() {
+    let dir = temp_dir("file");
+    let standing = dir.join("standing-orders.json");
+    std::fs::write(
+        &standing,
+        r#"{"orders":[{"id":"so-1","text":"Lint first.","check":"npm run lint","from_run":"r1","at":1},
+                     {"id":"so-2","text":"Old rule.","from_run":"r0","at":0,"retired_at":5}]}"#,
+    )
+    .unwrap();
+    let store = Arc::new(SqliteStore::open_in_memory().unwrap());
+    let (tx, _rx) = mpsc::unbounded_channel();
+    let file = dir.join("order.md");
+    let hub = Hub::new(store, tx).with_order(OrderPaths { file: file.clone(), standing: Some(standing) });
+    let f = Fixture { hub, store: Arc::new(SqliteStore::open_in_memory().unwrap()), _app: mpsc::unbounded_channel().1 };
+
+    ready(&f).await;
+    let view = act(&f, PaneId::Orch, OrderAction::Show).await.unwrap();
+    assert_eq!(view.standing_orders.len(), 1);
+    assert_eq!(view.standing_orders[0].text, "Lint first.");
+
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
+    let parsed = order::parse_draft(&text).unwrap();
+    assert_eq!(parsed.body, view.body);
+    // Orch drafting `fleet order show`'s output back unchanged is accepted.
+    act(&f, PaneId::Orch, draft(&text)).await.unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}

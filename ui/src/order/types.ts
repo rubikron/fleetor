@@ -1,0 +1,18 @@
+export type OrderStatus = "none" | "drafting" | "approved" | "shelved";
+export interface Assumption { text: string; check?: string }
+export interface ApproachOption { text: string; chosen: boolean }
+export interface Block { outcome: string; check?: string; kill?: string }
+export interface Limits { spend_usd?: number; time_min?: number; attempts?: number }
+export interface OrderBody {
+  check?: string; situation?: string; assumptions?: Assumption[]; approach?: string;
+  options?: ApproachOption[]; blocks?: Block[]; predicted?: string; limits?: Limits;
+  triggers?: string[]; suggested_end_state?: string;
+}
+export interface StandingOrder { text: string; check?: string | null; from_run?: string | null }
+export interface Amendment { n: number; seats: string[]; note: string; status: "pending" | "accepted" | "rejected"; at: number }
+export interface OrderView {
+  status: OrderStatus; draft: number | null; drafted_at: number | null;
+  approved: { draft: number; at: number } | null;
+  intent: { purpose: string | null; end_state: string | null };
+  body: OrderBody; standing_orders: StandingOrder[]; amendments: Amendment[];
+}

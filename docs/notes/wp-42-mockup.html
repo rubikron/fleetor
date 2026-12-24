@@ -172,6 +172,7 @@ td:first-child { color: var(--fg); white-space: nowrap; }
     <h3>Option 1 · Markdown with a typed header <span class="rec">recommended</span></h3>
     <div class="opt-cols">
 <pre><span class="k">+++</span>
+check = "npm test -- reports/export"
 triggers = [
   "An assumption's check fails.",
   "Export turns out to need a server endpoint.",
@@ -180,7 +181,6 @@ triggers = [
 <span class="k">[intent]</span>
 purpose   = "Let analysts take report data into a spreadsheet."
 end_state = "Every report table has Export CSV, which downloads exactly the rows on screen."
-check     = "npm test -- reports/export"
 
 <span class="k">[[assumptions]]</span>
 text  = "All seven reports render through ReportTable."
@@ -218,10 +218,11 @@ Build the CSV in the browser from rows ReportTable already holds.
 Two small commits, no backend change, export test green within
 two attempts.</pre>
 <pre><span class="k">+++</span>
+check = "cargo test -p core paths_with_spaces"
+
 <span class="k">[intent]</span>
 purpose   = "Fix the crash when a project path has a space."
 end_state = "Opening a project at a path with spaces works."
-check     = "cargo test -p core paths_with_spaces"
 <span class="k">+++</span></pre>
     </div>
     <div class="pc">
@@ -287,7 +288,8 @@ with spaces works.
   <div class="opt">
     <h3>Option 3 · One TOML document</h3>
     <div class="opt-cols">
-<pre>triggers = ["An assumption's check fails.", …]
+<pre>check = "npm test -- reports/export"
+triggers = ["An assumption's check fails.", …]
 
 situation = """
 Scouts found one table component, `ReportTable`,
@@ -306,10 +308,11 @@ purpose   = "Let analysts take report data into a spreadsheet."
 
 <span class="k">[[blocks]]</span>
 …</pre>
-<pre><span class="k">[intent]</span>
+<pre>check = "cargo test -p core paths_with_spaces"
+
+<span class="k">[intent]</span>
 purpose   = "Fix the crash when a project path has a space."
-end_state = "Opening a project at a path with spaces works."
-check     = "cargo test -p core paths_with_spaces"</pre>
+end_state = "Opening a project at a path with spaces works."</pre>
     </div>
     <div class="pc">
       <p class="pro">One strict parser, one format, simplest code.</p>
@@ -549,7 +552,7 @@ check     = "cargo test -p core paths_with_spaces"</pre>
   <table>
     <tr><th>Topic</th><th>Decision</th></tr>
     <tr><td>Record</td><td>The event log in <code>_shell/state.db</code> is the record; the order is folded from it like the task board. <code>_shell/order.md</code> is regenerated on every write and archived into <code>runs/&lt;id&gt;/</code>.</td></tr>
-    <tr><td>Verb</td><td><code>fleet order draft &lt;path&gt;</code> (whole draft), <code>fleet order amend --seats … &lt;path&gt;</code>, <code>fleet order show</code>. The hub rejects a draft that changes the intent, or that lacks purpose, end state or check.</td></tr>
+    <tr><td>Verb</td><td><code>fleet order draft &lt;path&gt;</code> (whole draft), <code>fleet order amend --seats … &lt;path&gt;</code>, <code>fleet order show</code>. The hub rejects a draft that changes the intent or lacks a check; Approve also needs purpose and end state.</td></tr>
     <tr><td>Operator-only</td><td>Intent edits, Approve, Accept and Reject, and Shelve go through Tauri commands only. No verb exists for them, and the hub refuses them from any pane.</td></tr>
     <tr><td>Approve</td><td>Records <code>OrderApproved { draft }</code>; stale drafts are refused. Then one operator broadcast goes to every seat through the existing <code>sendAsOperator("all")</code>, so the D-110 guard counts don't move. S4 listens to the event to switch scouts to building.</td></tr>
     <tr><td>Amendments</td><td>Numbered by the hub, naming seats, pending until you Accept or Reject. Accept messages orch and the named seats. An intent edit after approval is recorded as your own amendment, accepted at once.</td></tr>

@@ -34,6 +34,8 @@ Use the `fleet` command through Bash:
 ## Your task
 
 <!-- section:order -->
+The operator approves an **order** for this run: its purpose, end state, check, blocks and limits. Read it with `fleet order show` before you take up work, and again whenever you are told it changed. When the approval message arrives, build to that order.
+
 <!-- /section:order -->
 `orch` cuts the work into tasks on a shared board and sends you yours by number. `fleet task show 14` prints its outcome, criteria and whole chain; `fleet task list` shows the board. Type numbers bare — `14`, never `#14`, which the shell reads as a comment.
 

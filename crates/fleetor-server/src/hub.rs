@@ -36,6 +36,7 @@ use fleetor_core::message::Message;
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState};
 use fleetor_core::task::{self, ChainEntry, Kind, TaskBlock, TaskRecord, TaskStatus};
 use fleetor_core::wire::{Hello, Op, OpResult, Request, Response, TaskAction};
+use crate::order::{OrderPaths, OrderSide};
 use fleetor_core::{ids, Store};
 use fleetor_ipc::{Conn, Transport};
 use std::collections::HashMap;
@@ -102,6 +103,7 @@ pub struct Hub {
     app: mpsc::UnboundedSender<AppCommand>,
     tasks: Option<TaskSide>,
     peers: OnceLock<PeerCheck>,
+    order: OrderSide,
 }
 
 /// Which pane a connecting process belongs to, by what the kernel says about it.
@@ -143,6 +145,7 @@ impl Hub {
             app,
             tasks: None,
             peers: OnceLock::new(),
+            order: OrderSide::default(),
         })
     }
 
@@ -159,6 +162,7 @@ impl Hub {
             app,
             tasks: Some(TaskSide { store: tasks, ctx, write: Mutex::new(()) }),
             peers: OnceLock::new(),
+            order: OrderSide::default(),
         })
     }
 
@@ -170,6 +174,12 @@ impl Hub {
         allow_unverified_operator: bool,
     ) -> Arc<Self> {
         let _ = self.peers.set(PeerCheck { identity, allow_unverified_operator });
+        self
+    }
+
+    /// Where `order.md` is regenerated and standing orders are read (WP-42).
+    pub fn with_order(self: Arc<Self>, paths: OrderPaths) -> Arc<Self> {
+        let _ = self.order.paths.set(paths);
         self
     }
 
@@ -250,6 +260,7 @@ impl Hub {
             Op::Handoff { built, evidence, open, goal } => {
                 self.handoff(from, built, evidence, open, goal)
             }
+            Op::Order { action } => self.order.serve(self.store.as_ref(), from, action),
             Op::Roster => self.roster().await,
         }
     }

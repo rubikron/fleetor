@@ -22,7 +22,7 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use fleetor_core::pane::{PaneEntry, PaneId};
 use fleetor_core::task::{ChainEntry, Kind, TaskRecord, TaskStatus, TASK_STATUSES};
-use fleetor_core::wire::{Hello, Op, OpResult, TaskAction};
+use fleetor_core::wire::{Hello, Op, OpResult, OrderAction, TaskAction};
 use fleetor_ipc::{Client, UnixTransport};
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -150,10 +150,24 @@ enum Command {
         #[arg(long, value_name = "NUMBER")]
         goal: Option<String>,
     },
+    /// The run's order (WP-42): `fleet order show`, or `fleet order draft <file>`.
+    Order {
+        #[command(subcommand)]
+        action: OrderCmd,
+    },
     /// Who exists and whether they are live.
     Roster,
     /// Your own pane name.
     Whoami,
+}
+
+/// What `fleet order` does.
+#[derive(Subcommand)]
+enum OrderCmd {
+    /// Replace the whole draft with this file: a `+++` TOML header, then prose.
+    Draft { path: std::path::PathBuf },
+    /// Print the order as it stands.
+    Show,
 }
 
 /// What `fleet task` does. Flat flags, never JSON.
@@ -354,6 +368,8 @@ fn run() -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
 
+    let drafting = matches!(cli.command, Command::Order { action: OrderCmd::Draft { .. } });
+
     // A receipt is recorded on its task after the message has gone.
     let mut receipt = None;
     let op = match cli.command {
@@ -384,6 +400,12 @@ fn run() -> Result<ExitCode> {
             };
             Op::Handoff { built, evidence, open, goal }
         }
+        Command::Order { action: OrderCmd::Draft { path } } => {
+            let text = std::fs::read_to_string(&path)
+                .with_context(|| format!("reading {}", path.display()))?;
+            Op::Order { action: OrderAction::Draft { text } }
+        }
+        Command::Order { action: OrderCmd::Show } => Op::Order { action: OrderAction::Show },
         Command::Roster => Op::Roster,
         Command::Whoami => unreachable!("handled above"),
     };
@@ -414,6 +436,10 @@ fn run() -> Result<ExitCode> {
         anyhow::Ok(result)
     })?;
 
+    if let (true, OpResult::Order { order }) = (drafting, &result) {
+        println!("recorded draft {} — `fleet order show` prints it", order.draft.unwrap_or(0));
+        return Ok(ExitCode::SUCCESS);
+    }
     Ok(if report(filter.apply(result), full) { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 
@@ -676,6 +702,10 @@ fn report(result: OpResult, full: bool) -> bool {
             for line in board_lines(&tasks, lineage.as_deref(), full) {
                 println!("{line}");
             }
+            true
+        }
+        OpResult::Order { order } => {
+            print!("{}", fleetor_core::order::render(&order));
             true
         }
         OpResult::Error { message } => {

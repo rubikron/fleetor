@@ -33,10 +33,12 @@ use std::sync::{Arc, Mutex};
 use fleetor_core::brief::Startup;
 use fleetor_core::event::{FleetEvent, NoticeLevel};
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState};
-use fleetor_core::wire::{Op, OpResult, TaskAction};
+use fleetor_core::order::OrderView;
+use fleetor_core::wire::{Op, OpResult, OrderAction, TaskAction};
 use fleetor_core::Store;
 use fleetor_db::SqliteStore;
 use fleetor_ipc::UnixTransport;
+use fleetor_server::order::OrderPaths;
 use fleetor_server::{AppCommand, BroadcastStore, Hub, TaskContext};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
@@ -1462,6 +1464,10 @@ fn build(
         app_tx.clone(),
         layout.socket(),
         registry.clone(),
+        Some(OrderPaths {
+            file: layout.shell().join("order.md"),
+            standing: Some(layout.target_dir(&target).join("standing-orders.json")),
+        }),
     );
 
     // The write guardrail's own feed (WP-17), started with the run and emptied by it.
@@ -1799,6 +1805,7 @@ fn spawn_hub(
     app: mpsc::UnboundedSender<AppCommand>,
     sock: PathBuf,
     registry: Arc<PaneRegistry>,
+    order: Option<OrderPaths>,
 ) -> (Arc<Hub>, Arc<Notify>) {
     let _ = std::fs::remove_file(&sock); // clear a stale socket from a prior run
     let transport = Arc::new(UnixTransport::new(&sock));
@@ -1811,6 +1818,10 @@ fn spawn_hub(
         None => Hub::new(store, app),
     }
     .verify_peers(Arc::new(PaneAncestry::new(registry)), cfg!(debug_assertions));
+    let hub = match order {
+        Some(paths) => hub.with_order(paths),
+        None => hub,
+    };
     let serving = hub.clone();
     rt.spawn(async move {
         let hub = serving;
@@ -1864,16 +1875,33 @@ pub fn fleet_next_config() -> Result<FleetConfig, String> {
 /// Resolves to the task's number; rejects with the hub's refusal.
 #[tauri::command]
 pub fn fleet_task(state: State<'_, FleetState>, action: TaskAction) -> Result<String, String> {
-    let (hub, handle) = {
-        let guard = state.0.lock().map_err(|e| e.to_string())?;
-        let fleet = guard.as_ref().ok_or("start a fleet to change tasks")?;
-        (fleet.hub.clone(), fleet.rt.handle().clone())
-    };
-    match handle.block_on(hub.handle(PaneId::Operator, Op::Task { action })) {
+    match as_operator(&state, Op::Task { action }, "start a fleet to change tasks")? {
         OpResult::Recorded { record_id } => Ok(record_id),
         OpResult::Error { message } => Err(message),
         other => Err(format!("the hub answered a task change with something else: {other:?}")),
     }
+}
+
+/// The order as it stands, or after the operator's act (WP-42). `Show` when the
+/// panel only reads it.
+#[tauri::command]
+pub fn fleet_order(state: State<'_, FleetState>, action: OrderAction) -> Result<OrderView, String> {
+    match as_operator(&state, Op::Order { action }, "start a fleet to see its order")? {
+        OpResult::Order { order } => Ok(*order),
+        OpResult::Error { message } => Err(message),
+        other => Err(format!("the hub answered an order act with something else: {other:?}")),
+    }
+}
+
+/// One store-only op as the operator: the one call site the D-110 guard counts
+/// for board and order acts, neither of which reaches a terminal.
+fn as_operator(state: &State<'_, FleetState>, op: Op, idle: &str) -> Result<OpResult, String> {
+    let (hub, handle) = {
+        let guard = state.0.lock().map_err(|e| e.to_string())?;
+        let fleet = guard.as_ref().ok_or(idle)?;
+        (fleet.hub.clone(), fleet.rt.handle().clone())
+    };
+    Ok(handle.block_on(hub.handle(PaneId::Operator, op)))
 }
 
 /// Every chain entry for the Tasks view, and whether it can be written to.
@@ -3057,7 +3085,7 @@ mod tests {
             store.clone(),
             Arc::new(GaugeSources::default()),
         );
-        let (_hub, shutdown) = spawn_hub(&rt, store.clone(), None, app_tx, sock.clone(), registry);
+        let (_hub, shutdown) = spawn_hub(&rt, store.clone(), None, app_tx, sock.clone(), registry, None);
 
         let result = rt.block_on(async {
             let transport = UnixTransport::new(&sock);

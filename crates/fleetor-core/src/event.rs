@@ -21,6 +21,7 @@
 //! log, and no delivery, spawn or verb behaves differently once one exists.
 
 use crate::legacy_task::TaskChange;
+use crate::order::OrderBody;
 use crate::pane::{PaneId, PaneState};
 use crate::task::ChainEntry;
 use serde::{Deserialize, Serialize};
@@ -126,6 +127,21 @@ pub enum FleetEvent {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         open: Vec<String>,
     },
+    /// `orch`'s claim of what the order should be (WP-42). The hub numbers it.
+    OrderDrafted { draft: u64, from: PaneId, at: i64, body: OrderBody },
+    /// The operator's intent; a `None` field is left as it was.
+    OrderIntent {
+        from: PaneId,
+        at: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        purpose: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end_state: Option<String>,
+    },
+    /// The operator approving one numbered draft. No message path reads it.
+    OrderApproved { draft: u64, from: PaneId, at: i64 },
+    /// The operator setting the order aside.
+    OrderShelved { from: PaneId, at: i64 },
     /// A pane moved through its lifecycle (spawning → live → dead).
     ///
     /// **`harness` and `model` are carried on the spawn** (WP-25, M24). A run's
@@ -184,6 +200,10 @@ impl FleetEvent {
             FleetEvent::Task { .. } => "task",
             FleetEvent::Chain { .. } => "chain",
             FleetEvent::Handoff { .. } => "handoff",
+            FleetEvent::OrderDrafted { .. } => "order-drafted",
+            FleetEvent::OrderIntent { .. } => "order-intent",
+            FleetEvent::OrderApproved { .. } => "order-approved",
+            FleetEvent::OrderShelved { .. } => "order-shelved",
             FleetEvent::PaneState { .. } => "pane-state",
             FleetEvent::Notice { .. } => "notice",
         }
@@ -239,6 +259,20 @@ mod tests {
                 evidence: vec!["cargo test -p parser".into()],
                 open: vec!["the error messages are still the tokenizer's".into()],
             },
+            FleetEvent::OrderDrafted {
+                draft: 1,
+                from: PaneId::Orch,
+                at: 1,
+                body: OrderBody::default(),
+            },
+            FleetEvent::OrderIntent {
+                from: PaneId::Operator,
+                at: 2,
+                purpose: Some("export reports".into()),
+                end_state: None,
+            },
+            FleetEvent::OrderApproved { draft: 1, from: PaneId::Operator, at: 3 },
+            FleetEvent::OrderShelved { from: PaneId::Operator, at: 4 },
             FleetEvent::PaneState {
                 pane: PaneId::Worker(2),
                 from: PaneState::Spawning,
