@@ -158,6 +158,8 @@ function signalsOf(record: TaskRecord, board: TaskRecord[], now: number, store: 
   // The elapsed time on the row is how "never taken up" shows.
   const flags = monitorFlags(record, board, now, store?.lineage).filter((flag) => flag.kind !== "never-taken-up");
   const out: Signal[] = [];
+  const overlap = overlapText(record, board, store);
+  if (overlap) out.push({ key: "overlap", cls: "task-row__sig task-row__overlap", text: overlap });
   if (comments > 0) out.push({ key: "comments", cls: "task-row__sig", text: `${comments} comment${comments === 1 ? "" : "s"}` });
   if (waited !== null) {
     const tone = late ? ("wait" as const) : undefined;
@@ -180,9 +182,9 @@ function signalsOf(record: TaskRecord, board: TaskRecord[], now: number, store: 
   for (const flag of flags) out.push({ key: flag.kind, cls: `${WAIT} task-flag`, text: flag.text, tone: "wait" });
   const tag = latestTag(record);
   if (tag) out.push({ key: "tag", cls: "task-row__sig task-row__tag", text: tag });
-  const overlap = overlapText(record, board, store);
-  if (overlap) out.push({ key: "overlap", cls: "task-row__sig task-row__overlap", text: overlap });
-  return out;
+  // awareness reads first, then the receipt, then the rest
+  const aware = (s: Signal) => s.tone === "wait" || s.key === "overlap";
+  return [...out.filter(aware), ...out.filter((s) => !aware(s))];
 }
 
 /// The row's left edge: gold for awareness.
@@ -221,13 +223,15 @@ function Row({ record, store, board, now, starts, git, onOpen }: RowProps) {
         <span className="task-row__outcome">{record.block.outcome}</span>
         {carried && <span className="task-carried"> · {carried}</span>}
         <Latest record={record} />
-        <Files record={record} />
-        {record.status === "removed" ? <Status status="removed" /> : <StageStrip record={record} git={git} />}
       </span>
       <span className="task-row__owner">
         {record.owner ? <span className="task-row__who">{record.owner.pane}</span> : <span className="task-owner--none">unowned</span>}
       </span>
       <Signals signals={signals} />
+      <Files record={record} />
+      <span className="task-row__stage">
+        {record.status === "removed" ? <Status status="removed" /> : <StageStrip record={record} git={git} />}
+      </span>
     </button>
   );
 }
@@ -248,7 +252,7 @@ function nowSignals(record: TaskRecord, board: TaskRecord[], now: number, store:
     ...(isStale(record, now) ? [{ key: "stale", cls: WAIT, text: staleText(record, now), tone: "wait" as const }] : []),
     ...all.filter((s) => s.tone),
   ];
-  return [...alerts, ...all.filter((s) => ["receipt", "tag", "overlap"].includes(s.key))];
+  return [...alerts, ...["overlap", "receipt", "tag"].flatMap((k) => all.filter((s) => s.key === k))];
 }
 
 function NowRow({ record, store, board, now, git, panes, onOpen }: RowProps & { panes: PaneIdentityMap }) {
@@ -267,14 +271,16 @@ function NowRow({ record, store, board, now, git, panes, onOpen }: RowProps & { 
           {goal && `#${goal.number} ${goal.block.outcome} · `}
           {latest.from} {sentence(latest)} · {ago(now - lastActivity(record))}
         </span>
-        <Files record={record} />
-        <StageStrip record={record} git={git} />
       </span>
       <span className="task-row__owner">
         {seat ? <span className="task-row__who">{seat}</span> : <span className="task-owner--none">unowned</span>}
         {identity && <small className="task-row__seat">{[identity.harness, identity.model].filter(Boolean).join(" · ")}</small>}
       </span>
       <Signals signals={signals} />
+      <Files record={record} />
+      <span className="task-row__stage">
+        <StageStrip record={record} git={git} />
+      </span>
     </button>
   );
 }
@@ -438,7 +444,6 @@ export function TaskBoard({
   return (
     <div className="events-view tasks-view tasks-view--list">
       <div className="tasks__head">
-        <h3>Tasks</h3>
         {board.length > 0 && (
           <span className="task-tabs task-tabs--view" role="group" aria-label="Tasks view">
             {(
@@ -469,13 +474,14 @@ export function TaskBoard({
             ))}
           </span>
         )}
-        <span className="grow" />
-        <button type="button" className="task-btn" disabled={!writable} title={why} onClick={() => setForm("goal")}>
-          New goal
-        </button>
-        <button type="button" className="task-btn task-btn--primary" disabled={!writable} title={why} onClick={() => setForm("task")}>
-          New task
-        </button>
+        <span className="tasks__acts">
+          <button type="button" className="task-btn" disabled={!writable} title={why} onClick={() => setForm("goal")}>
+            New goal
+          </button>
+          <button type="button" className="task-btn" disabled={!writable} title={why} onClick={() => setForm("task")}>
+            New task
+          </button>
+        </span>
       </div>
       {idle ? (
         <div className="tasks__empty">no fleet running · start one to see this repo's tasks</div>

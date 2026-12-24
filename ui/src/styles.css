@@ -1703,15 +1703,10 @@ button.homepage__run:disabled { cursor: default; }
 /* Tasks · By goal in the D-208 look (mock 1): three-tier rows, neutral primary, inverted chips */
 .tasks-view--list { gap: 1.3rem; }
 .tasks-view--list .tasks__head { gap: 0.55rem 1rem; }
-.tasks-view--list .tasks__head h3 { font-weight: 700; letter-spacing: -0.01em; }
 .tasks-view--list .task-tabs { border: 0; background: var(--panel); padding: 2px; }
 .tasks-view--list .task-tab { color: var(--fg-mute); padding: 0.15rem 0.8rem; }
 .tasks-view--list .task-tab.is-on { background: var(--canvas); color: var(--fg); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
-.tasks-view--list .task-btn--primary { background: var(--fg); border-color: var(--fg); color: var(--canvas); }
-.tasks-view--list .task-btn--primary:disabled { background: transparent; border-color: var(--border); color: var(--fg-mute); }
-.tasks-view--list .task-chip { font-size: 0.84em; background: var(--panel); border-color: transparent; color: var(--fg-dim); padding: 0.1rem 0.6rem; }
-.tasks-view--list .task-chip--dash { background: none; border: 1px solid var(--border); color: var(--fg-mute); }
-.tasks-view--list .task-chip.is-on { background: var(--fg); color: var(--canvas); border-color: transparent; }
+.tasks-view--list .task-chip { font-size: 0.84em; padding: 0.1rem 0.6rem; }
 .tasks-view--list .tasks { gap: 1.1rem; }
 .tasks-view--list .tasks__group { border-top: 0; padding-top: 0; }
 .tasks-view--list .task-row--goal,
@@ -1739,7 +1734,7 @@ button.homepage__run:disabled { cursor: default; }
 .task-row__receipt { font-family: var(--mono); }
 .task-row__receipt.is-failed { color: var(--fg); border-bottom: 1px dashed var(--fg-mute); }
 .task-row__files { display: block; margin-top: 0.15rem; font-size: var(--tk-label); color: var(--fg-mute); overflow-wrap: anywhere; }
-.task-row__overlap { color: var(--fg); font-weight: 600; white-space: normal; }
+.task-row__overlap { color: var(--aware); white-space: normal; }
 
 /* the task page: main column and a facts column */
 /* A task page scrolls its main column; the side column stays put. */
@@ -2267,7 +2262,7 @@ button.homepage__run:disabled { cursor: default; }
 .stage-strip__sep { color: var(--border); padding-bottom: 3px; }
 .tasks-view--list .task-row:not(.task-row--goal) { grid-template-columns: 2.4rem minmax(0, 1fr) 9rem 13.5rem; }
 .task__head + .stage-strip { margin-top: -0.3rem; }
-.task-row__main > .task__status { display: block; margin-top: 0.45rem; }
+.task-row__stage > .task__status { display: block; margin-top: 0.45rem; }
 
 /* WP-38 ticket 12 */
 .ig-title h3 { font-weight: 700; letter-spacing: -0.01em; }
@@ -3075,3 +3070,31 @@ button.homepage__run:disabled { cursor: default; }
 .bbody[hidden] { display: none; }
 .bbody > .pane-slot { flex: 1; margin: 0; border: 0; border-radius: 0; }
 .bbody .pane__head { display: none; }
+
+/* Tasks list rows: files and the stage strip are cells of their own, under the
+   outcome while the columns fit, beside the owner on a second line below 56rem, where the
+   wide columns leave the outcome too little room for its stage strip. */
+.tasks-view--list { container: tasks / inline-size; }
+.tasks-view--list .task-row:not(.task-row--goal) { row-gap: 0; }
+.tasks-view--list .task-row:not(.task-row--goal) > .task-row__number { grid-column: 1; grid-row: 1 / span 3; }
+.tasks-view--list .task-row:not(.task-row--goal) > .task-row__main { grid-column: 2; grid-row: 1; }
+.tasks-view--list .task-row:not(.task-row--goal) > .task-row__files { grid-column: 2; grid-row: 2; }
+.tasks-view--list .task-row:not(.task-row--goal) > .task-row__stage { grid-column: 2; grid-row: 3; min-width: 0; }
+.tasks-view--list .task-row:not(.task-row--goal) > .task-row__owner { grid-column: 3; grid-row: 1 / span 3; }
+.tasks-view--list .task-row:not(.task-row--goal) > .task-row__signals { grid-column: 4; grid-row: 1 / span 3; }
+@container tasks (max-width: 56rem) {
+  .tasks-view--list .task-row:not(.task-row--goal) { grid-template-columns: 2.4rem minmax(0, 1fr) auto; row-gap: 0.2rem; }
+  .tasks-view--list .task-row:not(.task-row--goal) > .task-row__number { grid-row: 1; }
+  .tasks-view--list .task-row:not(.task-row--goal) > .task-row__main { grid-row: 1 / span 2; }
+  .tasks-view--list .task-row:not(.task-row--goal) > .task-row__owner { grid-row: 1; text-align: right; }
+  .tasks-view--list .task-row:not(.task-row--goal) > .task-row__stage { grid-column: 3; grid-row: 2; justify-self: end; align-self: end; }
+  .tasks-view--list .task-row:not(.task-row--goal) > .task-row__signals {
+    grid-column: 2 / 4; grid-row: 3; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.75rem;
+  }
+  .tasks-view--list .task-row:not(.task-row--goal) > .task-row__files { grid-column: 2 / 4; grid-row: 4; margin-top: 0; }
+  .task-row__stage .stage-strip { margin-top: 0; gap: 0 2px; }
+  .task-row__stage .stage-strip__item { gap: 2px; }
+  .task-row__stage .stage-strip__sep { display: none; }
+  .task-row__stage .stage-strip__step { font-size: 0; width: 0.75rem; padding: 0; border-bottom-width: 4px; }
+}
+.tasks__acts { display: flex; gap: 0.5rem; margin-left: auto; }
