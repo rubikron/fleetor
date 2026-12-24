@@ -104,6 +104,7 @@ export const orderFixtures = {
     ],
   },
   "E shelved": { ...drafting, status: "shelved" },
+  "H untitled": { ...drafting, intent: { purpose: null, end_state: null } },
   "F none": {
     status: "none",
     draft: null,
