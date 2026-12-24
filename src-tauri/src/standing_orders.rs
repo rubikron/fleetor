@@ -3,35 +3,10 @@
 
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
+pub use fleetor_core::standing_orders::{Entry, StandingOrder};
+use fleetor_core::standing_orders::{File, FILE};
 
 use crate::placement::Layout;
-
-const FILE: &str = "standing-orders.json";
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Entry {
-    pub id: String,
-    pub text: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub check: Option<String>,
-    pub from_run: String,
-    pub at: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub retired_at: Option<i64>,
-}
-
-/// What an order carries: S3's `standing_orders[]` shape.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct StandingOrder {
-    pub text: String,
-    pub check: Option<String>,
-}
-
-#[derive(Debug, Default, Serialize, Deserialize)]
-struct File {
-    orders: Vec<Entry>,
-}
 
 pub fn path(layout: &Layout, target: &Path) -> PathBuf {
     layout.target_dir(target).join(FILE)
@@ -39,7 +14,8 @@ pub fn path(layout: &Layout, target: &Path) -> PathBuf {
 
 fn read(file: &Path) -> Result<File, String> {
     match std::fs::read_to_string(file) {
-        Ok(text) => serde_json::from_str(&text).map_err(|e| format!("{}: {e}", file.display())),
+        Ok(text) => fleetor_core::standing_orders::parse(&text)
+            .map_err(|e| format!("{}: {e}", file.display())),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(File::default()),
         Err(e) => Err(format!("{}: {e}", file.display())),
     }
@@ -66,12 +42,9 @@ pub fn all(layout: &Layout, target: &Path) -> Result<Vec<Entry>, String> {
 
 /// The entries the next order includes. A missing or unreadable file gives none.
 pub fn active(layout: &Layout, target: &Path) -> Vec<StandingOrder> {
-    all(layout, target)
+    read(&path(layout, target))
+        .map(|f| fleetor_core::standing_orders::active(&f))
         .unwrap_or_default()
-        .into_iter()
-        .filter(|e| e.retired_at.is_none())
-        .map(|e| StandingOrder { text: e.text, check: e.check })
-        .collect()
 }
 
 pub fn add(

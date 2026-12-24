@@ -30,6 +30,7 @@ pub mod order;
 pub mod pane;
 pub mod review;
 pub mod scoreboard;
+pub mod standing_orders;
 pub mod store;
 pub mod task;
 pub mod time;
