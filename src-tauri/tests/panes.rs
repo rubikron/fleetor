@@ -434,7 +434,7 @@ fn read_registry(path: &std::path::Path) -> Vec<u32> {
     std::fs::read_to_string(path)
         .unwrap_or_default()
         .lines()
-        .filter_map(|line| line.trim().parse().ok())
+        .filter_map(|line| line.split_whitespace().next()?.parse().ok())
         .collect()
 }
 
