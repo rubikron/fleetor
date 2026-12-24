@@ -172,6 +172,11 @@ struct LiveMeta {
     /// unopenable and is why the History row says so (R8).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sessions: Option<String>,
+    /// fLeetor's clone of the target and this fleet's integration branch in it (D-362).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    clone: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    integration_branch: Option<String>,
     /// The run this one was reopened from, if any (WP-27, R1). One link, walked to
     /// build a lineage; the row the operator sees is the newest of the chain (R12).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -314,7 +319,7 @@ pub fn begin(
     sessions: &SessionsId,
     parent: Option<&str>,
 ) {
-    begin_run(shell, None, started_ms, target, sessions, parent);
+    begin_run(shell, None, started_ms, target, sessions, parent, None);
 }
 
 /// [`begin`] for a run whose id was claimed at launch, so the fleet and the
@@ -326,8 +331,9 @@ pub fn begin_as(
     target: &Path,
     sessions: &SessionsId,
     parent: Option<&str>,
+    fleet: Option<(&Path, &str)>,
 ) {
-    begin_run(shell, Some(id), started_ms, target, sessions, parent);
+    begin_run(shell, Some(id), started_ms, target, sessions, parent, fleet);
 }
 
 /// An id for the run starting at `started_ms` that no archive and no seat
@@ -353,6 +359,7 @@ fn begin_run(
     target: &Path,
     sessions: &SessionsId,
     parent: Option<&str>,
+    fleet: Option<(&Path, &str)>,
 ) {
     // The panes are empty here and are filled in one at a time by
     // [`record_pane`], because at bootstrap there are none: rotation has just run
@@ -362,6 +369,8 @@ fn begin_run(
         started_ms: Some(started_ms),
         target: Some(target.display().to_string()),
         sessions: Some(sessions.to_string()),
+        clone: fleet.map(|(c, _)| c.display().to_string()),
+        integration_branch: fleet.map(|(_, b)| b.to_string()),
         parent: parent.map(str::to_string),
         panes: BTreeMap::new(),
     };

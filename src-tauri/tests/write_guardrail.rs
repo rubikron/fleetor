@@ -345,10 +345,15 @@ fn orch_gets_the_target_repo_and_a_worker_gets_only_its_own_worktree() {
     let bench = common::Bench::new("per-pane");
     let orch = bench.pane(PaneSpec::orch(claude_code()));
     let worker = bench.pane(PaneSpec::worker(2, claude_code()));
-    assert_eq!(orch.cwd, bench.target, "orch works in the target itself");
-    assert_ne!(worker.cwd, bench.target, "and a worker got a checkout of its own");
+    let project = bench.layout.project_dir(&bench.target);
+    assert!(orch.cwd.starts_with(&project), "orch works in fLeetor's clone (D-362)");
+    assert_ne!(worker.cwd, orch.cwd, "and a worker got a checkout of its own");
 
-    assert_eq!(orch.touch(&bench.target, "src-main.rs"), None, "orch works in the target repo");
+    assert_eq!(orch.touch(&orch.cwd, "src-main.rs"), None, "orch works in its own checkout");
+    assert!(
+        orch.touch(&bench.target, "src-main.rs").is_some(),
+        "orch never writes into the operator's folder (D-362)",
+    );
     assert!(
         worker.touch(&bench.target, "src-main.rs").is_some(),
         "a worker may not write into the target repo — that is what its worktree is for",
@@ -358,7 +363,7 @@ fn orch_gets_the_target_repo_and_a_worker_gets_only_its_own_worktree() {
     assert_eq!(
         orch.touch(&worker.cwd, "parser.rs"),
         None,
-        "and `_shell` is on both lists, so orch reaching a worktree is allowed by that root",
+        "the project is on orch's list, so orch reaching a worktree is allowed by that root",
     );
 
     let outside = "touch /Users/somebody/scratch";
