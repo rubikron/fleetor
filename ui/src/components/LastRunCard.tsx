@@ -31,6 +31,7 @@ function sittingLine(s: Sitting, unlanded: number): string {
   const parts = [];
   if (s.accepted.length) parts.push(`Accepted ${list(s.accepted)}.`);
   if (s.left_open.length) parts.push(`Left open: ${list(s.left_open)}.`);
+  if (s.landed) parts.push(`Landed ${plural(s.landed, "commit")}.`);
   if (unlanded > 0) parts.push(`${plural(unlanded, "commit")} not landed yet.`);
   return parts.join(" ") || "Nothing accepted.";
 }

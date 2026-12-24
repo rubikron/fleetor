@@ -977,6 +977,8 @@ export interface Sitting {
   seats: string[];
   accepted: string[];
   left_open: string[];
+  /// Commits its Land merged (D-456).
+  landed?: number | null;
 }
 
 /// What deleting a row removes and keeps, mirroring `lineage::DeletePlan` (D-446).
