@@ -25,13 +25,12 @@ const measure = (k: number, n: number): SetupMeasure => ({
 const NA: SetupCost = { state: "not-available" };
 const row = (
   role: "orch" | "worker", harness: string | null, model: string | null, n: number,
-  confirmed: number, rework: number | null, gap: number | null,
+  confirmed: number, rework: number | null,
   extra: { touched?: number; total?: number; cost?: SetupCost; min?: number | null } = {},
 ): SetupRow => ({
   role, harness, model, n, enough: n >= 5,
   confirmed: measure(confirmed, n),
   rework: rework === null ? null : measure(rework, n),
-  check_gap: gap === null ? null : measure(gap, n),
   interventions: { total: extra.total ?? 0, per_task: (extra.total ?? 0) / n, k: extra.touched ?? 0, n },
   cost: extra.cost ?? NA,
   median_ms: extra.min == null ? null : extra.min * 60_000,
@@ -45,34 +44,34 @@ const view = (rows: SetupRow[], overlap: SetupsView["overlap"]): SetupsView => (
 });
 
 const ROWS = [
-  row("orch", "claude", "claude-opus-4-7", 3, 2, null, null, { touched: 2, total: 2, min: null }),
-  row("worker", "claude", "claude-sonnet-4-6", 9, 7, 3, 1, { touched: 4, total: 4, cost: { state: "priced", usd: 0.31 }, min: 11 }),
-  row("worker", "opencode", "beam-free", 7, 4, 2, 0, { touched: 5, total: 5, cost: { state: "tokens-only" }, min: 65 }),
-  row("worker", "codex", "gpt-5.6-terra", 5, 4, 1, 1, { touched: 2, total: 2, cost: { state: "not-comparable" }, min: 9 }),
-  row("worker", "opencode", "auto", 3, 2, 1, 0, { touched: 1, total: 1, min: 14 }),
+  row("orch", "claude", "claude-opus-4-7", 3, 2, null, { touched: 2, total: 2, min: null }),
+  row("worker", "claude", "claude-sonnet-4-6", 9, 7, 3, { touched: 4, total: 4, cost: { state: "priced", usd: 0.31 }, min: 11 }),
+  row("worker", "opencode", "beam-free", 7, 4, 2, { touched: 5, total: 5, cost: { state: "tokens-only" }, min: 65 }),
+  row("worker", "codex", "gpt-5.6-terra", 5, 4, 1, { touched: 2, total: 2, cost: { state: "not-comparable" }, min: 9 }),
+  row("worker", "opencode", "auto", 3, 2, 1, { touched: 1, total: 1, min: 14 }),
 ];
 
 // Small rows that would come first under every sort if the divider did not hold.
 const SORTY = [
-  row("orch", "claude", "orch-small", 3, 3, null, null, { touched: 0, total: 0, cost: { state: "priced", usd: 0.01 }, min: null }),
-  row("worker", "claude", "mid-a", 8, 4, 2, 2, { touched: 4, total: 8, cost: { state: "priced", usd: 0.5 }, min: 30 }),
-  row("worker", "opencode", "low-b", 6, 5, 1, 1, { touched: 1, total: 1, cost: { state: "priced", usd: 0.2 }, min: 10 }),
-  row("worker", "codex", "none-c", 5, 3, 3, 3, { touched: 5, total: 20, cost: { state: "tokens-only" }, min: null }),
-  row("worker", "opencode", "tiny-d", 3, 3, 0, 0, { touched: 0, total: 0, cost: { state: "priced", usd: 0.01 }, min: 1 }),
+  row("orch", "claude", "orch-small", 3, 3, null, { touched: 0, total: 0, cost: { state: "priced", usd: 0.01 }, min: null }),
+  row("worker", "claude", "mid-a", 8, 4, 2, { touched: 4, total: 8, cost: { state: "priced", usd: 0.5 }, min: 30 }),
+  row("worker", "opencode", "low-b", 6, 5, 1, { touched: 1, total: 1, cost: { state: "priced", usd: 0.2 }, min: 10 }),
+  row("worker", "codex", "none-c", 5, 3, 3, { touched: 5, total: 20, cost: { state: "tokens-only" }, min: null }),
+  row("worker", "opencode", "tiny-d", 3, 3, 0, { touched: 0, total: 0, cost: { state: "priced", usd: 0.01 }, min: 1 }),
 ];
-const KEYS: SortKey[] = ["confirmed", "rework", "check_gap", "interventions", "cost", "median"];
+const KEYS: SortKey[] = ["confirmed", "rework", "interventions", "cost", "median"];
 const OVERLAP = { setups: 3, lo: 45, hi: 84 };
 
 const APART = [
-  row("worker", "claude", "claude-sonnet-4-6", 9, 9, 0, 0),
-  row("worker", "opencode", "beam-free", 7, 0, 2, 0),
-  row("worker", "opencode", "auto", 3, 2, 1, 0),
+  row("worker", "claude", "claude-sonnet-4-6", 9, 9, 0),
+  row("worker", "opencode", "beam-free", 7, 0, 2),
+  row("worker", "opencode", "auto", 3, 2, 1),
 ];
 
 const EARLY = [
-  row("worker", "claude", "claude-sonnet-4-6", 4, 3, 1, 0),
-  row("worker", "opencode", "beam-free", 4, 2, 2, 0),
-  row("worker", "opencode", "auto", 3, 2, 1, 0),
+  row("worker", "claude", "claude-sonnet-4-6", 4, 3, 1),
+  row("worker", "opencode", "beam-free", 4, 2, 2),
+  row("worker", "opencode", "auto", 3, 2, 1),
 ];
 
 const team = (
@@ -130,7 +129,6 @@ const DETAIL: SetupDetail = {
     tasks: 9, messages: 14, messages_per_task: 14 / 9, clears_compacts: 1,
     clears_compacts_per_task: 1 / 9, survival: { state: "collecting" },
   },
-  reviewer: { gave: 6, met: 5, contradicted: 1, first: { task: 9, how: "reopened" } },
   guardrail: {
     state: "read", blocks: 2, tasks: 9,
     latest: { task: 5, what: "write outside worktree refused", at_ms: new Date(2026, 11, 1, 14, 2).getTime() },
@@ -138,7 +136,7 @@ const DETAIL: SetupDetail = {
   availability: { state: "read", rate_limited_ms: 12 * 60_000, errored_ms: 0, exited: 1, runs: 4, share: 0.04 },
   head_to_head: [{
     task: 12, title: "lexer keeps line numbers", this: "sonnet", other: "opus",
-    this_what: "met first review", other_what: "needed 1 rework",
+    this_what: "accepted", other_what: "needed 1 rework",
   }],
 };
 const OPEN = "worker-claude-claude-sonnet-4-6";
@@ -160,7 +158,6 @@ const drills = {
   }),
   zero: drill({ ...DETAIL, guardrail: { state: "read", blocks: 0, tasks: 9, latest: null } }),
   reached: drill({ ...DETAIL, context: { ...DETAIL.context, survival: { state: "reached", k: 5, n: 7 } } }),
-  noVerdicts: drill({ ...DETAIL, reviewer: { gave: 0, met: 0, contradicted: 0, first: null } }),
   loading: renderToStaticMarkup(
     <Scoreboard state={state(view(ROWS, OVERLAP))} initialOpen={OPEN} />,
   ),
@@ -200,7 +197,7 @@ process.stdout.write(
     filteredEmpty: render(state(view([], null), { filter: { repo: "harness-test", days: 7 } })),
     apart: render(state(view(APART, null))),
     early: render(state(view(EARLY, null))),
-    unrecorded: render(state(view([row("worker", null, null, 6, 3, 1, 0)], null))),
+    unrecorded: render(state(view([row("worker", null, null, 6, 3, 1)], null))),
     empty: render(state(view([], null))),
     loading: render(state(null, { loading: true })),
     errors: render(state({

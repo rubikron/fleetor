@@ -639,24 +639,21 @@ impl TaskSide {
                 outcome,
                 technical,
                 vision,
-                owner,
                 instructions,
                 parent,
                 converges_on,
-                reviewer,
+                kill,
             } => {
                 let block = TaskBlock::new(
                     if goal { Kind::Goal } else { Kind::Task },
                     &outcome,
                     &technical,
                     &vision,
-                    owner,
                     instructions.as_deref(),
                     parent,
                     converges_on,
-                )?
-                .with_reviewer(reviewer)?;
-                task::may_open(from, &block)?;
+                    kill.as_deref(),
+                )?;
                 let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
                 let board = self.board()?;
                 if let Some(parent) = block.parent {
@@ -668,22 +665,27 @@ impl TaskSide {
             TaskAction::Update { task, status, note } => {
                 let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
                 let board = self.board()?;
-                find(&board, task)?.may_set(from, &self.ctx.lineage, status)?;
+                find(&board, task)?.may_set(from, status)?;
                 self.append(task, from, ChainEntry::status(status, note.as_deref()))
             }
-            TaskAction::Comment { task, text } => {
-                let entry = ChainEntry::comment(&text)?;
+            TaskAction::Take { task, files, approach, out } => {
+                let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
+                find(&self.board()?, task)?.may_set(from, TaskStatus::InProgress)?;
+                let entry = ChainEntry::take(&files, approach.as_deref(), out.as_deref());
+                self.append(task, from, entry)
+            }
+            TaskAction::Comment { task, text, tags } => {
+                let entry = ChainEntry::comment(&text, &tags)?;
                 find(&self.board()?, task)?;
                 self.append(task, from, entry)
             }
-            TaskAction::Edit { task, outcome, technical, vision, reviewer, parent } => {
+            TaskAction::Edit { task, outcome, technical, vision, parent } => {
                 let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
                 let board = self.board()?;
                 let record = find(&board, task)?;
-                // The reviewer has its own rule, so it is settled apart from the text.
                 let mut entries = Vec::new();
                 let text = outcome.is_some() || !technical.is_empty() || !vision.is_empty();
-                if text || (reviewer.is_none() && parent.is_none()) {
+                if text || parent.is_none() {
                     entries = record.edits(from, outcome.as_deref(), &technical, &vision)?;
                 }
                 if let Some(goal) = parent {
@@ -691,16 +693,13 @@ impl TaskSide {
                     a_goal(&board, goal)?;
                     entries.push(entry);
                 }
-                if let Some(reviewer) = reviewer {
-                    entries.push(record.set_reviewer(from, &self.ctx.lineage, reviewer)?);
-                }
                 let mut result = Err(String::new());
                 for entry in entries {
                     result = Ok(self.append(task, from, entry)?);
                 }
                 result
             }
-            TaskAction::Release { task, why, done, left, place, here } => {
+            TaskAction::Release { task, why, done, left, place, here, killed } => {
                 let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
                 let board = self.board()?;
                 let record = find(&board, task)?;
@@ -715,12 +714,9 @@ impl TaskSide {
                          (`fleet task show {task}` and `git branch -a` help find it)"
                     ));
                 };
-                let entry = ChainEntry::release(&why, &done, &left, &place, on_behalf_of)?;
+                // TODO(S5): raise needs-you `kill:<task>` once AppCommand::RaiseNeedsYou lands.
+                let entry = ChainEntry::release(&why, &done, &left, &place, on_behalf_of, killed)?;
                 self.append(task, from, entry)
-            }
-            TaskAction::Review { task, met, reason } => {
-                let requested = find(&self.board()?, task)?.may_review(from, &self.ctx.lineage)?;
-                self.append(task, from, ChainEntry::review(met, reason.as_deref(), requested)?)
             }
             TaskAction::Flag { task, reason } => {
                 let entry = ChainEntry::flag(&reason)?;

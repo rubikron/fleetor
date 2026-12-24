@@ -2636,8 +2636,8 @@ pub fn scoreboard_teams(
     })
 }
 
-/// The evidence behind one Setups row (WP-38, D-204): its tasks, context, record as a
-/// reviewer, guardrail blocks and head-to-head, under the table's own filters. Reads
+/// The evidence behind one Setups row (WP-38, D-204): its tasks, context,
+/// guardrail blocks and head-to-head, under the table's own filters. Reads
 /// the stores and git only; nothing here starts or wakes an agent (D-110).
 #[tauri::command(async)]
 pub fn scoreboard_setup_detail(
@@ -2682,13 +2682,17 @@ fn scoreboard_read(
         None => Vec::new(),
     };
     let chain: Vec<FleetEvent> = chain.into_iter().map(|(_, event)| event).collect();
+    let (run_id, lineage) = (fleet.run_id.clone(), fleet.sessions.to_string());
+    let target = fleet.target.get();
+    drop(guard);
     Ok(Some(crate::scoreboard::live_counts(
         &runs::runs_dir(layout.root()),
         &layout.shell(),
-        &fleet.run_id,
-        &fleet.sessions.to_string(),
+        &run_id,
+        &lineage,
         &log,
         &chain,
+        &target,
     )))
 }
 
@@ -3474,11 +3478,10 @@ mod tests {
                 outcome: outcome.into(),
                 technical: vec![],
                 vision: vec!["it reads as one thing".into()],
-                owner: None,
                 instructions: None,
                 parent: None,
                 converges_on: None,
-                reviewer: None,
+                kill: None,
             })
         }
 

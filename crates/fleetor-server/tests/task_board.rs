@@ -113,27 +113,25 @@ fn open_goal(outcome: &str) -> Op {
             outcome: outcome.into(),
             technical: vec![],
             vision: vec!["the parser is the product".into()],
-            owner: None,
             instructions: None,
             parent: None,
             converges_on: None,
-            reviewer: None,
+            kill: None,
         },
     }
 }
 
-fn open_task(outcome: &str, owner: Option<u8>, parent: Option<u64>) -> Op {
+fn open_task(outcome: &str, parent: Option<u64>) -> Op {
     Op::Task {
         action: TaskAction::Post {
             goal: false,
             outcome: outcome.into(),
             technical: vec!["cargo test -p parser".into()],
             vision: vec!["one grammar".into()],
-            owner: owner.map(PaneId::Worker),
             instructions: None,
             parent,
             converges_on: None,
-            reviewer: None,
+            kill: None,
         },
     }
 }
@@ -188,9 +186,8 @@ async fn a_send_is_byte_identical_whether_the_task_store_is_empty_or_full() {
     let goal = number(orch.call(open_goal("one grammar")).await.unwrap());
     let mut numbers = Vec::new();
     for n in 0..10 {
-        numbers.push(number(
-            orch.call(open_task(&format!("slice {n}"), Some(2), Some(goal))).await.unwrap(),
-        ));
+        numbers
+            .push(number(orch.call(open_task(&format!("slice {n}"), Some(goal))).await.unwrap()));
     }
     worker.call(set(numbers[3], TaskStatus::InProgress)).await.unwrap();
     worker.call(set(numbers[3], TaskStatus::Done)).await.unwrap();
@@ -238,7 +235,7 @@ async fn a_goal_is_split_taken_up_and_done_and_the_chain_says_who() {
     let mut worker = pane(&fleet, PaneId::Worker(2)).await;
 
     let goal = number(fleet.hub.handle(PaneId::Operator, open_goal("one grammar")).await);
-    let task = number(orch.call(open_task("nested groups parse", None, Some(goal))).await.unwrap());
+    let task = number(orch.call(open_task("nested groups parse", Some(goal))).await.unwrap());
     assert_eq!((goal, task), (1, 2), "numbers count up per target");
 
     assert_eq!(number(worker.call(set(task, TaskStatus::InProgress)).await.unwrap()), task);
@@ -281,63 +278,93 @@ async fn a_goal_is_split_taken_up_and_done_and_the_chain_says_who() {
     assert_eq!(all[0].creator, PaneId::Operator);
 }
 
-/// Every refusal names what to do instead, and none of them writes anything.
+/// The board refuses only what breaks its own shape or the operator's records
+/// (D-323), names what to do instead, and writes nothing when it refuses.
 #[tokio::test]
-async fn refusals_follow_who_is_asking_and_write_nothing() {
+async fn refusals_are_only_integrity_and_the_operators_records() {
     let fleet = start_hub().await;
     let mut orch = pane(&fleet, PaneId::Orch).await;
     let mut owner = pane(&fleet, PaneId::Worker(2)).await;
     let mut peer = pane(&fleet, PaneId::Worker(3)).await;
 
     let goal = number(orch.call(open_goal("one grammar")).await.unwrap());
-    let task = number(orch.call(open_task("nested groups parse", None, Some(goal))).await.unwrap());
-    let found = number(peer.call(open_task("the tokenizer leaks", None, None)).await.unwrap());
+    let task = number(orch.call(open_task("nested groups parse", Some(goal))).await.unwrap());
+    let theirs = number(fleet.hub.handle(PaneId::Operator, open_task("ship the docs", None)).await);
     owner.call(set(task, TaskStatus::InProgress)).await.unwrap();
     let written = chain_len(&fleet);
 
-    let why = refusal(peer.call(open_goal("my own vision")).await.unwrap());
-    assert!(why.contains("orch and the operator") && why.contains("worker-3"), "{why}");
-    let why = refusal(peer.call(open_task("hand this to a peer", Some(2), None)).await.unwrap());
-    assert!(why.contains("starts unowned"), "{why}");
-
-    let why = refusal(orch.call(open_task("serves nothing", Some(2), None)).await.unwrap());
-    assert!(why.contains("--parent"), "{why}");
-    let why = refusal(orch.call(open_task("under a task", None, Some(task))).await.unwrap());
+    let why = refusal(orch.call(open_task("under a task", Some(task))).await.unwrap());
     assert!(why.contains(&format!("#{task} is a task")), "{why}");
-    let why = refusal(orch.call(open_task("under nothing", None, Some(99))).await.unwrap());
+    let why = refusal(orch.call(open_task("under nothing", Some(99))).await.unwrap());
     assert!(why.contains("there is no #99"), "{why}");
-
-    let why = refusal(peer.call(set(task, TaskStatus::Done)).await.unwrap());
-    assert!(why.contains("only the owner") && why.contains("owner is worker-2"), "{why}");
-    let why = refusal(orch.call(set(task, TaskStatus::Done)).await.unwrap());
-    assert!(why.contains("only the owner"), "orch is not the owner either: {why}");
     let why = refusal(orch.call(set(goal, TaskStatus::Done)).await.unwrap());
     assert!(why.contains("is a goal"), "{why}");
-
-    let why = refusal(owner.call(set(task, TaskStatus::Dropped)).await.unwrap());
-    assert!(why.contains("opened by orch"), "the owner is not the creator: {why}");
-    let why = refusal(owner.call(set(found, TaskStatus::Dropped)).await.unwrap());
-    assert!(why.contains("opened by worker-3"), "{why}");
-
+    let why = refusal(orch.call(set(theirs, TaskStatus::Dropped)).await.unwrap());
+    assert!(why.contains("opened by the operator"), "{why}");
     let why = refusal(owner.call(set(99, TaskStatus::InProgress)).await.unwrap());
     assert!(why.contains("there is no #99") && why.contains("fleet task list"), "{why}");
-    let why =
-        refusal(owner.call(Op::Task { action: TaskAction::Show { task: 99 } }).await.unwrap());
-    assert!(why.contains("there is no #99"), "{why}");
-
     assert_eq!(chain_len(&fleet), written, "a refusal writes nothing");
 
-    // The same acts by someone with the authority.
-    orch.call(set(found, TaskStatus::Dropped)).await.unwrap();
-    peer.call(set(found, TaskStatus::Planned)).await.unwrap();
-    peer.call(set(task, TaskStatus::InProgress)).await.unwrap();
+    // Everything else is recorded, with who did it.
+    number(peer.call(open_goal("my own vision")).await.unwrap());
+    number(orch.call(open_task("serves no goal yet", None)).await.unwrap());
     peer.call(set(task, TaskStatus::Done)).await.unwrap();
-    let why = refusal(owner.call(set(task, TaskStatus::Done)).await.unwrap());
-    assert!(why.contains("owner is worker-3"), "taking it up moved the owner: {why}");
+    owner.call(set(task, TaskStatus::Dropped)).await.unwrap();
+    peer.call(set(theirs, TaskStatus::InProgress)).await.unwrap();
+    let record = list(&mut orch).await.into_iter().find(|r| r.number == task).unwrap();
+    assert_eq!(record.status, TaskStatus::Dropped);
+    assert_eq!(record.chain.last().unwrap().from, PaneId::Worker(2));
+}
+
+fn take(task: u64, files: &[&str]) -> Op {
+    Op::Task {
+        action: TaskAction::Take {
+            task,
+            files: files.iter().map(|f| f.to_string()).collect(),
+            approach: Some("one rule".into()),
+            out: None,
+        },
+    }
+}
+
+/// A claim declares its files; overlap is read from the board, never sent.
+#[tokio::test]
+async fn a_claim_declares_files_and_a_tagged_comment_keeps_its_tags() {
+    let fleet = start_hub().await;
+    let mut orch = pane(&fleet, PaneId::Orch).await;
+    let mut two = pane(&fleet, PaneId::Worker(2)).await;
+    let mut three = pane(&fleet, PaneId::Worker(3)).await;
+    let goal = number(orch.call(open_goal("one grammar")).await.unwrap());
+    let a = number(orch.call(open_task("lexer", Some(goal))).await.unwrap());
+
+    let why = refusal(two.call(take(goal, &["src/"])).await.unwrap());
+    assert!(why.contains("is a goal"), "{why}");
+    two.call(take(a, &["./src/lexer/"])).await.unwrap();
+    let tagged = Op::Task {
+        action: TaskAction::Comment {
+            task: a,
+            text: "ready to integrate".into(),
+            tags: vec!["Integrate".into()],
+        },
+    };
+    two.call(tagged).await.unwrap();
+
+    let board = list(&mut three).await;
+    let record = board.iter().find(|r| r.number == a).unwrap();
+    assert_eq!(record.owner.as_ref().map(|o| o.pane), Some(PaneId::Worker(2)));
+    assert_eq!(record.declared_files(), &["src/lexer".to_string()][..]);
+    let found = fleetor_core::task::overlaps(
+        &board,
+        PaneId::Worker(3),
+        "lin-1",
+        &["src/lexer/mod.rs".into()],
+    );
+    assert_eq!(found.len(), 1);
+    assert_eq!(fleetor_core::task::tags(&board)[0].0, "integrate");
 }
 
 fn comment(task: u64, text: &str) -> Op {
-    Op::Task { action: TaskAction::Comment { task, text: text.into() } }
+    Op::Task { action: TaskAction::Comment { task, text: text.into(), tags: vec![] } }
 }
 
 fn edit_outcome(task: u64, outcome: &str) -> Op {
@@ -347,7 +374,6 @@ fn edit_outcome(task: u64, outcome: &str) -> Op {
             outcome: Some(outcome.into()),
             technical: vec![],
             vision: vec![],
-            reviewer: None,
             parent: None,
         },
     }
@@ -359,19 +385,21 @@ async fn anyone_may_comment_and_nothing_else_changes() {
     let mut orch = pane(&fleet, PaneId::Orch).await;
     let mut peer = pane(&fleet, PaneId::Worker(3)).await;
     let goal = number(orch.call(open_goal("one grammar")).await.unwrap());
-    let task =
-        number(orch.call(open_task("nested groups parse", Some(2), Some(goal))).await.unwrap());
+    let task = number(orch.call(open_task("nested groups parse", Some(goal))).await.unwrap());
 
     assert_eq!(number(peer.call(comment(task, "the tokenizer leaks")).await.unwrap()), task);
     number(fleet.hub.handle(PaneId::Operator, comment(goal, "keep it small")).await);
 
     let all = list(&mut orch).await;
     assert_eq!(all[1].status, TaskStatus::Planned);
-    assert_eq!(all[1].owner.as_ref().unwrap().pane, PaneId::Worker(2));
+    assert_eq!(all[1].owner, None);
     let last = all[1].chain.last().unwrap();
     assert_eq!(
         (last.from, &last.entry),
-        (PaneId::Worker(3), &ChainEntry::Commented { text: "the tokenizer leaks".into() })
+        (
+            PaneId::Worker(3),
+            &ChainEntry::Commented { text: "the tokenizer leaks".into(), tags: vec![] }
+        )
     );
     assert_eq!(all[0].chain.last().unwrap().from, PaneId::Operator);
 
@@ -384,37 +412,33 @@ async fn anyone_may_comment_and_nothing_else_changes() {
 /// Editing follows who created the task, keeps the whole old and new text in
 /// the chain, and refuses an edit that changes nothing.
 #[tokio::test]
-async fn an_edit_follows_the_creator_and_keeps_the_old_text() {
+async fn an_edit_is_anyones_but_on_the_operators_and_keeps_the_old_text() {
     let fleet = start_hub().await;
     let mut orch = pane(&fleet, PaneId::Orch).await;
     let mut worker = pane(&fleet, PaneId::Worker(2)).await;
     let mut peer = pane(&fleet, PaneId::Worker(3)).await;
 
     let goal = number(orch.call(open_goal("one grammar")).await.unwrap());
-    let orchs =
-        number(orch.call(open_task("nested groups parse", Some(2), Some(goal))).await.unwrap());
-    let workers = number(worker.call(open_task("the tokenizer leaks", None, None)).await.unwrap());
+    let orchs = number(orch.call(open_task("nested groups parse", Some(goal))).await.unwrap());
+    let workers = number(worker.call(open_task("the tokenizer leaks", None)).await.unwrap());
     let operators =
-        number(fleet.hub.handle(PaneId::Operator, open_task("ship the docs", None, None)).await);
+        number(fleet.hub.handle(PaneId::Operator, open_task("ship the docs", None)).await);
     let written = chain_len(&fleet);
 
-    let why = refusal(worker.call(edit_outcome(orchs, "an easier outcome")).await.unwrap());
+    let why = refusal(orch.call(edit_outcome(operators, "orch's wording")).await.unwrap());
     assert!(
-        why.contains("opened by orch") && why.contains(&format!("fleet task comment {orchs}")),
+        why.contains("opened by the operator")
+            && why.contains(&format!("fleet task comment {operators}")),
         "{why}"
     );
-    let why = refusal(peer.call(edit_outcome(workers, "not mine")).await.unwrap());
-    assert!(why.contains("opened by worker-2"), "{why}");
-    let why = refusal(orch.call(edit_outcome(operators, "orch's wording")).await.unwrap());
-    assert!(why.contains("opened by operator"), "{why}");
     let why = refusal(orch.call(edit_outcome(orchs, "nested groups parse")).await.unwrap());
     assert!(why.contains("changes nothing"), "{why}");
     let why = refusal(orch.call(edit_outcome(99, "x")).await.unwrap());
     assert!(why.contains("there is no #99"), "{why}");
     assert_eq!(chain_len(&fleet), written, "a refused edit writes nothing");
 
-    // The creator, orch on a worker's task, and the operator on any.
-    worker.call(edit_outcome(workers, "the tokenizer frees its buffer")).await.unwrap();
+    // Anyone, on anything but the operator's.
+    peer.call(edit_outcome(workers, "the tokenizer frees its buffer")).await.unwrap();
     orch.call(edit_outcome(workers, "the tokenizer frees every buffer")).await.unwrap();
     fleet.hub.handle(PaneId::Operator, edit_outcome(goal, "one grammar, one parser")).await;
     let both = Op::Task {
@@ -423,7 +447,6 @@ async fn an_edit_follows_the_creator_and_keeps_the_old_text() {
             outcome: Some("nested groups parse".into()),
             technical: vec!["cargo test -p parser".into(), "clippy is clean".into()],
             vision: vec!["one grammar, one parser".into()],
-            reviewer: None,
             parent: None,
         },
     };
@@ -465,8 +488,7 @@ async fn a_new_session_over_the_same_store_reads_the_same_records() {
         let mut orch = pane(&first, PaneId::Orch).await;
         let mut worker = pane(&first, PaneId::Worker(2)).await;
         let goal = number(orch.call(open_goal("one grammar")).await.unwrap());
-        let task =
-            number(orch.call(open_task("nested groups parse", None, Some(goal))).await.unwrap());
+        let task = number(orch.call(open_task("nested groups parse", Some(goal))).await.unwrap());
         worker.call(set(task, TaskStatus::InProgress)).await.unwrap();
         list(&mut orch).await
     };
@@ -476,13 +498,8 @@ async fn a_new_session_over_the_same_store_reads_the_same_records() {
     let mut worker = pane(&second, PaneId::Worker(2)).await;
     assert_eq!(list(&mut orch).await, before);
 
-    assert_eq!(
-        number(orch.call(open_task("errors name the token", None, Some(1))).await.unwrap()),
-        3
-    );
+    assert_eq!(number(orch.call(open_task("errors name the token", Some(1))).await.unwrap()), 3);
 
-    let why = refusal(worker.call(set(2, TaskStatus::Done)).await.unwrap());
-    assert!(why.contains("worker-2, earlier run"), "{why}");
     worker.call(set(2, TaskStatus::InProgress)).await.unwrap();
     worker.call(set(2, TaskStatus::Done)).await.unwrap();
 
@@ -505,6 +522,7 @@ fn release(task: u64, left: &str, place: Option<&str>, here: Option<&str>) -> Op
             left: left.into(),
             place: place.map(str::to_string),
             here: here.map(str::to_string),
+            killed: false,
         },
     }
 }
@@ -517,7 +535,7 @@ async fn a_release_hands_the_task_on_with_all_four_fields() {
     let mut orch = pane(&fleet, PaneId::Orch).await;
     let mut worker = pane(&fleet, PaneId::Worker(2)).await;
     let goal = number(orch.call(open_goal("one grammar")).await.unwrap());
-    let task = number(orch.call(open_task("nested groups parse", None, Some(goal))).await.unwrap());
+    let task = number(orch.call(open_task("nested groups parse", Some(goal))).await.unwrap());
     worker.call(set(task, TaskStatus::InProgress)).await.unwrap();
     let before = chain_len(&fleet);
 
@@ -588,7 +606,7 @@ async fn a_receipt_sits_on_the_chain_and_tells_a_later_release_where() {
     let mut orch = pane(&fleet, PaneId::Orch).await;
     let mut worker = pane(&fleet, PaneId::Worker(2)).await;
     let goal = number(orch.call(open_goal("one grammar")).await.unwrap());
-    let task = number(orch.call(open_task("nested groups parse", None, Some(goal))).await.unwrap());
+    let task = number(orch.call(open_task("nested groups parse", Some(goal))).await.unwrap());
     worker.call(set(task, TaskStatus::InProgress)).await.unwrap();
 
     let why = refusal(worker.call(receipt(goal, "a1b2c3d")).await.unwrap());
@@ -618,141 +636,14 @@ async fn a_receipt_sits_on_the_chain_and_tells_a_later_release_where() {
     assert_eq!(fleet.asks.load(Ordering::Relaxed), 0);
 }
 
-fn reviewed_task(owner: Option<u8>, reviewer: Option<u8>, parent: u64) -> Op {
-    Op::Task {
-        action: TaskAction::Post {
-            goal: false,
-            outcome: "nested groups parse".into(),
-            technical: vec!["cargo test -p parser".into()],
-            vision: vec!["one grammar".into()],
-            owner: owner.map(PaneId::Worker),
-            instructions: None,
-            parent: Some(parent),
-            converges_on: None,
-            reviewer: reviewer.map(PaneId::Worker),
-        },
-    }
-}
-
-fn name_reviewer(task: u64, reviewer: u8) -> Op {
-    Op::Task {
-        action: TaskAction::Edit {
-            task,
-            outcome: None,
-            technical: vec![],
-            vision: vec![],
-            reviewer: Some(PaneId::Worker(reviewer)),
-            parent: None,
-        },
-    }
-}
-
-fn review(task: u64, met: bool, reason: Option<&str>) -> Op {
-    Op::Task { action: TaskAction::Review { task, met, reason: reason.map(str::to_string) } }
-}
-
-/// The reviewer is named by orch and the operator on any task, is never the
-/// owner, and never takes the task up.
-#[tokio::test]
-async fn the_reviewer_is_named_by_orch_or_the_operator_and_is_never_the_owner() {
-    let fleet = start_hub().await;
-    let mut orch = pane(&fleet, PaneId::Orch).await;
-    let mut operator = pane(&fleet, PaneId::Operator).await;
-    let mut two = pane(&fleet, PaneId::Worker(2)).await;
-    let mut three = pane(&fleet, PaneId::Worker(3)).await;
-    let goal = number(orch.call(open_goal("one grammar")).await.unwrap());
-
-    let why = refusal(orch.call(reviewed_task(Some(2), Some(2), goal)).await.unwrap());
-    assert!(why.contains("cannot both own and review"), "{why}");
-    let why = refusal(two.call(reviewed_task(None, Some(3), goal)).await.unwrap());
-    assert!(why.contains("orch and the operator name"), "{why}");
-    let task = number(orch.call(reviewed_task(Some(2), Some(3), goal)).await.unwrap());
-    assert_eq!(list(&mut orch).await.remove(1).block.reviewer, Some(PaneId::Worker(3)));
-
-    let why = refusal(three.call(set(task, TaskStatus::InProgress)).await.unwrap());
-    assert!(why.contains("you are #2's reviewer"), "the named reviewer does not take it up: {why}");
-    let why = refusal(two.call(name_reviewer(task, 1)).await.unwrap());
-    assert!(why.contains("you are worker-2"), "{why}");
-    let why = refusal(orch.call(name_reviewer(task, 2)).await.unwrap());
-    assert!(why.contains("worker-2 owns #2"), "{why}");
-    let why = refusal(orch.call(name_reviewer(task, 3)).await.unwrap());
-    assert!(why.contains("already"), "{why}");
-    let why = refusal(orch.call(name_reviewer(goal, 3)).await.unwrap());
-    assert!(why.contains("is a goal"), "{why}");
-
-    // Its own rule, not the edit rule: orch names the reviewer on the operator's task.
-    let theirs = number(operator.call(reviewed_task(None, None, goal)).await.unwrap());
-    assert!(refusal(orch.call(edit_outcome(theirs, "something else")).await.unwrap())
-        .contains("opened by operator"));
-    orch.call(name_reviewer(theirs, 3)).await.unwrap();
-    operator.call(name_reviewer(theirs, 1)).await.unwrap();
-    let record = list(&mut orch).await.remove(2);
-    assert_eq!(record.block.reviewer, Some(PaneId::Worker(1)));
-    assert_eq!(
-        record.chain.last().unwrap().entry,
-        ChainEntry::ReviewerSet { old: Some(PaneId::Worker(3)), new: PaneId::Worker(1) }
-    );
-}
-
-/// A verdict is anyone's but the owner's, says whether it was asked for, and
-/// moves neither status nor owner.
-#[tokio::test]
-async fn a_verdict_is_recorded_for_anyone_but_the_owner() {
-    let fleet = start_hub().await;
-    let mut orch = pane(&fleet, PaneId::Orch).await;
-    let mut two = pane(&fleet, PaneId::Worker(2)).await;
-    let mut three = pane(&fleet, PaneId::Worker(3)).await;
-    let mut four = pane(&fleet, PaneId::Worker(4)).await;
-    let goal = number(orch.call(open_goal("one grammar")).await.unwrap());
-    let task = number(orch.call(reviewed_task(None, Some(3), goal)).await.unwrap());
-    two.call(set(task, TaskStatus::InProgress)).await.unwrap();
-    two.call(set(task, TaskStatus::Done)).await.unwrap();
-    let before = chain_len(&fleet);
-
-    let why = refusal(two.call(review(task, true, None)).await.unwrap());
-    assert!(why.contains("nobody reviews their own work") && why.contains("worker-3"), "{why}");
-    let why = refusal(three.call(review(task, false, Some("  "))).await.unwrap());
-    assert!(why.contains("--not-met needs the reason"), "{why}");
-    let why = refusal(three.call(review(goal, true, None)).await.unwrap());
-    assert!(why.contains("is a goal"), "{why}");
-    assert_eq!(chain_len(&fleet), before);
-
-    three.call(review(task, false, Some("nested groups past depth 3 still fail"))).await.unwrap();
-    four.call(review(task, true, None)).await.unwrap();
-    let record = list(&mut orch).await.remove(1);
-    assert_eq!(record.status, TaskStatus::Done, "a verdict does not flip the status");
-    assert_eq!(record.owner.as_ref().unwrap().pane, PaneId::Worker(2));
-    let verdicts: Vec<_> =
-        record.chain.iter().rev().take(2).map(|l| (l.from, l.entry.clone())).collect();
-    assert_eq!(
-        verdicts[1],
-        (
-            PaneId::Worker(3),
-            ChainEntry::Reviewed {
-                met: false,
-                reason: Some("nested groups past depth 3 still fail".into()),
-                requested: true
-            }
-        )
-    );
-    assert_eq!(
-        verdicts[0],
-        (PaneId::Worker(4), ChainEntry::Reviewed { met: true, reason: None, requested: false })
-    );
-}
-
-/// A handoff that names its goal closes it, puts the handoff on its chain and
-/// lists the goal's tasks still open. The run log gets the handoff as before.
 #[tokio::test]
 async fn a_handoff_closes_its_goal_and_lists_the_open_tasks() {
     let fleet = start_hub().await;
     let mut orch = pane(&fleet, PaneId::Orch).await;
     let mut two = pane(&fleet, PaneId::Worker(2)).await;
     let goal = number(orch.call(open_goal("one grammar")).await.unwrap());
-    let finished =
-        number(orch.call(open_task("nested groups parse", None, Some(goal))).await.unwrap());
-    let open =
-        number(orch.call(open_task("errors name the token", None, Some(goal))).await.unwrap());
+    let finished = number(orch.call(open_task("nested groups parse", Some(goal))).await.unwrap());
+    let open = number(orch.call(open_task("errors name the token", Some(goal))).await.unwrap());
     two.call(set(finished, TaskStatus::InProgress)).await.unwrap();
     two.call(set(finished, TaskStatus::Done)).await.unwrap();
     let handoff = |goal| Op::Handoff {
@@ -804,7 +695,6 @@ fn attach(task: u64, goal: u64) -> Op {
             outcome: None,
             technical: vec![],
             vision: vec![],
-            reviewer: None,
             parent: Some(goal),
         },
     }
@@ -819,7 +709,7 @@ async fn a_task_is_flagged_removed_and_restored_with_its_chain_kept() {
     let mut two = pane(&fleet, PaneId::Worker(2)).await;
     let mut three = pane(&fleet, PaneId::Worker(3)).await;
 
-    let task = number(two.call(open_task("delete the fixtures", None, None)).await.unwrap());
+    let task = number(two.call(open_task("delete the fixtures", None)).await.unwrap());
     two.call(set(task, TaskStatus::InProgress)).await.unwrap();
 
     let why = refusal(three.call(curate(task, "flag", " ")).await.unwrap());
@@ -832,10 +722,6 @@ async fn a_task_is_flagged_removed_and_restored_with_its_chain_kept() {
     assert_eq!(record.status, TaskStatus::InProgress, "a flag changes nothing else");
 
     let written = chain_len(&fleet);
-    for refused in [curate(task, "remove", "no"), curate(task, "restore", "")] {
-        let why = refusal(three.call(refused).await.unwrap());
-        assert!(why.contains("orch and the operator") && why.contains("fleet task flag"), "{why}");
-    }
     let why = refusal(orch.call(curate(task, "remove", "")).await.unwrap());
     assert!(why.contains("needs the reason"), "{why}");
     let why = refusal(orch.call(curate(task, "restore", "")).await.unwrap());
@@ -862,11 +748,10 @@ async fn a_task_is_flagged_removed_and_restored_with_its_chain_kept() {
 async fn orch_never_removes_or_restores_the_operators_tasks() {
     let fleet = start_hub().await;
     let mut orch = pane(&fleet, PaneId::Orch).await;
-    let task =
-        match fleet.hub.handle(PaneId::Operator, open_task("ship the docs", None, None)).await {
-            OpResult::Recorded { record_id } => record_id.parse::<u64>().unwrap(),
-            other => panic!("{other:?}"),
-        };
+    let task = match fleet.hub.handle(PaneId::Operator, open_task("ship the docs", None)).await {
+        OpResult::Recorded { record_id } => record_id.parse::<u64>().unwrap(),
+        other => panic!("{other:?}"),
+    };
 
     let why = refusal(orch.call(curate(task, "remove", "not now")).await.unwrap());
     assert!(why.contains("opened by the operator"), "{why}");
@@ -877,18 +762,16 @@ async fn orch_never_removes_or_restores_the_operators_tasks() {
 }
 
 #[tokio::test]
-async fn a_workers_task_starts_with_no_goal_and_orch_attaches_it() {
+async fn a_workers_task_starts_with_no_goal_and_anyone_attaches_it() {
     let fleet = start_hub().await;
     let mut orch = pane(&fleet, PaneId::Orch).await;
     let mut worker = pane(&fleet, PaneId::Worker(2)).await;
     let goal = number(orch.call(open_goal("one grammar")).await.unwrap());
     let other = number(orch.call(open_goal("fast builds")).await.unwrap());
-    let task = number(worker.call(open_task("the lexer leaks", None, None)).await.unwrap());
+    let task = number(worker.call(open_task("the lexer leaks", None)).await.unwrap());
     assert_eq!(list(&mut orch).await[2].block.parent, None);
 
     let written = chain_len(&fleet);
-    let why = refusal(worker.call(attach(task, goal)).await.unwrap());
-    assert!(why.contains("orch and the operator attach"), "{why}");
     let why = refusal(orch.call(attach(task, task)).await.unwrap());
     assert!(why.contains("is a task"), "{why}");
     let why = refusal(orch.call(attach(goal, other)).await.unwrap());
@@ -897,7 +780,7 @@ async fn a_workers_task_starts_with_no_goal_and_orch_attaches_it() {
     assert!(why.contains("there is no #99"), "{why}");
     assert_eq!(chain_len(&fleet), written, "a refused attach writes nothing");
 
-    orch.call(attach(task, goal)).await.unwrap();
+    worker.call(attach(task, goal)).await.unwrap();
     let why = refusal(orch.call(attach(task, goal)).await.unwrap());
     assert!(why.contains("already under"), "{why}");
     fleet.hub.handle(PaneId::Operator, attach(task, other)).await;
@@ -917,9 +800,9 @@ async fn the_task_pipe_replays_without_gaps_and_the_run_log_stays_empty() {
     assert_eq!(run_log, 0);
 
     let goal = number(orch.call(open_goal("one grammar")).await.unwrap());
-    orch.call(open_task("before the follower", None, Some(goal))).await.unwrap();
+    orch.call(open_task("before the follower", Some(goal))).await.unwrap();
     let mut follower = fleet.tasks.follow(0).unwrap();
-    orch.call(open_task("after the follower", None, Some(goal))).await.unwrap();
+    orch.call(open_task("after the follower", Some(goal))).await.unwrap();
     orch.call(set(2, TaskStatus::InProgress)).await.unwrap();
 
     let mut seen = Vec::new();

@@ -159,25 +159,25 @@ enum Command {
 /// What `fleet task` does. Flat flags, never JSON.
 #[derive(Subcommand)]
 enum TaskCmd {
-    /// Open a goal (`--goal`) or a task under one (`--parent <goal number>`).
+    /// Open a goal (`--goal`) or a task. Only `--outcome` is required.
     ///
-    /// Opening a task assigns nobody — send the worker its job with `fleet send`.
+    /// Opening a task assigns nobody: whoever claims it with `take` owns it.
     Post {
         /// Open a goal instead of a task. Takes no value.
         #[arg(long, num_args = 0..=1, value_name = "")]
         goal: Option<Option<String>>,
-        /// The task's owner: a worker as `2` / `worker-2`. Leave out for unowned.
-        #[arg(long, value_name = "PANE")]
-        to: Option<String>,
         /// What this enables when it is done.
         #[arg(long, required = true)]
         outcome: String,
-        /// A technical check anyone could run. Repeatable; a task needs one.
+        /// A check anyone could run. Optional, repeatable.
         #[arg(long = "crit-t", action = clap::ArgAction::Append, value_name = "CHECK")]
         crit_t: Vec<String>,
-        /// Which part of the vision this serves. Repeatable; required.
+        /// Which part of the vision this serves. Optional, repeatable.
         #[arg(long = "crit-s", action = clap::ArgAction::Append, value_name = "VISION")]
         crit_s: Vec<String>,
+        /// When to stop and report instead of pushing on. Optional.
+        #[arg(long)]
+        kill: Option<String>,
         /// Detail the owner needs that does not fit in the outcome.
         #[arg(long)]
         instructions: Option<String>,
@@ -187,12 +187,35 @@ enum TaskCmd {
         /// The task this stream of work comes back together in, by number.
         #[arg(long = "converges-on", value_name = "NUMBER")]
         converges_on: Option<String>,
-        /// Who reviews it: a worker as `3` / `worker-3`. Never its owner.
-        #[arg(long, value_name = "PANE")]
-        reviewer: Option<String>,
     },
-    /// Change a task's status. `in-progress` takes it up and makes you its owner;
-    /// only the owner may say `done`.
+    /// Claim a task: you become its owner, the files you expect to touch go on
+    /// the board, and your backbrief is broadcast to every other pane.
+    Take {
+        /// The task's number — `14`, not `#14`.
+        #[arg(value_name = "NUMBER")]
+        task: Option<String>,
+        /// A file or directory you expect to touch. Repeatable.
+        #[arg(long = "files", action = clap::ArgAction::Append, value_name = "PATH")]
+        files: Vec<String>,
+        /// How you will do it, in a sentence.
+        #[arg(long)]
+        approach: Option<String>,
+        /// What you will not touch.
+        #[arg(long)]
+        out: Option<String>,
+    },
+    /// Who else holds open work on these files. Reads only.
+    Overlap {
+        /// Check the files your claim on this task declared.
+        #[arg(value_name = "NUMBER")]
+        task: Option<String>,
+        /// Check these paths instead. Repeatable.
+        #[arg(long = "files", action = clap::ArgAction::Append, value_name = "PATH")]
+        files: Vec<String>,
+    },
+    /// Every tag used on the board, most used first.
+    Tags,
+    /// Change a task's status. `in-progress` claims it without declaring files.
     Update {
         /// The task's number — `14`, not `#14`.
         #[arg(value_name = "NUMBER")]
@@ -209,12 +232,16 @@ enum TaskCmd {
         /// The task's number — `14`, not `#14`.
         #[arg(value_name = "NUMBER")]
         task: Option<String>,
+        /// A label for what this is, like `integrate` or `blocked`. Reuse one
+        /// from `fleet task tags`, or coin your own. Repeatable.
+        #[arg(long = "tag", action = clap::ArgAction::Append, value_name = "TAG")]
+        tags: Vec<String>,
         #[arg(trailing_var_arg = true)]
         text: Vec<String>,
     },
     /// Replace a task's outcome or criteria. Each flag replaces that whole
     /// field, so restate every criterion you want kept. The old text stays in
-    /// the chain. Only the creator, orch (a worker's task) or the operator may.
+    /// the chain. Anyone may, except on the operator's tasks.
     Edit {
         /// The task's number — `14`, not `#14`.
         #[arg(value_name = "NUMBER")]
@@ -227,10 +254,7 @@ enum TaskCmd {
         /// The full new list of vision criteria. Repeatable.
         #[arg(long = "crit-s", action = clap::ArgAction::Append, value_name = "VISION")]
         crit_s: Vec<String>,
-        /// Name the reviewer. orch and the operator only, on any task.
-        #[arg(long, value_name = "PANE")]
-        reviewer: Option<String>,
-        /// Put the task under this goal, by number. orch and the operator only.
+        /// Put the task under this goal, by number.
         #[arg(long, value_name = "NUMBER")]
         parent: Option<String>,
     },
@@ -244,8 +268,8 @@ enum TaskCmd {
         reason: Vec<String>,
     },
     /// Take a destructive or counterproductive task off the board, and say why.
-    /// Its chain is kept and `restore` undoes it. orch and the operator only;
-    /// orch never the operator's tasks.
+    /// Its chain is kept and `restore` undoes it. Anyone may, except on the
+    /// operator's tasks.
     Remove {
         /// The task's number — `14`, not `#14`.
         #[arg(value_name = "NUMBER")]
@@ -260,22 +284,6 @@ enum TaskCmd {
         task: Option<String>,
         #[arg(trailing_var_arg = true)]
         reason: Vec<String>,
-    },
-    /// Put your verdict on a task's work. Not for the task's owner. It changes
-    /// neither status nor owner.
-    Review {
-        /// The task's number — `14`, not `#14`.
-        #[arg(value_name = "NUMBER")]
-        task: Option<String>,
-        /// The criteria are met. Takes no value.
-        #[arg(long)]
-        met: bool,
-        /// They are not, and why: which criterion, and what you saw.
-        #[arg(long = "not-met", value_name = "REASON")]
-        not_met: Option<String>,
-        /// What you checked, with `--met`.
-        #[arg(long)]
-        note: Option<String>,
     },
     /// Hand on a task you cannot finish. It returns to planned with no owner,
     /// and the next agent starts from these four fields.
@@ -296,6 +304,9 @@ enum TaskCmd {
         /// you are the owner; required otherwise.
         #[arg(long = "where", value_name = "BRANCH @ COMMIT")]
         place: Option<String>,
+        /// The task's kill criterion tripped. Takes no value.
+        #[arg(long)]
+        kill: bool,
     },
     /// One goal or task with its criteria and its whole chain.
     Show {
@@ -356,6 +367,22 @@ fn run() -> Result<ExitCode> {
 
     // A receipt is recorded on its task after the message has gone.
     let mut receipt = None;
+    let after = match &cli.command {
+        Command::Task { action: TaskCmd::Take { task, approach, out, files } } => {
+            After::Backbrief(Backbrief {
+                task: task.clone().unwrap_or_default(),
+                files: split_paths(files.clone()),
+                approach: approach.clone().unwrap_or_default(),
+                out: out.clone(),
+            })
+        }
+        Command::Task { action: TaskCmd::Overlap { task, files } } => After::Overlap(
+            task.as_deref().map(|raw| number(raw, "overlap")).transpose()?,
+            split_paths(files.clone()),
+        ),
+        Command::Task { action: TaskCmd::Tags } => After::Tags,
+        _ => After::Report,
+    };
     let op = match cli.command {
         Command::Send { pane, text } => Op::Send {
             to: pane.parse::<PaneId>().map_err(|e| anyhow::anyhow!("{e}"))?,
@@ -394,7 +421,7 @@ fn run() -> Result<ExitCode> {
         .enable_all()
         .build()
         .context("starting the async runtime")?;
-    let result = runtime.block_on(async {
+    let shown = runtime.block_on(async {
         let transport = UnixTransport::new(socket()?);
         let mut client = Client::connect(&transport, Hello::for_pane(me()?)).await?;
         let result = client.call(op).await?;
@@ -411,10 +438,135 @@ fn run() -> Result<ExitCode> {
                 Err(e) => eprintln!("fleet: warning — the receipt was sent but not recorded on a task: {e}"),
             }
         }
-        anyhow::Ok(result)
+        match after {
+            After::Backbrief(brief) if matches!(result, OpResult::Recorded { .. }) => {
+                let task = number(&brief.task, "take")?;
+                let outcome = match client.call(Op::Task { action: TaskAction::Show { task } }).await? {
+                    OpResult::Board { tasks, .. } => {
+                        tasks.first().map(|r| r.block.outcome.clone()).unwrap_or_default()
+                    }
+                    _ => String::new(),
+                };
+                println!("taken {task} · backbrief to every other pane:");
+                let text = brief.text(task, &outcome);
+                anyhow::Ok(Shown::Result(client.call(Op::Broadcast { text }).await?))
+            }
+            After::Overlap(task, files) => Ok(Shown::Lines(overlap_lines(result, me()?, task, &files))),
+            After::Tags => Ok(Shown::Lines(tag_lines(result))),
+            _ => Ok(Shown::Result(result)),
+        }
     })?;
 
-    Ok(if report(filter.apply(result), full) { ExitCode::SUCCESS } else { ExitCode::FAILURE })
+    let ok = match shown {
+        Shown::Result(result) => report(filter.apply(result), full),
+        Shown::Lines(Ok(lines)) => {
+            lines.iter().for_each(|line| println!("{line}"));
+            true
+        }
+        Shown::Lines(Err(message)) => {
+            eprintln!("fleet: {message}");
+            false
+        }
+    };
+    Ok(if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE })
+}
+
+/// What happens after the one op: report it, or follow it with more.
+enum After {
+    Report,
+    Backbrief(Backbrief),
+    Overlap(Option<u64>, Vec<String>),
+    Tags,
+}
+
+enum Shown {
+    Result(OpResult),
+    Lines(std::result::Result<Vec<String>, String>),
+}
+
+struct Backbrief {
+    task: String,
+    files: Vec<String>,
+    approach: String,
+    out: Option<String>,
+}
+
+impl Backbrief {
+    fn text(&self, task: u64, outcome: &str) -> String {
+        let out = self.out.as_ref().map(|o| format!(" · not touching: {o}")).unwrap_or_default();
+        format!(
+            "[backbrief] {task} {outcome}\napproach: {}\nfiles: {}{out}",
+            self.approach.trim(),
+            self.files.join(", ")
+        )
+    }
+}
+
+/// `--files a,b --files c` → `a`, `b`, `c`.
+fn split_paths(raw: Vec<String>) -> Vec<String> {
+    raw.iter()
+        .flat_map(|f| f.split(','))
+        .map(|f| f.trim().to_string())
+        .filter(|f| !f.is_empty())
+        .collect()
+}
+
+fn overlap_lines(
+    result: OpResult,
+    me: PaneId,
+    task: Option<u64>,
+    files: &[String],
+) -> std::result::Result<Vec<String>, String> {
+    let OpResult::Board { tasks, lineage } = result else {
+        return Err(match result {
+            OpResult::Error { message } => message,
+            _ => "the board did not arrive".into(),
+        });
+    };
+    let lineage = lineage.unwrap_or_default();
+    let asked: Vec<String> = match task {
+        Some(n) => {
+            let record = tasks.iter().find(|r| r.number == n).ok_or(format!("there is no #{n}"))?;
+            record.declared_files().to_vec()
+        }
+        None => files.to_vec(),
+    };
+    if asked.is_empty() {
+        return Err("name the files: `fleet task overlap --files src/parser/`, or a task whose \
+                    claim declared some: `fleet task overlap 14`"
+            .into());
+    }
+    let found = fleetor_core::task::overlaps(&tasks, me, &lineage, &asked);
+    if found.is_empty() {
+        return Ok(vec!["no one else holds open work on those files".into()]);
+    }
+    Ok(found
+        .iter()
+        .map(|o| {
+            let pairs: Vec<String> = o
+                .pairs
+                .iter()
+                .map(|(theirs, yours)| format!("{theirs} (yours: {yours})"))
+                .collect();
+            format!("{} {} — {}", o.task, o.owner, pairs.join(", "))
+        })
+        .collect())
+}
+
+fn tag_lines(result: OpResult) -> std::result::Result<Vec<String>, String> {
+    let OpResult::Board { tasks, .. } = result else {
+        return Err(match result {
+            OpResult::Error { message } => message,
+            _ => "the board did not arrive".into(),
+        });
+    };
+    let tags = fleetor_core::task::tags(&tasks);
+    if tags.is_empty() {
+        return Ok(vec![
+            "no tags yet — coin one with `fleet task comment 14 --tag <tag> \"…\"`".into()
+        ]);
+    }
+    Ok(tags.iter().map(|(tag, n, latest)| format!("{tag} ×{n} — latest: {latest}")).collect())
 }
 
 /// The `fleet task` wire payload. Parsed here so a typo costs a local error
@@ -423,14 +575,13 @@ fn task_action(action: TaskCmd) -> Result<TaskAction> {
     Ok(match action {
         TaskCmd::Post {
             goal,
-            to,
             outcome,
             crit_t,
             crit_s,
+            kill,
             instructions,
             parent,
             converges_on,
-            reviewer,
         } => {
             if let Some(Some(value)) = &goal {
                 let n = value.trim().trim_start_matches('#');
@@ -441,18 +592,28 @@ fn task_action(action: TaskCmd) -> Result<TaskAction> {
             }
             TaskAction::Post {
                 goal: goal.is_some(),
-                owner: to
-                    .map(|pane| pane.parse::<PaneId>().map_err(|e| anyhow::anyhow!("{e}")))
-                    .transpose()?,
                 outcome,
                 technical: crit_t,
                 vision: crit_s,
                 instructions,
                 parent: parent.map(|raw| number(&raw, "--parent")).transpose()?,
                 converges_on: converges_on.map(|raw| number(&raw, "--converges-on")).transpose()?,
-                reviewer: pane(reviewer)?,
+                kill,
             }
         }
+        TaskCmd::Take { task, files, approach, out } => {
+            let task = task_number(task, "take")?;
+            if files.is_empty() || approach.as_deref().is_none_or(|a| a.trim().is_empty()) {
+                anyhow::bail!(
+                    "`fleet task take {task}` needs --files <path> (repeat it per file or \
+                     directory) and --approach \"<how you will do it>\" — they are your \
+                     backbrief. To claim without one, `fleet task update {task} --status \
+                     in-progress`"
+                );
+            }
+            TaskAction::Take { task, files: split_paths(files), approach, out }
+        }
+        TaskCmd::Overlap { .. } | TaskCmd::Tags => TaskAction::List,
         TaskCmd::Update { task, status, note } => {
             let task = task_number(task, "update")?;
             let Some(status) = status else {
@@ -468,21 +629,15 @@ fn task_action(action: TaskCmd) -> Result<TaskAction> {
                 note,
             }
         }
-        TaskCmd::Comment { task, text } => {
-            TaskAction::Comment { task: task_number(task, "comment")?, text: join(text) }
+        TaskCmd::Comment { task, tags, text } => {
+            TaskAction::Comment { task: task_number(task, "comment")?, text: join(text), tags }
         }
-        TaskCmd::Edit { task, outcome, crit_t, crit_s, reviewer, parent } => {
+        TaskCmd::Edit { task, outcome, crit_t, crit_s, parent } => {
             let task = task_number(task, "edit")?;
-            if outcome.is_none()
-                && crit_t.is_empty()
-                && crit_s.is_empty()
-                && reviewer.is_none()
-                && parent.is_none()
-            {
+            if outcome.is_none() && crit_t.is_empty() && crit_s.is_empty() && parent.is_none() {
                 anyhow::bail!(
                     "`fleet task edit {task}` needs what to replace: --outcome \"…\", the \
-                     whole new list of --crit-t / --crit-s, --reviewer <pane>, or --parent <goal \
-                     number>"
+                     whole new list of --crit-t / --crit-s, or --parent <goal number>"
                 );
             }
             TaskAction::Edit {
@@ -490,7 +645,6 @@ fn task_action(action: TaskCmd) -> Result<TaskAction> {
                 outcome,
                 technical: crit_t,
                 vision: crit_s,
-                reviewer: pane(reviewer)?,
                 parent: parent.map(|raw| number(&raw, "--parent")).transpose()?,
             }
         }
@@ -504,20 +658,7 @@ fn task_action(action: TaskCmd) -> Result<TaskAction> {
             let reason = Some(join(reason)).filter(|text| !text.trim().is_empty());
             TaskAction::Restore { task: task_number(task, "restore")?, reason }
         }
-        TaskCmd::Review { task, met, not_met, note } => {
-            let task = task_number(task, "review")?;
-            match (met, not_met) {
-                (true, None) => TaskAction::Review { task, met: true, reason: note },
-                (false, Some(reason)) => {
-                    TaskAction::Review { task, met: false, reason: Some(reason) }
-                }
-                _ => anyhow::bail!(
-                    "`fleet task review {task}` needs exactly one verdict: --met, or --not-met \
-                     \"<which criterion, and what you saw>\""
-                ),
-            }
-        }
-        TaskCmd::Release { task, why, done, left, place } => {
+        TaskCmd::Release { task, why, done, left, place, kill } => {
             let task = task_number(task, "release")?;
             let missing: Vec<&str> = [("--why", &why), ("--done", &done), ("--left", &left)]
                 .iter()
@@ -539,6 +680,7 @@ fn task_action(action: TaskCmd) -> Result<TaskAction> {
                 left: left.unwrap_or_default(),
                 place,
                 here: done::whereabouts(std::path::Path::new(".")),
+                killed: kill,
             }
         }
         TaskCmd::Show { task } => TaskAction::Show { task: task_number(task, "show")? },
@@ -582,11 +724,6 @@ fn number(raw: &str, what: &str) -> Result<u64> {
             "{what} takes a task number like 14, not {raw:?} — `fleet task list` shows them"
         )
     })
-}
-
-/// An optional pane argument, as `3` or `worker-3`.
-fn pane(raw: Option<String>) -> Result<Option<PaneId>> {
-    raw.map(|pane| pane.parse::<PaneId>().map_err(|e| anyhow::anyhow!("{e}"))).transpose()
 }
 
 /// What `fleet done` puts on the task's chain once its message has gone.
@@ -760,8 +897,11 @@ fn details(record: &TaskRecord) -> Vec<String> {
     let mut lines: Vec<String> =
         record.block.technical.iter().map(|c| format!("technical: {c}")).collect();
     lines.extend(record.block.vision.iter().map(|c| format!("vision: {c}")));
-    if let Some(reviewer) = record.block.reviewer {
-        lines.push(format!("reviewer: {reviewer}"));
+    if let Some(kill) = &record.block.kill {
+        lines.push(format!("kill: {kill}"));
+    }
+    if !record.declared_files().is_empty() {
+        lines.push(format!("files: {}", record.declared_files().join(", ")));
     }
     if let Some(instructions) = &record.block.instructions {
         lines.push(format!("instructions: {instructions}"));
@@ -773,9 +913,24 @@ fn details(record: &TaskRecord) -> Vec<String> {
         };
         let what = match &line.entry {
             ChainEntry::Opened { .. } => "opened this".to_string(),
-            ChainEntry::TakenUp { note } => with("took this up".to_string(), note),
+            ChainEntry::TakenUp { note, files, approach, out } => {
+                let mut what = "took this up".to_string();
+                if !files.is_empty() {
+                    what.push_str(&format!(" — files: {}", files.join(", ")));
+                }
+                if let Some(approach) = approach {
+                    what.push_str(&format!(" — approach: {approach}"));
+                }
+                if let Some(out) = out {
+                    what.push_str(&format!(" — not touching: {out}"));
+                }
+                with(what, note)
+            }
             ChainEntry::Status { status, note } => with(format!("marked it {status}"), note),
-            ChainEntry::Commented { text } => format!("commented — {text}"),
+            ChainEntry::Commented { text, tags } if tags.is_empty() => {
+                format!("commented — {text}")
+            }
+            ChainEntry::Commented { text, tags } => format!("[{}] {text}", tags.join(", ")),
             ChainEntry::Edited { field, old, new } => format!(
                 "edited {} — was: {} — now: {}",
                 field.flag(),
@@ -827,9 +982,10 @@ fn details(record: &TaskRecord) -> Vec<String> {
                 if *uncommitted { " + uncommitted changes" } else { "" },
                 if *accepted { "" } else { " — the receipt message was not delivered" }
             ),
-            ChainEntry::Released { why, done, left, place, on_behalf_of } => format!(
-                "released this{} — why: {why} — done: {done} — left: {left} — where: {place}",
-                on_behalf_of.map(|owner| format!(" on behalf of {owner}")).unwrap_or_default()
+            ChainEntry::Released { why, done, left, place, on_behalf_of, killed } => format!(
+                "released this{}{} — why: {why} — done: {done} — left: {left} — where: {place}",
+                on_behalf_of.map(|owner| format!(" on behalf of {owner}")).unwrap_or_default(),
+                if *killed { " (kill criterion tripped)" } else { "" }
             ),
         };
         format!("{}: {what}", line.from)
@@ -1382,17 +1538,19 @@ mod tests {
         )
         .unwrap();
         let task = |owner, outcome: &str| {
-            TaskBlock::new(
+            let mut block = TaskBlock::new(
                 Kind::Task,
                 outcome,
                 &crit("cargo test -p parser"),
                 &crit("one grammar"),
-                owner,
                 Some("start from the tokenizer"),
                 Some(1),
                 None,
+                None,
             )
-            .unwrap()
+            .unwrap();
+            block.owner = owner;
+            block
         };
         let at = |n, from, entry: ChainEntry| entry.into_event(n, from, "run-1", "lin-1");
         board(&[
@@ -1404,7 +1562,7 @@ mod tests {
             ),
             at(3, PaneId::Orch, ChainEntry::Opened { block: task(None, "errors name the token") }),
             at(2, PaneId::Worker(2), ChainEntry::status(TaskStatus::InProgress, Some("starting"))),
-            at(2, PaneId::Worker(3), ChainEntry::comment("the tokenizer leaks").unwrap()),
+            at(2, PaneId::Worker(3), ChainEntry::comment("the tokenizer leaks", &[]).unwrap()),
             at(
                 2,
                 PaneId::Orch,
@@ -1419,7 +1577,7 @@ mod tests {
 
     #[test]
     fn goal_is_a_flag_and_a_task_names_its_goal_with_parent() {
-        let TaskAction::Post { goal, owner, parent, technical, .. } = action(&[
+        let TaskAction::Post { goal, parent, technical, .. } = action(&[
             "fleet",
             "task",
             "post",
@@ -1432,15 +1590,15 @@ mod tests {
         .unwrap() else {
             panic!("expected a post")
         };
-        assert!(goal && owner.is_none() && parent.is_none() && technical.is_empty());
+        assert!(goal && parent.is_none() && technical.is_empty());
 
-        let TaskAction::Post { goal, owner, parent, technical, vision, converges_on, .. } =
+        let TaskAction::Post { goal, parent, technical, vision, converges_on, kill, .. } =
             action(&[
                 "fleet",
                 "task",
                 "post",
-                "--to",
-                "worker-3",
+                "--kill",
+                "two failed tries",
                 "--outcome",
                 "the parser lands",
                 "--crit-t",
@@ -1459,18 +1617,65 @@ mod tests {
             panic!("expected a post")
         };
         assert!(!goal);
-        assert_eq!(owner, Some(PaneId::Worker(3)));
+        assert_eq!(kill.as_deref(), Some("two failed tries"));
         assert_eq!((parent, converges_on), (Some(11), Some(12)));
         assert_eq!(technical, vec!["cargo test -p parser", "fleet task show 14"]);
         assert_eq!(vision, vec!["one grammar"]);
 
-        let TaskAction::Post { owner, .. } =
-            action(&["fleet", "task", "post", "--outcome", "o", "--crit-t", "t", "--crit-s", "s"])
-                .unwrap()
-        else {
-            panic!("expected a post")
+        assert!(action(&["fleet", "task", "post", "--outcome", "o"]).is_ok(), "only the outcome");
+        assert!(action(&["fleet", "task", "post", "--to", "3", "--outcome", "o"]).is_err());
+    }
+
+    #[test]
+    fn take_needs_files_and_an_approach_and_comment_takes_tags() {
+        let took = action(&[
+            "fleet",
+            "task",
+            "take",
+            "14",
+            "--files",
+            "src/a.rs,src/b/",
+            "--files",
+            "c.md",
+            "--approach",
+            "one rule",
+        ])
+        .unwrap();
+        assert_eq!(
+            took,
+            TaskAction::Take {
+                task: 14,
+                files: vec!["src/a.rs".into(), "src/b/".into(), "c.md".into()],
+                approach: Some("one rule".into()),
+                out: None,
+            }
+        );
+        let why = action(&["fleet", "task", "take", "14", "--files", "a"]).unwrap_err().to_string();
+        assert!(why.contains("--approach") && why.contains("--status in-progress"), "{why}");
+        assert_eq!(
+            action(&["fleet", "task", "comment", "14", "--tag", "integrate", "ready", "now"])
+                .unwrap(),
+            TaskAction::Comment {
+                task: 14,
+                text: "ready now".into(),
+                tags: vec!["integrate".into()]
+            }
+        );
+        assert!(action(&["fleet", "task", "review", "14", "--met"]).is_err(), "review is gone");
+    }
+
+    #[test]
+    fn a_backbrief_carries_the_goal_approach_files_and_what_is_out() {
+        let brief = Backbrief {
+            task: "14".into(),
+            files: vec!["src/a.rs".into(), "tests/".into()],
+            approach: "extend the list rule ".into(),
+            out: Some("error.rs".into()),
         };
-        assert_eq!(owner, None, "an owner is optional");
+        assert_eq!(
+            brief.text(14, "trailing commas parse"),
+            "[backbrief] 14 trailing commas parse\napproach: extend the list rule\nfiles: src/a.rs, tests/ · not touching: error.rs"
+        );
     }
 
     /// `--goal 11` is never read as opening a goal.
@@ -1549,51 +1754,6 @@ mod tests {
         assert!(why.contains("--status") && why.contains("fleet task comment 14"), "{why}");
     }
 
-    /// A verdict is exactly one of `--met` and `--not-met "<reason>"`, and the
-    /// reviewer is named on `post` and `edit` by pane.
-    #[test]
-    fn a_review_takes_one_verdict_and_the_reviewer_is_named_by_pane() {
-        for argv in [
-            vec!["fleet", "task", "review", "14"],
-            vec!["fleet", "task", "review", "14", "--met", "--not-met", "x"],
-        ] {
-            let why = action(&argv).unwrap_err().to_string();
-            assert!(why.contains("exactly one verdict"), "{argv:?}: {why}");
-        }
-        assert_eq!(
-            action(&["fleet", "task", "review", "14", "--met", "--note", "ran it"]).unwrap(),
-            TaskAction::Review { task: 14, met: true, reason: Some("ran it".into()) }
-        );
-        assert_eq!(
-            action(&["fleet", "task", "review", "14", "--not-met", "depth 3 fails"]).unwrap(),
-            TaskAction::Review { task: 14, met: false, reason: Some("depth 3 fails".into()) }
-        );
-        let TaskAction::Edit { reviewer: Some(PaneId::Worker(3)), outcome: None, .. } =
-            action(&["fleet", "task", "edit", "14", "--reviewer", "3"]).unwrap()
-        else {
-            panic!("an edit may name only the reviewer")
-        };
-        let post = [
-            "fleet",
-            "task",
-            "post",
-            "--parent",
-            "1",
-            "--outcome",
-            "o",
-            "--crit-t",
-            "t",
-            "--crit-s",
-            "s",
-            "--reviewer",
-            "worker-3",
-        ];
-        let TaskAction::Post { reviewer: Some(PaneId::Worker(3)), .. } = action(&post).unwrap()
-        else {
-            panic!("post names the reviewer")
-        };
-    }
-
     /// The receipt's facts go on the chain as they were sent; a task argument
     /// that is not a number cannot be recorded, and says so.
     #[test]
@@ -1641,7 +1801,7 @@ mod tests {
         ] {
             assert_eq!(
                 action(&argv).unwrap(),
-                TaskAction::Comment { task: 14, text: "the tokenizer leaks".into() }
+                TaskAction::Comment { task: 14, text: "the tokenizer leaks".into(), tags: vec![] }
             );
         }
         assert_eq!(
@@ -1651,7 +1811,6 @@ mod tests {
                 outcome: None,
                 technical: vec!["a".into(), "b".into()],
                 vision: vec![],
-                reviewer: None,
                 parent: None
             },
         );
