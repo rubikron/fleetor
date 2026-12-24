@@ -1867,46 +1867,66 @@ const LIMIT_TICK_SECS: u64 = 30;
 /// follow the breaches, and a new breach becomes a needs-you item (D-366).
 fn spawn_limits(rt: &Runtime, w: LimitWatch) {
     rt.spawn(async move {
-        let mut raised: std::collections::HashSet<String> = Default::default();
-        let mut order_mark: Option<String> = None;
+        let mut check = LimitCheck::default();
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(LIMIT_TICK_SECS));
         loop {
             tokio::select! {
                 _ = tick.tick() => {}
                 _ = w.live.wake.notified() => {}
             }
-            if let Ok(events) = w.store.events_since(0) {
-                let view = fleetor_core::order::fold(events.iter().map(|(_, e)| e));
-                if let Some((mark, order)) =
-                    crate::limits::order_update(&view, order_mark.as_deref())
-                {
-                    if let Ok(mut l) = w.live.limits.lock() {
-                        *l = crate::limits::with_order(*l, &order);
-                    }
-                    order_mark = Some(mark);
-                }
-            }
-            let Ok(limits) = w.live.limits.lock().map(|l| *l) else { continue };
-            let found = crate::limits::breaches(&limits, &limit_reading(&w));
-            if let Err(e) = crate::limits::sync_halts(&w.shell, &found) {
-                note(&w.store, NoticeLevel::Error, &format!("limit: could not halt: {e}"));
-            }
-            let mut now = std::collections::HashSet::new();
-            for b in found {
-                if !raised.contains(&b.key) {
-                    if let Err(e) = crate::needs_you::raise(crate::limits::item(&b, &limits)) {
-                        note(&w.store, NoticeLevel::Warn, &format!("limit: {} ({e})", b.text));
-                        continue;
-                    }
-                }
-                now.insert(b.key);
-            }
-            for gone in raised.difference(&now) {
-                let _ = crate::needs_you::withdraw(gone);
-            }
-            raised = now;
+            check.run(&w, &|item| crate::needs_you::raise(item), &|key| {
+                let _ = crate::needs_you::withdraw(key);
+            });
         }
     });
+}
+
+/// What one limit check remembers for the next.
+#[derive(Default)]
+struct LimitCheck {
+    /// Keys with an item raised and still breached.
+    raised: std::collections::HashSet<String>,
+    /// The order change last applied (D-367).
+    order_mark: Option<String>,
+}
+
+type RaiseItem<'a> = &'a dyn Fn(crate::needs_you::Item) -> Result<(), String>;
+
+impl LimitCheck {
+    /// One check: apply a newly approved or amended order, sync the halts to the
+    /// breaches, raise an item for each new breach and withdraw the ones that cleared.
+    fn run(&mut self, w: &LimitWatch, raise: RaiseItem<'_>, withdraw: &dyn Fn(&str)) {
+        if let Ok(events) = w.store.events_since(0) {
+            let view = fleetor_core::order::fold(events.iter().map(|(_, e)| e));
+            if let Some((mark, order)) =
+                crate::limits::order_update(&view, self.order_mark.as_deref())
+            {
+                if let Ok(mut l) = w.live.limits.lock() {
+                    *l = crate::limits::with_order(*l, &order);
+                }
+                self.order_mark = Some(mark);
+            }
+        }
+        let Ok(limits) = w.live.limits.lock().map(|l| *l) else { return };
+        let found = crate::limits::breaches(&limits, &limit_reading(w));
+        if let Err(e) = crate::limits::sync_halts(&w.shell, &found) {
+            note(&w.store, NoticeLevel::Error, &format!("limit: could not halt: {e}"));
+        }
+        let mut now = std::collections::HashSet::new();
+        for b in found {
+            if !self.raised.contains(&b.key) {
+                if let Err(e) = raise(crate::limits::item(&b, &limits)) {
+                    note(&w.store, NoticeLevel::Warn, &format!("limit: {} ({e})", b.text));
+                    continue;
+                }
+            }
+            now.insert(b.key);
+        }
+        for gone in self.raised.difference(&now) {
+            withdraw(gone);
+        }
+        self.raised = now;
+    }
 }
 
 fn limit_reading(w: &LimitWatch) -> crate::limits::Reading {
@@ -1928,8 +1948,9 @@ fn limit_reading(w: &LimitWatch) -> crate::limits::Reading {
             crate::limits::failed_attempts(&records, &w.run)
         })
         .unwrap_or_default();
+    let total_failed = failed.clone();
     let failed = w.live.net_failed(failed);
-    crate::limits::Reading { spent_usd, elapsed_min, failed }
+    crate::limits::Reading { spent_usd, elapsed_min, failed, total_failed }
 }
 
 /// Replace the live run's limits and check them again at once.
@@ -3524,6 +3545,90 @@ mod tests {
     use super::*;
     use fleetor_core::pane::PaneId;
     use fleetor_core::wire::{Hello, Op, OpResult};
+
+    /// One limit check as the watcher runs it (D-366, D-367): a breach raises an item
+    /// and halts, a raise lifts only its own reason, a keep holds, and an approved
+    /// order's limits apply over the run's.
+    #[test]
+    fn a_limit_check_raises_halts_lifts_and_follows_the_order() {
+        use crate::limits::Limits;
+        let shell = std::env::temp_dir().join(format!("fl-limit-check-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&shell);
+        let limits = Arc::new(Mutex::new(Limits {
+            spend_usd: Some(0.0),
+            time_min: Some(0),
+            attempts: None,
+        }));
+        let live = Arc::new(crate::limits::Live::new(limits.clone()));
+        let store: Arc<dyn Store> = Arc::new(SqliteStore::open_in_memory().unwrap());
+        let w = LimitWatch {
+            store: store.clone(),
+            tasks: None,
+            gauges: Arc::default(),
+            live: live.clone(),
+            shell: shell.clone(),
+            run: "r".into(),
+            started_ms: fleetor_core::time::now_ms(),
+        };
+        let raised = Mutex::new(Vec::<String>::new());
+        let withdrawn = Mutex::new(Vec::<String>::new());
+        let mut check = LimitCheck::default();
+        let mut run = || {
+            check.run(
+                &w,
+                &|item| {
+                    raised.lock().unwrap().push(item.key);
+                    Ok(())
+                },
+                &|key| withdrawn.lock().unwrap().push(key.to_string()),
+            )
+        };
+        let halt = crate::guardrail::halt_dir(&shell).join("all");
+        let pick = |key: &str, choice: &str| {
+            live.apply(&crate::needs_you::Resolution {
+                key: key.into(),
+                choice: choice.into(),
+                note: None,
+            })
+        };
+
+        run();
+        assert_eq!(*raised.lock().unwrap(), ["limit:spend", "limit:time"]);
+        let reason = std::fs::read_to_string(&halt).unwrap();
+        assert!(reason.contains("Spend") && reason.contains("0 min"), "{reason}");
+
+        pick("limit:time", "raise-60");
+        run();
+        assert_eq!(
+            std::fs::read_to_string(&halt).unwrap(),
+            "Spend reached $0.00 of the $0.00 limit."
+        );
+        assert_eq!(*withdrawn.lock().unwrap(), ["limit:time"]);
+
+        pick("limit:spend", "keep");
+        run();
+        assert!(halt.exists(), "a kept pause holds");
+        assert_eq!(raised.lock().unwrap().len(), 2, "and is not asked again");
+
+        let draft = "+++\ncheck = \"cargo test\"\n\n[limits]\nspend_usd = 5\n+++\n\n\
+                     ## Situation\ns\n\n## Approach\na\n\n## Predicted result\np\n";
+        let body = fleetor_core::order::parse_draft(draft).unwrap().body;
+        store
+            .append_event(&FleetEvent::OrderDrafted { draft: 1, from: PaneId::Orch, at: 1, body })
+            .unwrap();
+        store
+            .append_event(&FleetEvent::OrderApproved { draft: 1, from: PaneId::Operator, at: 2 })
+            .unwrap();
+        run();
+        let now = *limits.lock().unwrap();
+        assert_eq!(
+            (now.spend_usd, now.time_min),
+            (Some(5.0), Some(60)),
+            "the order's over the run's"
+        );
+        assert!(!halt.exists(), "the order's higher cap lifts the halt");
+        let _ = std::fs::remove_dir_all(&shell);
+    }
     use fleetor_ipc::Client;
     use std::time::Duration;
 
