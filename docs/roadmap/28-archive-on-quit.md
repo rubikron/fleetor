@@ -117,3 +117,7 @@ Session `2026-09-11T22-39-34Z`: started on `~/harness/harness-test`, a message t
 - **Question 3 — quitting is fast.** Orch's transcript was last written at 15:40:13 and the archive directory was created at 15:40:15. No UI needed.
 - **Still unanswered:** the `kill -9` crash path, and whether a `tauri dev` restart fires `RunEvent::Exit`.
 - **Noticed, not this package's:** the row's label is "harness-test — no activity" even though the operator typed into orch. Labels come from fleet *events*, and typing into a pane is not one. WP-27's lineage/label polish (S3) is where that belongs.
+
+## Codex line resolved (2026-12-23)
+
+A codex seat's store archived through `runs::rotate` in the live reopen (`reopen-live-notes.md`): no `-wal`/`-shm`, and the seat reopened on the same thread. The run was killed, so the archive came from the next launch's startup rotation rather than `RunEvent::Exit`. Both go through the same `rotate`.

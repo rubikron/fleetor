@@ -13,6 +13,10 @@ const root = document.getElementById("root");
 if (!root) throw new Error("missing #root");
 
 // Launch contract: panels on a dev route until the app shell lands.
+const ContinueDev =
+  import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "continue"
+    ? lazy(() => import("./dev/ContinueDev"))
+    : null;
 const OrderDev =
   import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "order"
     ? lazy(() => import("./dev/OrderDev"))
@@ -26,7 +30,11 @@ const ViewerDev =
 createRoot(root).render(
   <StrictMode>
     <ErrorBoundary>
-      {OrderDev ? (
+      {ContinueDev ? (
+        <Suspense fallback={null}>
+          <ContinueDev />
+        </Suspense>
+      ) : OrderDev ? (
         <Suspense fallback={null}>
           <OrderDev />
         </Suspense>

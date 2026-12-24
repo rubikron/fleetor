@@ -3,18 +3,18 @@
 
     python3 examples/codex-spike/probe.py
 
-Measured against `codex-cli 0.153.4`. Spends **zero tokens** — that is the whole
+Measured against `codex-cli 0.167.0`. Spends **zero tokens** — that is the whole
 point (C13). The model provider is a local capture server that answers every
 request with `data: [DONE]`, so nothing ever reaches a real endpoint.
 
-Six arms, each printing PASS/FAIL against what C3, C5, C7 and C22 recorded:
+Six groups of arms, each printing PASS/FAIL against what C3, C5, C7 and C22 recorded:
 
   1. brief-replaces  `model_instructions_file` replaces the system prompt (C3)
   2. brief-rejected  `base_instructions` in a custom catalog is NOT honoured (C3)
   3. agents-md       `AGENTS.md` arrives as a `user` message, in-band (C3)
   4. fence           a write outside the workspace is refused (C7)
   5. socket          refused by default; `network_access=true` lifts it (C5)
-  6. typing          bracketed paste + CR submits, and needs timing (C22)
+  6. typing          bracketed paste + CR submits (C22)
 
 Arms 1-3 and 6 read the literal request body. Arms 4-5 use `codex sandbox`,
 which runs a command under the real seatbelt with no model involved.
@@ -25,7 +25,7 @@ Exit code is the number of failed arms, so CI can gate on it. Skips cleanly
 Two runs at once neither collide nor lie about it (#43). A fixed scratch root
 and a fixed port made a second run wipe the first's installation mid-pty and
 answer on the first's capture server — observed as a red
-`typing-fast-does-not-submit` that was contention wearing a regression's
+`typing` arm that was contention wearing a regression's
 clothes, which is the most expensive kind of flake a vendor tier can have. Two
 layers fix it, and both are load-bearing:
 
@@ -43,7 +43,7 @@ import fcntl, http.server, json, os, pty, select, shutil, signal, subprocess, sy
 
 import teardown
 
-BUILD = "codex-cli 0.153.4"
+BUILD = "codex-cli 0.167.0"
 # Assigned by the OS in `serve`, before `build_scratch` writes it into the
 # provider block. A fixed port is how a second run ends up reading the first
 # run's wire.
@@ -197,6 +197,14 @@ def resolve_vendor():
 # --- scratch installation -----------------------------------------------------
 
 
+def bare_env():
+    """For a vendor call that needs no installation: an empty scratch CODEX_HOME,
+    so it never falls back to the operator's ~/.codex."""
+    home = os.path.join(ROOT, "bare")
+    os.makedirs(home, exist_ok=True)
+    return {**os.environ, "CODEX_HOME": home}
+
+
 def build_scratch():
     """A CODEX_HOME pointing at the capture server, and a worktree with AGENTS.md.
 
@@ -208,7 +216,8 @@ def build_scratch():
     os.makedirs(home), os.makedirs(wt)
 
     catalog = json.loads(
-        subprocess.run([CODEX, "debug", "models"], capture_output=True, text=True).stdout
+        subprocess.run([CODEX, "debug", "models"], capture_output=True, text=True,
+                       env=bare_env()).stdout
     )
     entry = dict(catalog["models"][0])
     entry.update(slug="probe-model", display_name="Probe")
@@ -243,6 +252,20 @@ def turn(home, wt, extra=()):
     return json.load(open(CAPTURED)) if os.path.exists(CAPTURED) else None
 
 
+# --- reading the wire ---------------------------------------------------------
+
+
+def brief_message(body):
+    """The `developer` input message carrying the brief, or "". Where codex puts
+    the prompt for a catalog model: `instructions` is empty on 0.167.0."""
+    for item in (body or {}).get("input", []):
+        if isinstance(item, dict) and item.get("role") == "developer":
+            text = "".join(part.get("text", "") for part in item.get("content") or [])
+            if "SENTINEL-MODELINSTR" in text:
+                return text
+    return ""
+
+
 # --- arms ---------------------------------------------------------------------
 
 
@@ -251,9 +274,9 @@ def arm_brief(home, wt):
     body = turn(home, wt, ["-c", f"model_instructions_file={home}/brief.md"])
     if body is None:
         return check("brief-replaces", False, "no request reached the provider")
-    ins, whole = body.get("instructions", ""), json.dumps(body)
-    check("brief-replaces", "SENTINEL-MODELINSTR" in ins and "You are Codex" not in ins,
-          f"instructions={len(ins)} chars")
+    brief, whole = brief_message(body), json.dumps(body)
+    check("brief-replaces", bool(brief) and "You are Codex" not in whole,
+          f"developer message={len(brief)} chars")
     check("brief-rejected", "SENTINEL-BASEINSTR" not in whole,
           "base_instructions stayed a descriptor")
     # AGENTS.md is in-band on the SAME request — that is the finding, not a separate run.
@@ -267,7 +290,7 @@ def arm_fence(wt):
     r = subprocess.run(
         [CODEX, "sandbox", "-c", "sandbox_mode=workspace-write",
          "sh", "-c", f"echo x > {ESCAPE}"],
-        cwd=wt, capture_output=True, text=True, timeout=60,
+        cwd=wt, capture_output=True, text=True, timeout=60, env=bare_env(),
     )
     escaped = os.path.exists(ESCAPE)
     if escaped:
@@ -306,49 +329,44 @@ def arm_socket(wt):
         out = subprocess.run(
             [CODEX, "sandbox", "-c", "sandbox_mode=workspace-write", *extra,
              "python3", conn, sock],
-            cwd=wt, capture_output=True, text=True, timeout=60,
+            cwd=wt, capture_output=True, text=True, timeout=60, env=bare_env(),
         ).stdout
         check(label, want in out, out.strip())
 
 
 def arm_typing(home, wt):
-    """C22: a bracketed paste + CR submits — and the timing is load-bearing.
+    """C22: a bracketed paste + CR submits.
 
-    Both timings are run deliberately. The fast one FAILING is the finding: it is
-    what makes codex the first harness that owes M6 a real profile. Fixed sleeps
-    are what the phase-2 spike replaces with readiness detection.
+    The fast timing that did not submit on 0.153.4 does on 0.167.0, so that
+    control is gone; see the spike notes.
     """
-    for label, startup, delay, expect in (
-        ("typing-fast-does-not-submit", 6.0, 0.6, False),
-        ("typing-tuned-submits", 12.0, 1.5, True),
-    ):
-        if os.path.exists(CAPTURED):
-            os.unlink(CAPTURED)
-        pid, fd = pty.fork()
-        if pid == 0:
-            os.chdir(wt)
-            os.execve(CODEX, [CODEX, "--no-alt-screen"],
-                      {**os.environ, "CODEX_HOME": home,
-                       "TERM": "xterm-256color", "COLORTERM": "truecolor"})
+    if os.path.exists(CAPTURED):
+        os.unlink(CAPTURED)
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.chdir(wt)
+        os.execve(CODEX, [CODEX, "--no-alt-screen"],
+                  {**os.environ, "CODEX_HOME": home,
+                   "TERM": "xterm-256color", "COLORTERM": "truecolor"})
 
-        def drain(t):
-            end = time.time() + t
-            while time.time() < end:
-                if select.select([fd], [], [], 0.2)[0]:
-                    try:
-                        os.read(fd, 65536)
-                    except OSError:
-                        return
+    def drain(t):
+        end = time.time() + t
+        while time.time() < end:
+            if select.select([fd], [], [], 0.2)[0]:
+                try:
+                    os.read(fd, 65536)
+                except OSError:
+                    return
 
-        drain(startup)
-        os.write(fd, b"\x1b[200~PTY-SENTINEL say ok\x1b[201~")
-        time.sleep(delay)
-        os.write(fd, b"\r")
-        drain(8.0)
-        os.kill(pid, signal.SIGTERM)
-        os.waitpid(pid, 0)
-        submitted = os.path.exists(CAPTURED)
-        check(label, submitted == expect, "submitted" if submitted else "not submitted")
+    drain(12.0)
+    os.write(fd, b"\x1b[200~PTY-SENTINEL say ok\x1b[201~")
+    time.sleep(1.5)
+    os.write(fd, b"\r")
+    drain(8.0)
+    os.kill(pid, signal.SIGTERM)
+    os.waitpid(pid, 0)
+    submitted = os.path.exists(CAPTURED) and "PTY-SENTINEL" in open(CAPTURED).read()
+    check("typing-tuned-submits", submitted, "submitted" if submitted else "not submitted")
 
 
 def main():
@@ -364,7 +382,8 @@ def main():
 
     serve()
     CODEX = resolve_vendor()
-    actual = subprocess.run([CODEX, "--version"], capture_output=True, text=True).stdout.strip()
+    actual = subprocess.run([CODEX, "--version"], capture_output=True, text=True,
+                            env=bare_env()).stdout.strip()
     print(f"codex-spike — recorded against {BUILD}, running against {actual}")
     print(f"  vendor binary: {CODEX}\n")
     if actual != BUILD:

@@ -13,6 +13,9 @@ import { IntegrationView } from "./components/IntegrationView";
 import { TaskBoard } from "./components/TaskBoard";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { Homepage } from "./components/Homepage";
+import { ReturningHome } from "./components/ReturningHome";
+import { continueRun } from "./fleet/continueRun";
+import { useLastRunCard } from "./fleet/useLastRunCard";
 import { RunHistory } from "./components/RunHistory";
 import { Scoreboard } from "./components/Scoreboard";
 import { useScoreboard } from "./fleet/useScoreboard";
@@ -71,6 +74,8 @@ const entryLabel = (entry: SheetEntry): string => (entry.kind === "view" ? SHEET
 export function App() {
   // The canvas. Always Home at launch: no fleet is running yet.
   const [view, setView] = useState<View>("home");
+  // New goal opens S4's start screen; Home from the rail, or a launch, comes back to the card.
+  const [startingNew, setStartingNew] = useState(false);
   const sheets = useSheetStack();
   useEscapeToPop(sheets);
   const top = sheets.stack[sheets.stack.length - 1];
@@ -175,6 +180,7 @@ export function App() {
   const onRail = useCallback(
     (next: View) => {
       if (next === "home" || next === "fleet") {
+        if (next === "home") setStartingNew(false);
         setView(next);
         closeSheets();
       } else {
@@ -202,7 +208,7 @@ export function App() {
   const launchFleet = fleet.launch;
   const launch = useCallback(
     async (source: LaunchSource) => {
-      if (inFlight.current) return;
+      if (inFlight.current) return false;
       inFlight.current = true;
       setLaunching(true);
       setLaunchError(null);
@@ -219,9 +225,12 @@ export function App() {
         setOff(new Set(placed.off));
         setBootSeats(placed.seats);
         setStarted(true);
+        setStartingNew(false);
+        return true;
       } catch (e) {
         setLaunchError((e as LaunchFailure).reason);
         setView("home");
+        return false;
       } finally {
         inFlight.current = false;
         setLaunching(false);
@@ -231,11 +240,19 @@ export function App() {
     [launchFleet, refreshRuns, closeSheets],
   );
 
+  // Every way back into a past run is Continue: reopen, then an unsent draft for orch (D-440, D-445).
+  const continueLineage = useCallback(
+    (id: string) => void continueRun(id, { open: (i) => launch({ kind: "reopen", id: i }), setDraft }),
+    [launch],
+  );
+  const lastCard = useLastRunCard(runs.runs);
+  const returning = !startingNew && lastCard !== null;
+
   // `--launch <spec>`: the Start button's own launch, once the listeners are up (D-221).
   useEffect(() => {
     if (!fleet.listening) return;
     void takePendingLaunch().then((pending) => {
-      if (pending) void launch({ kind: "fresh" });
+      if (pending) void launch(pending);
     });
   }, [fleet.listening, launch]);
 
@@ -379,7 +396,7 @@ export function App() {
           <RunHistory
             runs={runs}
             launching={launching}
-            onOpen={(id) => void launch({ kind: "reopen", id })}
+            onOpen={continueLineage}
             onShowFleet={() => onRail("fleet")}
           />
         );
@@ -435,27 +452,39 @@ export function App() {
             onToggleCollapse={sidebar.toggle}
             project={fleet.config?.target}
             runs={runs.runs}
-            onOpenRun={(id) => void launch({ kind: "reopen", id })}
+            onOpenRun={continueLineage}
           />
           <main className="workspace">
             <div className={`stage-view ${view === "fleet" ? "" : "is-hidden"}`}>
               <Canvas panel={panel} modes={modes} orch={fleet.panes[ORCH]} />
             </div>
             <div className={`stage-view ${view === "home" ? "" : "is-hidden"}`}>
-              <Homepage
-                runs={runs}
-                launching={launching}
-                launchError={launchError}
-                onStart={() => void launch({ kind: "fresh" })}
-                onOpen={(id) => void launch({ kind: "reopen", id })}
-                onShowFleet={() => onRail("fleet")}
-                onTargetChanged={fleet.refreshConfig}
-                onScoreboard={(key) => {
-                  scoreboard.setFocus?.(key);
-                  openSheet({ kind: "view", view: "scoreboard" });
-                }}
-                fleet={started ? { ...cards, onOpen: jumpToPane } : null}
-              />
+              {returning ? (
+                <ReturningHome
+                  runs={runs}
+                  card={lastCard}
+                  launching={launching}
+                  error={launchError}
+                  onContinue={continueLineage}
+                  onNewGoal={() => setStartingNew(true)}
+                  onShowFleet={() => onRail("fleet")}
+                />
+              ) : (
+                <Homepage
+                  runs={runs}
+                  launching={launching}
+                  launchError={launchError}
+                  onStart={() => void launch({ kind: "fresh" })}
+                  onOpen={continueLineage}
+                  onShowFleet={() => onRail("fleet")}
+                  onTargetChanged={fleet.refreshConfig}
+                  onScoreboard={(key) => {
+                    scoreboard.setFocus?.(key);
+                    openSheet({ kind: "view", view: "scoreboard" });
+                  }}
+                  fleet={started ? { ...cards, onOpen: jumpToPane } : null}
+                />
+              )}
             </div>
             {sheet}
             {/* The one place panes are allowed to unmount (building.md §7.5's

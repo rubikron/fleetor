@@ -16,6 +16,7 @@ pub mod attention;
 pub mod attention_record;
 pub mod chat;
 pub mod context_gauge;
+pub mod continuing;
 pub mod credential_source;
 pub mod deliver;
 pub mod fleet;
@@ -26,6 +27,7 @@ pub mod guardrail;
 pub mod integration;
 pub mod launch_spec;
 pub mod limits;
+pub mod lineage;
 pub mod needs_you;
 mod orphans;
 pub mod peers;
@@ -83,7 +85,7 @@ pub fn run() {
     match launch_spec::path_from_args(std::env::args().skip(1)) {
         Ok(None) => {}
         Ok(Some(path)) => match launch_spec::apply_file(&path, &gate) {
-            Ok(()) => pending.set(),
+            Ok(launch) => pending.set(launch),
             Err(why) => {
                 eprintln!("fLeetor --launch {}: {why}", path.display());
                 std::process::exit(2);
@@ -216,6 +218,9 @@ pub fn run() {
             fleet::run_events,
             fleet::run_rename,
             fleet::run_delete,
+            fleet::run_delete_plan,
+            fleet::run_card,
+            fleet::run_counts,
             fleet::run_export,
             fleet::scoreboard_setups,
             fleet::scoreboard_setup_detail,
