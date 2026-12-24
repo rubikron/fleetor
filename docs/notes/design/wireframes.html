@@ -148,7 +148,7 @@ section>h2{font-size:18px;margin:0 0 4px}
 <!-- 1 FIRST LAUNCH -->
 <section id="s1">
 <h2>1 · First launch</h2>
-<p class="owner">Behaviour: S4 (WP-43). Decisions: D-250, D-360, D-110.</p>
+<p class="owner">Behaviour: S4 (WP-43). Decisions: D-250, D-360, D-362, D-110.</p>
 <div class="row">
 <div class="win">
   <div class="title"><span class="lights"><i></i><i></i><i></i></span>fleetor</div>
@@ -166,6 +166,7 @@ section>h2{font-size:18px;margin:0 0 4px}
         <div style="display:flex;gap:8px"><div class="field mono" style="flex:1"><span class="c">2</span>~/code/my-repo</div><span class="btn">Choose folder…</span><span class="btn">New folder</span></div>
         <div class="fleetline"><span class="c">3</span>Fleet: orch <span class="mono">claude-code</span> · 3 workers <span class="mono">claude-code, codex, opencode</span> · network: defaults <a>change</a></div>
         <div style="display:flex;align-items:center;gap:10px"><span class="btn p" style="height:36px;padding:0 22px"><span class="c" style="background:#fff;color:var(--ink)">4</span>Start</span><span style="font-size:12px;color:var(--g5)">Workers read the repo, but write nothing until you approve the order.</span></div>
+        <div style="border:1px dashed var(--g5);border-radius:6px;padding:6px 10px;font-size:12px;color:var(--g6)"><span class="c">5</span>This folder has uncommitted changes. The fleet starts from HEAD <span class="mono">a3f9c21</span>; your edits stay here.</div>
       </div>
     </main>
   </div>
@@ -175,6 +176,7 @@ section>h2{font-size:18px;margin:0 0 4px}
 <li><b>Folder row:</b> native picker plus "New folder"; the path is mono.</li>
 <li><b>One collapsed fleet line.</b> "change" opens a sheet with orch's seat pick (D-248), network (D-263) and per-run limits (D-259). No model picker unless asked for.</li>
 <li><b>Start is the only primary action.</b> The line under it states the scout rule in plain words. If no CLI is logged in, this area becomes the setup message (D-194 state).</li>
+<li><b>Dirty-folder note</b>, shown only when the folder has uncommitted changes: the fleet works in its own clone from HEAD (D-362), so the note is awareness (gold in colour), not a blocker. Copy is S4's.</li>
 </ol></div>
 </div>
 </section>
@@ -374,7 +376,7 @@ section>h2{font-size:18px;margin:0 0 4px}
         <div class="find"><span class="ln m"></span><span class="btn sm">Accept as standing order</span></div>
         <div class="find" style="color:var(--g5);font-size:11px">Also: rework 2 · interventions 1 · blocks never closed 1 · duplicated files 0 · silent seats 0</div>
       </div>
-      <div class="sec" style="display:flex;align-items:center;gap:10px"><span class="c">4</span><span style="font-size:12px">fleet/integration → main · prediction: <span class="mono">clean</span></span><span class="btn p" style="margin-left:auto">Land to trunk</span></div>
+      <div class="sec" style="display:flex;align-items:center;gap:10px"><span class="c">4</span><span style="font-size:12px"><span class="mono">fleet/&lt;session&gt;/integration</span> → main · prediction: <span class="mono">clean</span></span><span class="btn p" style="margin-left:auto">Land to trunk</span></div>
     </div>
   </div>
 </div>
@@ -382,7 +384,7 @@ section>h2{font-size:18px;margin:0 0 4px}
 <li><b>A wide sheet over the ended run</b>, read top to bottom like a debrief. Each end-state line shows its receipt in mono, or a named gap. The gap is the one outlined row.</li>
 <li><b>Process and outcome side by side</b>, so a lucky pass is visible.</li>
 <li><b>Findings with one action each</b>; accepted ones become standing orders. Counts of the failure modes sit underneath as one line.</li>
-<li><b>Land to trunk</b> at the foot, after the conflict prediction (D-266). It is the sheet's only primary button.</li>
+<li><b>Land to trunk</b> at the foot, after the conflict prediction (D-266). It is the sheet's only primary button, and the only moment the operator's folder changes (D-362).</li>
 </ol></div>
 </div>
 </section>
