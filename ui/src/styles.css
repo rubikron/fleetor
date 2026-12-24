@@ -918,24 +918,15 @@ textarea {
 .start__setup { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3, 0.5rem); color: var(--fg-dim); }
 .start__setup p { margin: 0; }
 .start__error { margin: 0; color: var(--error); font-size: var(--t-small); }
-.start-scrim { position: fixed; inset: 0; background: var(--scrim, rgba(0, 0, 0, 0.4)); z-index: var(--z-scrim, 30); }
 .start-sheet {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(32rem, 90%);
-  z-index: var(--z-sheet, 40);
-  background: var(--sheet, var(--surface));
-  box-shadow: var(--elev-sheet, 0 0 0 1px var(--border));
-  padding: var(--space-6, 1.5rem);
+  background: var(--panel);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5, 1rem);
   display: flex;
   flex-direction: column;
   gap: var(--space-5, 1rem);
-  overflow-y: auto;
 }
-.start-sheet__head { display: flex; align-items: baseline; justify-content: space-between; }
-.start-sheet__head h2 { margin: 0; font-size: var(--t-title); }
 .start-sheet__seats { margin: 0; }
 .start-sheet__row { display: flex; align-items: center; gap: var(--space-3, 0.5rem); color: var(--fg-dim); font-size: var(--t-small); }
 .start-sheet__grow { flex: 1; }

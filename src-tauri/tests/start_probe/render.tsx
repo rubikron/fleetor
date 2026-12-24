@@ -2,7 +2,8 @@
 // the real `StartPanel` in each first-screen state and prints the markup; it asserts nothing.
 
 import { renderToStaticMarkup } from "react-dom/server";
-import { StartPanel, whyFor, type StartPanelProps } from "../../../ui/src/components/Homepage";
+import { FleetSheet, StartPanel, whyFor, type StartPanelProps } from "../../../ui/src/components/Homepage";
+import type { SeatPickers } from "../../../ui/src/ui/useSeatPickers";
 import type { FleetConfig, GateState, HarnessOffer } from "../../../ui/src/fleet/types";
 
 const RUNNABLE: HarnessOffer = {
@@ -74,6 +75,18 @@ const panel = (over: Partial<StartPanelProps>) =>
     />,
   );
 
+const pickers = { picks: {}, setWorkerCount: noop, chooseHarness: noop, chooseModel: noop, recheck: noop, rechecking: false } as unknown as SeatPickers;
+const sheet = (workers: number) =>
+  renderToStaticMarkup(
+    <FleetSheet
+      gate={{ ...GATE, seats: { orch: seat, workers: Array.from({ length: workers }, () => seat) } }}
+      network={{ hosts: [], error: null, push: noop }}
+      pickers={pickers}
+      setups={null}
+      onClose={noop}
+    />,
+  );
+
 process.stdout.write(
   JSON.stringify(
     {
@@ -81,9 +94,12 @@ process.stdout.write(
       ready: panel({ config: config({}) }),
       dirty: panel({ config: config({ dirty: 2 }) }),
       none_installed: panel({ config: config({}), gate: GATE_NONE }),
+      with_sheet: panel({ config: config({}), sheet: <section className="probe-sheet">seats</section> }),
       why_kept: whyFor({ harness: "alpha-cli", model: null, why: "spread across your plans" }, seat) ?? "",
       why_changed: whyFor({ harness: "beta-cli", model: null, why: "spread across your plans" }, seat) ?? "",
       why_none: whyFor(undefined, seat) ?? "(none)",
+      sheet_four: sheet(4),
+      sheet_eight: sheet(8),
     },
     null,
     2,

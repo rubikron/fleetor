@@ -49,7 +49,8 @@
     fleet_config: () => fx.config,
     fleet_next_config: () => fx.config,
     fleet_gate: () => fx.gate,
-    fleet_set_seats: () => fx.gate,
+    fleet_gate_limits: () => ({ spend_usd: 25, time_min: 240, attempts: 3 }),
+    fleet_set_seats: (a) => (a && a.seats ? { ...fx.gate, seats: a.seats } : fx.gate),
     fleet_pick_target: () => null,
     fleet_set_target: (a) => a.path,
     fleet_roster: () => fx.roster,
@@ -292,6 +293,18 @@
     if (view !== "returning") {
       byText(".last-run__btn", "New goal").click();
       await until(() => document.querySelector(".homepage__start, .start__primary:not([disabled])"), "the start gate");
+    }
+    // `sheet=<n>` opens the fleet sheet behind "change" and steps the workers to n.
+    if (q.get("sheet")) {
+      (await until(() => byText(".start__link", "change"), "the change link")).click();
+      const want = Number(q.get("sheet"));
+      for (let i = 0; i < 8; i++) {
+        const plus = await until(() => document.querySelector('[aria-label="one more worker"]'), "the + button");
+        const shown = Number(plus.previousElementSibling?.textContent);
+        if (!want || shown >= want) break;
+        (await until(() => document.querySelector('[aria-label="one more worker"]'), "the + button")).click();
+        await wait(100);
+      }
     }
     if (view !== "gate" && view !== "returning" && !q.get("focus")) {
       document.querySelector(".homepage__start, .start__primary").click();

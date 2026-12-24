@@ -1911,7 +1911,7 @@ fn spawn_limits(rt: &Runtime, w: LimitWatch) {
 
 fn limit_reading(w: &LimitWatch) -> crate::limits::Reading {
     let elapsed_min = ((fleetor_core::time::now_ms() - w.started_ms).max(0) / 60_000) as u64;
-    let spent_usd = PaneId::roster(&fleetor_core::pane::WORKER_SLOTS)
+    let spent_usd = PaneId::roster(&(1..=SEAT_CEILING).collect::<Vec<_>>())
         .into_iter()
         .filter_map(|pane| w.gauges.source(pane))
         .filter_map(|s| {
@@ -2893,7 +2893,7 @@ pub fn fleet_seat_picks(
     let view = with_live_run(&state, |live, runs| {
         crate::scoreboard::setups_cached(crate::scoreboard::cache(), runs, live, &all)
     })?;
-    let slots = fleetor_core::pane::WORKER_SLOTS;
+    let slots: Vec<u8> = (1..=SEAT_CEILING).collect();
     let mut picks = BTreeMap::new();
     if let Some((orch, workers)) =
         crate::seat_pick::auto_seats(&available, &view.setups.rows, slots.len())

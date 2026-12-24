@@ -20,6 +20,10 @@ export const OPERATOR: PaneId = "operator";
 
 export const WORKER_SLOTS = [1, 2, 3, 4] as const;
 
+/// The most worker seats a fleet may hold (D-247); `SEAT_CEILING` in `pane.rs`.
+export const SEAT_CEILING = 8;
+export const CEILING_SLOTS: readonly number[] = Array.from({ length: SEAT_CEILING }, (_, i) => i + 1);
+
 export function workerPane(slot: number): PaneId {
   return `worker-${slot}`;
 }
