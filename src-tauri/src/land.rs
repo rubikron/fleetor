@@ -276,7 +276,7 @@ fn assess(f: &Fleet, scratch: &Path) -> LandState {
         let n = in_the_way.len();
         return LandState::Refused {
             why: format!(
-                "{n} untracked file{} in your folder sit{} where this land adds files. Move or remove {}, then check again.",
+                "{n} file{} that git doesn't track in your folder sit{} where this land adds files. Move or remove {}, then check again.",
                 plural(n),
                 if n == 1 { "s" } else { "" },
                 if n == 1 { "it" } else { "them" }
@@ -663,7 +663,7 @@ mod tests {
         std::fs::write(folder.join("b.txt"), "mine\n").unwrap();
         match preview(&runs, &scratch, ID) {
             LandState::Refused { why, paths } => {
-                assert!(why.contains("untracked file"), "{why}");
+                assert!(why.contains("doesn't track"), "{why}");
                 assert_eq!(paths, ["b.txt"]);
             }
             other => panic!("{other:?}"),
