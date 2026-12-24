@@ -373,7 +373,7 @@ document.addEventListener("DOMContentLoaded", () => {
       await until(() => document.querySelector(".terminal-host"), "launch");
       await wait(600);
       if (view === "returning-running") {
-        (await until(() => document.querySelector(".rail__project"), "the project row")).click();
+        (await until(() => byText(".side__text", "Home")?.closest("button"), "the Home row")).click();
         await until(() => document.querySelector('.last-run[aria-label="Running now"]'), "the running card");
         await wait(1500);
         console.log("SHOT-READY");

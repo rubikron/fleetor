@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { deletePlan, landPreview, runCounts } from "../fleet/api";
 import type { LandState } from "../fleet/review";
 import type { DeletePlan, RunCard, RunCounts, RunRecord } from "../fleet/types";
+import { goalKey, latestPerGoal } from "../lib/goals";
 import { goalTitle } from "../lib/names";
 import type { RunsView } from "../fleet/useRuns";
 import { DeleteConfirm } from "./DeleteConfirm";
@@ -64,7 +65,9 @@ export function ReturningHome({
   const [busy, setBusy] = useState(false);
   const live = runs.runs.find((r) => r.state === "running");
   const running = live !== undefined;
-  const history = runs.runs.filter((r) => r.id !== card?.id && r.state !== "running");
+  const cardRun = runs.runs.find((r) => r.id === card?.id);
+  const cardGoal = cardRun ? goalKey(cardRun) : card?.id;
+  const history = latestPerGoal(runs.runs.filter((r) => r.state !== "running")).filter((r) => goalKey(r) !== cardGoal);
   const [counts, setCounts] = useState<Record<string, RunCounts>>(initialCounts);
   const historyIds = history.map((r) => r.id).join(",");
   useEffect(() => {

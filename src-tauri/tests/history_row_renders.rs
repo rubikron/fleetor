@@ -123,3 +123,13 @@ fn a_goal_row_says_its_counts_in_one_sentence() {
     assert!(list.contains(">Review<"), "Review is always shown: {list}");
     assert!(markup(&all, "elsewhere").contains("· /work/logstat"), "another folder is named");
 }
+
+/// A goal is a lineage: its sittings are one row, its newest, and the heading counts goals.
+#[test]
+fn a_reopened_goal_is_one_row() {
+    let Some(all) = rendered() else { return };
+    let list = markup(&all, "one_goal");
+    assert_eq!(rows(&list).len(), 1, "{list}");
+    assert!(list.contains("1 goal · newest first") && list.contains("parser rewrite"), "{list}");
+    assert!(!list.contains("first sitting"), "the older sitting is not its own row: {list}");
+}
