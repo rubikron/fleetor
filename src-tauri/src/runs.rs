@@ -414,7 +414,23 @@ pub fn reopen_blocker_for(runs: &Path, id: &str) -> Option<String> {
     if run_dir(runs, id).ok().and_then(|dir| manifest_of(&dir)).is_none() {
         return Some("there is no such run in History".into());
     }
+    if let Some(newer) = reopened_as(runs, id) {
+        return Some(format!("it was reopened later as {newer}; only the newest sitting reopens"));
+    }
     reopen_blocker(runs, id)
+}
+
+/// The run that continued `id`, archived or live (R12): a lineage reopens only
+/// from its newest member, because the sessions have moved on past the others.
+fn reopened_as(runs: &Path, id: &str) -> Option<String> {
+    if live_parent(&shell_for(runs)).as_deref() == Some(id) {
+        return Some("the running fleet".into());
+    }
+    std::fs::read_dir(runs).ok()?.flatten().find_map(|entry| {
+        let parent = manifest_of(&entry.path())
+            .and_then(|m| m.get("run")?.get("parent")?.as_str().map(str::to_string))?;
+        (parent == id).then(|| entry.file_name().to_string_lossy().into_owned())
+    })
 }
 
 /// **Each seat's resumable session id for a lineage** (WP-27, R6) — what the
@@ -2117,6 +2133,33 @@ mod tests {
             all[0].cannot_reopen,
         );
         assert!(reopen_blocker_for(&runs, &all[0].id).is_none());
+    }
+
+    /// R12 in the backend: an older member of a lineage refuses, archived child
+    /// or live one, before anything is torn down.
+    #[test]
+    fn only_the_newest_member_of_a_lineage_reopens() {
+        let root = scratch("r12");
+        let shell = root.join("_shell");
+        let runs = runs_dir(&root);
+        let parent = an_archived_one_seat_run(&shell, &runs);
+
+        begin(
+            &shell,
+            1_900_000_000_000,
+            Path::new("/tmp/logstat"),
+            &SessionsId::new("run-1"),
+            Some(&parent),
+        );
+        let live = reopen_blocker_for(&runs, &parent).expect("the live fleet continued it");
+        assert!(live.contains("running fleet"), "{live}");
+
+        write_live(&shell, &["still going"]);
+        rotate(&shell, &runs, 0);
+        let child = list(&runs).into_iter().find(|r| r.id != parent).expect("the child").id;
+        let why = reopen_blocker_for(&runs, &parent).expect("an older member refuses");
+        assert!(why.contains(&child), "{why}");
+        assert!(reopen_blocker_for(&runs, &child).is_none());
     }
 
     /// A one-seat Claude Code run with its session planted and archived — the
