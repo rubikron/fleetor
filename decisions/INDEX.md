@@ -247,6 +247,9 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-267](D-267.md) | launch | alive | the growing fleet is a launch goal: orch adds workers mid-run, built after the open-fleet protocol in the same session |
 | [D-300](D-300.md) | launch | alive | design tokens are role names in ui/src/tokens.css; names land before values, so sessions code against them once |
 | [D-301](D-301.md) | launch | alive | the app and website use system fonts only: SF Pro, SF Mono, and New York for the order's typeset accents |
+| [D-302](D-302.md) | launch | alive | the visual direction is IDE density on the warm palette, with the typeset look kept for the order; the rail collapses while a fleet runs and a status bar holds plan usage |
+| [D-303](D-303.md) | launch | alive | the wordmark is "fLeetor" typeset in ink: SF Pro semibold in the app, New York semibold allowed on the website hero; the icon stays |
+| [D-304](D-304.md) | launch | alive | plan usage per harness is shown while a fleet runs: grey normally, gold near the limit, coral at the limit, where it also becomes a needs-you item |
 | [D-380](D-380.md) | WP-44 | alive | a needs-you item has one shape: derived for pane states and prompts, logged in needs-you.jsonl for triggers and limits; producers declare choices and a draft for orch is never sent by the app |
 | [D-381](D-381.md) | WP-44 | alive | the running shell: a rail of project, runs and views; orch's column with a hub composer; drill-ins and rail views open as sheets, one at a time with a back stack; the terminal grid stops being a view |
 | [D-382](D-382.md) | WP-44 | alive | the overview reads top to bottom: needs-you, activity lanes, block tiles, seat rows; the stage strip, receipt chips and Integration states are ink everywhere |
