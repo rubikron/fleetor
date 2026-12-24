@@ -159,6 +159,19 @@ pub enum FleetEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         model: Option<String>,
     },
+    /// orch added a worker seat mid-run (D-247), written once the app holds it.
+    /// The pane spawns like any other; nothing reads this back to act.
+    SeatAdded {
+        pane: PaneId,
+        requested_by: PaneId,
+        /// The worker whose request led to it, when orch named one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        asked_by: Option<PaneId>,
+        reason: String,
+        harness: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        model: Option<String>,
+    },
     /// Free-form operational note. The honest-failure channel: a target that
     /// could not be read, a `fleet` binary that is not there, a socket that would
     /// not bind. Everything that would otherwise leave the shell looking fine
@@ -185,6 +198,7 @@ impl FleetEvent {
             FleetEvent::Chain { .. } => "chain",
             FleetEvent::Handoff { .. } => "handoff",
             FleetEvent::PaneState { .. } => "pane-state",
+            FleetEvent::SeatAdded { .. } => "seat-added",
             FleetEvent::Notice { .. } => "notice",
         }
     }
@@ -199,6 +213,14 @@ mod tests {
     #[test]
     fn kind_matches_the_serialized_type_tag() {
         let events = [
+            FleetEvent::SeatAdded {
+                pane: PaneId::Worker(5),
+                requested_by: PaneId::Orch,
+                asked_by: Some(PaneId::Worker(2)),
+                reason: "two parsers to write".into(),
+                harness: "codex".into(),
+                model: None,
+            },
             FleetEvent::Message {
                 id: "msg-1".into(),
                 from: PaneId::Orch,

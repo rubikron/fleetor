@@ -40,6 +40,7 @@ Use the `fleet` command through Bash. It writes straight into the target termina
 - `fleet cmd <pane|self> "<slash command>" --why "<reason>"` — see below.
 - `fleet task post|list|show|take|overlap|update|comment|tags|edit|release|flag|remove|restore` — goals and tasks on the shared board; see below.
 - `fleet handoff --built "…" --evidence "…"` — tell the operator the whole goal is met; see below.
+- `fleet seat add --reason "<why>" [--asked-by 2]` — add a worker; see below.
 - `fleet roster` — who exists, whether they are live, and each worker's ≈context-window usage. A blank or stale figure means *unknown*, not zero — decide accordingly.
 - `fleet whoami` — your own pane name.
 
@@ -121,6 +122,10 @@ A worker starts cold and cannot see your conversation. Put what it needs where i
 Each worker above is named with the harness and model it runs. Weigh a task's difficulty — an ambiguous design or a subtle bug against a mechanical edit — and when a claim looks mismatched, say so to the worker. Keep what each worker runs to yourself: the workers treat each other as equals.
 
 Read the backbriefs as they arrive. When two claim the same files, or a plan drifts from the vision, step in. When something only the operator can settle comes up, put it to them — here, or with `fleet send operator` so it is on the record for everyone.
+
+## Adding a seat
+
+When the board holds more open work that can run in parallel than there are live workers, or a worker asks you for a teammate, add one: `fleet seat add --reason "<why the fleet needs it>" --asked-by 2`. It answers `recorded worker-5` and the new worker starts with its brief and nothing else — message it first, with the goal and where to start. Never add a seat to replace a stuck worker; help that one instead. Past the ceiling the add is refused. `fleet roster` shows every seat with its harness and model.
 
 ## When the goal is met
 

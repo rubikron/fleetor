@@ -484,6 +484,17 @@ export type FleetEvent =
       mark?: string;
       model?: string;
     }
+  /// orch added a worker seat mid-run (D-247).
+  | {
+      seq: number;
+      type: "seat-added";
+      pane: PaneId;
+      requested_by: PaneId;
+      asked_by?: PaneId;
+      reason: string;
+      harness: string;
+      model?: string;
+    }
   | { seq: number; type: "notice"; level: NoticeLevel; text: string };
 
 /// **What a pane was actually placed as**, folded out of its spawn event (#50,
@@ -609,8 +620,10 @@ export function isTask(event: FleetEvent): event is TaskEvent {
 
 export interface BootSnapshot {
   latest_seq: number;
-  /// Worker seats this fleet left `off` (D-222): never spawned.
+  /// Worker slots with no live seat (D-222): never spawned.
   off: PaneId[];
+  /// orch, then every live worker in slot order.
+  seats: string[];
 }
 
 /// One archived run, mirroring `src-tauri::runs::RunRecord` (WP-11, D-058).

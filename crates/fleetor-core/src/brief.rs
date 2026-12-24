@@ -39,8 +39,8 @@ use crate::pane::PaneId;
 
 /// Every `fleet` verb, in the order the briefs introduce them. The Phase-3 CLI
 /// asserts its clap subcommands match this list exactly.
-pub const VERBS: [&str; 9] =
-    ["send", "broadcast", "reply", "cmd", "task", "done", "handoff", "roster", "whoami"];
+pub const VERBS: [&str; 10] =
+    ["send", "broadcast", "reply", "cmd", "task", "done", "handoff", "seat", "roster", "whoami"];
 
 /// The baked-in orchestrator template. Used when the operator has not put their
 /// own `orch.md` in `~/.fleetor/prompts/`, and as the fallback when the one they
@@ -374,8 +374,18 @@ mod tests {
     /// Asserted against literals, not `VERBS`, so this test is the tripwire.
     #[test]
     fn both_briefs_teach_every_cli_verb() {
-        let literals =
-            ["send", "broadcast", "reply", "cmd", "task", "done", "handoff", "roster", "whoami"];
+        let literals = [
+            "send",
+            "broadcast",
+            "reply",
+            "cmd",
+            "task",
+            "done",
+            "handoff",
+            "seat",
+            "roster",
+            "whoami",
+        ];
         assert_eq!(
             literals.to_vec(),
             VERBS.to_vec(),
@@ -738,8 +748,8 @@ mod tests {
     fn a_rewritten_template_keeps_the_clauses_it_cannot_afford_to_lose() {
         let rewritten = "# hi {me} in {cwd} on {branch}\n\nyour peers: {peers}, under \
              {branch_prefix}. use fleet send / fleet broadcast / \
-             fleet reply / fleet cmd / fleet task / fleet done / fleet handoff / fleet roster / \
-             fleet whoami.\n\n{delivery_contract}\n\n{broadcast_rule}\n\n{scaffolding}\n";
+             fleet reply / fleet cmd / fleet task / fleet done / fleet handoff / fleet seat / \
+             fleet roster / fleet whoami.\n\n{delivery_contract}\n\n{broadcast_rule}\n\n{scaffolding}\n";
         validate_worker(rewritten).expect("a template with every placeholder is usable");
 
         let brief = render_worker(rewritten, PaneId::Worker(2), &roster(), CWD, BRANCH);
@@ -803,7 +813,7 @@ mod tests {
         let missing_whoami =
             "# {me} in {cwd} on {branch} under {branch_prefix}\n\npeers: {peers}. \
              fleet send / fleet broadcast / \
-             fleet reply / fleet cmd / fleet task / fleet done / fleet handoff / fleet roster.\n\n\
+             fleet reply / fleet cmd / fleet task / fleet done / fleet handoff / fleet seat / fleet roster.\n\n\
              {delivery_contract}\n\n{broadcast_rule}\n\n{scaffolding}\n";
         let why = validate_worker(missing_whoami).expect_err("must not be usable");
         assert!(why.contains("fleet whoami"), "the refusal names the missing verb: {why}");
@@ -1237,5 +1247,18 @@ mod tests {
             render("a\n<!-- section:order -->\nkept\n<!-- /section:order -->\nb", &[]),
             "a\nkept\nb"
         );
+    }
+
+    /// D-247: orch adds a seat for parallel work or a worker's request, never
+    /// to replace a stuck worker, and messages it first; a worker only asks.
+    #[test]
+    fn orch_adds_seats_and_a_worker_only_asks_for_a_teammate() {
+        let orch = orch_brief(&roster(), CWD, BRANCH);
+        assert!(orch.contains("fleet seat add --reason"));
+        assert!(orch.contains("Never add a seat to replace a stuck worker"));
+        assert!(orch.contains("message it first"), "D-110: the new seat waits");
+        let worker = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
+        assert!(worker.contains("`fleet seat add` is `orch`'s, never yours"));
+        assert!(worker.contains("what you need help with and why"));
     }
 }

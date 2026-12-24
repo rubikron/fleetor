@@ -40,6 +40,9 @@ async fn start_hub() -> (Arc<UnixTransport>, Arc<SqliteStore>, Writes, Arc<Atomi
                 AppCommand::Roster { ack } => {
                     let _ = ack.send(roster.clone());
                 }
+                AppCommand::AddSeat { ack, .. } => {
+                    let _ = ack.send(Err("no seats in this test".into()));
+                }
             }
         }
     });
