@@ -1,25 +1,25 @@
 /* Design tokens: role names (D-300). Components read these, never raw values.
    Names are final; values follow the approved spec (D-307,
-   docs/notes/design/prototype.html): warm-tinted neutrals, a muted orange
+   docs/notes/design/prototype.html): neutral dark shades, a muted orange
    accent, no blue. Text pairs pass WCAG AA. Kept by S1. */
 
 :root {
   /* Depths (D-307): the chat sits on canvas; the sidebar, right panel and top bars on panel. */
-  --rail: #1c1612;
-  --titlebar: #1c1612;
-  --canvas: #16110e;
-  --panel: #1c1612;
-  --raised: #29201a; /* the selected item, the active pill tab, a lifted row */
-  --field: #211a15; /* the composer, inputs, the Thinking pill */
-  --chip: #2a211b; /* inline code */
-  --bubble: #33241c; /* the operator's own message */
+  --rail: #1b1917;
+  --titlebar: #1b1917;
+  --canvas: #151110;
+  --panel: #1b1917;
+  --raised: #272523; /* the selected item, the active pill tab, a lifted row */
+  --field: #201e1c; /* the composer, inputs, the Thinking pill */
+  --chip: #262221; /* inline code */
+  --bubble: #282423; /* the operator's own message */
   --paper: #fbf8f3; /* the worktree viewer's page: light in both themes, as agent HTML assumes */
-  --hover: #221b16;
-  --active: #29201a;
+  --hover: #211f1d;
+  --active: #272523;
 
   /* Lines (D-307): hairlines between panels and rows; field and control edges. */
-  --border-field: #3b2f26;
-  --border-control: #4b3d32; /* compact bordered buttons */
+  --border-field: #373533;
+  --border-control: #434140; /* compact bordered buttons */
 
   /* The accent (D-307): the main action, send, the active tab, the wordmark, progress. */
   --accent: #c98564;
@@ -72,18 +72,18 @@
 
 /* Signals are deepened, not reused: each is also text, and must pass AA on cream. */
 :root[data-theme="light"] {
-  --rail: #f4eee7;
-  --titlebar: #f4eee7;
-  --canvas: #fbf7f3;
-  --panel: #f4eee7;
-  --raised: #eae1d7;
-  --field: #f1eae2;
-  --chip: #ebe2d8;
-  --bubble: #f0e3da;
-  --hover: #efe7de;
-  --active: #eae1d7;
-  --border-field: #d9cdbf;
-  --border-control: #c9bbab;
+  --rail: #f4f1ec;
+  --titlebar: #f4f1ec;
+  --canvas: #fbf9f6;
+  --panel: #f4f1ec;
+  --raised: #e9e4dd;
+  --field: #f1ede7;
+  --chip: #ebe6df;
+  --bubble: #ece7e1;
+  --hover: #efebe5;
+  --active: #e9e4dd;
+  --border-field: #d8d1c8;
+  --border-control: #c8c0b6;
   --accent: #9f5f39;
   --on-accent: #ffffff;
   --needs-you: #a34a2c;
@@ -92,20 +92,20 @@
 }
 
 /* Registered so the theme switch morphs them with the rest (styles.css, THEME MORPH). */
-@property --rail { syntax: "<color>"; inherits: true; initial-value: #1c1612; }
-@property --titlebar { syntax: "<color>"; inherits: true; initial-value: #1c1612; }
-@property --canvas { syntax: "<color>"; inherits: true; initial-value: #16110e; }
-@property --panel { syntax: "<color>"; inherits: true; initial-value: #1c1612; }
-@property --raised { syntax: "<color>"; inherits: true; initial-value: #29201a; }
-@property --hover { syntax: "<color>"; inherits: true; initial-value: #221b16; }
-@property --active { syntax: "<color>"; inherits: true; initial-value: #29201a; }
+@property --rail { syntax: "<color>"; inherits: true; initial-value: #1b1917; }
+@property --titlebar { syntax: "<color>"; inherits: true; initial-value: #1b1917; }
+@property --canvas { syntax: "<color>"; inherits: true; initial-value: #151110; }
+@property --panel { syntax: "<color>"; inherits: true; initial-value: #1b1917; }
+@property --raised { syntax: "<color>"; inherits: true; initial-value: #272523; }
+@property --hover { syntax: "<color>"; inherits: true; initial-value: #211f1d; }
+@property --active { syntax: "<color>"; inherits: true; initial-value: #272523; }
 @property --needs-you { syntax: "<color>"; inherits: true; initial-value: #d27c5a; }
 @property --aware { syntax: "<color>"; inherits: true; initial-value: #c69a4e; }
-@property --field { syntax: "<color>"; inherits: true; initial-value: #211a15; }
-@property --chip { syntax: "<color>"; inherits: true; initial-value: #2a211b; }
-@property --bubble { syntax: "<color>"; inherits: true; initial-value: #33241c; }
-@property --border-field { syntax: "<color>"; inherits: true; initial-value: #3b2f26; }
-@property --border-control { syntax: "<color>"; inherits: true; initial-value: #4b3d32; }
+@property --field { syntax: "<color>"; inherits: true; initial-value: #201e1c; }
+@property --chip { syntax: "<color>"; inherits: true; initial-value: #262221; }
+@property --bubble { syntax: "<color>"; inherits: true; initial-value: #282423; }
+@property --border-field { syntax: "<color>"; inherits: true; initial-value: #373533; }
+@property --border-control { syntax: "<color>"; inherits: true; initial-value: #434140; }
 @property --accent { syntax: "<color>"; inherits: true; initial-value: #c98564; }
 @property --error { syntax: "<color>"; inherits: true; initial-value: #d66f66; }
 
