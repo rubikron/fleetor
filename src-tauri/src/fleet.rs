@@ -2738,6 +2738,12 @@ pub fn run_delete(id: String, take_unlanded: Option<bool>) -> Result<(), String>
     crate::lineage::delete(&layout(), &id, take_unlanded.unwrap_or(false))
 }
 
+/// Home's last-run card and Continue's seed for a lineage's newest sitting (D-445).
+#[tauri::command(async)]
+pub fn run_card(id: String) -> Result<crate::continuing::RunCard, String> {
+    crate::continuing::card(&runs::runs_dir(layout().root()), &id)
+}
+
 /// What deleting a row would remove and keep, for its confirm (D-446).
 #[tauri::command(async)]
 pub fn run_delete_plan(id: String) -> Result<crate::lineage::DeletePlan, String> {

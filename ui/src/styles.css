@@ -2599,3 +2599,41 @@ button.homepage__run:disabled { cursor: default; }
 /* WP-38 ticket 06 */
 .score-setups .sb-row.sb-row--team { grid-template-columns: minmax(12rem, 1.6fr) 2.8rem 2.8rem repeat(2, minmax(9.5rem, 1.4fr)) 8.6rem 7.6rem; }
 .sb-nodiff { color: var(--fg-mute); font-size: 0.76rem; padding: 0 0.75rem 0.9rem; }
+
+/* WP-46 Continue: last-run card, history rows, delete sheet (D-445, D-446).
+   S1's token names with today's values as fallbacks (D-300). Hairlines, not cards. */
+.returning-home { display: flex; flex-direction: column; gap: var(--space-6, 24px); max-width: 46rem; margin: 0 auto; padding: var(--space-6, 24px); }
+.last-run { display: flex; flex-direction: column; gap: var(--space-3, 10px); padding-bottom: var(--space-5, 20px); border-bottom: 1px solid var(--border); }
+.last-run__kicker { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); text-transform: uppercase; letter-spacing: .06em; }
+.last-run__title { margin: 0; font-size: var(--t-title, 1.15rem); color: var(--fg); }
+.last-run__meta { margin: 0; font-size: var(--t-label); color: var(--fg-mute); }
+.last-run__why { margin: 0; color: var(--fg-dim); font-size: var(--t-small); }
+.last-run__handoff { margin: 0; padding-left: var(--space-3, 12px); border-left: 2px solid var(--border); display: flex; flex-direction: column; gap: 2px; color: var(--fg-dim); }
+.last-run__who { font-size: var(--t-label); color: var(--fg-mute); }
+.last-run__chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.last-run__chips li { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-dim); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; }
+.last-run__actions { display: flex; gap: var(--space-3, 10px); align-items: center; }
+.last-run__primary { background: var(--fg); color: var(--page); border: 1px solid var(--fg); border-radius: var(--radius-sm, 5px); padding: 5px 14px; font-weight: 600; cursor: pointer; }
+.last-run__secondary { background: transparent; color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-sm, 5px); padding: 5px 14px; cursor: pointer; }
+.last-run__primary:disabled, .last-run__secondary:disabled { opacity: .45; cursor: default; }
+.last-run__link { margin-left: auto; background: none; border: 0; color: var(--fg-dim); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.returning-home__history h3 { margin: 0 0 6px; font-size: var(--t-small); }
+.returning-home__history ul { list-style: none; margin: 0; padding: 0; }
+.history-row { display: grid; grid-template-columns: minmax(0, 1fr) 6rem 7rem auto; gap: 12px; align-items: baseline; padding: 7px 4px; border-top: 1px solid var(--border-soft); }
+.history-row__title { color: var(--fg); min-width: 0; }
+.history-row__title small { display: block; color: var(--fg-mute); font-size: var(--t-label); }
+.history-row--closed .history-row__title { color: var(--fg-mute); }
+.history-row__meta { font-size: var(--t-label); color: var(--fg-mute); }
+.history-row__actions { display: flex; gap: 8px; }
+.history-row__actions button, .returning-home__delete-last button { background: none; border: 0; color: var(--fg-mute); cursor: pointer; padding: 0; font-size: var(--t-small); }
+.returning-home__delete-last { margin: 0; }
+.sheet-scrim { position: fixed; inset: 0; background: var(--scrim, rgba(0, 0, 0, .25)); display: flex; justify-content: flex-end; z-index: var(--z-sheet, 50); }
+.delete-sheet { width: var(--sheet-w, 28rem); background: var(--sheet, var(--page)); border-left: 1px solid var(--border); padding: var(--space-6, 24px); display: flex; flex-direction: column; gap: var(--space-3, 12px); }
+.delete-sheet h3 { margin: 0; }
+.delete-sheet__goes { margin: 0; padding-left: 1.1rem; color: var(--fg-dim); }
+.delete-sheet__kept { border: 1px solid var(--aware, var(--gold)); background: var(--aware-wash, var(--gold-w)); border-radius: var(--radius-sm, 6px); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: var(--t-small); }
+.delete-sheet__kept p, .delete-sheet__kept ul { margin: 0; }
+.delete-sheet__kept ul { padding-left: 1rem; }
+.delete-sheet__error { color: var(--needs-you, var(--coral)); margin: 0; }
+.delete-sheet__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; }
+.delete-sheet__delete { color: var(--needs-you, var(--coral)); border: 1px solid var(--needs-you, var(--coral)); background: transparent; border-radius: var(--radius-sm, 5px); padding: 4px 12px; }

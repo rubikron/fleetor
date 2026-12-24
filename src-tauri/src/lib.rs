@@ -14,6 +14,7 @@ pub mod app_log;
 pub mod attention;
 pub mod attention_record;
 pub mod context_gauge;
+pub mod continuing;
 pub mod credential_source;
 pub mod deliver;
 pub mod fleet;
@@ -188,6 +189,7 @@ pub fn run() {
             fleet::run_rename,
             fleet::run_delete,
             fleet::run_delete_plan,
+            fleet::run_card,
             fleet::run_export,
             fleet::scoreboard_setups,
             fleet::scoreboard_setup_detail,

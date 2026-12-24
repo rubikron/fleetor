@@ -1,0 +1,90 @@
+//! WP-46's Home renders what D-445 and D-446 say: the card in its three states,
+//! history rows that cannot reopen offering no Open, the delete sheet naming
+//! what it keeps, and Continue's draft leaving out empty sections.
+
+const PROBE: &str = "src-tauri/tests/continue_probe/render.tsx";
+
+#[path = "common/render.rs"]
+mod render;
+
+use render::markup;
+
+fn rendered() -> Option<serde_json::Value> {
+    render::probe(
+        PROBE,
+        &[
+            PROBE,
+            "ui/src/components/LastRunCard.tsx",
+            "ui/src/components/ReturningHome.tsx",
+            "ui/src/components/DeleteSheet.tsx",
+            "ui/src/fleet/continueRun.ts",
+        ],
+        "Continue render",
+    )
+}
+
+#[test]
+fn the_card_leads_with_the_handoff_and_continue() {
+    let Some(all) = rendered() else { return };
+    let card = markup(&all, "card");
+    assert!(card.contains("Hand-written config files load without errors"), "{card}");
+    assert!(card.contains("orch → you") && card.contains("I&#x27;d start the next round there"), "{card}");
+    assert!(card.contains("4 done") && card.contains("2 open") && card.contains("3 receipts passed"));
+    assert!(card.contains("reopened 1×"));
+    assert!(card.contains(">Continue this goal</button>") && card.contains(">New goal</button>"));
+    assert!(!card.contains("Read the review"), "no review link until S6 can build one");
+    assert!(markup(&all, "with_review").contains("Read the review"));
+}
+
+#[test]
+fn a_card_that_cannot_continue_says_why_and_offers_new_goal() {
+    let Some(all) = rendered() else { return };
+    let card = markup(&all, "blocked");
+    assert!(card.contains("Can’t continue: worker-2’s session is no longer on disk"), "{card}");
+    assert!(card.contains("disabled=\"\">Continue this goal"), "Continue is not clickable: {card}");
+    assert!(card.contains("last-run__primary\">New goal"), "New goal is primary: {card}");
+    assert!(!card.contains("orch → you"), "{card}");
+}
+
+#[test]
+fn a_running_fleet_only_offers_the_way_to_it() {
+    let Some(all) = rendered() else { return };
+    let card = markup(&all, "running");
+    assert!(card.contains("Go to the fleet"), "{card}");
+    assert!(!card.contains("Continue this goal") && !card.contains("New goal"), "{card}");
+}
+
+#[test]
+fn a_history_row_that_cannot_reopen_offers_no_open() {
+    let Some(all) = rendered() else { return };
+    let home = markup(&all, "home");
+    let rows: Vec<&str> = home.split("<li class=\"history-row").skip(1).collect();
+    assert_eq!(rows.len(), 2, "the card's own lineage is not repeated below it: {home}");
+    let closed = rows.iter().find(|r| r.contains("own copy of the repo")).expect("the pre-clone row");
+    assert!(!closed.contains(">Open<"), "{closed}");
+    assert!(closed.contains("Its log and transcripts are intact"));
+    let open = rows.iter().find(|r| r.contains("Fuzz target")).unwrap();
+    assert!(open.contains(">Open<") && open.contains("reopened 2×"), "{open}");
+}
+
+#[test]
+fn the_delete_sheet_names_what_it_keeps_and_takes_it_only_on_a_tick() {
+    let Some(all) = rendered() else { return };
+    let sheet = markup(&all, "sheet");
+    assert!(sheet.contains("3 archived sittings"), "{sheet}");
+    assert!(sheet.contains("worker-2</span> 3 commits not in your branches"), "{sheet}");
+    assert!(sheet.contains("type=\"checkbox\"") && !sheet.contains("checked"), "unticked by default: {sheet}");
+    assert!(!markup(&all, "sheet_nothing_kept").contains("checkbox"));
+}
+
+#[test]
+fn the_draft_carries_open_tasks_and_findings_and_drops_empty_sections() {
+    let Some(all) = rendered() else { return };
+    let draft = markup(&all, "draft");
+    assert!(draft.starts_with("Picking this goal back up: Hand-written config files load without errors."));
+    assert!(draft.contains("- #14 The parser accepts trailing commas in nested arrays (worker-3, in progress; last receipt exit 1)"), "{draft}");
+    assert!(draft.contains("- #16 Comments are allowed after values (unowned)"), "{draft}");
+    assert!(draft.contains("Standing orders from the review:\n- Run `cargo test -p parser`"), "{draft}");
+    let bare = markup(&all, "draft_bare");
+    assert!(!bare.contains("Still open") && !bare.contains("Standing orders"), "{bare}");
+}

@@ -1,0 +1,292 @@
+//! What Home's last-run card shows and what Continue seeds orch's draft with
+//! (D-440, D-445). Read from the lineage's newest archived sitting; nothing here
+//! reaches a pane.
+
+use std::path::Path;
+
+use fleetor_core::event::FleetEvent;
+use fleetor_core::pane::PaneId;
+use fleetor_core::task::{ChainEntry, Kind, TaskRecord, TaskStatus};
+use serde::Serialize;
+
+use crate::runs;
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, Default)]
+pub struct Counts {
+    pub done: u32,
+    pub open: u32,
+    pub dropped: u32,
+    pub receipts_passed: u32,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct OpenTask {
+    pub number: u64,
+    pub outcome: String,
+    pub status: String,
+    pub owner: Option<String>,
+    /// The latest receipt's status, e.g. `exit 1`.
+    pub last_receipt: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct Seat {
+    pub pane: String,
+    pub harness: String,
+    pub model: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct RunCard {
+    pub id: String,
+    pub label: String,
+    /// The newest goal this lineage worked on; the order's intent once S3 lands.
+    pub goal: Option<String>,
+    pub target: Option<String>,
+    pub started_ms: Option<i64>,
+    pub ended_ms: Option<i64>,
+    pub reopened: u32,
+    /// orch's last message to the operator (D-445). No agent writes it for the card.
+    pub handoff: Option<String>,
+    pub counts: Counts,
+    pub open_tasks: Vec<OpenTask>,
+    pub seats: Vec<Seat>,
+    /// Accepted findings from the review (S6). Empty until S6 stores them.
+    pub findings: Vec<String>,
+    pub cannot_reopen: Option<String>,
+}
+
+/// The card for the lineage whose newest sitting is `id`.
+pub fn card(runs_dir: &Path, id: &str) -> Result<RunCard, String> {
+    let row = runs::list(runs_dir)
+        .into_iter()
+        .find(|r| r.id == id)
+        .ok_or_else(|| format!("no row {id} in History"))?;
+    let tasks = archived_tasks(runs_dir, id);
+    Ok(RunCard {
+        id: row.id.clone(),
+        label: row.label.clone(),
+        goal: newest_goal(&tasks),
+        target: row.target.clone(),
+        started_ms: row.started_ms,
+        ended_ms: row.ended_ms,
+        reopened: row.reopened,
+        handoff: handoff(runs_dir, id),
+        counts: counts(&tasks, id),
+        open_tasks: open_tasks(&tasks),
+        seats: runs::recorded_panes(runs_dir, id)
+            .into_iter()
+            .map(|(pane, rec)| Seat { pane, harness: rec.harness, model: rec.model })
+            .collect(),
+        findings: Vec::new(),
+        cannot_reopen: row.cannot_reopen,
+    })
+}
+
+fn archived_tasks(runs_dir: &Path, id: &str) -> Vec<TaskRecord> {
+    let text = std::fs::read_to_string(runs_dir.join(id).join("tasks.json")).unwrap_or_default();
+    serde_json::from_str::<serde_json::Value>(&text)
+        .ok()
+        .and_then(|json| serde_json::from_value(json.get("tasks")?.clone()).ok())
+        .unwrap_or_default()
+}
+
+fn handoff(runs_dir: &Path, id: &str) -> Option<String> {
+    runs::events(runs_dir, id, 0).ok()?.into_iter().rev().find_map(|(_, event)| match event {
+        FleetEvent::Message { from: PaneId::Orch, to: PaneId::Operator, body, .. } => Some(body),
+        _ => None,
+    })
+}
+
+fn newest_goal(tasks: &[TaskRecord]) -> Option<String> {
+    tasks
+        .iter()
+        .filter(|t| t.block.kind == Kind::Goal && t.status != TaskStatus::Removed)
+        .max_by_key(|t| t.chain.first().map(|l| l.at).unwrap_or(0))
+        .map(|t| t.block.outcome.clone())
+}
+
+fn is_open(status: TaskStatus) -> bool {
+    matches!(status, TaskStatus::Planned | TaskStatus::InProgress)
+}
+
+fn counts(tasks: &[TaskRecord], id: &str) -> Counts {
+    let mut c = Counts::default();
+    for t in tasks.iter().filter(|t| t.block.kind == Kind::Task) {
+        match t.status {
+            TaskStatus::Done => c.done += 1,
+            TaskStatus::Dropped => c.dropped += 1,
+            s if is_open(s) => c.open += 1,
+            _ => {}
+        }
+        c.receipts_passed += t
+            .chain
+            .iter()
+            .filter(|l| l.run == id)
+            .filter(
+                |l| matches!(&l.entry, ChainEntry::Receipt { status, .. } if status == "exit 0"),
+            )
+            .count() as u32;
+    }
+    c
+}
+
+fn open_tasks(tasks: &[TaskRecord]) -> Vec<OpenTask> {
+    tasks
+        .iter()
+        .filter(|t| t.block.kind == Kind::Task && is_open(t.status))
+        .map(|t| OpenTask {
+            number: t.number,
+            outcome: t.block.outcome.clone(),
+            status: match t.status {
+                TaskStatus::InProgress => "in progress",
+                _ => "planned",
+            }
+            .into(),
+            owner: t.owner.as_ref().map(|o| o.pane.to_string()),
+            last_receipt: t.chain.iter().rev().find_map(|l| match &l.entry {
+                ChainEntry::Receipt { status, .. } => Some(status.clone()),
+                _ => None,
+            }),
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::placement::SessionsId;
+    use fleetor_core::task::{ChainLine, Owner, TaskBlock};
+    use fleetor_core::Store;
+
+    fn task(
+        number: u64,
+        kind: Kind,
+        outcome: &str,
+        status: TaskStatus,
+        receipts: &[(&str, &str)],
+    ) -> TaskRecord {
+        let block = TaskBlock {
+            kind,
+            outcome: outcome.into(),
+            technical: vec![],
+            vision: vec![],
+            owner: None,
+            instructions: None,
+            parent: None,
+            converges_on: None,
+            reviewer: None,
+        };
+        let line = |at, run: &str, entry| ChainLine {
+            from: PaneId::Orch,
+            at,
+            run: run.into(),
+            lineage: "l".into(),
+            entry,
+        };
+        let mut chain =
+            vec![line(number as i64, "run-1", ChainEntry::Opened { block: block.clone() })];
+        for (run, status) in receipts {
+            chain.push(line(
+                100,
+                run,
+                ChainEntry::Receipt {
+                    check: "cargo test".into(),
+                    status: (*status).into(),
+                    branch: None,
+                    commit: None,
+                    uncommitted: false,
+                    accepted: true,
+                    tail: None,
+                },
+            ));
+        }
+        TaskRecord {
+            number,
+            block,
+            creator: PaneId::Orch,
+            status,
+            owner: (status == TaskStatus::InProgress).then(|| Owner {
+                pane: PaneId::Worker(3),
+                run: "run-1".into(),
+                lineage: "l".into(),
+            }),
+            chain,
+        }
+    }
+
+    /// D-445: the card's handoff is orch's last message to the operator, its
+    /// goal the newest goal, and its counts and open tasks come from the
+    /// sitting's `tasks.json`.
+    #[test]
+    fn the_card_reads_the_newest_sitting() {
+        let root =
+            std::env::temp_dir().join(format!("fleetor-card-{}", fleetor_core::ids::new_id("t")));
+        let shell = root.join("_shell");
+        std::fs::create_dir_all(&shell).unwrap();
+        let runs_dir = runs::runs_dir(&root);
+        let clone = Path::new("/tmp/clone");
+        runs::begin_as(
+            &shell,
+            "run-1",
+            1_800_000_000_000,
+            Path::new("/tmp/parser"),
+            &SessionsId::new("run-1"),
+            None,
+            Some((clone, "i")),
+        );
+        let store = fleetor_db::SqliteStore::open(&shell.join("state.db")).unwrap();
+        for (from, to, body) in [
+            (PaneId::Orch, PaneId::Operator, "an earlier note"),
+            (PaneId::Orch, PaneId::Worker(1), "not to you"),
+            (PaneId::Orch, PaneId::Operator, "#14 still fails; start there"),
+            (PaneId::Worker(1), PaneId::Orch, "done"),
+        ] {
+            store
+                .append_event(&FleetEvent::Message {
+                    id: fleetor_core::ids::new_id("m"),
+                    from,
+                    to,
+                    body: body.into(),
+                    group: None,
+                    accepted: true,
+                    detail: None,
+                })
+                .unwrap();
+        }
+        drop(store);
+        runs::rotate(&shell, &runs_dir, 0);
+        let tasks = vec![
+            task(10, Kind::Goal, "older goal", TaskStatus::Done, &[]),
+            task(11, Kind::Goal, "config files load", TaskStatus::Planned, &[]),
+            task(14, Kind::Task, "trailing commas", TaskStatus::InProgress, &[("run-1", "exit 1")]),
+            task(
+                15,
+                Kind::Task,
+                "error lines",
+                TaskStatus::Done,
+                &[("run-1", "exit 0"), ("run-0", "exit 0")],
+            ),
+            task(16, Kind::Task, "comments", TaskStatus::Planned, &[]),
+            task(17, Kind::Task, "yaml", TaskStatus::Dropped, &[]),
+        ];
+        std::fs::write(
+            runs_dir.join("run-1/tasks.json"),
+            serde_json::json!({ "tasks": tasks }).to_string(),
+        )
+        .unwrap();
+
+        let card = card(&runs_dir, "run-1").unwrap();
+
+        assert_eq!(card.handoff.as_deref(), Some("#14 still fails; start there"));
+        assert_eq!(card.goal.as_deref(), Some("config files load"));
+        assert_eq!(card.counts, Counts { done: 1, open: 2, dropped: 1, receipts_passed: 1 });
+        assert_eq!(card.open_tasks.len(), 2);
+        let t14 = &card.open_tasks[0];
+        assert_eq!(
+            (t14.number, t14.owner.as_deref(), t14.last_receipt.as_deref()),
+            (14, Some("worker-3"), Some("exit 1"))
+        );
+        assert_eq!(card.open_tasks[1].owner, None);
+    }
+}
