@@ -24,7 +24,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchGate, seatPicks, setSeats } from "../fleet/api";
 import {
   ORCH,
-  WORKER_SLOTS,
+  CEILING_SLOTS,
   canTakeASeat,
   paneSlot,
   workerPane,
@@ -44,7 +44,7 @@ const STORAGE_KEY = "fleetor:seat-pickers";
 /// the same harness as the judged is a variable this arc does not introduce, and the
 /// absence is structural on all three sides — this list, `FleetSeats` on the wire,
 /// and `PaneSpec` in Rust, none of which has a field to hold one.
-export const PICKABLE_SEATS: readonly PaneId[] = [ORCH, ...WORKER_SLOTS.map(workerPane)];
+export const PICKABLE_SEATS: readonly PaneId[] = [ORCH, ...CEILING_SLOTS.map(workerPane)];
 
 /// What the operator last chose, per seat and per harness.
 ///
@@ -160,7 +160,7 @@ export interface SeatPickers {
   /// Whether the four workers are currently on the same harness and model. A
   /// collapsed row may only speak for them when they agree.
   workersAgree: boolean;
-  /// Run the first `count` worker slots and turn the rest `off` (D-222, D-247).
+  /// Run `count` workers, 1 to `SEAT_CEILING` (D-247).
   setWorkerCount: (count: number) => void;
   /// The pre-fill per pane name, with its reason (D-248). Empty until it answers.
   picks: Record<string, SeatPick>;
@@ -255,7 +255,7 @@ export function useSeatPickers(target: string | null | undefined = null): SeatPi
         for (const seat of seats) {
           // An `off` seat stays off: the gate does not offer it (D-222).
           const slot = paneSlot(seat);
-          if (slot !== null && next.workers[slot - 1] === null) continue;
+          if (slot !== null && next.workers[slot - 1] == null) continue;
           const chosen = choose(seatOf(next, seat), seat);
           remember(seat, chosen);
           next = withSeat(next, seat, chosen);
@@ -289,7 +289,7 @@ export function useSeatPickers(target: string | null | undefined = null): SeatPi
     [onHarness],
   );
   const chooseWorkersHarness = useCallback(
-    (harness: string) => onHarness([...WORKER_SLOTS.map(workerPane)], harness),
+    (harness: string) => onHarness([...CEILING_SLOTS.map(workerPane)], harness),
     [onHarness],
   );
 
@@ -310,7 +310,7 @@ export function useSeatPickers(target: string | null | undefined = null): SeatPi
     onModel,
   ]);
   const chooseWorkersModel = useCallback(
-    (model: string) => onModel([...WORKER_SLOTS.map(workerPane)], model),
+    (model: string) => onModel([...CEILING_SLOTS.map(workerPane)], model),
     [onModel],
   );
 
@@ -336,8 +336,9 @@ export function useSeatPickers(target: string | null | undefined = null): SeatPi
         if (current === null) return current;
         const live = current.seats.workers.filter((w): w is SeatChoice => w !== null);
         const template = live[live.length - 1] ?? current.seats.orch;
-        const workers = current.seats.workers.map((was, at) =>
-          at < count ? (was ?? { ...template }) : null,
+        const workers = Array.from(
+          { length: count },
+          (_, at) => current.seats.workers[at] ?? { ...template },
         );
         const next = { ...current.seats, workers };
         push(next);
@@ -388,7 +389,7 @@ function restore(gate: GateState, remembered: Remembered): FleetSeats | null {
     const harness = remembered.harness[seat];
     if (harness === undefined || !known.has(harness)) continue;
     const slot = paneSlot(seat);
-    if (slot !== null && seats.workers[slot - 1] === null) continue;
+    if (slot !== null && seats.workers[slot - 1] == null) continue;
     const was = seatOf(seats, seat);
     const perSeat = remembered.model[seat] ?? {};
     const model = harness in perSeat ? perSeat[harness] : SEAT_DEFAULT;

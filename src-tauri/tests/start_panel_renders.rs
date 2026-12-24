@@ -70,3 +70,18 @@ fn a_seat_shows_the_prefills_reason_until_the_operator_changes_it() {
     assert_eq!(markup(&all, "why_changed"), "your pick");
     assert_eq!(markup(&all, "why_none"), "(none)");
 }
+
+#[test]
+fn the_worker_stepper_runs_to_the_seat_ceiling() {
+    let Some(all) = rendered() else { return };
+    let more = |m: &str| {
+        let at = m.find(r#"aria-label="one more worker""#).expect("a + button");
+        let tag = &m[m[..at].rfind('<').unwrap()..at + m[at..].find('>').unwrap()];
+        tag.contains("disabled")
+    };
+    let four = markup(&all, "sheet_four");
+    assert!(!more(&four), "four workers can grow:\n{four}");
+    let eight = markup(&all, "sheet_eight");
+    assert!(more(&eight), "eight is the ceiling (D-247):\n{eight}");
+    assert!(eight.contains("worker 8"), "{eight}");
+}

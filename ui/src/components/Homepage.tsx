@@ -6,7 +6,7 @@ import { fetchNextConfig, gateHosts, gateLimits, newTarget, pickTarget } from ".
 import {
   DEFAULT_YOUR_LOGIN,
   ORCH,
-  WORKER_SLOTS,
+  SEAT_CEILING,
   canTakeASeat,
   workerPane,
   type FleetConfig,
@@ -345,7 +345,7 @@ interface FleetSheetProps {
 
 /// "change": seats, worker count and, on request, models. Network and limits join later
 /// (D-263, D-259). A stand-in for S5's sheet primitive.
-function FleetSheet({ gate, network, pickers, setups, onScoreboard, onClose }: FleetSheetProps) {
+export function FleetSheet({ gate, network, pickers, setups, onScoreboard, onClose }: FleetSheetProps) {
   const [showModels, setShowModels] = useState(false);
   const workers = gate.seats.workers;
   const count = workers.filter((s) => s !== null).length;
@@ -374,8 +374,8 @@ function FleetSheet({ gate, network, pickers, setups, onScoreboard, onClose }: F
           showFacts={false}
           aside={whyFor(pickers.picks[ORCH], gate.seats.orch)}
         />
-        {WORKER_SLOTS.map((slot) => {
-          const seat = workers[slot - 1];
+        {workers.map((seat, at) => {
+          const slot = at + 1;
           if (!seat) return null;
           return (
             <SeatRow
@@ -409,7 +409,7 @@ function FleetSheet({ gate, network, pickers, setups, onScoreboard, onClose }: F
         <button
           className="start__btn"
           aria-label="one more worker"
-          disabled={count >= WORKER_SLOTS.length}
+          disabled={count >= SEAT_CEILING}
           onClick={() => pickers.setWorkerCount(count + 1)}
         >
           +
