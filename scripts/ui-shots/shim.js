@@ -49,6 +49,8 @@
     fleet_config: () => fx.config,
     fleet_next_config: () => fx.config,
     fleet_gate: () => fx.gate,
+    fleet_gate_hosts: () => [],
+    fleet_seat_picks: () => ({}),
     fleet_set_seats: () => fx.gate,
     fleet_pick_target: () => null,
     fleet_set_target: (a) => a.path,
@@ -194,9 +196,9 @@
   };
 
   async function drive() {
-    await until(() => document.querySelector(".homepage__start"), "the start gate");
+    await until(() => document.querySelector(".start__primary"), "the start gate");
     if (view !== "gate" && !q.get("focus")) {
-      document.querySelector(".homepage__start").click();
+      document.querySelector(".start__primary").click();
       await until(() => document.querySelector(".terminal-host"), "launch");
       await wait(600);
       const rail = view.startsWith("task-") || view === "task" ? "tasks" : view;

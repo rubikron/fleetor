@@ -174,6 +174,13 @@ const events = [
     tail: "test event_id::stable_across_retries ... ok\n\ntest result: ok. 3 passed; 0 failed",
   }),
   chain(8, "worker-2", ago(25), { entry: "reviewed", met: true, reason: "Retried deliveries keep the same id.", requested: true }),
+
+  // worker-5 is a seat orch added mid-run (D-247).
+  chain(9, "orch", ago(16), {
+    entry: "opened",
+    block: block("task", "Dead letters can be replayed from the admin page", { parent: 4 }),
+  }),
+  chain(9, "worker-5", ago(15), { entry: "taken-up", note: null, files: ["admin/dead_letters.rs"], approach: "reuse the delivery worker" }),
 ];
 
 const closeNow = [3, 5, 8].map((task, i) => chain(task, "orch", ago(4 - i), { entry: "status", status: "done", note: null }));

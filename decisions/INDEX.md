@@ -262,6 +262,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-327](D-327.md) | WP-41 | alive | the briefs carry `<!-- section:NAME -->` markers for order, limits and diagrams; render drops the marker lines |
 | [D-328](D-328.md) | WP-41 | alive | the stage strip is claimed › receipt › integration › trunk in ink; Integration states drop review; a task page never ticks criteria |
 | [D-329](D-329.md) | WP-40 | alive | `fleet seat add` is orch's tenth verb; the app appends slot len+1 up to the ceiling; an added seat copies the last live worker until `pick_seat` lands |
+| [D-332](D-332.md) | WP-40 | alive | the Tasks owner chips are anyone, unowned, orch, each worker that owns a task here, and operator |
 | [D-360](D-360.md) | WP-43 | alive | the first screen is a folder and Start; the goal is the operator's first message in orch's chat (amends D-250) |
 | [D-361](D-361.md) | WP-43 | alive | no scout mode: workers start with write access in their own worktrees; approval changes no permissions (amends D-250) |
 | [D-362](D-362.md) | WP-43 | alive | every fleet lives in a fleetor-owned clone under ~/.fleetor/projects; the operator's folder is untouched until landing |

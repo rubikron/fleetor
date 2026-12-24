@@ -12,7 +12,7 @@ import { NEVER_TAKEN_UP_MS, assignedAt, elapsed, evidence, monitorFlags } from "
 import { ago, inFlight, isStale, landedThisRun, lastActivity, nowList, staleText } from "../fleet/now";
 import { declaredFiles, overlapsFor } from "../fleet/overlap";
 import { useStageGit, type StageGit } from "../fleet/stages";
-import { WORKER_SLOTS, workerPane, type ChainEvent, type PaneId, type PaneIdentityMap, type StageFact, type TaskStatus, type TimelineExtra } from "../fleet/types";
+import { paneSlot, workerPane, type ChainEvent, type PaneId, type PaneIdentityMap, type StageFact, type TaskStatus, type TimelineExtra } from "../fleet/types";
 import type { TaskStoreInfo } from "../fleet/useFleet";
 import { NewForm } from "./TaskForm";
 import { TaskPage, type Mode } from "./TaskPage";
@@ -64,13 +64,23 @@ const TABS: [TaskFilter, string][] = [
 
 /// `any`, `unowned`, or a pane.
 export type OwnerFilter = "any" | "unowned" | PaneId;
-const OWNERS: [OwnerFilter, string][] = [
-  ["any", "anyone"],
-  ["unowned", "unowned"],
-  ["orch", "orch"],
-  ...WORKER_SLOTS.map(workerPane).map((p): [OwnerFilter, string] => [p, p]),
-  ["operator", "operator"],
-];
+/// One chip per worker that owns a task here, so any seat count fits (D-247).
+/// The selected worker keeps its chip after its last task moves on.
+function ownerOptions(board: TaskRecord[], selected: OwnerFilter): [OwnerFilter, string][] {
+  const slots = new Set<number>();
+  for (const pane of [...board.map((r) => r.owner?.pane), selected]) {
+    const slot = pane ? paneSlot(pane as PaneId) : null;
+    if (slot !== null) slots.add(slot);
+  }
+  const workers = [...slots].sort((a, b) => a - b).map(workerPane);
+  return [
+    ["any", "anyone"],
+    ["unowned", "unowned"],
+    ["orch", "orch"],
+    ...workers.map((p): [OwnerFilter, string] => [p, p]),
+    ["operator", "operator"],
+  ];
+}
 
 /// `this` keeps what has an entry from the live run.
 export type RunFilter = "any" | "this";
@@ -479,7 +489,7 @@ export function TaskBoard({
           <div className="tasks__filters">
             <span className="tasks__filter">
               <span className="tasks__filter-label">Owner</span>
-              <Chips label="filter tasks by owner" options={OWNERS} value={nowOwner} onChange={setNowOwner} dashed="unowned" />
+              <Chips label="filter tasks by owner" options={ownerOptions(board, nowOwner)} value={nowOwner} onChange={setNowOwner} dashed="unowned" />
             </span>
           </div>
           {flying.length === 0 ? (
@@ -509,7 +519,7 @@ export function TaskBoard({
           <div className="tasks__filters">
             <span className="tasks__filter">
               <span className="tasks__filter-label">Owner</span>
-              <Chips label="filter tasks by owner" options={OWNERS} value={owner} onChange={setOwner} dashed="unowned" />
+              <Chips label="filter tasks by owner" options={ownerOptions(board, owner)} value={owner} onChange={setOwner} dashed="unowned" />
             </span>
             {thisRun && (
               <span className="tasks__filter">
