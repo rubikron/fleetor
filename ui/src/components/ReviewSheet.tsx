@@ -1,4 +1,4 @@
-// The after-run review (WP-45, D-256, D-403; look per S1's hi-fi, D-305).
+// The after-run review (WP-45, D-256, D-403; look per the approved spec, D-307).
 // Evidence in "order against outcome", every verdict once in "outcome and process".
 
 import { useState, type ReactNode } from "react";
@@ -93,10 +93,10 @@ function Editor({ finding, onSave, onCancel }: { finding: Finding; onSave: (text
       </label>
       {error && <span className="rv-error">{error}</span>}
       <span className="rv-editor__acts">
-        <button className="rv-btn rv-btn--quiet" onClick={onCancel}>
+        <button className="rv-btn" onClick={onCancel}>
           Cancel
         </button>
-        <button className="rv-btn" onClick={save} disabled={saving || !text.trim()}>
+        <button className="rv-btn rv-btn--accent" onClick={save} disabled={saving || !text.trim()}>
           Save standing order
         </button>
       </span>
@@ -169,7 +169,7 @@ function Standing({ orders }: { orders: StandingOrders }) {
                   {o.check ? ", " : ""}from run {o.from_run}
                 </span>
               </span>
-              <button className="rv-btn rv-btn--quiet" onClick={() => void orders.retire(o.id)}>
+              <button className="rv-btn" onClick={() => void orders.retire(o.id)}>
                 Retire
               </button>
             </li>
@@ -196,9 +196,9 @@ export function ReviewContent({
 
       {review && (
         <div className="rv-body">
-          <section className="rv-sec">
-            <h4>
-              The order{review.order?.shelved && <span className="rv-h-sub">Shelved before building.</span>}
+          <div className="rv-col">
+            <h4 className="rv-label">
+              The order{review.order?.shelved && <span className="rv-label__sub">Shelved before building.</span>}
             </h4>
             {review.order ? (
               <dl className="rv-order">
@@ -228,12 +228,9 @@ export function ReviewContent({
             ) : (
               <p className="rv-dim">This run had no order, so its goals stand in for the end state.</p>
             )}
-          </section>
 
-          <section className="rv-sec">
-            <h4>
-              Order against outcome <span className="rv-h-sub">{summary(review)}</span>
-            </h4>
+            <h4 className="rv-label">Order against outcome</h4>
+            <p className="rv-summary">{summary(review)}</p>
             <ul className="rv-rows">
               {review.rows.map((row) => (
                 <li key={row.id} className={`rv-row ${row.outcome === "gap" ? "rv-row--gap" : ""}`}>
@@ -247,10 +244,8 @@ export function ReviewContent({
                 </li>
               ))}
             </ul>
-          </section>
 
-          <section className="rv-sec">
-            <h4>Outcome and process, side by side</h4>
+            <h4 className="rv-label">Outcome and process, side by side</h4>
             <table className="rv-rate">
               <thead>
                 <tr>
@@ -272,10 +267,8 @@ export function ReviewContent({
                 ))}
               </tbody>
             </table>
-          </section>
 
-          <section className="rv-sec">
-            <h4>Findings</h4>
+            <h4 className="rv-label">Findings</h4>
             <Findings findings={review.findings} orders={orders} />
             <p className="rv-counts">
               {countLine(review.counts).map(([label, n]) => (
@@ -285,7 +278,7 @@ export function ReviewContent({
               ))}
             </p>
             {orders && <Standing orders={orders} />}
-          </section>
+          </div>
         </div>
       )}
     </div>

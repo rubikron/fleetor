@@ -93,7 +93,12 @@ document.addEventListener("DOMContentLoaded", () => {
       return { latest_seq: fx.feed.length };
     },
     run_review: () => ({ ...fx.review, sittings: Number(q.get("sittings") || 1) }),
-    land_preview: () => fx.landStates[q.get("land") || (view === "review-land" ? "conflict" : "ready")],
+    land_preview: () => {
+      const st = q.get("land") || (view === "review-land" ? "conflict" : "ready");
+      if (st === "checking") return new Promise(() => {});
+      return fx.landStates[st === "busy" ? "ready" : st];
+    },
+    land_run: () => new Promise(() => {}),
     standing_orders_list: () => fx.standing,
     runs_list: () => (q.get("norun") ? [] : launched ? fx.runs : fx.runs.filter((r) => r.state !== "running")),
     run_events: () => [],
@@ -375,6 +380,10 @@ document.addEventListener("DOMContentLoaded", () => {
         if (view === "review-land") {
           (await until(() => byText(".sheet .rv-btn", "Make standing order"), "Make standing order")).click();
           await until(() => document.querySelector(".sheet .land--refused"), "a refused Land");
+        }
+        if (q.get("land") === "busy") {
+          (await until(() => byText(".sheet .land__btn", "Land to trunk"), "Land to trunk")).click();
+          await until(() => byText(".sheet .land__btn", "Landing…"), "Landing…");
         }
         if (view === "review-share") {
           (await until(() => byText(".sheet__head .btn", "Share card"), "Share card")).click();
