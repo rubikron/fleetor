@@ -21,7 +21,7 @@
 // `setSeats` is the settled fleet, already fallen back and already judged.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { fetchGate, setSeats } from "../fleet/api";
+import { fetchGate, seatPicks, setSeats } from "../fleet/api";
 import {
   ORCH,
   WORKER_SLOTS,
@@ -33,6 +33,7 @@ import {
   type HarnessOffer,
   type PaneId,
   type SeatChoice,
+  type SeatPick,
 } from "../fleet/types";
 
 const STORAGE_KEY = "fleetor:seat-pickers";
@@ -68,9 +69,15 @@ const LEGACY_PLAN = ":plan";
 /// The same validated-read pattern `useSidebarCollapse` uses and for the same reason: a
 /// corrupt, missing, or stale value must fall back to the current default and never
 /// throw or wedge the app.
-function readRemembered(): Remembered {
+/// Overrides are remembered per folder (D-248), so a pick made for one repo never
+/// fights the pre-fill in another.
+function storageKey(target: string | null): string {
+  return target ? `${STORAGE_KEY}:${target}` : STORAGE_KEY;
+}
+
+function readRemembered(target: string | null): Remembered {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey(target));
     if (raw === null) return NOTHING_REMEMBERED;
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null) return NOTHING_REMEMBERED;
@@ -101,9 +108,9 @@ function readRemembered(): Remembered {
   }
 }
 
-function writeRemembered(remembered: Remembered): void {
+function writeRemembered(target: string | null, remembered: Remembered): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(remembered));
+    window.localStorage.setItem(storageKey(target), JSON.stringify(remembered));
   } catch {
     /* best-effort persistence only; the gate still works for this session */
   }
@@ -155,10 +162,25 @@ export interface SeatPickers {
   workersAgree: boolean;
   /// Run the first `count` worker slots and turn the rest `off` (D-222, D-247).
   setWorkerCount: (count: number) => void;
+  /// The pre-fill per pane name, with its reason (D-248). Empty until it answers.
+  picks: Record<string, SeatPick>;
 }
 
-export function useSeatPickers(): SeatPickers {
+/// The gate's seats with the pre-fill applied; `off` seats stay off.
+function prefill(gate: GateState, picks: Record<string, SeatPick>): FleetSeats {
+  if (gate.from_spec) return gate.seats;
+  const as = (p: SeatPick | undefined, was: SeatChoice) =>
+    p ? { harness: p.harness, model: p.model } : was;
+  return {
+    orch: as(picks[ORCH], gate.seats.orch),
+    workers: gate.seats.workers.map((w, at) => (w === null ? null : as(picks[workerPane(at + 1)], w))),
+  };
+}
+
+/// `target` is the folder the next fleet runs on; `undefined` waits for it to be known.
+export function useSeatPickers(target: string | null | undefined = null): SeatPickers {
   const [gate, setGate] = useState<GateState | null>(null);
+  const [picks, setPicks] = useState<Record<string, SeatPick>>({});
   const [loading, setLoading] = useState(true);
   const [rechecking, setRechecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -169,17 +191,17 @@ export function useSeatPickers(): SeatPickers {
   // places — a restored choice the gate showed and never sent would be the exact
   // gate-promises-one-fleet-spawns-another M15 refuses.
   useEffect(() => {
+    if (target === undefined) return;
     let live = true;
     void (async () => {
       try {
         const answered = await fetchGate();
+        const offered = await seatPicks().catch(() => ({}) as Record<string, SeatPick>);
         if (!live) return;
-        const restored = restore(answered, readRemembered());
-        // The whole answer replaces the whole answer. `setSeats` returns a
-        // `GateState`, so what is displayed after a restore is the backend's own
-        // reading of the restored fleet — including whether it may start at all and
-        // whether a remembered model survived the vendor's current catalog (#36).
-        const settled = restored === null ? answered : await setSeats(restored);
+        setPicks(offered);
+        const filled = { ...answered, seats: prefill(answered, offered) };
+        const seats = restore(filled, readRemembered(target)) ?? filled.seats;
+        const settled = answered.from_spec ? answered : await setSeats(seats);
         if (!live) return;
         setGate(settled);
       } catch (e) {
@@ -191,7 +213,7 @@ export function useSeatPickers(): SeatPickers {
     return () => {
       live = false;
     };
-  }, []);
+  }, [target]);
 
   const push = useCallback(
     (next: FleetSeats) => {
@@ -214,12 +236,16 @@ export function useSeatPickers(): SeatPickers {
     [],
   );
 
-  const remember = useCallback((seat: PaneId, choice: SeatChoice) => {
-    const remembered = readRemembered();
-    remembered.harness[seat] = choice.harness;
-    remembered.model[seat] = { ...remembered.model[seat], [choice.harness]: choice.model };
-    writeRemembered(remembered);
-  }, []);
+  const remember = useCallback(
+    (seat: PaneId, choice: SeatChoice) => {
+      const folder = target ?? null;
+      const remembered = readRemembered(folder);
+      remembered.harness[seat] = choice.harness;
+      remembered.model[seat] = { ...remembered.model[seat], [choice.harness]: choice.model };
+      writeRemembered(folder, remembered);
+    },
+    [target],
+  );
 
   const change = useCallback(
     (seats: PaneId[], choose: (was: SeatChoice, seat: PaneId) => SeatChoice) => {
@@ -243,7 +269,7 @@ export function useSeatPickers(): SeatPickers {
 
   const onHarness = useCallback(
     (seats: PaneId[], harness: string) => {
-      const remembered = readRemembered();
+      const remembered = readRemembered(target ?? null);
       change(seats, (was, seat) => {
         if (was.harness === harness) return was;
         // **M3, and this is the whole of it.** The model this seat last ran on
@@ -322,6 +348,7 @@ export function useSeatPickers(): SeatPickers {
   );
 
   return {
+    picks,
     setWorkerCount,
     gate,
     loading,

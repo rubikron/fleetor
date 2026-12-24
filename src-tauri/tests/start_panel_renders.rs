@@ -57,3 +57,11 @@ fn with_no_cli_installed_the_setup_message_replaces_start() {
     assert!(m.contains("codex login"), "{m}");
     assert!(m.contains("Check again"), "{m}");
 }
+
+#[test]
+fn a_seat_shows_the_prefills_reason_until_the_operator_changes_it() {
+    let Some(all) = rendered() else { return };
+    assert_eq!(markup(&all, "why_kept"), "spread across your plans");
+    assert_eq!(markup(&all, "why_changed"), "your pick");
+    assert_eq!(markup(&all, "why_none"), "(none)");
+}

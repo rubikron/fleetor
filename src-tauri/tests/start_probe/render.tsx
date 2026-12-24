@@ -2,7 +2,7 @@
 // the real `StartPanel` in each first-screen state and prints the markup; it asserts nothing.
 
 import { renderToStaticMarkup } from "react-dom/server";
-import { StartPanel, type StartPanelProps } from "../../../ui/src/components/Homepage";
+import { StartPanel, whyFor, type StartPanelProps } from "../../../ui/src/components/Homepage";
 import type { FleetConfig, GateState, HarnessOffer } from "../../../ui/src/fleet/types";
 
 const RUNNABLE: HarnessOffer = {
@@ -81,6 +81,9 @@ process.stdout.write(
       ready: panel({ config: config({}) }),
       dirty: panel({ config: config({ dirty: 2 }) }),
       none_installed: panel({ config: config({}), gate: GATE_NONE }),
+      why_kept: whyFor({ harness: "alpha-cli", model: null, why: "spread across your plans" }, seat) ?? "",
+      why_changed: whyFor({ harness: "beta-cli", model: null, why: "spread across your plans" }, seat) ?? "",
+      why_none: whyFor(undefined, seat) ?? "(none)",
     },
     null,
     2,

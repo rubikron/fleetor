@@ -26,6 +26,7 @@
 //! bootstrap and held on [`Fleet`]. This module keeps the store, the bus, the hub,
 //! the target, the operator's composer and the run commands.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -763,6 +764,8 @@ pub struct GateHold {
     /// The seats came from `--launch` (D-221), so the UI must not restore remembered
     /// picks over them.
     from_spec: AtomicBool,
+    /// The last pre-fill the gate offered, recorded with the run it launches (D-248).
+    picks: Mutex<BTreeMap<String, crate::seat_pick::Pick>>,
 }
 
 impl GateHold {
@@ -1430,6 +1433,10 @@ fn build(
         parent,
         Some((&clone, &integration)),
     );
+    if reopened.is_none() {
+        let picked = gate.picks.lock().map(|p| p.clone()).unwrap_or_default();
+        runs::record_picked(&dir, picked);
+    }
     context.sessions = sessions.clone();
     // A pure function of the target (R26): the spawn path renders briefs from a
     // worktree and cannot recover the target from one.
@@ -2512,6 +2519,39 @@ pub fn fleet_gate(
     }
 
     Ok(answer(&gate, &readings))
+}
+
+/// The D-248 pre-fill: orch then one pick per worker slot, each with its reason.
+#[tauri::command(async)]
+pub fn fleet_seat_picks(
+    state: State<'_, FleetState>,
+    gate: State<'_, Arc<GateHold>>,
+) -> Result<BTreeMap<String, crate::seat_pick::Pick>, String> {
+    let (readings, _) = gate.harnesses.read();
+    let available: Vec<crate::seat_pick::Available> = readings
+        .iter()
+        .filter(|r| r.login.can_take_a_seat())
+        .map(|r| crate::seat_pick::Available {
+            name: r.harness.name.to_string(),
+            orchestrator: r.harness.takes_the_operators_seat(),
+        })
+        .collect();
+    let all = fleetor_core::scoreboard::Filter { repo: None, since_ms: None };
+    let view = with_live_run(&state, |live, runs| {
+        crate::scoreboard::setups_cached(crate::scoreboard::cache(), runs, live, &all)
+    })?;
+    let slots = fleetor_core::pane::WORKER_SLOTS;
+    let mut picks = BTreeMap::new();
+    if let Some((orch, workers)) =
+        crate::seat_pick::auto_seats(&available, &view.setups.rows, slots.len())
+    {
+        picks.insert(PaneId::Orch.to_string(), orch);
+        for (slot, pick) in slots.iter().zip(workers) {
+            picks.insert(PaneId::Worker(*slot).to_string(), pick);
+        }
+    }
+    *gate.picks.lock().map_err(|e| e.to_string())? = picks.clone();
+    Ok(picks)
 }
 
 /// Record what the operator picked, and answer with **the whole gate** read back.

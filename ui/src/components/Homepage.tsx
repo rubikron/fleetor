@@ -11,6 +11,8 @@ import {
   workerPane,
   type FleetConfig,
   type GateState,
+  type SeatChoice,
+  type SeatPick,
   type SetupsView,
 } from "../fleet/types";
 import type { RunsView } from "../fleet/useRuns";
@@ -155,6 +157,12 @@ export function StartPanel({
   );
 }
 
+/// The pre-fill's reason while the seat still holds it; "your pick" once it was changed.
+export function whyFor(pick: SeatPick | undefined, seat: SeatChoice): string | undefined {
+  if (!pick) return undefined;
+  return pick.harness === seat.harness && pick.model === seat.model ? pick.why : "your pick";
+}
+
 interface FleetSheetProps {
   gate: GateState;
   pickers: SeatPickers;
@@ -192,6 +200,7 @@ function FleetSheet({ gate, pickers, setups, onScoreboard, onClose }: FleetSheet
           orchestrator
           showModel={showModels}
           showFacts={false}
+          aside={whyFor(pickers.picks[ORCH], gate.seats.orch)}
         />
         {WORKER_SLOTS.map((slot) => {
           const seat = workers[slot - 1];
@@ -209,6 +218,7 @@ function FleetSheet({ gate, pickers, setups, onScoreboard, onClose }: FleetSheet
               onScoreboard={onScoreboard}
               showModel={showModels}
               showFacts={false}
+              aside={whyFor(pickers.picks[workerPane(slot)], seat)}
             />
           );
         })}
@@ -261,7 +271,8 @@ export function Homepage({
   const [config, setConfig] = useState<FleetConfig | null>(null);
   const [pickError, setPickError] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
-  const pickers = useSeatPickers();
+  // The pre-fill and the remembered overrides are per folder (D-248).
+  const pickers = useSeatPickers(config ? config.target_path : pickError ? null : undefined);
   const setups = useGateSetups();
 
   const loadConfig = useCallback(() => {

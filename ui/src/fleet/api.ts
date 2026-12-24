@@ -24,6 +24,7 @@ import {
   type StageFact,
   type TaskSnapshot,
   type TimelineExtra,
+  type SeatPick,
 } from "./types";
 
 const FLEET_EVENT = "fleet://event";
@@ -65,6 +66,11 @@ export function fetchNextConfig(): Promise<FleetConfig> {
 
 /// Ask the operator for a repo to point the next fleet at. Resolves to `null` if the
 /// picker was dismissed.
+/// The D-248 pre-fill, keyed by pane name.
+export function seatPicks(): Promise<Record<string, SeatPick>> {
+  return invoke<Record<string, SeatPick>>("fleet_seat_picks");
+}
+
 export function newTarget(): Promise<string | null> {
   return invoke<string | null>("fleet_new_target");
 }

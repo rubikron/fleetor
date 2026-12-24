@@ -161,6 +161,13 @@ export interface SeatChoice {
 /// Five seats. **The two judges are absent and there is no field for them** — a
 /// judge running the same harness as the judged is a variable this arc does not
 /// introduce, and the absence is structural on both sides of the wire.
+/// The gate's pre-fill for one seat and why (D-248).
+export interface SeatPick {
+  harness: string;
+  model: string | null;
+  why: string;
+}
+
 export interface FleetSeats {
   orch: SeatChoice;
   /// `null` is an `off` seat (D-222), set only by a launch spec.
