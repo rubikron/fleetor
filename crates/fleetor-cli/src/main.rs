@@ -162,6 +162,10 @@ enum Command {
     },
     /// Who exists and whether they are live.
     Roster,
+    /// Operator only, debug builds (D-369): answer a needs-you item, as its button
+    /// does: `fleet resolve limit:spend raise-40`.
+    #[command(hide = true)]
+    Resolve { key: String, choice: String },
     /// Your own pane name.
     Whoami,
 }
@@ -196,6 +200,16 @@ enum OrderCmd {
     Approve {
         #[arg(long)]
         draft: Option<u64>,
+    },
+    /// Operator only, debug builds (D-369): Accept or Reject amendment `n`.
+    #[command(hide = true)]
+    Decide {
+        #[arg(long)]
+        n: u64,
+        #[arg(long, conflicts_with = "reject", required_unless_present = "reject")]
+        accept: bool,
+        #[arg(long)]
+        reject: bool,
     },
 }
 
@@ -498,6 +512,10 @@ fn run() -> Result<ExitCode> {
         Command::Order { action: OrderCmd::Approve { draft } } => {
             Op::Order { action: OrderAction::Approve { draft } }
         }
+        Command::Order { action: OrderCmd::Decide { n, accept, .. } } => {
+            Op::Order { action: OrderAction::Decide { n, accept } }
+        }
+        Command::Resolve { key, choice } => Op::Resolve { key, choice },
         Command::Roster => Op::Roster,
         Command::Whoami => unreachable!("handled above"),
     };
@@ -1242,17 +1260,38 @@ mod tests {
     use clap::CommandFactory;
 
     /// The briefs teach exactly these verbs. If a subcommand is renamed here and
-    /// nowhere else, every pane in the fleet is taught a command that exits 2.
+    /// nowhere else, every pane in the fleet is taught a command that exits 2. The
+    /// operator's hidden test acts (D-346, D-369) are not taught.
     #[test]
     fn the_subcommands_are_exactly_the_verbs_the_briefs_teach() {
-        let names: Vec<String> =
-            Cli::command().get_subcommands().map(|c| c.get_name().to_string()).collect();
+        let names: Vec<String> = Cli::command()
+            .get_subcommands()
+            .filter(|c| !c.is_hide_set())
+            .map(|c| c.get_name().to_string())
+            .collect();
         assert_eq!(names, fleetor_core::brief::VERBS.to_vec());
     }
 
     /// The operator's order acts parse for the test runner but are never taught (D-346).
     #[test]
     fn the_operator_order_acts_are_hidden() {
+        let cli =
+            Cli::try_parse_from(["fleet", "order", "decide", "--n", "2", "--accept"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Order { action: OrderCmd::Decide { n: 2, accept: true, reject: false } }
+        ));
+        assert!(Cli::try_parse_from(["fleet", "order", "decide", "--n", "2"]).is_err());
+        assert!(Cli::try_parse_from([
+            "fleet", "order", "decide", "--n", "2", "--accept", "--reject"
+        ])
+        .is_err());
+        let cli = Cli::try_parse_from(["fleet", "resolve", "limit:spend", "raise-40"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Resolve { ref key, ref choice } if key == "limit:spend" && choice == "raise-40"
+        ));
+        assert!(!Cli::command().render_help().to_string().contains("resolve"), "hidden");
         let cli = Cli::try_parse_from(["fleet", "order", "approve", "--draft", "3"]).unwrap();
         assert!(matches!(
             cli.command,

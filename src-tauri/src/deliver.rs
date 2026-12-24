@@ -182,6 +182,13 @@ pub fn spawn_delivery(
                 AppCommand::WithdrawNeedsYou { key } => {
                     let _ = crate::needs_you::withdraw(&key);
                 }
+                // Off this loop: a handler may call back into the hub (an amendment's
+                // Accept), and nothing here may wait on it (Tier 1.4).
+                AppCommand::ResolveNeedsYou { key, choice, ack } => {
+                    std::thread::spawn(move || {
+                        let _ = ack.send(crate::needs_you::resolve(&key, &choice, None));
+                    });
+                }
             }
         }
     });

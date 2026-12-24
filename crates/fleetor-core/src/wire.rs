@@ -116,6 +116,9 @@ pub enum Op {
     /// `fleet seat add --reason "…"` — orch only (D-247). → [`OpResult::Recorded`]
     /// naming the new pane; nothing is typed into it.
     Seat { action: SeatAction },
+    /// The operator's pick on a needs-you item, as its button does (D-380). Operator
+    /// only, debug builds (D-346, D-369). → [`OpResult::Recorded`] naming the key.
+    Resolve { key: String, choice: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

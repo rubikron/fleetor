@@ -70,6 +70,8 @@ pub enum AppCommand {
     RaiseNeedsYou { item: fleetor_core::needs_you::Item },
     /// The condition behind an open item went away without the operator.
     WithdrawNeedsYou { key: String },
+    /// The operator's pick on an open item (D-369); the app runs its handler.
+    ResolveNeedsYou { key: String, choice: String, ack: oneshot::Sender<Result<(), String>> },
 }
 
 /// The seat the app appended.
@@ -279,9 +281,29 @@ impl Hub {
             }
             Op::Order { action } => self.order.serve(self.store.as_ref(), &self.app, from, action),
             Op::Roster => self.roster().await,
+            Op::Resolve { key, choice } => self.resolve(from, key, choice).await,
             Op::Seat { action: SeatAction::Add { reason, asked_by } } => {
                 self.add_seat(from, reason, asked_by).await
             }
+        }
+    }
+
+    /// The operator's pick on a needs-you item; the app logs it and runs its handler.
+    async fn resolve(&self, from: PaneId, key: String, choice: String) -> OpResult {
+        if from != PaneId::Operator {
+            return OpResult::Error {
+                message: "only the operator answers a needs-you item".into(),
+            };
+        }
+        let (ack, rx) = oneshot::channel();
+        let command = AppCommand::ResolveNeedsYou { key: key.clone(), choice, ack };
+        if self.app.send(command).is_err() {
+            return OpResult::Error { message: APP_GONE.to_string() };
+        }
+        match rx.await {
+            Ok(Ok(())) => OpResult::Recorded { record_id: key },
+            Ok(Err(message)) => OpResult::Error { message },
+            Err(_) => OpResult::Error { message: APP_DROPPED.to_string() },
         }
     }
 

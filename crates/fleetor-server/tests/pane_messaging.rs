@@ -77,6 +77,11 @@ fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writ
                 AppCommand::RaiseNeedsYou { item } => {
                     raised.lock().unwrap().push(item);
                 }
+                AppCommand::ResolveNeedsYou { key, ack, .. } => {
+                    let open = key == "limit:spend";
+                    let _ =
+                        ack.send(if open { Ok(()) } else { Err(format!("no open item `{key}`")) });
+                }
                 _ => {}
             }
         }
@@ -883,6 +888,29 @@ async fn a_slash_command_aimed_at_the_operator_is_refused_rather_than_attempted(
         store.events_since(0).unwrap().is_empty(),
         "a refusal before the delivery path is not a log entry",
     );
+}
+
+/// D-369: only the operator answers a needs-you item; the app's answer comes back.
+#[tokio::test]
+async fn only_the_operator_resolves_a_needs_you_item() {
+    let (transport, _store, writes, _) = start_hub_raising(all_live()).await;
+    let resolve = |key: &str| Op::Resolve { key: key.into(), choice: "raise-40".into() };
+    let mut orch = pane(&transport, PaneId::Orch).await;
+    let OpResult::Error { message } = orch.call(resolve("limit:spend")).await.unwrap() else {
+        panic!("orch must not answer for the operator")
+    };
+    assert!(message.contains("only the operator"), "{message}");
+
+    let mut operator = pane(&transport, PaneId::Operator).await;
+    assert_eq!(
+        operator.call(resolve("limit:spend")).await.unwrap(),
+        OpResult::Recorded { record_id: "limit:spend".into() }
+    );
+    let OpResult::Error { message } = operator.call(resolve("limit:time")).await.unwrap() else {
+        panic!("a closed item must be refused")
+    };
+    assert!(message.contains("no open item"), "{message}");
+    assert!(writes.lock().unwrap().is_empty(), "resolving types into nobody (D-110)");
 }
 
 fn seat_add(reason: &str, asked_by: Option<PaneId>) -> Op {

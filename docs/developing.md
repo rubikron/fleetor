@@ -100,6 +100,9 @@ a second terminal for a second fleet at `<worktree-name>-side`.
   `TAURI_CONFIG='{"build":{"devUrl":"http://localhost:5199"}}' cargo build` and run
   `npx vite --port 5199 --strictPort`.
 - `FLEET_SOCKET` for driving it is `$FLEETOR_TEST_ROOT/_shell/fleet.sock`.
+  As the operator (`FLEETOR_PANE=operator`, debug builds only), `fleet order approve`,
+  `fleet order decide --n N --accept` and `fleet resolve <key> <choice>` stand in for the
+  panel's buttons, e.g. `fleet resolve limit:time raise-60` (D-346, D-369).
 
 ## 3. Tests
 
