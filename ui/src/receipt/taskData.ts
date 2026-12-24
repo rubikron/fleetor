@@ -7,7 +7,6 @@ import type { TaskStoreInfo } from "../fleet/useFleet";
 import type { TaskCardData } from "./card";
 
 import { harnessName } from "../lib/names";
-export { harnessName };
 
 /// Null when the task has no receipt.
 export function taskCardData(

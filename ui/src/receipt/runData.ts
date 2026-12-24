@@ -1,7 +1,7 @@
 import type { LandState, ReceiptFact, Review } from "../fleet/review";
 import type { RunCard } from "../fleet/types";
 import type { RunCardData } from "./card";
-import { harnessName } from "./taskData";
+import { harnessName } from "../lib/names";
 
 const repoName = (target: string | null | undefined) =>
   target

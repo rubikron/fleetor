@@ -364,10 +364,11 @@ export function App() {
     unreadPanes,
   };
 
-  const orderState = useOrder();
+  const orderState = useOrder(stop);
   const order = orderState.order;
-  // The right panel is the order until it is approved, then the overview (WP-42).
-  const showOrder = started && order !== null && order.status !== "approved";
+  // The right panel is the order until it is approved, then the overview; a pending amendment brings it back (D-350).
+  const showOrder =
+    started && order !== null && (order.status !== "approved" || order.amendments.some((a) => a.status === "pending"));
   const lastArchived = runs.runs.find((r) => r.state === "archived");
   const panel = stopped ? (
     <Panel title="Run stopped">

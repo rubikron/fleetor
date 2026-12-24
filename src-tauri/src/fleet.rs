@@ -4704,6 +4704,30 @@ mod tests {
         assert!(said, "the fallback is on the feed");
     }
 
+    /// A fresh run's manifest names its clone and its integration branch, which Land
+    /// merges from (D-362).
+    #[test]
+    fn a_fresh_runs_manifest_names_its_clone_and_integration_branch() {
+        let bench = Bench::new("manifest-branch");
+        bench.fresh();
+        let (run, sessions) = bench.ids();
+        bench.fresh();
+        let manifest: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(bench.runs_dir().join(&run).join("manifest.json")).unwrap(),
+        )
+        .unwrap();
+        let target = bench.placing().unwrap().2;
+        let want = placement::integration_branch(&target, &placement::SessionsId::new(&sessions));
+        assert_eq!(manifest["run"]["integration_branch"], want.as_str(), "{manifest}");
+        let clone = manifest["run"]["clone"].as_str().expect("the clone");
+        let ok = std::process::Command::new("git")
+            .args(["-C", clone, "rev-parse", "--verify", "-q", &format!("refs/heads/{want}")])
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok, "{want} exists in {clone}");
+    }
+
     /// **Rapid relaunches each archive cleanly** (story 36): one self-contained
     /// folder per run left, frozen to a single file.
     #[test]

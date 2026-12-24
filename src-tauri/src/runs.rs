@@ -114,6 +114,9 @@ pub struct RunRecord {
     /// before the clone, which does not reopen (D-447).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clone: Option<String>,
+    /// This fleet's integration branch in `clone` (D-362), which Land merges from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub integration_branch: Option<String>,
     /// The run this one was reopened from (WP-27, R1). Walked to build a lineage;
     /// History shows one row per lineage, the newest (R12).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -711,6 +714,7 @@ pub fn finish(shell: &Path, runs: &Path, id: &str) -> Vec<(NoticeLevel, String)>
             // run's own meta because neither is derivable from the log.
             record.sessions = meta.sessions.clone();
             record.clone = meta.clone.clone();
+            record.integration_branch = meta.integration_branch.clone();
             record.parent = meta.parent.clone();
             if let Err(e) = write_agent_view(&dir, &record, &meta.panes) {
                 notices.push((
@@ -1220,6 +1224,7 @@ fn bare_record(id: &str, meta: &LiveMeta) -> RunRecord {
         transcripts: 0,
         sessions: None,
         clone: None,
+        integration_branch: None,
         parent: None,
         reopened: 0,
         cannot_reopen: None,
@@ -1343,6 +1348,7 @@ fn digest_record(db: &Path, id: &str, target: Option<&str>) -> Result<RunRecord,
         transcripts: 0,
         sessions: None,
         clone: None,
+        integration_branch: None,
         parent: None,
         reopened: 0,
         cannot_reopen: None,

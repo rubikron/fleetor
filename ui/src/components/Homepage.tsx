@@ -18,6 +18,7 @@ import {
 } from "../fleet/types";
 import type { RunsView } from "../fleet/useRuns";
 import { useSeatPickers, type SeatPickers } from "../ui/useSeatPickers";
+import { harnessName } from "../lib/names";
 import { useGateSetups } from "../fleet/useScoreboard";
 import type { SetupKey } from "../fleet/setupHint";
 import { SeatRow } from "./StartGate";
@@ -55,9 +56,9 @@ function liveWorkers(gate: GateState) {
 export function fleetParts(gate: GateState): { orch: string; workers: number; harnesses: string } {
   const live = liveWorkers(gate);
   return {
-    orch: gate.seats.orch.harness,
+    orch: harnessName(gate.seats.orch.harness),
     workers: live.length,
-    harnesses: [...new Set(live.map((s) => s.harness))].join(", "),
+    harnesses: [...new Set(live.map((s) => harnessName(s.harness)))].join(", "),
   };
 }
 
@@ -214,7 +215,7 @@ export function StartPanel({
         </div>
       )}
 
-      {loggedIn.length > 0 && <p className="start__line">Logged in: {loggedIn.join(" · ")}</p>}
+      {loggedIn.length > 0 && <p className="start__line">Logged in: {loggedIn.map(harnessName).join(" · ")}</p>}
 
       {refusals.map((r) => (
         <p key={r.seat} className="start__error">
