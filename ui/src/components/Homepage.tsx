@@ -39,16 +39,26 @@ interface HomepageProps {
   onScoreboard?: (key: SetupKey) => void;
 }
 
-/// What Start does, in the operator's words (D-361, D-110).
-export const START_LINE =
-  "Orch and the workers start, each in its own worktree. Nobody acts until you message orch.";
+const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"];
 
-/// One line naming the fleet the gate will start.
-export function fleetLine(gate: GateState): string {
-  const live = gate.seats.workers.filter((s) => s !== null);
-  const harnesses = [...new Set(live.map((s) => s.harness))].join(", ");
-  const n = live.length;
-  return `orch ${gate.seats.orch.harness} · ${n} worker${n === 1 ? "" : "s"} ${harnesses}`;
+/// What Start does, in the operator's words (D-361, D-362, D-110).
+export function startLine(workers: number): string {
+  const n = COUNT[workers] ?? String(workers);
+  return `Orch and ${n} worker${workers === 1 ? "" : "s"} start in their own clone of this folder. Nobody acts until you message orch.`;
+}
+
+function liveWorkers(gate: GateState) {
+  return gate.seats.workers.filter((s) => s !== null);
+}
+
+/// The fleet line's parts: orch's harness, the worker count and their harnesses.
+export function fleetParts(gate: GateState): { orch: string; workers: number; harnesses: string } {
+  const live = liveWorkers(gate);
+  return {
+    orch: gate.seats.orch.harness,
+    workers: live.length,
+    harnesses: [...new Set(live.map((s) => s.harness))].join(", "),
+  };
 }
 
 /// The machine has no harness that can take a seat (D-194's state).
@@ -88,32 +98,58 @@ export function StartPanel({
   const refusals = gate?.verdict.refusals ?? [];
   const blocked = gate !== null && nothingRunnable(gate);
 
+  const parts = gate ? fleetParts(gate) : null;
+  const ready = !!folder && !!gate && refusals.length === 0 && !launching;
+  const loggedIn = gate ? gate.harnesses.filter(canTakeASeat).map((h) => h.name) : [];
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && e.metaKey && ready && !blocked) onStart();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ready, blocked, onStart]);
+
   return (
     <div className="start">
       <h1 className="start__heading">Open a folder</h1>
       <div className="start__folder">
-        <span className={`start__path mono${folder ? "" : " start__path--empty"}`}>
+        <span className={`start__field mono${folder ? "" : " start__field--empty"}`}>
           {folder || "No folder chosen"}
         </span>
-        {config?.branch && <span className="start__branch mono">{config.branch}</span>}
         <button className="start__btn" onClick={onChoose}>
-          Choose folder…
+          Choose…
         </button>
         <button className="start__btn" onClick={onNew}>
-          New folder…
+          New folder
         </button>
       </div>
 
       <div className="start__fleet">
-        <span className="start__fleet-text">
-          Fleet: {gate ? fleetLine(gate) : loading ? "checking your logins…" : "unavailable"}
-        </span>
+        {parts ? (
+          <span className="start__fleet-text">
+            Fleet · orch <span className="mono">{parts.orch}</span> · {parts.workers} worker
+            {parts.workers === 1 ? "" : "s"} <span className="mono">{parts.harnesses}</span>
+          </span>
+        ) : (
+          <span className="start__fleet-text">
+            Fleet · {loading ? "checking your logins…" : "unavailable"}
+          </span>
+        )}
         {gate && (
           <button className="start__link" onClick={onChange}>
             change
           </button>
         )}
       </div>
+
+      {config && config.dirty > 0 && (
+        <p className="start__dirty">
+          This folder has {config.dirty} uncommitted change{config.dirty === 1 ? "" : "s"}. The
+          fleet starts from your last commit
+          {config.head ? <code className="mono"> {config.head}</code> : null}; your edits stay here.
+        </p>
+      )}
 
       {blocked ? (
         <div className="start__setup">
@@ -125,24 +161,16 @@ export function StartPanel({
         </div>
       ) : (
         <div className="start__go">
-          <button
-            className="start__primary"
-            onClick={onStart}
-            disabled={!folder || !gate || refusals.length > 0 || launching}
-          >
-            Start
+          <button className="start__primary" onClick={onStart} disabled={!ready}>
+            Start <span className="start__kbd">⌘↩</span>
           </button>
-          <p className="start__line">{folder ? START_LINE : "Choose a folder to start."}</p>
+          <span className="start__line">
+            {folder && parts ? startLine(parts.workers) : "Choose a folder to start."}
+          </span>
         </div>
       )}
 
-      {config && config.dirty > 0 && (
-        <p className="start__dirty">
-          This folder has {config.dirty} uncommitted change{config.dirty === 1 ? "" : "s"}. The
-          fleet starts from your last commit
-          {config.head ? <span className="mono"> {config.head}</span> : null}; your edits stay here.
-        </p>
-      )}
+      {loggedIn.length > 0 && <p className="start__line">Logged in: {loggedIn.join(" · ")}</p>}
 
       {refusals.map((r) => (
         <p key={r.seat} className="start__error">

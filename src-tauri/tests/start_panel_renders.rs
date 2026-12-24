@@ -21,7 +21,7 @@ fn the_first_screen_has_no_goal_box_and_one_fleet_line() {
         let m = markup(&all, key);
         assert!(!m.contains("<textarea"), "`{key}` has a goal box (D-360):\n{m}");
         assert!(!m.contains("What are you taking on"), "`{key}` asks for the goal (D-360):\n{m}");
-        assert!(m.contains("Fleet: orch alpha-cli · 3 workers alpha-cli"), "`{key}`:\n{m}");
+        assert!(m.contains("Fleet · orch <span class=\"mono\">alpha-cli</span> · 3 worker"), "`{key}`:\n{m}");
         assert!(!m.contains("seat-row__model"), "`{key}` shows a model picker unasked:\n{m}");
     }
 }
@@ -31,12 +31,13 @@ fn start_waits_for_a_folder_and_says_what_it_does() {
     let Some(all) = rendered() else { return };
     let empty = markup(&all, "no_folder");
     assert!(empty.contains("No folder chosen"), "{empty}");
-    assert!(empty.contains("disabled=\"\">Start</button>"), "Start without a folder:\n{empty}");
+    assert!(empty.contains("disabled=\"\">Start <span"), "Start without a folder:\n{empty}");
 
     let ready = markup(&all, "ready");
     assert!(ready.contains("/Users/someone/code/my-repo"), "{ready}");
-    assert!(ready.contains("<button class=\"start__primary\">Start</button>"), "{ready}");
-    assert!(ready.contains("Nobody acts until you message orch."), "{ready}");
+    assert!(ready.contains("<button class=\"start__primary\">Start <span"), "{ready}");
+    assert!(ready.contains("Orch and three workers start in their own clone"), "{ready}");
+    assert!(ready.contains("Logged in: alpha-cli"), "{ready}");
     assert!(!ready.contains("uncommitted"), "a clean folder gets no note:\n{ready}");
 }
 
@@ -46,7 +47,7 @@ fn a_dirty_folder_gets_the_note_and_still_starts() {
     let m = markup(&all, "dirty");
     assert!(m.contains("2 uncommitted changes"), "{m}");
     assert!(m.contains("a3f9c21"), "names the commit the fleet starts from:\n{m}");
-    assert!(m.contains("<button class=\"start__primary\">Start</button>"), "not a blocker:\n{m}");
+    assert!(m.contains("<button class=\"start__primary\">Start <span"), "not a blocker:\n{m}");
 }
 
 #[test]
