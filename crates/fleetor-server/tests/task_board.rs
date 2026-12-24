@@ -1,7 +1,8 @@
 //! Goals and tasks over a real socket, against a dummy task store (D-100).
 //!
-//! Two pins carried from WP-05: task operations ask the app for nothing, and a
-//! `fleet send` is byte-identical whether the task store is empty or full.
+//! Two pins carried from WP-05: task operations ask the app for nothing (a
+//! needs-you change is a note, not an ask, D-330), and a `fleet send` is
+//! byte-identical whether the task store is empty or full.
 
 use fleetor_core::event::FleetEvent;
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState};
@@ -23,15 +24,29 @@ type Writes = Arc<Mutex<Vec<(PaneId, String)>>>;
 /// How many `AppCommand`s of any kind the app was asked to serve. The board must
 /// not move this number.
 type Asks = Arc<AtomicUsize>;
+/// Needs-you changes, raised key or `-key` for a withdrawal, in order.
+type Notes = Arc<Mutex<Vec<String>>>;
 
-fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writes, Asks) {
+fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writes, Asks, Notes) {
     let (tx, mut rx) = mpsc::unbounded_channel::<AppCommand>();
     let writes: Writes = Arc::new(Mutex::new(Vec::new()));
     let asks: Asks = Arc::new(AtomicUsize::new(0));
-    let (sink, counter) = (writes.clone(), asks.clone());
+    let notes: Notes = Arc::new(Mutex::new(Vec::new()));
+    let (sink, counter, noted) = (writes.clone(), asks.clone(), notes.clone());
     tokio::spawn(async move {
         let states: HashMap<PaneId, PaneState> = roster.iter().map(|e| (e.pane, e.state)).collect();
         while let Some(cmd) = rx.recv().await {
+            match &cmd {
+                AppCommand::RaiseNeedsYou { item } => {
+                    noted.lock().unwrap().push(item.key.clone());
+                    continue;
+                }
+                AppCommand::WithdrawNeedsYou { key } => {
+                    noted.lock().unwrap().push(format!("-{key}"));
+                    continue;
+                }
+                _ => {}
+            }
             counter.fetch_add(1, Ordering::Relaxed);
             let accept = |to: &PaneId, bytes: String| match states.get(to) {
                 Some(state) if state.accepts_input() => {
@@ -55,7 +70,7 @@ fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writ
             }
         }
     });
-    (tx, writes, asks)
+    (tx, writes, asks, notes)
 }
 
 struct Fleet {
@@ -67,6 +82,7 @@ struct Fleet {
     tasks: Arc<BroadcastStore>,
     writes: Writes,
     asks: Asks,
+    notes: Notes,
 }
 
 fn tempdir() -> PathBuf {
@@ -87,7 +103,7 @@ async fn start_hub_at(dir: &std::path::Path, run: &str, lineage: &str) -> Fleet 
     let store = Arc::new(SqliteStore::open_in_memory().unwrap());
     let tasks =
         Arc::new(BroadcastStore::new(Arc::new(SqliteStore::open(&dir.join("tasks.db")).unwrap())));
-    let (app, writes, asks) = spawn_app(roster);
+    let (app, writes, asks, notes) = spawn_app(roster);
     let hub = Hub::with_tasks(
         store.clone(),
         app,
@@ -96,7 +112,7 @@ async fn start_hub_at(dir: &std::path::Path, run: &str, lineage: &str) -> Fleet 
     );
     let listener = transport.bind().await.unwrap();
     tokio::spawn(hub.clone().serve(listener));
-    Fleet { transport, hub, store, tasks, writes, asks }
+    Fleet { transport, hub, store, tasks, writes, asks, notes }
 }
 
 async fn start_hub() -> Fleet {
@@ -584,6 +600,37 @@ async fn a_release_hands_the_task_on_with_all_four_fields() {
     assert_eq!(fleet.asks.load(Ordering::Relaxed), 0, "a release asks the app for nothing");
 }
 
+/// A release that trips the kill criterion raises `kill:<task>` once written; a
+/// refused one raises nothing, and taking the task up again withdraws it (D-330).
+#[tokio::test]
+async fn a_tripped_kill_criterion_needs_the_operator_until_the_task_is_taken_again() {
+    let fleet = start_hub().await;
+    let mut orch = pane(&fleet, PaneId::Orch).await;
+    let mut worker = pane(&fleet, PaneId::Worker(2)).await;
+    let task = number(orch.call(open_task("nested groups parse", None)).await.unwrap());
+    worker.call(set(task, TaskStatus::InProgress)).await.unwrap();
+    let killed = |place: Option<&str>| {
+        let mut op = release(task, "the parser", place, None);
+        let Op::Task { action: TaskAction::Release { killed, .. } } = &mut op else {
+            unreachable!()
+        };
+        *killed = true;
+        op
+    };
+
+    refusal(worker.call(killed(None)).await.unwrap());
+    worker.call(release(task, "the parser", Some("fleet/worker-2 @ a1b2c3d"), None)).await.unwrap();
+    worker.call(set(task, TaskStatus::InProgress)).await.unwrap();
+    assert!(fleet.notes.lock().unwrap().is_empty(), "a refused or ordinary release raises nothing");
+
+    worker.call(killed(Some("fleet/worker-2 @ a1b2c3d"))).await.unwrap();
+    worker.call(set(task, TaskStatus::InProgress)).await.unwrap();
+    let key = format!("kill:{task}");
+    assert_eq!(*fleet.notes.lock().unwrap(), vec![key.clone(), format!("-{key}")]);
+    assert_eq!(fleet.asks.load(Ordering::Relaxed), 0, "the board still asks the app for nothing");
+    assert!(fleet.writes.lock().unwrap().is_empty(), "and types into nobody (D-110)");
+}
+
 fn receipt(task: u64, commit: &str) -> Op {
     Op::Task {
         action: TaskAction::Receipt {
@@ -822,7 +869,7 @@ async fn the_task_pipe_replays_without_gaps_and_the_run_log_stays_empty() {
 #[tokio::test]
 async fn a_hub_without_a_task_store_refuses_task_operations() {
     let store = Arc::new(SqliteStore::open_in_memory().unwrap());
-    let (app, _writes, asks) = spawn_app(vec![]);
+    let (app, _writes, asks, _) = spawn_app(vec![]);
     let hub = Hub::new(store.clone(), app);
     for op in [open_goal("one grammar"), Op::Task { action: TaskAction::List }] {
         let why = refusal(hub.handle(PaneId::Orch, op).await);
