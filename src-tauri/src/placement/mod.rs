@@ -1386,6 +1386,30 @@ pub fn ensure_fleet(
     Ok(notices)
 }
 
+/// Everything one lineage owns in the clone, for delete (R15, D-362).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Footprint {
+    pub clone: PathBuf,
+    pub worktrees: Vec<PathBuf>,
+    pub branches: Vec<String>,
+}
+
+/// The clone, worktrees and branches `sessions` has on `target`, as they exist now.
+pub fn lineage_footprint(layout: &Layout, target: &Path, sessions: &SessionsId) -> Footprint {
+    let clone = layout.clone_root(target);
+    let dir = layout.fleet_worktrees(target, sessions);
+    let mut worktrees: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .map(|it| it.filter_map(|e| e.ok().map(|e| e.path())).collect())
+        .unwrap_or_default();
+    worktrees.sort();
+    let prefix = worker_branch_prefix(target, sessions);
+    let branches =
+        git_out(&clone, &["branch", "--format=%(refname:short)", "--list", &format!("{prefix}/*")])
+            .map(|out| out.lines().map(str::to_string).collect())
+            .unwrap_or_default();
+    Footprint { clone, worktrees, branches }
+}
+
 /// A worker's own checkout in the clone, created if it is not already there. A new
 /// worker branch starts from the fleet's integration branch; an existing one is
 /// checked out as it is, never reset.
@@ -2022,6 +2046,28 @@ mod tests {
             .output()
             .expect("git lists branches");
         String::from_utf8_lossy(&out.stdout).lines().map(str::to_string).collect()
+    }
+
+    #[test]
+    fn a_lineage_footprint_names_its_worktrees_and_branches_only() {
+        let target = loose_dir("footprint");
+        let layout = Layout::under(target.with_extension("fleet"));
+        let (a, b) = (SessionsId::new("a"), SessionsId::new("b"));
+        prepare(&layout, &target, &a);
+        prepare(&layout, &target, &b);
+        ensure_worktree(&layout, &target, 2, &a).expect("worker-2 of a");
+
+        let fp = lineage_footprint(&layout, &target, &a);
+        assert_eq!(fp.clone, layout.clone_root(&target));
+        assert_eq!(fp.worktrees.len(), 3, "orch, integration, worker-2: {:?}", fp.worktrees);
+        let mut want = vec![integration_branch(&target, &a), worker_branch(&target, &a, 2)];
+        want.sort();
+        let mut got = fp.branches.clone();
+        got.sort();
+        assert_eq!(got, want, "never b's branches");
+
+        let _ = std::fs::remove_dir_all(&target);
+        let _ = std::fs::remove_dir_all(layout.root());
     }
 
     /// D-362: a fleet lives in the clone. The operator's folder gains no branch and
