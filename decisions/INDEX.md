@@ -101,7 +101,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-091](D-091.md) | meta | alive | the orchestrator seat spawns `--permission-mode auto` |
 | [D-092](D-092.md) | meta | alive | the Critic and the Evaluator are removed from the product |
 | [D-094](D-094.md) | meta | alive | dev mode and the live-run snapshot helpers are removed |
-| [D-095](D-095.md) | WP-27 | amended by D-118 | a reopened run comes back on the harness, model and credential it recorded, not on what the gate holds |
+| [D-095](D-095.md) | WP-27 | amended by D-118, D-443 | a reopened run comes back on the harness, model and credential it recorded, not on what the gate holds |
 | [D-096](D-096.md) | meta | alive | panes wake at once: `pty_spawn` leaves the main thread, and placement alone is one at a time |
 | [D-097](D-097.md) | meta | alive | a pane's colour query is answered at the pty, by the registry, and xterm is told not to answer |
 | [D-098](D-098.md) | meta | alive | the wake waits for quiet first, and presses only a pane that will not settle by itself |
@@ -234,7 +234,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-254](D-254.md) | launch | alive | while a fleet runs, orch stays on the left and an overview fills the right: needs-you, goal progress, one row per seat; four actions |
 | [D-255](D-255.md) | launch | alive | each pane gets a Chat | Terminal toggle; chat is rendered from the session's transcript and input still goes to the real TUI; agents never run headless |
 | [D-256](D-256.md) | launch | alive | after a run, fLeetor assembles a review the operator reads; accepted findings become standing orders carried into the next order |
-| [D-257](D-257.md) | launch | alive | a returning user lands on the last run; Continue reopens the same fleet, so codex and opencode reopen and per-session worktrees become launch blockers |
+| [D-257](D-257.md) | launch | amended by D-440, D-441 | a returning user lands on the last run; Continue reopens the same fleet, so codex and opencode reopen and per-session worktrees become launch blockers |
 | [D-258](D-258.md) | launch | alive | the visual direction keeps D-208's warm identity and adds layers: canvas, panels and sheets; colour and motion only mean needs-you; screens start as mockups |
 | [D-259](D-259.md) | launch | alive | every block has one owner and an optional kill criterion; hard limits on spend, time and attempts are enforced by the harness; the order states a predicted result |
 | [D-260](D-260.md) | launch | alive | brief and orchestration changes are tuned on a private dev set with hidden tests, kept only if a held-out half improves, and frozen before any published measurement |
