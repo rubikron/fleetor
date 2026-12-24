@@ -94,6 +94,25 @@
     fleet_stop: () => null,
     needs_you_open: () => (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: 1 }] : []),
     needs_you_resolve: () => null,
+    fleet_activity: () => {
+      const now = Date.now(), m = (n) => now - n * 60000;
+      const ch = (n, pane, word) => ({ ts: m(n), pane, word });
+      return {
+        attention: [
+          ch(90, "orch", "working"), ch(84, "orch", "idle"), ch(68, "orch", "working"), ch(60, "orch", "idle"), ch(38, "orch", "working"), ch(30, "orch", "idle"),
+          ch(90, "worker-1", "working"), ch(50, "worker-1", "quiet"), ch(44, "worker-1", "working"),
+          ch(90, "worker-2", "working"), ch(62, "worker-2", "idle"), ch(56, "worker-2", "working"), ch(20, "worker-2", "idle"),
+          ch(90, "worker-3", "working"), ch(72, "worker-3", "quiet"), ch(60, "worker-3", "working"), ch(26, "worker-3", "idle"),
+          ch(90, "worker-4", "working"), ch(40, "worker-4", "working"), ch(18, "worker-4", "rate-limited"),
+        ],
+        messages: [
+          { seq: 1, at: m(68), from: "orch", to: "worker-1" },
+          { seq: 2, at: m(50), from: "worker-1", to: "worker-3" },
+          { seq: 3, at: m(38), from: "orch", to: "worker-2" },
+          { seq: 4, at: m(26), from: "worker-3", to: "orch" },
+        ],
+      };
+    },
     "plugin:window|available_monitors": () => [],
     "plugin:window|is_maximized": () => false,
     "plugin:window|outer_size": () => ({ width: 1500, height: 1000 }),
