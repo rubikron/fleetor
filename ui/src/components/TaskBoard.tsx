@@ -123,7 +123,7 @@ function Latest({ record }: { record: TaskRecord }) {
 type Tone = "wait";
 type Signal = { key: string; text: string; cls: string; tone?: Tone };
 
-const WAIT = "pill pill--wait";
+const WAIT = "task-row__aware";
 
 /// The last tag on the latest tagged comment.
 function latestTag(record: TaskRecord): string | null {
@@ -187,8 +187,6 @@ function signalsOf(record: TaskRecord, board: TaskRecord[], now: number, store: 
   return [...out.filter(aware), ...out.filter((s) => !aware(s))];
 }
 
-/// The row's left edge: gold for awareness.
-const edgeOf = (signals: Signal[]): string => (signals.some((s) => s.tone === "wait") ? "rowedge rowedge--warm" : "");
 
 function Signals({ signals }: { signals: Signal[] }) {
   return (
@@ -215,9 +213,8 @@ type RowProps = {
 function Row({ record, store, board, now, starts, git, onOpen }: RowProps) {
   const carried = carriedFrom(record, store, starts);
   const signals = signalsOf(record, board, now, store);
-  const edge = edgeOf(signals);
   return (
-    <button type="button" className={edge ? `task-row ${edge}` : "task-row"} onClick={() => onOpen(record.number)}>
+    <button type="button" className="task-row" onClick={() => onOpen(record.number)}>
       <span className="mono task-row__number">#{record.number}</span>
       <span className="task-row__main">
         <span className="task-row__outcome">{record.block.outcome}</span>
@@ -257,13 +254,12 @@ function nowSignals(record: TaskRecord, board: TaskRecord[], now: number, store:
 
 function NowRow({ record, store, board, now, git, panes, onOpen }: RowProps & { panes: PaneIdentityMap }) {
   const signals = nowSignals(record, board, now, store);
-  const edge = edgeOf(signals);
   const latest = record.chain[record.chain.length - 1];
   const goal = board.find((r) => r.number === record.block.parent && r.block.kind === "goal");
   const seat = record.owner?.pane;
   const identity = seat ? panes[seat] : undefined;
   return (
-    <button type="button" className={`task-row task-row--now${edge ? ` ${edge}` : ""}`} onClick={() => onOpen(record.number)}>
+    <button type="button" className="task-row task-row--now" onClick={() => onOpen(record.number)}>
       <span className="mono task-row__number">#{record.number}</span>
       <span className="task-row__main">
         <span className="task-row__outcome">{record.block.outcome}</span>
@@ -459,21 +455,6 @@ export function TaskBoard({
             ))}
           </span>
         )}
-        {board.length > 0 && tab === "goal" && (
-          <span className="task-tabs" role="group" aria-label="filter tasks by status">
-            {TABS.filter(([tab]) => tab !== "removed" || tally("removed") > 0).map(([tab, label]) => (
-              <button
-                key={tab}
-                type="button"
-                className={`task-tab ${filter === tab ? "is-on" : ""}`}
-                aria-pressed={filter === tab}
-                onClick={() => setFilter(tab)}
-              >
-                {`${label} ${tally(tab)}`}
-              </button>
-            ))}
-          </span>
-        )}
         <span className="tasks__acts">
           <button type="button" className="task-btn" disabled={!writable} title={why} onClick={() => setForm("goal")}>
             New goal
@@ -523,9 +504,18 @@ export function TaskBoard({
       ) : (
         <div className="tasks">
           <div className="tasks__filters">
-            <span className="tasks__filter">
-              <span className="tasks__filter-label">Owner</span>
-              <Chips label="filter tasks by owner" options={ownerOptions(board, owner)} value={owner} onChange={setOwner} dashed="unowned" />
+            <span className="task-tabs" role="group" aria-label="filter tasks by status">
+              {TABS.filter(([tab]) => tab !== "removed" || tally("removed") > 0).map(([tab, label]) => (
+                <button
+                  key={tab}
+                  type="button"
+                  className={`task-tab ${filter === tab ? "is-on" : ""}`}
+                  aria-pressed={filter === tab}
+                  onClick={() => setFilter(tab)}
+                >
+                  {`${label} ${tally(tab)}`}
+                </button>
+              ))}
             </span>
             {thisRun && (
               <span className="tasks__filter">
@@ -541,6 +531,12 @@ export function TaskBoard({
                 />
               </span>
             )}
+          </div>
+          <div className="tasks__filters">
+            <span className="tasks__filter">
+              <span className="tasks__filter-label">Owner</span>
+              <Chips label="filter tasks by owner" options={ownerOptions(board, owner)} value={owner} onChange={setOwner} dashed="unowned" />
+            </span>
           </div>
           {carried > 0 && (
             <div className="tasks__carried">
