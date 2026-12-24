@@ -1,55 +1,29 @@
-// History — your past sessions, and going back into one (WP-11, D-058; WP-27).
-//
-// **This file used to refuse the feature it now implements, and the refusal was
-// right about the thing it was refusing.** It said there was no resume, "not an
-// omission to fill in later", because the panes that made a past run are gone and
-// anything shaped like continuing one would be inventing a fleet that never
-// existed — D-030's regrowth warning. What that forbids is *FLEETOR*
-// reconstructing a pane's context: parsing back redrawn ANSI, rebuilding a
-// transcript the fleet never owned. That is still forbidden and still not done.
-//
-// What happens here instead is that the **vendor** reopens a session it wrote
-// itself, addressed by an id it minted (checkpoint 15). FLEETOR invents nothing
-// and parses no transcript. Measured before it was built: a plain reopen appends
-// to the same file under the same session id on both registered harnesses, so
-// there is not even a fork — `docs/notes/reopen-spike-notes.md`.
-//
-// **So History is a switcher, not a reader.** Clicking a row archives the fleet
-// you have and brings that run's five panes back; you land in the ordinary pane
-// view, and Messages, Tasks and Activity show that run because its log *is* the
-// live log now (R1). That is why this file has no feed components in it any more:
-// there is no second, archived way to render a run.
-//
-// The three actions are graded by how hard they are to undo. Opening is the row
-// itself — reversible by opening the one you left, which is a row here the moment
-// you leave it. Rename is inline and instant. Delete asks first, and now says how
-// much it takes: a row is a lineage, so a run reopened twice is three archives
-// behind one label (R15).
+// All goals (WP-11, WP-27, D-307): every goal with its sittings, in Home's row
+// language. Opening a row is Continue: the vendor reopens its own sessions; fLeetor
+// reconstructs nothing (D-030). Delete is asked in place and says what it takes (R15).
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { deletePlan, runCounts } from "../fleet/api";
 import type { RunsView } from "../fleet/useRuns";
-import type { RunRecord } from "../fleet/types";
+import type { DeletePlan, RunCounts, RunRecord } from "../fleet/types";
+import { goalTitle } from "../lib/names";
+import { DeleteConfirm } from "./DeleteConfirm";
 
-/// Local time, because this is the one a human reads — the run's *id* is the UTC
-/// spelling, and it stays on disk where a filesystem sorts it.
-function when(ms?: number): string {
-  if (!ms) return "no activity";
-  return new Date(ms).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+const hhmm = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/// The time of day only for today; a date otherwise.
+function when(ms: number | undefined, now = Date.now()): string | null {
+  if (!ms) return null;
+  const d = new Date(ms);
+  if (d.toDateString() === new Date(now).toDateString()) return `today ${hhmm(ms)}`;
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-/// How long the run lasted. Absent for a run with nothing in its log — a single
-/// event is a moment, not a duration, and rendering "0m" would imply otherwise.
-function duration(run: RunRecord): string | null {
+function span(run: RunRecord): string | null {
   if (!run.started_ms || !run.ended_ms) return null;
-  const mins = Math.round((run.ended_ms - run.started_ms) / 60_000);
-  if (mins < 1) return "under a minute";
-  if (mins < 60) return `${mins}m`;
-  return `${Math.floor(mins / 60)}h ${mins % 60}m`;
+  const mins = Math.max(0, Math.round((run.ended_ms - run.started_ms) / 60_000));
+  const h = Math.floor(mins / 60);
+  return h > 0 ? `${h} h ${mins % 60} m` : `${mins} m`;
 }
 
 function size(bytes: number): string {
@@ -58,37 +32,61 @@ function size(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/// One past session: what it was, and whether you can go back into it.
-function RunRow({
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+function meta(run: RunRecord, counts: RunCounts | undefined, project?: string | null): string {
+  const parts =
+    run.state === "running"
+      ? ["Running now", run.started_ms ? `started ${hhmm(run.started_ms)}` : null]
+      : [
+          run.state === "archiving" ? "Archiving…" : null,
+          when(run.started_ms),
+          span(run),
+          run.reopened > 0 ? plural(run.reopened + 1, "sitting") : null,
+          counts ? `${counts.done} done` : null,
+          counts && !run.cannot_reopen ? `${counts.open} open` : null,
+        ];
+  if (run.target && project && run.target !== project) parts.push(run.target);
+  return parts.filter(Boolean).join(" · ");
+}
+
+function detail(run: RunRecord): string {
+  const parts = [plural(run.messages, "message"), plural(run.transcripts, "transcript"), size(run.bytes)];
+  if (run.reopened > 0) parts.unshift("counts span every sitting");
+  return parts.join(" · ");
+}
+
+function GoalRow({
   run,
+  counts,
+  project,
   busy,
   intactSaidAbove,
   onOpen,
   onShowFleet,
   onRename,
-  onDelete,
+  onAskDelete,
   onSave,
   onReview,
 }: {
   run: RunRecord;
+  counts?: RunCounts;
+  project?: string | null;
   /// A launch is in flight, so a second click would queue another behind it.
   busy: boolean;
   /// The note above the list already said what survives, for every row at once.
   intactSaidAbove: boolean;
-  /// Reopen an archived run.
   onOpen: () => void;
-  /// Go to the fleet that is running.
   onShowFleet: () => void;
   onRename: (label: string) => void;
-  onDelete: () => void;
+  onAskDelete: () => void;
   onSave: () => void;
   onReview: () => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
-  const span = duration(run);
   const blocked = run.cannot_reopen;
   const archived = run.state === "archived";
+  const title = goalTitle(run.label, run.target) || (run.state === "running" ? "The running fleet" : run.id);
 
   const commit = () => {
     const next = (draft ?? "").trim();
@@ -97,118 +95,66 @@ function RunRow({
   };
 
   return (
-    <li className={`run ${blocked || run.state === "archiving" ? "run--closed" : ""}`}>
-      <div className="run__main">
-        {draft === null ? (
-          run.state === "running" ? (
-            // The run you are in: the row goes to it, never relaunches it.
-            <button className="run__label" onClick={onShowFleet} title="Go to the running fleet">
-              {run.label}
-            </button>
-          ) : run.state === "archiving" || blocked ? (
-            // Not a button. A row that cannot be opened offers nothing to click,
-            // rather than a control that explains itself only after it fails.
-            <span className="run__label run__label--closed">{run.label}</span>
-          ) : (
-            <button
-              className="run__label"
-              onClick={onOpen}
-              disabled={busy}
-              title="Open this session — the fleet you have now is archived first"
-            >
-              {run.label}
-            </button>
-          )
-        ) : (
-          <input
-            className="run__rename"
-            value={draft}
-            autoFocus
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={commit}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") commit();
-              if (e.key === "Escape") setDraft(null);
-            }}
-          />
-        )}
-        <div className="run__meta">
-          {run.state === "running" && <span className="run__chip run__chip--gold">Running now</span>}
-          {run.state === "archiving" && (
-            <span className="run__chip" title="Being saved into History; it opens when this finishes">
-              Archiving…
-            </span>
-          )}
-          <span className="run__when">{when(run.started_ms)}</span>
-          {span && <span className="run__chip">{span}</span>}
-          <span className="run__chip">{run.messages} msg</span>
-          <span className="run__chip">{run.tasks} task</span>
-          {/* Gold, because it is the thing that explains the totals beside it:
-              a reopened run's log opens as a copy of its parent's (R1), so those
-              counts span the lineage. Saying so is cheaper than a footnote. */}
-          {run.reopened > 0 && (
-            <span
-              className="run__chip run__chip--gold"
-              title="counts above span every sitting of this session"
-            >
-              reopened {run.reopened}&times;
-            </span>
-          )}
-          {run.transcripts > 0 && (
-            <span className="run__chip" title="pane sessions archived with this run">
-              {run.transcripts} transcript{run.transcripts === 1 ? "" : "s"}
-            </span>
-          )}
-          <span className="run__chip run__chip--quiet">{size(run.bytes)}</span>
-        </div>
-        {run.target && <div className="run__target">{run.target}</div>}
-        {/* The cause, then what survives it (R8). The backend names only the
-            cause; what survives is the same for every cause, so it is said
-            here — and not at all when the note above already said it. */}
-        {blocked && (
-          <div className="run__why">
-            Can’t reopen — {blocked}.
-            {!intactSaidAbove && " Its log and transcripts are intact and still export."}
-          </div>
-        )}
-      </div>
-
-      {/* Rename, delete and export act on an archive, so they wait for one. */}
-      <div className="run__actions">
-        {!archived ? null : confirming ? (
-          <>
-            {/* A row is a lineage, so Delete can take more than one archive.
-                Saying the number is the difference between an informed
-                confirmation and a surprise (R15). */}
-            <span className="run__warn">
-              {run.reopened > 0
-                ? `Delete all ${run.reopened + 1} sittings?`
-                : "Delete for good?"}
-            </span>
-            <button className="run__act run__act--danger" onClick={onDelete}>
-              Delete
-            </button>
-            <button className="run__act" onClick={() => setConfirming(false)}>
-              Keep
-            </button>
-          </>
-        ) : (
-          <>
-            <button className="run__act" onClick={onReview} title="Read the after-run review">
-              Review
-            </button>
-            <button className="run__act" onClick={onSave} title="Save this session's log as JSON">
-              Export
-            </button>
-            <button className="run__act" onClick={() => setDraft(run.label)}>
-              Rename
-            </button>
-            <button className="run__act" onClick={() => setConfirming(true)}>
-              Delete
-            </button>
-          </>
-        )}
-      </div>
+    <li className={`run${blocked || run.state === "archiving" ? " run--closed" : ""}`}>
+      {draft === null ? (
+        <span className="run__label" title={title}>
+          {title}
+        </span>
+      ) : (
+        <input
+          className="run__rename"
+          value={draft}
+          autoFocus
+          aria-label="Goal name"
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit();
+            if (e.key === "Escape") setDraft(null);
+          }}
+        />
+      )}
+      {run.state === "running" ? (
+        <span className="run__go run__go--wide">
+          <button className="btn" onClick={onShowFleet} title="Go to the running fleet">
+            Go to the fleet
+          </button>
+        </span>
+      ) : (
+        <>
+          <span className="run__links">
+            {archived && (
+              <span className="run__quiet">
+                <button onClick={onSave} title="Save this goal's log as JSON">
+                  Export
+                </button>
+                <button onClick={() => setDraft(run.label)}>Rename</button>
+                <button onClick={onAskDelete}>Delete</button>
+              </span>
+            )}
+            {archived && (
+              <button className="btn-link" onClick={onReview}>
+                Review
+              </button>
+            )}
+          </span>
+          <span className="run__go">
+            {archived && !blocked && (
+              <button className="btn" onClick={onOpen} disabled={busy} title="Open this goal — the fleet you have now is archived first">
+                Open
+              </button>
+            )}
+          </span>
+        </>
+      )}
+      <span className="run__meta mono" title={detail(run)}>
+        {meta(run, counts, project)}
+      </span>
+      {blocked && (
+        <span className="run__why">
+          Can’t reopen: {blocked}.{!intactSaidAbove && " Its log and transcripts are intact and still export."}
+        </span>
+      )}
     </li>
   );
 }
@@ -216,61 +162,102 @@ function RunRow({
 export function RunHistory({
   runs,
   launching,
+  project,
   onOpen,
   onShowFleet,
   onReview,
+  loadPlan = deletePlan,
+  loadCounts = runCounts,
+  initialCounts = {},
 }: {
   runs: RunsView;
   launching: boolean;
+  /// The open project's folder: a goal from another folder names its own.
+  project?: string | null;
   onReview: (run: RunRecord) => void;
-  /// Reopen this run: a launch, which lands the operator in its panes (D-099).
+  /// Reopen this goal: a launch, which lands the operator in its panes (D-099).
   onOpen: (id: string) => void;
   onShowFleet: () => void;
+  loadPlan?: (id: string) => Promise<DeletePlan>;
+  loadCounts?: (ids: string[]) => Promise<Record<string, RunCounts>>;
+  initialCounts?: Record<string, RunCounts>;
 }) {
   const nothingOpens = runs.runs.length > 0 && runs.runs.every((r) => r.cannot_reopen);
+  const [counts, setCounts] = useState<Record<string, RunCounts>>(initialCounts);
+  const ids = runs.runs.filter((r) => r.state === "archived").map((r) => r.id).join(",");
+  useEffect(() => {
+    if (ids) loadCounts(ids.split(",")).then(setCounts, () => {});
+  }, [ids, loadCounts]);
+
+  const [deleting, setDeleting] = useState<RunRecord | null>(null);
+  const [plan, setPlan] = useState<DeletePlan | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const askDelete = (run: RunRecord) => {
+    setDeleting(run);
+    setPlan(null);
+    setError(null);
+    loadPlan(run.id).then(setPlan, (e) => setError(String(e)));
+  };
+  const confirm = async (take: boolean) => {
+    if (!deleting) return;
+    setBusy(true);
+    try {
+      await runs.remove(deleting.id, take);
+      setDeleting(null);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
-    <div className="events-view">
-
+    <div className="goals">
+      <p className="goals__head">{plural(runs.runs.length, "goal")} · newest first</p>
       {runs.error && <div className="run-note run-note--warn">{runs.error}</div>}
-      {/* Where the file went, kept on screen rather than flashed: an export the
-          operator cannot locate afterwards did not really happen. */}
       {runs.saved && <div className="run-note run-note--ok">Exported to {runs.saved}</div>}
-
-      {/* Said once, at the top, rather than repeated on every row. Every archive
-          made before WP-27 is in this state, so on the first launch after it ships
-          the whole list is in it — and a list where nothing opens needs one
-          sentence about what survives, not N identical ones. Each row still gives
-          its own cause, because causes differ. */}
       {nothingOpens && (
         <div className="run-note">
-          None of these can be reopened — each says why. Their logs and transcripts
-          are intact and still export.
+          None of these can be reopened; each says why. Their logs and transcripts are intact and still export.
         </div>
       )}
-
       {runs.runs.length === 0 && !runs.error ? (
         <div className="run-note">
-          No past sessions yet. The one you are in now appears here the next time you
-          open the app — it is archived before anything new is written, so a crash
-          never loses one.
+          No past goals yet. The one you are in now appears here the next time you open the app — it is archived
+          before anything new is written, so a crash never loses one.
         </div>
       ) : (
         <ul className="run-list">
-          {runs.runs.map((run) => (
-            <RunRow
-              key={run.id}
-              run={run}
-              busy={launching}
-              intactSaidAbove={nothingOpens}
-              onOpen={() => onOpen(run.id)}
-              onShowFleet={onShowFleet}
-              onRename={(label) => void runs.rename(run.id, label)}
-              onDelete={() => void runs.remove(run.id)}
-              onSave={() => void runs.save(run.id)}
-              onReview={() => onReview(run)}
-            />
-          ))}
+          {runs.runs.map((run) =>
+            deleting?.id === run.id ? (
+              <li key={run.id} className="run run--confirm">
+                <DeleteConfirm
+                  label={goalTitle(run.label, run.target) || run.id}
+                  plan={plan}
+                  error={error}
+                  busy={busy}
+                  onCancel={() => setDeleting(null)}
+                  onConfirm={(take) => void confirm(take)}
+                />
+              </li>
+            ) : (
+              <GoalRow
+                key={run.id}
+                run={run}
+                counts={counts[run.id]}
+                project={project}
+                busy={launching}
+                intactSaidAbove={nothingOpens}
+                onOpen={() => onOpen(run.id)}
+                onShowFleet={onShowFleet}
+                onRename={(label) => void runs.rename(run.id, label)}
+                onAskDelete={() => askDelete(run)}
+                onSave={() => void runs.save(run.id)}
+                onReview={() => onReview(run)}
+              />
+            ),
+          )}
         </ul>
       )}
     </div>

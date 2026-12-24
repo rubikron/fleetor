@@ -525,6 +525,7 @@ export function App() {
           <RunHistory
             runs={runs}
             launching={launching}
+            project={fleet.config?.target_path}
             onOpen={continueLineage}
             onShowFleet={() => onRail("fleet")}
             onReview={(run) => pushSheet({ kind: "review", run: run.id, label: run.label })}
@@ -539,7 +540,7 @@ export function App() {
 
   const docLabel = (doc: DocTab) => entryLabel(doc.entry);
   const docCount = (doc: DocTab): number | undefined =>
-    doc.entry.kind !== "view" ? undefined : doc.entry.view === "feed" ? fleet.messages.length : doc.entry.view === "history" ? runs.runs.length : undefined;
+    doc.entry.kind === "view" && doc.entry.view === "feed" ? fleet.messages.length : undefined;
   const opener = shownDoc ? sheets.docs.find((d) => d.id === shownDoc.from) : undefined;
   const backLabel = opener ? docLabel(opener) : view === "fleet" && started ? selectedPane : "Home";
   const renderDoc = (entry: SheetEntry): ReactNode =>

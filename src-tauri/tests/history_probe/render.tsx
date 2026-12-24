@@ -66,6 +66,21 @@ const noop = () => {};
 
 process.stdout.write(
   JSON.stringify({
+    // A reopened goal's second line, in the project and out of it.
+    meta: renderToStaticMarkup(
+      <RunHistory
+        runs={view([{ ...OPENS, reopened: 1 }])}
+        launching={false}
+        project="/work/logstat"
+        initialCounts={{ [OPENS.id]: { done: 9, open: 2, dropped: 0, receipts_passed: 9 } }}
+        onOpen={noop}
+        onShowFleet={noop}
+        onReview={noop}
+      />,
+    ),
+    elsewhere: renderToStaticMarkup(
+      <RunHistory runs={view([OPENS])} launching={false} project="/work/other" onOpen={noop} onShowFleet={noop} onReview={noop} />,
+    ),
     // One row that opens beside one that cannot.
     mixed: renderToStaticMarkup(
       <RunHistory runs={view([OPENS, BLOCKED])} launching={false} onOpen={noop} onShowFleet={noop} />,

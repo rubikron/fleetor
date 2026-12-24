@@ -101,7 +101,12 @@ document.addEventListener("DOMContentLoaded", () => {
     land_run: () => new Promise(() => {}),
     standing_orders_list: () => fx.standing,
     standing_order_add: (a) => ({ id: "so-2", text: a.text, check: a.check, from_run: "r", at: 0 }),
-    runs_list: () => (q.get("norun") ? [] : launched ? fx.runs : fx.runs.filter((r) => r.state !== "running")),
+    runs_list: () => {
+      const runs = q.get("norun") ? [] : launched ? fx.runs : fx.runs.filter((r) => r.state !== "running");
+      return view === "history-closed"
+        ? runs.filter((r) => r.state !== "running").map((r) => ({ ...r, cannot_reopen: r.cannot_reopen || "made before fleets had their own copy of the repo" }))
+        : runs;
+    },
     run_events: () => [],
     run_rename: () => null,
     run_delete: () => null,
@@ -118,7 +123,7 @@ document.addEventListener("DOMContentLoaded", () => {
       worktrees: 4,
       branches: 4,
       repo: null,
-      kept: view === "returning-delete" || view === "returning-delete-last" ? [{ name: "fleet/invoices/r3/worker-2", why: "3 commits not in your branches" }] : [],
+      kept: ["returning-delete", "returning-delete-last", "history-delete"].includes(view) ? [{ name: "fleet/invoices/r3/worker-2", why: "3 commits not in your branches" }] : [],
     }),
     scoreboard_setups: () => fx.setups[q.get("state") || "default"],
     scoreboard_teams: () => fx.teams[q.get("state") || "default"] || fx.teams.default,
@@ -380,7 +385,7 @@ document.addEventListener("DOMContentLoaded", () => {
         console.log("SHOT-READY");
         return;
       }
-      const rail = view.startsWith("task-") || view === "task" ? "tasks" : view.startsWith("review") ? "history" : view;
+      const rail = view.startsWith("task-") || view === "task" ? "tasks" : view.startsWith("review") || view.startsWith("history") ? "history" : view;
       const byGoal = view === "tasks-bygoal" || view === "tasksall" || view === "taskdone" || view === "task" || view.startsWith("task-");
       const allTab = () => byText(".task-tab", "All 6") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("All"));
       if (rail === "home") (await until(() => byText(".side__text", "Home")?.closest("button"), "the Home row")).click();
@@ -412,7 +417,7 @@ document.addEventListener("DOMContentLoaded", () => {
         else await until(() => document.querySelector(".chain__entry--actions"), "the actions line");
       }
       if (view.startsWith("review")) {
-        (await until(() => byText(".run__act", "Review"), "a Review button")).click();
+        (await until(() => byText(".run .btn-link", "Review"), "a Review link")).click();
         await until(() => document.querySelector(".sheet .rv-finding"), "the review");
         if (view === "review-land") {
           (await until(() => byText(".sheet .rv-btn", "Make standing order"), "Make standing order")).click();
@@ -434,6 +439,19 @@ document.addEventListener("DOMContentLoaded", () => {
           (await until(() => byText(".ctop__doc .btn", "Share card"), "Share card")).click();
           await until(() => document.querySelector(".sheet .share-preview"), "the run card");
         }
+      }
+      if (view.startsWith("history")) {
+        await until(() => document.querySelector(".goals .run"), "All goals");
+        if (view === "history-delete") {
+          byText(".run__quiet button", "Delete").click();
+          await until(() => document.querySelector(".run--confirm .delete-confirm__kept"), "the delete ask");
+        }
+        if (view === "history-rename") {
+          byText(".run__quiet button", "Rename").click();
+          await until(() => document.querySelector(".run__rename"), "the rename field");
+        }
+        // Hover can't be shot headless; keyboard focus shows the same row actions.
+        if (view === "history-hover") byText(".run__quiet button", "Export").focus();
       }
       if (view === "task") {
         const row = await until(() => document.querySelector(".task-row:not(.task-row--goal)"), "a task row");
