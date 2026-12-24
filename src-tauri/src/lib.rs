@@ -226,6 +226,7 @@ pub fn run() {
             fleet::run_events,
             fleet::run_review,
             fleet::land_preview,
+            fleet::landing_trace,
             fleet::land_run,
             fleet::standing_orders_list,
             fleet::standing_order_add,
