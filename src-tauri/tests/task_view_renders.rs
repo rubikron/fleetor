@@ -837,7 +837,7 @@ fn a_row_shows_its_signal_as_a_pill_and_its_need_as_an_edge() {
         ".pill--wait::before { background: none; border: 1.5px solid currentColor;",
         ".pill--ok::before { border-radius: 50%; }",
         ".rowedge--ink::before { background: var(--fg-mute); }",
-        ".rowedge--warm::before { background: var(--gold); }",
+        ".rowedge--warm::before { background: var(--aware); }",
     ] {
         assert!(css.contains(marker), "the stylesheet draws {marker}");
     }
