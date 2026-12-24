@@ -18,28 +18,12 @@ export interface OrderPanelProps {
   onReject(n: number): void;
 }
 
-function clock(ms: number): string {
-  return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-}
+const isMac = /Mac/.test(navigator.platform);
 
 function metaLine(order: OrderView): string | null {
-  if (order.status === "approved" && order.approved) {
-    return `draft ${order.approved.draft} · approved ${clock(order.approved.at)}`;
-  }
-  if (order.draft === null) return null;
-  const at = order.drafted_at === null ? "" : ` · ${clock(order.drafted_at)}`;
-  return `draft ${order.draft}${at}`;
-}
-
-function CheckLine({ check, kill, className }: { check?: string | null; kill?: string; className?: string }) {
-  if (!check && !kill) return null;
-  return (
-    <span className={className ? `order__check ${className}` : "order__check"}>
-      {check && <>check <b>{check}</b></>}
-      {check && kill && " · "}
-      {kill && `kill: ${kill}`}
-    </span>
-  );
+  if (order.status === "shelved") return "shelved";
+  if (order.status === "approved" && order.approved) return `approved · rev ${order.approved.draft}`;
+  return order.draft === null ? null : `draft · rev ${order.draft}`;
 }
 
 function Mark({ n }: { n: number }) {
@@ -63,35 +47,24 @@ function RowText({ row, text, n }: { row: Row<unknown>; text: string; n: number 
   return <>{text}</>;
 }
 
-/// A list item's text with its check/kill line.
-function RowBody({ row, text, check, kill, n }: {
-  row: Row<unknown>; text: string; check?: string; kill?: string; n: number;
-}) {
-  const detailOnly = row.state === "same" && row.detailChanged;
-  const tone = row.state === "removed" ? "del" : row.state === "new" || row.detailChanged ? "ins" : undefined;
-  return (
-    <>
-      <RowText row={row} text={text} n={n} />
-      {detailOnly && !check && !kill && <Mark n={n} />}
-      <CheckLine check={check} kill={kill} className={tone} />
-      {detailOnly && (check || kill) && <Mark n={n} />}
-    </>
-  );
-}
+const detailTone = (row: Row<unknown>) =>
+  row.state === "removed" ? "del" : row.state === "new" || row.detailChanged ? "ins" : undefined;
 
 function IntentValue({
-  label, value, editable, hint, onSave,
+  label, value, editable, hint, prefix, unset, onSave,
 }: {
   label: string;
   value: string | null;
   editable: boolean;
   hint?: string;
+  prefix?: string;
+  unset: ReactNode;
   onSave(next: string): void;
 }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const cancelled = useRef(false);
-  const shown = value ?? <span className="order__unset">Not set yet.</span>;
+  const shown = value === null ? unset : <>{prefix}{value}</>;
 
   if (!editable) return <span>{shown}</span>;
 
@@ -113,7 +86,7 @@ function IntentValue({
   }
 
   return (
-    <div>
+    <span className="order__editing">
       <textarea
         className="order__field"
         aria-label={label}
@@ -136,7 +109,7 @@ function IntentValue({
         }}
       />
       {hint && <span className="order__hint">{hint}</span>}
-    </div>
+    </span>
   );
 }
 
@@ -201,48 +174,52 @@ export function OrderPanel({
     sections.push({ title, content, changed, marked });
 
   add(
-    <>Intent <span className="order__yours">yours</span></>,
-    <div className="order__intent">
-      <div className="order__row">
-        <span className="order__key">Purpose</span>
-        <IntentValue label="Purpose" value={intent.purpose} editable={editable} hint={hint} onSave={(v) => onEditIntent("purpose", v)} />
-      </div>
-      <div className="order__row">
-        <span className="order__key">End state</span>
-        <IntentValue label="End state" value={intent.end_state} editable={editable} hint={hint} onSave={(v) => onEditIntent("end_state", v)} />
+    "Intent",
+    <>
+      <div className="order__yours">YOURS · ONLY YOU EDIT THIS</div>
+      <div className="order__done">
+        <IntentValue
+          label="End state"
+          value={intent.end_state}
+          editable={editable}
+          hint={hint}
+          prefix="Done when "
+          unset={<span className="order__unset">Done when … <span className="order__hint">Not set yet</span></span>}
+          onSave={(v) => onEditIntent("end_state", v)}
+        />
       </div>
       {drafted && suggestion && suggestion !== intent.end_state && (
-        <div className="order__row">
-          <span />
-          <span className="order__suggest">
-            orch suggests: “{suggestion}”
-            <button type="button" className="order__link" disabled={busy} onClick={() => onEditIntent("end_state", suggestion)}>
-              Use this
-            </button>
-          </span>
+        <div className="order__suggest">
+          orch suggests: “{suggestion}”
+          <button type="button" className="order__link" disabled={busy} onClick={() => onEditIntent("end_state", suggestion)}>
+            Use this
+          </button>
         </div>
       )}
-      <div className="order__row">
-        <span className="order__key">Check</span>
-        {shown.check ? <span className="mono">{shown.check}</span> : <span className="order__unset">Not set yet.</span>}
-      </div>
-    </div>,
+      <div className="order__ownc">check: {shown.check ?? <span className="order__unset">not set yet</span>}</div>
+    </>,
     diff.changed.check,
   );
 
-  const prose = (title: string, current: string | undefined, next: string | undefined, changed: boolean) => {
-    if (next) add(title, <Prose markdown={next} />, changed);
-    else if (current) add(title, <div className="del"><Prose markdown={current} /></div>, changed);
+  const prose = (current: string | undefined, next: string | undefined) => {
+    if (next) return <Prose markdown={next} className="order__flow" />;
+    return current ? <span className="del">{current}</span> : null;
   };
 
-  prose("Situation", body.situation, shown.situation, diff.changed.situation);
+  if (shown.situation || body.situation) {
+    add("Situation", <div>{prose(body.situation, shown.situation)}</div>, diff.changed.situation);
+  }
 
   if (diff.assumptions.length) {
     add(
       "Assumptions",
       <ul>
         {diff.assumptions.map((row, i) => (
-          <li key={i}><RowBody row={row} text={row.item.text} check={row.item.check} n={n} /></li>
+          <li key={i}>
+            <RowText row={row} text={row.item.text} n={n} />
+            {row.item.check && <> <span className={`order__mono ${detailTone(row) ?? ""}`}>check: {row.item.check}</span></>}
+            {row.state === "same" && row.detailChanged && <Mark n={n} />}
+          </li>
         ))}
       </ul>,
       diff.changed.assumptions,
@@ -287,63 +264,70 @@ export function OrderPanel({
   }
 
   if (diff.blocks.length) {
-    let number = 0;
     add(
       "Blocks",
-      <ol>
+      <ul className="order__blocks">
         {diff.blocks.map((row, i) => (
-          <li
-            key={i}
-            value={row.state === "removed" ? undefined : ++number}
-            className={row.state === "removed" ? "order__gone" : undefined}
-          >
-            <RowBody row={row} text={row.item.outcome} check={row.item.check} kill={row.item.kill} n={n} />
+          <li key={i} className="order__blk">
+            <span className="order__outcome"><RowText row={row} text={row.item.outcome} n={n} /></span>
+            <span className={`order__mono ${detailTone(row) ?? ""}`}>
+              {row.item.check && `check: ${row.item.check}`}
+              {row.state === "same" && row.detailChanged && <Mark n={n} />}
+            </span>
+            <span className={`order__mono order__kill ${detailTone(row) ?? ""}`}>
+              {row.item.kill && `kill: ${row.item.kill}`}
+            </span>
           </li>
         ))}
-      </ol>,
+      </ul>,
       diff.changed.blocks,
       diff.blocks.some((r) => isMarked(r) && r.state !== "removed"),
     );
   }
 
-  prose("Predicted result", body.predicted, shown.predicted, diff.changed.predicted);
+  const limitsText = (l: Limits = {}) =>
+    [
+      l.spend_usd != null && `$${l.spend_usd}`,
+      l.time_min != null && `${l.time_min} min`,
+      l.attempts != null && `${l.attempts} attempts per block`,
+    ].filter(Boolean).join(" · ");
+  const limits = limitsText(shown.limits);
+  const oldLimits = limitsText(body.limits);
 
-  const hasLimits = (l: Limits = {}) => l.spend_usd != null || l.time_min != null || l.attempts != null;
-  if (hasLimits(body.limits) || hasLimits(shown.limits)) {
-    const gone = !hasLimits(shown.limits);
-    const limits = (gone ? body.limits : shown.limits) ?? {};
+  if (body.predicted || shown.predicted || limits || oldLimits) {
     add(
-      "Limits",
-      <div className={gone ? "order__limits del" : "order__limits"}>
-        {limits.spend_usd != null && <span><b>${limits.spend_usd}</b> spend</span>}
-        {limits.time_min != null && <span><b>{limits.time_min} min</b> time</span>}
-        {limits.attempts != null && <span><b>{limits.attempts}</b> attempts per block</span>}
+      "Predicted result · Limits",
+      <div>
+        {prose(body.predicted, shown.predicted)}{" "}
+        {(limits || oldLimits) && (
+          <span className={limits ? "order__mono" : "order__mono del"}>{limits || oldLimits}</span>
+        )}
       </div>,
-      diff.changed.limits,
+      diff.changed.predicted || diff.changed.limits,
     );
   }
 
-  if (diff.triggers.length) {
+  if (diff.triggers.length || order.standing_orders.length) {
     add(
-      "What needs you",
-      <ul>{diff.triggers.map((row, i) => <li key={i}><RowText row={row} text={row.item} n={n} /></li>)}</ul>,
+      "What needs you · Standing orders",
+      <p>
+        {diff.triggers.map((row, i) => (
+          <span key={i}>
+            <RowText row={row} text={row.item} n={n} />
+            {/[.!?]$/.test(row.item) ? "" : "."}{" "}
+          </span>
+        ))}
+        {order.standing_orders.length > 0 && "Standing: "}
+        {order.standing_orders.map((s, i) => (
+          <span key={i}>
+            {s.text}
+            {s.check && <> <span className="order__mono">check: {s.check}</span></>}
+            {s.from_run && <span className="order__from"> from the last run's review</span>}{" "}
+          </span>
+        ))}
+      </p>,
       diff.changed.triggers,
       diff.triggers.some((r) => isMarked(r) && r.state !== "removed"),
-    );
-  }
-
-  if (order.standing_orders.length) {
-    add(
-      "Standing orders",
-      <ul>
-        {order.standing_orders.map((s, i) => (
-          <li key={i}>
-            {s.text}
-            {s.from_run && <span className="order__from"> from the last run's review</span>}
-            <CheckLine check={s.check} />
-          </li>
-        ))}
-      </ul>,
     );
   }
 
@@ -358,45 +342,59 @@ export function OrderPanel({
     : !body.check ? "Waiting for orch's check to approve."
     : null;
 
+  const approvable = status === "drafting" && !confirming && !busy && missing === null;
+  const approve = () => draft !== null && onApprove(draft);
+
   return (
-    <section className="order" aria-label="Order">
+    <section
+      className="order"
+      aria-label="Order"
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        const mod = isMac ? e.metaKey : e.ctrlKey;
+        if (!mod || e.key !== "Enter" || e.target instanceof HTMLTextAreaElement) return;
+        // also keeps a focused Shelve or Keep from being clicked by the chord
+        e.preventDefault();
+        if (approvable && !e.repeat) approve();
+      }}
+    >
       <div className="order__scroll">
-        <header className="order__head">
-          <span className="order__label">Order</span>
-          {(status === "approved" || status === "shelved") && (
-            <span className={`order__status order__status--${status}`}>{status}</span>
-          )}
-          <span className="order__grow" />
-          {meta && status !== "none" && <span className="order__meta">{meta}</span>}
-        </header>
-
-        {status !== "none" && accepted.length > 0 && (
-          <p className="order__history">
-            Amended: {accepted.map((a) => `A${a.n} (${a.from === "operator" ? "you" : a.from})`).join(", ")}
-          </p>
-        )}
-
         {status === "none" ? (
-          <p className="order__empty">No order yet. Orch drafts it beside your conversation.</p>
+          <p className="order__empty">
+            The order fills in here as you and orch talk. You write the intent; orch drafts the rest.
+          </p>
         ) : (
           <>
+            <header className="order__head">
+              <h2 className="order__title">
+                <IntentValue
+                  label="Purpose"
+                  value={intent.purpose}
+                  editable={editable}
+                  hint={hint}
+                  unset={<span className="order__unset">Untitled goal</span>}
+                  onSave={(v) => onEditIntent("purpose", v)}
+                />
+              </h2>
+              {meta && <span className="order__meta">{meta}</span>}
+            </header>
+            {accepted.length > 0 && (
+              <p className="order__history">
+                Amended: {accepted.map((a) => `A${a.n} (${a.from === "operator" ? "you" : a.from})`).join(", ")}
+              </p>
+            )}
             {status === "shelved" && (
               <p className="order__shelved">Shelved — this goal was closed without building.</p>
             )}
             {pending && <AmendmentCard amendment={pending} busy={busy} onAccept={onAccept} onReject={onReject} />}
-            <h2 className="order__title">
-              {intent.purpose ?? <span className="order__unset">Untitled goal</span>}
-            </h2>
             {visible.map((s) => (
               <div className="order__sec" key={s.number}>
                 <span className="order__n" aria-hidden="true">{s.number}</span>
-                <div>
-                  <h3>
-                    {s.title}
-                    {proposed && s.changed && !s.marked && <Mark n={n} />}
-                  </h3>
-                  {s.content}
-                </div>
+                <h3>
+                  {s.title}
+                  {proposed && s.changed && !s.marked && <Mark n={n} />}
+                </h3>
+                {s.content}
               </div>
             ))}
             {unchanged.length > 0 && (
@@ -413,7 +411,7 @@ export function OrderPanel({
         <footer className="order__foot">
           {confirming ? (
             <>
-              <span className="order__foot-text">
+              <span className="order__confirm">
                 <strong>Shelve this goal?</strong> The fleet stops and the run is archived as shelved. Reopen can bring it back.
               </span>
               <button type="button" className="order__btn" autoFocus onClick={() => setConfirming(false)}>
@@ -433,20 +431,19 @@ export function OrderPanel({
             </>
           ) : (
             <>
-              <span className="order__foot-text">
-                {missing ?? `Approving tells all ${seatCount} seats to start building.`}
-              </span>
-              <button type="button" className="order__btn" disabled={busy} onClick={() => setConfirming(true)}>
-                Shelve
-              </button>
               <button
                 type="button"
                 className="order__btn order__btn--ink"
+                title={`Approving tells all ${seatCount} seats to start building.`}
                 disabled={busy || missing !== null}
-                onClick={() => draft !== null && onApprove(draft)}
+                onClick={approve}
               >
-                {draft === null ? "Approve" : `Approve draft ${draft}`}
+                Approve and build <kbd className="order__kbd">{isMac ? "⌘↵" : "Ctrl ↵"}</kbd>
               </button>
+              <button type="button" className="order__btn" disabled={busy} onClick={() => setConfirming(true)}>
+                Shelve
+              </button>
+              <span className="order__note">{missing ?? "Orch drafts; you approve."}</span>
             </>
           )}
         </footer>

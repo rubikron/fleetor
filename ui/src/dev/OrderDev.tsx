@@ -32,9 +32,15 @@ export default function OrderDev() {
   return <FixtureOrder />;
 }
 
+/// `&s=C` picks a scenario, `&theme=light` the theme, `&w=400` the panel width.
 function FixtureOrder() {
-  const [scenario, setScenario] = useState<Scenario>("A drafting");
-  const [order, setOrder] = useState<OrderView>(orderFixtures["A drafting"]);
+  const query = new URLSearchParams(location.search);
+  const theme = query.get("theme");
+  if (theme) document.documentElement.dataset.theme = theme;
+  const initial =
+    (Object.keys(orderFixtures) as Scenario[]).find((k) => k.startsWith(`${query.get("s")} `)) ?? "A drafting";
+  const [scenario, setScenario] = useState<Scenario>(initial);
+  const [order, setOrder] = useState<OrderView>(orderFixtures[initial]);
 
   const change = (name: string, args: unknown[], next: (o: OrderView) => OrderView) => {
     console.log(name, ...args);
@@ -64,7 +70,7 @@ function FixtureOrder() {
           </button>
         ))}
       </nav>
-      <div style={{ width: 620, flex: 1, minHeight: 0 }}>
+      <div style={{ width: Number(query.get("w")) || 620, flex: 1, minHeight: 0 }}>
         <OrderPanel
           key={scenario}
           order={order}

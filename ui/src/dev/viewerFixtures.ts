@@ -18,47 +18,51 @@ const diagram = `<!doctype html>
 <img src="http://127.0.0.1:9/x" alt="">
 <script>document.getElementById("js").textContent = "scripts: RAN"; location.href = "http://127.0.0.1:9/nav";</script>`;
 
-const notes = `# Export notes
+const notes = `# Redis store: fallback plan
 
-Rows are chunked through a worker thread, then streamed to a \`Blob\`.
+CI has no Redis, so \`limit::store\` tests fail at connect. Two options:
 
-## Open items
+- Run Redis as a CI service (needs the operator).
+- Use the in-memory store behind \`LIMIT_BACKEND=memory\`.
 
-- Progress events every 5k rows
-- Cancel button
-- Excel BOM
+## Proposed check
 
-## Writer
-
-\`\`\`ts
-for (const chunk of chunks(rows, 5000)) {
-  worker.postMessage(chunk);
-}
+\`\`\`sh
+LIMIT_BACKEND=memory cargo test limit::store
 \`\`\`
+
+The Redis path stays covered by the nightly job.
 `;
 
 const ago = (minutes: number) => Date.now() - minutes * 60_000;
 
-const files: Record<string, { entry: DocEntry; text: string }> = Object.fromEntries(
-  (
-    [
-      ["docs/export-flow.html", "html", 2, diagram],
-      ["NOTES.md", "md", 9, notes],
-      ["README.md", "md", 3 * 1440, "# reports-app\n\nSee [the docs](https://example.com) for setup."],
-    ] as const
-  ).map(([path, kind, minutes, text]) => [
-    path,
-    { entry: { path, kind, modified_ms: ago(minutes), size: text.length }, text },
-  ]),
-);
+type Files = Record<string, { entry: DocEntry; text: string }>;
 
-export const viewerFixtures: Record<"three files" | "empty", ViewerSource> = {
-  "three files": {
+const worktree = (docs: [path: string, minutes: number, text: string][]): ViewerSource => {
+  const files: Files = Object.fromEntries(
+    docs.map(([path, minutes, text]) => {
+      const kind = path.endsWith(".html") ? "html" : "md";
+      return [path, { entry: { path, kind, modified_ms: ago(minutes), size: text.length }, text }];
+    }),
+  );
+  return {
     list: async () => Object.values(files).map((f) => f.entry),
     read: async (_pane, path) => files[path].text,
-  },
-  empty: {
-    list: async () => [],
-    read: async () => "",
-  },
+  };
+};
+
+const two: [string, number, string][] = [
+  ["notes/redis-store.md", 2, notes],
+  ["design/limiter.html", 9, diagram],
+];
+
+export const viewerFixtures: Record<"two files" | "many files" | "empty", ViewerSource> = {
+  "two files": worktree(two),
+  "many files": worktree([
+    ...two,
+    ["docs/notes/rate-limit/token-bucket-decisions.md", 40, notes],
+    ["design/quota-headers.html", 90, diagram],
+    ["README.md", 3 * 1440, "# gateway\n\nSee [the docs](https://example.com) for setup."],
+  ]),
+  empty: worktree([]),
 };
