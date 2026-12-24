@@ -129,6 +129,7 @@ Deferred, with reasons — do not resurrect without new evidence:
 - **Shakedown-as-code, Double Entry** — observer reports; wait for WP-09's manual findings.
 - **Callsign's analysis graph** — fails its own weak-model threshold; only the auto reply-tag survived, as a WP-06 stretch item. **Not taken** (D-050): review replies are ordinary sends quoting the task id, which the receipt's first line already makes greppable, and WP-06's prompt budget had nothing left to spend teaching a second tagging convention. **Not taken by WP-07 either** (D-051): that package's whole budget went on one name, one word and one authority clause, and a second tagging convention would have doubled it. Nothing downstream now claims it.
 - **Carryover** (handover notes) — its own verdict was "measure restart frequency first"; WP-04 adds the one-line restart counter if trivial, and WP-03's after-`/clear` re-brief rule covers the near-term need.
+- **A local filtering proxy for opencode workers** (after launch, D-368): it would give their commands D-233's registries, the reversal D-239 names. Held because Seatbelt would then have to allow every localhost port.
 - **Bake-Off, Cheap Twin, Hearsay, Posture Ladder** — rejected upstream in the adversarial review; reasons recorded in the designs doc.
 
 ## Standing tensions (every session should know these)
