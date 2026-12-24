@@ -84,7 +84,7 @@ Built as planned except where the operator moved a default during the session. E
 - **Accepted** = the latest receipt passed and its commit is in integration or trunk; a task with nothing to merge counts on its receipt (D-325). Every review measure is gone, and old `reviewed` entries parse and count toward nothing.
 - **UI:** the strip, Integration and task page are ink only (D-328, D-258). Marked sections are order, limits and diagrams; scout went with scout mode (D-327, D-361). The diagram rule is static HTML, CSS and SVG with no JavaScript (D-347).
 - **Brief size:** orch +36 bytes, worker −96. Without the new diagram rule, −154 and −277.
-- **Not done here:** raising the needs-you item for a tripped kill criterion waits on S5's `AppCommand::RaiseNeedsYou` (TODO in `hub.rs`). The two-repo trunk read follows S4's clone layout (#123), which must land first.
+- **After S4 and S5 merged:** accepted reads integration in fLeetor's clone and trunk in the operator's folder (D-325, D-362). A release whose kill criterion tripped raises needs-you `kill:<task>`, and taking the task again withdraws it (D-330).
 - **Tests:** five src-tauri tests fail identically on master (vendor binaries, test-root layout) and are not from this package.
 
 Plan and screens: [`docs/notes/wp-41-mockup.html`](../notes/wp-41-mockup.html).

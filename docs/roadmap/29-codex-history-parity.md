@@ -1,6 +1,6 @@
 # WP-29 — codex reaches History parity
 
-status: not-started size: M + live spend
+status: landed (codex orch open) size: M + live spend
 depends-on: 27 (S1–S3 landed), 28 blocks: —
 brief-cost: 0 — nothing here touches `prompts/`
 
@@ -30,31 +30,31 @@ first, codex after — and this is "after". It does not reopen any R-number.
       (`tests/harness_conformance_8_14.rs`), which compares `resume_args` against
       `command_args` per registered harness and is mutation-checked. Both flags verified
       accepted after the `resume` subcommand from `codex resume --help` at 0.153.4.
-- [ ] A codex equivalent of `tests/placement.rs:1418`
+- [x] A codex equivalent of `tests/placement.rs:1418`
       (`a_reopened_seat_is_placed_with_its_own_recorded_session`) — the spawn path asked
       codex, not just that codex can answer. R18's lesson, stated in WP-27: checkpoint 15
       answering proves a harness *can* resume; only a placement test proves the spawn path
       *asks*.
-- [ ] `runs.rs`'s `a_mixed_runs_manifest_names_each_panes_harness…` asserts the codex
+- [x] `runs.rs`'s `a_mixed_runs_manifest_names_each_panes_harness…` asserts the codex
       seat's `session_id`, not only its harness name.
-- [ ] The C39 snapshot allowlist is measured sufficient: a zero-token instrument opens a
+- [x] The C39 snapshot allowlist is measured sufficient: a zero-token instrument opens a
       seeded pane's thread store and proves `sqlite_home` and `log_dir` actually relocate
       it. Notes committed to `docs/notes/` with a `docs/README.md` index row.
-- [ ] The `tui.resume_cwd=current` override is re-verified **under R23's per-session
+- [x] The `tui.resume_cwd=current` override is re-verified **under R23's per-session
       worktrees**, both ways (launch cwd == recorded, and !=), against the current codex
       version. The version is stamped in the notes.
-- [ ] Codex trust survives a reopen: a reopened codex worker meets no trust gate. Covered
+- [x] Codex trust survives a reopen: a reopened codex worker meets no trust gate. Covered
       for both candidates — canonical cwd and the resolved git root, which for a linked
       worktree is the **main repository**.
-- [ ] `tests/vendor_binary_tier.rs`'s codex arms are green, or each red arm has a
+- [x] `tests/vendor_binary_tier.rs`'s codex arms are green, or each red arm has a
       `decisions.md` entry naming the cause. No arm stays red without a written reason.
-- [ ] Quit-time archive verified live on a codex seat: `VACUUM INTO` leaves no `-wal`/`-shm`
+- [x] Quit-time archive verified live on a codex seat: `VACUUM INTO` leaves no `-wal`/`-shm`
       and the store stays resumable.
 
 ### Semantic
 
 - [ ] A reader cannot tell from the reopen code which vendor was built first.
-- [ ] Every claim in this package's notes says whether it was measured or read. The
+- [x] Every claim in this package's notes says whether it was measured or read. The
       reopen spike's Claude Code half is the cautionary case: it proved the session
       plumbing appends while every turn returned `Not logged in`.
 
@@ -196,12 +196,26 @@ should land first, alone, so its commit is reviewable.
 
 ## Session exit checklist
 
-- [ ] `decisions.md` entry for every Tier 2 default that moved (cite the D-number in the
+- [x] `decisions.md` entry for every Tier 2 default that moved (cite the D-number in the
       commit subject), and one for gap 2's measurement whichever way it lands.
-- [ ] Spike notes committed to `docs/notes/`, version-stamped, with a `docs/README.md`
+- [x] Spike notes committed to `docs/notes/`, version-stamped, with a `docs/README.md`
       index row.
-- [ ] WP-27's S4 marked closed, its open question 7 and 9 answered or re-parked with a
+- [x] WP-27's S4 marked closed, its open question 7 and 9 answered or re-parked with a
       reason.
-- [ ] `28-archive-on-quit.md`'s codex line resolved.
-- [ ] This doc: status → landed, "How it landed" appended.
-- [ ] `00-index.md` status column and dependency edge updated — the last act of the session.
+- [x] `28-archive-on-quit.md`'s codex line resolved.
+- [x] This doc: status → landed, "How it landed" appended.
+- [x] `00-index.md` status column and dependency edge updated — the last act of the session.
+
+## How it landed
+
+Landed in S8 (WP-46, PR #129), on `codex-cli 0.167.0`. That version moved under the package, so most of the work was re-measuring.
+
+- **Gap 3:** `a_reopened_codex_seat_is_placed_with_its_own_recorded_session` (placement) and codex's `session_id` in the mixed-manifest test (`runs.rs`).
+- **Gap 4, C39:** `sqlite_home` and `log_dir` relocate all six stores codex writes before a turn, and the operator's `~/.codex` is untouched (`codex-c39-notes.md`). The thread store, created only on a turn, landed in the seat directory in the live run (`reopen-live-notes.md`).
+- **Trust and `resume_cwd`:** re-measured on 0.167.0 (`codex-trust-key-notes.md`). The gate is now worded `Trust this folder?`, and `pty.rs`'s scanner matches both wordings. A worktree-root key now trusts directories below it. `codex resume … -c tui.resume_cwd=current` met no gate with matching and with differing cwds (zero tokens), and a live reopened worker met none.
+- **Vendor tier:** green on the real binary. Two causes of the red arms: a dead `/opt/homebrew` path had the tier test the cmux shim, and 0.167.0 drift (the brief moved to the `developer` message, and the fast-typing control never fails, D-450).
+- **Open question 2:** answered, D-449. Without the bypass, a worker's guardrail does not run.
+- **Live (D-444):** a mixed Claude Code, codex and opencode fleet reopened. Every seat resumed its session and remembered, the archive had no `-wal`/`-shm`, and the codex guardrail refused a write after reopen.
+- **Also:** D-448 turns off the features 0.167.0 enables by default on workers.
+
+**Open: a codex orch does not start on 0.167.0.** Reproduced end to end with a logged-in operator seat: it stops at `Hooks need review` (fLeetor's own hook, untrusted, no bypass on the operator's seat) and never reports idle, so bring-up waits forever, on a fresh launch and on a reopen. The fix is an operator decision (see PR #129). Claude Code orchs are unaffected.

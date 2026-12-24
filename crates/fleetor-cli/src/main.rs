@@ -22,7 +22,7 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use fleetor_core::pane::{PaneEntry, PaneId};
 use fleetor_core::task::{ChainEntry, Kind, TaskRecord, TaskStatus, TASK_STATUSES};
-use fleetor_core::wire::{Hello, Op, OpResult, SeatAction, TaskAction};
+use fleetor_core::wire::{Hello, Op, OpResult, OrderAction, SeatAction, TaskAction};
 use fleetor_ipc::{Client, UnixTransport};
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -150,6 +150,11 @@ enum Command {
         #[arg(long, value_name = "NUMBER")]
         goal: Option<String>,
     },
+    /// The run's order (WP-42): `fleet order show`, or `fleet order draft <file>`.
+    Order {
+        #[command(subcommand)]
+        action: OrderCmd,
+    },
     /// orch adds a worker seat mid-run, up to the ceiling (D-247).
     Seat {
         #[command(subcommand)]
@@ -159,6 +164,39 @@ enum Command {
     Roster,
     /// Your own pane name.
     Whoami,
+}
+
+/// What `fleet order` does.
+#[derive(Subcommand)]
+enum OrderCmd {
+    /// Replace the whole draft with this file: a `+++` TOML header, then prose.
+    Draft { path: std::path::PathBuf },
+    /// Print the order as it stands.
+    Show,
+    /// After approval: propose this file as a numbered amendment. It waits for the operator.
+    Amend {
+        /// The seats it affects: `--seats 2,3` or `--seats orch,worker-2`.
+        #[arg(long, value_delimiter = ',', required = true)]
+        seats: Vec<String>,
+        /// Why, in one line.
+        #[arg(long, required = true)]
+        note: String,
+        path: std::path::PathBuf,
+    },
+    /// Operator only, debug builds (D-346): set the intent, as the panel does.
+    #[command(hide = true)]
+    Intent {
+        #[arg(long)]
+        purpose: Option<String>,
+        #[arg(long)]
+        end_state: Option<String>,
+    },
+    /// Operator only, debug builds (D-346): approve, as the panel's button does.
+    #[command(hide = true)]
+    Approve {
+        #[arg(long)]
+        draft: Option<u64>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -399,6 +437,8 @@ fn run() -> Result<ExitCode> {
             split_paths(files.clone()),
         ),
         Command::Task { action: TaskCmd::Tags } => After::Tags,
+        Command::Order { action: OrderCmd::Draft { .. } } => After::Drafted,
+        Command::Order { action: OrderCmd::Amend { .. } } => After::Amended,
         _ => After::Report,
     };
     let op = match cli.command {
@@ -437,6 +477,27 @@ fn run() -> Result<ExitCode> {
                     .transpose()?,
             },
         },
+        Command::Order { action: OrderCmd::Draft { path } } => {
+            let text = std::fs::read_to_string(&path)
+                .with_context(|| format!("reading {}", path.display()))?;
+            Op::Order { action: OrderAction::Draft { text } }
+        }
+        Command::Order { action: OrderCmd::Show } => Op::Order { action: OrderAction::Show },
+        Command::Order { action: OrderCmd::Amend { seats, note, path } } => {
+            let text = std::fs::read_to_string(&path)
+                .with_context(|| format!("reading {}", path.display()))?;
+            let seats = seats
+                .iter()
+                .map(|s| s.trim().parse::<PaneId>().map_err(|e| anyhow::anyhow!("{e}")))
+                .collect::<Result<_>>()?;
+            Op::Order { action: OrderAction::Amend { seats, note, text } }
+        }
+        Command::Order { action: OrderCmd::Intent { purpose, end_state } } => {
+            Op::Order { action: OrderAction::Intent { purpose, end_state } }
+        }
+        Command::Order { action: OrderCmd::Approve { draft } } => {
+            Op::Order { action: OrderAction::Approve { draft } }
+        }
         Command::Roster => Op::Roster,
         Command::Whoami => unreachable!("handled above"),
     };
@@ -479,6 +540,20 @@ fn run() -> Result<ExitCode> {
             }
             After::Overlap(task, files) => Ok(Shown::Lines(overlap_lines(result, me()?, task, &files))),
             After::Tags => Ok(Shown::Lines(tag_lines(result))),
+            After::Drafted => Ok(match result {
+                OpResult::Order { order } => Shown::Lines(Ok(vec![format!(
+                    "recorded draft {} — `fleet order show` prints it",
+                    order.draft.unwrap_or(0)
+                )])),
+                other => Shown::Result(other),
+            }),
+            After::Amended => Ok(match result {
+                OpResult::Order { order } => Shown::Lines(Ok(vec![format!(
+                    "recorded amendment {} — it waits for the operator's Accept or Reject",
+                    order.amendments.last().map_or(0, |a| a.n)
+                )])),
+                other => Shown::Result(other),
+            }),
             _ => Ok(Shown::Result(result)),
         }
     })?;
@@ -503,6 +578,8 @@ enum After {
     Backbrief(Backbrief),
     Overlap(Option<u64>, Vec<String>),
     Tags,
+    Drafted,
+    Amended,
 }
 
 enum Shown {
@@ -841,6 +918,10 @@ fn report(result: OpResult, full: bool) -> bool {
             }
             true
         }
+        OpResult::Order { order } => {
+            print!("{}", fleetor_core::order::render(&order));
+            true
+        }
         OpResult::Error { message } => {
             eprintln!("fleet: {message}");
             false
@@ -1167,6 +1248,23 @@ mod tests {
         let names: Vec<String> =
             Cli::command().get_subcommands().map(|c| c.get_name().to_string()).collect();
         assert_eq!(names, fleetor_core::brief::VERBS.to_vec());
+    }
+
+    /// The operator's order acts parse for the test runner but are never taught (D-346).
+    #[test]
+    fn the_operator_order_acts_are_hidden() {
+        let cli = Cli::try_parse_from(["fleet", "order", "approve", "--draft", "3"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Order { action: OrderCmd::Approve { draft: Some(3) } }
+        ));
+        let cli =
+            Cli::try_parse_from(["fleet", "order", "intent", "--purpose", "p", "--end-state", "e"])
+                .unwrap();
+        assert!(matches!(cli.command, Command::Order { action: OrderCmd::Intent { .. } }));
+        let order =
+            Cli::command().find_subcommand("order").unwrap().clone().render_help().to_string();
+        assert!(!order.contains("approve") && !order.contains("intent"), "{order}");
     }
 
     /// A model writing `fleet send 2 take the parser` must not lose "the parser".

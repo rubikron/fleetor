@@ -1,6 +1,6 @@
 # codex context-clear notes
 
-**Version stamp: `codex-cli 0.153.4`.** macOS 15.7.4, arm64, npm install. Stamped with the
+**Version stamp: `codex-cli 0.167.0`** (standalone install, macOS, arm64). Stamped with the
 vendor build id rather than a date, for `codex-spike-notes.md`'s reason: the claim has to
 stay re-checkable rather than become folklore.
 
@@ -180,3 +180,11 @@ in is a Rust change and was out of scope for this spike. Until it happens this p
 runnable but not gated, so a regression in it would be silent — which is the exact failure
 mode C13's skip discipline exists to refuse, and it should be closed by whoever next touches
 that tier.
+
+---
+
+## Appended: re-recorded on `codex-cli 0.167.0`
+
+All five arms pass. Changed from 0.153.4: the brief is read from the `developer` message in
+`input` (`instructions` is now empty), and the ready signal is the model's display name, which
+the status line shows instead of the slug.

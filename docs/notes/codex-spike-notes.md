@@ -1,7 +1,8 @@
 # codex spike notes
 
-**Version stamp: `codex-cli 0.153.4`** (npm `latest` on 2026-09-05; `0.154.0-alpha.3` exists
-on the alpha tag only). macOS 15.7.4, arm64, npm install.
+**Version stamp: `codex-cli 0.167.0`** (standalone install, macOS, arm64). First recorded on
+0.153.4; what changed is in the last section. Sections that name 0.153.4 are readings of that
+build.
 
 Every arm below is **re-runnable in one command** and spends **zero tokens**:
 
@@ -448,3 +449,22 @@ temporary path that differs between two runs of the *same* binary — which is w
 comparison is field-by-field over what the gate shows rather than document equality. The
 shim is also **3× slower** (0.44 s against 0.13 s on a loopback provider), being a node
 wrapper in front of a native binary.
+
+---
+
+## Appended: re-recorded on `codex-cli 0.167.0`
+
+Changed from 0.153.4, each measured against a loopback provider, zero tokens:
+
+- **The brief travels as a `developer` message.** For the cloned catalog entry `instructions`
+  is now empty; the brief is in `input` under role `developer` and `You are Codex` is absent.
+  Still replace, not append.
+- **C22's negative control no longer holds.** A bracketed paste + CR submitted 4 times out of
+  4 at each of startup/delay 6/0.6, 6/0, 3/0, 1/0 and 0.3/0 seconds, with the typed sentinel
+  in the request body every time. `typing-fast-does-not-submit` is removed and nothing
+  replaces it, so the probe no longer shows that any timing is load-bearing.
+- **The TUI status line shows the model's display name**, not its slug.
+- **The TUI starts a background app-server daemon** that outlives a killed pane
+  (`teardown.py`). None was seen with `--dangerously-bypass-hook-trust` in the argv.
+
+`fence`, both socket arms and `typing-tuned-submits` read as before.
