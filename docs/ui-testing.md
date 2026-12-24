@@ -94,3 +94,20 @@ With `--fleet`, orch's pane script drafts the sample order, so the Order screen 
 Commands worth allowing: `scripts/ui-shots.sh`, `scripts/ui-diff.py`, `scripts/real-app.sh`, `npm run build`, `cargo test`, `cargo clippy`, `cargo fmt --check`, `gh pr view`, `gh pr checks`.
 
 Stop only the processes you started. `real-app.sh stop` reads the pid it wrote.
+
+## 7. The design review
+
+S1 reviews every UI PR for a spec'd screen at the level of small details: small infractions, balance, and clear separation between elements that do different things. Owners can run the same pass on their own work before asking.
+
+```sh
+SHOT_SCALE=2 scripts/ui-shots.sh /tmp/impl review review-land     # 3000x2000 shots of the PR's states
+scripts/ui-tiles.py /tmp/impl /tmp/impl-tiles                     # 6 overlapping tiles per shot
+# the spec at the same scale: headless Chrome with --force-device-scale-factor=2 on
+#   docs/notes/design/prototype.html?s=<screen>&st=<state>&theme=<dark|light>, then ui-tiles.py
+```
+
+- **One reviewer agent per screen.** Each gets [`notes/design/review-brief.md`](./notes/design/review-brief.md), the folders, the mapping from each shot to its spec state, the PR's scope and the owner's declared departures.
+- **The agent reads the full shot, then every tile,** against the spec's, and returns findings as must-fix, should-fix or nit, each with the tile it was seen in.
+- **The reviewer checks each must-fix against the tile** before passing it on. A subagent's finding is a lead, not a fact.
+- **The owner gets one list,** most severe first, and answers each item: fixed, or why not.
+

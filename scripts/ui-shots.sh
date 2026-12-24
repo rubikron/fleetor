@@ -1,6 +1,7 @@
 #!/bin/sh
 # Renders the built frontend in headless Chrome against fixtures, one PNG per view and theme.
 # No window, no agents, no Screen Recording. Fails naming any command the stub does not answer.
+# SHOT_SCALE=2 doubles the pixel density, for a close review (docs/ui-testing.md).
 # usage: scripts/ui-shots.sh <outdir> [view ...]   (views: returning home terminals seat feed tasks tasks-bygoal tasks-empty integration history review review-land review-share scoreboard scoreboard-early scoreboard-sorted scoreboard-focus scoreboard-drill scoreboard-teams task gate)
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -31,7 +32,7 @@ for name in $views; do
   for theme in light dark; do
     png="$out/$name-$theme.png"
     rm -f "$png"
-    TZ=UTC "$chrome" --headless=new --disable-gpu --hide-scrollbars --force-prefers-reduced-motion --run-all-compositor-stages-before-draw --window-size="${SHOT_SIZE:-1500,1000}" \
+    TZ=UTC "$chrome" --headless=new --disable-gpu --hide-scrollbars --force-prefers-reduced-motion --run-all-compositor-stages-before-draw --force-device-scale-factor="${SHOT_SCALE:-1}" --window-size="${SHOT_SIZE:-1500,1000}" \
       --user-data-dir="$tmp/profile-$view-$theme" --enable-logging=stderr --v=0 \
       --virtual-time-budget=15000 --screenshot="$png" \
       "http://127.0.0.1:$port/?view=$view&theme=$theme&state=$state&sort=$sort&focus=$focus&open=$open&tab=$tab${SHOT_QUERY:-}" >"$tmp/log" 2>&1 || true
