@@ -17,6 +17,14 @@ const ContinueDev =
   import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "continue"
     ? lazy(() => import("./dev/ContinueDev"))
     : null;
+const OrderDev =
+  import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "order"
+    ? lazy(() => import("./dev/OrderDev"))
+    : null;
+const ViewerDev =
+  import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "viewer"
+    ? lazy(() => import("./dev/ViewerDev"))
+    : null;
 
 // **One window, one root, no branch** in production (D-073).
 createRoot(root).render(
@@ -25,6 +33,14 @@ createRoot(root).render(
       {ContinueDev ? (
         <Suspense fallback={null}>
           <ContinueDev />
+        </Suspense>
+      ) : OrderDev ? (
+        <Suspense fallback={null}>
+          <OrderDev />
+        </Suspense>
+      ) : ViewerDev ? (
+        <Suspense fallback={null}>
+          <ViewerDev />
         </Suspense>
       ) : (
         <App />

@@ -14,6 +14,7 @@ pub mod activity;
 pub mod app_log;
 pub mod attention;
 pub mod attention_record;
+pub mod chat;
 pub mod context_gauge;
 pub mod continuing;
 pub mod credential_source;
@@ -43,6 +44,7 @@ pub mod scoreboard;
 pub mod seat_pick;
 pub mod testbed;
 pub mod timeline;
+pub mod worktree_docs;
 
 use std::sync::Arc;
 
@@ -183,6 +185,7 @@ pub fn run() {
             fleet::fleet_launch,
             fleet::fleet_stop,
             fleet::fleet_activity,
+            fleet::pane_chat,
             needs_you::needs_you_open,
             needs_you::needs_you_resolve,
             fleet::fleet_config,
@@ -206,6 +209,9 @@ pub fn run() {
             fleet::fleet_stage_git,
             fleet::fleet_task_timeline,
             fleet::fleet_task,
+            fleet::fleet_order,
+            fleet::worktree_docs,
+            fleet::worktree_doc,
             fleet::startup_tasks_get,
             fleet::startup_tasks_set,
             fleet::runs_list,

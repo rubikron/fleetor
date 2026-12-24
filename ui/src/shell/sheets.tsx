@@ -81,14 +81,16 @@ export function Sheet({ width, title, meta, actions, backLabel, onBack, footer, 
   return (
     <section className={`sheet sheet--${width}`} role="dialog" aria-label={typeof title === "string" ? title : undefined}>
       <header className="sheet__head">
-        <button type="button" className="sheet__back" onClick={onBack}>
-          ← {backLabel}
+        <button type="button" className="sheet__back" onClick={onBack} title={`Back to ${backLabel}`} aria-label={`Back to ${backLabel}`}>
+          ←
         </button>
         <span className="sheet__title">{title}</span>
         {meta && <span className="sheet__meta">{meta}</span>}
         <span className="sheet__grow" />
         {actions}
-        <kbd className="sheet__kbd">esc</kbd>
+        <button type="button" className="btn" onClick={onBack}>
+          Esc
+        </button>
       </header>
       <div className="sheet__body">{children}</div>
       {footer}

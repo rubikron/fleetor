@@ -63,67 +63,63 @@ export function laneSegments(changes: Activity["attention"], seats: PaneId[], no
   return out;
 }
 
-const LABEL_W = 80;
-const PLOT_W = 480;
-const LANE_H = 32;
+const pct = (n: number) => `${Math.max(0, Math.min(100, n)).toFixed(2)}%`;
+/// Lane rows are 0.67rem tall with a 0.34rem gap; stems are placed in those units.
+const ROW_REM = 1.01;
 
 export function ActivityLanes({ activity, seats, now }: { activity: Activity; seats: PaneId[]; now: number }) {
   const lanes = [ORCH, ...seats];
   const segments = laneSegments(activity.attention, lanes, now);
   const start = now - WINDOW_MS;
-  const x = (t: number) => LABEL_W + ((t - start) / WINDOW_MS) * PLOT_W;
-  const y = (seat: PaneId) => 10 + lanes.indexOf(seat) * LANE_H + 9;
-  const stems = activity.messages.filter((m) => m.at >= start && m.at <= now && lanes.includes(m.from) && lanes.includes(m.to) && m.from !== m.to);
-  const height = 10 + lanes.length * LANE_H + 30;
-  const ticks = [90, 60, 30, 0];
+  const x = (t: number) => ((t - start) / WINDOW_MS) * 100;
+  const stems = activity.messages.filter(
+    (m) => m.at >= start && m.at <= now && lanes.includes(m.from) && lanes.includes(m.to) && m.from !== m.to,
+  );
   return (
     <section className="ov-section" aria-label="Activity">
       <header className="ov-head">
         <h2 className="ov-title">Activity</h2>
         <span className="ov-count mono">last 90 m</span>
       </header>
-      <svg className="lanes" viewBox={`0 0 ${LABEL_W + PLOT_W + 20} ${height}`} role="img" aria-label="Activity lanes">
-        <defs>
-          <pattern id="lane-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <line x1="0" y1="0" x2="0" y2="5" className="lanes__hatch" />
-          </pattern>
-        </defs>
-        {ticks.map((m) => (
-          <line key={m} className="lanes__grid" x1={x(now - m * 60_000)} x2={x(now - m * 60_000)} y1={6} y2={height - 26} />
-        ))}
+      <div className="lanes" role="img" aria-label="Activity lanes">
         {lanes.map((seat) => (
-          <g key={seat} className="lanes__lane" data-seat={seat}>
-            <text className="lanes__label" x={0} y={y(seat) + 4}>
-              {seat}
-            </text>
-            {segments.get(seat)!.map((s, i) => (
-              <rect
-                key={i}
-                className={`lanes__band lanes__band--${s.band}`}
-                x={x(s.from)}
-                y={y(seat) - 7}
-                width={Math.max(1, x(s.to) - x(s.from))}
-                height={14}
-                rx={2}
-                fill={s.band === "quiet" ? "url(#lane-hatch)" : undefined}
+          <LaneRow key={seat} seat={seat} segments={segments.get(seat)!} x={x} />
+        ))}
+        <div className="lanes__plot" style={{ height: `${lanes.length * ROW_REM - 0.34}rem` }}>
+          {stems.map((m) => {
+            const a = lanes.indexOf(m.from);
+            const b = lanes.indexOf(m.to);
+            const top = Math.min(a, b) * ROW_REM + 0.34;
+            return (
+              <i
+                key={m.seq}
+                className={`lanes__stem ${b > a ? "lanes__stem--down" : "lanes__stem--up"}`}
+                style={{ left: pct(x(m.at)), top: `${top}rem`, height: `${Math.abs(b - a) * ROW_REM}rem` }}
               />
-            ))}
-          </g>
-        ))}
-        {stems.map((m) => (
-          <g key={m.seq} className="lanes__stem">
-            <line x1={x(m.at)} x2={x(m.at)} y1={y(m.from)} y2={y(m.to)} />
-            <circle cx={x(m.at)} cy={y(m.to)} r={2.2} />
-          </g>
-        ))}
-        {ticks.map((m) => (
-          <text key={m} className="lanes__axis" x={x(now - m * 60_000)} y={height - 12} textAnchor={m === 0 ? "middle" : "start"}>
-            {m === 0 ? "now" : `−${m} m`}
-          </text>
-        ))}
-      </svg>
-      <p className="lanes__legend">dark is working · light is idle · hatched is quiet · coral needs you · a stem is a message, the dot on its receiver</p>
+            );
+          })}
+        </div>
+        <div className="lanes__axis">
+          <span>−90 m</span>
+          <span>−60 m</span>
+          <span>−30 m</span>
+          <span>now</span>
+        </div>
+      </div>
     </section>
+  );
+}
+
+function LaneRow({ seat, segments, x }: { seat: PaneId; segments: Segment[]; x: (t: number) => number }) {
+  return (
+    <>
+      <span className="lanes__label">{seat}</span>
+      <div className="lanes__lane" data-seat={seat}>
+        {segments.map((s, i) => (
+          <i key={i} className={`lanes__band lanes__band--${s.band}`} style={{ left: pct(x(s.from)), width: pct(x(s.to) - x(s.from)) }} />
+        ))}
+      </div>
+    </>
   );
 }
 

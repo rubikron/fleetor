@@ -36,9 +36,9 @@ fn only_needs_you_takes_colour_and_stems_join_two_lanes() {
     let Some(all) = rendered() else { return };
     let lanes = markup(&all, "lanes");
     assert_eq!(lanes.matches("lanes__band--hot").count(), 1, "{lanes}");
-    assert!(lanes.contains("lanes__band--quiet") && lanes.contains("url(#lane-hatch)"), "{lanes}");
+    assert!(lanes.contains("lanes__band lanes__band--quiet"), "{lanes}");
     assert_eq!(
-        lanes.matches("class=\"lanes__stem\"").count(),
+        lanes.matches("lanes__stem lanes__stem--").count(),
         1,
         "a message to the operator or outside the window drew a stem:\n{lanes}"
     );

@@ -5,6 +5,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { NeedsYouItem } from "./needsYou";
+import type { ChatAnswer, ChatCursor } from "./chat";
 import {
   paneKey,
   type Attention,
@@ -209,6 +210,23 @@ export interface Activity {
 /// The live run's attention changes and message times, for the activity lanes (D-382).
 export function fetchActivity(): Promise<Activity> {
   return invoke<Activity>("fleet_activity");
+}
+
+/// New chat items from a pane's live transcript since `cursor`, or why there are none (D-383).
+export function fetchChat(pane: PaneId, cursor: ChatCursor | null): Promise<ChatAnswer> {
+  return invoke<ChatAnswer>("pane_chat", { pane, cursor });
+}
+
+export interface PlanUsage {
+  harness: string;
+  plan: string | null;
+  windows: { label: string; used_percent: number; resets_at_ms: number | null }[];
+  reached: boolean;
+}
+
+/// Each live harness's remaining plan usage, as its CLI reports it (D-304); a harness with no reading is absent.
+export function fetchPlanUsage(): Promise<PlanUsage[]> {
+  return invoke<PlanUsage[]>("fleet_plan_usage");
 }
 
 /// The live run's open logged needs-you items (D-380).

@@ -71,12 +71,13 @@ fn a_sheet_has_its_width_title_and_way_back() {
     let Some(all) = rendered() else { return };
     let sheet = markup(&all, "sheet_wide");
     assert!(sheet.contains("sheet sheet--wide"), "{sheet}");
+    assert!(!sheet.contains("scrim"), "a full-view sheet has an overlay (D-384):\n{sheet}");
     assert!(
-        sheet.contains("← <!-- -->Overview") || sheet.contains("← Overview"),
+        sheet.contains("aria-label=\"Back to Overview\"") && sheet.contains(">←<"),
         "no way back:\n{sheet}"
     );
     assert!(
-        sheet.contains(">Tasks<") && sheet.contains(">esc<") && sheet.contains("board"),
+        sheet.contains(">Tasks<") && sheet.contains(">Esc<") && sheet.contains("board"),
         "{sheet}"
     );
 }
@@ -88,7 +89,7 @@ fn the_seat_sheet_holds_the_terminal_and_a_composer_for_that_seat() {
     assert!(seat.contains("sheet sheet--seat"), "{seat}");
     assert!(seat.contains("codex · gpt-5"), "the seat's harness and model are gone:\n{seat}");
     assert!(seat.contains("pane-slot"), "no slot for the terminal:\n{seat}");
-    assert!(seat.contains("message worker-2"), "the composer does not target the seat:\n{seat}");
+    assert!(seat.contains("Message worker-2…"), "the chat input does not target the seat:\n{seat}");
     assert!(!seat.contains("composer__target"), "a seat's composer offers a picker:\n{seat}");
     let off = markup(&all, "seat_sheet_off");
     assert!(off.contains("worker-4 is off in this fleet"), "{off}");
@@ -101,14 +102,16 @@ fn the_seat_sheet_holds_the_terminal_and_a_composer_for_that_seat() {
 #[test]
 fn stop_fleet_asks_once_in_place() {
     let Some(all) = rendered() else { return };
-    let idle = markup(&all, "stop_idle");
-    assert!(idle.contains(">Stop fleet<") && !idle.contains("Stop 4"), "{idle}");
     let asking = markup(&all, "stop_confirming");
-    assert!(asking.contains("Stop 4 seats?"), "{asking}");
-    assert!(asking.contains("Work in progress stays in each worktree"), "{asking}");
-    assert!(asking.contains(">Cancel<"), "{asking}");
-    let one = markup(&all, "stop_one");
-    assert!(one.contains("Stop 1 seat?") && one.contains("Stopping…"), "{one}");
+    assert!(
+        asking.contains(
+            "Stop the fleet? Every seat stops; branches, worktrees and receipts are kept."
+        ),
+        "{asking}"
+    );
+    assert!(asking.contains(">Stop and review<") && asking.contains(">Keep running<"), "{asking}");
+    let stopping = markup(&all, "stop_stopping");
+    assert!(stopping.contains("Stopping…") && stopping.contains("disabled"), "{stopping}");
 }
 
 #[test]
