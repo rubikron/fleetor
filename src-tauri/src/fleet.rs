@@ -4231,6 +4231,47 @@ mod tests {
         assert!(!startup_tasks_at(&config), "only a JSON true is on");
     }
 
+    /// **Continue keeps the approved order** (D-441, R1): the reopened log carries
+    /// the order's events, so its fold comes back approved, with no new round.
+    #[test]
+    fn a_reopen_keeps_the_approved_order() {
+        use fleetor_core::order::{self, OrderBody, OrderStatus};
+        let bench = Bench::new("order-reopen");
+        bench.fresh();
+        bench.bring_up_orch("sonnet");
+        let (first, _) = bench.ids();
+        {
+            let slot = bench.state.0.lock().unwrap();
+            let store = &slot.as_ref().unwrap().store;
+            for event in [
+                FleetEvent::OrderDrafted {
+                    draft: 1,
+                    from: PaneId::Orch,
+                    at: 1,
+                    body: OrderBody { check: Some("cargo test".into()), ..OrderBody::default() },
+                },
+                FleetEvent::OrderIntent {
+                    from: PaneId::Operator,
+                    at: 2,
+                    purpose: Some("configs load".into()),
+                    end_state: Some("no errors".into()),
+                },
+                FleetEvent::OrderApproved { draft: 1, from: PaneId::Operator, at: 3 },
+            ] {
+                store.append_event(&event).unwrap();
+            }
+        }
+        bench.fresh();
+        bench.reopen(&first).expect("the first run reopens");
+
+        let slot = bench.state.0.lock().unwrap();
+        let log = slot.as_ref().unwrap().store.events_since(0).unwrap();
+        let view = order::fold(log.iter().map(|(_, e)| e));
+        assert_eq!(view.status, OrderStatus::Approved);
+        assert_eq!(view.intent.purpose.as_deref(), Some("configs load"));
+        assert_eq!(view.body.check.as_deref(), Some("cargo test"));
+    }
+
     /// **Goals and tasks belong to the target and outlive the run** (D-100): a
     /// relaunch reads them back, another target has its own, the entries ride
     /// their own pipe, and none of them enters the run log.
