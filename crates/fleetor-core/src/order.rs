@@ -109,12 +109,7 @@ pub struct Approval {
     pub at: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct StandingOrder {
-    pub text: String,
-    pub check: Option<String>,
-    pub from_run: Option<String>,
-}
+pub use crate::standing_orders::StandingOrder;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

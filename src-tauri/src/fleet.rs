@@ -1578,7 +1578,7 @@ fn build(
         registry.clone(),
         Some(OrderPaths {
             file: layout.shell().join(crate::runs::ORDER_FILE),
-            standing: Some(layout.target_dir(&target).join("standing-orders.json")),
+            standing: Some(layout.target_dir(&target).join(fleetor_core::standing_orders::FILE)),
         }),
     );
 
