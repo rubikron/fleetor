@@ -87,8 +87,9 @@ section>h2{font-size:18px;margin:0 0 4px}
 .ordfoot{margin-top:auto;padding:10px 16px;border-top:1px solid var(--w3);display:flex;gap:8px;align-items:center;background:var(--w1)}
 /* sheet */
 .scrim{position:absolute;inset:30px 0 0 190px;background:rgba(30,30,28,.28)}
-.sheet{position:absolute;top:30px;right:0;bottom:0;width:64%;background:var(--w0);border-left:1px solid var(--g4);box-shadow:-8px 0 24px rgba(0,0,0,.12);display:flex;flex-direction:column}
+.sheet{position:absolute;top:30px;right:0;bottom:0;width:calc((100% - 190px) * .6);background:var(--w0);border-left:1px solid var(--g4);box-shadow:-8px 0 24px rgba(0,0,0,.12);display:flex;flex-direction:column}
 .sheet .ph{background:var(--w1)}
+.sheet.wide{width:auto;left:290px}
 .term{flex:1;margin:12px;background:var(--g6);border-radius:6px;padding:10px;font:11px var(--mono);color:#ddd;opacity:.9}
 /* start */
 .start{display:flex;align-items:center;justify-content:center;background:var(--w1)}
@@ -276,7 +277,7 @@ section>h2{font-size:18px;margin:0 0 4px}
 <!-- 3b SHEET -->
 <section id="s3b">
 <h2>3b · Drill-in sheet over the overview</h2>
-<p class="owner">The sheet primitive: S5. Its contents: S5 (pane), S3 (worktree viewer slot), task page (existing).</p>
+<p class="owner">The sheet primitive: S5 (its mockup <span class="mono">wp-44-mockup.html</span>). Its contents: S5 (pane), S3 (worktree viewer slot), task page (existing).</p>
 <div class="row">
 <div class="win">
   <div class="title"><span class="lights"><i></i><i></i><i></i></span>fleetor · my-repo · run 14:02</div>
@@ -296,16 +297,18 @@ section>h2{font-size:18px;margin:0 0 4px}
   </div>
   <div class="scrim"></div>
   <div class="sheet">
-    <div class="ph"><span class="c">1</span><b>w2</b><span class="mono">claude-code · sonnet · #14 Redis store</span><span class="tog"><span>Chat</span><span class="on">Terminal</span></span><span class="btn sm" style="margin-left:8px">Close · Esc</span></div>
-    <div style="display:grid;grid-template-columns:1fr 38%;flex:1;min-height:0">
-      <div class="term">$ cargo test rate_limit<br>…<br><br><br><br><br>▍</div>
-      <div style="border-left:1px solid var(--w3);padding:12px"><div class="sh"><span class="c">2</span>Worktree viewer slot</div><div class="chip">design/limiter.html</div><div class="chip">notes.md</div><div class="ln l"></div><div class="ln m"></div><div class="ln l"></div></div>
+    <div class="ph"><span class="c">1</span><span style="color:var(--g4)">←</span><b>w2</b><span class="mono">claude-code · sonnet · #14 Redis store</span><span class="tog"><span class="on">Chat</span><span>Terminal</span></span><span class="btn sm" style="margin-left:8px">Esc</span></div>
+    <div style="display:grid;grid-template-columns:1fr 40%;flex:1;min-height:0">
+      <div class="chat"><div class="msg"><div class="who">w2</div><div class="ln l"></div><div class="ln m"></div></div><div class="tool">cargo test rate_limit → exit 101</div><div class="msg"><div class="who">w2</div><div class="ln m"></div></div></div>
+      <div style="border-left:1px solid var(--w3);padding:12px"><div class="sh"><span class="c">2</span>Worktree viewer slot · Chat mode</div><div class="chip">design/limiter.html</div><div class="chip">notes.md</div><div class="ln l"></div><div class="ln m"></div><div class="ln l"></div></div>
     </div>
+    <div class="compose"><span class="c">3</span><div class="in">Message w2…</div><span class="btn">Send</span></div>
   </div>
 </div>
 <div class="notes"><ol>
-<li><b>Sheets slide over from the right</b> and leave the rail and a sliver of the canvas visible, so the operator never loses their place. Esc closes. One sheet at a time.</li>
-<li><b>Side slot</b> for S3's worktree viewer (D-264), beside the pane's chat or terminal.</li>
+<li><b>A seat's sheet is about 60% of the canvas</b>, so orch stays fully readable beside it. Sheets keep a back stack: opening a task from here pushes onto the same sheet, ← pops, Esc pops one level.</li>
+<li><b>Side slot</b> for S3's worktree viewer (D-264), shown in Chat mode.</li>
+<li><b>A composer for this seat</b> at the sheet's foot; Chat | Terminal in its head (D-255).</li>
 </ol></div>
 </div>
 </section>
@@ -329,7 +332,7 @@ section>h2{font-size:18px;margin:0 0 4px}
     <div class="canvas"><div class="orch"><div class="ph"><b>orch</b></div><div></div><div></div></div><div class="panel"></div></div>
   </div>
   <div class="scrim"></div>
-  <div class="sheet" style="width:72%">
+  <div class="sheet wide">
     <div class="ph"><b>Review · Rate limiter for the gateway</b><span class="mono">ended 15:21 · 1 h 19 m</span><span class="btn sm" style="margin-left:auto">Close</span></div>
     <div style="overflow:hidden">
       <div class="sec"><div class="sh"><span class="c">1</span>Order against outcome</div>
@@ -348,7 +351,7 @@ section>h2{font-size:18px;margin:0 0 4px}
   </div>
 </div>
 <div class="notes"><ol>
-<li><b>A sheet over the ended run</b>, read top to bottom like a debrief. Each end-state line shows its receipt in mono, or a named gap. The gap is the one outlined row.</li>
+<li><b>A wide sheet over the ended run</b>, read top to bottom like a debrief. Each end-state line shows its receipt in mono, or a named gap. The gap is the one outlined row.</li>
 <li><b>Process and outcome side by side</b>, so a lucky pass is visible.</li>
 <li><b>Findings with one action each</b>; accepted ones become standing orders. Counts of the failure modes sit underneath as one line.</li>
 <li><b>Land to trunk</b> at the foot, after the conflict prediction (D-266). It is the sheet's only primary button.</li>
@@ -405,7 +408,7 @@ section>h2{font-size:18px;margin:0 0 4px}
 <div class="notes" style="max-width:820px"><ol>
 <li><b>Rail (<span class="mono">--rail-w</span>, collapses with Cmd+B):</b> wordmark, projects with their runs (live dot on a running one), then a lower group for Tasks, Feed, Integration, Scoreboard and Settings.</li>
 <li><b>Canvas:</b> the orch column on the left at a fixed share, and one right panel that swaps by phase: order during ideation, overview while running. With no fleet running, the canvas holds a single centred column (screens 1 and 5).</li>
-<li><b>Sheets:</b> slide from the right over the canvas, never over the rail; one at a time; Esc closes. Used for drill-ins, the review, "change" on the fleet line and delete confirms.</li>
+<li><b>Sheets:</b> slide from the right over the canvas, never over the rail; one at a time, with a back stack (← pops, Esc pops one level). Two widths: a seat's sheet is about 60% of the canvas (<span class="mono">--sheet-w</span>) so orch stays readable; rail views (Tasks, Feed, Integration, Scoreboard) and the review are wide (<span class="mono">--sheet-w-wide</span>) and leave a sliver of orch visible, so its prompts are never fully hidden. Also used for "change" on the fleet line and delete confirms.</li>
 <li><b>Title bar:</b> <span class="mono">fleetor · &lt;repo&gt; · run &lt;HH:MM&gt;</span> (D-119), after the traffic lights.</li>
 <li><b>Needs-you is the only emphasis.</b> In these wireframes it is the dark outline; in the style tiles it becomes colour.</li>
 </ol></div>

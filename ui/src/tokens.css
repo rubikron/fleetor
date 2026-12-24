@@ -49,7 +49,8 @@
   /* Layout of the shell (S5 builds it; these fix the shared measures). */
   --rail-w: 13rem;
   --orch-w: 42%;
-  --sheet-w: 64%;
+  --sheet-w: 60%; /* a seat's sheet; orch stays readable */
+  --sheet-w-wide: calc(100% - 5.5rem); /* rail views and the review; a sliver of orch stays */
   --z-scrim: 30;
   --z-sheet: 40;
 
