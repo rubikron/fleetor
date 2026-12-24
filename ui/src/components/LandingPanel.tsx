@@ -23,7 +23,7 @@ function Row({ k, v, tone, mono }: { k: string; v: string; tone?: "aware" | "nee
 
 function conflicts(land: LandState | null): string | null {
   if (!land) return "checking…";
-  if (land.state === "ready" || land.state === "nothing" || land.state === "landed") return "none";
+  if (land.state === "ready" || land.state === "nothing") return "none";
   if (land.state === "refused" && land.conflict) return n(land.paths.length, "file");
   return null;
 }
