@@ -58,7 +58,7 @@ The Blackboard vision, split into nine session-sized work packages. The vision i
 | 40 | `40-growing-fleet.md` | A growing fleet: three workers by default, orch adds seats up to a ceiling, workers request teammates | 39 | L | not started — D-247, D-248 (amend D-099, D-126); built in launch session S2's slot after WP-41 (D-267) |
 | 41 | `41-open-fleet-protocol.md` | Open fleet protocol: mentor orch, self-claim, receipts only, peer review removed | — | L | not started — launch session S2; D-252, D-253, D-259 |
 | 42 | `42-the-order.md` | The order and the ideation screen | 41 | L | landed on `wp-42-order` (S5 mounts pending) — launch session S3; D-251, D-259, D-340–D-347 |
-| 43 | `43-goal-first-start.md` | Goal-first start, scouts, seats and limits | 41, 42 | L | not started — launch session S4; D-250, D-248, D-259 |
+| 43 | `43-goal-first-start.md` | Goal-first start, scouts, seats and limits | 41, 42 | L | in review — PR #123; D-360–D-365; three wirings wait on #128, S3, #130 |
 | 44 | `44-running-screen.md` | The running screen and the chat view | — | L | not started — launch session S5; D-254, D-255, D-258 |
 | 45 | `45-review-and-return.md` | After-run review and landing to trunk | 42, 44 | L | not started — launch session S6; D-256, D-266 |
 | 46 | `46-continue-and-reopen.md` | Continue: the returning user and reopen | 29, 31, 45, 44 | L | not started — launch session S8; D-257 |

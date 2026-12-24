@@ -703,6 +703,9 @@ pub fn teams_cached(
     TeamsView { teams, lineages: reads.len(), errors }
 }
 
+/// Only trunk is read here, in the operator's folder; integration lives in the clone (D-362).
+const NO_INTEGRATION: &str = "";
+
 /// The evidence behind one setup's row (WP-38, D-204): the same lineages and filter as
 /// the table, with receipt commits checked against trunk by read-only git. `live` is
 /// the fleet that is up and its target; `journal` is the guardrail journal.
@@ -735,8 +738,7 @@ pub fn setup_detail_cached(
     }
     for (at, pairs) in by_target {
         let commits: Vec<String> = pairs.iter().map(|(_, c)| c.clone()).collect();
-        let facts =
-            crate::integration::stage_facts(&at, crate::placement::INTEGRATION_BRANCH, &commits);
+        let facts = crate::integration::stage_facts(&at, NO_INTEGRATION, &commits);
         for (run, commit) in pairs {
             let reached = facts.iter().find(|f| f.commit == commit).and_then(|f| f.in_trunk);
             if let Some(reached) = reached {

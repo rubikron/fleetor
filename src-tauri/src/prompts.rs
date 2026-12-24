@@ -330,7 +330,7 @@ fn absolute_root(value: &str) -> Result<String, &'static str> {
 }
 
 /// One `[fence] host` value, lowercased: a bare hostname or `*.` and one.
-fn host_name(value: &str) -> Option<String> {
+pub(crate) fn host_name(value: &str) -> Option<String> {
     let host = value.to_ascii_lowercase();
     let bare = host.strip_prefix("*.").unwrap_or(&host);
     let label_ok = |l: &str| {

@@ -161,6 +161,20 @@ export interface SeatChoice {
 /// Five seats. **The two judges are absent and there is no field for them** — a
 /// judge running the same harness as the judged is a variable this arc does not
 /// introduce, and the absence is structural on both sides of the wire.
+/// A run's limits (D-259); `null` is no limit.
+export interface Limits {
+  spend_usd: number | null;
+  time_min: number | null;
+  attempts: number | null;
+}
+
+/// The gate's pre-fill for one seat and why (D-248).
+export interface SeatPick {
+  harness: string;
+  model: string | null;
+  why: string;
+}
+
 export interface FleetSeats {
   orch: SeatChoice;
   /// `null` is an `off` seat (D-222), set only by a launch spec.
@@ -648,6 +662,9 @@ export interface FleetConfig {
   branch: string;
   lead_model: string;
   gate: string;
+  /// Uncommitted changes the fleet's clone will not carry (D-362).
+  dirty: number;
+  head: string | null;
 }
 
 /// A read-only estimate of how much of a pane's context window is in use,

@@ -236,19 +236,33 @@ impl Layout {
         }
     }
 
-    /// A worker's own checkout of the target, namespaced by target then session
-    /// (R23) so each session's workers land in their own trees.
-    pub fn worktree(&self, target: &Path, sessions: &SessionsId, slot: u8) -> PathBuf {
-        self.shell()
-            .join("worktrees")
-            .join(target_slug(target))
-            .join(sessions.as_str())
-            .join(format!("worker-{slot}"))
+    /// fLeetor's own copy of one target and every fleet's worktrees (D-362).
+    pub fn project_dir(&self, target: &Path) -> PathBuf {
+        self.root.join("projects").join(target_slug(target))
     }
 
-    /// orch's integration worktree, named in its brief as `{integration}` (D-223).
-    pub fn integration_worktree(&self) -> PathBuf {
-        self.shell().join("worktrees").join("integration")
+    /// The clone every fleet on `target` works in; the operator's folder is only its origin (D-362).
+    pub fn clone_root(&self, target: &Path) -> PathBuf {
+        self.project_dir(target).join("repo")
+    }
+
+    fn fleet_worktrees(&self, target: &Path, sessions: &SessionsId) -> PathBuf {
+        self.project_dir(target).join("worktrees").join(sessions.as_str())
+    }
+
+    /// A worker's own checkout, per target and session (R23, D-362).
+    pub fn worktree(&self, target: &Path, sessions: &SessionsId, slot: u8) -> PathBuf {
+        self.fleet_worktrees(target, sessions).join(format!("worker-{slot}"))
+    }
+
+    /// The fleet's integration worktree, named in orch's brief as `{integration}` (D-223, D-362).
+    pub fn integration_worktree(&self, target: &Path, sessions: &SessionsId) -> PathBuf {
+        self.fleet_worktrees(target, sessions).join("integration")
+    }
+
+    /// orch's cwd: its own detached checkout, stable for the lineage (D-362).
+    pub fn orch_worktree(&self, target: &Path, sessions: &SessionsId) -> PathBuf {
+        self.fleet_worktrees(target, sessions).join("orch")
     }
 }
 
@@ -308,10 +322,6 @@ pub(crate) fn pane_config_run(shell: &Path, sessions: &SessionsId) -> PathBuf {
 /// it through this constant rather than repeating the literal.
 pub const UNASSIGNED_SESSIONS: &str = "unassigned";
 
-/// The branch orch merges reviewed worker branches into (prompts/orch.md). The
-/// Integration view reads it; per-session naming is WP-31's (D-181).
-pub const INTEGRATION_BRANCH: &str = "fleet/integration";
-
 /// The branch prefix a [`PaneContext`](crate::prompts::PaneContext) carries
 /// before a run has named a target, for [`UNASSIGNED_SESSIONS`]' reason (R26).
 pub const UNASSIGNED_BRANCH_PREFIX: &str = "fleet/unassigned/unassigned";
@@ -363,6 +373,11 @@ pub(crate) fn worker_branch_prefix(target: &Path, sessions: &SessionsId) -> Stri
 /// The branch one worker's worktree is checked out on.
 pub(crate) fn worker_branch(target: &Path, sessions: &SessionsId, slot: u8) -> String {
     format!("{}/worker-{slot}", worker_branch_prefix(target, sessions))
+}
+
+/// The fleet's integration branch, in the clone (D-362).
+pub(crate) fn integration_branch(target: &Path, sessions: &SessionsId) -> String {
+    format!("{}/integration", worker_branch_prefix(target, sessions))
 }
 
 // --- the host -----------------------------------------------------------------
@@ -823,14 +838,20 @@ pub fn place(
     // them looks it up again, so "which harness is this pane" has exactly one
     // answer per placement by construction.
     let harness = spec.harness();
-    match spec {
+    // Launch has already refreshed the clone; this only makes what is missing (D-362).
+    let (_, mut prepared) = ensure_project(layout, target, host.operator_home.as_deref(), false)?;
+    prepared.extend(ensure_fleet(layout, target, &context.sessions)?);
+    let mut placed = match spec {
         PaneSpec::Orch { model, .. } => {
             place_orch(harness, model.as_deref(), layout, host, target, context)
         }
         PaneSpec::Worker { slot, model, .. } => {
             place_worker(harness, slot, model.as_deref(), layout, host, target, context)
         }
-    }
+    }?;
+    let prepared = prepared.into_iter().map(|text| (NoticeLevel::Info, text));
+    placed.notices.splice(0..0, prepared);
+    Ok(placed)
 }
 
 /// The operator's own `claude` — their login, their model, their `HOME` — in the
@@ -870,18 +891,18 @@ fn place_orch(
         notices.push((NoticeLevel::Warn, MISSING_FLEET_BIN.to_string()));
     }
 
-    std::fs::create_dir_all(target).map_err(|e| format!("create orchestrator cwd: {e}"))?;
+    let cwd = layout.orch_worktree(target, &context.sessions);
 
     // This pane's brief, rendered once — **before the seed**, because a harness
     // whose brief carrier is a config key writes it into the configuration
     // directory in the same pass that writes the rest of the seed (#27, C3). A
     // harness that carries it in argv ignores the field.
-    let integration = layout.integration_worktree();
+    let integration = layout.integration_worktree(target, &context.sessions);
     let rendered = fleetor_core::brief::render_orch_at(
         &context.orch_template,
         &context.roster(),
         &context.worker_seats,
-        &target.display().to_string(),
+        &cwd.display().to_string(),
         &integration.display().to_string(),
         &worker_branch_prefix(target, &context.sessions),
         context.startup,
@@ -891,7 +912,7 @@ fn place_orch(
     refuse_linked_config(layout, &config_dir)?;
     notices.extend(
         harness.seed_config_dir(
-            &Seed::new(&config_dir, target, host.operator_home.as_deref())
+            &Seed::new(&config_dir, &cwd, host.operator_home.as_deref())
                 .with_brief(&rendered)
                 .for_the_operator(),
         )?,
@@ -901,10 +922,11 @@ fn place_orch(
         layout,
         pane,
         &config_dir,
-        target,
+        &cwd,
         context,
         true,
         None,
+        Some(&layout.project_dir(target)),
     )?);
 
     // One Activity line per pane launch (WP-04's spawn-time "Loadout" counter):
@@ -919,7 +941,7 @@ fn place_orch(
     let command = spawn::orch_command_with(
         harness,
         model,
-        target,
+        &cwd,
         &layout.socket(),
         &integration,
         &config_dir,
@@ -935,7 +957,7 @@ fn place_orch(
     let gauge = TranscriptSource {
         harness,
         config_dir: config_dir.clone(),
-        cwd: target.to_path_buf(),
+        cwd: cwd.clone(),
         window_tokens: harness
             .spec()
             .gauge
@@ -998,29 +1020,9 @@ fn place_worker(
         None => Some(host.operator_login(harness).ok_or_else(|| no_operator_login(harness))?),
     };
 
-    // Its own git worktree — in a target made a repository first if it was not one
-    // (D-084) — or the announced fallback to the shared checkout. The notices are
-    // returned rather than logged, which is what makes both cases assertable.
-    let worktree = ensure_repository(target, host.operator_home.as_deref()).and_then(|made| {
-        if let Some(text) = made {
-            notices.push((NoticeLevel::Info, text));
-        }
-        ensure_worktree(layout, target, slot, &context.sessions)
-    });
-    let cwd = match worktree {
-        Ok(dir) => dir,
-        Err(why) => {
-            if !harness.spec().takes_the_operators_seat() {
-                return Err(format!(
-                    "{} needs its own worktree, because it writes into its checkout, and \
-                     none could be made: {why}",
-                    harness.spec().name,
-                ));
-            }
-            notices.push((NoticeLevel::Warn, shared_checkout_warning(slot, &why, target)));
-            target.to_path_buf()
-        }
-    };
+    // Its own worktree in the fleet's clone (D-362); never the operator's folder.
+    let cwd = ensure_worktree(layout, target, slot, &context.sessions)
+        .map_err(|why| format!("worker-{slot} has no worktree of its own: {why}"))?;
 
     // This pane's brief, rendered once — before the seed, for `place_orch`'s
     // reason (#27, C3).
@@ -1083,6 +1085,7 @@ fn place_worker(
         context,
         false,
         Some(&sandbox),
+        None,
     )?);
 
     // The WP-04 spawn-time "Loadout" counter, from text already in memory.
@@ -1147,30 +1150,6 @@ fn place_worker(
         model: model.map(str::to_string),
         scrubbed: worker.scrubbed,
     })
-}
-
-/// What the operator is told when a worker ends up in the shared checkout.
-///
-/// Kept separate from [`place_worker`] so the wording is pinned by a test — this is
-/// the one notice whose absence would let a fleet look like it is reviewing itself.
-///
-/// **WP-06 raised what the fallback costs, so it raised the notice with it.** The
-/// worktrees are not only an editing convenience: peer review is `git diff
-/// fleet/worker-N` from a reviewer's *own* worktree, over the object database all
-/// of them share (D-048). In the shared checkout there are no per-worker branches
-/// and there is one working tree, so a reviewer asked to look at a peer's branch is
-/// looking at the same files it is editing itself — one checkout reported five
-/// times. The receipts still work; the review step does not, and the operator has
-/// to know that before they trust a `done`.
-fn shared_checkout_warning(slot: u8, why: &str, target: &Path) -> String {
-    format!(
-        "worker-{slot}: {why} — it will share the checkout at {}. \
-         Peer review is degraded there: the workers have no branches of their own, \
-         so `git diff fleet/worker-N` has nothing to compare and a reviewer sees the \
-         same working tree it is editing. Receipts still report honestly; treat a \
-         reviewed `done` as unreviewed until the target is a git repository.",
-        target.display()
-    )
 }
 
 /// Make the target a git repository if it is not inside one yet (D-084).
@@ -1310,14 +1289,130 @@ fn exclude_secrets(target: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// A worker's own checkout, created if it is not already there.
+/// Make `target` ready to clone and return fLeetor's clone of it (D-362).
 ///
-/// Takes the [`Layout`] rather than reading one, which is the whole reason the
-/// successful path is testable: the worktree lands under whatever root the caller
-/// was handed. Everything else is the old `fleet::ensure_worktree` unchanged —
-/// including the short-circuit on an existing `.git`, which is what makes a relaunch
-/// cheap, and the prune, which clears registrations left by a worktree directory
-/// someone deleted by hand.
+/// The folder is made a repository first if it is not one (D-084), and must have a
+/// commit. `refresh` fetches the folder's branches into the clone; a reopen passes
+/// `false` so its fleet resumes exactly where it was.
+pub fn ensure_project(
+    layout: &Layout,
+    target: &Path,
+    operator_home: Option<&Path>,
+    refresh: bool,
+) -> Result<(PathBuf, Vec<String>), String> {
+    let mut notices = Vec::new();
+    if let Some(made) = ensure_repository(target, operator_home)? {
+        notices.push(made);
+    }
+    if !git(target, &["rev-parse", "--verify", "-q", "HEAD"]) {
+        return Err(format!(
+            "{} has no commits yet; commit something first, because each fleet starts from your last commit",
+            target.display()
+        ));
+    }
+    let clone = layout.clone_root(target);
+    if !clone.join(".git").exists() {
+        std::fs::create_dir_all(layout.project_dir(target))
+            .map_err(|e| format!("create {}: {e}", layout.project_dir(target).display()))?;
+        run_git(
+            target,
+            &[
+                "clone",
+                "-q",
+                "--local",
+                "--no-checkout",
+                &target.to_string_lossy(),
+                &clone.to_string_lossy(),
+            ],
+        )?;
+    } else if refresh {
+        run_git(
+            &clone,
+            &[
+                "fetch",
+                "-q",
+                "--update-head-ok",
+                "origin",
+                "+refs/heads/*:refs/heads/*",
+                "^refs/heads/fleet/*",
+            ],
+        )?;
+    }
+    if refresh {
+        if let Some(branch) = git_out(target, &["symbolic-ref", "-q", "HEAD"]) {
+            run_git(&clone, &["symbolic-ref", "HEAD", &branch])?;
+        }
+    }
+    Ok((clone, notices))
+}
+
+/// Give a fleet its integration branch and worktree and orch's checkout, all in the
+/// clone (D-362). Idempotent: a reopen finds them in place. A new fleet's base is
+/// the folder's HEAD commit; uncommitted edits stay in the folder.
+pub fn ensure_fleet(
+    layout: &Layout,
+    target: &Path,
+    sessions: &SessionsId,
+) -> Result<Vec<String>, String> {
+    let clone = layout.clone_root(target);
+    let branch = integration_branch(target, sessions);
+    let mut notices = Vec::new();
+    let _ = git(&clone, &["worktree", "prune"]);
+    if !git(&clone, &["rev-parse", "--verify", "-q", &format!("refs/heads/{branch}")]) {
+        let base = git_out(target, &["rev-parse", "HEAD"])
+            .ok_or_else(|| format!("could not read HEAD in {}", target.display()))?;
+        if !git(&clone, &["cat-file", "-e", &format!("{base}^{{commit}}")]) {
+            run_git(&clone, &["fetch", "-q", "origin", &base])?;
+        }
+        run_git(&clone, &["branch", &branch, &base])?;
+        let dirty = git_out(target, &["status", "--porcelain"]).map_or(0, |s| s.lines().count());
+        if dirty > 0 {
+            notices.push(format!(
+                "{dirty} uncommitted change{} in {} stay there; this fleet starts from your last commit {}",
+                if dirty == 1 { "" } else { "s" },
+                target.display(),
+                &base[..base.len().min(7)],
+            ));
+        }
+    }
+    let integration = layout.integration_worktree(target, sessions);
+    if !integration.join(".git").exists() {
+        add_worktree(&clone, &integration, &[], &[&branch])?;
+    }
+    let orch = layout.orch_worktree(target, sessions);
+    if !orch.join(".git").exists() {
+        add_worktree(&clone, &orch, &["--detach"], &[&branch])?;
+    }
+    Ok(notices)
+}
+
+/// Everything one lineage owns in the clone, for delete (R15, D-362).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Footprint {
+    pub clone: PathBuf,
+    pub worktrees: Vec<PathBuf>,
+    pub branches: Vec<String>,
+}
+
+/// The clone, worktrees and branches `sessions` has on `target`, as they exist now.
+pub fn lineage_footprint(layout: &Layout, target: &Path, sessions: &SessionsId) -> Footprint {
+    let clone = layout.clone_root(target);
+    let dir = layout.fleet_worktrees(target, sessions);
+    let mut worktrees: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .map(|it| it.filter_map(|e| e.ok().map(|e| e.path())).collect())
+        .unwrap_or_default();
+    worktrees.sort();
+    let prefix = worker_branch_prefix(target, sessions);
+    let branches =
+        git_out(&clone, &["branch", "--format=%(refname:short)", "--list", &format!("{prefix}/*")])
+            .map(|out| out.lines().map(str::to_string).collect())
+            .unwrap_or_default();
+    Footprint { clone, worktrees, branches }
+}
+
+/// A worker's own checkout in the clone, created if it is not already there. A new
+/// worker branch starts from the fleet's integration branch; an existing one is
+/// checked out as it is, never reset.
 fn ensure_worktree(
     layout: &Layout,
     target: &Path,
@@ -1328,23 +1423,49 @@ fn ensure_worktree(
     if dir.join(".git").exists() {
         return Ok(dir);
     }
-    let parent = dir.parent().ok_or("worktree path has no parent")?;
-    std::fs::create_dir_all(parent).map_err(|e| format!("create worktree root: {e}"))?;
-    let _ = git(target, &["worktree", "prune"]);
-
+    let clone = layout.clone_root(target);
+    let _ = git(&clone, &["worktree", "prune"]);
     let branch = worker_branch(target, sessions, slot);
-    let dir_str = dir.to_string_lossy().into_owned();
-    let output = std::process::Command::new("git")
-        .arg("-C")
-        .arg(target)
-        .args(["worktree", "add", "-B", &branch, &dir_str])
-        .output()
-        .map_err(|e| format!("could not run git: {e}"))?;
-    if !output.status.success() {
-        let why = String::from_utf8_lossy(&output.stderr);
-        return Err(format!("git worktree add failed: {}", why.trim().replace('\n', "; ")));
+    if git(&clone, &["rev-parse", "--verify", "-q", &format!("refs/heads/{branch}")]) {
+        add_worktree(&clone, &dir, &[], &[&branch])?;
+    } else {
+        let start = integration_branch(target, sessions);
+        add_worktree(&clone, &dir, &["-b", &branch], &[&start])?;
     }
     Ok(dir)
+}
+
+/// `git worktree add <before…> <dir> <after…>`.
+fn add_worktree(clone: &Path, dir: &Path, before: &[&str], after: &[&str]) -> Result<(), String> {
+    let parent = dir.parent().ok_or("worktree path has no parent")?;
+    std::fs::create_dir_all(parent).map_err(|e| format!("create worktree root: {e}"))?;
+    let dir = dir.to_string_lossy();
+    let mut args = vec!["worktree", "add"];
+    args.extend(before);
+    args.push(&dir);
+    args.extend(after);
+    run_git(clone, &args)
+}
+
+/// Run git, returning its stderr as the error.
+fn run_git(repo: &Path, args: &[&str]) -> Result<(), String> {
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(args)
+        .output()
+        .map_err(|e| format!("could not run git: {e}"))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let why = String::from_utf8_lossy(&output.stderr);
+    Err(format!("git {} failed: {}", args[0], why.trim().replace('\n', "; ")))
+}
+
+/// Run git and return its trimmed stdout, or `None` when it fails.
+fn git_out(repo: &Path, args: &[&str]) -> Option<String> {
+    let o = std::process::Command::new("git").arg("-C").arg(repo).args(args).output().ok()?;
+    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).trim().to_string())
 }
 
 /// Run git in a repository, reporting only whether it succeeded.
@@ -1533,9 +1654,14 @@ fn guardrail_notices(
     context: &PaneContext,
     operators_own_seat: bool,
     sandbox: Option<&guardrail::WorkerSandbox>,
+    project: Option<&Path>,
 ) -> Result<Vec<(NoticeLevel, String)>, String> {
     let shell = layout.shell();
-    let roots = guardrail::roots_for(cwd, &shell, &context.launch.fence_allow);
+    let mut roots = guardrail::roots_for(cwd, &shell, &context.launch.fence_allow);
+    // orch merges in the fleet's integration worktree, which lives in the project (D-362).
+    if let Some(project) = project {
+        roots.insert(2, project.to_path_buf());
+    }
     // **Checkpoint 7 is a harness method now** (#31, C32): the settings document
     // is the vendor's — Claude Code's JSON, codex's TOML — so the installer is
     // theirs, exactly as checkpoint 4's seeder is. What crosses the seam is this
@@ -1583,7 +1709,7 @@ fn worker_sandbox(
     if isolation.private_home && isolation.operator_store_follows_home {
         deny_dirs.push(home.join("Library").join("Keychains"));
     }
-    let git = target.join(".git");
+    let git = layout.clone_root(target).join(".git");
     let mut hosts: Vec<String> = guardrail::WORKER_HOSTS.iter().map(|h| h.to_string()).collect();
     for extra in &context.launch.fence_hosts {
         if !hosts.contains(extra) {
@@ -1815,35 +1941,6 @@ mod tests {
         }
     }
 
-    /// Moved here from `fleet` with the function it pins, when the worktree
-    /// fallback moved onto the placement seam. Letter unchanged.
-    ///
-    /// The shared-checkout fallback is the one arrangement where a `done` can be
-    /// reviewed by somebody looking at their own edits (WP-06). The notice has to
-    /// say that in words, not only that a worktree failed — an operator reading
-    /// "sharing the target checkout instead" has no way to know the review step
-    /// stopped meaning anything.
-    #[test]
-    fn the_shared_checkout_warning_says_review_is_what_breaks() {
-        let text = shared_checkout_warning(
-            2,
-            "git worktree add failed: not a repository",
-            Path::new("/tmp/target"),
-        );
-        assert!(text.contains("worker-2"), "{text}");
-        assert!(text.contains("not a repository"), "the cause survives: {text}");
-        assert!(text.contains("/tmp/target"), "and where it landed: {text}");
-        assert!(text.contains("Peer review is degraded"), "{text}");
-        assert!(
-            text.contains("git diff fleet/worker-N"),
-            "names the move that stops working: {text}",
-        );
-        assert!(
-            text.contains("treat a reviewed `done` as unreviewed"),
-            "the operator needs what to do about it, not only what happened: {text}",
-        );
-    }
-
     /// A scratch directory for [`ensure_repository`], outside any repository so
     /// the test does not pass by finding this one.
     fn loose_dir(tag: &str) -> PathBuf {
@@ -1880,9 +1977,9 @@ mod tests {
     #[test]
     fn the_brief_names_the_branch_the_worktree_is_actually_on() {
         let target = loose_dir("branch-agreement");
-        ensure_repository(&target, None).expect("a repository for the worktree to branch from");
-        let layout = Layout::under(target.join("_fleet"));
+        let layout = Layout::under(target.with_extension("fleet"));
         let sess = SessionsId::new("test-session");
+        prepare(&layout, &target, &sess);
         let dir = ensure_worktree(&layout, &target, 3, &sess).expect("a worktree for worker-3");
 
         let out = std::process::Command::new("git")
@@ -1904,6 +2001,7 @@ mod tests {
         assert!(brief.contains(&on), "the brief does not name `{on}`: {brief}");
 
         let _ = std::fs::remove_dir_all(&target);
+        let _ = std::fs::remove_dir_all(layout.root());
     }
 
     /// R23: two sessions on the same target get different worktrees and
@@ -1912,11 +2010,12 @@ mod tests {
     #[test]
     fn two_sessions_on_the_same_target_get_different_worktrees_and_reopening_returns() {
         let target = loose_dir("session-worktrees");
-        ensure_repository(&target, None).expect("a repository");
-        let layout = Layout::under(target.join("_fleet"));
+        let layout = Layout::under(target.with_extension("fleet"));
 
         let sess_a = SessionsId::new("session-a");
         let sess_b = SessionsId::new("session-b");
+        prepare(&layout, &target, &sess_a);
+        prepare(&layout, &target, &sess_b);
 
         let dir_a = ensure_worktree(&layout, &target, 0, &sess_a).expect("worktree for session-a");
         let dir_b = ensure_worktree(&layout, &target, 0, &sess_b).expect("worktree for session-b");
@@ -1930,6 +2029,86 @@ mod tests {
         assert_eq!(dir_a, dir_a2, "reopening a session must return to its worktree");
 
         let _ = std::fs::remove_dir_all(&target);
+        let _ = std::fs::remove_dir_all(layout.root());
+    }
+
+    fn prepare(layout: &Layout, target: &Path, sessions: &SessionsId) -> Vec<String> {
+        let (_, mut notices) = ensure_project(layout, target, None, true).expect("a project clone");
+        notices.extend(ensure_fleet(layout, target, sessions).expect("the fleet's checkouts"));
+        notices
+    }
+
+    fn branches(repo: &Path) -> Vec<String> {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args(["branch", "--format=%(refname:short)"])
+            .output()
+            .expect("git lists branches");
+        String::from_utf8_lossy(&out.stdout).lines().map(str::to_string).collect()
+    }
+
+    #[test]
+    fn a_lineage_footprint_names_its_worktrees_and_branches_only() {
+        let target = loose_dir("footprint");
+        let layout = Layout::under(target.with_extension("fleet"));
+        let (a, b) = (SessionsId::new("a"), SessionsId::new("b"));
+        prepare(&layout, &target, &a);
+        prepare(&layout, &target, &b);
+        ensure_worktree(&layout, &target, 2, &a).expect("worker-2 of a");
+
+        let fp = lineage_footprint(&layout, &target, &a);
+        assert_eq!(fp.clone, layout.clone_root(&target));
+        assert_eq!(fp.worktrees.len(), 3, "orch, integration, worker-2: {:?}", fp.worktrees);
+        let mut want = vec![integration_branch(&target, &a), worker_branch(&target, &a, 2)];
+        want.sort();
+        let mut got = fp.branches.clone();
+        got.sort();
+        assert_eq!(got, want, "never b's branches");
+
+        let _ = std::fs::remove_dir_all(&target);
+        let _ = std::fs::remove_dir_all(layout.root());
+    }
+
+    /// D-362: a fleet lives in the clone. The operator's folder gains no branch and
+    /// no worktree, and a new fleet starts from the folder's last commit.
+    #[test]
+    fn a_fleet_leaves_the_operators_folder_untouched() {
+        let target = loose_dir("untouched");
+        let layout = Layout::under(target.with_extension("fleet"));
+        let sess = SessionsId::new("s1");
+        prepare(&layout, &target, &sess);
+        let before = branches(&target);
+
+        ensure_worktree(&layout, &target, 1, &sess).expect("a worker worktree");
+        assert_eq!(branches(&target), before, "no fleet branch in the operator's repo");
+        assert!(
+            !target.join(".git/worktrees").exists(),
+            "no worktree registered in the operator's repo"
+        );
+
+        let clone = layout.clone_root(&target);
+        let in_clone = branches(&clone);
+        assert!(in_clone.contains(&integration_branch(&target, &sess)), "{in_clone:?}");
+        assert!(in_clone.contains(&worker_branch(&target, &sess, 1)), "{in_clone:?}");
+
+        std::fs::write(target.join("new.txt"), "later").unwrap();
+        assert!(git(&target, &["add", "new.txt"]));
+        assert!(git(
+            &target,
+            &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "later"]
+        ));
+        std::fs::write(target.join("dirty.txt"), "uncommitted").unwrap();
+        let next = SessionsId::new("s2");
+        let (_, _) = ensure_project(&layout, &target, None, true).expect("refresh");
+        let notices = ensure_fleet(&layout, &target, &next).expect("a second fleet");
+        assert!(notices.iter().any(|n| n.contains("uncommitted")), "{notices:?}");
+        let dir = ensure_worktree(&layout, &target, 1, &next).expect("second fleet's worker");
+        assert!(dir.join("new.txt").exists(), "the new fleet starts from the latest commit");
+        assert!(!dir.join("dirty.txt").exists(), "uncommitted edits stay in the folder");
+
+        let _ = std::fs::remove_dir_all(&target);
+        let _ = std::fs::remove_dir_all(layout.root());
     }
 
     fn git_branch(dir: &Path) -> String {
