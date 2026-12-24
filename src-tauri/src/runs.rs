@@ -1557,6 +1557,11 @@ fn suggest_label(target: Option<&str>, headline: Option<&str>) -> String {
     }
 }
 
+/// Every archived sitting's record by id, parents included.
+pub(crate) fn indexed(runs: &Path) -> BTreeMap<String, RunRecord> {
+    read_index(runs)
+}
+
 fn read_index(runs: &Path) -> BTreeMap<String, RunRecord> {
     std::fs::read_to_string(index_path(runs))
         .ok()
