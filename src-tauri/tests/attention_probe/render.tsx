@@ -51,8 +51,7 @@ const rail = (attention: AttentionMap) =>
       onSelect={() => {}}
       messageCount={0}
       attention={attention}
-      collapsed={false}
-      onToggleCollapse={() => {}}
+      onHide={() => {}}
       runs={LIVE}
       onOpenRun={() => {}}
     />,

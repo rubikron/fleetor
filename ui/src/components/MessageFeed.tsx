@@ -188,10 +188,13 @@ export function MessageFeed({
   messages,
   commands,
   roster,
+  readOnly = false,
 }: {
   messages: MessageEvent[];
   commands: CommandEvent[];
   roster?: PaneId[];
+  /// A past run's record: no inbox and no composer (D-307).
+  readOnly?: boolean;
 }) {
   const rows = useMemo(() => timeline(messages, commands), [messages, commands]);
   const mine = useMemo(() => inbox(messages), [messages]);
@@ -199,18 +202,16 @@ export function MessageFeed({
 
   return (
     <div className="events-view">
-      <div className="events-view__head">
-        <h3>Messages</h3>
-        <span className="label">
-          everything the fleet has said and every command it ran · newest first
-        </span>
-        <span className="grow" style={{ flex: "1 1 auto" }} />
-        <span className="mono text-mute">{rows.length}</span>
-      </div>
       {rows.length === 0 ? (
         <div className="feed feed--empty">
-          Nothing yet. Start the fleet, then ask the orchestrator to run{" "}
-          <span className="mono">fleet send 2 "say hello back with fleet reply"</span>.
+          {readOnly ? (
+            "No messages in this run."
+          ) : (
+            <>
+              Nothing yet. Start the fleet, then ask the orchestrator to run{" "}
+              <span className="mono">fleet send 2 &quot;say hello back with fleet reply&quot;</span>.
+            </>
+          )}
         </div>
       ) : (
         <div className="feed feed--messages">
@@ -228,8 +229,8 @@ export function MessageFeed({
           surfaces are a footer to it, not a second column competing with it.
           Both stay mounted — an inbox that appeared only when it had something
           would be attention machinery wearing a layout's clothes. */}
-      <OperatorInbox messages={mine} />
-      <OperatorComposer replyTo={replyTo} roster={roster} />
+      {!readOnly && <OperatorInbox messages={mine} />}
+      {!readOnly && <OperatorComposer replyTo={replyTo} roster={roster} />}
     </div>
   );
 }

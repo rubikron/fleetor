@@ -39,6 +39,7 @@ fn the_card_draws_the_goal_as_its_sittings_and_leads_to_continue() {
         card.contains("Accepted Trailing commas at the top level and Error lines name the column."),
         "{card}"
     );
+    assert!(card.contains("Landed 4 commits."), "a sitting says what its Land merged: {card}");
     assert!(card.contains("Next sitting"), "{card}");
     assert!(
         card.contains(
@@ -104,7 +105,7 @@ fn a_history_row_that_cannot_reopen_offers_no_open() {
     assert!(!closed.contains(">Open<"), "{closed}");
     assert!(closed.contains("Its log and transcripts are intact"));
     let open = rows.iter().find(|r| r.contains("Fuzz target")).unwrap();
-    assert!(open.contains(">Open<") && open.contains("3 done · 1 open"), "{open}");
+    assert!(open.contains(">Open<") && open.contains("3 done · 1 open · landed"), "{open}");
 }
 
 #[test]

@@ -408,7 +408,7 @@ impl Harness for ClaudeCode {
             if at.sandbox.is_some() { vec![NO_EXTRA_HOSTS.to_string()] } else { Vec::new() };
         install_json_settings(&self.spec().guardrail, at, &flags, |root| {
             if let Some(sandbox) = at.sandbox {
-                add_sandbox(root, sandbox);
+                add_sandbox(root, sandbox, at.config_dir);
             }
             capture_status_line(root, at.config_dir);
             capture_permission(root, at.config_dir);
@@ -692,13 +692,23 @@ const API_HOST: &str = "api.anthropic.com";
 
 /// A worker's command sandbox (D-232). `denyRead` covers Bash only, so the file
 /// tools get `Read(//…)` deny rules; one slash would be relative to this file.
+/// Claude Code's Bash reads its shell snapshot from the config dir, so that is
+/// open too (D-336).
 fn add_sandbox(
     root: &mut serde_json::Map<String, serde_json::Value>,
     sandbox: &crate::guardrail::WorkerSandbox,
+    config_dir: &std::path::Path,
 ) {
     let path = |p: &PathBuf| p.to_string_lossy().into_owned();
-    let deny_read: Vec<String> =
-        sandbox.deny_dirs.iter().chain(&sandbox.deny_files).map(path).collect();
+    let deny_read: Vec<String> = sandbox
+        .home_fence
+        .iter()
+        .chain(&sandbox.deny_dirs)
+        .chain(&sandbox.deny_files)
+        .map(path)
+        .collect();
+    let allow_read: Vec<String> =
+        sandbox.read_allow.iter().chain([&config_dir.to_path_buf()]).map(path).collect();
     let allow_write: Vec<String> = sandbox
         .git_write_roots()
         .iter()
@@ -715,6 +725,7 @@ fn add_sandbox(
             "allowUnsandboxedCommands": false,
             "filesystem": {
                 "denyRead": deny_read,
+                "allowRead": allow_read,
                 "allowWrite": allow_write,
             },
             "network": {

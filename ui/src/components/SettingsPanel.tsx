@@ -22,7 +22,6 @@ export function SettingsPanel({ theme, onToggleTheme }: SettingsPanelProps) {
   return (
     <div className="settings-view">
       <div className="settings-view__head">
-        <h3>Settings</h3>
         <span className="label">preferences</span>
       </div>
 

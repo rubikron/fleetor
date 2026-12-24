@@ -4,6 +4,7 @@
 // from current props; App maps each descriptor to its content.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 /// The rail's views that open as document tabs.
 export type SheetView = "feed" | "tasks" | "integration" | "history" | "scoreboard" | "settings";
@@ -113,35 +114,38 @@ export function useEscapeToPop(sheets: Sheets): void {
   }, [active, pop]);
 }
 
+/// The centre top bar's slot for the shown document's title, meta and actions (D-307).
+export const DocHeadSlot = createContext<HTMLElement | null>(null);
+
 interface SheetProps {
   /// Kept for callers written against the overlay sheet; a tab fills the centre.
   width?: "seat" | "wide";
   title: ReactNode;
   meta?: ReactNode;
   actions?: ReactNode;
-  /// The label of the tab it returns to, e.g. "orch" or "Tasks".
-  backLabel: string;
-  onBack: () => void;
+  /// Kept for callers; the tab's × and Esc close it (D-307).
+  backLabel?: string;
+  onBack?: () => void;
   footer?: ReactNode;
   children: ReactNode;
 }
 
-/// A document tab's body, under the tab strip; its head keeps ← and Esc (D-307).
-export function Sheet({ title, meta, actions, backLabel, onBack, footer, children }: SheetProps) {
+/// A document tab's body. The tab is its name; its title, meta and actions go up
+/// into the centre's top bar, so nothing repeats under the tab strip.
+export function Sheet({ title, meta, actions, footer, children }: SheetProps) {
+  const slot = useContext(DocHeadSlot);
   return (
     <section className="sheet" aria-label={typeof title === "string" ? title : undefined}>
-      <header className="sheet__head">
-        <button type="button" className="sheet__back" onClick={onBack} title={`Back to ${backLabel}`} aria-label={`Back to ${backLabel}`}>
-          ←
-        </button>
-        <span className="sheet__title">{title}</span>
-        {meta && <span className="sheet__meta">{meta}</span>}
-        <span className="sheet__grow" />
-        {actions}
-        <button type="button" className="btn" onClick={onBack}>
-          Esc
-        </button>
-      </header>
+      {slot &&
+        createPortal(
+          <>
+            <span className="ctop__title">{title}</span>
+            {meta && <span className="ctop__id mono">{meta}</span>}
+            <span className="ctop__grow" />
+            {actions}
+          </>,
+          slot,
+        )}
       <div className="sheet__body">{children}</div>
       {footer}
     </section>

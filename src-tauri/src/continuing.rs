@@ -71,6 +71,8 @@ pub struct Sitting {
     pub accepted: Vec<String>,
     /// Tasks still open when it ended.
     pub left_open: Vec<String>,
+    /// Commits its Land merged into the operator's branch (D-456).
+    pub landed: Option<u32>,
 }
 
 /// The card for the lineage whose newest sitting is `id`.
@@ -128,11 +130,13 @@ fn sitting_lines(runs_dir: &Path, ids: &[String], tasks: &[TaskRecord]) -> Vec<S
                 .filter(|t| t.block.kind == Kind::Task && is_open(t.status))
                 .map(|t| t.block.outcome)
                 .collect();
-            let seats = runs::run_dir(runs_dir, id)
-                .ok()
-                .and_then(|dir| runs::manifest_of(&dir))
+            let dir = runs::run_dir(runs_dir, id).ok();
+            let seats = dir
+                .as_deref()
+                .and_then(runs::manifest_of)
                 .and_then(|m| m.get("panes")?.as_object().map(|p| p.keys().cloned().collect()))
                 .unwrap_or_default();
+            let landed = dir.as_deref().and_then(runs::landed_of).map(|l| l.commits);
             Sitting {
                 id: id.clone(),
                 started_ms: record.and_then(|r| r.started_ms),
@@ -140,6 +144,7 @@ fn sitting_lines(runs_dir: &Path, ids: &[String], tasks: &[TaskRecord]) -> Vec<S
                 seats,
                 accepted,
                 left_open,
+                landed,
             }
         })
         .collect()
@@ -480,7 +485,16 @@ mod tests {
             2,
             "an idle reopen still counts"
         );
+        let landed = runs::Landed {
+            into: "main".into(),
+            before: "a".into(),
+            after: "b".into(),
+            commits: 4,
+            at_ms: 0,
+        };
+        runs::write_landed(&runs_dir.join("run-1"), &landed).unwrap();
         let lines = sitting_lines(&runs_dir, &sittings, &tasks);
+        assert_eq!((lines[0].landed, lines[2].landed), (Some(4), None));
         assert_eq!(
             lines.iter().map(|l| l.id.as_str()).collect::<Vec<_>>(),
             ["run-1", "run-2", "run-3"]

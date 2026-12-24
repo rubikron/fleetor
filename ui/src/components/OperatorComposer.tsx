@@ -124,7 +124,7 @@ export function OperatorComposer({ replyTo, fixedTarget, roster = ROSTER }: Oper
         placeholder={
           fixedTarget
             ? `message ${fixedTarget} — it lands in the pane and in the log`
-            : "say something to the fleet — it lands in the pane and in the log"
+            : "Message the fleet"
         }
         onChange={(e) => setText(e.target.value)}
         // Enter is the gesture for a single-line box; ⌘/Ctrl+Enter is the one a
