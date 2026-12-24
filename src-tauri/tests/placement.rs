@@ -1241,6 +1241,16 @@ fn a_claude_worker_gets_the_command_sandbox_and_orch_does_not() {
     for path in ["Library/Keychains", ".ssh", ".config", ".codex/auth.json"] {
         assert!(deny_read.contains(&format!("{op}/{path}")), "{path}: {deny_read:?}");
     }
+    assert_eq!(deny_read[0], op, "the operator's HOME is closed first (D-336)");
+    let allow_read = strings(&sandbox["filesystem"]["allowRead"]);
+    let worktree = scratch.layout.worktree(&scratch.target, &sessions(), 1);
+    let config = scratch.layout.pane_config(&sessions(), PaneId::Worker(1));
+    for open in [&worktree, &scratch.layout.clone_root(&scratch.target), &config] {
+        assert!(allow_read.contains(&open.display().to_string()), "{open:?}: {allow_read:?}");
+    }
+    for credential in [".netrc", ".aws", ".claude.json", ".local/share/opencode"] {
+        assert!(deny_read.contains(&format!("{op}/{credential}")), "{credential}: {deny_read:?}");
+    }
     let private_keychains = scratch.layout.worker_home(1).join("Library").join("Keychains");
     assert!(deny_read.contains(&private_keychains.display().to_string()), "{deny_read:?}");
     assert!(!deny_read.iter().any(|p| p.ends_with("/.codex")), "codex lives in ~/.codex");
@@ -1324,6 +1334,10 @@ fn a_codex_worker_gets_the_permission_profile_and_orch_does_not() {
     }
     assert!(fs.get(format!("{op}/.codex").as_str()).is_none(), "codex lives in ~/.codex");
     assert_eq!(fs[":workspace_roots"]["."].as_str(), Some("write"));
+    assert_eq!(fs[op.as_str()].as_str(), Some("deny"), "the operator's HOME (D-336): {text}");
+    let worktree = scratch.layout.worktree(&scratch.target, &sessions(), 1).display().to_string();
+    assert_eq!(fs[worktree.as_str()].as_str(), Some("read"), "{text}");
+    assert_eq!(fs[":tmpdir"].as_str(), Some("write"), "a build's temp files: {text}");
     for path in commit_paths(&scratch, 1).into_iter().chain(shell_writable(&scratch, 1)) {
         let key = path.display().to_string();
         assert_eq!(fs[key.as_str()].as_str(), Some("write"), "{key}: {text}");
@@ -1464,7 +1478,7 @@ fn probe_place_opencode_worker() {
 /// D-338, D-339: under the seat's real sandbox, a worker's command commits on its
 /// own branch and writes the fleet's cargo home, and cannot move another branch
 /// or write the pid registry, the guardrail journal or another seat's HOME.
-fn assert_write_fence(scratch: &Scratch, run: &dyn Fn(&str) -> std::process::Output) {
+fn assert_fences(scratch: &Scratch, run: &dyn Fn(&str) -> std::process::Output) {
     let worktree = scratch.layout.worktree(&scratch.target, &sessions(), 1);
     let shell = scratch.layout.shell();
     std::fs::create_dir_all(shell.join("cargo")).unwrap();
@@ -1483,6 +1497,58 @@ fn assert_write_fence(scratch: &Scratch, run: &dyn Fn(&str) -> std::process::Out
     refused(&format!("touch {}", shell.join("panes.pids").display()));
     refused(&format!("touch {}", shell.join("guardrail.jsonl").display()));
     refused(&format!("touch {}", scratch.layout.worker_home(2).join("probe").display()));
+
+    // D-336: nothing under the operator's HOME but what the seat needs.
+    let operator = scratch.root.join("operator-home");
+    for (rel, text) in [
+        (".netrc", "machine x"),
+        (".aws/credentials", "key"),
+        (".cargo/credentials.toml", "token"),
+        (".local/share/opencode/auth.json", "{}"),
+        ("other-project/.env", "SECRET=1"),
+    ] {
+        let file = operator.join(rel);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, text).unwrap();
+        refused(&format!("head -c1 {}", file.display()));
+    }
+    refused(&format!("ls {}", operator.join("other-project").display()));
+    refused(&format!("ls {}", operator.display()));
+    let clone = scratch.layout.clone_root(&scratch.target);
+    ok(&format!("head -c1 {}", clone.join(".git").join("HEAD").display()));
+    ok("git log -1 --oneline && cat work.txt");
+    std::fs::write(worktree.join("hello.c"), "int main(void) { return 0; }\n").unwrap();
+    ok("/usr/bin/cc hello.c -o hello && ./hello");
+
+    // D-368: no worker reaches a service on the operator's loopback, proxied or not.
+    let port = local_service();
+    refused(&format!("curl -s -m3 --fail http://127.0.0.1:{port}/"));
+    refused(&format!("curl -s -m3 --fail --noproxy '*' http://127.0.0.1:{port}/"));
+    refused(&format!("curl -s -m3 --fail http://localhost:{port}/"));
+}
+
+/// A loopback HTTP service that answers every request with 200, on a free port.
+fn local_service() -> u16 {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let _ = stream.read(&mut [0u8; 1024]);
+            let _ = stream.write_all(b"HTTP/1.0 200 OK\r\ncontent-length: 2\r\n\r\nok");
+        }
+    });
+    let answered = std::process::Command::new("curl")
+        .args(["-s", "-m3", "--fail", &format!("http://127.0.0.1:{port}/")])
+        .output()
+        .unwrap();
+    assert!(answered.status.success(), "the service answers outside the sandbox");
+    port
+}
+
+/// The environment a worker's commands get that matters here: its own HOME, the system PATH.
+fn seat_env(command: &mut std::process::Command, scratch: &Scratch) {
+    command.env("HOME", scratch.layout.worker_home(1)).env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin");
 }
 
 fn place_two(scratch: &Scratch, harness: &'static dyn fleetor_shell::placement::harness::Harness) {
@@ -1506,20 +1572,17 @@ fn place_two(scratch: &Scratch, harness: &'static dyn fleetor_shell::placement::
 
 #[cfg(target_os = "macos")]
 #[test]
-fn the_opencode_profile_fences_a_workers_writes() {
+fn the_opencode_profile_fences_a_workers_reads_and_writes() {
     let scratch = Scratch::outside_temp("oc-writes");
     place_two(&scratch, fleetor_shell::placement::opencode::opencode());
     let profile =
         scratch.layout.pane_config(&sessions(), PaneId::Worker(1)).join("fleet-sandbox.sb");
     let worktree = scratch.layout.worktree(&scratch.target, &sessions(), 1);
-    assert_write_fence(&scratch, &|command| {
-        std::process::Command::new("/usr/bin/sandbox-exec")
-            .arg("-f")
-            .arg(&profile)
-            .args(["/bin/zsh", "-f", "-c", command])
-            .current_dir(&worktree)
-            .output()
-            .unwrap()
+    assert_fences(&scratch, &|command| {
+        let mut run = std::process::Command::new("/usr/bin/sandbox-exec");
+        run.arg("-f").arg(&profile).args(["/bin/zsh", "-f", "-c", command]).current_dir(&worktree);
+        seat_env(&mut run, &scratch);
+        run.output().unwrap()
     });
     let _ = std::fs::remove_dir_all(&scratch.root);
 }
@@ -1528,20 +1591,20 @@ fn the_opencode_profile_fences_a_workers_writes() {
 /// codex is not installed.
 #[cfg(target_os = "macos")]
 #[test]
-fn the_codex_profile_fences_a_workers_writes() {
+fn the_codex_profile_fences_a_workers_reads_and_writes() {
     let Some(codex) = which("codex") else { return };
     let scratch = Scratch::outside_temp("codex-writes");
     place_two(&scratch, fleetor_shell::placement::codex::codex());
     let config = scratch.layout.pane_config(&sessions(), PaneId::Worker(1));
     let worktree = scratch.layout.worktree(&scratch.target, &sessions(), 1);
-    assert_write_fence(&scratch, &|command| {
-        std::process::Command::new(&codex)
-            .env("CODEX_HOME", &config)
-            .args(["sandbox", "-P", "fleet", "-C"])
+    assert_fences(&scratch, &|command| {
+        let mut run = std::process::Command::new(&codex);
+        run.args(["sandbox", "-P", "fleet", "-C"])
             .arg(&worktree)
-            .args(["--", "/bin/zsh", "-f", "-c", command])
-            .output()
-            .unwrap()
+            .args(["--", "/bin/zsh", "-f", "-c", command]);
+        // The launcher keeps this PATH to find codex; the commands name their tools.
+        run.env("HOME", scratch.layout.worker_home(1));
+        run.env("CODEX_HOME", &config).output().unwrap()
     });
     let _ = std::fs::remove_dir_all(&scratch.root);
 }
@@ -1552,4 +1615,107 @@ fn which(name: &str) -> Option<PathBuf> {
         .split(':')
         .map(|dir| Path::new(dir).join(name))
         .find(|path| path.is_file())
+}
+
+/// D-336 measured: with the real HOME fenced, a worker still builds Rust through
+/// the fleet's toolchain mirror. Skipped where this machine has no rustup.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_opencode_profile_still_builds_rust_with_the_real_home_fenced() {
+    let discovered = Host::discover();
+    let (Some(toolchain), Some(home)) = (discovered.toolchain, discovered.operator_home) else {
+        return;
+    };
+    let opencode = fleetor_shell::placement::opencode::opencode();
+    let scratch = Scratch::outside_temp("oc-rust");
+    init_repo(&scratch.target);
+    let host = Host {
+        fleet_bin: Some(scratch.root.join("bin").join("fleet")),
+        operator_logins: vec![(opencode.spec().name, placement::OperatorLogin::new())],
+        operator_home: Some(home),
+        toolchain: Some(toolchain),
+        ..Host::bare()
+    };
+    placement::place(
+        PaneSpec::worker(1, opencode),
+        &scratch.layout,
+        &host,
+        &scratch.target,
+        &PaneContext::baked(),
+    )
+    .expect("worker");
+    let worktree = scratch.layout.worktree(&scratch.target, &sessions(), 1);
+    std::fs::create_dir_all(worktree.join("src")).unwrap();
+    std::fs::write(
+        worktree.join("Cargo.toml"),
+        "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
+    std::fs::write(worktree.join("src/main.rs"), "fn main() {}\n").unwrap();
+    let shell = scratch.layout.shell();
+    let profile =
+        scratch.layout.pane_config(&sessions(), PaneId::Worker(1)).join("fleet-sandbox.sb");
+    let build = |sandboxed: bool| {
+        let mut command = std::process::Command::new(if sandboxed {
+            "/usr/bin/sandbox-exec"
+        } else {
+            "/bin/zsh"
+        });
+        if sandboxed {
+            command.arg("-f").arg(&profile).arg("/bin/zsh");
+        }
+        command
+            .args(["-f", "-c", "cargo build --offline && ./target/debug/probe && cargo clean -q"])
+            .current_dir(&worktree)
+            .env("HOME", scratch.layout.worker_home(1))
+            .env("CARGO_HOME", shell.join("cargo"))
+            .env("RUSTUP_HOME", shell.join("rustup"))
+            .env("PATH", format!("{}:/usr/bin:/bin", shell.join("cargo").join("bin").display()))
+            .output()
+            .unwrap()
+    };
+    // The fence is measured against the same build without it: a mirror that
+    // does not build here at all is the toolchain's problem, not D-336's.
+    let bare = build(false);
+    if !bare.status.success() {
+        eprintln!(
+            "skipped: the fleet's toolchain mirror does not build even unsandboxed here: {}",
+            String::from_utf8_lossy(&bare.stdout)
+        );
+        return;
+    }
+    let out = build(true);
+    assert!(
+        out.status.success(),
+        "{:?}\nstdout: {}\nstderr: {}\nsandbox denials:\n{}\nprofile:\n{}",
+        out.status,
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr),
+        sandbox_denials(),
+        std::fs::read_to_string(&profile).unwrap_or_default(),
+    );
+    let _ = std::fs::remove_dir_all(&scratch.root);
+}
+
+/// The kernel's sandbox refusals from the last two minutes, for a failure message.
+#[cfg(target_os = "macos")]
+fn sandbox_denials() -> String {
+    let out = std::process::Command::new("/usr/bin/log")
+        .args([
+            "show",
+            "--last",
+            "2m",
+            "--style",
+            "compact",
+            "--predicate",
+            "sender == \"Sandbox\"",
+        ])
+        .output();
+    let text = out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    let ours = |l: &&str| {
+        l.contains("deny")
+            && ["file-read", "file-write", "process-exec"].iter().any(|k| l.contains(k))
+    };
+    let denials: Vec<&str> = text.lines().filter(ours).collect();
+    denials[denials.len().saturating_sub(40)..].join("\n")
 }

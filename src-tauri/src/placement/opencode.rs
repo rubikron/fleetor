@@ -401,8 +401,13 @@ impl Harness for OpenCode {
                 flags.push("--deny".to_string());
                 flags.push(guardrail::quote(&path.to_string_lossy()));
             }
-            profile =
-                guardrail::install_profile(at, sandbox, PROJECT_CONFIG, "D-239", &mut notices)?;
+            profile = guardrail::install_profile(
+                at,
+                sandbox,
+                PROJECT_CONFIG,
+                "D-239, D-336",
+                &mut notices,
+            )?;
         }
         let (command, said) = guardrail::prepare_with(spec, at, &flags)?;
         notices.extend(said);
@@ -516,6 +521,20 @@ impl Harness for OpenCode {
 
     fn chat_items(&self, line: &str, id: &str, cwd: &str) -> Vec<crate::chat::ChatItem> {
         chat_items(line, id, cwd)
+    }
+
+    /// A provider refusal the session events record, until a later step makes
+    /// progress (D-457). An event file last written before `spawned` is an earlier process's.
+    fn read_attention(
+        &self,
+        source: &crate::context_gauge::TranscriptSource,
+        spawned: std::time::SystemTime,
+    ) -> Option<crate::attention::TranscriptTurn> {
+        let path = self.chat_file(source)?;
+        if std::fs::metadata(&path).and_then(|m| m.modified()).ok()? < spawned {
+            return None;
+        }
+        refused_turn(&super::claude_code::read_tail(&path, ATTENTION_TAIL_BYTES)?)
     }
 
     /// Each `session.tool.called` event, named by its `session.tool.input.started`.
@@ -861,6 +880,71 @@ mod tests {
 /// The plugin's prefix for a carry-forward after compaction (`command.rs`).
 const COMPACTED: &str = "Your context was just compacted.";
 
+/// How much of a session's event file an attention poll reads.
+const ATTENTION_TAIL_BYTES: u64 = 128 * 1024;
+
+/// The newest event that says how the turn stands (D-457). A failed step or
+/// execution is the verdict; a scheduled retry is one until something later
+/// moves; a step or tool that moves after it clears it.
+fn refused_turn(tail: &str) -> Option<crate::attention::TranscriptTurn> {
+    for line in tail.lines().rev() {
+        let Ok(event) = serde_json::from_str::<Value>(line) else { continue };
+        let data = &event["data"];
+        match event["type"].as_str().unwrap_or_default() {
+            "session.execution.failed" | "session.step.failed" => {
+                return Some(crate::attention::TranscriptTurn::Failed(refusal(
+                    &data["error"],
+                    None,
+                )));
+            }
+            "session.retry.scheduled" => {
+                return Some(crate::attention::TranscriptTurn::Failed(refusal(
+                    &data["error"],
+                    data["attempt"].as_u64(),
+                )));
+            }
+            "session.step.started"
+            | "session.step.streamed"
+            | "session.step.ended"
+            | "session.text.started"
+            | "session.text.ended"
+            | "session.reasoning.started"
+            | "session.tool.called"
+            | "session.tool.success"
+            | "session.tool.failed"
+            | "session.execution.interrupted" => return None,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// A provider error as attention words. `provider.quota`, `provider.rate-limit`
+/// and HTTP 429 are a seat's limit; anything else is an error.
+fn refusal(error: &Value, retry: Option<u64>) -> crate::attention::TranscriptVerdict {
+    let kind = error["type"].as_str().unwrap_or("provider.error");
+    let status = error["status"].as_u64();
+    let rate_limited = status == Some(429)
+        || kind.starts_with("provider.quota")
+        || kind.starts_with("provider.rate-limit");
+    let said = refusal_text(error["message"].as_str().unwrap_or(kind));
+    let text = match retry {
+        Some(n) => format!("{said} Retrying, attempt {n}."),
+        None => said,
+    };
+    crate::attention::TranscriptVerdict { rate_limited, error: kind.to_string(), text }
+}
+
+/// The provider's message without its links: they carry account ids (D-457).
+fn refusal_text(message: &str) -> String {
+    let message = message.split(" Details:").next().unwrap_or(message);
+    message
+        .split_whitespace()
+        .filter(|w| !w.starts_with("http://") && !w.starts_with("https://"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn chat_items(line: &str, id: &str, cwd: &str) -> Vec<crate::chat::ChatItem> {
     use crate::chat::{clip, Body, ChatItem};
     if !line.contains(r#""type":"session."#) {
@@ -926,7 +1010,7 @@ fn chat_items(line: &str, id: &str, cwd: &str) -> Vec<crate::chat::ChatItem> {
                 .as_str()
                 .or_else(|| error["type"].as_str())
                 .unwrap_or("the step failed");
-            vec![ChatItem::new(id, Body::Error { text: text.to_string() })]
+            vec![ChatItem::new(id, Body::Error { text: refusal_text(text) })]
         }
         "session.execution.interrupted" => {
             vec![ChatItem::new(id, Body::Divider { text: "Interrupted".into() })]
@@ -1042,5 +1126,77 @@ mod chat_smoke {
             *counts.entry(kind).or_default() += 1;
         }
         println!("{counts:?}");
+    }
+}
+
+#[cfg(test)]
+mod refusal_tests {
+    use super::{refusal_text, refused_turn};
+    use crate::attention::{TranscriptTurn, TranscriptVerdict};
+
+    // Shapes as opencode 1.x writes them (S7's trials 84868f and 4f3cb2); the text is synthetic.
+    const STARTED: &str = r#"{"type":"session.step.started","data":{"sessionID":"s"}}"#;
+    const QUOTA: &str = r#"{"type":"session.step.failed","data":{"error":{"type":"provider.quota","message":"Free usage limit reached. Switch models to keep going. Details: https://example.invalid/workspace/org_123/billing","status":429}}}"#;
+    const EXEC_QUOTA: &str = r#"{"type":"session.execution.failed","data":{"error":{"type":"provider.quota","message":"Free usage limit reached.","status":429}}}"#;
+    const RETRY: &str = r#"{"type":"session.retry.scheduled","data":{"attempt":2,"error":{"type":"provider.rate-limit","message":"The inference service is overloaded. Please try again later.","status":429}}}"#;
+    const BROKEN: &str = r#"{"type":"session.step.failed","data":{"error":{"type":"provider.auth","message":"Invalid API key","status":401}}}"#;
+
+    fn tail(lines: &[&str]) -> String {
+        lines.join("\n")
+    }
+
+    #[test]
+    fn a_quota_refusal_is_the_seats_limit_and_its_link_is_dropped() {
+        let Some(TranscriptTurn::Failed(TranscriptVerdict { rate_limited, error, text })) =
+            refused_turn(&tail(&[STARTED, QUOTA, EXEC_QUOTA]))
+        else {
+            panic!("a refused execution reads as working")
+        };
+        assert!(rate_limited);
+        assert_eq!(error, "provider.quota");
+        assert_eq!(text, "Free usage limit reached.");
+        let Some(TranscriptTurn::Failed(step)) = refused_turn(&tail(&[STARTED, QUOTA])) else {
+            panic!()
+        };
+        assert_eq!(step.text, "Free usage limit reached. Switch models to keep going.");
+        assert!(!step.text.contains("org_123"), "an account id reached the attention text");
+    }
+
+    #[test]
+    fn an_overloaded_provider_reads_as_a_limit_until_the_retry_moves() {
+        let Some(TranscriptTurn::Failed(v)) = refused_turn(&tail(&[STARTED, RETRY])) else {
+            panic!("a pending retry reads as working")
+        };
+        assert!(v.rate_limited);
+        assert_eq!(
+            v.text,
+            "The inference service is overloaded. Please try again later. Retrying, attempt 2."
+        );
+        assert_eq!(
+            refused_turn(&tail(&[RETRY, STARTED])),
+            None,
+            "progress after the retry clears it"
+        );
+    }
+
+    #[test]
+    fn another_provider_error_is_an_error_and_a_quiet_file_says_nothing() {
+        let Some(TranscriptTurn::Failed(v)) = refused_turn(BROKEN) else { panic!() };
+        assert!(!v.rate_limited);
+        assert_eq!(v.error, "provider.auth");
+        assert_eq!(
+            refused_turn(&tail(&[r#"{"type":"session.created","data":{}}"#, STARTED])),
+            None
+        );
+        assert_eq!(refused_turn(""), None);
+    }
+
+    #[test]
+    fn links_are_cut_wherever_they_sit() {
+        assert_eq!(
+            refusal_text("Limit hit, see https://x.invalid/o/1 for more"),
+            "Limit hit, see for more"
+        );
+        assert_eq!(refusal_text("plain"), "plain");
     }
 }

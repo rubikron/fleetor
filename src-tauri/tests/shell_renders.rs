@@ -25,67 +25,144 @@ fn rendered() -> Option<serde_json::Value> {
 }
 
 #[test]
-fn the_rail_lists_the_project_its_runs_and_the_sheet_views() {
+fn the_sidebar_has_the_specs_rows_in_order() {
     let Some(all) = rendered() else { return };
     let rail = markup(&all, "rail_fleet");
-    for needle in [
-        "parser-config",
+    let order = [
+        ">parser-config<",
+        ">Home<",
+        ">New fleet<",
+        "side__hair",
+        ">Goals<",
         ">Now<",
-        "Config v1 cleanup",
-        "All runs",
-        ">Feed<",
+        ">Config v1 cleanup<",
+        ">All goals<",
+        ">Views<",
         ">Tasks<",
+        ">Feed<",
         ">Integration<",
         ">Scoreboard<",
-        ">Settings<",
-    ] {
-        assert!(rail.contains(needle), "the rail lost `{needle}`:\n{rail}");
+        "aria-label=\"Settings\"",
+    ];
+    let mut at = 0;
+    for needle in order {
+        let found = rail[at..]
+            .find(needle)
+            .unwrap_or_else(|| panic!("`{needle}` missing or out of order:\n{rail}"));
+        at += found + needle.len();
     }
     assert!(
-        rail.contains("rail__run rail__run--live rail__run--on"),
-        "the live run is not marked on:\n{rail}"
+        rail.contains("side__row side__row--on side__run--live"),
+        "the live run is not the selected row:\n{rail}"
     );
-    for gone in [">Terminals<", ">History<", ">Home<"] {
-        assert!(!rail.contains(gone), "the rail still offers `{gone}`:\n{rail}");
+    for gone in [">Terminals<", ">History<", "rail__live-dot", "Collapse"] {
+        assert!(!rail.contains(gone), "the sidebar still has `{gone}`:\n{rail}");
     }
     let tasks = markup(&all, "rail_tasks");
-    assert!(tasks.contains("nav nav--active\""), "the open sheet's view is not active:\n{tasks}");
+    assert!(
+        tasks.contains(
+            "side__row side__row--on\" aria-current=\"true\"><span class=\"side__icon\"><svg"
+        ) && tasks.contains(">Tasks<"),
+        "the open document's view is not selected:\n{tasks}"
+    );
 }
 
 #[test]
-fn a_run_that_cannot_reopen_says_why_and_does_nothing() {
+fn a_run_that_cannot_reopen_stays_one_line_with_its_reason_on_hover() {
     let Some(all) = rendered() else { return };
     let rail = markup(&all, "rail_fleet");
-    let row =
-        rail.split("rail__run rail__run--closed").nth(1).expect("the closed run renders closed");
+    let row = rail.split("side__run--closed").nth(1).expect("the closed run renders closed");
     let row = &row[..row.find("</button>").expect("the row closes")];
     assert!(row.contains("disabled"), "a run that cannot reopen is clickable:\n{row}");
     assert!(
-        row.contains("worker-2&#x27;s codex session was not archived"),
-        "the reason is gone:\n{row}"
+        row.contains("title=\"Can’t reopen: worker-2&#x27;s codex session was not archived\""),
+        "the reason is not on hover:\n{row}"
     );
+    assert!(!row.contains(">worker-2&#x27;s"), "the reason wraps under the row:\n{row}");
 }
 
 #[test]
 fn no_runs_means_no_all_runs_link() {
     let Some(all) = rendered() else { return };
     let rail = markup(&all, "rail_empty");
-    assert!(!rail.contains("All runs") && !rail.contains(">Now<"), "{rail}");
-    assert!(rail.contains(">No runs yet<"), "the prototype says so:\n{rail}");
+    assert!(!rail.contains("All goals") && !rail.contains(">Now<"), "{rail}");
+    assert!(rail.contains(">No goals yet<"), "the prototype says so:\n{rail}");
     for view in ["Feed", "Tasks", "Integration"] {
         assert!(!rail.contains(&format!(">{view}<")), "{view} before any run:\n{rail}");
     }
-    assert!(rail.contains(">Scoreboard<") && rail.contains(">Settings<"), "{rail}");
+    assert!(rail.contains(">Scoreboard<") && rail.contains("aria-label=\"Settings\""), "{rail}");
+    assert!(
+        rail.contains(
+            "side__row side__row--on\" aria-current=\"true\"><span class=\"side__icon\"><svg"
+        ),
+        "Home is not selected:\n{rail}"
+    );
 }
 
 #[test]
-fn the_rail_opens_with_the_wordmark() {
+fn the_wordmark_carries_the_accent_on_its_l() {
     let Some(all) = rendered() else { return };
     for key in ["rail_empty", "rail_fleet"] {
         let rail = markup(&all, key);
-        assert!(rail.contains("rail__wordmark\">fLeetor<"), "D-303's wordmark is gone:\n{rail}");
+        assert!(
+            rail.contains("rail__wordmark\" aria-label=\"fLeetor\">f<em>L</em>eetor<"),
+            "{rail}"
+        );
     }
-    assert!(markup(&all, "rail_fleet").contains(">Feed<"), "a project with runs lists its views");
+    let css = std::fs::read_to_string(render::root().join("ui/src/styles.css")).expect("css reads");
+    assert!(
+        css.contains(".rail__wordmark em { font-style: normal; color: var(--accent); }"),
+        "the L is not accented"
+    );
+    assert!(
+        css.contains("calc(var(--traffic-lights) + 0.9rem)"),
+        "the wordmark crowds the traffic lights"
+    );
+}
+
+#[test]
+fn the_sidebar_foot_replaces_the_status_bar() {
+    let Some(all) = rendered() else { return };
+    let foot = markup(&all, "rail_foot");
+    let foot = &foot[foot.find("side__foot").expect("a foot")..];
+    assert!(foot.contains(">Claude Max<") && foot.contains(">82%<"), "{foot}");
+    assert!(foot.contains("usage usage--reached") && foot.contains(">ChatGPT Pro<"), "{foot}");
+    assert!(foot.contains(">orch + 3 live · 2 of 5 accepted · 50 m<"), "{foot}");
+    assert!(foot.contains("aria-label=\"Settings\""), "the gear left the foot:\n{foot}");
+    let app = std::fs::read_to_string(render::root().join("ui/src/App.tsx")).expect("app reads");
+    assert!(!app.contains("StatusBar"), "the status bar is back (D-307)");
+}
+
+#[test]
+fn a_shown_past_run_is_the_selected_row_and_an_untitled_live_run_takes_its_goal() {
+    let Some(all) = rendered() else { return };
+    let rail = markup(&all, "rail_review");
+    assert!(
+        !rail.contains("side__row side__row--on side__run--live"),
+        "the live run stays selected:\n{rail}"
+    );
+    let row = rail.split(">Config v1 cleanup<").next().unwrap();
+    assert!(
+        row.rfind("side__row side__row--on") > row.rfind("side__run--live"),
+        "the review's run is not selected:\n{rail}"
+    );
+    let untitled = markup(&all, "rail_untitled");
+    assert!(untitled.contains(">CSV export for reports<"), "{untitled}");
+}
+
+#[test]
+fn the_status_row_names_each_limit_against_its_cap() {
+    let Some(all) = rendered() else { return };
+    let limits = markup(&all, "limits");
+    assert!(limits.contains("limitline mono"), "{limits}");
+    assert!(
+        limits.contains("spend <!-- -->≤ <!-- -->$25") || limits.contains("spend ≤ $25"),
+        "{limits}"
+    );
+    assert!(
+        limits.contains("<b>50 m</b>/<!-- -->4 h") || limits.contains("<b>50 m</b>/4 h"),
+        "{limits}"
+    );
 }
 
 #[test]
@@ -122,19 +199,16 @@ fn a_reload_reattaches_the_running_fleet_and_never_relaunches() {
 }
 
 #[test]
-fn a_document_tab_fills_the_centre_with_its_way_back() {
+fn a_document_tab_has_one_header_the_tab_and_the_top_bar() {
     let Some(all) = rendered() else { return };
     let sheet = markup(&all, "sheet_wide");
     assert!(sheet.starts_with("<section class=\"sheet\""), "{sheet}");
     assert!(!sheet.contains("scrim"), "a document tab has an overlay (D-384):\n{sheet}");
     assert!(
-        sheet.contains("aria-label=\"Back to orch\"") && sheet.contains(">←<"),
-        "no way back:\n{sheet}"
+        !sheet.contains("sheet__head") && !sheet.contains(">←<") && !sheet.contains(">Esc<"),
+        "a second header is back under the tab:\n{sheet}"
     );
-    assert!(
-        sheet.contains(">Tasks<") && sheet.contains(">Esc<") && sheet.contains("board"),
-        "{sheet}"
-    );
+    assert!(sheet.contains("board"), "{sheet}");
 }
 
 #[test]
@@ -186,6 +260,13 @@ fn seats_and_documents_share_one_tab_strip() {
     assert!(tabs.contains("aria-label=\"Close Review\""), "{tabs}");
     let doc = markup(&all, "centre_tabs_doc");
     assert!(doc.contains(">Home<") && !doc.contains("ctab ctab--on\">Home"), "{doc}");
+    let home = markup(&all, "centre_tabs_home_running");
+    assert!(!home.contains(">orch<"), "Home is project scope, with no seat tabs (D-307):\n{home}");
+    assert!(
+        home.contains(">Tasks<span class=\"ctab__hint mono\"> 6</span>"),
+        "a document tab lost its count:\n{home}"
+    );
+    assert!(home.contains("ctab ctab--on\">Home<"), "Home is not on:\n{home}");
     assert!(doc.contains("ctab ctab--doc ctab--on"), "the shown document is not on:\n{doc}");
     let top = markup(&all, "centre_top");
     assert!(
@@ -294,4 +375,29 @@ fn seats_follow_the_launch_and_every_seat_orch_adds() {
         "no seats from the backend falls back to slots not off"
     );
     assert_eq!(list("seats_eight").len(), 8, "a fleet grows to the ceiling (D-247)");
+}
+
+#[test]
+fn home_names_its_folder_and_goal_count() {
+    let Some(all) = rendered() else { return };
+    assert_eq!(
+        all["home_meta"],
+        serde_json::json!(["~/code/analytics · 3 goals", null]),
+        "a reopened run is the same goal"
+    );
+}
+
+#[test]
+fn the_sidebar_lists_one_row_per_goal_and_says_when_usage_shows() {
+    let Some(all) = rendered() else { return };
+    let rail = markup(&all, "rail_lineage");
+    assert!(
+        rail.contains(">Config v1, second sitting<") && !rail.contains(">Config v1<"),
+        "a reopened goal is listed twice:\n{rail}"
+    );
+    assert!(rail.contains(">Lexer<"), "{rail}");
+    assert!(
+        rail.contains(">Plan usage shows once a fleet runs.<"),
+        "no reading leaves a bare caption:\n{rail}"
+    );
 }

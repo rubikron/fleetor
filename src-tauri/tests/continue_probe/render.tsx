@@ -23,6 +23,9 @@ const card = (over = {}, running = false) =>
   renderToStaticMarkup(
     <LastRunCard card={{ ...CARD, ...over }} running={running} onContinue={noop} onNewGoal={noop} onShowFleet={noop} />,
   );
+const unlanded = renderToStaticMarkup(
+  <LastRunCard card={CARD} unlanded={6} onContinue={noop} onNewGoal={noop} onShowFleet={noop} onReview={noop} />,
+);
 
 async function continued(opened: boolean | void, cardFails = false) {
   const steps: string[] = [];
@@ -53,6 +56,7 @@ void Promise.all([continued(true), continued(false), continued(true, true)]).the
     ),
     blocked: card({ cannot_reopen: "worker-2’s session is no longer on disk, so there is nothing to resume" }),
     running: card({}, true),
+    unlanded,
     home: renderToStaticMarkup(
       <ReturningHome
         runs={view}

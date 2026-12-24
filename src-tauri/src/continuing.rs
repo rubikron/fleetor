@@ -55,6 +55,24 @@ pub struct RunCard {
     /// Filled by [`findings`].
     pub findings: Vec<String>,
     pub cannot_reopen: Option<String>,
+    /// The lineage's sittings, oldest first.
+    pub sittings: Vec<Sitting>,
+}
+
+/// One sitting of a lineage, as Home's goal line draws it.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct Sitting {
+    pub id: String,
+    pub started_ms: Option<i64>,
+    pub ended_ms: Option<i64>,
+    /// The seats this sitting recorded.
+    pub seats: Vec<String>,
+    /// Tasks marked done during this sitting.
+    pub accepted: Vec<String>,
+    /// Tasks still open when it ended.
+    pub left_open: Vec<String>,
+    /// Commits its Land merged into the operator's branch (D-456).
+    pub landed: Option<u32>,
 }
 
 /// The card for the lineage whose newest sitting is `id`.
@@ -82,7 +100,54 @@ pub fn card(runs_dir: &Path, id: &str) -> Result<RunCard, String> {
             .collect(),
         findings: Vec::new(),
         cannot_reopen: row.cannot_reopen,
+        sittings: sitting_lines(runs_dir, &sittings, &tasks),
     })
+}
+
+fn sitting_lines(runs_dir: &Path, ids: &[String], tasks: &[TaskRecord]) -> Vec<Sitting> {
+    let records = runs::indexed(runs_dir);
+    (0..ids.len())
+        .rev()
+        .map(|i| {
+            let id = &ids[i];
+            let record = records.get(id);
+            let accepted = tasks
+                .iter()
+                .filter(|t| t.block.kind == Kind::Task)
+                .filter(|t| {
+                    t.chain.iter().any(|l| {
+                        &l.run == id
+                            && matches!(
+                                l.entry,
+                                ChainEntry::Status { status: TaskStatus::Done, .. }
+                            )
+                    })
+                })
+                .map(|t| t.block.outcome.clone())
+                .collect();
+            let left_open = lineage_tasks(runs_dir, &ids[i..])
+                .into_iter()
+                .filter(|t| t.block.kind == Kind::Task && is_open(t.status))
+                .map(|t| t.block.outcome)
+                .collect();
+            let dir = runs::run_dir(runs_dir, id).ok();
+            let seats = dir
+                .as_deref()
+                .and_then(runs::manifest_of)
+                .and_then(|m| m.get("panes")?.as_object().map(|p| p.keys().cloned().collect()))
+                .unwrap_or_default();
+            let landed = dir.as_deref().and_then(runs::landed_of).map(|l| l.commits);
+            Sitting {
+                id: id.clone(),
+                started_ms: record.and_then(|r| r.started_ms),
+                ended_ms: record.and_then(|r| r.ended_ms),
+                seats,
+                accepted,
+                left_open,
+                landed,
+            }
+        })
+        .collect()
 }
 
 /// The active standing orders of `target`, as Continue's draft lists them.
@@ -396,11 +461,16 @@ mod tests {
             ],
         );
         write("run-2", Some("run-1"), vec![]);
-        write(
-            "run-3",
-            Some("run-2"),
-            vec![task(2, Kind::Task, "trailing commas", TaskStatus::Done, &[("run-3", "exit 0")])],
-        );
+        let mut done =
+            task(2, Kind::Task, "trailing commas", TaskStatus::Done, &[("run-3", "exit 0")]);
+        done.chain.push(ChainLine {
+            from: PaneId::Orch,
+            at: 200,
+            run: "run-3".into(),
+            lineage: "l".into(),
+            entry: ChainEntry::Status { status: TaskStatus::Done, note: None },
+        });
+        write("run-3", Some("run-2"), vec![done]);
 
         let sittings = sittings(&runs_dir, "run-3");
         assert_eq!(sittings, ["run-3", "run-2", "run-1"]);
@@ -415,5 +485,23 @@ mod tests {
             2,
             "an idle reopen still counts"
         );
+        let landed = runs::Landed {
+            into: "main".into(),
+            before: "a".into(),
+            after: "b".into(),
+            commits: 4,
+            at_ms: 0,
+        };
+        runs::write_landed(&runs_dir.join("run-1"), &landed).unwrap();
+        let lines = sitting_lines(&runs_dir, &sittings, &tasks);
+        assert_eq!((lines[0].landed, lines[2].landed), (Some(4), None));
+        assert_eq!(
+            lines.iter().map(|l| l.id.as_str()).collect::<Vec<_>>(),
+            ["run-1", "run-2", "run-3"]
+        );
+        assert!(lines[0].accepted.is_empty());
+        assert_eq!(lines[0].left_open, ["trailing commas", "error lines"]);
+        assert_eq!(lines[2].accepted, ["trailing commas"]);
+        assert_eq!(lines[2].left_open, ["error lines"]);
     }
 }

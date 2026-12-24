@@ -40,7 +40,7 @@ fn a_row_that_cannot_reopen_says_why_and_offers_nothing_to_click() {
         .find(|r| r.contains("worker-2’s session is no longer on disk"))
         .unwrap_or_else(|| panic!("the blocked row no longer renders its cause:\n{list}"));
     assert!(
-        blocked.contains("Can’t reopen — worker-2’s session is no longer on disk"),
+        blocked.contains("Can’t reopen: worker-2’s session is no longer on disk"),
         "the cause must be stated as a refusal, not left as a bare fragment:\n{blocked}"
     );
     assert!(
@@ -48,15 +48,12 @@ fn a_row_that_cannot_reopen_says_why_and_offers_nothing_to_click() {
         "a blocked row must say what survives the refusal:\n{blocked}"
     );
     assert!(
-        !blocked.contains("<button class=\"run__label\""),
+        !blocked.contains(">Open<"),
         "a row that cannot open must offer nothing to open:\n{blocked}"
     );
 
     let opens = rows.iter().find(|r| !r.contains("Can’t reopen")).expect("the openable row");
-    assert!(
-        opens.contains("<button class=\"run__label\""),
-        "the control: a row that opens is a button:\n{opens}"
-    );
+    assert!(opens.contains(">Open<"), "the control: a row that opens has Open:\n{opens}");
 }
 
 /// **When nothing opens, what survives is said once, and every row still gives
@@ -73,7 +70,7 @@ fn when_nothing_opens_what_survives_is_said_once() {
     let rows = rows(&list);
     assert_eq!(rows.len(), 2, "{list}");
     assert!(
-        rows.iter().all(|r| r.contains("Can’t reopen — ")),
+        rows.iter().all(|r| r.contains("Can’t reopen: ")),
         "each row still states its own cause:\n{list}"
     );
 }
@@ -98,7 +95,7 @@ fn a_row_offers_what_its_state_allows() {
     let running = row("live work");
     assert!(running.contains("Running now"), "{running}");
     assert!(running.contains("title=\"Go to the running fleet\""), "it navigates:\n{running}");
-    assert!(!running.contains("Open this session"), "and never reopens the run it is:\n{running}");
+    assert!(!running.contains("Open this goal"), "and never reopens the run it is:\n{running}");
     assert!(!has_actions(running), "there is no archive to act on yet:\n{running}");
 
     let archiving = row("just left");
@@ -106,7 +103,23 @@ fn a_row_offers_what_its_state_allows() {
     assert!(!archiving.contains("<button"), "an archiving row is inert:\n{archiving}");
 
     let archived = row("parser rewrite");
-    assert!(archived.contains("Open this session"), "{archived}");
+    assert!(archived.contains("Open this goal"), "{archived}");
     assert!(has_actions(archived), "{archived}");
     assert!(!archived.contains("Running now") && !archived.contains("Archiving…"), "{archived}");
+}
+
+/// All goals (D-307): one name per concept, and line 2 is Home's counts sentence,
+/// not tags; the folder shows only when it isn't the open project's.
+#[test]
+fn a_goal_row_says_its_counts_in_one_sentence() {
+    let Some(all) = rendered() else { return };
+    let list = markup(&all, "meta");
+    assert!(list.contains("1 goal · newest first"), "{list}");
+    assert!(!list.contains("History") && !list.contains("session"), "{list}");
+    assert!(list.contains("2 sittings · 9 done · 2 open"), "{list}");
+    assert!(!list.contains("run__chip"), "no count tags: {list}");
+    assert!(list.contains("counts span every sitting · 12 messages · 5 transcripts"), "{list}");
+    assert!(!list.contains("/work/logstat</"), "the open project's folder is not repeated: {list}");
+    assert!(list.contains(">Review<"), "Review is always shown: {list}");
+    assert!(markup(&all, "elsewhere").contains("· /work/logstat"), "another folder is named");
 }
