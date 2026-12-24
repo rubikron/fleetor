@@ -253,8 +253,9 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-304](D-304.md) | launch | alive | plan usage per harness is shown while a fleet runs: grey normally, gold near the limit, coral at the limit, where it also becomes a needs-you item |
 | [D-305](D-305.md) | launch | amended by D-307 | the launch screens' look follows docs/notes/design/prototype.html; each screen's owner keeps its behaviour |
 | [D-306](D-306.md) | launch | alive | the receipt card is drawn on a canvas in the webview and saved through the native dialog; it shows only recorded facts and ticks only accepted work |
-| [D-307](D-307.md) | launch | alive | the UI follows the approved restyle: three resizable columns, seats as tabs, a right panel over a bottom strip, New fleet as a dialog, a warm-tinted dark palette with a muted orange accent |
+| [D-307](D-307.md) | launch | amended by D-309 | the UI follows the approved restyle: three resizable columns, seats as tabs, a right panel over a bottom strip, New fleet as a dialog, a warm-tinted dark palette with a muted orange accent |
 | [D-308](D-308.md) | launch | alive | a UI change is verified against the spec state by state in both themes, through three layers (code, headless shots, the real app), and the PR names the layer for each state |
+| [D-309](D-309.md) | launch | alive | the UI's neutrals are plain dark shades with no orange tint; orange stays only in the muted accent and needs-you |
 | [D-320](D-320.md) | WP-41 | alive | a task needs only an outcome; its owner comes only from a claim (`--to` is gone); a task may carry a kill criterion, and a release says when it tripped |
 | [D-321](D-321.md) | WP-41 | alive | `fleet done` sends orch one line; the full receipt (check, exit, branch, commit, output tail) lives only on the task |
 | [D-322](D-322.md) | WP-41 | alive | a claim is `fleet task take <n> --files … --approach … [--out …]`: it records the owner and the declared files, then broadcasts one backbrief; `fleet task overlap` reads who else holds those files |
@@ -270,6 +271,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-332](D-332.md) | WP-40 | alive | the Tasks owner chips are anyone, unowned, orch, each worker that owns a task here, and operator |
 | [D-333](D-333.md) | WP-41 | alive | every seat has its harness's in-pane question dialog off (CC `--disallowedTools AskUserQuestion`, opencode `permission.question` deny, codex `default_mode_request_user_input` false); questions go through `fleet send operator` |
 | [D-334](D-334.md) | L1 | alive | `package.yml` builds the ad-hoc DMG on `macos-26` arm64 and uploads it with its sha256; a stuck runner falls back to `npm run package` locally; `signed` is a stub that names missing Apple secrets |
+| [D-335](D-335.md) | WP-40 | alive | orch or the operator suspends a seat with `fleet seat suspend` and `resume`: the process stops, worktree, slot and session stay, open claims release; resume restarts on its session and acts only on the next message |
 | [D-340](D-340.md) | WP-42 | alive | the order's record is the run's event log; order.md is regenerated from it and written as Markdown with a typed TOML header |
 | [D-341](D-341.md) | WP-42 | alive | `fleet order` has three subcommands: draft replaces the whole draft, amend proposes a numbered amendment naming seats, show prints the order; no agent can approve |
 | [D-342](D-342.md) | WP-42 | alive | an amendment waits for the operator's Accept or Reject; only an accepted amendment changes the order's body and limits |

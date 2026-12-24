@@ -29,12 +29,12 @@
      hairlines are intentionally left in px — they are structural, not type. */
   font-size: 18px; /* must equal ROOT_FONT_SIZE_PX in ui/zoomConstants.ts */
 
-  --fg: #eee5dd;
-  --fg-dim: #b0a296;
-  --fg-mute: #9c8d80; /* 4.9:1+ on every surface, raised included (AA) */
+  --fg: #eae8e6;
+  --fg-dim: #a5a09c;
+  --fg-mute: #95908c; /* 4.8:1+ on every surface, raised included (AA) */
 
-  --border: #30261e;
-  --border-soft: #2a211b;
+  --border: #2c2826;
+  --border-soft: #252220;
 
   /* The terminal pane's own background — kept apart from --canvas because
      xterm paints its canvas from a hardcoded hex in theme.ts
@@ -44,7 +44,7 @@
      two ever drift, light mode gets a mismatched ring around the canvas.
      This value must always equal whichever of warmTheme/warmThemeLight
      TerminalPane.tsx currently hands to xterm for the active theme. */
-  --term-bg: #16110e;
+  --term-bg: #151110;
 
   /* the mockup's main padding (16px 18px 20px at its 13px base) */
   --main-pad: 1.125rem 1.3125rem 1.4375rem;
@@ -136,14 +136,14 @@
    Text and lines here; depths and signals in tokens.css. --term-bg must match
    warmThemeLight.background in theme.ts (see its comment above). */
 :root[data-theme="light"] {
-  --term-bg: #fbf7f3;
+  --term-bg: #fbf9f6;
 
-  --fg: #231b15;
-  --fg-dim: #5f5248;
-  --fg-mute: #6f6257; /* 4.5:1+ on every surface, raised included (AA) */
+  --fg: #221d19;
+  --fg-dim: #5c554e;
+  --fg-mute: #6a625b; /* 4.7:1+ on every surface, raised included (AA) */
 
-  --border: #e5dbcf;
-  --border-soft: #ece3d8;
+  --border: #e3ddd5;
+  --border-soft: #ebe6df;
 }
 
 /* THEME MORPH — the light/dark switch moves every colour together instead of
@@ -164,12 +164,12 @@
    operator makes. xterm paints its canvas outside CSS, so TerminalPane tweens
    it itself: THEME_MORPH_MS and easeThemeMorph in theme.ts must move with the
    duration and curve below. */
-@property --term-bg { syntax: "<color>"; inherits: true; initial-value: #16110e; }
-@property --fg { syntax: "<color>"; inherits: true; initial-value: #eee5dd; }
-@property --fg-dim { syntax: "<color>"; inherits: true; initial-value: #b0a296; }
-@property --fg-mute { syntax: "<color>"; inherits: true; initial-value: #9c8d80; }
-@property --border { syntax: "<color>"; inherits: true; initial-value: #30261e; }
-@property --border-soft { syntax: "<color>"; inherits: true; initial-value: #2a211b; }
+@property --term-bg { syntax: "<color>"; inherits: true; initial-value: #151110; }
+@property --fg { syntax: "<color>"; inherits: true; initial-value: #eae8e6; }
+@property --fg-dim { syntax: "<color>"; inherits: true; initial-value: #a5a09c; }
+@property --fg-mute { syntax: "<color>"; inherits: true; initial-value: #95908c; }
+@property --border { syntax: "<color>"; inherits: true; initial-value: #2c2826; }
+@property --border-soft { syntax: "<color>"; inherits: true; initial-value: #252220; }
 
 :root[data-theme-morph] {
   transition-property:
