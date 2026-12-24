@@ -499,6 +499,7 @@ export function App() {
                   onContinue={continueLineage}
                   onNewGoal={() => setStartingNew(true)}
                   onShowFleet={() => onRail("fleet")}
+                  onReview={(id) => pushSheet({ kind: "review", run: id, label: lastCard?.label || id })}
                 />
               ) : (
                 <Homepage

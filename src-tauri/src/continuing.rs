@@ -51,7 +51,8 @@ pub struct RunCard {
     pub counts: Counts,
     pub open_tasks: Vec<OpenTask>,
     pub seats: Vec<Seat>,
-    /// Accepted findings from the review (S6). Empty until S6 stores them.
+    /// The project's active standing orders: findings accepted in a review (D-404).
+    /// Filled by [`findings`].
     pub findings: Vec<String>,
     pub cannot_reopen: Option<String>,
 }
@@ -81,6 +82,18 @@ pub fn card(runs_dir: &Path, id: &str) -> Result<RunCard, String> {
         findings: Vec::new(),
         cannot_reopen: row.cannot_reopen,
     })
+}
+
+/// The active standing orders of `target`, as Continue's draft lists them.
+pub fn findings(layout: &crate::placement::Layout, target: Option<&Path>) -> Vec<String> {
+    let Some(target) = target else { return Vec::new() };
+    crate::standing_orders::active(layout, target)
+        .into_iter()
+        .map(|o| match o.check {
+            Some(check) => format!("{} (check: {check})", o.text),
+            None => o.text,
+        })
+        .collect()
 }
 
 /// Task counts for History's rows, one per listed id; an unreadable board counts nothing.
@@ -296,5 +309,25 @@ mod tests {
             (14, Some("worker-3"), Some("exit 1"))
         );
         assert_eq!(card.open_tasks[1].owner, None);
+    }
+
+    /// Continue's draft lists the project's active standing orders, with their checks.
+    #[test]
+    fn findings_are_the_projects_active_standing_orders() {
+        let root = std::env::temp_dir()
+            .join(format!("fleetor-findings-{}", fleetor_core::ids::new_id("t")));
+        let target = root.join("repo");
+        std::fs::create_dir_all(&target).unwrap();
+        let layout = crate::placement::Layout::under(root.join("fleetor"));
+        assert!(findings(&layout, None).is_empty());
+        crate::standing_orders::add(&layout, &target, "Run the suite.", Some("cargo test"), "r1")
+            .unwrap();
+        let old = crate::standing_orders::add(&layout, &target, "Old rule.", None, "r1").unwrap();
+        crate::standing_orders::add(&layout, &target, "Post a note.", None, "r2").unwrap();
+        crate::standing_orders::retire(&layout, &target, &old.id).unwrap();
+        assert_eq!(
+            findings(&layout, Some(&target)),
+            vec!["Run the suite. (check: cargo test)".to_string(), "Post a note.".to_string()]
+        );
     }
 }
