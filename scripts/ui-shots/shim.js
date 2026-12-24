@@ -93,8 +93,14 @@ document.addEventListener("DOMContentLoaded", () => {
       return { latest_seq: fx.feed.length };
     },
     run_review: () => ({ ...fx.review, sittings: Number(q.get("sittings") || 1) }),
-    land_preview: () => fx.landStates[q.get("land") || (view === "review-land" ? "conflict" : "ready")],
+    land_preview: () => {
+      const st = q.get("land") || (view === "review-land" ? "conflict" : "ready");
+      if (st === "checking") return new Promise(() => {});
+      return fx.landStates[st === "busy" ? "ready" : st];
+    },
+    land_run: () => new Promise(() => {}),
     standing_orders_list: () => fx.standing,
+    standing_order_add: (a) => ({ id: "so-2", text: a.text, check: a.check, from_run: "r", at: 0 }),
     runs_list: () => (q.get("norun") ? [] : launched ? fx.runs : fx.runs.filter((r) => r.state !== "running")),
     run_events: () => [],
     run_rename: () => null,
@@ -374,7 +380,19 @@ document.addEventListener("DOMContentLoaded", () => {
         await until(() => document.querySelector(".sheet .rv-finding"), "the review");
         if (view === "review-land") {
           (await until(() => byText(".sheet .rv-btn", "Make standing order"), "Make standing order")).click();
-          await until(() => document.querySelector(".sheet .land--refused"), "a refused Land");
+          if (!q.get("land")) await until(() => document.querySelector(".sheet .land--refused"), "a refused Land");
+          if (q.get("saved")) {
+            (await until(() => byText(".sheet .rv-btn", "Save standing order"), "Save standing order")).click();
+            await until(() => document.querySelector(".sheet .rv-finding__saved"), "a Saved row");
+          }
+        }
+        if (q.get("standing") === "open") {
+          (await until(() => byText(".sheet .rv-link", "Show"), "Show standing orders")).click();
+          (await until(() => document.querySelector(".sheet .rv-so"), "the standing orders")).scrollIntoView({ block: "end" });
+        }
+        if (q.get("land") === "busy") {
+          (await until(() => byText(".sheet .land__btn", "Land to trunk"), "Land to trunk")).click();
+          await until(() => byText(".sheet .land__btn", "Landing…"), "Landing…");
         }
         if (view === "review-share") {
           (await until(() => byText(".ctop__doc .btn", "Share card"), "Share card")).click();

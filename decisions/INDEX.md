@@ -272,6 +272,8 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-333](D-333.md) | WP-41 | alive | every seat has its harness's in-pane question dialog off (CC `--disallowedTools AskUserQuestion`, opencode `permission.question` deny, codex `default_mode_request_user_input` false); questions go through `fleet send operator` |
 | [D-334](D-334.md) | L1 | alive | `package.yml` builds the ad-hoc DMG on `macos-26` arm64 and uploads it with its sha256; a stuck runner falls back to `npm run package` locally; `signed` is a stub that names missing Apple secrets |
 | [D-337](D-337.md) | launch | alive | the orphan sweep reaps only a pid whose recorded start time matches and which leads its own session; a bare pid is never acted on |
+| [D-338](D-338.md) | launch | alive | a worker writes under `_shell` only the fleet's cargo and rustup homes and its own HOME, by command or file tool |
+| [D-339](D-339.md) | launch | alive | a worker's git writes are its worktree's git dir, the objects, and its own branch's ref, lock and reflog; the clone never packs refs |
 | [D-335](D-335.md) | WP-40 | alive | orch or the operator suspends a seat with `fleet seat suspend` and `resume`: the process stops, worktree, slot and session stay, open claims release; resume restarts on its session and acts only on the next message |
 | [D-340](D-340.md) | WP-42 | alive | the order's record is the run's event log; order.md is regenerated from it and written as Markdown with a typed TOML header |
 | [D-341](D-341.md) | WP-42 | alive | `fleet order` has three subcommands: draft replaces the whole draft, amend proposes a numbered amendment naming seats, show prints the order; no agent can approve |
@@ -323,3 +325,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-452](D-452.md) | WP-29 | alive | a codex orchestrator gets no fLeetor write hook, and a pane stopped at `Hooks need review` is refused by name |
 | [D-453](D-453.md) | WP-44 | alive | a Claude Code seat's open permission dialog is seen through a seeded PermissionRequest hook and raised as a pane item until the transcript records an answer |
 | [D-454](D-454.md) | WP-44 | alive | a webview that reloads mid-run reattaches to the live fleet from fleet_current, and a pending --launch never runs over it |
+| [D-455](D-455.md) | WP-45 | alive | the Landing tab reads a trace of the run's branches against the folder's branch; conflicts come from Land's own preview |

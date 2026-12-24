@@ -112,6 +112,16 @@ fn merged_tasks(dirs: &[PathBuf]) -> Result<Vec<TaskRecord>, String> {
     Ok(by_number.into_values().collect())
 }
 
+/// The sittings a review covers and each task once across them.
+pub(crate) fn covered_tasks(
+    runs_dir: &Path,
+    id: &str,
+) -> Result<(Vec<String>, Vec<TaskRecord>), String> {
+    let covered = sittings(runs_dir, id);
+    let dirs = covered.iter().map(|r| runs::run_dir(runs_dir, r)).collect::<Result<Vec<_>, _>>()?;
+    Ok((covered, merged_tasks(&dirs)?))
+}
+
 pub fn archived_review(runs_dir: &Path, id: &str) -> Result<Review, String> {
     let dir = runs::run_dir(runs_dir, id)?;
     let covered = sittings(runs_dir, id);
