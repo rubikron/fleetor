@@ -34,15 +34,15 @@ export function DeleteConfirm({ label, plan, error, busy, onCancel, onConfirm }:
   return (
     <div className="delete-confirm" role="group" aria-label={`Delete ${label}`}>
       <p className="delete-confirm__ask">
-        <strong>Delete “{label}”?</strong>{" "}
+        <span className="delete-confirm__q">Delete “{label}”?</span>{" "}
         {plan ? takes(plan) : !error && <span className="delete-confirm__muted">Checking what this removes…</span>}
       </p>
       <span className="delete-confirm__actions">
-        <button className="delete-confirm__delete" onClick={() => onConfirm(take)} disabled={!plan || busy}>
-          {busy ? "Deleting…" : "Delete"}
-        </button>
         <button onClick={onCancel} disabled={busy}>
           Keep
+        </button>
+        <button className="delete-confirm__delete" onClick={() => onConfirm(take)} disabled={!plan || busy}>
+          {busy ? "Deleting…" : "Delete"}
         </button>
       </span>
       {plan && plan.kept.length > 0 && (
@@ -51,7 +51,7 @@ export function DeleteConfirm({ label, plan, error, busy, onCancel, onConfirm }:
           {plan.kept.map((k, i) => (
             <span key={k.name}>
               {i > 0 && ", "}
-              <span className="mono">{k.name}</span> ({k.why})
+              <code className="delete-confirm__branch">{k.name}</code> ({k.why})
             </span>
           ))}
           , work that never landed and fLeetor holds the only copy of.{" "}

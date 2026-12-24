@@ -96,9 +96,13 @@ function Handle({ axis, size, sign, onSize, onReset, label }: {
       aria-orientation={axis === "x" ? "vertical" : "horizontal"}
       aria-label={label}
       title={`${label}: drag to resize, double-click to reset`}
+      // A drag or a double-click on the hairline never selects the page's text (found in WKWebView).
+      onMouseDown={(e) => e.preventDefault()}
       onPointerDown={(e) => {
+        e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
         start.current = { at: axis === "x" ? e.clientX : e.clientY, size };
+        document.documentElement.classList.add("frame-dragging");
         setDrag(true);
       }}
       onPointerMove={(e) => {
@@ -108,6 +112,7 @@ function Handle({ axis, size, sign, onSize, onReset, label }: {
       }}
       onPointerUp={() => {
         start.current = null;
+        document.documentElement.classList.remove("frame-dragging");
         setDrag(false);
       }}
       onDoubleClick={onReset}
@@ -126,6 +131,14 @@ export function PanelIcon({ side, onClick, label }: { side: "left" | "right"; on
         <path d={side === "left" ? "M6 3v10" : "M10 3v10"} />
       </svg>
     </button>
+  );
+}
+
+export function ShareIcon() {
+  return (
+    <svg {...ICON} className="btn__icon">
+      <path d="M8 10V2.5M5 5.5l3-3 3 3M3 9v4h10V9" />
+    </svg>
   );
 }
 

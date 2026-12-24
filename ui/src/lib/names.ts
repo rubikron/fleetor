@@ -9,3 +9,10 @@ export const modelName = (id: string) => /^claude-([a-z]+)-/.exec(id)?.[1] ?? id
 
 export const seatLabel = (harness?: string | null, model?: string | null) =>
   [harness && harnessName(harness), model && modelName(model)].filter(Boolean).join(" · ");
+
+/// A run label without its "repo — " prefix: the project row already names the repo.
+export function goalTitle(label: string, target?: string | null): string {
+  const repo = target?.split("/").filter(Boolean).pop();
+  const prefix = repo ? `${repo} — ` : null;
+  return prefix && label.startsWith(prefix) ? label.slice(prefix.length) : label;
+}

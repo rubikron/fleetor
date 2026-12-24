@@ -683,7 +683,12 @@ export interface RunRecord {
   /// Where the run is on its way into History (D-099). One row keeps its id
   /// through all three.
   state: RunState;
+  /// The operator's Land of this run, when there was one (D-456).
+  landed?: Landed;
 }
+
+/// What a Land merged, from the run's `landed.json` (D-456).
+export type Landed = { into: string; before: string; after: string; commits: number; at_ms: number };
 
 export type RunState = "running" | "archiving" | "archived";
 
@@ -960,6 +965,20 @@ export interface RunCard {
   seats: { pane: string; harness: string; model?: string | null }[];
   findings: string[];
   cannot_reopen?: string | null;
+  /// Oldest first.
+  sittings?: Sitting[];
+}
+
+/// One sitting of a lineage, mirroring `continuing::Sitting`.
+export interface Sitting {
+  id: string;
+  started_ms?: number | null;
+  ended_ms?: number | null;
+  seats: string[];
+  accepted: string[];
+  left_open: string[];
+  /// Commits its Land merged (D-456).
+  landed?: number | null;
 }
 
 /// What deleting a row removes and keeps, mirroring `lineage::DeletePlan` (D-446).

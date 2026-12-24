@@ -513,7 +513,6 @@ export function Scoreboard({
   return (
     <div className="events-view tasks-view score-view score-setups">
       <div className="tasks__head">
-        <h3>Scoreboard</h3>
         <span className="task-tabs" role="group" aria-label="scoreboard tabs">
           {TABS.map((t) => (
             <button

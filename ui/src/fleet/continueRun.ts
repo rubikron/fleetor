@@ -2,7 +2,7 @@
 // never sends the draft; the operator does (D-110).
 
 import { runCard } from "./api";
-import type { RunCard } from "./types";
+import { ORCH, type PaneId, type RunCard } from "./types";
 
 /// The draft orch's message box holds after Continue. Empty sections are left out.
 export function buildDraft(card: RunCard): string {
@@ -23,11 +23,13 @@ export function buildDraft(card: RunCard): string {
   return parts.join("\n\n");
 }
 
+export const DRAFT_NOTE = "Draft from your last run · not sent until you send it";
+
 export interface ContinueDeps {
   /// The reopen the rail and Home already use; false when no fleet came up.
   open: (id: string) => Promise<boolean | void> | boolean | void;
   /// S5's `setDraft` on orch's message box.
-  setDraft: (text: string) => void;
+  setDraft: (text: string, pane?: PaneId, note?: string) => void;
   card?: (id: string) => Promise<RunCard>;
 }
 
@@ -37,5 +39,5 @@ export async function continueRun(id: string, deps: ContinueDeps): Promise<void>
   const card = await (deps.card ?? runCard)(id).catch(() => null);
   const opened = await deps.open(id);
   if (opened === false || !card) return;
-  deps.setDraft(buildDraft(card));
+  deps.setDraft(buildDraft(card), ORCH, DRAFT_NOTE);
 }

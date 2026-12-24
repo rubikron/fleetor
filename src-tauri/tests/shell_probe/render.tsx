@@ -7,7 +7,7 @@ import { Sidebar } from "../../../ui/src/components/Sidebar";
 import { Sheet } from "../../../ui/src/shell/sheets";
 import { Panel, SeatView, StopConfirm } from "../../../ui/src/shell/Canvas";
 import { Frame, FRAME_DEFAULTS, clampSize, type FrameControls, type FrameState } from "../../../ui/src/shell/Frame";
-import { CentreTabs, CentreTop } from "../../../ui/src/shell/Centre";
+import { CentreTabs, CentreTop, homeMeta } from "../../../ui/src/shell/Centre";
 import { BottomStrip, RightPanel } from "../../../ui/src/shell/RightPanel";
 import { NO_TABS, closing, pushing } from "../../../ui/src/shell/sheets";
 import { bootFleet, reattachFleet } from "../../../ui/src/fleet/reattach";
@@ -15,6 +15,8 @@ import { seatLabel } from "../../../ui/src/lib/names";
 import type { FleetEvent, Reattach } from "../../../ui/src/fleet/types";
 import type { RunRecord } from "../../../ui/src/fleet/types";
 import { liveSeats } from "../../../ui/src/fleet/seats";
+import { UsageRow, totalsLine } from "../../../ui/src/shell/usage";
+import { LimitsLine } from "../../../ui/src/shell/LimitsLine";
 
 const run = (id: string, label: string, rest: Partial<RunRecord> = {}): RunRecord => ({
   id,
@@ -35,18 +37,25 @@ const RUNS: RunRecord[] = [
   run("r7", "Lexer speedup", { cannot_reopen: "worker-2's codex session was not archived" }),
 ];
 
-const rail = (view: Parameters<typeof Sidebar>[0]["view"], runs = RUNS) =>
+const rail = (view: Parameters<typeof Sidebar>[0]["view"], runs = RUNS, extra: Partial<Parameters<typeof Sidebar>[0]> = {}) =>
   renderToStaticMarkup(
     <Sidebar
       view={view}
       onSelect={() => {}}
       messageCount={3}
       onHide={() => {}}
+      onNewFleet={() => {}}
       project="parser-config"
       runs={runs}
       onOpenRun={() => {}}
+      {...extra}
     />,
   );
+
+const USAGE = [
+  { harness: "claude", plan: "Claude Max", reached: false, windows: [{ label: "week", used_percent: 82 }] },
+  { harness: "codex", plan: "ChatGPT Pro", reached: true, windows: [{ label: "5 h", used_percent: 100, resets_at_ms: Date.UTC(2026, 11, 24, 22, 30) }] },
+];
 
 const noop = () => {};
 const modes = { permission: () => undefined, now: 0, onTerminal: noop };
@@ -112,6 +121,17 @@ console.log(
       rail_fleet: rail("fleet"),
       rail_tasks: rail("tasks"),
       rail_empty: rail("home", []),
+      home_meta: [homeMeta("/Users/someone/code/analytics", [...RUNS, run("r6", "again", { sessions: "r8" })]), homeMeta(undefined, [])],
+      rail_review: rail("fleet", RUNS, { shownRun: "r8" }),
+      rail_lineage: rail("home", [run("r6", "Config v1, second sitting", { sessions: "r5" }), run("r5", "Config v1", { sessions: "r5" }), run("r4", "Lexer")]),
+      rail_untitled: rail("fleet", [run("r9", "", { state: "running", started_ms: Date.UTC(2026, 11, 23, 20, 56) })], { liveTitle: "CSV export for reports" }),
+      rail_foot: rail("fleet", RUNS, {
+        usage: USAGE.map((u) => <UsageRow key={u.harness} u={u as never} />),
+        totals: totalsLine(3, 2, 5, Date.UTC(2026, 11, 24, 12, 0), Date.UTC(2026, 11, 24, 12, 50)),
+      }),
+      limits: renderToStaticMarkup(
+        <LimitsLine limits={{ spend_usd: 25, time_min: 240, attempts: 3 }} startedMs={Date.UTC(2026, 11, 24, 12, 0)} now={Date.UTC(2026, 11, 24, 12, 50)} />,
+      ),
       rail_needs: renderToStaticMarkup(
         <Sidebar
           view="fleet"
@@ -127,7 +147,7 @@ console.log(
       seats_old_backend: liveSeats([], [], new Set(["worker-3"])),
       seats_eight: liveSeats(["orch", "worker-1"], ["worker-2", "worker-3", "worker-4", "worker-5", "worker-6", "worker-7", "worker-8"], new Set()),
       sheet_wide: renderToStaticMarkup(
-        <Sheet title="Tasks" backLabel="orch" onBack={noop}>
+        <Sheet title="Tasks">
           <p>board</p>
         </Sheet>,
       ),
@@ -142,6 +162,8 @@ console.log(
         <CentreTabs
           seats={[{ pane: "orch", hint: "Claude Code" }, { pane: "worker-1", hint: "Claude Code" }, { pane: "worker-2", hint: "codex", hot: true }]}
           selected="worker-1"
+          home={false}
+          onHome={noop}
           docs={DOCS}
           active={null}
           docLabel={docLabel}
@@ -151,7 +173,22 @@ console.log(
         />,
       ),
       centre_tabs_doc: renderToStaticMarkup(
-        <CentreTabs seats={[]} selected="orch" docs={DOCS} active={DOCS[1].id} docLabel={docLabel} onSeat={noop} onDoc={noop} onCloseDoc={noop} />,
+        <CentreTabs seats={[]} selected={null} home onHome={noop} docs={DOCS} active={DOCS[1].id} docLabel={docLabel} onSeat={noop} onDoc={noop} onCloseDoc={noop} />,
+      ),
+      centre_tabs_home_running: renderToStaticMarkup(
+        <CentreTabs
+          seats={[]}
+          selected={null}
+          home
+          onHome={noop}
+          docs={DOCS}
+          active={null}
+          docLabel={docLabel}
+          docCount={(d) => (d.entry.kind === "view" ? 6 : undefined)}
+          onSeat={noop}
+          onDoc={noop}
+          onCloseDoc={noop}
+        />,
       ),
       right_panel: renderToStaticMarkup(
         <RightPanel

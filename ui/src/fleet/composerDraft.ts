@@ -5,25 +5,26 @@
 import { useEffect, useRef } from "react";
 import { ORCH, type PaneId } from "./types";
 
-const drafts = new Map<PaneId, string>();
+/// `note` says where the draft came from, shown above it until it is sent.
+const drafts = new Map<PaneId, { text: string; note?: string }>();
 const listeners = new Set<() => void>();
 
-export function setDraft(text: string, pane: PaneId = ORCH): void {
-  drafts.set(pane, text);
+export function setDraft(text: string, pane: PaneId = ORCH, note?: string): void {
+  drafts.set(pane, { text, note });
   for (const listener of listeners) listener();
 }
 
 /// Calls `apply` with each draft placed for `pane`, including one placed before mount.
-export function useDraft(pane: PaneId | null, apply: (text: string) => void): void {
+export function useDraft(pane: PaneId | null, apply: (text: string, note?: string) => void): void {
   const applyRef = useRef(apply);
   applyRef.current = apply;
   useEffect(() => {
     if (pane === null) return;
     const take = () => {
-      const text = drafts.get(pane);
-      if (text === undefined) return;
+      const draft = drafts.get(pane);
+      if (draft === undefined) return;
       drafts.delete(pane);
-      applyRef.current(text);
+      applyRef.current(draft.text, draft.note);
     };
     take();
     listeners.add(take);
