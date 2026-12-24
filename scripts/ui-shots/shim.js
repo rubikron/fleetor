@@ -94,6 +94,28 @@
     fleet_stop: () => null,
     needs_you_open: () => (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: 1 }] : []),
     needs_you_resolve: () => null,
+    pane_chat: (a) => {
+      if (a.cursor) return { cursor: a.cursor, reset: false, items: [], modified_ms: Date.now() - 5000 };
+      if (/^worker-[34]$/.test(a.pane)) return null;
+      return {
+        cursor: { file: a.pane + ".jsonl", offset: 1 },
+        reset: true,
+        modified_ms: Date.now() - 5000,
+        items: [
+          { id: "1:f0", kind: "fleet", from: "orch", to_all: false, text: "Take #3: invoice page needs an Export PDF button that downloads the file." },
+          { id: "2.0", kind: "assistant", text: "On it. I'll add the button to the invoice header and wire it to GET /invoices/:id/pdf." },
+          { id: "tu1", kind: "tool", name: "read", what: "src/invoices/InvoicePage.tsx" },
+          { id: "tu1", kind: "tool_done", failed: false, output: "212 lines" },
+          { id: "tu2", kind: "tool", name: "edited", what: "src/invoices/InvoicePage.tsx" },
+          { id: "tu2", kind: "tool_done", failed: false, output: "" },
+          { id: "tu3", kind: "tool", name: "ran", what: "npm test -- invoices" },
+          { id: "tu3", kind: "tool_done", failed: true, output: "1 failing: button stays enabled during the request" },
+          { id: "5:t", kind: "typed", text: "disable it while the request is in flight" },
+          { id: "6.0", kind: "assistant", text: "Disabling the button while the download runs, then re-running the tests." },
+          { id: "tu4", kind: "tool", name: "ran", what: "npm test -- invoices" },
+        ],
+      };
+    },
     fleet_activity: () => {
       const now = Date.now(), m = (n) => now - n * 60000;
       const ch = (n, pane, word) => ({ ts: m(n), pane, word });
@@ -204,7 +226,7 @@
       const allTab = () => byText(".task-tab", "All 6") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("All"));
       if (rail === "home") (await until(() => document.querySelector(".rail__project"), "the project row")).click();
       else if (rail === "history") (await until(() => document.querySelector(".rail__all"), "All runs")).click();
-      else if (rail === "seat") (await until(() => document.querySelectorAll(".canvas .mc-card")[1], "a worker card")).click();
+      else if (rail === "seat") (await until(() => document.querySelectorAll(".canvas .seat")[1], "a seat row")).click();
       else if (rail !== "terminals") {
         const tab = await until(() => byText(".nav__label", RAIL[rail])?.closest(".nav"), "rail " + rail);
         tab.click();

@@ -5,6 +5,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { NeedsYouItem } from "./needsYou";
+import type { ChatCursor, ChatPage } from "./chat";
 import {
   paneKey,
   type Attention,
@@ -206,6 +207,11 @@ export interface Activity {
 /// The live run's attention changes and message times, for the activity lanes (D-382).
 export function fetchActivity(): Promise<Activity> {
   return invoke<Activity>("fleet_activity");
+}
+
+/// New chat items from a pane's live transcript since `cursor`; null when it has no chat reader (D-383).
+export function fetchChat(pane: PaneId, cursor: ChatCursor | null): Promise<ChatPage | null> {
+  return invoke<ChatPage | null>("pane_chat", { pane, cursor });
 }
 
 /// The live run's open logged needs-you items (D-380).

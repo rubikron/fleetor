@@ -14,6 +14,7 @@ pub mod activity;
 pub mod app_log;
 pub mod attention;
 pub mod attention_record;
+pub mod chat;
 pub mod context_gauge;
 pub mod credential_source;
 pub mod deliver;
@@ -181,6 +182,7 @@ pub fn run() {
             fleet::fleet_launch,
             fleet::fleet_stop,
             fleet::fleet_activity,
+            fleet::pane_chat,
             needs_you::needs_you_open,
             needs_you::needs_you_resolve,
             fleet::fleet_config,
