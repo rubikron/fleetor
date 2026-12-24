@@ -79,3 +79,22 @@ fn the_tiles_count_tasks_show_the_goal_and_mark_needs_you_owners() {
     assert!(tiles.contains(">unclaimed<"), "{tiles}");
     assert!(markup(&all, "tiles_empty").contains("No tasks yet."));
 }
+
+#[test]
+fn an_approved_order_s_blocks_become_the_tiles() {
+    let Some(all) = rendered() else { return };
+    let order = &all["order_tiles"];
+    assert_eq!(order["fromOrder"], true);
+    let tiles = order["tiles"].as_array().unwrap();
+    let states: Vec<&str> = tiles.iter().map(|t| t["state"].as_str().unwrap()).collect();
+    assert_eq!(
+        states,
+        ["accepted", "progress", "todo"],
+        "a block takes the state of the task with its outcome"
+    );
+    assert_eq!(
+        tiles[1]["owner"], "worker-2",
+        "a block found by its outcome's start names the task's owner"
+    );
+    assert_eq!(all["draft_tiles"], false, "a draft order leaves the board's tasks as the tiles");
+}

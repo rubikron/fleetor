@@ -99,6 +99,26 @@
     pty_resize: () => null,
     pty_kill: () => null,
     fleet_stop: () => null,
+    fleet_order: () => {
+      const blocks = [
+        { outcome: "GET /invoices/:id/pdf returns a valid PDF" },
+        { outcome: "Invoice page has an Export PDF button that downloads the file" },
+        { outcome: "Retries follow an exponential backoff schedule capped at 6 hours" },
+        { outcome: "Deliveries that exhaust their retries land in a dead-letter table" },
+        { outcome: "Load test the export path" },
+      ];
+      const approved = q.get("order") !== "draft";
+      return {
+        status: approved ? "approved" : "drafting",
+        draft: 3, drafted_at: Date.now() - 3600000,
+        approved: approved ? { draft: 3, at: Date.now() - 3000000 } : null,
+        intent: { purpose: "Invoices export as PDFs, and webhook deliveries never get lost.", end_state: "An invoice can be exported as a PDF from the API and the invoice page; failed webhooks retry, then land in a dead-letter table." },
+        body: { situation: "Exports are CSV only; webhooks are fire-and-forget.", blocks, predicted: "Four of five blocks land in about 90 minutes.", triggers: ["Any assumption that fails its check"] },
+        standing_orders: [], amendments: [],
+      };
+    },
+    worktree_docs: () => [{ path: "notes/pdf-export.md", kind: "md", modified_ms: Date.now() - 600000, size: 800 }],
+    worktree_doc: () => "# PDF export\n\nThe button calls `GET /invoices/:id/pdf` and disables itself while the request runs.\n\n- streams the file\n- names it `invoice-<id>.pdf`",
     fleet_gate_hosts: () => [],
     fleet_seat_picks: () => ({}),
     needs_you_open: () => (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: 1 }] : []),
