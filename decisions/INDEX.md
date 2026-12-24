@@ -252,6 +252,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-303](D-303.md) | launch | alive | the wordmark is "fLeetor" typeset in ink: SF Pro semibold in the app, New York semibold allowed on the website hero; the icon stays |
 | [D-304](D-304.md) | launch | alive | plan usage per harness is shown while a fleet runs: grey normally, gold near the limit, coral at the limit, where it also becomes a needs-you item |
 | [D-305](D-305.md) | launch | alive | the launch screens' look follows docs/notes/design/prototype.html; each screen's owner keeps its behaviour |
+| [D-306](D-306.md) | launch | alive | the receipt card is drawn on a canvas in the webview and saved through the native dialog; it shows only recorded facts and ticks only accepted work |
 | [D-320](D-320.md) | WP-41 | alive | a task needs only an outcome; its owner comes only from a claim (`--to` is gone); a task may carry a kill criterion, and a release says when it tripped |
 | [D-321](D-321.md) | WP-41 | alive | `fleet done` sends orch one line; the full receipt (check, exit, branch, commit, output tail) lives only on the task |
 | [D-322](D-322.md) | WP-41 | alive | a claim is `fleet task take <n> --files … --approach … [--out …]`: it records the owner and the declared files, then broadcasts one backbrief; `fleet task overlap` reads who else holds those files |

@@ -8,6 +8,8 @@ import { declaredFiles, overlapsFor } from "../fleet/overlap";
 import { receiptCommit, type StageGit } from "../fleet/stages";
 import { type ChainEntry, type ChainEvent, type PaneId, type PaneIdentityMap, type TaskAction, type TimelineExtra } from "../fleet/types";
 import type { TaskStoreInfo } from "../fleet/useFleet";
+import { ShareCardView } from "../receipt/ShareCardView";
+import { taskCardData } from "../receipt/taskData";
 import { Actions } from "./TaskActions";
 import {
   Field,
@@ -534,6 +536,8 @@ export function TaskPage({
   const flagged = flaggers(record);
 
   const [mode, setMode] = useState<Mode>(start);
+  const [sharing, setSharing] = useState(false);
+  const card = isTask ? taskCardData(record, goal, git, store, panes) : null;
   const [comment, setComment] = useState("");
   const [error, busy, act] = useChange();
   const off = !writable || busy;
@@ -580,6 +584,8 @@ export function TaskPage({
   const tasks = isTask ? [] : (byGoal(board).find((g) => g.goal?.number === record.number)?.tasks ?? []);
   const live = tasks.filter((t) => t.status !== "removed");
 
+  if (sharing && card) return <ShareCardView kind="task" data={card} onClose={() => setSharing(false)} />;
+
   return (
     <article className="task-page">
       <div className="task-page__main">
@@ -605,6 +611,11 @@ export function TaskPage({
             {block.outcome}
           </h3>
           <span className="task__acts">
+            {card && (
+              <button type="button" className="task-btn task-btn--head" onClick={() => setSharing(true)}>
+                Share card
+              </button>
+            )}
             {record.status !== "removed" && mode !== "edit" && head("Edit", () => setMode("edit"))}
             {mode === null &&
               (record.status === "removed" ? (

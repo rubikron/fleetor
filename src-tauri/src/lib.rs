@@ -14,6 +14,7 @@ pub mod activity;
 pub mod app_log;
 pub mod attention;
 pub mod attention_record;
+pub mod card;
 pub mod chat;
 pub mod context_gauge;
 pub mod continuing;
@@ -192,6 +193,7 @@ pub fn run() {
             fleet::fleet_target,
             fleet::fleet_next_config,
             fleet::fleet_pick_target,
+            card::fleet_save_card,
             fleet::fleet_new_target,
             fleet::fleet_seat_picks,
             fleet::fleet_plan_usage,
