@@ -131,11 +131,15 @@ impl Layout {
     /// **The one process-global read in the whole placement story, and it is
     /// deliberately out here rather than inside [`place`].**
     pub fn for_operator() -> Self {
-        if let Some(root) = std::env::var_os(TEST_ROOT_ENV).filter(|r| !r.is_empty()) {
+        Self::from_env(std::env::var_os(TEST_ROOT_ENV), std::env::var_os("HOME"))
+    }
+
+    fn from_env(test_root: Option<std::ffi::OsString>, home: Option<std::ffi::OsString>) -> Self {
+        if let Some(root) = test_root.filter(|r| !r.is_empty()) {
             return Self { root: PathBuf::from(root) };
         }
-        let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-        Self { root: PathBuf::from(home).join(".fleetor") }
+        let home = home.map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
+        Self { root: home.join(".fleetor") }
     }
 
     /// A test's: any directory at all. Everything below is derived from it, so a
@@ -2181,10 +2185,14 @@ mod tests {
 
     #[test]
     fn the_operator_layout_is_the_dot_fleetor_tree() {
-        // The one process-global read, and the shape it must produce. Asserted
-        // relatively so it holds whatever `$HOME` the test runner has.
-        let layout = Layout::for_operator();
-        assert!(layout.root().ends_with(".fleetor"));
+        // Off the process environment, so it holds under any `$HOME` and any
+        // `FLEETOR_TEST_ROOT` the runner has.
+        let layout = Layout::from_env(None, Some("/Users/op".into()));
+        assert_eq!(layout.root(), Path::new("/Users/op/.fleetor"));
+        let empty = Layout::from_env(Some("".into()), Some("/Users/op".into()));
+        assert_eq!(empty.root(), layout.root());
+        let test = Layout::from_env(Some("/roots/wt".into()), Some("/Users/op".into()));
+        assert_eq!(test.root(), Path::new("/roots/wt"));
         assert_eq!(layout.shell(), layout.root().join("_shell"));
         assert_eq!(layout.socket(), layout.shell().join("fleet.sock"));
     }
