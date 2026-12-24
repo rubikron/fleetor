@@ -274,8 +274,9 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-344](D-344.md) | WP-42 | alive | Shelve records the order as shelved, then stops the fleet through the existing teardown, archiving the run |
 | [D-345](D-345.md) | WP-42 | alive | the UI renders Markdown with react-markdown and remark-gfm, shared by the order panel and the worktree viewer; raw HTML in Markdown is not rendered |
 | [D-346](D-346.md) | WP-42 | alive | hidden `fleet order intent` and `fleet order approve` let a scripted operator act in debug builds; agents are never taught them and the hub refuses them from any pane (amends D-341) |
-| [D-347](D-347.md) | WP-42 | alive | the worktree viewer runs no scripts: agent HTML renders in `sandbox=""` with a no-network CSP, so diagrams are static HTML, CSS and inline SVG (amends D-264) |
+| [D-347](D-347.md) | WP-42 | amended by D-349 | the worktree viewer runs no scripts: agent HTML renders in `sandbox=""` with a no-network CSP, so diagrams are static HTML, CSS and inline SVG (amends D-264) |
 | [D-348](D-348.md) | WP-42 | alive | a pending amendment is an `amend:<n>` needs-you item; picking Accept or Reject there decides it through the hub and pre-fills the message to orch, which the operator sends |
+| [D-349](D-349.md) | WP-42 | alive | the viewer drops every link out of agent HTML except in-page anchors, because a clicked link navigates the sandboxed frame past its CSP (amends D-347) |
 | [D-350](D-350.md) | WP-42 | alive | while an amendment from orch is pending, the right panel is the order again, with its diff and Accept or Reject; the needs-you strip shows a prompt item's choices when it carries them |
 | [D-360](D-360.md) | WP-43 | alive | the first screen is a folder and Start; the goal is the operator's first message in orch's chat (amends D-250) |
 | [D-361](D-361.md) | WP-43 | alive | no scout mode: workers start with write access in their own worktrees; approval changes no permissions (amends D-250) |
