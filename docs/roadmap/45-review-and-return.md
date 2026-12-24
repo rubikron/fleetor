@@ -1,6 +1,6 @@
 # WP-45 — After-run review and landing
 
-status: in-progress size: L
+status: landed size: L
 depends-on: 42 (order schema), 44 (sheet; stub until landed) blocks: 46 (Continue seeds ideation with accepted findings)
 brief-cost: + standing orders read into the next order (WP-42's section)
 session: S6 in [launch-sessions.md](launch-sessions.md)
@@ -44,7 +44,7 @@ The loop closes. After a run, fLeetor lays the order beside what happened so the
 
 One branch, `s6/review-and-return`, in three slices, each with its UI: the review sheet (`fleetor_core::review`, `src-tauri/src/review.rs`, `RunReview`/`ReviewSheet`), standing orders (`fleetor_core::standing_orders`, `src-tauri/src/standing_orders.rs`), and Land (`src-tauri/src/land.rs`, `LandBar`). The review is a shell sheet opened from All runs and from the Run stopped panel; the look follows S1's hi-fi (D-305), built beside it in `docs/notes/design/wp-45/`. Decisions D-400 to D-405; D-400 amends building.md Tier 1.1.
 
-Still open: the review reads the order from the archive once S3's order events reach master. Until then every run takes the no-order path (goals stand in), and the order rows are exercised only by `fleetor_core::review`'s tests and the dev route's sample. Unverified: a live run end to end (no real sessions were launched), and Land against a repository with hooks or signed commits (D-266's reversal condition).
+The order comes from S3's `order::fold` over the run's log, so a reopened run reviews against the lineage's current order; runs without one take the no-order path (goals stand in). Unverified: a live run end to end (no real sessions were launched), and Land against a repository with hooks or signed commits (D-266's reversal condition).
 
 ## Session prompt
 
@@ -56,4 +56,4 @@ Start with the review on a fixture archive against the draft order schema; build
 ## Session exit checklist
 
 - [x] Decision file for every default that moved.
-- [ ] This doc: status → landed, "How it landed"; `00-index.md` rows updated last.
+- [x] This doc: status → landed, "How it landed"; `00-index.md` rows updated last.

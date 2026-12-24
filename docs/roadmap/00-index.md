@@ -60,7 +60,7 @@ The Blackboard vision, split into nine session-sized work packages. The vision i
 | 42 | `42-the-order.md` | The order and the ideation screen | 41 | L | landed (#132, #135, #144; S5 mounts the panel and viewer) — launch session S3; D-251, D-259, D-340–D-348 |
 | 43 | `43-goal-first-start.md` | Goal-first start, scouts, seats and limits | 41, 42 | L | in review — PR #123; D-360–D-365; three wirings wait on #128, S3, #130 |
 | 44 | `44-running-screen.md` | The running screen and the chat view | — | L | landed 2026-12-24 — S5; D-380 to D-385 |
-| 45 | `45-review-and-return.md` | After-run review and landing to trunk | 42, 44 | L | not started — launch session S6; D-256, D-266 |
+| 45 | `45-review-and-return.md` | After-run review and landing to trunk | 42, 44 | L | landed — review sheet, standing orders, Land to trunk; D-256, D-266, D-400–D-405 |
 | 46 | `46-continue-and-reopen.md` | Continue: the returning user and reopen | 29, 31, 45, 44 | L | **landed** — S8, #129, D-440–D-451: Continue with an unsent draft from the rail, History and Home; Home drawn to the hi-fi with in-place delete; R12 in the backend, recorded seats on reopen, live mixed-fleet reopen. Pending: S6's findings, the codex orch hang |
 
 **WP-26 is deliberately absent.** The parked branch `wp-26-view-resume-past-runs` carries
