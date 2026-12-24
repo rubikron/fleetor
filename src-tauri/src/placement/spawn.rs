@@ -1463,12 +1463,15 @@ mod tests {
 
     #[test]
     fn the_login_shell_probe_takes_the_last_line_and_falls_back_on_trouble() {
+        // A shell that exits returns at once, so its deadline is ample: under a
+        // loaded parallel suite 400ms was not always enough to start bash.
+        let ample = std::time::Duration::from_secs(10);
         let wait = std::time::Duration::from_millis(400);
         let banner = fake_shell("shell-banner", "echo motd; printf %s /a/bin:/b/bin");
-        assert_eq!(login_shell_path_from(&banner, wait).as_deref(), Some("/a/bin:/b/bin"));
+        assert_eq!(login_shell_path_from(&banner, ample).as_deref(), Some("/a/bin:/b/bin"));
 
         let failing = fake_shell("shell-fails", "printf %s /a/bin; exit 1");
-        assert_eq!(login_shell_path_from(&failing, wait), None);
+        assert_eq!(login_shell_path_from(&failing, ample), None);
 
         let hanging = fake_shell("shell-hangs", "exec sleep 5");
         let started = std::time::Instant::now();
