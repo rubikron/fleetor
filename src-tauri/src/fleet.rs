@@ -35,7 +35,7 @@ use fleetor_core::brief::Startup;
 use fleetor_core::event::{FleetEvent, NoticeLevel};
 use fleetor_core::order::OrderView;
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState, DEFAULT_WORKERS, SEAT_CEILING};
-use fleetor_core::wire::{Op, OpResult, OrderAction, TaskAction};
+use fleetor_core::wire::{Op, OpResult, OrderAction, SeatAction, TaskAction};
 use fleetor_core::Store;
 use fleetor_db::SqliteStore;
 use fleetor_ipc::UnixTransport;
@@ -2264,6 +2264,17 @@ pub fn fleet_task(state: State<'_, FleetState>, action: TaskAction) -> Result<St
         OpResult::Recorded { record_id } => Ok(record_id),
         OpResult::Error { message } => Err(message),
         other => Err(format!("the hub answered a task change with something else: {other:?}")),
+    }
+}
+
+/// The operator suspends or resumes a seat, as orch's `fleet seat` does (D-335).
+/// Resolves to the pane; rejects with the hub's refusal.
+#[tauri::command]
+pub fn fleet_seat(state: State<'_, FleetState>, action: SeatAction) -> Result<String, String> {
+    match as_operator(&state, Op::Seat { action }, "start a fleet to change its seats")? {
+        OpResult::Recorded { record_id } => Ok(record_id),
+        OpResult::Error { message } => Err(message),
+        other => Err(format!("the hub answered a seat change with something else: {other:?}")),
     }
 }
 
