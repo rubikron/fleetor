@@ -122,12 +122,11 @@ async fn approve_needs_a_complete_current_draft() {
 }
 
 #[tokio::test]
-async fn an_approved_order_takes_no_drafts_intent_or_second_approval() {
+async fn an_approved_order_takes_no_drafts_or_second_approval() {
     let f = fixture();
     ready(&f).await;
     act(&f, PaneId::Operator, OrderAction::Approve { draft: None }).await.unwrap();
     assert!(act(&f, PaneId::Orch, draft(SMALL)).await.unwrap_err().contains("amendment"));
-    assert!(act(&f, PaneId::Operator, intent(Some("x"), None)).await.is_err());
     assert!(act(&f, PaneId::Operator, OrderAction::Approve { draft: None }).await.unwrap_err().contains("already approved"));
 }
 
@@ -183,4 +182,69 @@ async fn order_md_is_regenerated_private_and_reads_back_as_a_draft() {
     // Orch drafting `fleet order show`'s output back unchanged is accepted.
     act(&f, PaneId::Orch, draft(&text)).await.unwrap();
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn amend(seats: &[PaneId], note: &str, check: &str) -> OrderAction {
+    OrderAction::Amend {
+        seats: seats.to_vec(),
+        note: note.into(),
+        text: format!("+++\ncheck = \"{check}\"\n+++\n"),
+    }
+}
+
+async fn approved(f: &Fixture) {
+    ready(f).await;
+    act(f, PaneId::Operator, OrderAction::Approve { draft: None }).await.unwrap();
+}
+
+#[tokio::test]
+async fn amendments_need_an_approved_order_orch_seats_and_a_change() {
+    let f = fixture();
+    ready(&f).await;
+    let early = act(&f, PaneId::Orch, amend(&[PaneId::Worker(2)], "why", "new")).await.unwrap_err();
+    assert!(early.contains("redraft"), "{early}");
+    act(&f, PaneId::Operator, OrderAction::Approve { draft: None }).await.unwrap();
+    assert!(act(&f, PaneId::Worker(2), amend(&[PaneId::Worker(2)], "why", "new")).await.unwrap_err().contains("only orch"));
+    assert!(act(&f, PaneId::Orch, amend(&[], "why", "new")).await.unwrap_err().contains("--seats"));
+    let unchanged = OrderAction::Amend { seats: vec![PaneId::Worker(2)], note: "why".into(), text: SMALL.into() };
+    let same = act(&f, PaneId::Orch, unchanged).await;
+    assert!(same.unwrap_err().contains("changes nothing"));
+}
+
+#[tokio::test]
+async fn an_amendment_waits_and_accept_applies_it() {
+    let f = fixture();
+    approved(&f).await;
+    let view = act(&f, PaneId::Orch, amend(&[PaneId::Worker(2)], "split block", "a1")).await.unwrap();
+    assert_eq!(view.amendments[0].n, 1);
+    assert_eq!(view.body.check.as_deref(), Some("cargo test paths_with_spaces"), "pending changes nothing");
+
+    let view = act(&f, PaneId::Orch, amend(&[PaneId::Worker(3)], "better split", "a2")).await.unwrap();
+    assert_eq!(view.amendments[0].status, fleetor_core::order::AmendmentStatus::Withdrawn);
+    let stale = act(&f, PaneId::Operator, OrderAction::Decide { n: 1, accept: true }).await.unwrap_err();
+    assert!(stale.contains("amendment 2 is"), "{stale}");
+    assert!(act(&f, PaneId::Orch, OrderAction::Decide { n: 2, accept: true }).await.unwrap_err().contains("only the operator"));
+
+    let view = act(&f, PaneId::Operator, OrderAction::Decide { n: 2, accept: true }).await.unwrap();
+    assert_eq!(view.body.check.as_deref(), Some("a2"));
+    assert!(act(&f, PaneId::Operator, OrderAction::Decide { n: 2, accept: false }).await.is_err());
+}
+
+#[tokio::test]
+async fn a_rejected_amendment_leaves_the_order() {
+    let f = fixture();
+    approved(&f).await;
+    act(&f, PaneId::Orch, amend(&[PaneId::Worker(2)], "why", "a1")).await.unwrap();
+    let view = act(&f, PaneId::Operator, OrderAction::Decide { n: 1, accept: false }).await.unwrap();
+    assert_eq!(view.body.check.as_deref(), Some("cargo test paths_with_spaces"));
+}
+
+#[tokio::test]
+async fn the_operators_intent_edit_after_approval_is_their_own_amendment() {
+    let f = fixture();
+    approved(&f).await;
+    let view = act(&f, PaneId::Operator, intent(None, Some("Paths with spaces and tabs open."))).await.unwrap();
+    assert_eq!(view.intent.end_state.as_deref(), Some("Paths with spaces and tabs open."));
+    assert_eq!(view.amendments[0].from, "operator");
+    assert_eq!(view.amendments[0].status, fleetor_core::order::AmendmentStatus::Accepted);
 }

@@ -7,6 +7,7 @@ type OrderAction =
   | { action: "show" }
   | { action: "intent"; purpose?: string; end_state?: string }
   | { action: "approve"; draft?: number }
+  | { action: "decide"; n: number; accept: boolean }
   | { action: "shelve" };
 
 function act(action: OrderAction): Promise<OrderView> {
@@ -71,8 +72,50 @@ export function useOrder() {
       }
     })();
 
-  const editIntent = (field: "purpose" | "end_state", value: string) =>
-    void run({ action: "intent", [field]: value });
+  // D-343: an accepted amendment tells orch and the seats it names; a rejection tells orch.
+  const decide = (n: number, accept: boolean) =>
+    guarded(async () => {
+      const next = await run({ action: "decide", n, accept });
+      const amendment = next?.amendments.find((a) => a.n === n);
+      if (!amendment) return;
+      const text = accept
+        ? `Amendment ${n} accepted: ${amendment.note} \`fleet order show\` has the updated order.`
+        : `Amendment ${n} rejected. The order stands as it was.`;
+      const to = accept ? ["orch", ...amendment.seats.filter((s) => s !== "orch")] : ["orch"];
+      await tell(to, text);
+    })();
 
-  return { order, error, busy, approve, shelve, editIntent };
+  const tell = async (to: string[], text: string) => {
+    const missed: string[] = [];
+    for (const pane of to) {
+      try {
+        await sendAsOperator(pane as Parameters<typeof sendAsOperator>[0], text);
+      } catch {
+        missed.push(pane);
+      }
+    }
+    if (missed.length) setError(`Recorded, but the message didn't reach ${missed.join(", ")}.`);
+  };
+
+  // After approval an intent edit is the operator's own amendment; orch hears of it.
+  const editIntent = (field: "purpose" | "end_state", value: string) =>
+    void (async () => {
+      const wasApproved = order?.status === "approved";
+      const next = await run({ action: "intent", [field]: value });
+      if (next && wasApproved) {
+        const n = next.amendments[next.amendments.length - 1]?.n;
+        await tell(["orch"], `I changed the intent (amendment ${n}). \`fleet order show\` has it.`);
+      }
+    })();
+
+  return {
+    order,
+    error,
+    busy,
+    approve,
+    shelve,
+    editIntent,
+    accept: (n: number) => decide(n, true),
+    reject: (n: number) => decide(n, false),
+  };
 }

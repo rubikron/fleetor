@@ -168,6 +168,16 @@ enum OrderCmd {
     Draft { path: std::path::PathBuf },
     /// Print the order as it stands.
     Show,
+    /// After approval: propose this file as a numbered amendment. It waits for the operator.
+    Amend {
+        /// The seats it affects: `--seats 2,3` or `--seats orch,worker-2`.
+        #[arg(long, value_delimiter = ',', required = true)]
+        seats: Vec<String>,
+        /// Why, in one line.
+        #[arg(long, required = true)]
+        note: String,
+        path: std::path::PathBuf,
+    },
     /// Operator only, debug builds (D-346): set the intent, as the panel does.
     #[command(hide = true)]
     Intent {
@@ -383,6 +393,7 @@ fn run() -> Result<ExitCode> {
     }
 
     let drafting = matches!(cli.command, Command::Order { action: OrderCmd::Draft { .. } });
+    let amending = matches!(cli.command, Command::Order { action: OrderCmd::Amend { .. } });
 
     // A receipt is recorded on its task after the message has gone.
     let mut receipt = None;
@@ -420,6 +431,15 @@ fn run() -> Result<ExitCode> {
             Op::Order { action: OrderAction::Draft { text } }
         }
         Command::Order { action: OrderCmd::Show } => Op::Order { action: OrderAction::Show },
+        Command::Order { action: OrderCmd::Amend { seats, note, path } } => {
+            let text = std::fs::read_to_string(&path)
+                .with_context(|| format!("reading {}", path.display()))?;
+            let seats = seats
+                .iter()
+                .map(|s| s.trim().parse::<PaneId>().map_err(|e| anyhow::anyhow!("{e}")))
+                .collect::<Result<_>>()?;
+            Op::Order { action: OrderAction::Amend { seats, note, text } }
+        }
         Command::Order { action: OrderCmd::Intent { purpose, end_state } } => {
             Op::Order { action: OrderAction::Intent { purpose, end_state } }
         }
@@ -458,6 +478,11 @@ fn run() -> Result<ExitCode> {
 
     if let (true, OpResult::Order { order }) = (drafting, &result) {
         println!("recorded draft {} — `fleet order show` prints it", order.draft.unwrap_or(0));
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let (true, OpResult::Order { order }) = (amending, &result) {
+        let n = order.amendments.last().map_or(0, |a| a.n);
+        println!("recorded amendment {n} — it waits for the operator's Accept or Reject");
         return Ok(ExitCode::SUCCESS);
     }
     Ok(if report(filter.apply(result), full) { ExitCode::SUCCESS } else { ExitCode::FAILURE })

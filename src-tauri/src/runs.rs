@@ -537,6 +537,9 @@ pub fn rotate(shell: &Path, runs: &Path, now_ms: i64) -> Vec<(NoticeLevel, Strin
     notices
 }
 
+/// The order generated from the run log (WP-42), archived beside it.
+pub const ORDER_FILE: &str = "order.md";
+
 /// **Stage the live run: the fast, foreground half of archiving** (D-099).
 ///
 /// Moves the log and the run's identity into `_shell/archiving/<id>/`, with
@@ -606,9 +609,11 @@ pub fn stage(
         }
     }
     lock_down(&dir);
-    let attention = shell.join(crate::attention_record::FILE);
-    if attention.is_file() {
-        let _ = std::fs::rename(&attention, dir.join(crate::attention_record::FILE));
+    for file in [crate::attention_record::FILE, ORDER_FILE] {
+        let from = shell.join(file);
+        if from.is_file() {
+            let _ = std::fs::rename(&from, dir.join(file));
+        }
     }
     let _ = std::fs::remove_file(live_meta(shell));
     (Some(id), notices)
@@ -1815,6 +1820,21 @@ mod tests {
             record
         );
         assert!(!shell.join(crate::attention_record::FILE).exists(), "the next run starts clean");
+    }
+
+    #[test]
+    fn the_order_is_archived_with_its_run_and_leaves_the_live_slot() {
+        let root = scratch("order-archive");
+        let shell = root.join("_shell");
+        begin(&shell, 1_800_000_000_000, Path::new("/tmp/logstat"), &SessionsId::new("run-1"), None);
+        write_live(&shell, &["take the parser"]);
+        std::fs::write(shell.join(ORDER_FILE), "+++\ncheck = \"t\"\n+++\n").unwrap();
+        rotate(&shell, &runs_dir(&root), 0);
+
+        let id = list(&runs_dir(&root))[0].id.clone();
+        let dir = run_dir(&runs_dir(&root), &id).unwrap();
+        assert!(std::fs::read_to_string(dir.join(ORDER_FILE)).unwrap().contains("check"));
+        assert!(!shell.join(ORDER_FILE).exists(), "the next run starts with no order");
     }
 
     #[test]

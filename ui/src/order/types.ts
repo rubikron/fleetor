@@ -9,7 +9,12 @@ export interface OrderBody {
   triggers?: string[]; suggested_end_state?: string;
 }
 export interface StandingOrder { text: string; check?: string | null; from_run?: string | null }
-export interface Amendment { n: number; seats: string[]; note: string; status: "pending" | "accepted" | "rejected"; at: number }
+export interface Amendment {
+  n: number; from: string; seats: string[]; note: string;
+  status: "pending" | "accepted" | "rejected" | "withdrawn"; at: number;
+  body: OrderBody | null;      // whole proposed body; null = body unchanged
+  intent: { purpose: string | null; end_state: string | null } | null;
+}
 export interface OrderView {
   status: OrderStatus; draft: number | null; drafted_at: number | null;
   approved: { draft: number; at: number } | null;

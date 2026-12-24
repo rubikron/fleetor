@@ -6,7 +6,7 @@ import { orderFixtures } from "./orderFixtures";
 
 /// `?dev=order&live`: the running fleet's real order.
 function LiveOrder() {
-  const { order, error, busy, approve, shelve, editIntent } = useOrder();
+  const { order, error, busy, approve, shelve, editIntent, accept, reject } = useOrder();
   if (!order) return <p style={{ padding: "1rem" }}>{error ?? "Loading the order…"}</p>;
   return (
     <div style={{ width: 620, height: "100%", margin: "0 auto" }}>
@@ -18,8 +18,8 @@ function LiveOrder() {
         onApprove={approve}
         onShelve={shelve}
         onEditIntent={editIntent}
-        onAccept={() => {}}
-        onReject={() => {}}
+        onAccept={accept}
+        onReject={reject}
       />
     </div>
   );
@@ -43,6 +43,7 @@ function FixtureOrder() {
   const resolve = (n: number, status: Amendment["status"]) =>
     change(status, [n], (o) => ({
       ...o,
+      body: (status === "accepted" && o.amendments.find((a) => a.n === n)?.body) || o.body,
       amendments: o.amendments.map((a) => (a.n === n ? { ...a, status } : a)),
     }));
 

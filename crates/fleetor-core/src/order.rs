@@ -2,6 +2,7 @@
 //! Syntax: a TOML header between `+++` lines, then prose under fixed headings.
 //! Contract: `docs/notes/order-schema.md`.
 
+use crate::pane::PaneId;
 use crate::event::FleetEvent;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
@@ -121,6 +122,7 @@ pub enum AmendmentStatus {
     Pending,
     Accepted,
     Rejected,
+    Withdrawn,
 }
 
 impl AmendmentStatus {
@@ -129,6 +131,7 @@ impl AmendmentStatus {
             AmendmentStatus::Pending => "pending",
             AmendmentStatus::Accepted => "accepted",
             AmendmentStatus::Rejected => "rejected",
+            AmendmentStatus::Withdrawn => "withdrawn",
         }
     }
 }
@@ -136,10 +139,14 @@ impl AmendmentStatus {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Amendment {
     pub n: u64,
+    pub from: String,
     pub seats: Vec<String>,
     pub note: String,
     pub status: AmendmentStatus,
     pub at: i64,
+    /// The whole proposed body; `None` leaves the body as it is.
+    pub body: Option<OrderBody>,
+    pub intent: Option<IntentFields>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -325,6 +332,34 @@ pub fn fold<'a>(events: impl IntoIterator<Item = &'a FleetEvent>) -> OrderView {
                 view.approved = Some(Approval { draft: *draft, at: *at });
             }
             FleetEvent::OrderShelved { .. } => view.status = OrderStatus::Shelved,
+            FleetEvent::OrderAmended { n, from, at, seats, note, body, intent } => {
+                for a in view.amendments.iter_mut() {
+                    if a.status == AmendmentStatus::Pending {
+                        a.status = AmendmentStatus::Withdrawn;
+                    }
+                }
+                let amendment = Amendment {
+                    n: *n,
+                    from: from.to_string(),
+                    seats: seats.iter().map(ToString::to_string).collect(),
+                    note: note.clone(),
+                    status: AmendmentStatus::Pending,
+                    at: *at,
+                    body: body.clone(),
+                    intent: intent.clone(),
+                };
+                view.amendments.push(amendment);
+                if *from == PaneId::Operator {
+                    accept(&mut view, *n);
+                }
+            }
+            FleetEvent::OrderAmendmentDecided { n, accepted, .. } => {
+                if *accepted {
+                    accept(&mut view, *n);
+                } else if let Some(a) = view.amendments.iter_mut().find(|a| a.n == *n) {
+                    a.status = AmendmentStatus::Rejected;
+                }
+            }
             _ => {}
         }
     }
@@ -347,6 +382,22 @@ fn list(items: &[String]) -> String {
 }
 
 /// `order.md`, in the syntax [`parse_draft`] reads.
+fn accept(view: &mut OrderView, n: u64) {
+    let Some(a) = view.amendments.iter_mut().find(|a| a.n == n) else { return };
+    a.status = AmendmentStatus::Accepted;
+    if let Some(body) = &a.body {
+        view.body = body.clone();
+    }
+    if let Some(intent) = &a.intent {
+        if intent.purpose.is_some() {
+            view.intent.purpose = clean(intent.purpose.clone());
+        }
+        if intent.end_state.is_some() {
+            view.intent.end_state = clean(intent.end_state.clone());
+        }
+    }
+}
+
 pub fn render(view: &OrderView) -> String {
     let body = &view.body;
     let draft = view.draft.map_or("no draft".to_string(), |n| format!("draft {n}"));
@@ -404,6 +455,7 @@ pub fn render(view: &OrderView) -> String {
         out.push_str(&format!("seats = [\n{}]\n", list(&a.seats)));
         field(&mut out, "note", Some(&a.note));
         field(&mut out, "status", Some(a.status.as_str()));
+        field(&mut out, "from", Some(&a.from));
         out.push_str(&format!("at = {}\n", a.at));
     }
     out.push_str("+++\n");
@@ -622,10 +674,13 @@ two attempts.
             vec![StandingOrder { text: "s".into(), check: None, from_run: Some("r1".into()) }];
         view.amendments = vec![Amendment {
             n: 1,
+            from: "orch".into(),
             seats: vec!["worker-1".into()],
             note: "n".into(),
             status: AmendmentStatus::Pending,
             at: 5,
+            body: None,
+            intent: None,
         }];
         assert_round_trips(&view);
     }
@@ -675,5 +730,55 @@ two attempts.
         assert!(intent.contains_key("purpose") && intent.contains_key("end_state"));
         assert_eq!(json["body"], serde_json::json!({ "check": "a" }));
         assert_eq!(serde_json::to_value(OrderView::default()).unwrap()["status"], "none");
+    }
+
+    fn amended(n: u64, from: PaneId, check: Option<&str>) -> FleetEvent {
+        FleetEvent::OrderAmended {
+            n,
+            from,
+            at: n as i64,
+            seats: vec![PaneId::Worker(2)],
+            note: format!("change {n}"),
+            body: check.map(|c| OrderBody { check: Some(c.into()), ..OrderBody::default() }),
+            intent: None,
+        }
+    }
+
+    #[test]
+    fn fold_amendments_wait_supersede_and_apply_on_accept() {
+        let drafted = FleetEvent::OrderDrafted {
+            draft: 1,
+            from: PaneId::Orch,
+            at: 1,
+            body: OrderBody { check: Some("old".into()), ..OrderBody::default() },
+        };
+        let decided = |n, accepted| FleetEvent::OrderAmendmentDecided { n, from: PaneId::Operator, at: 9, accepted };
+        let events = [drafted.clone(), amended(1, PaneId::Orch, Some("a1")), amended(2, PaneId::Orch, Some("a2"))];
+        let view = fold(&events);
+        assert_eq!(view.body.check.as_deref(), Some("old"), "pending changes nothing");
+        let status: Vec<_> = view.amendments.iter().map(|a| a.status).collect();
+        assert_eq!(status, [AmendmentStatus::Withdrawn, AmendmentStatus::Pending]);
+
+        let accepted = fold(events.iter().chain([&decided(2, true)]));
+        assert_eq!(accepted.body.check.as_deref(), Some("a2"));
+        let rejected = fold(events.iter().chain([&decided(2, false)]));
+        assert_eq!(rejected.body.check.as_deref(), Some("old"));
+        assert_eq!(rejected.amendments[1].status, AmendmentStatus::Rejected);
+    }
+
+    #[test]
+    fn fold_an_operator_amendment_applies_at_once() {
+        let event = FleetEvent::OrderAmended {
+            n: 1,
+            from: PaneId::Operator,
+            at: 1,
+            seats: vec![],
+            note: "intent".into(),
+            body: None,
+            intent: Some(IntentFields { purpose: None, end_state: Some("New end.".into()) }),
+        };
+        let view = fold([&event]);
+        assert_eq!(view.intent.end_state.as_deref(), Some("New end."));
+        assert_eq!(view.amendments[0].status, AmendmentStatus::Accepted);
     }
 }

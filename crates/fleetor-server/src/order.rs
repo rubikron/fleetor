@@ -2,7 +2,7 @@
 //! The run log is the record; `order.md` is regenerated after every write.
 
 use fleetor_core::event::FleetEvent;
-use fleetor_core::order::{self, IntentFields, OrderStatus, OrderView, StandingOrder};
+use fleetor_core::order::{self, AmendmentStatus, IntentFields, OrderStatus, OrderView, StandingOrder};
 use fleetor_core::pane::PaneId;
 use fleetor_core::time::now_ms;
 use fleetor_core::wire::{OpResult, OrderAction};
@@ -42,10 +42,33 @@ impl OrderSide {
             OrderAction::Draft { text } => draft(&current, from, &text)?,
             OrderAction::Intent { purpose, end_state } => {
                 operator_only(from, "edits the intent")?;
-                if !matches!(current.status, OrderStatus::None | OrderStatus::Drafting) {
-                    return Err(format!("the order is {}; the intent can't change now", word(current.status)));
+                match current.status {
+                    OrderStatus::None | OrderStatus::Drafting => {
+                        FleetEvent::OrderIntent { from, at: now_ms(), purpose, end_state }
+                    }
+                    // D-342: after approval, the operator's edit is their own amendment.
+                    OrderStatus::Approved => FleetEvent::OrderAmended {
+                        n: next_amendment(&current),
+                        from,
+                        at: now_ms(),
+                        seats: Vec::new(),
+                        note: "The operator changed the intent.".into(),
+                        body: None,
+                        intent: Some(IntentFields { purpose, end_state }),
+                    },
+                    OrderStatus::Shelved => return Err("the goal was shelved".into()),
                 }
-                FleetEvent::OrderIntent { from, at: now_ms(), purpose, end_state }
+            }
+            OrderAction::Amend { seats, note, text } => amend(&current, from, seats, note, &text)?,
+            OrderAction::Decide { n, accept } => {
+                operator_only(from, "decides an amendment")?;
+                let pending = current.amendments.iter().find(|a| a.status == AmendmentStatus::Pending);
+                match pending {
+                    Some(a) if a.n == n => {}
+                    Some(a) => return Err(format!("amendment {n} is not pending; amendment {} is", a.n)),
+                    None => return Err(format!("amendment {n} is not pending")),
+                }
+                FleetEvent::OrderAmendmentDecided { n, from, at: now_ms(), accepted: accept }
             }
             OrderAction::Approve { draft } => approve(&current, from, draft)?,
             OrderAction::Shelve => {
@@ -117,6 +140,44 @@ fn refuse_intent_change(current: &IntentFields, claimed: &IntentFields) -> Resul
         }
     }
     Ok(())
+}
+
+fn amend(
+    current: &OrderView,
+    from: PaneId,
+    seats: Vec<PaneId>,
+    note: String,
+    text: &str,
+) -> Result<FleetEvent, String> {
+    if from != PaneId::Orch {
+        return Err("only orch amends the order — message orch with what should change".into());
+    }
+    if current.status != OrderStatus::Approved {
+        return Err("only an approved order is amended; before approval, redraft it".into());
+    }
+    if seats.is_empty() || note.trim().is_empty() {
+        return Err("an amendment names the seats it affects (--seats) and why (--note)".into());
+    }
+    let parsed = order::parse_draft(text)?;
+    if let Some(claimed) = &parsed.intent {
+        refuse_intent_change(&current.intent, claimed)?;
+    }
+    if parsed.body == current.body {
+        return Err("the amendment changes nothing in the order".into());
+    }
+    Ok(FleetEvent::OrderAmended {
+        n: next_amendment(current),
+        from,
+        at: now_ms(),
+        seats,
+        note: note.trim().to_string(),
+        body: Some(parsed.body),
+        intent: None,
+    })
+}
+
+fn next_amendment(current: &OrderView) -> u64 {
+    current.amendments.iter().map(|a| a.n).max().unwrap_or(0) + 1
 }
 
 fn approve(current: &OrderView, from: PaneId, asked: Option<u64>) -> Result<FleetEvent, String> {

@@ -129,6 +129,10 @@ pub enum OrderAction {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         end_state: Option<String>,
     },
+    /// Propose a numbered change to the approved order: the whole new body.
+    Amend { seats: Vec<PaneId>, note: String, text: String },
+    /// The operator's Accept (`accept: true`) or Reject of amendment `n`.
+    Decide { n: u64, accept: bool },
     /// Approve the latest draft; `draft` must name it when given.
     Approve {
         #[serde(default, skip_serializing_if = "Option::is_none")]

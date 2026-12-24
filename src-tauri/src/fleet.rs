@@ -1465,7 +1465,7 @@ fn build(
         layout.socket(),
         registry.clone(),
         Some(OrderPaths {
-            file: layout.shell().join("order.md"),
+            file: layout.shell().join(crate::runs::ORDER_FILE),
             standing: Some(layout.target_dir(&target).join("standing-orders.json")),
         }),
     );

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { diffBodies, formatRuns, isMarked, type Row } from "./diff";
 import { Prose } from "./Prose";
-import type { Amendment, OrderView } from "./types";
+import type { Amendment, Limits, OrderView } from "./types";
 import "./order.css";
 
 type IntentField = "purpose" | "end_state";
@@ -30,10 +31,10 @@ function metaLine(order: OrderView): string | null {
   return `draft ${order.draft}${at}`;
 }
 
-function CheckLine({ check, kill }: { check?: string | null; kill?: string }) {
+function CheckLine({ check, kill, className }: { check?: string | null; kill?: string; className?: string }) {
   if (!check && !kill) return null;
   return (
-    <span className="order__check">
+    <span className={className ? `order__check ${className}` : "order__check"}>
       {check && <>check <b>{check}</b></>}
       {check && kill && " · "}
       {kill && `kill: ${kill}`}
@@ -41,12 +42,50 @@ function CheckLine({ check, kill }: { check?: string | null; kill?: string }) {
   );
 }
 
+function Mark({ n }: { n: number }) {
+  return <span className="mark">A{n}</span>;
+}
+
+function RowText({ row, text, n }: { row: Row<unknown>; text: string; n: number }) {
+  if (row.state === "removed") return <span className="del">{text}</span>;
+  if (row.state === "new") return <span className="ins">{text}<Mark n={n} /></span>;
+  if (row.state === "edited" && row.inserted) {
+    const [start, end] = row.inserted;
+    return (
+      <>
+        {text.slice(0, start)}
+        <span className="ins">{text.slice(start, end)}</span>
+        {text.slice(end)}
+        <Mark n={n} />
+      </>
+    );
+  }
+  return <>{text}</>;
+}
+
+/// A list item's text with its check/kill line.
+function RowBody({ row, text, check, kill, n }: {
+  row: Row<unknown>; text: string; check?: string; kill?: string; n: number;
+}) {
+  const detailOnly = row.state === "same" && row.detailChanged;
+  const tone = row.state === "removed" ? "del" : row.state === "new" || row.detailChanged ? "ins" : undefined;
+  return (
+    <>
+      <RowText row={row} text={text} n={n} />
+      {detailOnly && !check && !kill && <Mark n={n} />}
+      <CheckLine check={check} kill={kill} className={tone} />
+      {detailOnly && (check || kill) && <Mark n={n} />}
+    </>
+  );
+}
+
 function IntentValue({
-  label, value, editable, onSave,
+  label, value, editable, hint, onSave,
 }: {
   label: string;
   value: string | null;
   editable: boolean;
+  hint?: string;
   onSave(next: string): void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -74,27 +113,30 @@ function IntentValue({
   }
 
   return (
-    <textarea
-      className="order__field"
-      aria-label={label}
-      autoFocus
-      rows={2}
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
-      onBlur={() => {
-        setEditing(false);
-        const next = text.trim();
-        if (!cancelled.current && next !== (value ?? "")) onSave(next);
-      }}
-      onKeyDown={(e) => {
-        if (e.nativeEvent.isComposing) return;
-        if (e.key === "Escape") cancelled.current = true;
-        else if (e.key !== "Enter" || e.shiftKey) return;
-        e.preventDefault();
-        e.currentTarget.blur();
-      }}
-    />
+    <div>
+      <textarea
+        className="order__field"
+        aria-label={label}
+        autoFocus
+        rows={2}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
+        onBlur={() => {
+          setEditing(false);
+          const next = text.trim();
+          if (!cancelled.current && next !== (value ?? "")) onSave(next);
+        }}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          if (e.key === "Escape") cancelled.current = true;
+          else if (e.key !== "Enter" || e.shiftKey) return;
+          e.preventDefault();
+          e.currentTarget.blur();
+        }}
+      />
+      {hint && <span className="order__hint">{hint}</span>}
+    </div>
   );
 }
 
@@ -110,6 +152,7 @@ function AmendmentCard({
     <div className="order__amend">
       <div className="order__amend-top">
         <h3>Amendment {amendment.n} · needs you</h3>
+        <span className="order__from">from {amendment.from === "operator" ? "you" : amendment.from}</span>
         <span className="order__grow" />
         {amendment.seats.map((seat) => (
           <span key={seat} className="order__seat">{seat}</span>
@@ -135,28 +178,40 @@ export function OrderPanel({
   const [confirming, setConfirming] = useState(false);
   useEffect(() => setConfirming(false), [status]);
 
-  const editable = status === "drafting" || status === "none";
+  const drafted = status === "drafting" || status === "none";
+  const editable = status !== "shelved";
+  const hint = status === "approved" ? "Saving records this as your amendment." : undefined;
   const meta = metaLine(order);
-  const suggestion = body.suggested_end_state;
-  const chosen = body.options?.filter((o) => o.chosen) ?? [];
-  const rejected = body.options?.filter((o) => !o.chosen).map((o) => o.text.replace(/\.$/, "")) ?? [];
-  const limits = body.limits ?? {};
 
-  const sections: { title: ReactNode; content: ReactNode }[] = [];
-  const add = (title: ReactNode, content: ReactNode) => sections.push({ title, content });
+  // an operator's intent amendment has no body and is never pending
+  const pending = status === "approved"
+    ? order.amendments.find((a) => a.status === "pending" && !(a.body === null && a.intent))
+    : undefined;
+  const proposed = pending?.body ?? null;
+  const shown = proposed ?? body;
+  const diff = diffBodies(body, shown);
+  const n = pending?.n ?? 0;
+  const accepted = order.amendments.filter((a) => a.status === "accepted").sort((a, b) => a.n - b.n);
+
+  const suggestion = body.suggested_end_state;
+
+  const sections: { title: ReactNode; content: ReactNode; changed: boolean; marked?: boolean }[] = [];
+  /// `marked`: the content carries its own A{n}, so the heading needs none.
+  const add = (title: ReactNode, content: ReactNode, changed = false, marked = false) =>
+    sections.push({ title, content, changed, marked });
 
   add(
     <>Intent <span className="order__yours">yours</span></>,
     <div className="order__intent">
       <div className="order__row">
         <span className="order__key">Purpose</span>
-        <IntentValue label="Purpose" value={intent.purpose} editable={editable} onSave={(v) => onEditIntent("purpose", v)} />
+        <IntentValue label="Purpose" value={intent.purpose} editable={editable} hint={hint} onSave={(v) => onEditIntent("purpose", v)} />
       </div>
       <div className="order__row">
         <span className="order__key">End state</span>
-        <IntentValue label="End state" value={intent.end_state} editable={editable} onSave={(v) => onEditIntent("end_state", v)} />
+        <IntentValue label="End state" value={intent.end_state} editable={editable} hint={hint} onSave={(v) => onEditIntent("end_state", v)} />
       </div>
-      {editable && suggestion && suggestion !== intent.end_state && (
+      {drafted && suggestion && suggestion !== intent.end_state && (
         <div className="order__row">
           <span />
           <span className="order__suggest">
@@ -169,65 +224,112 @@ export function OrderPanel({
       )}
       <div className="order__row">
         <span className="order__key">Check</span>
-        {body.check ? <span className="mono">{body.check}</span> : <span className="order__unset">Not set yet.</span>}
+        {shown.check ? <span className="mono">{shown.check}</span> : <span className="order__unset">Not set yet.</span>}
       </div>
     </div>,
+    diff.changed.check,
   );
 
-  if (body.situation) add("Situation", <Prose markdown={body.situation} />);
+  const prose = (title: string, current: string | undefined, next: string | undefined, changed: boolean) => {
+    if (next) add(title, <Prose markdown={next} />, changed);
+    else if (current) add(title, <div className="del"><Prose markdown={current} /></div>, changed);
+  };
 
-  if (body.assumptions?.length) {
+  prose("Situation", body.situation, shown.situation, diff.changed.situation);
+
+  if (diff.assumptions.length) {
     add(
       "Assumptions",
       <ul>
-        {body.assumptions.map((a, i) => (
-          <li key={i}>{a.text}<CheckLine check={a.check} /></li>
+        {diff.assumptions.map((row, i) => (
+          <li key={i}><RowBody row={row} text={row.item.text} check={row.item.check} n={n} /></li>
         ))}
       </ul>,
+      diff.changed.assumptions,
+      diff.assumptions.some((r) => isMarked(r) && r.state !== "removed"),
     );
   }
 
-  if (body.approach || body.options?.length) {
+  if (body.approach || shown.approach || diff.options.length) {
+    const option = (row: Row<{ text: string }>, text: string) => (
+      <>
+        <RowText row={row} text={text} n={n} />
+        {row.state === "same" && row.detailChanged && <Mark n={n} />}
+      </>
+    );
+    const rejected = diff.options.filter((r) => !r.item.chosen);
     add(
       "Approach",
       <div>
-        {body.approach && <Prose markdown={body.approach} className="order__flow" />}
-        {chosen.map((o, i) => (
-          <span key={i}> {o.text}</span>
+        {shown.approach ? (
+          <Prose markdown={shown.approach} className="order__flow" />
+        ) : (
+          body.approach && <span className="del">{body.approach}</span>
+        )}
+        {diff.options.filter((r) => r.item.chosen).map((row, i) => (
+          <span key={i}> {option(row, row.item.text)}</span>
         ))}
         {rejected.length > 0 && (
-          <span className="order__rejected"> Considered and rejected: {rejected.join("; ")}.</span>
+          <span className="order__rejected">
+            {" "}Considered and rejected:{" "}
+            {rejected.map((row, i) => (
+              <span key={i}>
+                {i > 0 && "; "}
+                {option(row, row.item.text.replace(/\.$/, ""))}
+              </span>
+            ))}.
+          </span>
         )}
       </div>,
+      diff.changed.approach,
+      !diff.changed.approachProse && diff.options.some((r) => isMarked(r) && r.state !== "removed"),
     );
   }
 
-  if (body.blocks?.length) {
+  if (diff.blocks.length) {
+    let number = 0;
     add(
       "Blocks",
       <ol>
-        {body.blocks.map((b, i) => (
-          <li key={i}>{b.outcome}<CheckLine check={b.check} kill={b.kill} /></li>
+        {diff.blocks.map((row, i) => (
+          <li
+            key={i}
+            value={row.state === "removed" ? undefined : ++number}
+            className={row.state === "removed" ? "order__gone" : undefined}
+          >
+            <RowBody row={row} text={row.item.outcome} check={row.item.check} kill={row.item.kill} n={n} />
+          </li>
         ))}
       </ol>,
+      diff.changed.blocks,
+      diff.blocks.some((r) => isMarked(r) && r.state !== "removed"),
     );
   }
 
-  if (body.predicted) add("Predicted result", <Prose markdown={body.predicted} />);
+  prose("Predicted result", body.predicted, shown.predicted, diff.changed.predicted);
 
-  if (limits.spend_usd != null || limits.time_min != null || limits.attempts != null) {
+  const hasLimits = (l: Limits = {}) => l.spend_usd != null || l.time_min != null || l.attempts != null;
+  if (hasLimits(body.limits) || hasLimits(shown.limits)) {
+    const gone = !hasLimits(shown.limits);
+    const limits = (gone ? body.limits : shown.limits) ?? {};
     add(
       "Limits",
-      <div className="order__limits">
+      <div className={gone ? "order__limits del" : "order__limits"}>
         {limits.spend_usd != null && <span><b>${limits.spend_usd}</b> spend</span>}
         {limits.time_min != null && <span><b>{limits.time_min} min</b> time</span>}
         {limits.attempts != null && <span><b>{limits.attempts}</b> attempts per block</span>}
       </div>,
+      diff.changed.limits,
     );
   }
 
-  if (body.triggers?.length) {
-    add("What needs you", <ul>{body.triggers.map((t, i) => <li key={i}>{t}</li>)}</ul>);
+  if (diff.triggers.length) {
+    add(
+      "What needs you",
+      <ul>{diff.triggers.map((row, i) => <li key={i}><RowText row={row} text={row.item} n={n} /></li>)}</ul>,
+      diff.changed.triggers,
+      diff.triggers.some((r) => isMarked(r) && r.state !== "removed"),
+    );
   }
 
   if (order.standing_orders.length) {
@@ -244,6 +346,10 @@ export function OrderPanel({
       </ul>,
     );
   }
+
+  const numbered = sections.map((s, i) => ({ ...s, number: i + 1 }));
+  const visible = proposed ? numbered.filter((s) => s.changed) : numbered;
+  const unchanged = proposed ? numbered.filter((s) => !s.changed).map((s) => s.number) : [];
 
   const missing =
     draft === null ? "Waiting for orch's first draft."
@@ -264,6 +370,12 @@ export function OrderPanel({
           {meta && status !== "none" && <span className="order__meta">{meta}</span>}
         </header>
 
+        {status !== "none" && accepted.length > 0 && (
+          <p className="order__history">
+            Amended: {accepted.map((a) => `A${a.n} (${a.from === "operator" ? "you" : a.from})`).join(", ")}
+          </p>
+        )}
+
         {status === "none" ? (
           <p className="order__empty">No order yet. Orch drafts it beside your conversation.</p>
         ) : (
@@ -271,24 +383,28 @@ export function OrderPanel({
             {status === "shelved" && (
               <p className="order__shelved">Shelved — this goal was closed without building.</p>
             )}
-            {status === "approved" &&
-              order.amendments
-                .filter((a) => a.status === "pending")
-                .map((a) => (
-                  <AmendmentCard key={a.n} amendment={a} busy={busy} onAccept={onAccept} onReject={onReject} />
-                ))}
+            {pending && <AmendmentCard amendment={pending} busy={busy} onAccept={onAccept} onReject={onReject} />}
             <h2 className="order__title">
               {intent.purpose ?? <span className="order__unset">Untitled goal</span>}
             </h2>
-            {sections.map((s, i) => (
-              <div className="order__sec" key={i}>
-                <span className="order__n" aria-hidden="true">{i + 1}</span>
+            {visible.map((s) => (
+              <div className="order__sec" key={s.number}>
+                <span className="order__n" aria-hidden="true">{s.number}</span>
                 <div>
-                  <h3>{s.title}</h3>
+                  <h3>
+                    {s.title}
+                    {proposed && s.changed && !s.marked && <Mark n={n} />}
+                  </h3>
                   {s.content}
                 </div>
               </div>
             ))}
+            {unchanged.length > 0 && (
+              <p className="order__unchanged">
+                {unchanged.length === 1 ? "Section" : "Sections"} {formatRuns(unchanged)}{" "}
+                {unchanged.length === 1 ? "is" : "are"} unchanged.
+              </p>
+            )}
           </>
         )}
       </div>
