@@ -1,26 +1,30 @@
-import { useCallback, useState, useEffect, useRef } from "react";
-import { fetchNextConfig, pickTarget, setTarget } from "../fleet/api";
+// The first screen (WP-43, D-360, D-362): a folder, one fleet line and Start. The goal is
+// the operator's first message to orch after Start, never a field here.
+
+import { useCallback, useState, useEffect } from "react";
+import { fetchNextConfig, newTarget, pickTarget } from "../fleet/api";
 import {
   DEFAULT_YOUR_LOGIN,
   ORCH,
   WORKER_SLOTS,
+  canTakeASeat,
   workerPane,
   type FleetConfig,
+  type GateState,
+  type SetupsView,
 } from "../fleet/types";
 import type { RunsView } from "../fleet/useRuns";
-import { useSeatPickers } from "../ui/useSeatPickers";
+import { useSeatPickers, type SeatPickers } from "../ui/useSeatPickers";
 import { useGateSetups } from "../fleet/useScoreboard";
 import type { SetupKey } from "../fleet/setupHint";
-import { OffRow, SeatRow } from "./StartGate";
+import { SeatRow } from "./StartGate";
 import { HomeCards, type HomeCardsProps } from "./MissionControl";
-
-const DEBOUNCE_MS = 600;
 
 interface HomepageProps {
   runs: RunsView;
-  /// A launch is in flight: New fleet and the session rows wait for it.
+  /// A launch is in flight: Start and the session rows wait for it.
   launching: boolean;
-  /// Why the last launch brought no fleet up, shown beside New fleet.
+  /// Why the last launch brought no fleet up, shown under Start.
   launchError: string | null;
   onStart: () => void;
   onOpen: (id: string) => void;
@@ -30,6 +34,216 @@ interface HomepageProps {
   fleet?: HomeCardsProps | null;
   /// Open the Scoreboard showing only this setup.
   onScoreboard?: (key: SetupKey) => void;
+}
+
+/// What Start does, in the operator's words (D-361, D-110).
+export const START_LINE =
+  "Orch and the workers start, each in its own worktree. Nobody acts until you message orch.";
+
+/// One line naming the fleet the gate will start.
+export function fleetLine(gate: GateState): string {
+  const live = gate.seats.workers.filter((s) => s !== null);
+  const harnesses = [...new Set(live.map((s) => s.harness))].join(", ");
+  const n = live.length;
+  return `orch ${gate.seats.orch.harness} · ${n} worker${n === 1 ? "" : "s"} ${harnesses}`;
+}
+
+/// The machine has no harness that can take a seat (D-194's state).
+export function nothingRunnable(gate: GateState): boolean {
+  return !gate.harnesses.some(canTakeASeat);
+}
+
+export interface StartPanelProps {
+  config: FleetConfig | null;
+  gate: GateState | null;
+  loading: boolean;
+  launching: boolean;
+  errors: string[];
+  onChoose: () => void;
+  onNew: () => void;
+  onChange: () => void;
+  onStart: () => void;
+  onRecheck: () => void;
+  rechecking: boolean;
+}
+
+/// The folder row, the fleet line and Start. Pure, so a render probe can mount every state.
+export function StartPanel({
+  config,
+  gate,
+  loading,
+  launching,
+  errors,
+  onChoose,
+  onNew,
+  onChange,
+  onStart,
+  onRecheck,
+  rechecking,
+}: StartPanelProps) {
+  const folder = config?.target_path ?? "";
+  const refusals = gate?.verdict.refusals ?? [];
+  const blocked = gate !== null && nothingRunnable(gate);
+
+  return (
+    <div className="start">
+      <h1 className="start__heading">Open a folder</h1>
+      <div className="start__folder">
+        <span className={`start__path mono${folder ? "" : " start__path--empty"}`}>
+          {folder || "No folder chosen"}
+        </span>
+        {config?.branch && <span className="start__branch mono">{config.branch}</span>}
+        <button className="start__btn" onClick={onChoose}>
+          Choose folder…
+        </button>
+        <button className="start__btn" onClick={onNew}>
+          New folder…
+        </button>
+      </div>
+
+      <div className="start__fleet">
+        <span className="start__fleet-text">
+          Fleet: {gate ? fleetLine(gate) : loading ? "checking your logins…" : "unavailable"}
+        </span>
+        {gate && (
+          <button className="start__link" onClick={onChange}>
+            change
+          </button>
+        )}
+      </div>
+
+      {blocked ? (
+        <div className="start__setup">
+          <p>fLeetor runs Claude Code, codex or opencode. Install one and log in from any terminal:</p>
+          <p className="mono">claude · codex login · opencode auth login</p>
+          <button className="start__btn" onClick={onRecheck} disabled={rechecking}>
+            {rechecking ? "Checking…" : "Check again"}
+          </button>
+        </div>
+      ) : (
+        <div className="start__go">
+          <button
+            className="start__primary"
+            onClick={onStart}
+            disabled={!folder || !gate || refusals.length > 0 || launching}
+          >
+            Start
+          </button>
+          <p className="start__line">{folder ? START_LINE : "Choose a folder to start."}</p>
+        </div>
+      )}
+
+      {config && config.dirty > 0 && (
+        <p className="start__dirty">
+          This folder has {config.dirty} uncommitted change{config.dirty === 1 ? "" : "s"}. The
+          fleet starts from your last commit
+          {config.head ? <span className="mono"> {config.head}</span> : null}; your edits stay here.
+        </p>
+      )}
+
+      {refusals.map((r) => (
+        <p key={r.seat} className="start__error">
+          {r.seat}: {r.reason}
+        </p>
+      ))}
+      {errors.map((e) => (
+        <p key={e} className="start__error">
+          {e}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+interface FleetSheetProps {
+  gate: GateState;
+  pickers: SeatPickers;
+  setups: SetupsView | null;
+  onScoreboard?: (key: SetupKey) => void;
+  onClose: () => void;
+}
+
+/// "change": seats, worker count and, on request, models. Network and limits join later
+/// (D-263, D-259). A stand-in for S5's sheet primitive.
+function FleetSheet({ gate, pickers, setups, onScoreboard, onClose }: FleetSheetProps) {
+  const [showModels, setShowModels] = useState(false);
+  const workers = gate.seats.workers;
+  const count = workers.filter((s) => s !== null).length;
+
+  return (
+    <div className="start-sheet" role="dialog" aria-label="Change the fleet">
+      <div className="start-sheet__head">
+        <h2>Fleet</h2>
+        <button className="start__link" onClick={onClose}>
+          done
+        </button>
+      </div>
+      <ul className="start-sheet__seats pane-gate__facts">
+        <SeatRow
+          label="orch"
+          gate={gate}
+          seat={gate.seats.orch}
+          sentinel={DEFAULT_YOUR_LOGIN}
+          onHarness={(h) => pickers.chooseHarness(ORCH, h)}
+          onModel={(m) => pickers.chooseModel(ORCH, m)}
+          setups={setups}
+          onScoreboard={onScoreboard}
+          role="orch"
+          orchestrator
+          showModel={showModels}
+          showFacts={false}
+        />
+        {WORKER_SLOTS.map((slot) => {
+          const seat = workers[slot - 1];
+          if (!seat) return null;
+          return (
+            <SeatRow
+              key={slot}
+              label={`worker ${slot}`}
+              gate={gate}
+              seat={seat}
+              sentinel={DEFAULT_YOUR_LOGIN}
+              onHarness={(h) => pickers.chooseHarness(workerPane(slot), h)}
+              onModel={(m) => pickers.chooseModel(workerPane(slot), m)}
+              setups={setups}
+              onScoreboard={onScoreboard}
+              showModel={showModels}
+              showFacts={false}
+            />
+          );
+        })}
+      </ul>
+      <div className="start-sheet__row">
+        <span>workers</span>
+        <button
+          className="start__btn"
+          aria-label="one fewer worker"
+          disabled={count <= 1}
+          onClick={() => pickers.setWorkerCount(count - 1)}
+        >
+          −
+        </button>
+        <span className="mono">{count}</span>
+        <button
+          className="start__btn"
+          aria-label="one more worker"
+          disabled={count >= WORKER_SLOTS.length}
+          onClick={() => pickers.setWorkerCount(count + 1)}
+        >
+          +
+        </button>
+        <span className="start-sheet__grow" />
+        <button className="start__link" onClick={() => setShowModels(!showModels)}>
+          {showModels ? "hide models" : "show models"}
+        </button>
+      </div>
+      <div className="start-sheet__row">
+        <button className="start__btn" onClick={pickers.recheck} disabled={pickers.rechecking}>
+          {pickers.rechecking ? "Re-checking…" : "Re-check logins"}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export function Homepage({
@@ -45,12 +259,8 @@ export function Homepage({
 }: HomepageProps) {
   // The gate's own config: the next fleet's target, not the running fleet's.
   const [config, setConfig] = useState<FleetConfig | null>(null);
-  const [configExpanded, setConfigExpanded] = useState(true);
-  const [picking, setPicking] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [draft, setDraft] = useState<string | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [sheet, setSheet] = useState(false);
   const pickers = useSeatPickers();
   const setups = useGateSetups();
 
@@ -61,79 +271,42 @@ export function Homepage({
   }, []);
   useEffect(loadConfig, [loadConfig]);
 
-  const targetPath = config?.target_path ?? "";
-  const shown = draft ?? targetPath;
-
-  const commit = async (value: string) => {
-    const trimmed = value.trim();
-    if (!trimmed || trimmed === targetPath) return;
-    setSaving(true);
+  const adopt = (pick: () => Promise<string | null>) => async () => {
     setPickError(null);
     try {
-      await setTarget(trimmed);
-      setDraft(null);
-      loadConfig();
-      onTargetChanged();
-    } catch (e) {
-      setPickError(String(e));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const onInput = (value: string) => {
-    setDraft(value);
-    setPickError(null);
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => void commit(value), DEBOUNCE_MS);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, []);
-
-  const choose = async () => {
-    setPicking(true);
-    setPickError(null);
-    try {
-      const picked = await pickTarget();
-      if (picked) {
-        setDraft(null);
+      if (await pick()) {
         loadConfig();
         onTargetChanged();
       }
     } catch (e) {
       setPickError(String(e));
-    } finally {
-      setPicking(false);
     }
   };
 
-  const gate = pickers.gate;
-  const workers = gate?.seats.workers ?? [];
-  const live = workers.filter((s) => s !== null);
-  const workerHarnesses = [...new Set(live.map((s) => s.harness))];
-  const refusals = gate?.verdict.refusals ?? [];
-
-  const configSummary = gate
-    ? `${gate.seats.orch.harness} orch · ${workerHarnesses.join(", ")} workers · ${live.length} seats`
-    : pickers.loading
-      ? "loading…"
-      : "unavailable";
+  const errors = [pickError, pickers.error, launchError].filter((e): e is string => !!e);
 
   return (
     <div className="home">
       {fleet && <HomeCards {...fleet} />}
       <div className="homepage">
-        <div className="homepage__sessions">
-          <h3 className="homepage__heading">Recent sessions</h3>
-          {runs.runs.length === 0 ? (
-            <p className="homepage__empty">No past sessions yet.</p>
-          ) : (
+        <StartPanel
+          config={config}
+          gate={pickers.gate}
+          loading={pickers.loading}
+          launching={launching}
+          errors={errors}
+          onChoose={adopt(pickTarget)}
+          onNew={adopt(newTarget)}
+          onChange={() => setSheet(true)}
+          onStart={onStart}
+          onRecheck={pickers.recheck}
+          rechecking={pickers.rechecking}
+        />
+        {runs.runs.length > 0 && (
+          <div className="homepage__sessions">
+            <h3 className="homepage__heading">Recent</h3>
             <ul className="homepage__run-list">
-              {runs.runs.slice(0, 10).map((run) => {
+              {runs.runs.slice(0, 5).map((run) => {
                 const body = (
                   <>
                     <span className="homepage__run-label">{run.label || run.id.slice(0, 8)}</span>
@@ -143,8 +316,8 @@ export function Homepage({
                         : run.state === "archiving"
                           ? "Archiving…"
                           : run.cannot_reopen
-                        ? `can’t reopen — ${run.cannot_reopen}`
-                        : `${run.messages} msgs · ${run.events} events${run.target ? ` · ${run.target}` : ""}`}
+                            ? `can’t reopen — ${run.cannot_reopen}`
+                            : `${run.messages} msgs${run.target ? ` · ${run.target}` : ""}`}
                     </span>
                   </>
                 );
@@ -170,112 +343,22 @@ export function Homepage({
                 );
               })}
             </ul>
-          )}
-          {runs.error && <p className="homepage__error">{runs.error}</p>}
-        </div>
-        <div className="homepage__launch">
-          <span className="brand" style={{ fontSize: "1.5rem" }}>FLEETOR</span>
-          {config && (
-            <span className="homepage__branch mono">{config.branch}</span>
-          )}
-          <div className="homepage__target">
-            <input
-              className="homepage__target-input mono"
-              type="text"
-              value={shown}
-              spellCheck={false}
-              autoCorrect="off"
-              autoCapitalize="off"
-              placeholder="/path/to/repo"
-              aria-label="Target folder"
-              disabled={saving}
-              onChange={(e) => onInput(e.target.value)}
-            />
-            <button
-              className="homepage__target-pick"
-              onClick={() => void choose()}
-              disabled={picking || saving}
-            >
-              {picking ? "…" : "Choose folder…"}
-            </button>
+            {runs.error && <p className="start__error">{runs.error}</p>}
           </div>
-          {pickError && <p className="homepage__error">{pickError}</p>}
-
-          <button
-            className="homepage__config-toggle"
-            onClick={() => setConfigExpanded(!configExpanded)}
-            aria-expanded={configExpanded}
-          >
-            {configExpanded ? "▾" : "▸"} {configSummary}
-          </button>
-
-          {configExpanded && gate && (
-            <ul className="homepage__config pane-gate__facts">
-              <SeatRow
-                label="orchestrator"
-                gate={gate}
-                seat={gate.seats.orch}
-                sentinel={DEFAULT_YOUR_LOGIN}
-                onHarness={(h) => pickers.chooseHarness(ORCH, h)}
-                onModel={(m) => pickers.chooseModel(ORCH, m)}
-                setups={setups}
-                onScoreboard={onScoreboard}
-                role="orch"
-              />
-              {WORKER_SLOTS.map((slot) => {
-                const seat = workers[slot - 1];
-                if (seat === null) return <OffRow key={slot} slot={slot} />;
-                if (!seat) return null;
-                return (
-                  <SeatRow
-                    key={slot}
-                    label={`worker ${slot}`}
-                    gate={gate}
-                    seat={seat}
-                    sentinel={DEFAULT_YOUR_LOGIN}
-                    onHarness={(h) => pickers.chooseHarness(workerPane(slot), h)}
-                    onModel={(m) => pickers.chooseModel(workerPane(slot), m)}
-                    showFacts={workers[slot - 2]?.harness !== seat.harness}
-                    setups={setups}
-                    onScoreboard={onScoreboard}
-                  />
-                );
-              })}
-              <li className="pane-gate__fact">
-                <span className="k">harness</span>
-                <span className="v">change in Settings</span>
-              </li>
-            </ul>
-          )}
-
-          {pickers.error && <p className="homepage__error">{pickers.error}</p>}
-
-          {(gate?.verdict.refusals ?? []).map((r) => (
-            <p key={r.seat} className="homepage__error">
-              {r.seat}: {r.reason}
-            </p>
-          ))}
-
-          {launchError && <p className="homepage__error">{launchError}</p>}
-
-          <div className="homepage__actions">
-            <button
-              className="homepage__start"
-              onClick={onStart}
-              disabled={refusals.length > 0 || launching}
-            >
-              New fleet
-            </button>
-            <button
-              className="homepage__recheck"
-              onClick={pickers.recheck}
-              disabled={pickers.rechecking || pickers.loading}
-            >
-              {pickers.rechecking ? "Re-checking…" : "Re-check logins"}
-            </button>
-          </div>
-        </div>
+        )}
       </div>
+      {sheet && pickers.gate && (
+        <>
+          <div className="start-scrim" onClick={() => setSheet(false)} />
+          <FleetSheet
+            gate={pickers.gate}
+            pickers={pickers}
+            setups={setups}
+            onScoreboard={onScoreboard}
+            onClose={() => setSheet(false)}
+          />
+        </>
+      )}
     </div>
   );
 }

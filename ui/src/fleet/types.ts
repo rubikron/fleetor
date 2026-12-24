@@ -648,6 +648,9 @@ export interface FleetConfig {
   branch: string;
   lead_model: string;
   gate: string;
+  /// Uncommitted changes the fleet's clone will not carry (D-362).
+  dirty: number;
+  head: string | null;
 }
 
 /// A read-only estimate of how much of a pane's context window is in use,

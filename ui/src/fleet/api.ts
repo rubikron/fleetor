@@ -65,6 +65,10 @@ export function fetchNextConfig(): Promise<FleetConfig> {
 
 /// Ask the operator for a repo to point the next fleet at. Resolves to `null` if the
 /// picker was dismissed.
+export function newTarget(): Promise<string | null> {
+  return invoke<string | null>("fleet_new_target");
+}
+
 export function pickTarget(): Promise<string | null> {
   return invoke<string | null>("fleet_pick_target");
 }

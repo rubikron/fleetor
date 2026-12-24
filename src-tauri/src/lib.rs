@@ -169,6 +169,7 @@ pub fn run() {
             fleet::fleet_target,
             fleet::fleet_next_config,
             fleet::fleet_pick_target,
+            fleet::fleet_new_target,
             fleet::fleet_set_target,
             fleet::fleet_gate,
             fleet::fleet_set_seats,

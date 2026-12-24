@@ -153,6 +153,8 @@ export interface SeatPickers {
   /// Whether the four workers are currently on the same harness and model. A
   /// collapsed row may only speak for them when they agree.
   workersAgree: boolean;
+  /// Run the first `count` worker slots and turn the rest `off` (D-222, D-247).
+  setWorkerCount: (count: number) => void;
 }
 
 export function useSeatPickers(): SeatPickers {
@@ -302,7 +304,25 @@ export function useSeatPickers(): SeatPickers {
     );
   }, [gate]);
 
+  const setWorkerCount = useCallback(
+    (count: number) => {
+      setGate((current) => {
+        if (current === null) return current;
+        const live = current.seats.workers.filter((w): w is SeatChoice => w !== null);
+        const template = live[live.length - 1] ?? current.seats.orch;
+        const workers = current.seats.workers.map((was, at) =>
+          at < count ? (was ?? { ...template }) : null,
+        );
+        const next = { ...current.seats, workers };
+        push(next);
+        return { ...current, seats: next };
+      });
+    },
+    [push],
+  );
+
   return {
+    setWorkerCount,
     gate,
     loading,
     rechecking,

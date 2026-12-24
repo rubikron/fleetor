@@ -95,6 +95,10 @@ pub struct FleetConfig {
     lead_model: String,
     /// A short, honest label for the quality gate workers pass through.
     gate: String,
+    /// Uncommitted changes in the folder, which a fleet's clone does not carry (D-362).
+    dirty: usize,
+    /// The folder's HEAD commit, short; `None` outside git or before a first commit.
+    head: Option<String>,
 }
 
 // --- the start gate's seats (WP-25 #35; M1, M2, M3, M15, C23) -----------------
@@ -133,9 +137,10 @@ impl FleetSeats {
     /// sentinel.
     fn unpicked() -> Self {
         let claude = harness::claude_code().spec().name.to_string();
+        // orch + 3 workers by default; the fourth slot is `off` until the operator adds it (D-247).
         let workers = fleetor_core::pane::WORKER_SLOTS
             .iter()
-            .map(|_| Some(SeatChoice { harness: claude.clone(), model: None }))
+            .map(|&slot| (slot <= 3).then(|| SeatChoice { harness: claude.clone(), model: None }))
             .collect();
         Self { orch: SeatChoice { harness: claude, model: None }, workers }
     }
@@ -2403,6 +2408,27 @@ pub fn fleet_pick_target(
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
+/// Ask the operator to name a new folder, create it and record it as the target.
+/// `Ok(None)` when the dialog was dismissed. It becomes a repository at launch (D-084).
+#[tauri::command(async)]
+pub fn fleet_new_target(
+    app: AppHandle,
+    gate: State<'_, Arc<GateHold>>,
+) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let Some(picked) = app.dialog().file().set_title("New folder").blocking_save_file() else {
+        return Ok(None);
+    };
+    let path = picked.into_path().map_err(|e| format!("that folder has no usable path: {e}"))?;
+    if path.exists() {
+        return Err(format!("{} already exists; use Choose folder… instead", path.display()));
+    }
+    std::fs::create_dir_all(&path).map_err(|e| format!("create {}: {e}", path.display()))?;
+    adopt_target(&layout(), &gate, &path)?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
 /// Record a target the operator **typed** rather than picked.
 ///
 /// Same contract as `fleet_pick_target`.
@@ -2883,6 +2909,11 @@ fn git_branch(repo: &Path) -> String {
         .unwrap_or_else(|| "main".to_string())
 }
 
+fn git_stdout(repo: &Path, args: &[&str]) -> Option<String> {
+    let o = std::process::Command::new("git").arg("-C").arg(repo).args(args).output().ok()?;
+    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).trim().to_string())
+}
+
 fn fleet_config_for(target: &Path) -> FleetConfig {
     let name = target
         .file_name()
@@ -2894,6 +2925,8 @@ fn fleet_config_for(target: &Path) -> FleetConfig {
         branch: git_branch(target),
         lead_model: "opus (operator)".to_string(),
         gate: "shell gate + peer review".to_string(),
+        dirty: git_stdout(target, &["status", "--porcelain"]).map_or(0, |s| s.lines().count()),
+        head: git_stdout(target, &["rev-parse", "--short", "HEAD"]),
     }
 }
 
