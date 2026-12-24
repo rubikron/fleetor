@@ -152,7 +152,7 @@ What the operator is not: spawnable (`spawn_pane` refuses by name), killable, a 
 
 ## 3c′. `fleet seat add` — a seat, not a message (WP-40, D-247)
 
-`fleet seat add --reason "…"` is orch's alone; the hub refuses anyone else before the app hears of it. The hub sends `AppCommand::AddSeat`; the app appends the next slot to the running fleet's seats (up to `SEAT_CEILING`) and answers with the pane, harness and model. Only then does the hub log `seat-added` and answer `recorded worker-N` — `recorded`, because no terminal was written to. The pane's pty starts when the UI mounts it, through `spawn_pane` like every other seat, so it gets its brief and nothing else until orch messages it (D-110). Nothing on the message path reads a seat event back.
+`fleet seat add --reason "…"` is orch's alone; the hub refuses anyone else before the app hears of it. The hub sends `AppCommand::AddSeat`; the app appends the next slot to the running fleet's seats (up to `SEAT_CEILING`) and answers with the pane, harness and model. Only then does the hub log `seat-added`, raise the needs-you item `seat:<pane>` (D-330), and answer `recorded worker-N` — `recorded`, because no terminal was written to. The app picks the seat with D-248's `pick_seat` over what the gate read at launch, so the add never reads the Scoreboard on the delivery loop (D-331). The pane's pty starts when the UI mounts it, through `spawn_pane` like every other seat, so it gets its brief and nothing else until orch messages it (D-110). Nothing on the message path reads a seat event back.
 
 ## 3d. `fleet done` — the receipt (WP-06, D-321)
 
