@@ -29,6 +29,7 @@ pub mod peers;
 /// is brought up in. `placement::spawn`, which shapes the process itself, is its
 /// child rather than its sibling since D-075.
 pub mod placement;
+pub mod plan_usage;
 pub mod prompts;
 pub mod pty;
 pub mod runs;
@@ -172,6 +173,7 @@ pub fn run() {
             fleet::fleet_pick_target,
             fleet::fleet_new_target,
             fleet::fleet_seat_picks,
+            fleet::fleet_plan_usage,
             fleet::fleet_set_target,
             fleet::fleet_gate,
             fleet::fleet_set_seats,

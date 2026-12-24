@@ -2521,6 +2521,19 @@ pub fn fleet_gate(
     Ok(answer(&gate, &readings))
 }
 
+/// Remaining plan usage per harness among the live seats (D-304); empty with no fleet.
+#[tauri::command(async)]
+pub fn fleet_plan_usage(
+    state: State<'_, FleetState>,
+) -> Result<Vec<crate::plan_usage::PlanUsage>, String> {
+    let gauges = {
+        let guard = state.0.lock().map_err(|e| e.to_string())?;
+        let Some(fleet) = guard.as_ref() else { return Ok(Vec::new()) };
+        fleet.gauges.clone()
+    };
+    Ok(crate::plan_usage::read(&gauges))
+}
+
 /// The D-248 pre-fill: orch then one pick per worker slot, each with its reason.
 #[tauri::command(async)]
 pub fn fleet_seat_picks(

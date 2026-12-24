@@ -379,6 +379,7 @@ impl Harness for ClaudeCode {
             if let Some(sandbox) = at.sandbox {
                 add_sandbox(root, sandbox);
             }
+            capture_status_line(root, at.config_dir);
         })
     }
 
@@ -518,6 +519,55 @@ fn install_json_settings(
     let text = serde_json::to_string_pretty(&root).map_err(|e| format!("encode settings: {e}"))?;
     guardrail::install_document(spec, at, &text)?;
     Ok(notices)
+}
+
+/// Where a pane's status-line input is saved for [`plan_usage`] (D-304).
+const STATUS_FILE: &str = "fleetor-statusline.json";
+
+/// Save Claude Code's status-line input, which carries `rate_limits`, unless the
+/// operator already has a status line of their own in this config dir.
+fn capture_status_line(root: &mut serde_json::Map<String, serde_json::Value>, config_dir: &Path) {
+    let ours = |v: &serde_json::Value| {
+        v.pointer("/command").and_then(|c| c.as_str()).is_some_and(|c| c.contains(STATUS_FILE))
+    };
+    if root.get("statusLine").is_some_and(|v| !ours(v)) {
+        return;
+    }
+    let file = config_dir.join(STATUS_FILE).display().to_string().replace('\'', "'\\''");
+    root.insert(
+        "statusLine".into(),
+        serde_json::json!({
+            "type": "command",
+            "command": format!("sh -c 'cat > \"$0.tmp\" && mv \"$0.tmp\" \"$0\"' '{file}'"),
+        }),
+    );
+}
+
+/// The plan windows Claude Code last gave this pane's status line (2.1.80+, Pro/Max).
+pub(crate) fn plan_usage(config_dir: &Path) -> Option<crate::plan_usage::PlanUsage> {
+    plan_usage_in(&std::fs::read_to_string(config_dir.join(STATUS_FILE)).ok()?)
+}
+
+fn plan_usage_in(text: &str) -> Option<crate::plan_usage::PlanUsage> {
+    use crate::plan_usage::{PlanUsage, PlanWindow};
+    let doc: serde_json::Value = serde_json::from_str(text).ok()?;
+    let limits = doc.get("rate_limits")?;
+    let windows: Vec<PlanWindow> = [("five_hour", "5 h"), ("seven_day", "week")]
+        .iter()
+        .filter_map(|(key, label)| {
+            let w = limits.get(key)?;
+            Some(PlanWindow {
+                label: label.to_string(),
+                used_percent: w.get("used_percentage")?.as_f64()?,
+                resets_at_ms: w.get("resets_at").and_then(|v| v.as_i64()).map(|s| s * 1000),
+            })
+        })
+        .collect();
+    if windows.is_empty() {
+        return None;
+    }
+    let reached = windows.iter().any(|w| w.used_percent >= 100.0);
+    Some(PlanUsage { harness: "claude-code".into(), plan: None, windows, reached })
 }
 
 /// The hook flag refusing a Bash call's `allowed_domains`: in auto mode only the
@@ -1151,6 +1201,37 @@ fn iso_ms(text: &str) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn plan_usage_reads_the_status_line_rate_limits() {
+        let text = r#"{"version":"2.1.358","rate_limits":{"five_hour":{"used_percentage":38,"resets_at":1798087800},"seven_day":{"used_percentage":100,"resets_at":1798164000}}}"#;
+        let u = plan_usage_in(text).expect("a reading");
+        assert_eq!(u.windows.len(), 2);
+        assert_eq!((u.windows[0].label.as_str(), u.windows[0].used_percent), ("5 h", 38.0));
+        assert_eq!(u.windows[0].resets_at_ms, Some(1_798_087_800_000));
+        assert!(u.reached, "a window at 100% is reached");
+        assert!(plan_usage_in(r#"{"version":"2.1.0"}"#).is_none(), "no rate_limits shows nothing");
+    }
+
+    #[test]
+    fn the_status_line_capture_never_replaces_the_operators_own() {
+        let dir = Path::new("/tmp/pane-config/orch");
+        let mut theirs =
+            serde_json::json!({"statusLine": {"type": "command", "command": "my-line"}});
+        capture_status_line(theirs.as_object_mut().unwrap(), dir);
+        assert_eq!(theirs["statusLine"]["command"], "my-line");
+
+        let mut empty = serde_json::Map::new();
+        capture_status_line(&mut empty, dir);
+        let cmd = empty["statusLine"]["command"].as_str().unwrap().to_string();
+        assert!(cmd.contains("/tmp/pane-config/orch/fleetor-statusline.json"), "{cmd}");
+        capture_status_line(&mut empty, dir);
+        assert_eq!(
+            empty["statusLine"]["command"].as_str().unwrap(),
+            cmd,
+            "ours is replaced in place"
+        );
+    }
     use super::*;
     use crate::context_gauge::TranscriptSource;
     use crate::placement::harness::Seat;
