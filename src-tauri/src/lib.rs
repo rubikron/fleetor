@@ -173,6 +173,7 @@ pub fn run() {
             pty::pty_resize,
             pty::pty_kill,
             fleet::fleet_launch,
+            fleet::fleet_stop,
             fleet::fleet_config,
             fleet::fleet_target,
             fleet::fleet_next_config,

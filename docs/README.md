@@ -65,6 +65,8 @@ Each is stamped with the Claude Code version it measured; re-measure on a CC upd
 | [`redesign-mockup-critique.md`](./notes/redesign-mockup-critique.md) | The design critique behind the mockup's second draft, with the style departures that need sign-off (WP-38) | critique, 2026-12 |
 | [`team-evaluation-research.md`](./notes/team-evaluation-research.md) | What to measure when choosing seat models: metrics, small-sample rule, difficulty, what to avoid (WP-38, D-205) | research, 2026-12 |
 | [`wp-35-mockup.html`](./notes/wp-35-mockup.html) | The WP-35 attention words on cards, heads and the sidebar, every state, and the questions it raises | mockup, 2026-12 |
+| [`wp-44-mockup.html`](./notes/wp-44-mockup.html) | The running screen: shell, overview (needs-you, activity lanes, block tiles, seat rows), sheets, chat sketch and Stop fleet (WP-44, D-381, D-382) | mockup, 2026-12 |
+| [`needs-you.md`](./notes/needs-you.md) | Launch contract 2: the needs-you item, its kinds and keys, the log and the producer API (WP-44, D-380) | contract, 2026-12 |
 | [`wp-34-mockup.html`](./notes/wp-34-mockup.html) | The WP-34 Scoreboard mockup: eight screens, every state, and the questions it raises | mockup, 2026-12 |
 | [`checkpoint-2026-12-05.html`](./notes/checkpoint-2026-12-05.html) | Release checkpoint: problems solved, harness parity, beta and public blockers, security issues, roadmap state (D-227, D-228) | snapshot, 2026-12-05 |
 | [`beta-stress-test.md`](./notes/beta-stress-test.md) | What to break before the first beta tester: core loop, harness parity, safety, resilience, views | checklist, 2026-12-05 |

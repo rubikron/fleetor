@@ -197,6 +197,11 @@ export function killPane(pane: PaneId): Promise<void> {
   return invoke("pty_kill", { pane });
 }
 
+/// Kill every pane and archive the run, the same teardown as quitting (D-381).
+export function stopFleet(): Promise<void> {
+  return invoke("fleet_stop");
+}
+
 // --- past runs (WP-11) --------------------------------------------------------
 //
 // Read-or-relabel only. There is deliberately no "resume this run" call: the

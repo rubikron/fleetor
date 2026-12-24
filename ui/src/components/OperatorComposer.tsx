@@ -14,6 +14,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { sendAsOperator } from "../fleet/api";
+import { useDraft } from "../fleet/composerDraft";
 import { ORCH, ROSTER, type PaneId } from "../fleet/types";
 
 /// `all` and `reply` are spellings of a verb, not of a participant — the
@@ -33,14 +34,21 @@ interface OperatorComposerProps {
   /// written to them yet. Drives the default target so a worker's question can
   /// be answered without noticing which worker asked.
   replyTo: PaneId | null;
+  /// A seat's own composer (D-381): no picker, always this seat, and it takes the seat's drafts.
+  fixedTarget?: PaneId;
 }
 
-export function OperatorComposer({ replyTo }: OperatorComposerProps) {
-  const [target, setTarget] = useState<Target>(ORCH);
+export function OperatorComposer({ replyTo, fixedTarget }: OperatorComposerProps) {
+  const [picked, setTarget] = useState<Target>(ORCH);
+  const target: Target = fixedTarget ?? picked;
   const [touched, setTouched] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
+  useDraft(fixedTarget ?? null, (draft) => {
+    setText(draft);
+    setSent(null);
+  });
 
   // A question arriving picks the answer's target — but only until the operator
   // sets one themselves. Overriding a deliberate choice because a message
@@ -88,9 +96,10 @@ export function OperatorComposer({ replyTo }: OperatorComposerProps) {
         void send();
       }}
     >
-      <label className="composer__label" htmlFor="composer-target">
-        as <span className="composer__me">operator</span> →
+      <label className="composer__label" htmlFor={fixedTarget ? undefined : "composer-target"}>
+        as <span className="composer__me">operator</span> →{fixedTarget && ` ${fixedTarget}`}
       </label>
+      {!fixedTarget && (
       <select
         id="composer-target"
         className="composer__target"
@@ -106,10 +115,15 @@ export function OperatorComposer({ replyTo }: OperatorComposerProps) {
           </option>
         ))}
       </select>
+      )}
       <input
         className="composer__input"
         value={text}
-        placeholder="say something to the fleet — it lands in the pane and in the log"
+        placeholder={
+          fixedTarget
+            ? `message ${fixedTarget} — it lands in the pane and in the log`
+            : "say something to the fleet — it lands in the pane and in the log"
+        }
         onChange={(e) => setText(e.target.value)}
         // Enter is the gesture for a single-line box; ⌘/Ctrl+Enter is the one a
         // model-shaped habit reaches for. Both do the same thing, so neither is

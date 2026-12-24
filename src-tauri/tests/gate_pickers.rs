@@ -45,7 +45,7 @@ const PICKERS: &str = "ui/src/ui/useSeatPickers.ts";
 /// harness, its mark and its model all arrive on the spawn event, so these three
 /// files are under exactly the rule the gate's two are.
 const CHROME: [&str; 3] = [
-    "ui/src/components/TerminalGrid.tsx",
+    "ui/src/shell/FleetPanes.tsx",
     "ui/src/components/TerminalPane.tsx",
     "ui/src/components/PaneHead.tsx",
 ];
