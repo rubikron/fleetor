@@ -107,6 +107,20 @@ export interface LandSeen {
 export type LandState =
   | { state: "unavailable"; why: string }
   | { state: "nothing"; into: string }
-  | { state: "refused"; why: string; paths: string[] }
+  | { state: "refused"; why: string; paths: string[]; conflict: boolean }
   | { state: "ready"; from: string; from_tip: string; into: string; into_tip: string; commits: CommitLine[]; files: number }
   | { state: "landed"; into: string; before: string; after: string; commits: number };
+
+export type WorkerTrace = { pane: string; commits: number | null; receipts: number };
+
+/// The Landing tab's path, worker branches → integration → the folder's branch (D-307).
+export type LandingTrace = {
+  workers: WorkerTrace[];
+  integration: string | null;
+  commits: number | null;
+  receipts_passed: number;
+  receipts: number;
+  into: string | null;
+  into_tip: string | null;
+  into_at_ms: number | null;
+};

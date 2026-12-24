@@ -6,7 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { NeedsYouItem } from "./needsYou";
 import type { ChatAnswer, ChatCursor } from "./chat";
-import type { LandSeen, LandState, Review, StandingOrderEntry, StandingOrdersView } from "./review";
+import type { LandingTrace, LandSeen, LandState, Review, StandingOrderEntry, StandingOrdersView } from "./review";
 import {
   paneKey,
   type Attention,
@@ -281,6 +281,11 @@ export function runReview(id: string): Promise<Review> {
 /// What Land would do for an archived run (D-401). Reads only.
 export function landPreview(id: string): Promise<LandState> {
   return invoke<LandState>("land_preview", { id });
+}
+
+/// The Landing tab's read-only trace of a run's branches.
+export function landingTrace(id: string): Promise<LandingTrace> {
+  return invoke<LandingTrace>("landing_trace", { id });
 }
 
 /// The operator's Land press: the one write to their trunk (D-400).

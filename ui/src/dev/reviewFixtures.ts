@@ -1,4 +1,4 @@
-import type { Review } from "../fleet/review";
+import type { LandingTrace, Review } from "../fleet/review";
 
 export const withOrder: Review = {
   run: "2026-12-22T20-56-00Z",
@@ -50,15 +50,30 @@ import type { LandState } from "../fleet/review";
 
 export const landStates: Record<string, LandState> = {
   ready: { state: "ready", from: "fleet/parser-config-1a2b/s1/integration", from_tip: "9ac2f10", into: "main", into_tip: "4d1e07a", commits: [{ sha: "e07f4d1", subject: "trailing commas" }, { sha: "c3a91b2", subject: "error spans" }, { sha: "1d6e9a0", subject: "comments" }, { sha: "aa11bb2", subject: "merge #14" }, { sha: "cc33dd4", subject: "merge #15" }], files: 6 },
-  conflict: { state: "refused", why: "Landing would conflict in 2 files. Resolve it in your folder, or ask orch to resolve it in the fleet, then reopen this review.", paths: ["src/parser/comments.rs", "tests/parser_comments.rs"] },
-  dirty: { state: "refused", why: "main has uncommitted changes in 3 files. Commit or stash them first; Land never touches uncommitted work.", paths: [] },
-  detached: { state: "refused", why: "Your folder is on a detached HEAD. Check out the branch to land into, then reopen this review.", paths: [] },
-  missed: { state: "refused", why: "Git stopped on a conflict the prediction missed. The merge was aborted and main is still at 4d1e07a.", paths: [] },
-  hook: { state: "refused", why: "A hook in your folder stopped the merge commit: lint failed in src/parser/comments.rs. Nothing changed: main is still at 4d1e07a.", paths: [] },
-  moved: { state: "refused", why: "main moved from 4d1e07a to 9f20c1b since you read this. Check again to see what would land now.", paths: [] },
-  untracked: { state: "refused", why: "1 file that git doesn't track in your folder sits where this land adds files. Move or remove it, then check again.", paths: [".env"] },
-  gone: { state: "refused", why: "The fleet's clone is gone, so there's nothing to land from.", paths: [] },
+  conflict: { state: "refused", why: "Landing would conflict in 2 files. Resolve it in your folder, or ask orch to resolve it in the fleet, then check again.", paths: ["src/parser/comments.rs", "tests/parser_comments.rs"], conflict: true },
+  dirty: { state: "refused", why: "main has uncommitted changes in 3 files. Commit or stash them first; Land never touches uncommitted work.", paths: [], conflict: false },
+  detached: { state: "refused", why: "Your folder is on a detached HEAD. Check out the branch to land into, then check again.", paths: [], conflict: false },
+  missed: { state: "refused", why: "Git stopped on a conflict the prediction missed. The merge was aborted and main is still at 4d1e07a.", paths: [], conflict: false },
+  hook: { state: "refused", why: "A hook in your folder stopped the merge commit: lint failed in src/parser/comments.rs. Nothing changed: main is still at 4d1e07a.", paths: [], conflict: false },
+  moved: { state: "refused", why: "main moved from 4d1e07a to 9f20c1b since you read this. Check again to see what would land now.", paths: [], conflict: false },
+  untracked: { state: "refused", why: "1 file that git doesn't track in your folder sits where this land adds files. Move or remove it, then check again.", paths: [".env"], conflict: false },
+  gone: { state: "refused", why: "The fleet's clone is gone, so there's nothing to land from.", paths: [], conflict: false },
   landed: { state: "landed", into: "main", before: "4d1e07a0", after: "b81c3e9f", commits: 5 },
   nothing: { state: "nothing", into: "main" },
   older: { state: "unavailable", why: "This fleet has a newer run. Land from that run's review, since it includes this work." },
+};
+
+export const trace: LandingTrace = {
+  workers: [
+    { pane: "worker-1", commits: 3, receipts: 2 },
+    { pane: "worker-3", commits: 2, receipts: 1 },
+    { pane: "worker-4", commits: 1, receipts: 1 },
+  ],
+  integration: "fleet/parser-config-1a2b/s1/integration",
+  commits: 6,
+  receipts_passed: 4,
+  receipts: 4,
+  into: "main",
+  into_tip: "a1b2c3d4",
+  into_at_ms: Date.UTC(2026, 11, 22, 13, 41),
 };
