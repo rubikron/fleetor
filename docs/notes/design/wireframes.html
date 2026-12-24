@@ -116,6 +116,20 @@ section>h2{font-size:18px;margin:0 0 4px}
 .rate div{border:1px solid var(--w3);border-radius:6px;padding:8px}
 .c{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--ink);color:#fff;font:600 10px var(--sans);margin-right:4px;vertical-align:middle}
 .callout{position:absolute;z-index:3}
+.lanes{display:grid;grid-template-columns:52px 1fr;gap:5px 8px;align-items:center;font:11px var(--mono);color:var(--g5)}
+.lane{display:flex;height:11px;gap:1px;position:relative}
+.lane i{display:block;height:100%;border-radius:2px}
+.lane .wk{background:var(--g5)}.lane .id{background:var(--w3)}.lane .qt{background:repeating-linear-gradient(45deg,var(--w2) 0 3px,var(--g4) 3px 4px)}.lane .ny{background:var(--w1);outline:2px solid var(--hl);outline-offset:-2px}
+.axis{display:flex;justify-content:space-between;font:10px var(--mono);color:var(--g4);grid-column:2}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.tile{border:1px solid var(--g4);border-radius:6px;padding:5px 7px;font-size:11px;display:flex;flex-direction:column;gap:3px}
+.tile .bo{display:flex;justify-content:space-between;align-items:center;font:10px var(--mono);color:var(--g5)}
+.tile.acc{background:var(--g6);border-color:var(--g6);color:#fff}.tile.acc .bo{color:#ddd}
+.tile.todo{border-style:dashed;color:var(--g5)}
+.tile.hot{border:2px solid var(--hl)}
+.tile .strip{width:48px}
+.seat .sub{grid-column:1/-1;font:10.5px var(--mono);color:var(--g5);margin-top:-4px}
+
 </style>
 </head>
 <body>
@@ -246,31 +260,44 @@ section>h2{font-size:18px;margin:0 0 4px}
         <div class="compose"><div class="in">Message orch…</div><span class="btn">Send</span></div>
       </div>
       <div class="panel">
-        <div class="sec" style="display:flex;align-items:center;gap:8px"><b style="font-size:13px">Rate limiter for the gateway</b><span class="tag">building · 38 min</span><span class="btn sm" style="margin-left:auto"><span class="c">5</span>Stop fleet</span></div>
-        <div class="sec"><div class="sh"><span class="c">1</span>Needs you · 1</div>
+        <div class="sec"><div class="sh"><span class="c">1</span>Needs you · 1<span class="btn sm" style="margin-left:auto;text-transform:none;letter-spacing:0">Stop fleet</span></div>
           <div class="ny"><div><b style="font-size:12px">Assumption broke: Redis is not available in CI</b><br><small>from w2 · trigger in the order · decide: allow in-memory fallback?</small></div><span class="btn sm">Resolve</span></div>
         </div>
-        <div class="sec"><div class="sh"><span class="c">2</span>Goal progress</div>
-          <div style="display:flex;gap:10px;align-items:center;font-size:12px"><div class="prog" style="flex:1"><i></i></div><span class="mono" style="font-size:11px">2 of 5 end-state lines met</span></div>
+        <div class="sec"><div class="sh"><span class="c">2</span>Activity · last 90 m</div>
+          <div class="lanes">
+            <span>orch</span><div class="lane"><i class="wk" style="width:8%"></i><i class="id" style="width:22%"></i><i class="wk" style="width:30%"></i><i class="id" style="width:40%"></i></div>
+            <span>w1</span><div class="lane"><i class="wk" style="width:55%"></i><i class="qt" style="width:8%"></i><i class="wk" style="width:37%"></i></div>
+            <span>w2</span><div class="lane"><i class="wk" style="width:38%"></i><i class="id" style="width:8%"></i><i class="wk" style="width:34%"></i><i class="ny" style="width:20%"></i></div>
+            <span>w3</span><div class="lane"><i class="wk" style="width:25%"></i><i class="qt" style="width:16%"></i><i class="wk" style="width:29%"></i><i class="id" style="width:30%"></i></div>
+            <div class="axis"><span>−90 m</span><span>−60 m</span><span>−30 m</span><span>now</span></div>
+          </div>
         </div>
-        <div class="sec" style="flex:1"><div class="sh"><span class="c">3</span>Seats</div>
-          <div class="seat" style="color:var(--g5);font-size:10px;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--w3)"><span>seat</span><span>state</span><span>task</span><span>stage</span><span>talks to</span></div>
-          <div class="seat"><span><b>w1</b> <span class="mono">codex · gpt</span></span><span>working</span><span>#12 token bucket</span><span class="strip"><i class="f"></i><i class="f"></i><i></i><i></i></span><span class="talk">orch</span></div>
-          <div class="seat"><span><b>w2</b> <span class="mono">cc · sonnet</span></span><span style="font-weight:700">waiting</span><span>#14 Redis store <span class="tag">overlap w3</span></span><span class="strip"><i class="f"></i><i></i><i></i><i></i></span><span class="talk">orch, w3</span></div>
-          <div class="seat"><span><b>w3</b> <span class="mono">opencode · kimi</span></span><span>idle</span><span>#13 headers</span><span class="strip"><i class="f"></i><i class="f"></i><i class="f"></i><i></i></span><span class="talk">w2</span></div>
-          <div class="seat"><span><b>w4</b> <span class="mono">cc · haiku</span> <span class="tag">added</span></span><span>working</span><span>#15 tests</span><span class="strip"><i class="f"></i><i></i><i></i><i></i></span><span class="talk">—</span></div>
-          <div style="font-size:11px;color:var(--g5);margin-top:8px"><span class="c">4</span>Click a row to drill in (sheet)</div>
+        <div class="sec"><div class="sh"><span class="c">3</span>Goal · 2 of 5 blocks accepted</div>
+          <div class="ln l" style="margin-top:2px"></div>
+          <div class="tiles">
+            <div class="tile acc"><span>Token bucket</span><span class="bo"><span>w1</span><span>accepted</span></span></div>
+            <div class="tile acc"><span>Quota headers</span><span class="bo"><span>w3</span><span>accepted</span></span></div>
+            <div class="tile hot"><span>Redis store</span><span class="bo"><span>w2</span><span class="strip"><i class="f"></i><i></i><i></i><i></i></span></span></div>
+            <div class="tile"><span>Config reload</span><span class="bo"><span>w1</span><span class="strip"><i class="f"></i><i class="f"></i><i></i><i></i></span></span></div>
+            <div class="tile todo"><span>Load test</span><span class="bo"><span>unclaimed</span><span></span></span></div>
+          </div>
+        </div>
+        <div class="sec" style="flex:1"><div class="sh"><span class="c">4</span>Seats · orch + 3</div>
+          <div class="seat"><span><b>w1</b> <span class="mono">codex · gpt</span></span><span>working</span><span>#12 config reload</span><span class="strip"><i class="f"></i><i class="f"></i><i></i><i></i></span><span></span><span class="sub">talks with orch 4 · w3 2</span></div>
+          <div class="seat"><span><b>w2</b> <span class="mono">cc · sonnet</span></span><span style="font-weight:700">waiting</span><span>#14 Redis store</span><span class="strip"><i class="f"></i><i></i><i></i><i></i></span><span></span><span class="sub">talks with orch 2 · overlaps w3 · src/limit/store.rs</span></div>
+          <div class="seat"><span><b>w3</b> <span class="mono">opencode · kimi</span></span><span>idle</span><span>#13 headers</span><span class="strip"><i class="f"></i><i class="f"></i><i class="f"></i><i></i></span><span></span><span class="sub">talks with w1 2 · overlaps w2 · src/limit/store.rs</span></div>
+          <div style="font-size:11px;color:var(--g5);margin-top:8px"><span class="c">5</span>Click a row or tile to drill in (sheet)</div>
         </div>
       </div>
     </div>
   </div>
 </div>
 <div class="notes"><ol>
-<li><b>Needs-you first</b>, and empty when nothing waits (then it collapses to one quiet line). Each item names the source seat, the decision asked and one action (S5's needs-you contract).</li>
-<li><b>Goal progress</b> counts end-state lines from the order.</li>
-<li><b>One row per seat:</b> harness and model, attention word, current task, stage strip, talks-to. Overlap (D-265) is a tag on the row. Seats orch added are marked.</li>
-<li><b>Drill-in is a sheet</b>, never a new page (3b).</li>
-<li><b>Four actions only:</b> message orch (composer), resolve, drill in, Stop fleet. Tasks, Feed, Integration and Scoreboard stay in the rail's lower group.</li>
+<li><b>Needs-you first</b>, with Stop fleet (neutral) in its head. Empty means one quiet line. Each item names the source seat, the decision asked and one action (S5's needs-you contract).</li>
+<li><b>Activity:</b> one lane per seat over the last 90 minutes, from <span class="mono">attention.jsonl</span>: working, idle, quiet (hatched), needs-you. Message stems join sender to receiver (S5's mockup).</li>
+<li><b>Goal:</b> the intent, then one tile per order block. Filled is accepted, outlined is in progress with its stage strip, dashed is not started; a tile whose owner waits on the operator takes the needs-you outline.</li>
+<li><b>One row per seat:</b> harness and model, attention word, current task, stage strip, and a second line with who it talks with and any overlap (D-265). Seats orch added are marked.</li>
+<li><b>Drill-in is a sheet</b> (3b). Four actions only: message orch, resolve, drill in, Stop fleet. Passed states are ink, never coloured (the operator's call, recorded by S5).</li>
 </ol></div>
 </div>
 </section>

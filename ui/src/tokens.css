@@ -20,8 +20,8 @@
   --needs-you-wash: var(--coral-w);
   --aware: var(--gold);
   --aware-wash: var(--gold-w);
-  --passed: var(--green);
-  --passed-wash: var(--green-w);
+  --passed: var(--fg); /* passed states are ink, not green (operator, via S5) */
+  --passed-wash: color-mix(in srgb, var(--fg) 8%, transparent);
   --error: var(--red);
   --on-signal: var(--on-accent);
   --focus-ring: var(--accent);
