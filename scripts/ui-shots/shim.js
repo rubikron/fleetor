@@ -158,7 +158,7 @@ document.addEventListener("DOMContentLoaded", () => {
         draft: 3, drafted_at: Date.now() - 3600000,
         approved: approved ? { draft: 3, at: Date.now() - 3000000 } : null,
         intent: { purpose: "Invoices export as PDFs, and webhook deliveries never get lost.", end_state: "An invoice can be exported as a PDF from the API and the invoice page; failed webhooks retry, then land in a dead-letter table." },
-        body: { situation: "Exports are CSV only; webhooks are fire-and-forget.", blocks, predicted: "Four of five blocks land in about 90 minutes.", triggers: ["Any assumption that fails its check"] },
+        body: { situation: "Exports are CSV only; webhooks are fire-and-forget.", blocks, predicted: "Four of five blocks land in about 90 minutes.", triggers: ["Any assumption that fails its check"], limits: { spend_usd: 25, time_min: 240, attempts: 3 } },
         standing_orders: [], amendments: [],
       };
     },
@@ -327,7 +327,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function drive() {
     if (q.get("norun")) {
-      await until(() => document.querySelector(".rail__run--none"), "the empty rail");
+      await until(() => document.querySelector(".side__none"), "the empty sidebar");
       await wait(1500);
       console.log("SHOT-READY");
       return;
@@ -388,8 +388,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const rail = view.startsWith("task-") || view === "task" ? "tasks" : view.startsWith("review") || view.startsWith("history") ? "history" : view;
       const byGoal = view === "tasks-bygoal" || view === "tasksall" || view === "taskdone" || view === "task" || view.startsWith("task-");
       const allTab = () => byText(".task-tab", "All 6") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("All"));
-      if (rail === "home") (await until(() => document.querySelector(".rail__project"), "the project row")).click();
-      else if (rail === "history") (await until(() => document.querySelector(".rail__all"), "All runs")).click();
+      if (rail === "home") (await until(() => byText(".side__text", "Home")?.closest("button"), "the Home row")).click();
+      else if (rail === "history") (await until(() => document.querySelector(".side__all"), "All runs")).click();
       else if (rail === "seat") {
         const want = q.get("seatpane") || "worker-1";
         (await until(() => [...document.querySelectorAll(".ctab")].find((e) => e.textContent.trim().startsWith(want)), "the seat tab " + want)).click();
@@ -399,7 +399,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
       else if (rail !== "terminals") {
-        const tab = await until(() => byText(".nav__label", RAIL[rail])?.closest(".nav"), "rail " + rail);
+        const tab = await until(() => byText(".side__text", RAIL[rail])?.closest(".side__row"), "sidebar " + rail);
         tab.click();
       }
       if (byGoal) (await until(() => byText(".task-tab", "By goal") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("By goal")), "the By goal tab")).click();
@@ -436,7 +436,7 @@ document.addEventListener("DOMContentLoaded", () => {
           await until(() => byText(".sheet .land__btn", "Landing…"), "Landing…");
         }
         if (view === "review-share") {
-          (await until(() => byText(".sheet__head .btn", "Share card"), "Share card")).click();
+          (await until(() => byText(".ctop__doc .btn", "Share card"), "Share card")).click();
           await until(() => document.querySelector(".sheet .share-preview"), "the run card");
         }
       }

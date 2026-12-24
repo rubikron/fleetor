@@ -270,11 +270,13 @@ function NowRow({ record, store, board, now, git, panes, onOpen }: RowProps & { 
         <Files record={record} />
         <StageStrip record={record} git={git} />
       </span>
-      <span className="task-row__owner">
-        {seat ? <span className="task-row__who">{seat}</span> : <span className="task-owner--none">unowned</span>}
-        {identity && <small className="task-row__seat">{[identity.harness, identity.model].filter(Boolean).join(" · ")}</small>}
+      <span className="task-row__side">
+        <span className="task-row__owner">
+          {seat ? <span className="task-row__who">{seat}</span> : <span className="task-owner--none">unowned</span>}
+          {identity && <small className="task-row__seat">{[identity.harness, identity.model].filter(Boolean).join(" · ")}</small>}
+        </span>
+        <Signals signals={signals} />
       </span>
-      <Signals signals={signals} />
     </button>
   );
 }
@@ -438,7 +440,6 @@ export function TaskBoard({
   return (
     <div className="events-view tasks-view tasks-view--list">
       <div className="tasks__head">
-        <h3>Tasks</h3>
         {board.length > 0 && (
           <span className="task-tabs task-tabs--view" role="group" aria-label="Tasks view">
             {(

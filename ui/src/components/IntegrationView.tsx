@@ -312,7 +312,6 @@ function Readiness({
 function Head({ when, trunk }: { when: string; trunk?: string }) {
   return (
     <div className="ig-title">
-      <h3>Integration</h3>
       {trunk && <span className="when">{trunk}</span>}
       <span className="when">{when}</span>
     </div>
