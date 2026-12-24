@@ -2801,6 +2801,15 @@ pub fn fleet_set_target(path: String, gate: State<'_, Arc<GateHold>>) -> Result<
 
 /// What [`fleet_set_target`] checks and records. A launch spec's target goes
 /// through it too (D-221).
+/// The next fleet's limits, from a launch spec (D-221).
+pub(crate) fn set_gate_limits(
+    gate: &GateHold,
+    limits: crate::limits::Limits,
+) -> Result<(), String> {
+    *gate.limits.lock().map_err(|e| e.to_string())? = limits;
+    Ok(())
+}
+
 pub(crate) fn set_target(gate: &GateHold, path: &str) -> Result<PathBuf, String> {
     let trimmed = path.trim();
     if trimmed.is_empty() {
