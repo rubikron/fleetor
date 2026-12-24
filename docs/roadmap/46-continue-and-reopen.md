@@ -91,4 +91,3 @@ PR #129, merging after S4's #123. Decisions D-440 to D-451.
 
 **Pending, each with its owner:**
 - Feed S6's accepted findings into `RunCard.findings`.
-- The codex orch startup hang (WP-29), which needs an operator decision.

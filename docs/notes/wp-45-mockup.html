@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WP-45 Review Mockup</title>
+<style>
+:root{
+  --page:#151310;
+  --canvas:#1b1813;
+  --sheet:#201d18;
+  --raised:#29251e;
+  --hover:#312c25;
+  --line:#2c2720;
+  --line-2:#383229;
+  --fg:#e9e7e2;
+  --fg-dim:#c2baae;
+  --fg-mute:#9a8f7e;
+  --needs-you:#d97757;
+  --aware:#c69a4e;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--fg);font:13px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+.page{max-width:1440px;margin:0 auto;padding:48px 32px 96px}
+.intro{max-width:640px;margin:0 0 48px}
+.intro h1{font-size:22px;font-weight:600;letter-spacing:-.01em;margin:0 0 8px}
+.intro p{color:var(--fg-dim);margin:0}
+.screen{margin:0 0 72px}
+.screen h2{font-size:15px;font-weight:600;margin:0 0 4px}
+.screen .cap{color:var(--fg-mute);margin:0 0 16px;max-width:720px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:28px;align-items:start}
+.notes{color:var(--fg-dim);font-size:12.5px}
+.notes p{margin:0 0 14px}
+.notes b{color:var(--fg);font-weight:600}
+
+/* window */
+.win{background:var(--canvas);border:1px solid var(--line-2);border-radius:10px;overflow:hidden}
+.top{height:38px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line)}
+.lights{display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;background:#2c2c2c}
+.top .app{font-weight:600;margin-left:8px}
+.top .crumb{color:var(--fg-mute)}
+.body{display:grid;grid-template-columns:208px 48px minmax(0,1fr);min-height:660px}
+.side{border-right:1px solid var(--line);padding:12px 10px;display:flex;flex-direction:column;gap:2px}
+.search{display:flex;align-items:center;gap:8px;background:var(--raised);border-radius:8px;padding:7px 10px;color:var(--fg-mute);margin-bottom:12px}
+.grp{color:var(--fg-mute);font-weight:500;padding:8px 8px 4px;display:flex;justify-content:space-between}
+.item{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;color:var(--fg-dim)}
+.item.on{background:var(--raised);color:var(--fg)}
+.item .when{margin-left:auto;color:var(--fg-mute);font-size:12px}
+.item svg,.ic{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.side .spring{flex:1}
+.orch{position:relative;border-right:1px solid var(--line)}
+.orch::after{content:"";position:absolute;inset:0;background:rgba(10,10,10,.55)}
+.orch .b{margin:14px 10px;height:46px;border-radius:10px;background:var(--raised)}
+
+/* sheet */
+.sheet{background:var(--sheet);display:flex;flex-direction:column;min-width:0}
+.sh-top{display:flex;align-items:center;gap:12px;padding:18px 28px 0}
+.sh-top h3{font-size:16px;font-weight:600;margin:0;letter-spacing:-.005em}
+.sh-top .meta{color:var(--fg-mute)}
+.sh-top .x{margin-left:auto}
+.sh-body{padding:8px 28px 28px;display:flex;flex-direction:column;gap:28px}
+.grp-h{font-size:13px;font-weight:600;margin:0 0 10px;color:var(--fg)}
+.grp-h span{color:var(--fg-mute);font-weight:400;margin-left:6px}
+
+.intent{margin:0;display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px 16px}
+.intent dt{color:var(--fg-mute)}
+.intent dd{margin:0;color:var(--fg)}
+.intent .amend{color:var(--fg-dim)}
+code,.mono{font-family:var(--mono);font-size:12px}
+code{color:var(--fg-dim)}
+
+/* order against outcome */
+.list{display:flex;flex-direction:column}
+.li{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;border-radius:9px}
+.li+.li{border-top:1px solid var(--line)}
+.li .t{color:var(--fg)}
+.li .s{color:var(--fg-mute);font-size:12px;margin-top:2px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.li{align-items:start}.li .st{margin-top:2px}
+.li.gap{box-shadow:inset 0 0 0 1px var(--aware);border-radius:8px}
+.li.gap+.li,.li+.li.gap{border-top-color:transparent}
+.st{width:16px;height:16px}
+.st.ok{stroke:var(--fg)}
+.st.open{stroke:var(--fg-mute)}
+.st.aw{stroke:var(--aware)}
+.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line-2);border-radius:6px;padding:3px 8px;color:var(--fg-dim);white-space:nowrap;font-size:12px}
+.chip code{color:var(--fg)}
+.chip .sha{color:var(--fg-mute);font-family:var(--mono);font-size:11.5px}
+.chip .ex{font-family:var(--mono);font-size:11.5px;color:var(--fg-dim)}
+.word{font-size:12px;color:var(--fg-dim)}
+.word.aw{color:var(--aware)}
+
+/* process vs outcome */
+.rate{display:grid;grid-template-columns:56px 120px minmax(0,1fr)}
+.rate>span{padding:8px 0;border-top:1px solid var(--line)}
+.rate>.h{border-top:0;color:var(--fg-mute);font-size:12px;padding:6px 0 4px}
+.rate .k{font-family:var(--mono);font-size:12px;color:var(--fg-mute)}
+.rate .v{color:var(--fg-dim)}
+.rate b{font-weight:500}
+.card{background:var(--canvas);border-radius:10px;padding:12px 14px}
+.card h4{margin:0 0 8px;font-size:12px;font-weight:500;color:var(--fg-mute)}
+.kv{display:grid;grid-template-columns:28px minmax(0,1fr);gap:6px 10px}
+.kv .k{color:var(--fg-mute);font-family:var(--mono);font-size:12px}
+.kv .v{color:var(--fg-dim)}
+.kv .v b{color:var(--fg);font-weight:500}
+.lucky{color:var(--aware)}
+
+/* findings */
+.fd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:10px 12px;border-radius:9px}
+.fd+.fd{border-top:1px solid var(--line)}
+.fd .k{color:var(--fg-mute);font-size:12px;margin-top:1px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--line-2);background:transparent;color:var(--fg);font:500 12px var(--sans);white-space:nowrap}
+.btn.solid{background:var(--raised);border-color:transparent}
+.btn.primary{background:var(--fg);color:var(--canvas);border-color:var(--fg);height:32px;padding:0 16px;font-weight:600}
+.btn.dis{opacity:.35}
+.btn.done{color:var(--fg-mute);border-color:transparent}
+.tally{color:var(--fg-mute);font-size:12px;padding:12px 12px 0;display:flex;flex-wrap:wrap;gap:4px 16px}
+.tally b{color:var(--fg-dim);font-weight:500;font-variant-numeric:tabular-nums}
+.tally span{white-space:nowrap}
+.so-toggle{display:flex;align-items:center;gap:6px;color:var(--fg-dim);padding:12px 12px 0}
+.so-toggle a{color:var(--fg);text-decoration:underline;text-underline-offset:3px}
+.so{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}
+.so .t{color:var(--fg)}
+.so .s{color:var(--fg-mute);font-size:12px}
+.editor{background:var(--canvas);border-radius:10px;box-shadow:inset 0 0 0 1px var(--line-2);padding:14px;display:flex;flex-direction:column;gap:12px}
+.editor .from{color:var(--fg-mute);font-size:12px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{color:var(--fg-dim);font-size:12px}
+.field label span{color:var(--fg-mute)}
+.input{background:var(--raised);border-radius:8px;padding:9px 12px;color:var(--fg);border:1px solid var(--line)}
+.input.mono{font-family:var(--mono);font-size:12px}
+.editor .acts{display:flex;justify-content:flex-end;gap:8px}
+
+/* land bar */
+.land{margin-top:auto;border-top:1px solid var(--line-2);padding:14px 28px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center}
+.land .refs{display:flex;align-items:center;gap:10px;color:var(--fg-dim);flex-wrap:wrap}
+.land .refs .ref{display:inline-flex;align-items:center;gap:6px}
+.land .refs .ref code{color:var(--fg)}
+.land .refs .arr{color:var(--fg-mute)}
+.land .sub{grid-column:1;color:var(--fg-mute);font-size:12px}
+.land .msg{grid-column:1;display:flex;align-items:baseline;gap:8px;color:var(--fg)}
+.land .msg.ny{color:color-mix(in srgb,var(--needs-you) 55%,var(--fg-dim))}
+.dot{width:7px;height:7px;border-radius:50%;flex:none}
+.dot.ny{background:var(--needs-you);box-shadow:0 0 0 3px rgba(242,120,92,.15)}
+.dot.ok{background:var(--fg)}
+.dot.mute{background:var(--fg-mute)}
+.land .act{grid-row:1 / span 3;grid-column:2}
+.states{display:flex;flex-direction:column;background:var(--sheet);border:1px solid var(--line-2);border-radius:10px;padding:8px 0}
+.states .land{margin:0}
+.states .lbl{color:var(--fg-mute);font-size:12px;padding:14px 28px 0}
+.states .lbl+.land{border-top:0;padding-top:6px}
+.states .land+.lbl{border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="page">
+
+<div class="intro">
+  <h1>After-run review</h1>
+  <p>How S6's review behaves inside S1's screen 4 layout: a wide sheet over the ended run that reads as a debrief. Everything on it is a count or a fact fLeetor already keeps. No agent writes it and nothing is scored. Example data.</p>
+</div>
+
+<section class="screen">
+  <h2>A run with an order</h2>
+  <p class="cap">The default view after a run ends.</p>
+  <div class="row">
+  <div class="win">
+    <div class="top"><span class="lights"><i></i><i></i><i></i></span><span class="app">fLeetor</span><span class="crumb">parser-config</span></div>
+    <div class="body">
+      <aside class="side">
+                <div class="grp">Projects</div>
+        <div class="item">parser-config</div>
+        <div class="item on">Relaxed JSON configs<span class="when">2h</span></div>
+        <div class="item">Error spans<span class="when">4d</span></div>
+        <div class="spring"></div>
+        <div class="item">Scoreboard</div>
+        <div class="item">Settings</div>
+      </aside>
+      <div class="orch"><div class="b"></div><div class="b"></div></div>
+      <div class="sheet">
+        <div class="sh-top"><h3>Relaxed JSON configs</h3><span class="meta">Ended 23:10, ran 2 h 14 m with 4 seats</span><span class="x btn" style="border-color:transparent;color:var(--fg-dim)">Close</span></div>
+        <div class="sh-body">
+
+          <div>
+            <p class="grp-h">The order</p>
+            <dl class="intent">
+              <dt>Purpose</dt><dd>Config files stop failing on hand-written JSON.</dd>
+              <dt>End state</dt><dd>A config with trailing commas, comments or duplicate keys either loads, or fails with a file and line.</dd>
+              <dt>Check</dt><dd><code>cargo test -p parser &amp;&amp; ./scripts/config-smoke.sh</code></dd>
+              <dt>Predicted</dt><dd>Three parser changes, no API change. Only error.rs is shared.</dd>
+              <dt>Amended</dt><dd class="amend">Twice: YAML support dropped, duplicate keys moved to worker-4.</dd>
+            </dl>
+          </div>
+
+          <div>
+            <p class="grp-h">Order against outcome<span>2 of 3 blocks have a passing receipt. The order's own check never ran.</span></p>
+            <div class="list">
+              <div class="li"><div><div class="t">The order's own check</div><div class="s">No receipt ran this command. Its first half ran on #14 and passed.</div></div></div>
+              <div class="li"><div><div class="t">Trailing commas and comments parse</div><div class="s"><span class="chip"><code>cargo test -p parser</code><span class="ex">exit 0</span><span class="sha">1d6e9a0</span></span>#14 and #16, in integration</div></div></div>
+              <div class="li"><div><div class="t">Errors name the file and line</div><div class="s"><span class="chip"><code>cargo test -p parser error</code><span class="ex">exit 0</span><span class="sha">c3a91b2</span></span>#15, in integration</div></div></div>
+              <div class="li gap"><div><div class="t">Duplicate keys are reported</div><div class="s">#17 was still in progress with worker-4 when the run ended.</div></div></div>
+            </div>
+          </div>
+
+          <div>
+            <p class="grp-h">Outcome and process, side by side</p>
+            <div class="rate"><span class="h"></span><span class="h">Outcome</span><span class="h">Process</span>
+              <span class="k">Check</span><span class="lucky">Not run</span><span class="v">The parts ran separately, never the whole command.</span>
+              <span class="k">B1</span><span><b>Passed</b></span><span class="v">Clean</span>
+              <span class="k">B2</span><span><b>Passed</b></span><span class="v"><span class="lucky">Lucky pass.</span> One rework round, and worker-3 changed the same file.</span>
+              <span class="k">B3</span><span class="v">Gap</span><span class="v">Never closed. The seat was quiet for 41 m.</span>
+            </div>
+          </div>
+
+          <div>
+            <p class="grp-h">Findings</p>
+            <div class="fd"><div>#15 failed its check once (exit 101), then passed.<div class="k">Rework</div></div><span class="btn">Make standing order</span></div>
+            <div class="fd"><div>worker-1 and worker-3 both changed <code>src/parser/error.rs</code>.<div class="k">Duplicated files</div></div><span class="btn">Make standing order</span></div>
+            <div class="fd"><div>worker-4 went quiet for 41 m while holding #17.<div class="k">Silent seat</div></div><span class="btn">Make standing order</span></div>
+            <div class="fd"><div>#19 "Bump serde" doesn't match any block in the order.<div class="k">Outside the order</div></div><span class="btn">Make standing order</span></div>
+            <div class="tally"><span>Rework <b>1</b></span><span>Your interventions <b>3</b></span><span>Never closed <b>1</b></span><span>Duplicated files <b>1</b></span><span>Silent seats <b>1</b></span><span>Claims without a receipt <b>0</b></span><span>Outside the order <b>1</b></span></div>
+            <div class="so-toggle">1 standing order for parser-config. <a>Show</a></div>
+          </div>
+
+        </div>
+        <div class="land">
+          <div class="refs"><span class="ref"><code>s1/integration</code></span><span class="arr">into</span><span class="ref"><code>main</code></span><span class="arr">in your folder</span></div>
+          <span class="act btn primary">Land to trunk</span>
+          <div class="msg">No conflicts predicted. 5 commits from #14, #15 and #16, touching 6 files.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <p><b>The order</b> opens the sheet, so the debrief starts with what was supposed to happen. It's an addition to S1's wireframe.</p>
+    <p><b>Order against outcome</b> shows the evidence for each line: a receipt, or why there is none. The verdict lives in the next section, so it isn't said twice. The order's own check counts only if a receipt ran that exact command and it exited 0. Each block is matched to tasks by exact outcome text and shows its receipt, or a named gap. A gap is the row outlined in gold, the "worth knowing" colour, because nothing waits on you once the run has ended.</p>
+    <p><b>Outcome and process</b> are rated separately, so a pass that had problems along the way shows as a lucky pass.</p>
+    <p><b>Findings</b> are one row per thing that happened, each with one action. The counts underneath include zeros. Interventions are your messages to seats plus the needs-you items you answered.</p>
+    <p><b>Land</b> is the only primary button. Your folder's git isn't touched until you press it.</p>
+  </div>
+  </div>
+</section>
+
+<section class="screen">
+  <h2>Making a standing order</h2>
+  <p class="cap">A finding becomes an instruction the next order carries.</p>
+  <div class="row">
+  <div class="win">
+    <div class="sheet" style="min-height:0">
+      <div class="sh-body" style="padding-top:24px">
+        <div>
+          <p class="grp-h">Findings</p>
+          <div class="editor">
+            <div class="from">From: #15 failed its check once (exit 101), then passed.</div>
+            <div class="field"><label>Standing order</label><div class="input">Run the task's check before claiming it with fleet done.</div></div>
+            <div class="field"><label>Check <span>optional</span></label><div class="input mono">cargo test -p parser</div></div>
+            <div class="acts"><span class="btn" style="border-color:transparent">Cancel</span><span class="btn solid">Save standing order</span></div>
+          </div>
+          <div class="fd"><div>worker-1 and worker-3 both changed <code>src/parser/error.rs</code>.<div class="k">Duplicated files</div></div><span class="btn">Make standing order</span></div>
+          <div class="fd"><div>worker-4 went quiet for 41 m while holding #17.<div class="k">Silent seat</div></div><span class="btn done">Saved</span></div>
+          <div class="so-toggle">2 standing orders for parser-config. <a>Hide</a></div>
+          <div class="so"><div class="t">Run the parser suite before fleet done.</div><span class="btn" style="border-color:transparent;color:var(--fg-dim)">Retire</span><div class="s"><code>cargo test -p parser</code>, from the 12-19 run</div></div>
+          <div class="so"><div class="t">A seat holding a task that goes quiet for 20 m posts a status note.</div><span class="btn" style="border-color:transparent;color:var(--fg-dim)">Retire</span><div class="s">From this run, no check</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <p><b>The text starts from a template</b> for that kind of finding, never from an agent, and you edit it before saving.</p>
+    <p><b>A check is optional</b> but preferred: a command a worker can run.</p>
+    <p><b>Standing orders</b> expand in place, with Retire on each. Retiring one keeps the record but leaves it out of future orders. This is an addition to S1's wireframe.</p>
+  </div>
+  </div>
+</section>
+
+<section class="screen">
+  <h2>Land, in every state</h2>
+  <p class="cap">The prediction runs when the sheet opens and again when you press Land.</p>
+  <div class="row">
+  <div class="states">
+    <div class="lbl">Ready</div>
+    <div class="land"><div class="refs"><span class="ref"><code>s1/integration</code></span><span class="arr">into</span><span class="ref"><code>main</code></span></div><span class="act btn primary">Land to trunk</span><div class="msg">No conflicts predicted. 5 commits, 6 files.</div></div>
+    <div class="lbl">Conflict predicted</div>
+    <div class="land"><div class="msg ny">Landing would conflict in 2 files.</div><span class="act btn primary dis">Land to trunk</span><div class="sub"><code>src/parser/comments.rs</code>, <code>tests/parser_comments.rs</code>. Resolve the conflict in main, or ask orch to resolve it in the fleet, then reopen this sheet.</div></div>
+    <div class="lbl">Uncommitted changes</div>
+    <div class="land"><div class="msg ny">main has uncommitted changes in 3 files.</div><span class="act btn primary dis">Land to trunk</span><div class="sub">Commit or stash them first. Land never touches uncommitted work.</div></div>
+    <div class="lbl">Wrong branch</div>
+    <div class="land"><div class="msg ny">Your folder is on a detached HEAD.</div><span class="act btn primary dis">Land to trunk</span><div class="sub">Check out the branch you want to land into, then reopen this sheet.</div></div>
+    <div class="lbl">Git disagreed with the prediction</div>
+    <div class="land"><div class="msg ny">Git hit a conflict the prediction missed.</div><span class="act btn primary dis">Land to trunk</span><div class="sub">The merge was aborted. main is still at <code>4d1e07a</code>.</div></div>
+    <div class="lbl">Can't predict</div>
+    <div class="land"><div class="msg ny">The fleet's clone is gone, so there's nothing to land from.</div><span class="act btn primary dis">Land to trunk</span><div class="sub">Land needs a prediction it could actually run.</div></div>
+    <div class="lbl">Landed</div>
+    <div class="land"><div class="msg">Landed 5 commits into main as <code>b81c3e9</code>.</div><span class="act"></span><div class="sub">To undo, if nothing has landed since, run <code>git reset --hard 4d1e07a</code> in your folder.</div></div>
+    <div class="lbl">Nothing to land</div>
+    <div class="land"><div class="msg">main already has everything this fleet integrated.</div></div>
+    <div class="lbl">An older run</div>
+    <div class="land"><div class="msg">This fleet has a newer run. Land from that run's review, since it includes this work.</div></div>
+  </div>
+  <div class="notes">
+    <p><b>Refusals</b> state the reason in coral, the needs-you colour, because each one waits on you. The button stays visible but disabled.</p>
+    <p><b>The prediction</b> compares your folder's trunk with the fleet's integration branch in its clone. Nothing is fetched until you press Land.</p>
+    <p><b>Git is the record.</b> The merge commit is all Land leaves behind.</p>
+  </div>
+  </div>
+</section>
+
+<section class="screen">
+  <h2>A run with no order</h2>
+  <p class="cap">Every run archived before orders existed.</p>
+  <div class="row">
+  <div class="win">
+    <div class="sheet" style="min-height:0">
+      <div class="sh-top"><h3>Run of 8 December</h3><span class="meta">Ended 10:02, ran 48 m with 2 seats</span></div>
+      <div class="sh-body">
+        <div>
+          <p class="grp-h">The order</p>
+          <div class="intent" style="display:block;color:var(--fg-dim)">This run had no order, so its goals stand in for the end state.</div>
+        </div>
+        <div>
+          <p class="grp-h">Goals against outcome</p>
+          <div class="list">
+            <div class="li"><div><div class="t">Parser accepts relaxed JSON</div><div class="s"><span class="chip">3 receipts<span class="ex">exit 0</span></span>Handoff with 3 lines of evidence</div></div></div>
+            <div class="li gap"><div><div class="t">Config path may be relative</div><div class="s">The goal was closed, but #18 has no receipt.</div></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="land"><div class="msg">This fleet has a newer run. Land from that run's review.</div></div>
+    </div>
+  </div>
+  <div class="notes"><p><b>Goals stand in</b> for blocks, each judged by its handoff and its tasks' receipts. The rest of the sheet works the same way.</p></div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

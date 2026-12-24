@@ -154,6 +154,7 @@ pub const CLAUDE_CODE_SPEC: HarnessSpec = HarnessSpec {
         write_tools: &["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit"],
         hook_file: guardrail::HOOK_FILE,
         settings_in_worktree: false,
+        guards_the_operators_seat: true,
     },
 
     // 8 — outbound reachability. No seatbelt, so the socket is simply reachable.

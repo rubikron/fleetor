@@ -68,6 +68,7 @@ function RunRow({
   onRename,
   onDelete,
   onSave,
+  onReview,
 }: {
   run: RunRecord;
   /// A launch is in flight, so a second click would queue another behind it.
@@ -81,6 +82,7 @@ function RunRow({
   onRename: (label: string) => void;
   onDelete: () => void;
   onSave: () => void;
+  onReview: () => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -192,6 +194,9 @@ function RunRow({
           </>
         ) : (
           <>
+            <button className="run__act" onClick={onReview} title="Read the after-run review">
+              Review
+            </button>
             <button className="run__act" onClick={onSave} title="Save this session's log as JSON">
               Export
             </button>
@@ -213,9 +218,11 @@ export function RunHistory({
   launching,
   onOpen,
   onShowFleet,
+  onReview,
 }: {
   runs: RunsView;
   launching: boolean;
+  onReview: (run: RunRecord) => void;
   /// Reopen this run: a launch, which lands the operator in its panes (D-099).
   onOpen: (id: string) => void;
   onShowFleet: () => void;
@@ -269,6 +276,7 @@ export function RunHistory({
               onRename={(label) => void runs.rename(run.id, label)}
               onDelete={() => void runs.remove(run.id)}
               onSave={() => void runs.save(run.id)}
+              onReview={() => onReview(run)}
             />
           ))}
         </ul>
