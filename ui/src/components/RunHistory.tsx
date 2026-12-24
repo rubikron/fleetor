@@ -44,8 +44,8 @@ function meta(run: RunRecord, counts: RunCounts | undefined, project?: string | 
           when(run.started_ms),
           span(run),
           run.reopened > 0 ? plural(run.reopened + 1, "sitting") : null,
-          counts ? `${counts.done} done` : null,
-          counts && !run.cannot_reopen ? `${counts.open} open` : null,
+          counts?.done ? `${counts.done} done` : null,
+          counts?.open && !run.cannot_reopen ? `${counts.open} open` : null,
           run.landed ? "landed" : null,
         ];
   if (run.target && project && run.target !== project) parts.push(run.target);

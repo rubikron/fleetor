@@ -104,6 +104,10 @@ fn a_history_row_that_cannot_reopen_offers_no_open() {
         rows.iter().find(|r| r.contains("own copy of the repo")).expect("the pre-clone row");
     assert!(!closed.contains(">Open<"), "{closed}");
     assert!(closed.contains("Its log and transcripts are intact"));
+    assert!(
+        closed.contains(">2 done · can’t reopen<"),
+        "zero counts drop; the row says why: {closed}"
+    );
     let open = rows.iter().find(|r| r.contains("Fuzz target")).unwrap();
     assert!(open.contains(">Open<") && open.contains("3 done · 1 open · landed"), "{open}");
     assert!(

@@ -35,13 +35,18 @@ function rowDate(run: RunRecord): string {
   return ms == null ? "" : new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-const rowTitle = (run: RunRecord) =>
-  (goalTitle(run.label, run.target) || run.id) + (run.cannot_reopen ? ` · can’t reopen: ${run.cannot_reopen}` : "");
+const rowTitle = (run: RunRecord) => goalTitle(run.label, run.target) || run.id;
 
+/// Counts that are zero say nothing, so they are left out.
 function rowCounts(run: RunRecord, c?: RunCounts): string {
-  if (!c) return "";
-  const counts = run.cannot_reopen ? `${c.done} done` : `${c.done} done · ${c.open} open`;
-  return run.landed ? `${counts} · landed` : counts;
+  return [
+    c?.done ? `${c.done} done` : null,
+    c?.open && !run.cannot_reopen ? `${c.open} open` : null,
+    run.landed ? "landed" : null,
+    run.cannot_reopen ? "can’t reopen" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export function ReturningHome({
@@ -139,12 +144,17 @@ export function ReturningHome({
               <li key={run.id} className={`history-row${run.cannot_reopen ? " history-row--closed" : ""}`}>
                 <span
                   className="history-row__title"
-                  title={rowTitle(run) + (run.cannot_reopen ? ". Its log and transcripts are intact." : "")}
+                  title={rowTitle(run)}
                 >
                   {rowTitle(run)}
                 </span>
                 <span className="history-row__meta mono">{rowDate(run)}</span>
-                <span className="history-row__meta mono">{rowCounts(run, counts[run.id])}</span>
+                <span
+                  className="history-row__meta mono"
+                  title={run.cannot_reopen ? `Can’t reopen: ${run.cannot_reopen}. Its log and transcripts are intact.` : undefined}
+                >
+                  {rowCounts(run, counts[run.id])}
+                </span>
                 <span className="history-row__actions">
                   {!run.cannot_reopen && run.state === "archived" && (
                     <button className="btn" onClick={() => onContinue(run.id)} disabled={launching}>
