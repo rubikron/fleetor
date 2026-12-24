@@ -2656,7 +2656,11 @@ button.homepage__run:disabled { cursor: default; }
 }
 .rail__all:hover { color: var(--fg-dim); }
 .sidebar--collapsed .rail__project,
-.sidebar--collapsed .rail__runs { display: none; }
+.sidebar--collapsed .rail__run:not(.rail__run--live),
+.sidebar--collapsed .rail__all,
+.sidebar--collapsed .rail__run-label,
+.sidebar--collapsed .rail__run-time { display: none; }
+.sidebar--collapsed .rail__run--live { justify-content: center; padding-inline: 0; }
 
 .canvas {
   flex: 1 1 auto;
@@ -2761,3 +2765,9 @@ button.homepage__run:disabled { cursor: default; }
   border-radius: var(--radius);
   padding: 0.25rem 0.5rem;
 }
+/* A narrow column keeps the pane head on one line; the model truncates first. */
+.pane__head { flex-wrap: nowrap; min-width: 0; }
+.pane__head > * { flex-shrink: 0; white-space: nowrap; }
+.pane__head .pane__harness { flex-shrink: 1; overflow: hidden; }
+.pane__head .pane__meta { overflow: hidden; text-overflow: ellipsis; }
+.sidebar--collapsed .rail__run--live .nav__count--attention { opacity: 1; transition: var(--transition-label-in); }

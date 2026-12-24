@@ -165,6 +165,12 @@ export function App() {
     [openSheet, closeSheets],
   );
 
+  // The rail is an icon strip while a fleet runs and full on Home (D-302); ⌘B still toggles.
+  const setRail = sidebar.set;
+  useEffect(() => {
+    setRail(view === "fleet");
+  }, [view, setRail]);
+
   // A pane that moved between slots refits on the next resize (L8).
   useEffect(() => {
     const id = window.setTimeout(() => window.dispatchEvent(new Event("resize")), 0);
