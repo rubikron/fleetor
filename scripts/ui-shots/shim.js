@@ -75,6 +75,9 @@
       launched = true;
       return { latest_seq: fx.feed.length };
     },
+    run_review: () => fx.review,
+    land_preview: () => fx.landStates[q.get("land") || (view === "review-land" ? "conflict" : "ready")],
+    standing_orders_list: () => fx.standing,
     runs_list: () => (launched ? fx.runs : fx.runs.filter((r) => r.state !== "running")),
     run_events: () => [],
     run_rename: () => null,
@@ -270,6 +273,8 @@
     tasks: "Tasks",
     integration: "Integration",
     history: "History",
+    review: "History",
+    "review-land": "History",
     scoreboard: "Scoreboard",
     "tasks-bygoal": "Tasks",
     "tasks-empty": "Tasks",
@@ -291,7 +296,7 @@
       document.querySelector(".homepage__start, .start__primary").click();
       await until(() => document.querySelector(".terminal-host"), "launch");
       await wait(600);
-      const rail = view.startsWith("task-") || view === "task" ? "tasks" : view;
+      const rail = view.startsWith("task-") || view === "task" ? "tasks" : view.startsWith("review") ? "history" : view;
       const byGoal = view === "tasks-bygoal" || view === "tasksall" || view === "taskdone" || view === "task" || view.startsWith("task-");
       const allTab = () => byText(".task-tab", "All 6") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("All"));
       if (rail === "home") (await until(() => document.querySelector(".rail__project"), "the project row")).click();
@@ -321,6 +326,14 @@
         row.click();
         if (view === "task-actions") (await until(() => document.querySelector(".chain__acts-line"), "the actions line")).click();
         else await until(() => document.querySelector(".chain__entry--actions"), "the actions line");
+      }
+      if (view.startsWith("review")) {
+        (await until(() => byText(".run__act", "Review"), "a Review button")).click();
+        await until(() => document.querySelector(".sheet .rv-finding"), "the review");
+        if (view === "review-land") {
+          (await until(() => byText(".sheet .rv-btn", "Make standing order"), "Make standing order")).click();
+          await until(() => document.querySelector(".sheet .land--refused"), "a refused Land");
+        }
       }
       if (view === "task") {
         const row = await until(() => document.querySelector(".task-row:not(.task-row--goal)"), "a task row");

@@ -12,7 +12,7 @@ Every choice belongs to one of three tiers. When in doubt about which tier somet
 
 ### Tier 1 — Invariants. Ask before violating.
 
-1. **The repo-boundary test.** `rm -rf ~/.fleetor && git worktree prune` leaves the user's repo untouched, minus kept feature branches. FLEETOR writes only application code, only on feature branches. Never `CLAUDE.md`, never trunk.
+1. **The repo-boundary test.** `rm -rf ~/.fleetor && git worktree prune` leaves the user's repo untouched, minus kept feature branches. FLEETOR writes only application code, only on feature branches. Never `CLAUDE.md`, never trunk on its own: the operator's Land action is the one write to trunk (D-400).
 2. **Every agent is a real, unmodified Claude Code process.** The harness lives around CC — pty, environment, system prompt. Never fork or patch CC itself.
 3. **Every pane is a real interactive TUI.** Not just the orchestrator. Chat, plan mode, skills and slash commands work because each pane genuinely is `claude`. This is what removed the supervisor, the mail queue, the turn-boundary machinery and the Stop hook in one go — a live TUI is always writable.
 4. **Nothing may sit between `fleet send` and the target pty that can delay, refuse, reorder, drop or silently alter a message.** No queue, no idle guard, no retry, no backoff, no rate limiter, no deadline — including on the CLI's own call. A ceiling cannot cancel a delivery already in flight, so all it can do is report failure for a message that then arrives, which makes the model resend and makes the log lie. Waiting forever is the honest failure (D-034).

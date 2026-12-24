@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { NeedsYouItem } from "./needsYou";
 import type { ChatAnswer, ChatCursor } from "./chat";
+import type { LandState, Review, StandingOrderEntry, StandingOrdersView } from "./review";
 import {
   paneKey,
   type Attention,
@@ -264,6 +265,34 @@ export function listRuns(): Promise<RunRecord[]> {
 /// does, so the History views can be fed by the identical splitting logic.
 export function runEvents(id: string, after = 0): Promise<FleetEvent[]> {
   return invoke<FleetEvent[]>("run_events", { id, after });
+}
+
+/// The after-run review of one archived run (WP-45): counts and facts, written by no agent.
+export function runReview(id: string): Promise<Review> {
+  return invoke<Review>("run_review", { id });
+}
+
+/// What Land would do for an archived run (D-401). Reads only.
+export function landPreview(id: string): Promise<LandState> {
+  return invoke<LandState>("land_preview", { id });
+}
+
+/// The operator's Land press: the one write to their trunk (D-400).
+export function landRun(id: string): Promise<LandState> {
+  return invoke<LandState>("land_run", { id });
+}
+
+/// The standing orders of the project run `id` was against (D-404).
+export function standingOrders(id: string): Promise<StandingOrdersView> {
+  return invoke<StandingOrdersView>("standing_orders_list", { id });
+}
+
+export function addStandingOrder(id: string, text: string, check: string | null): Promise<StandingOrderEntry> {
+  return invoke<StandingOrderEntry>("standing_order_add", { id, text, check });
+}
+
+export function retireStandingOrder(id: string, order: string): Promise<void> {
+  return invoke("standing_order_retire", { id, order });
 }
 
 /// Give a run a name that means something. The only mutable thing about an archive.
