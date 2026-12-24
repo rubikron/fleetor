@@ -44,7 +44,9 @@ fn intent(purpose: Option<&str>, end_state: Option<&str>) -> OrderAction {
 }
 
 async fn ready(f: &Fixture) {
-    act(f, PaneId::Operator, intent(Some("Fix the space crash."), Some("Paths with spaces open."))).await.unwrap();
+    act(f, PaneId::Operator, intent(Some("Fix the space crash."), Some("Paths with spaces open.")))
+        .await
+        .unwrap();
     act(f, PaneId::Orch, draft(SMALL)).await.unwrap();
 }
 
@@ -54,7 +56,11 @@ async fn drafts_are_numbered_and_logged() {
     assert_eq!(act(&f, PaneId::Orch, draft(SMALL)).await.unwrap().draft, Some(1));
     let view = act(&f, PaneId::Orch, draft(SMALL)).await.unwrap();
     assert_eq!((view.draft, view.status), (Some(2), OrderStatus::Drafting));
-    let drafted = f.store.events_since(0).unwrap().into_iter()
+    let drafted = f
+        .store
+        .events_since(0)
+        .unwrap()
+        .into_iter()
         .filter(|(_, e)| matches!(e, FleetEvent::OrderDrafted { .. }))
         .count();
     assert_eq!(drafted, 2);
@@ -92,9 +98,18 @@ async fn operator_acts_are_refused_from_panes() {
     let f = fixture();
     ready(&f).await;
     for pane in [PaneId::Orch, PaneId::Worker(1)] {
-        assert!(act(&f, pane, intent(Some("x"), None)).await.unwrap_err().contains("only the operator"));
-        assert!(act(&f, pane, OrderAction::Approve { draft: None }).await.unwrap_err().contains("only the operator"));
-        assert!(act(&f, pane, OrderAction::Shelve).await.unwrap_err().contains("only the operator"));
+        assert!(act(&f, pane, intent(Some("x"), None))
+            .await
+            .unwrap_err()
+            .contains("only the operator"));
+        assert!(act(&f, pane, OrderAction::Approve { draft: None })
+            .await
+            .unwrap_err()
+            .contains("only the operator"));
+        assert!(act(&f, pane, OrderAction::Shelve)
+            .await
+            .unwrap_err()
+            .contains("only the operator"));
     }
 }
 
@@ -105,19 +120,22 @@ async fn approve_needs_a_complete_current_draft() {
     assert!(none.contains("no draft"), "{none}");
 
     act(&f, PaneId::Orch, draft(SMALL)).await.unwrap();
-    let missing = act(&f, PaneId::Operator, OrderAction::Approve { draft: Some(1) }).await.unwrap_err();
+    let missing =
+        act(&f, PaneId::Operator, OrderAction::Approve { draft: Some(1) }).await.unwrap_err();
     assert!(missing.contains("purpose, end state"), "{missing}");
 
     act(&f, PaneId::Operator, intent(Some("Fix it."), Some("It works."))).await.unwrap();
     act(&f, PaneId::Orch, draft(SMALL)).await.unwrap();
-    let stale = act(&f, PaneId::Operator, OrderAction::Approve { draft: Some(1) }).await.unwrap_err();
+    let stale =
+        act(&f, PaneId::Operator, OrderAction::Approve { draft: Some(1) }).await.unwrap_err();
     assert!(stale.contains("latest is 2"), "{stale}");
 
     let view = act(&f, PaneId::Operator, OrderAction::Approve { draft: Some(2) }).await.unwrap();
     assert_eq!(view.status, OrderStatus::Approved);
     assert_eq!(view.approved.map(|a| a.draft), Some(2));
-    let approved = f.store.events_since(0).unwrap().into_iter()
-        .any(|(_, e)| matches!(e, FleetEvent::OrderApproved { draft: 2, from: PaneId::Operator, .. }));
+    let approved = f.store.events_since(0).unwrap().into_iter().any(|(_, e)| {
+        matches!(e, FleetEvent::OrderApproved { draft: 2, from: PaneId::Operator, .. })
+    });
     assert!(approved);
 }
 
@@ -127,14 +145,20 @@ async fn an_approved_order_takes_no_drafts_or_second_approval() {
     ready(&f).await;
     act(&f, PaneId::Operator, OrderAction::Approve { draft: None }).await.unwrap();
     assert!(act(&f, PaneId::Orch, draft(SMALL)).await.unwrap_err().contains("amendment"));
-    assert!(act(&f, PaneId::Operator, OrderAction::Approve { draft: None }).await.unwrap_err().contains("already approved"));
+    assert!(act(&f, PaneId::Operator, OrderAction::Approve { draft: None })
+        .await
+        .unwrap_err()
+        .contains("already approved"));
 }
 
 #[tokio::test]
 async fn shelve_closes_the_goal_once() {
     let f = fixture();
     ready(&f).await;
-    assert_eq!(act(&f, PaneId::Operator, OrderAction::Shelve).await.unwrap().status, OrderStatus::Shelved);
+    assert_eq!(
+        act(&f, PaneId::Operator, OrderAction::Shelve).await.unwrap().status,
+        OrderStatus::Shelved
+    );
     assert!(act(&f, PaneId::Operator, OrderAction::Shelve).await.is_err());
     assert!(act(&f, PaneId::Orch, draft(SMALL)).await.unwrap_err().contains("shelved"));
 }
@@ -167,8 +191,13 @@ async fn order_md_is_regenerated_private_and_reads_back_as_a_draft() {
     let store = Arc::new(SqliteStore::open_in_memory().unwrap());
     let (tx, _rx) = mpsc::unbounded_channel();
     let file = dir.join("order.md");
-    let hub = Hub::new(store, tx).with_order(OrderPaths { file: file.clone(), standing: Some(standing) });
-    let f = Fixture { hub, store: Arc::new(SqliteStore::open_in_memory().unwrap()), _app: mpsc::unbounded_channel().1 };
+    let hub =
+        Hub::new(store, tx).with_order(OrderPaths { file: file.clone(), standing: Some(standing) });
+    let f = Fixture {
+        hub,
+        store: Arc::new(SqliteStore::open_in_memory().unwrap()),
+        _app: mpsc::unbounded_channel().1,
+    };
 
     ready(&f).await;
     let view = act(&f, PaneId::Orch, OrderAction::Show).await.unwrap();
@@ -204,9 +233,16 @@ async fn amendments_need_an_approved_order_orch_seats_and_a_change() {
     let early = act(&f, PaneId::Orch, amend(&[PaneId::Worker(2)], "why", "new")).await.unwrap_err();
     assert!(early.contains("redraft"), "{early}");
     act(&f, PaneId::Operator, OrderAction::Approve { draft: None }).await.unwrap();
-    assert!(act(&f, PaneId::Worker(2), amend(&[PaneId::Worker(2)], "why", "new")).await.unwrap_err().contains("only orch"));
+    assert!(act(&f, PaneId::Worker(2), amend(&[PaneId::Worker(2)], "why", "new"))
+        .await
+        .unwrap_err()
+        .contains("only orch"));
     assert!(act(&f, PaneId::Orch, amend(&[], "why", "new")).await.unwrap_err().contains("--seats"));
-    let unchanged = OrderAction::Amend { seats: vec![PaneId::Worker(2)], note: "why".into(), text: SMALL.into() };
+    let unchanged = OrderAction::Amend {
+        seats: vec![PaneId::Worker(2)],
+        note: "why".into(),
+        text: SMALL.into(),
+    };
     let same = act(&f, PaneId::Orch, unchanged).await;
     assert!(same.unwrap_err().contains("changes nothing"));
 }
@@ -215,15 +251,25 @@ async fn amendments_need_an_approved_order_orch_seats_and_a_change() {
 async fn an_amendment_waits_and_accept_applies_it() {
     let f = fixture();
     approved(&f).await;
-    let view = act(&f, PaneId::Orch, amend(&[PaneId::Worker(2)], "split block", "a1")).await.unwrap();
+    let view =
+        act(&f, PaneId::Orch, amend(&[PaneId::Worker(2)], "split block", "a1")).await.unwrap();
     assert_eq!(view.amendments[0].n, 1);
-    assert_eq!(view.body.check.as_deref(), Some("cargo test paths_with_spaces"), "pending changes nothing");
+    assert_eq!(
+        view.body.check.as_deref(),
+        Some("cargo test paths_with_spaces"),
+        "pending changes nothing"
+    );
 
-    let view = act(&f, PaneId::Orch, amend(&[PaneId::Worker(3)], "better split", "a2")).await.unwrap();
+    let view =
+        act(&f, PaneId::Orch, amend(&[PaneId::Worker(3)], "better split", "a2")).await.unwrap();
     assert_eq!(view.amendments[0].status, fleetor_core::order::AmendmentStatus::Withdrawn);
-    let stale = act(&f, PaneId::Operator, OrderAction::Decide { n: 1, accept: true }).await.unwrap_err();
+    let stale =
+        act(&f, PaneId::Operator, OrderAction::Decide { n: 1, accept: true }).await.unwrap_err();
     assert!(stale.contains("amendment 2 is"), "{stale}");
-    assert!(act(&f, PaneId::Orch, OrderAction::Decide { n: 2, accept: true }).await.unwrap_err().contains("only the operator"));
+    assert!(act(&f, PaneId::Orch, OrderAction::Decide { n: 2, accept: true })
+        .await
+        .unwrap_err()
+        .contains("only the operator"));
 
     let view = act(&f, PaneId::Operator, OrderAction::Decide { n: 2, accept: true }).await.unwrap();
     assert_eq!(view.body.check.as_deref(), Some("a2"));
@@ -235,7 +281,8 @@ async fn a_rejected_amendment_leaves_the_order() {
     let f = fixture();
     approved(&f).await;
     act(&f, PaneId::Orch, amend(&[PaneId::Worker(2)], "why", "a1")).await.unwrap();
-    let view = act(&f, PaneId::Operator, OrderAction::Decide { n: 1, accept: false }).await.unwrap();
+    let view =
+        act(&f, PaneId::Operator, OrderAction::Decide { n: 1, accept: false }).await.unwrap();
     assert_eq!(view.body.check.as_deref(), Some("cargo test paths_with_spaces"));
 }
 
@@ -243,7 +290,9 @@ async fn a_rejected_amendment_leaves_the_order() {
 async fn the_operators_intent_edit_after_approval_is_their_own_amendment() {
     let f = fixture();
     approved(&f).await;
-    let view = act(&f, PaneId::Operator, intent(None, Some("Paths with spaces and tabs open."))).await.unwrap();
+    let view = act(&f, PaneId::Operator, intent(None, Some("Paths with spaces and tabs open.")))
+        .await
+        .unwrap();
     assert_eq!(view.intent.end_state.as_deref(), Some("Paths with spaces and tabs open."));
     assert_eq!(view.amendments[0].from, "operator");
     assert_eq!(view.amendments[0].status, fleetor_core::order::AmendmentStatus::Accepted);

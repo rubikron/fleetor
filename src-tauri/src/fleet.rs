@@ -32,8 +32,8 @@ use std::sync::{Arc, Mutex};
 
 use fleetor_core::brief::Startup;
 use fleetor_core::event::{FleetEvent, NoticeLevel};
-use fleetor_core::pane::{PaneEntry, PaneId, PaneState};
 use fleetor_core::order::OrderView;
+use fleetor_core::pane::{PaneEntry, PaneId, PaneState};
 use fleetor_core::wire::{Op, OpResult, OrderAction, TaskAction};
 use fleetor_core::Store;
 use fleetor_db::SqliteStore;
@@ -1904,7 +1904,11 @@ pub fn worktree_docs(
 
 /// One of those files' text; refused outside the worktree or through a link.
 #[tauri::command]
-pub fn worktree_doc(state: State<'_, FleetState>, pane: String, path: String) -> Result<String, String> {
+pub fn worktree_doc(
+    state: State<'_, FleetState>,
+    pane: String,
+    path: String,
+) -> Result<String, String> {
     crate::worktree_docs::read(&pane_root(&state, &pane)?, &path)
 }
 
@@ -3113,7 +3117,8 @@ mod tests {
             store.clone(),
             Arc::new(GaugeSources::default()),
         );
-        let (_hub, shutdown) = spawn_hub(&rt, store.clone(), None, app_tx, sock.clone(), registry, None);
+        let (_hub, shutdown) =
+            spawn_hub(&rt, store.clone(), None, app_tx, sock.clone(), registry, None);
 
         let result = rt.block_on(async {
             let transport = UnixTransport::new(&sock);

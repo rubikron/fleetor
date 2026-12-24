@@ -28,6 +28,7 @@
 //! anywhere* — which is the one word `accepted` must never be stretched to
 //! cover (Tier 1.5).
 
+use crate::order::{OrderPaths, OrderSide};
 use anyhow::{Context, Result};
 use fleetor_core::command::Command;
 use fleetor_core::event::FleetEvent;
@@ -36,7 +37,6 @@ use fleetor_core::message::Message;
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState};
 use fleetor_core::task::{self, ChainEntry, Kind, TaskBlock, TaskRecord, TaskStatus};
 use fleetor_core::wire::{Hello, Op, OpResult, Request, Response, TaskAction};
-use crate::order::{OrderPaths, OrderSide};
 use fleetor_core::{ids, Store};
 use fleetor_ipc::{Conn, Transport};
 use std::collections::HashMap;

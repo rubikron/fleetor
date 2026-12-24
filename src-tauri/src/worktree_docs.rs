@@ -43,7 +43,11 @@ pub fn list(root: &Path) -> Vec<DocEntry> {
                 let (Some(kind), Ok(meta)) = (kind(&path), entry.metadata()) else { continue };
                 let Ok(rel) = path.strip_prefix(root) else { continue };
                 found.push(DocEntry {
-                    path: rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"),
+                    path: rel
+                        .components()
+                        .map(|c| c.as_os_str().to_string_lossy())
+                        .collect::<Vec<_>>()
+                        .join("/"),
                     kind,
                     modified_ms: meta
                         .modified()
@@ -114,7 +118,10 @@ mod tests {
             std::fs::write(root.join(skip).join("x.md"), "").unwrap();
         }
         let paths: Vec<_> = list(&root).into_iter().map(|e| (e.path, e.kind)).collect();
-        assert_eq!(paths, [("docs/flow.html".to_string(), "html"), ("README.md".to_string(), "md")]);
+        assert_eq!(
+            paths,
+            [("docs/flow.html".to_string(), "html"), ("README.md".to_string(), "md")]
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 

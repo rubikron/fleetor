@@ -1066,10 +1066,16 @@ mod tests {
     #[test]
     fn the_operator_order_acts_are_hidden() {
         let cli = Cli::try_parse_from(["fleet", "order", "approve", "--draft", "3"]).unwrap();
-        assert!(matches!(cli.command, Command::Order { action: OrderCmd::Approve { draft: Some(3) } }));
-        let cli = Cli::try_parse_from(["fleet", "order", "intent", "--purpose", "p", "--end-state", "e"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Order { action: OrderCmd::Approve { draft: Some(3) } }
+        ));
+        let cli =
+            Cli::try_parse_from(["fleet", "order", "intent", "--purpose", "p", "--end-state", "e"])
+                .unwrap();
         assert!(matches!(cli.command, Command::Order { action: OrderCmd::Intent { .. } }));
-        let order = Cli::command().find_subcommand("order").unwrap().clone().render_help().to_string();
+        let order =
+            Cli::command().find_subcommand("order").unwrap().clone().render_help().to_string();
         assert!(!order.contains("approve") && !order.contains("intent"), "{order}");
     }
 

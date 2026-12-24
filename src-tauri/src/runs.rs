@@ -1826,7 +1826,13 @@ mod tests {
     fn the_order_is_archived_with_its_run_and_leaves_the_live_slot() {
         let root = scratch("order-archive");
         let shell = root.join("_shell");
-        begin(&shell, 1_800_000_000_000, Path::new("/tmp/logstat"), &SessionsId::new("run-1"), None);
+        begin(
+            &shell,
+            1_800_000_000_000,
+            Path::new("/tmp/logstat"),
+            &SessionsId::new("run-1"),
+            None,
+        );
         write_live(&shell, &["take the parser"]);
         std::fs::write(shell.join(ORDER_FILE), "+++\ncheck = \"t\"\n+++\n").unwrap();
         rotate(&shell, &runs_dir(&root), 0);

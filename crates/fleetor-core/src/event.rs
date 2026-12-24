@@ -299,7 +299,12 @@ mod tests {
                 body: None,
                 intent: None,
             },
-            FleetEvent::OrderAmendmentDecided { n: 1, from: PaneId::Operator, at: 6, accepted: true },
+            FleetEvent::OrderAmendmentDecided {
+                n: 1,
+                from: PaneId::Operator,
+                at: 6,
+                accepted: true,
+            },
             FleetEvent::PaneState {
                 pane: PaneId::Worker(2),
                 from: PaneState::Spawning,

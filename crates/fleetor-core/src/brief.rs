@@ -374,8 +374,18 @@ mod tests {
     /// Asserted against literals, not `VERBS`, so this test is the tripwire.
     #[test]
     fn both_briefs_teach_every_cli_verb() {
-        let literals =
-            ["send", "broadcast", "reply", "cmd", "task", "done", "handoff", "order", "roster", "whoami"];
+        let literals = [
+            "send",
+            "broadcast",
+            "reply",
+            "cmd",
+            "task",
+            "done",
+            "handoff",
+            "order",
+            "roster",
+            "whoami",
+        ];
         assert_eq!(
             literals.to_vec(),
             VERBS.to_vec(),

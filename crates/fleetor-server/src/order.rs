@@ -2,7 +2,9 @@
 //! The run log is the record; `order.md` is regenerated after every write.
 
 use fleetor_core::event::FleetEvent;
-use fleetor_core::order::{self, AmendmentStatus, IntentFields, OrderStatus, OrderView, StandingOrder};
+use fleetor_core::order::{
+    self, AmendmentStatus, IntentFields, OrderStatus, OrderView, StandingOrder,
+};
 use fleetor_core::pane::PaneId;
 use fleetor_core::time::now_ms;
 use fleetor_core::wire::{OpResult, OrderAction};
@@ -35,7 +37,12 @@ impl OrderSide {
         }
     }
 
-    fn act(&self, store: &dyn Store, from: PaneId, action: OrderAction) -> Result<OrderView, String> {
+    fn act(
+        &self,
+        store: &dyn Store,
+        from: PaneId,
+        action: OrderAction,
+    ) -> Result<OrderView, String> {
         let current = self.view(store)?;
         let event = match action {
             OrderAction::Show => return Ok(current),
@@ -62,10 +69,13 @@ impl OrderSide {
             OrderAction::Amend { seats, note, text } => amend(&current, from, seats, note, &text)?,
             OrderAction::Decide { n, accept } => {
                 operator_only(from, "decides an amendment")?;
-                let pending = current.amendments.iter().find(|a| a.status == AmendmentStatus::Pending);
+                let pending =
+                    current.amendments.iter().find(|a| a.status == AmendmentStatus::Pending);
                 match pending {
                     Some(a) if a.n == n => {}
-                    Some(a) => return Err(format!("amendment {n} is not pending; amendment {} is", a.n)),
+                    Some(a) => {
+                        return Err(format!("amendment {n} is not pending; amendment {} is", a.n))
+                    }
                     None => return Err(format!("amendment {n} is not pending")),
                 }
                 FleetEvent::OrderAmendmentDecided { n, from, at: now_ms(), accepted: accept }
@@ -109,7 +119,9 @@ fn draft(current: &OrderView, from: PaneId, text: &str) -> Result<FleetEvent, St
         OrderStatus::Approved => {
             return Err("the order is approved; changes now go through an amendment".into())
         }
-        OrderStatus::Shelved => return Err("the goal was shelved; there is nothing to draft".into()),
+        OrderStatus::Shelved => {
+            return Err("the goal was shelved; there is nothing to draft".into())
+        }
         _ => {}
     }
     let parsed = order::parse_draft(text)?;
@@ -191,7 +203,9 @@ fn approve(current: &OrderView, from: PaneId, asked: Option<u64>) -> Result<Flee
     let latest = current.draft.unwrap_or(0);
     if let Some(asked) = asked {
         if asked != latest {
-            return Err(format!("draft {asked} is not the latest (latest is {latest}); read it first"));
+            return Err(format!(
+                "draft {asked} is not the latest (latest is {latest}); read it first"
+            ));
         }
     }
     let missing: Vec<&str> = [

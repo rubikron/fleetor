@@ -2,8 +2,8 @@
 //! Syntax: a TOML header between `+++` lines, then prose under fixed headings.
 //! Contract: `docs/notes/order-schema.md`.
 
-use crate::pane::PaneId;
 use crate::event::FleetEvent;
+use crate::pane::PaneId;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
@@ -214,11 +214,10 @@ pub fn parse_draft(text: &str) -> Result<ParsedDraft, String> {
     if lines[open].trim_end() != "+++" {
         return Err(NO_HEADER.to_string());
     }
-    let close = lines[open + 1..]
-        .iter()
-        .position(|l| l.trim_end() == "+++")
-        .map(|i| open + 1 + i)
-        .ok_or("the `+++` header is never closed: add a `+++` line after the last header key")?;
+    let close =
+        lines[open + 1..].iter().position(|l| l.trim_end() == "+++").map(|i| open + 1 + i).ok_or(
+            "the `+++` header is never closed: add a `+++` line after the last header key",
+        )?;
 
     // Padded so that TOML's line numbers are the file's.
     let toml = "\n".repeat(open + 1) + &lines[open + 1..close].join("\n");
@@ -262,10 +261,9 @@ pub fn parse_draft(text: &str) -> Result<ParsedDraft, String> {
         triggers: header.triggers.into_iter().filter_map(required).collect(),
         suggested_end_state: header.suggest.and_then(|s| clean(s.end_state)),
     };
-    let intent = header.intent.map(|i| IntentFields {
-        purpose: clean(i.purpose),
-        end_state: clean(i.end_state),
-    });
+    let intent = header
+        .intent
+        .map(|i| IntentFields { purpose: clean(i.purpose), end_state: clean(i.end_state) });
     Ok(ParsedDraft { body, intent })
 }
 
@@ -286,9 +284,13 @@ fn sections(lines: &[&str]) -> Result<[Option<String>; 3], String> {
     for line in lines {
         if let Some(name) = line.strip_prefix("## ") {
             let name = name.trim();
-            let i = HEADINGS.iter().position(|h| h.eq_ignore_ascii_case(name)).ok_or_else(|| {
-                format!("unknown heading `## {name}`: allowed are ## {}", HEADINGS.join(", ## "))
-            })?;
+            let i =
+                HEADINGS.iter().position(|h| h.eq_ignore_ascii_case(name)).ok_or_else(|| {
+                    format!(
+                        "unknown heading `## {name}`: allowed are ## {}",
+                        HEADINGS.join(", ## ")
+                    )
+                })?;
             if found[i].is_some() {
                 return Err(format!("heading `## {}` appears twice", HEADINGS[i]));
             }
@@ -752,8 +754,17 @@ two attempts.
             at: 1,
             body: OrderBody { check: Some("old".into()), ..OrderBody::default() },
         };
-        let decided = |n, accepted| FleetEvent::OrderAmendmentDecided { n, from: PaneId::Operator, at: 9, accepted };
-        let events = [drafted.clone(), amended(1, PaneId::Orch, Some("a1")), amended(2, PaneId::Orch, Some("a2"))];
+        let decided = |n, accepted| FleetEvent::OrderAmendmentDecided {
+            n,
+            from: PaneId::Operator,
+            at: 9,
+            accepted,
+        };
+        let events = [
+            drafted.clone(),
+            amended(1, PaneId::Orch, Some("a1")),
+            amended(2, PaneId::Orch, Some("a2")),
+        ];
         let view = fold(&events);
         assert_eq!(view.body.check.as_deref(), Some("old"), "pending changes nothing");
         let status: Vec<_> = view.amendments.iter().map(|a| a.status).collect();
