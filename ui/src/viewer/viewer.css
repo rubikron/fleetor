@@ -104,7 +104,7 @@
   border-radius: 0.2778rem;
   color-scheme: light;
   /* paper stays light in both themes; agent HTML assumes it */
-  background: var(--paper, #fbf8f3);
+  background: var(--paper);
 }
 
 .viewer__md {

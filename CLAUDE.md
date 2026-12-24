@@ -109,6 +109,9 @@ These bind all future work. Read the decision before designing anything near the
   agent by itself; an agent acts only after a message someone sent it.
 - **This repo is public.** Strategy, competitive analysis and business notes never
   go in it; ask where they belong.
+- **D-308: UI changes are verified against the spec.** Every state of a touched
+  screen in `docs/notes/design/prototype.html`, both themes, through
+  `docs/ui-testing.md`'s layers; the PR names the layer for each state.
 
 ## Coding Style
 
