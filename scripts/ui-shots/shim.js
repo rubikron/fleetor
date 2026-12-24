@@ -345,10 +345,10 @@ document.addEventListener("DOMContentLoaded", () => {
       else if (rail === "history") (await until(() => document.querySelector(".rail__all"), "All runs")).click();
       else if (rail === "seat") {
         const want = q.get("seatpane") || "worker-1";
-        (await until(() => [...document.querySelectorAll(".canvas .seat")].find((e) => e.textContent.trim().startsWith(want)), "the seat row " + want)).click();
+        (await until(() => [...document.querySelectorAll(".ctab")].find((e) => e.textContent.trim().startsWith(want)), "the seat tab " + want)).click();
         if (q.get("expand")) {
-          await until(() => document.querySelector(".sheet .chat__work-sum"), "a tool row");
-          for (const sum of document.querySelectorAll(".sheet .chat__work-sum")) sum.click();
+          await until(() => document.querySelector(".seat-view .chat__work-sum"), "a tool row");
+          for (const sum of document.querySelectorAll(".seat-view .chat__work-sum")) sum.click();
         }
       }
       else if (rail !== "terminals") {
@@ -409,9 +409,15 @@ document.addEventListener("DOMContentLoaded", () => {
       await until(() => document.querySelector(".stop-confirm"), "the stop card");
     }
     if (q.get("compose")) {
-      const sel = view === "terminals" ? ".canvas .composer__input" : ".sheet .composer__input";
-      (await until(() => document.querySelector(sel), "the composer")).focus();
+      (await until(() => document.querySelector(".seat-view .composer__input"), "the composer")).focus();
     }
+    // The frame (D-307): `ptab` and `btab` pick the panel's and the strip's tab;
+    // `fold`, `sboff` and `rpoff` fold the strip and hide the side columns.
+    if (q.get("ptab")) (await until(() => byText(".ptab", q.get("ptab")) || [...document.querySelectorAll(".ptab")].find((e) => e.textContent.startsWith(q.get("ptab"))), "the panel tab " + q.get("ptab"))).click();
+    if (q.get("btab")) (await until(() => byText(".btab", q.get("btab")), "the strip tab " + q.get("btab"))).click();
+    if (q.get("fold")) (await until(() => document.querySelector(".btabs .ghost"), "the fold chevron")).click();
+    if (q.get("sboff")) (await until(() => document.querySelector('[aria-label="Hide sidebar (⌘B)"]'), "the sidebar icon")).click();
+    if (q.get("rpoff")) (await until(() => document.querySelector('[aria-label="Hide panel"]'), "the panel icon")).click();
     await wait(1500);
     if (unstubbed.size) console.error("SHOT-FAILED unstubbed " + [...unstubbed].join(","));
     else console.log("SHOT-READY");

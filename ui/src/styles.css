@@ -29,12 +29,12 @@
      hairlines are intentionally left in px — they are structural, not type. */
   font-size: 18px; /* must equal ROOT_FONT_SIZE_PX in ui/zoomConstants.ts */
 
-  --fg: #eee5dd;
-  --fg-dim: #b0a296;
-  --fg-mute: #9c8d80; /* 4.9:1+ on every surface, raised included (AA) */
+  --fg: #eae8e6;
+  --fg-dim: #a5a09c;
+  --fg-mute: #95908c; /* 4.8:1+ on every surface, raised included (AA) */
 
-  --border: #30261e;
-  --border-soft: #2a211b;
+  --border: #2c2826;
+  --border-soft: #252220;
 
   /* The terminal pane's own background — kept apart from --canvas because
      xterm paints its canvas from a hardcoded hex in theme.ts
@@ -44,7 +44,7 @@
      two ever drift, light mode gets a mismatched ring around the canvas.
      This value must always equal whichever of warmTheme/warmThemeLight
      TerminalPane.tsx currently hands to xterm for the active theme. */
-  --term-bg: #16110e;
+  --term-bg: #151110;
 
   /* the mockup's main padding (16px 18px 20px at its 13px base) */
   --main-pad: 1.125rem 1.3125rem 1.4375rem;
@@ -136,14 +136,14 @@
    Text and lines here; depths and signals in tokens.css. --term-bg must match
    warmThemeLight.background in theme.ts (see its comment above). */
 :root[data-theme="light"] {
-  --term-bg: #fbf7f3;
+  --term-bg: #fbf9f6;
 
-  --fg: #231b15;
-  --fg-dim: #5f5248;
-  --fg-mute: #6f6257; /* 4.5:1+ on every surface, raised included (AA) */
+  --fg: #221d19;
+  --fg-dim: #5c554e;
+  --fg-mute: #6a625b; /* 4.7:1+ on every surface, raised included (AA) */
 
-  --border: #e5dbcf;
-  --border-soft: #ece3d8;
+  --border: #e3ddd5;
+  --border-soft: #ebe6df;
 }
 
 /* THEME MORPH — the light/dark switch moves every colour together instead of
@@ -164,12 +164,12 @@
    operator makes. xterm paints its canvas outside CSS, so TerminalPane tweens
    it itself: THEME_MORPH_MS and easeThemeMorph in theme.ts must move with the
    duration and curve below. */
-@property --term-bg { syntax: "<color>"; inherits: true; initial-value: #16110e; }
-@property --fg { syntax: "<color>"; inherits: true; initial-value: #eee5dd; }
-@property --fg-dim { syntax: "<color>"; inherits: true; initial-value: #b0a296; }
-@property --fg-mute { syntax: "<color>"; inherits: true; initial-value: #9c8d80; }
-@property --border { syntax: "<color>"; inherits: true; initial-value: #30261e; }
-@property --border-soft { syntax: "<color>"; inherits: true; initial-value: #2a211b; }
+@property --term-bg { syntax: "<color>"; inherits: true; initial-value: #151110; }
+@property --fg { syntax: "<color>"; inherits: true; initial-value: #eae8e6; }
+@property --fg-dim { syntax: "<color>"; inherits: true; initial-value: #a5a09c; }
+@property --fg-mute { syntax: "<color>"; inherits: true; initial-value: #95908c; }
+@property --border { syntax: "<color>"; inherits: true; initial-value: #2c2826; }
+@property --border-soft { syntax: "<color>"; inherits: true; initial-value: #252220; }
 
 :root[data-theme-morph] {
   transition-property:
@@ -2984,6 +2984,98 @@ button.homepage__run:disabled { cursor: default; }
 .land__btn--quiet:hover { border-color: var(--fg-mute); }
 .land__btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .land--refused { box-shadow: inset 2px 0 0 var(--needs-you); }
+
+/* ---- the frame (D-307): three columns, seats and documents as tabs, the right
+   panel over its bottom strip. Measures are the spec's px over the 18px root. ---- */
+.frame {
+  --strip-folded: 2.222rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  /* the panel gives way before the centre goes under its minimum */
+  grid-template-columns: var(--sb) 0 minmax(23rem, 1fr) 0 minmax(0, var(--rp));
+  background: var(--canvas);
+}
+.frame__side,
+.frame__right { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--panel); }
+/* a hidden column keeps its grid slot at zero width, so the others stay put */
+.frame--sb-off .frame__side,
+.frame--rp-off .frame__right { visibility: hidden; }
+.frame__side > .sidebar { flex: 1; min-height: 0; width: auto; border-right: 0; }
+.frame__centre { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.frame__right { display: grid; grid-template-rows: minmax(6.67rem, 1fr) 0 var(--rb); }
+.frame__panel,
+.frame__strip { min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.frame__handle { position: relative; z-index: 5; }
+.frame__handle::before { content: ""; position: absolute; background: var(--border); }
+.frame__handle::after { content: ""; position: absolute; }
+.frame__handle--x::before { top: 0; bottom: 0; left: 0; width: 1px; }
+.frame__handle--x::after { top: 0; bottom: 0; left: -3px; width: 7px; cursor: col-resize; }
+.frame__handle--y::before { left: 0; right: 0; top: 0; height: 1px; }
+.frame__handle--y::after { left: 0; right: 0; top: -3px; height: 7px; cursor: row-resize; }
+.frame__handle:hover::before,
+.frame__handle--drag::before { background: var(--border-control); }
+.frame--sb-off .ctop { padding-left: calc(var(--traffic-lights) + 0.5rem); }
+
+/* icon buttons: the spec's .ghost */
+.ghost { width: 1.444rem; height: 1.444rem; flex: none; display: inline-grid; place-items: center; padding: 0; border: 0; background: none; color: var(--fg-mute); border-radius: var(--radius-sm); cursor: pointer; }
+.ghost:hover { background: var(--raised); color: var(--fg); }
+.ghost svg { width: 0.889rem; height: 0.889rem; }
+
+/* the sidebar's top row sits beside the traffic lights */
+.rail__top { display: flex; align-items: center; gap: 0.5rem; height: 2.222rem; flex: none; padding: 0 0.5rem 0 calc(var(--traffic-lights) + 0.6rem); margin: -0.5rem -0.5rem 0.4rem; border-bottom: 1px solid var(--border); }
+.rail__top .rail__wordmark { flex: 1; padding: 0; }
+
+/* centre: top bar, tab strip, body */
+.ctop { height: 2.222rem; flex: none; display: flex; align-items: center; gap: 0.56rem; padding: 0 0.67rem; border-bottom: 1px solid var(--border); background: var(--panel); white-space: nowrap; }
+.ctop__title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ctop__id { font-size: var(--t-label); color: var(--fg-mute); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ctop__grow { flex: 1; }
+.ctop > .btn, .ctop > .ghost { flex: none; }
+.ctabs { height: 2.222rem; flex: none; display: flex; align-items: stretch; gap: 0.11rem; padding: 0 0.78rem; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.ctab { all: unset; display: flex; align-items: center; gap: 0.33rem; padding: 0 0.67rem; color: var(--fg-dim); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: var(--t-small); white-space: nowrap; }
+.ctab--on { color: var(--fg); border-bottom-color: var(--accent); }
+.ctab--hot { color: var(--needs-you); }
+.ctab__hint { font-size: var(--t-label); color: var(--fg-mute); }
+.ctab--doc { padding-right: 0.22rem; }
+.ctab__open { all: unset; cursor: pointer; }
+.ctab__close { all: unset; cursor: pointer; color: var(--fg-mute); padding: 0 0.28rem; border-radius: var(--radius-sm); }
+.ctab__close:hover { color: var(--fg); background: var(--raised); }
+.cbody { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.cbody > * { flex: 1; min-height: 0; }
+.cbody > .stage-view, .cbody > section { display: flex; flex-direction: column; }
+.seat-view { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.seat-view__nochat { margin: auto; max-width: 22rem; text-align: center; color: var(--fg-mute); font-size: var(--t-small); display: grid; justify-items: center; gap: 0.5rem; }
+
+/* a document tab's body fills the centre (D-307), no longer an overlay */
+.sheet { position: static; inset: auto; z-index: auto; }
+
+/* right panel: status row, pill tabs, body */
+.rtop { height: 2.222rem; flex: none; display: flex; align-items: center; gap: 0.44rem; padding: 0 0.67rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.rtop__need { color: var(--needs-you); }
+.rtop__calm { color: var(--fg-mute); }
+.rtop__grow { flex: 1; }
+.ptabs { height: 2.222rem; flex: none; display: flex; align-items: center; gap: 0.22rem; padding: 0 0.56rem; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.ptab { all: unset; height: 1.444rem; display: inline-flex; align-items: center; gap: 0.33rem; padding: 0 0.56rem; border-radius: var(--radius-sm); color: var(--fg-dim); font-size: var(--t-small); cursor: pointer; white-space: nowrap; }
+.ptab--on { background: var(--raised); color: var(--fg); }
+.ptab__n { font-size: var(--t-label); color: var(--fg-mute); }
+.ptab__n--hot { color: var(--needs-you); }
+.pbody { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.pbody > .panel { flex: 1; min-height: 0; }
+.pbody__note { margin: 1rem; color: var(--fg-mute); font-size: var(--t-small); }
+
+/* bottom strip */
+.btabs { height: 2.222rem; flex: none; display: flex; align-items: stretch; gap: 0.11rem; padding: 0 0.56rem; border-bottom: 1px solid var(--border); }
+.btabs > .ghost { align-self: center; margin-right: 0.22rem; }
+.btab { all: unset; display: flex; align-items: center; padding: 0 0.56rem; color: var(--fg-dim); font-size: var(--t-small); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.btab--on { color: var(--fg); border-bottom-color: var(--accent); }
+.btabs__grow { flex: 1; }
+.btabs__who { align-self: center; font-size: var(--t-label); color: var(--fg-mute); }
+.bbody { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.bbody[hidden] { display: none; }
+.bbody > .pane-slot { flex: 1; margin: 0; border: 0; border-radius: 0; }
+.bbody .pane__head { display: none; }
+
 /* The Landing tab (D-307): three boxes joined by the step between them. */
 .lp { display: flex; flex-direction: column; padding: 0.7778rem 0.8889rem; font-size: 0.7222rem; color: var(--fg); }
 .lp__note { margin: 0; padding: 0.7778rem 0.8889rem; color: var(--fg-dim); font-size: 0.7222rem; }
