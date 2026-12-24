@@ -24,18 +24,22 @@ pub mod fleet;
 pub mod guardrail;
 pub mod integration;
 pub mod launch_spec;
+pub mod limits;
 pub mod lineage;
+pub mod needs_you;
 mod orphans;
 pub mod peers;
 /// Where a pane is placed (WP-21) — the one module that owns the order a pane
 /// is brought up in. `placement::spawn`, which shapes the process itself, is its
 /// child rather than its sibling since D-075.
 pub mod placement;
+pub mod plan_usage;
 pub mod prompts;
 pub mod pty;
 pub mod runs;
 pub mod safe_write;
 pub mod scoreboard;
+pub mod seat_pick;
 pub mod testbed;
 pub mod timeline;
 
@@ -67,6 +71,11 @@ fn webview_store() -> Option<[u8; 16]> {
 
 pub fn run() {
     app_log::redirect_stderr(&placement::Layout::for_operator().shell());
+    // When the app opened, for WP-43's time-to-first-turn measurement.
+    let shell = placement::Layout::for_operator().shell();
+    if std::fs::create_dir_all(&shell).is_ok() {
+        let _ = std::fs::write(shell.join("app-open-ms"), fleetor_core::time::now_ms().to_string());
+    }
     let gate = Arc::new(GateHold::default());
     let pending = launch_spec::PendingLaunch::default();
     // A spec is applied before the window exists, so a bad one never opens it (D-221).
@@ -129,6 +138,10 @@ pub fn run() {
             )));
 
             spawn_attention_watch(app.handle().clone());
+            let handle = app.handle().clone();
+            needs_you::set_emitter(Box::new(move |open| {
+                let _ = handle.emit("fleet://needs-you", open);
+            }));
             // Built here rather than by the runtime, so a test root gets a webview data
             // store of its own and two instances never share `localStorage` (D-220,
             // docs/notes/test-mode-notes.md).
@@ -167,10 +180,19 @@ pub fn run() {
             pty::pty_resize,
             pty::pty_kill,
             fleet::fleet_launch,
+            fleet::fleet_stop,
+            needs_you::needs_you_open,
+            needs_you::needs_you_resolve,
             fleet::fleet_config,
             fleet::fleet_target,
             fleet::fleet_next_config,
             fleet::fleet_pick_target,
+            fleet::fleet_new_target,
+            fleet::fleet_seat_picks,
+            fleet::fleet_plan_usage,
+            fleet::fleet_set_limits,
+            fleet::fleet_gate_limits,
+            fleet::fleet_gate_hosts,
             fleet::fleet_set_target,
             fleet::fleet_gate,
             fleet::fleet_set_seats,

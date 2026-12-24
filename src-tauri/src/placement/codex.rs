@@ -2915,6 +2915,45 @@ fn latest_rollout(state_db: &Path) -> Option<PathBuf> {
         .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
 }
 
+/// The plan windows codex last reported to this pane: the newest rollout's last
+/// `rate_limits`, written on every `token_count` event (codex-cli 0.167.0).
+pub(crate) fn plan_usage(config_dir: &Path) -> Option<crate::plan_usage::PlanUsage> {
+    let rollout = std::fs::read_to_string(latest_rollout(&config_dir.join(STATE_DB))?).ok()?;
+    plan_usage_in(&rollout)
+}
+
+fn plan_usage_in(rollout: &str) -> Option<crate::plan_usage::PlanUsage> {
+    use crate::plan_usage::{PlanUsage, PlanWindow};
+    rollout.lines().rev().find_map(|line| {
+        if !line.contains("\"rate_limits\"") {
+            return None;
+        }
+        let entry: serde_json::Value = serde_json::from_str(line).ok()?;
+        let limits = entry.pointer("/payload/rate_limits")?;
+        let window = |key: &str| {
+            let w = limits.get(key)?;
+            let minutes = w.get("window_minutes")?.as_u64()?;
+            Some(PlanWindow {
+                label: if minutes == 300 {
+                    "5 h".into()
+                } else if minutes == 10080 {
+                    "week".into()
+                } else {
+                    format!("{minutes} min")
+                },
+                used_percent: w.get("used_percent")?.as_f64()?,
+                resets_at_ms: w.get("resets_at").and_then(|v| v.as_i64()).map(|s| s * 1000),
+            })
+        };
+        Some(PlanUsage {
+            harness: "codex".into(),
+            plan: limits.get("plan_type").and_then(|v| v.as_str()).map(str::to_string),
+            windows: ["primary", "secondary"].iter().filter_map(|k| window(k)).collect(),
+            reached: limits.get("rate_limit_reached_type").is_some_and(|v| !v.is_null()),
+        })
+    })
+}
+
 /// The last model call's `total_tokens`, scanning from the end — the record's
 /// own `usage`, which is one call's prompt plus its reply.
 ///
@@ -3007,6 +3046,24 @@ fn catalog_context_window(model_catalog: &Path) -> Option<u32> {
 /// to". [`the_operators_installation_is_never_written_to`] is the assertion half.
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn plan_usage_reads_the_last_rate_limits_event() {
+        let older = r#"{"type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":1.0,"window_minutes":300,"resets_at":10},"secondary":null,"plan_type":"team","rate_limit_reached_type":null}}}"#;
+        let newer = r#"{"type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":42.5,"window_minutes":300,"resets_at":1000},"secondary":{"used_percent":7.0,"window_minutes":10080,"resets_at":2000},"plan_type":"team","rate_limit_reached_type":null}}}"#;
+        let u = plan_usage_in(&format!("{older}\n{{\"type\":\"other\"}}\n{newer}\n"))
+            .expect("a reading");
+        assert_eq!(u.plan.as_deref(), Some("team"));
+        assert_eq!(u.windows.len(), 2);
+        assert_eq!((u.windows[0].label.as_str(), u.windows[0].used_percent), ("5 h", 42.5));
+        assert_eq!(u.windows[0].resets_at_ms, Some(1_000_000));
+        assert_eq!(u.windows[1].label, "week");
+        assert!(!u.reached);
+        let at_limit = newer
+            .replace("\"rate_limit_reached_type\":null", "\"rate_limit_reached_type\":\"primary\"");
+        assert!(plan_usage_in(&at_limit).expect("a reading").reached);
+        assert!(plan_usage_in("{\"type\":\"other\"}").is_none());
+    }
     use super::*;
     use crate::placement::harness::registered;
 

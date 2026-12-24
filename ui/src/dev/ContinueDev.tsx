@@ -40,7 +40,7 @@ export default function ContinueDev() {
         <LastRunCard card={CARD} running onContinue={() => {}} onNewGoal={() => {}} onShowFleet={() => {}} />
       </div>
       {draft && (
-        <pre className="returning-home" style={{ whiteSpace: "pre-wrap", border: "1px solid var(--gold)" }}>
+        <pre className="returning-home" style={{ whiteSpace: "pre-wrap", border: "1px solid var(--aware)" }}>
           DRAFT · not sent{"\n\n"}
           {draft}
         </pre>

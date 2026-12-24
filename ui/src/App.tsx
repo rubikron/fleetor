@@ -1,25 +1,17 @@
-// The shell: top bar, navigation spine, and a workspace that swaps between the
-// terminals, the message record, the task board and the activity log. Every view
-// stays mounted and is toggled with CSS — the terminals' xterm buffers must
-// never be torn down (L7).
+// The shell (D-381): title bar, the rail, and a canvas that is Home before a
+// fleet and orch plus the right-panel slot while one runs. Drill-ins and the
+// rail's views open as sheets over the canvas. Terminals live in the PaneHost
+// and are never torn down (L7).
 //
-// UI-polish pass: the dashboard band that used to sit above the terminals — one
-// cell per pane, duplicating the dot-plus-name-plus-status the mission control cards
-// already show — is gone. Its unique data (per-pane model) now lives in each
-// pane's own head; the cards already own per-pane status.
-//
-// The spend gate is an **overlay on the whole workspace**, not a card inside the
-// orchestrator pane. Starting the fleet now spawns five processes, four of which
-// bill against a real key, so the one screen whose job is stating cost has to
-// cover the thing it is gating.
+// The spend gate is an overlay on the whole workspace, not a card inside the
+// orchestrator pane: the screen whose job is stating cost covers what it gates.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TopBar } from "./components/TopBar";
 import { Sidebar, type View } from "./components/Sidebar";
 import { IntegrationView } from "./components/IntegrationView";
 import { TaskBoard } from "./components/TaskBoard";
 import { SettingsPanel } from "./components/SettingsPanel";
-import { TerminalGrid } from "./components/TerminalGrid";
 import { Homepage } from "./components/Homepage";
 import { RunHistory } from "./components/RunHistory";
 import { Scoreboard } from "./components/Scoreboard";
@@ -34,28 +26,54 @@ import { useSidebarCollapse } from "./ui/useSidebarCollapse";
 import { usePaneJump } from "./ui/usePaneJump";
 import { useWindowState } from "./ui/useWindowState";
 import { useTheme } from "./ui/useTheme";
+import { FleetPanes } from "./shell/FleetPanes";
+import { Canvas, Panel, SeatSheet, StopFleet } from "./shell/Canvas";
+import { NeedsYouStrip, SeatRows, type NeedsYouActions } from "./shell/Overview";
+import { useNeedsYou, type NeedsYouItem } from "./fleet/needsYou";
+import { setDraft } from "./fleet/composerDraft";
+import { replayBoard } from "./fleet/board";
+import { useStageGit } from "./fleet/stages";
+import { Sheet, SheetsProvider, useEscapeToPop, useSheetStack, type SheetEntry, type SheetView } from "./shell/sheets";
 import {
   killPane,
+  resolveNeedsYou,
   sendAsOperator,
   setTerminalColors,
+  stopFleet,
   takePendingLaunch,
   taskOp,
   type LaunchFailure,
   type LaunchSource,
 } from "./fleet/api";
 import { warmTheme, warmThemeLight } from "./theme";
-import { ORCH, type PaneId, type PaneStatus } from "./fleet/types";
+import { ORCH, WORKER_SLOTS, workerPane, type PaneId, type PaneStatus } from "./fleet/types";
 
 /// The operator's task changes go through the hub, like the composer's messages.
 const TASK_OPS = { run: taskOp, message: sendAsOperator };
 
+const SHEET_TITLE: Record<SheetView, string> = {
+  feed: "Feed",
+  tasks: "Tasks",
+  integration: "Integration",
+  history: "All runs",
+  scoreboard: "Scoreboard",
+  settings: "Settings",
+};
+
+const entryLabel = (entry: SheetEntry): string => (entry.kind === "view" ? SHEET_TITLE[entry.view] : entry.pane);
+
 export function App() {
-  // Always Home at launch: no fleet is running yet, so any other view would
-  // open on nothing.
+  // The canvas. Always Home at launch: no fleet is running yet.
   const [view, setView] = useState<View>("home");
+  const sheets = useSheetStack();
+  useEscapeToPop(sheets);
+  const top = sheets.stack[sheets.stack.length - 1];
+  const sheetView = top?.kind === "view" ? top.view : null;
+
   const [started, setStarted] = useState(false);
+  const [stopped, setStopped] = useState(false);
   const [off, setOff] = useState<Set<PaneId>>(() => new Set());
-  // Bumped on every launch: the grid keys off it, because `TerminalPane` spawns
+  // Bumped on every launch: the panes key off it, because `TerminalPane` spawns
   // from a mount effect and the old buffers belong to the run being left.
   const [generation, setGeneration] = useState(0);
   const [launching, setLaunching] = useState(false);
@@ -65,34 +83,26 @@ export function App() {
   const [selectedPane, setSelectedPane] = useState<PaneId>(ORCH);
   const [unreadPanes, setUnreadPanes] = useState<Set<PaneId>>(() => new Set());
   const fleet = useFleet();
-  // Past runs. Independent of `fleet` on purpose: History reads files, so it
-  // works on the start gate, before a fleet exists, which is exactly when the
-  // operator is deciding what to do next.
   const runs = useRuns();
-  // Read again whenever History is shown (D-085). The list was fetched once at
-  // mount, so a session archived after that — by a fleet start, or anything else —
-  // stayed invisible until a rename, delete or relaunch.
   const refreshRuns = runs.refresh;
   useEffect(() => {
-    if (view === "history" || view === "scoreboard") refreshRuns();
-  }, [view, refreshRuns]);
-  const scoreboard = useScoreboard(view === "scoreboard");
+    if (sheetView === "history" || sheetView === "scoreboard") refreshRuns();
+  }, [sheetView, refreshRuns]);
+  const scoreboard = useScoreboard(sheetView === "scoreboard");
   const [taskRequest, setTaskRequest] = useState<{ number: number; nonce: number } | null>(null);
-  const openTask = useCallback((number: number) => {
-    setTaskRequest({ number, nonce: Date.now() });
-    setView("tasks");
-  }, []);
-  // The WP-04 live gauge: polls only once the fleet is actually running —
-  // before `started`, no pane exists to sample and every tick would just be
-  // an empty roster.
+  const pushSheet = sheets.push;
+  const openTask = useCallback(
+    (number: number) => {
+      setTaskRequest({ number, nonce: Date.now() });
+      pushSheet({ kind: "view", view: "tasks" });
+    },
+    [pushSheet],
+  );
   const gauges = useContextGauge(fleet.ready && started);
   const attention = useAttention(fleet.ready && started);
   const zoom = useZoom();
   const sidebar = useSidebarCollapse();
   const themeControls = useTheme();
-  // Restores the window's saved size/position, then keeps them current. Pure
-  // side effect on the OS window — see useWindowState.ts for why a saved
-  // position is re-validated against the connected monitors before use.
   useWindowState();
 
   // What a pane is told when it asks its terminal for its colours (D-097).
@@ -101,74 +111,80 @@ export function App() {
     if (foreground && background) void setTerminalColors(foreground, background).catch(() => {});
   }, [themeControls.theme]);
 
-  // One `focus()` callback per pane, registered by TerminalPane itself once
-  // it mounts (see its onFocusReady prop). A plain ref, not state — jumping
-  // to a pane never needs to re-render App on its own.
   const paneFocusRegistry = useRef<Partial<Record<PaneId, () => void>>>({});
   const registerPaneFocus = useCallback((pane: PaneId, focus: () => void) => {
     paneFocusRegistry.current[pane] = focus;
   }, []);
 
-  const selectPane = useCallback(
-    (pane: PaneId) => {
-      setSelectedPane(pane);
-      setUnreadPanes((prev) => {
-        if (!prev.has(pane)) return prev;
-        const next = new Set(prev);
-        next.delete(pane);
-        return next;
-      });
-    },
-    [],
-  );
+  const selectPane = useCallback((pane: PaneId) => {
+    setSelectedPane(pane);
+    setUnreadPanes((prev) => {
+      if (!prev.has(pane)) return prev;
+      const next = new Set(prev);
+      next.delete(pane);
+      return next;
+    });
+  }, []);
 
-  // TerminalPane calls onStatus(pane, "live") on *every* output chunk, not
-  // just on a real status change — setStatuses below already early-returns
-  // when the status is unchanged, but this callback still fires each time.
-  // That gives a per-pane "did output just happen" signal for free, with no
-  // change to TerminalPane's mount effect: a hidden (non-selected) worker
-  // that just produced output gets marked unread; the currently selected
-  // worker and the orchestrator (which has no tab) do not.
+  // A pane's output marks it unread unless it is the one on screen; orch always is.
   const onStatus = useCallback(
     (pane: PaneId, status: PaneStatus) => {
       setStatuses((prev) => (prev[pane] === status ? prev : { ...prev, [pane]: status }));
-      if (pane === selectedPane) return;
+      if (pane === selectedPane || pane === ORCH) return;
       setUnreadPanes((prev) => (prev.has(pane) ? prev : new Set(prev).add(pane)));
     },
     [selectedPane],
   );
 
-  // Cmd+1..5 pane jumps (ORCH, worker-1..4 — see usePaneJump.ts). Switches to
-  // the fleet view if it isn't already active, selects that pane (which also
-  // clears its unread dot), and moves keyboard focus into its terminal.
+  const openSheet = sheets.open;
+  const closeSheets = sheets.close;
+  const openSeat = useCallback(
+    (pane: PaneId) => {
+      selectPane(pane);
+      if (pane === ORCH) closeSheets();
+      else openSheet({ kind: "seat", pane });
+    },
+    [selectPane, openSheet, closeSheets],
+  );
+
+  // Cmd+1..5: orch's column, or that worker's sheet, with keyboard focus in its terminal.
   const jumpToPane = useCallback(
     (pane: PaneId) => {
       setView("fleet");
-      selectPane(pane);
-      paneFocusRegistry.current[pane]?.();
+      openSeat(pane);
+      window.setTimeout(() => paneFocusRegistry.current[pane]?.(), 0);
     },
-    [setView, selectPane],
+    [openSeat],
   );
   usePaneJump(jumpToPane);
 
-  // A pane is never unmounted, so a hidden one sits at 0×0 and its `refit` guard
-  // correctly refuses to fit. Nudge on a view change, a worker tab change, and a
-  // sidebar collapse toggle: switching worker 2 → 3 takes pane 3 from 0×0 to
-  // sized, and collapsing the sidebar resizes the workspace's flex sibling —
-  // both leave a pane at a stale grid without this (L8). The visible pane's own
-  // ResizeObserver (TerminalPane.tsx) should already catch a collapse-driven
-  // resize on its own, since that observer fires on any box-size change
-  // regardless of cause; this is the same belt-and-suspenders nudge App.tsx
-  // already used for view/worker changes, covering hidden panes too.
+  const onRail = useCallback(
+    (next: View) => {
+      if (next === "home" || next === "fleet") {
+        setView(next);
+        closeSheets();
+      } else {
+        openSheet({ kind: "view", view: next });
+      }
+    },
+    [openSheet, closeSheets],
+  );
+
+  // The rail is an icon strip while a fleet runs and full on Home (D-302); ⌘B still toggles.
+  const setRail = sidebar.set;
   useEffect(() => {
-    if (view !== "fleet") return;
+    setRail(view === "fleet");
+  }, [view, setRail]);
+
+  // A pane that moved between slots refits on the next resize (L8).
+  useEffect(() => {
     const id = window.setTimeout(() => window.dispatchEvent(new Event("resize")), 0);
     return () => window.clearTimeout(id);
-  }, [view, selectedPane, sidebar.collapsed]);
+  }, [view, top, sidebar.collapsed]);
 
-  // The one way a fleet comes up, fresh or reopened (D-099). The view switches
-  // on the click; the grid remount and the resets wait for the backend's
-  // "verdict passed", so a refused launch changes nothing but the view.
+  // The one way a fleet comes up, fresh or reopened (D-099). The panes remount and
+  // the resets wait for the backend's "verdict passed", so a refused launch changes
+  // nothing but the view.
   const launchFleet = fleet.launch;
   const launch = useCallback(
     async (source: LaunchSource) => {
@@ -177,9 +193,11 @@ export function App() {
       setLaunching(true);
       setLaunchError(null);
       setView("fleet");
+      closeSheets();
       try {
         const off = await launchFleet(source, () => {
           setStarted(false);
+          setStopped(false);
           setGeneration((g) => g + 1);
           setStatuses({ [ORCH]: "idle" });
           setUnreadPanes(new Set());
@@ -195,7 +213,7 @@ export function App() {
         refreshRuns();
       }
     },
-    [launchFleet, refreshRuns],
+    [launchFleet, refreshRuns, closeSheets],
   );
 
   // `--launch <spec>`: the Start button's own launch, once the listeners are up (D-221).
@@ -207,57 +225,159 @@ export function App() {
   }, [fleet.listening, launch]);
 
   const restart = useCallback((pane: PaneId) => {
-    // Kill only. The pane's own spawn effect is keyed on `started`, so the tab
-    // brings itself back with a fitted size rather than one guessed here.
+    // Kill only: the pane's own spawn effect brings it back with a fitted size.
     void killPane(pane).catch(() => {});
     setStatuses((prev) => ({ ...prev, [pane]: "dead" }));
   }, []);
 
-  return (
-    <div className="app">
-      <TopBar
-        config={fleet.config}
-        runStartedMs={started ? runs.runs.find((r) => r.state === "running")?.started_ms : undefined}
-        error={fleet.error}
-        zoom={zoom.zoom}
-      />
-      <div className="body">
-        <Sidebar
-          view={view}
-          onSelect={setView}
-          messageCount={fleet.messages.length}
-          attention={attention.map}
-          collapsed={sidebar.collapsed}
-          onToggleCollapse={sidebar.toggle}
-        />
-        <main className="workspace">
-          <div className="workspace__stage">
-            <div className={`stage-view ${view === "fleet" ? "" : "is-hidden"}`}>
-              {/* The one place a stage-view is allowed to unmount (building.md
-                  §7.5's exception): every launch remounts the grid. */}
-              <TerminalGrid
-                key={`fleet-${generation}`}
-                started={started}
-                off={off}
-                selected={selectedPane}
-                onSelect={selectPane}
-                statuses={statuses}
-                unreadPanes={unreadPanes}
-                onRegisterFocus={registerPaneFocus}
-                panes={fleet.panes}
-                fontSize={zoom.terminalFontSize}
-                theme={themeControls.theme}
-                onStatus={onStatus}
-                onRestart={restart}
-                gauges={gauges}
-                attention={attention.map}
-                attentionFailed={attention.failed}
-                messages={fleet.messages}
-                chain={fleet.chain}
-                taskStore={fleet.taskStore}
-              />
-            </div>
+  const stop = useCallback(async () => {
+    await stopFleet();
+    setStopped(true);
+    setStarted(false);
+    closeSheets();
+    refreshRuns();
+  }, [closeSheets, refreshRuns]);
 
+  // The workers this fleet placed. One list, so a growing fleet (WP-40) changes only this.
+  const seats = useMemo(() => WORKER_SLOTS.map(workerPane).filter((p) => !off.has(p)), [off]);
+  const board = useMemo(() => replayBoard(fleet.chain), [fleet.chain]);
+  const git = useStageGit(board, undefined, started && view === "fleet");
+  const needs = useNeedsYou(fleet.ready && started, attention.map, fleet.messages);
+  const [needsError, setNeedsError] = useState<string | null>(null);
+  const focusComposer = (pane: PaneId) =>
+    window.setTimeout(() => {
+      const scope = pane === ORCH ? ".orch-column" : ".sheet";
+      document.querySelector<HTMLInputElement>(`${scope} .composer__input`)?.focus();
+    }, 0);
+  const act: NeedsYouActions = {
+    onOpenSeat: openSeat,
+    onRestart: restart,
+    onReply: (pane) => {
+      openSeat(pane);
+      focusComposer(pane);
+    },
+    onOpenTask: openTask,
+    onResolve: (item: NeedsYouItem, choice: string) => {
+      setNeedsError(null);
+      resolveNeedsYou(item.key, choice)
+        .then(() => {
+          const draft = item.choices.find((c) => c.id === choice)?.draft;
+          if (draft) {
+            setDraft(draft, ORCH);
+            focusComposer(ORCH);
+          }
+        })
+        .catch((e) => setNeedsError(String(e)));
+    },
+  };
+  const cards = {
+    statuses,
+    off,
+    panes: fleet.panes,
+    gauges,
+    attention: attention.map,
+    attentionFailed: attention.failed,
+    chain: fleet.chain,
+    taskStore: fleet.taskStore,
+    selected: selectedPane,
+    unreadPanes,
+  };
+
+  const panel = stopped ? (
+    <Panel title="Run stopped">
+      <p className="panel__note">Every pane was stopped and the run is archived. Its review will appear here.</p>
+    </Panel>
+  ) : (
+    <div className="panel overview">
+      <NeedsYouStrip items={needs} act={act} actions={started && <StopFleet seats={1 + seats.length} onStop={stop} />} />
+      {needsError && <p className="needs__error">{needsError}</p>}
+      <SeatRows
+        seats={seats}
+        panes={fleet.panes}
+        statuses={statuses}
+        attention={attention.map}
+        board={board}
+        lineage={fleet.taskStore?.lineage}
+        git={git}
+        messages={fleet.messages}
+        onOpenSeat={openSeat}
+        onOpenTask={openTask}
+      />
+    </div>
+  );
+
+  const renderView = (v: SheetView): ReactNode => {
+    switch (v) {
+      case "feed":
+        return <FeedView messages={fleet.messages} commands={fleet.commands} feed={fleet.feed} taskFeed={fleet.taskFeed} />;
+      case "tasks":
+        return (
+          <TaskBoard chain={fleet.chain} store={fleet.taskStore} ops={TASK_OPS} panes={fleet.panes} openRequest={taskRequest} active />
+        );
+      case "integration":
+        return <IntegrationView active chain={fleet.chain} store={fleet.taskStore} panes={fleet.panes} />;
+      case "history":
+        return (
+          <RunHistory
+            runs={runs}
+            launching={launching}
+            onOpen={(id) => void launch({ kind: "reopen", id })}
+            onShowFleet={() => onRail("fleet")}
+          />
+        );
+      case "scoreboard":
+        return <Scoreboard state={scoreboard} onOpenTask={openTask} />;
+      case "settings":
+        return <SettingsPanel theme={themeControls.theme} onToggleTheme={themeControls.toggle} />;
+    }
+  };
+
+  const below = sheets.stack[sheets.stack.length - 2];
+  const backLabel = below ? entryLabel(below) : view === "home" ? "Home" : "Overview";
+  const sheet: ReactNode =
+    top === undefined ? null : top.kind === "seat" ? (
+      <SeatSheet
+        pane={top.pane}
+        identity={fleet.panes[top.pane]}
+        off={off.has(top.pane)}
+        backLabel={backLabel}
+        onBack={sheets.pop}
+      />
+    ) : (
+      <Sheet width="wide" title={SHEET_TITLE[top.view]} backLabel={backLabel} onBack={sheets.pop}>
+        {renderView(top.view)}
+      </Sheet>
+    );
+
+  return (
+    <SheetsProvider value={sheets}>
+      <div className="app">
+        <TopBar
+          config={fleet.config}
+          runStartedMs={started ? runs.runs.find((r) => r.state === "running")?.started_ms : undefined}
+          error={fleet.error}
+          zoom={zoom.zoom}
+        />
+        <div className="body">
+          <Sidebar
+            view={sheetView ?? view}
+            onSelect={onRail}
+            messageCount={fleet.messages.length}
+            attention={attention.map}
+            needs={{
+              count: needs.length,
+              title: `${needs.length} waiting on you: ${needs.map((i) => (i.seat ? `${i.seat} ${i.kind}` : i.kind)).join(", ")}`,
+            }}
+            collapsed={sidebar.collapsed}
+            onToggleCollapse={sidebar.toggle}
+            project={fleet.config?.target}
+            runs={runs.runs}
+            onOpenRun={(id) => void launch({ kind: "reopen", id })}
+          />
+          <main className="workspace">
+            <div className={`stage-view ${view === "fleet" ? "" : "is-hidden"}`}>
+              <Canvas panel={panel} />
+            </div>
             <div className={`stage-view ${view === "home" ? "" : "is-hidden"}`}>
               <Homepage
                 runs={runs}
@@ -265,78 +385,35 @@ export function App() {
                 launchError={launchError}
                 onStart={() => void launch({ kind: "fresh" })}
                 onOpen={(id) => void launch({ kind: "reopen", id })}
-                onShowFleet={() => setView("fleet")}
+                onShowFleet={() => onRail("fleet")}
                 onTargetChanged={fleet.refreshConfig}
                 onScoreboard={(key) => {
                   scoreboard.setFocus?.(key);
-                  setView("scoreboard");
+                  openSheet({ kind: "view", view: "scoreboard" });
                 }}
-                fleet={
-                  started
-                    ? {
-                        statuses,
-                        off,
-                        panes: fleet.panes,
-                        gauges,
-                        attention: attention.map,
-                        attentionFailed: attention.failed,
-                        chain: fleet.chain,
-                        taskStore: fleet.taskStore,
-                        selected: selectedPane,
-                        unreadPanes,
-                        onOpen: jumpToPane,
-                      }
-                    : null
-                }
+                fleet={started ? { ...cards, onOpen: jumpToPane } : null}
               />
             </div>
-
-            <div className={`stage-view ${view === "feed" ? "" : "is-hidden"}`}>
-              <FeedView
-                messages={fleet.messages}
-                commands={fleet.commands}
-                feed={fleet.feed}
-                taskFeed={fleet.taskFeed}
-              />
-            </div>
-
-            <div className={`stage-view ${view === "tasks" ? "" : "is-hidden"}`}>
-              <TaskBoard chain={fleet.chain} store={fleet.taskStore} ops={TASK_OPS} panes={fleet.panes} openRequest={taskRequest} active={view === "tasks"} />
-            </div>
-
-            <div className={`stage-view ${view === "integration" ? "" : "is-hidden"}`}>
-              <IntegrationView
-                active={view === "integration"}
-                chain={fleet.chain}
-                store={fleet.taskStore}
-                panes={fleet.panes}
-              />
-            </div>
-
-            <div className={`stage-view ${view === "history" ? "" : "is-hidden"}`}>
-              <RunHistory
-                runs={runs}
-                launching={launching}
-                onOpen={(id) => void launch({ kind: "reopen", id })}
-                onShowFleet={() => setView("fleet")}
-              />
-            </div>
-
-            <div className={`stage-view ${view === "scoreboard" ? "" : "is-hidden"}`}>
-              <Scoreboard state={scoreboard} onOpenTask={openTask} />
-            </div>
-
-            <div className={`stage-view ${view === "settings" ? "" : "is-hidden"}`}>
-              <SettingsPanel
-                theme={themeControls.theme}
-                onToggleTheme={themeControls.toggle}
-              />
-            </div>
-
-
-          </div>
-        </main>
+            {sheet}
+            {/* The one place panes are allowed to unmount (building.md §7.5's
+                exception): every launch remounts them. */}
+            <FleetPanes
+              key={`fleet-${generation}`}
+              started={started}
+              off={off}
+              statuses={statuses}
+              panes={fleet.panes}
+              fontSize={zoom.terminalFontSize}
+              theme={themeControls.theme}
+              onStatus={onStatus}
+              onRestart={restart}
+              onRegisterFocus={registerPaneFocus}
+              gauges={gauges}
+              attention={attention.map}
+            />
+          </main>
+        </div>
       </div>
-    </div>
+    </SheetsProvider>
   );
 }

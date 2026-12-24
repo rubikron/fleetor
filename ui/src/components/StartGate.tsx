@@ -115,6 +115,8 @@ export interface SeatRowProps {
   onScoreboard?: (key: SetupKey) => void;
   /// Which setups' rows this seat reads; the orchestrator's are goals.
   role?: SeatRole;
+  /// The model field shows only when the operator asks for it (WP-43).
+  showModel?: boolean;
 }
 
 /// One seat's harness and model, with the harness's own facts beneath them.
@@ -137,6 +139,7 @@ export function SeatRow({
   setups = null,
   onScoreboard,
   role = "worker",
+  showModel = true,
 }: SeatRowProps) {
   const offer = offerFor(gate, seat.harness);
   const models = modelsFor(gate, seat);
@@ -172,7 +175,7 @@ export function SeatRow({
             </option>
           ))}
         </select>
-        <div className="seat-row__field">
+        {showModel && <div className="seat-row__field">
           {models.length > 0 ? (
             <select
               className="seat-row__model"
@@ -227,7 +230,7 @@ export function SeatRow({
               )}
             </>
           )}
-        </div>
+        </div>}
       </div>
       {hint !== null && <SetupHintLine hint={hint} onScoreboard={onScoreboard} />}
       {showFacts && <p className="seat-row__facts">{factsFor(offer)}</p>}

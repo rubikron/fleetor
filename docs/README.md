@@ -21,6 +21,7 @@ The map a fresh session reads instead of launching explore agents. Every documen
 | [`context-injection-flow.md`](./context-injection-flow.md) | *When* does each piece of context arrive, and where does it land in the window? | current |
 | [`runtime-layout.md`](./runtime-layout.md) | What lives under `~/.fleetor` and what bites? | current |
 | [`developing.md`](./developing.md) | How do I run the dev loop, the zero-token run, the tests and the probes? | current |
+| [`release-signing.md`](./release-signing.md) | How do I ship a Developer ID-signed, notarized DMG? (L1) | checklist, 2026-12 |
 | [`CLAUDE.template.md`](./CLAUDE.template.md) | What goes in a project's `CLAUDE.md` to make a session a collaborator rather than an executor? A template to copy. | template |
 
 `prompts/README.md` (beside the prompt files, not here) is the account of the briefs themselves. The `ui/` frontend has no map yet — that is WP-10 on the roadmap.
@@ -50,8 +51,12 @@ Each is stamped with the Claude Code version it measured; re-measure on a CC upd
 | [`codex-trust-key-notes.md`](./notes/codex-trust-key-notes.md) | How codex resolves the project trust key — canonical cwd or git root, matched exactly; what a linked worktree resolves to; what an unseeded pane parks on (C34) — **re-runnable**: `examples/codex-spike/trust_probe.py` | `codex-cli 0.153.4` |
 | [`codex-usage-notes.md`](./notes/codex-usage-notes.md) | Whether per-turn token usage is in codex's thread store — **no**; where the vendor does write it, and the window it reports being 5% under its own catalog (C61) — **re-runnable, and the one probe that spends real money**: `examples/codex-spike/usage_probe.py` | `codex-cli 0.153.4` |
 | [`reopen-live-notes.md`](./notes/reopen-live-notes.md) | A mixed Claude Code, codex and opencode fleet reopened live: every seat resumed its own session and remembered; the archive is clean; the codex guardrail holds after reopen (D-444, D-151, C39) | `2.1.358 (Claude Code)`, `codex-cli 0.167.0`, `opencode v2.2.5` |
+| [`plan-usage-notes.md`](./notes/plan-usage-notes.md) | Where each harness exposes remaining plan usage: Claude Code status-line `rate_limits`, codex rollout `rate_limits`, nothing in opencode (D-304) | spike, 2026-12 |
+| [`browser-access-notes.md`](./notes/browser-access-notes.md) | Whether a headless browser runs inside each harness sandbox: it does not, so only the per-run host allow-list ships (D-263, D-365) | spike, 2026-12 |
+| [`first-turn-timing-notes.md`](./notes/first-turn-timing-notes.md) | App open to the first agent turn: about 11 s of machine time; and the run-limit halt verified live (WP-43) | measurement, 2026-12 |
 | [`reopen-spike-notes.md`](./notes/reopen-spike-notes.md) | Whether a past run's panes can be reopened from local logs — **neither vendor forks on resume**; Claude Code's id is its filename; codex's cwd picker is cwd-*dependent*, correcting a carried claim (WP-27, R3/R4/R6) — re-runnable: `examples/reopen-spike/probe.py` | `2.1.263 (Claude Code)`, `codex-cli 0.153.4` |
 | [`opencode-spike-notes.md`](./notes/opencode-spike-notes.md) | What an opencode seat needs: config-only model and agent, `--standalone`, config-dir layering, the v2 plugin shape (WP-32, D-140–D-145) — re-runnable, zero tokens: `examples/opencode-spike/tui_probe.py` | `opencode v2.2.5` |
+| [`chat-view-notes.md`](./notes/chat-view-notes.md) | Reading Claude Code, codex and opencode transcripts live for the Chat view: where, format, lag, waiting states (WP-44, D-255) | CC 2.1.358, codex 0.167.0, opencode 2.2.5 |
 | [`codex-hook-trust-notes.md`](./notes/codex-hook-trust-notes.md) | Whether a hook delivered with `-c hooks.PreToolUse=[…]` fires without a trust record, which decided the codex write-guardrail fix (C46, C48) — **re-runnable**: `examples/codex-spike/hook_probe.py` | `codex-cli 0.153.4` |
 | [`plan-worker-notes.md`](./notes/plan-worker-notes.md) | Why a plan-backed worker cannot authenticate from inside the Fence (WP-25 #49) — **re-runnable**: `examples/plan-worker-spike/` | `2.1.263 (Claude Code)` |
 | [`cursor-spike-notes.md`](./notes/cursor-spike-notes.md) | Where cursor keeps its login (keychain only), that `CURSOR_CONFIG_DIR` relocates config and keeps it, the trust gate and `--trust`, the chat and process layout (D-128) — **re-runnable**: `examples/cursor-spike/tui_probe.py` | `cursor-agent 2026.10.22-27dcf5f` |
@@ -65,7 +70,14 @@ Each is stamped with the Claude Code version it measured; re-measure on a CC upd
 | [`redesign-mockup-critique.md`](./notes/redesign-mockup-critique.md) | The design critique behind the mockup's second draft, with the style departures that need sign-off (WP-38) | critique, 2026-12 |
 | [`team-evaluation-research.md`](./notes/team-evaluation-research.md) | What to measure when choosing seat models: metrics, small-sample rule, difficulty, what to avoid (WP-38, D-205) | research, 2026-12 |
 | [`wp-35-mockup.html`](./notes/wp-35-mockup.html) | The WP-35 attention words on cards, heads and the sidebar, every state, and the questions it raises | mockup, 2026-12 |
+| [`wp-44-mockup.html`](./notes/wp-44-mockup.html) | The running screen: shell, overview (needs-you, activity lanes, block tiles, seat rows), sheets, chat sketch and Stop fleet (WP-44, D-381, D-382) | mockup, 2026-12 |
+| [`needs-you.md`](./notes/needs-you.md) | Launch contract 2: the needs-you item, its kinds and keys, the log and the producer API (WP-44, D-380) | contract, 2026-12 |
 | [`wp-34-mockup.html`](./notes/wp-34-mockup.html) | The WP-34 Scoreboard mockup: eight screens, every state, and the questions it raises | mockup, 2026-12 |
+| [`design/brief.md`](./notes/design/brief.md) | The launch design brief: the user, each screen's jobs, the principles and constraints (D-258) | brief, 2026-12 |
+| [`design/wireframes.html`](./notes/design/wireframes.html) | Greyscale layout of the five launch screens and the drill-in sheet, agreed with their owners | wireframes, 2026-12 |
+| [`design/style-tiles.html`](./notes/design/style-tiles.html) | The three visual directions the operator picked from (D-302) | style tiles, 2026-12 |
+| [`design/prototype.html`](./notes/design/prototype.html) | Hi-fi of the launch screens in dark and light, and the clickable new-user and returning-user flows; the visual spec (D-305) | hi-fi, 2026-12 |
+| [`design/receipt-card.html`](./notes/design/receipt-card.html) | The shareable task and run receipt cards and their rules (L12) | design, 2026-12 |
 | [`checkpoint-2026-12-05.html`](./notes/checkpoint-2026-12-05.html) | Release checkpoint: problems solved, harness parity, beta and public blockers, security issues, roadmap state (D-227, D-228) | snapshot, 2026-12-05 |
 | [`beta-stress-test.md`](./notes/beta-stress-test.md) | What to break before the first beta tester: core loop, harness parity, safety, resilience, views | checklist, 2026-12-05 |
 | [`sandbox-spike-notes.md`](./notes/sandbox-spike-notes.md) | Whether a macOS profile around a worker can block its keychain read and limit hosts (D-228, #92) | macOS 27.0.1, CC 2.1.337 |

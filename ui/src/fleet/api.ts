@@ -4,6 +4,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { NeedsYouItem } from "./needsYou";
 import {
   paneKey,
   type Attention,
@@ -26,6 +27,8 @@ import {
   type StageFact,
   type TaskSnapshot,
   type TimelineExtra,
+  type SeatPick,
+  type Limits,
 } from "./types";
 
 const FLEET_EVENT = "fleet://event";
@@ -67,6 +70,25 @@ export function fetchNextConfig(): Promise<FleetConfig> {
 
 /// Ask the operator for a repo to point the next fleet at. Resolves to `null` if the
 /// picker was dismissed.
+/// Read, or with `hosts` replace, the next fleet's extra worker hosts (D-263).
+export function gateHosts(hosts?: string[]): Promise<string[]> {
+  return invoke<string[]>("fleet_gate_hosts", { hosts: hosts ?? null });
+}
+
+/// Read, or with `limits` replace, the next fleet's limits (D-259).
+export function gateLimits(limits?: Limits): Promise<Limits> {
+  return invoke<Limits>("fleet_gate_limits", { limits: limits ?? null });
+}
+
+/// The D-248 pre-fill, keyed by pane name.
+export function seatPicks(): Promise<Record<string, SeatPick>> {
+  return invoke<Record<string, SeatPick>>("fleet_seat_picks");
+}
+
+export function newTarget(): Promise<string | null> {
+  return invoke<string | null>("fleet_new_target");
+}
+
 export function pickTarget(): Promise<string | null> {
   return invoke<string | null>("fleet_pick_target");
 }
@@ -176,6 +198,26 @@ export function resizePane(pane: PaneId, rows: number, cols: number): Promise<vo
 /// Stop one pane, leaving its tab in place — the escape hatch when a pane wedges.
 export function killPane(pane: PaneId): Promise<void> {
   return invoke("pty_kill", { pane });
+}
+
+/// The live run's open logged needs-you items (D-380).
+export function fetchNeedsYou(): Promise<NeedsYouItem[]> {
+  return invoke<NeedsYouItem[]>("needs_you_open");
+}
+
+/// The operator's pick on a logged item; the producer applies it.
+export function resolveNeedsYou(key: string, choice: string, note?: string): Promise<void> {
+  return invoke("needs_you_resolve", { key, choice, note: note ?? null });
+}
+
+/// The full open list after every change.
+export function onNeedsYou(handler: (open: NeedsYouItem[]) => void): Promise<UnlistenFn> {
+  return listen<NeedsYouItem[]>("fleet://needs-you", (e) => handler(e.payload));
+}
+
+/// Kill every pane and archive the run, the same teardown as quitting (D-381).
+export function stopFleet(): Promise<void> {
+  return invoke("fleet_stop");
 }
 
 // --- past runs (WP-11) --------------------------------------------------------

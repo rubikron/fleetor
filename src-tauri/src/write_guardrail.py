@@ -426,6 +426,30 @@ def refuse_extra_hosts(args, tool, hosts):
     sys.exit(2)
 
 
+def halted(halt_dir, pane):
+    """The reason a run limit halted this pane, or None (D-259). A file named `all` or
+    the pane's name in the halt directory; its text is the reason."""
+    if not halt_dir:
+        return None
+    for name in ("all", pane):
+        path = os.path.join(halt_dir, name)
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                return f.read().strip() or "a run limit was reached"
+    return None
+
+
+def is_fleet_call(tool_input):
+    """A shell call whose program is `fleet`: messages always go through (D-034)."""
+    command = tool_input.get("command")
+    if isinstance(command, list):
+        command = " ".join(str(c) for c in command)
+    if not isinstance(command, str):
+        return False
+    words = command.strip().split()
+    return bool(words) and os.path.basename(words[0]) == "fleet"
+
+
 def main():
     parser = argparse.ArgumentParser(description="FLEETOR write guardrail (WP-17)")
     parser.add_argument("--pane", required=True)
@@ -435,6 +459,7 @@ def main():
     parser.add_argument("--deny", action="append", default=[])
     parser.add_argument("--journal", default="")
     parser.add_argument("--no-extra-hosts", action="store_true")
+    parser.add_argument("--halt-dir", default="")
     args = parser.parse_args()
 
     raw = sys.stdin.read()
@@ -443,6 +468,19 @@ def main():
         tool = event.get("tool_name", "")
         tool_input = event.get("tool_input", {}) or {}
         cwd = event.get("cwd") or os.getcwd()
+
+        stop = halted(args.halt_dir, args.pane)
+        if stop and not is_fleet_call(tool_input):
+            journal(
+                args.journal,
+                {"ts": int(time.time() * 1000), "pane": args.pane, "tool": tool, "paths": [], "level": "warn", "detail": "halted"},
+            )
+            return deny(
+                args.event,
+                f"FLEETOR limit: {stop}. Every tool except `fleet` is paused until the operator "
+                "decides. Stop here, and tell orch or the operator what is done and what is left "
+                "with `fleet send`.",
+            )
 
         if tool not in args.tool:
             return {}

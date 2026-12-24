@@ -26,6 +26,7 @@
 //! bootstrap and held on [`Fleet`]. This module keeps the store, the bus, the hub,
 //! the target, the operator's composer and the run commands.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -95,6 +96,10 @@ pub struct FleetConfig {
     lead_model: String,
     /// A short, honest label for the quality gate workers pass through.
     gate: String,
+    /// Uncommitted changes in the folder, which a fleet's clone does not carry (D-362).
+    dirty: usize,
+    /// The folder's HEAD commit, short; `None` outside git or before a first commit.
+    head: Option<String>,
 }
 
 // --- the start gate's seats (WP-25 #35; M1, M2, M3, M15, C23) -----------------
@@ -133,9 +138,10 @@ impl FleetSeats {
     /// sentinel.
     fn unpicked() -> Self {
         let claude = harness::claude_code().spec().name.to_string();
+        // orch + 3 workers by default; the fourth slot is `off` until the operator adds it (D-247).
         let workers = fleetor_core::pane::WORKER_SLOTS
             .iter()
-            .map(|_| Some(SeatChoice { harness: claude.clone(), model: None }))
+            .map(|&slot| (slot <= 3).then(|| SeatChoice { harness: claude.clone(), model: None }))
             .collect();
         Self { orch: SeatChoice { harness: claude, model: None }, workers }
     }
@@ -768,6 +774,12 @@ pub struct GateHold {
     /// The seats came from `--launch` (D-221), so the UI must not restore remembered
     /// picks over them.
     from_spec: AtomicBool,
+    /// The last pre-fill the gate offered, recorded with the run it launches (D-248).
+    picks: Mutex<BTreeMap<String, crate::seat_pick::Pick>>,
+    /// The next fleet's limits (D-259).
+    limits: Mutex<crate::limits::Limits>,
+    /// Hosts the operator added for the next fleet's workers, beside D-233's (D-263).
+    hosts: Mutex<Vec<String>>,
 }
 
 impl GateHold {
@@ -1009,6 +1021,8 @@ struct Fleet {
     /// Where each worker's own transcript lives, recorded at spawn — the WP-04
     /// live gauge's source of truth. Empty until a worker has actually spawned.
     gauges: Arc<GaugeSources>,
+    /// The run's limits (D-259): the gate's for a fresh launch, then the approved order's.
+    limits: Arc<Mutex<crate::limits::Limits>>,
     /// A clone of the sender [`Hub`] was built with. `fleet_roster` sends
     /// [`AppCommand::Roster`] into it directly — the identical op the CLI's
     /// `fleet roster` reaches over the socket — so the UI's poll and the CLI
@@ -1328,6 +1342,7 @@ fn teardown(slot: &mut Option<Fleet>, registry: &Arc<PaneRegistry>) {
     if let Some(fleet) = slot.as_mut() {
         drop(fleet.recorder.take());
     }
+    crate::needs_you::open(None);
     crate::pty::kill_all(registry);
     if let Some(fleet) = slot.take() {
         fleet.shutdown.notify_one();
@@ -1401,6 +1416,12 @@ fn build(
         );
     }
     let config = fleet_config_for(&target);
+    // The hosts the operator added on the first screen join `[fence] host` (D-263).
+    for host in gate.hosts.lock().map(|h| h.clone()).unwrap_or_default() {
+        if !context.launch.fence_hosts.contains(&host) {
+            context.launch.fence_hosts.push(host);
+        }
+    }
 
     // What the gate's probe said before there was a feed, and what this launch's
     // own probe said if nothing had probed.
@@ -1435,6 +1456,10 @@ fn build(
         parent,
         Some((&clone, &integration)),
     );
+    if reopened.is_none() && !gate.from_spec.load(Ordering::Relaxed) {
+        let picked = gate.picks.lock().map(|p| p.clone()).unwrap_or_default();
+        runs::record_picked(&dir, picked);
+    }
     context.sessions = sessions.clone();
     // A pure function of the target (R26): the spawn path renders briefs from a
     // worktree and cannot recover the target from one.
@@ -1494,6 +1519,22 @@ fn build(
     // The write guardrail's own feed (WP-17), started with the run and emptied by it.
     spawn_guardrail_feed(&rt, store.clone(), &dir);
 
+    crate::limits::clear(&dir);
+    let limits = Arc::new(Mutex::new(gate.limits.lock().map(|l| *l).unwrap_or_default()));
+    spawn_limits(
+        &rt,
+        LimitWatch {
+            store: store.clone(),
+            tasks: tasks.clone(),
+            gauges: gauges.clone(),
+            limits: limits.clone(),
+            shell: dir.clone(),
+            run: run_id.clone(),
+            started_ms,
+        },
+    );
+
+    crate::needs_you::open(Some(dir.join(crate::needs_you::FILE)));
     Ok(Fleet {
         rt,
         store,
@@ -1512,6 +1553,7 @@ fn build(
             std::time::Duration::from_millis(crate::attention_record::ATTENTION_SAMPLE_MS),
         )),
         gauges,
+        limits,
         app: app_tx,
         layout,
         hub,
@@ -1711,6 +1753,123 @@ pub(crate) fn spawn_pane(
 /// A task of its own on the fleet's runtime, deliberately not a hook into
 /// anything the message path touches (Tier 1.4): a refusal is at most a second
 /// late reaching the feed, and no delivery ever waits on one.
+struct LimitWatch {
+    store: Arc<dyn Store>,
+    tasks: Option<Arc<dyn Store>>,
+    gauges: Arc<GaugeSources>,
+    limits: Arc<Mutex<crate::limits::Limits>>,
+    shell: PathBuf,
+    run: String,
+    started_ms: i64,
+}
+
+/// Seconds between limit checks: a breach halts panes at their next tool call after it.
+const LIMIT_TICK_SECS: u64 = 30;
+
+/// Check the run's limits every tick; a new breach halts its scope and tells the operator.
+fn spawn_limits(rt: &Runtime, w: LimitWatch) {
+    rt.spawn(async move {
+        let mut raised: std::collections::HashSet<String> = Default::default();
+        let mut tick = tokio::time::interval(std::time::Duration::from_secs(LIMIT_TICK_SECS));
+        loop {
+            tick.tick().await;
+            let Ok(limits) = w.limits.lock().map(|l| *l) else { continue };
+            let reading = limit_reading(&w);
+            let now: std::collections::HashSet<String> =
+                crate::limits::breaches(&limits, &reading).into_iter().map(|b| {
+                    if !raised.contains(&b.key) {
+                        if let Err(e) = crate::limits::halt(&w.shell, &b.scope, &b.text) {
+                            note(&w.store, NoticeLevel::Error, &format!("limit: could not halt {}: {e}", b.scope));
+                        }
+                        note(
+                            &w.store,
+                            NoticeLevel::Warn,
+                            &format!(
+                                "limit: {} — {} paused at the next tool call; messages still go. Raise the limit or stop the fleet.",
+                                b.text,
+                                if b.scope == "all" { "every pane is".to_string() } else { format!("{} is", b.scope) },
+                            ),
+                        );
+                    }
+                    b.key
+                }).collect();
+            raised = now;
+        }
+    });
+}
+
+fn limit_reading(w: &LimitWatch) -> crate::limits::Reading {
+    let elapsed_min = ((fleetor_core::time::now_ms() - w.started_ms).max(0) / 60_000) as u64;
+    let spent_usd = PaneId::roster(&fleetor_core::pane::WORKER_SLOTS)
+        .into_iter()
+        .filter_map(|pane| w.gauges.source(pane))
+        .filter_map(|s| {
+            s.harness.read_spend(&s.config_dir.join(s.harness.spec().transcript.subdir)).ok()
+        })
+        .flat_map(|ledger| ledger.sessions.into_iter().filter_map(|s| s.usd))
+        .sum();
+    let failed = w
+        .tasks
+        .as_ref()
+        .and_then(|t| t.events_since(0).ok())
+        .map(|events| {
+            let records = fleetor_core::task::board(events.iter().map(|(_, e)| e));
+            crate::limits::failed_attempts(&records, &w.run)
+        })
+        .unwrap_or_default();
+    crate::limits::Reading { spent_usd, elapsed_min, failed }
+}
+
+/// Replace the live run's limits and lift every halt; the next check re-applies any
+/// limit still breached. The operator's answer to a limit, until needs-you lands.
+#[tauri::command]
+pub fn fleet_set_limits(
+    state: State<'_, FleetState>,
+    limits: crate::limits::Limits,
+) -> Result<(), String> {
+    let guard = state.0.lock().map_err(|e| e.to_string())?;
+    let fleet = guard.as_ref().ok_or("no fleet is running")?;
+    *fleet.limits.lock().map_err(|e| e.to_string())? = limits;
+    crate::limits::clear(&fleet.layout.shell());
+    Ok(())
+}
+
+/// The next fleet's extra worker hosts (D-263): read, or replace with `hosts`. Each is a
+/// bare hostname or `*.` and one, as `[fence] host` takes.
+#[tauri::command]
+pub fn fleet_gate_hosts(
+    gate: State<'_, Arc<GateHold>>,
+    hosts: Option<Vec<String>>,
+) -> Result<Vec<String>, String> {
+    let mut held = gate.hosts.lock().map_err(|e| e.to_string())?;
+    if let Some(hosts) = hosts {
+        let mut clean = Vec::new();
+        for host in hosts {
+            let name = crate::prompts::host_name(host.trim()).ok_or_else(|| {
+                format!("`{host}` is not a hostname (e.g. docs.rs or *.github.io)")
+            })?;
+            if !clean.contains(&name) {
+                clean.push(name);
+            }
+        }
+        *held = clean;
+    }
+    Ok(held.clone())
+}
+
+/// The next fleet's limits, set on the first screen (D-259).
+#[tauri::command]
+pub fn fleet_gate_limits(
+    gate: State<'_, Arc<GateHold>>,
+    limits: Option<crate::limits::Limits>,
+) -> Result<crate::limits::Limits, String> {
+    let mut held = gate.limits.lock().map_err(|e| e.to_string())?;
+    if let Some(l) = limits {
+        *held = l;
+    }
+    Ok(*held)
+}
+
 fn spawn_guardrail_feed(rt: &Runtime, store: Arc<dyn Store>, shell: &Path) {
     let mut journal = guardrail::Journal::fresh(guardrail::journal_path(shell));
     rt.spawn(async move {
@@ -2413,6 +2572,27 @@ pub fn fleet_pick_target(
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
+/// Ask the operator to name a new folder, create it and record it as the target.
+/// `Ok(None)` when the dialog was dismissed. It becomes a repository at launch (D-084).
+#[tauri::command(async)]
+pub fn fleet_new_target(
+    app: AppHandle,
+    gate: State<'_, Arc<GateHold>>,
+) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let Some(picked) = app.dialog().file().set_title("New folder").blocking_save_file() else {
+        return Ok(None);
+    };
+    let path = picked.into_path().map_err(|e| format!("that folder has no usable path: {e}"))?;
+    if path.exists() {
+        return Err(format!("{} already exists; use Choose folder… instead", path.display()));
+    }
+    std::fs::create_dir_all(&path).map_err(|e| format!("create {}: {e}", path.display()))?;
+    adopt_target(&layout(), &gate, &path)?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
 /// Record a target the operator **typed** rather than picked.
 ///
 /// Same contract as `fleet_pick_target`.
@@ -2496,6 +2676,52 @@ pub fn fleet_gate(
     }
 
     Ok(answer(&gate, &readings))
+}
+
+/// Remaining plan usage per harness among the live seats (D-304); empty with no fleet.
+#[tauri::command(async)]
+pub fn fleet_plan_usage(
+    state: State<'_, FleetState>,
+) -> Result<Vec<crate::plan_usage::PlanUsage>, String> {
+    let gauges = {
+        let guard = state.0.lock().map_err(|e| e.to_string())?;
+        let Some(fleet) = guard.as_ref() else { return Ok(Vec::new()) };
+        fleet.gauges.clone()
+    };
+    Ok(crate::plan_usage::read(&gauges))
+}
+
+/// The D-248 pre-fill: orch then one pick per worker slot, each with its reason.
+#[tauri::command(async)]
+pub fn fleet_seat_picks(
+    state: State<'_, FleetState>,
+    gate: State<'_, Arc<GateHold>>,
+) -> Result<BTreeMap<String, crate::seat_pick::Pick>, String> {
+    let (readings, _) = gate.harnesses.read();
+    let available: Vec<crate::seat_pick::Available> = readings
+        .iter()
+        .filter(|r| r.login.can_take_a_seat())
+        .map(|r| crate::seat_pick::Available {
+            name: r.harness.name.to_string(),
+            orchestrator: r.harness.takes_the_operators_seat(),
+        })
+        .collect();
+    let all = fleetor_core::scoreboard::Filter { repo: None, since_ms: None };
+    let view = with_live_run(&state, |live, runs| {
+        crate::scoreboard::setups_cached(crate::scoreboard::cache(), runs, live, &all)
+    })?;
+    let slots = fleetor_core::pane::WORKER_SLOTS;
+    let mut picks = BTreeMap::new();
+    if let Some((orch, workers)) =
+        crate::seat_pick::auto_seats(&available, &view.setups.rows, slots.len())
+    {
+        picks.insert(PaneId::Orch.to_string(), orch);
+        for (slot, pick) in slots.iter().zip(workers) {
+            picks.insert(PaneId::Worker(*slot).to_string(), pick);
+        }
+    }
+    *gate.picks.lock().map_err(|e| e.to_string())? = picks.clone();
+    Ok(picks)
 }
 
 /// Record what the operator picked, and answer with **the whole gate** read back.
@@ -2870,6 +3096,19 @@ pub fn quit(state: &FleetState, registry: &Arc<PaneRegistry>, gate: &GateHold) {
     });
 }
 
+/// **Stop fleet** on the running screen (D-381): quitting's teardown and archive,
+/// with the app left open. Nothing is sent to a pane first (D-110).
+#[tauri::command]
+pub fn fleet_stop(
+    app: AppHandle,
+    state: State<'_, FleetState>,
+    registry: State<'_, Arc<PaneRegistry>>,
+    gate: State<'_, Arc<GateHold>>,
+) {
+    quit(&state, &registry, &gate);
+    let _ = app.emit(EVENT_ARCHIVED, ());
+}
+
 /// Tear down, **then** archive. A function of its own so the order is something a
 /// test holds rather than two lines that happen to be in sequence: `archive::freeze`
 /// cannot take a database out of WAL mode while another connection has it open, and
@@ -2904,6 +3143,11 @@ fn git_branch(repo: &Path) -> String {
         .unwrap_or_else(|| "main".to_string())
 }
 
+fn git_stdout(repo: &Path, args: &[&str]) -> Option<String> {
+    let o = std::process::Command::new("git").arg("-C").arg(repo).args(args).output().ok()?;
+    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).trim().to_string())
+}
+
 fn fleet_config_for(target: &Path) -> FleetConfig {
     let name = target
         .file_name()
@@ -2915,6 +3159,8 @@ fn fleet_config_for(target: &Path) -> FleetConfig {
         branch: git_branch(target),
         lead_model: "opus (operator)".to_string(),
         gate: "shell gate + peer review".to_string(),
+        dirty: git_stdout(target, &["status", "--porcelain"]).map_or(0, |s| s.lines().count()),
+        head: git_stdout(target, &["rev-parse", "--short", "HEAD"]),
     }
 }
 
