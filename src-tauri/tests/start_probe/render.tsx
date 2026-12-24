@@ -45,6 +45,15 @@ const GATE_NONE: GateState = {
   harnesses_with_a_login: [],
 };
 
+const CLAUDE: HarnessOffer = { ...RUNNABLE, name: "claude-code", invoked: "claude" };
+const claudeSeat = { harness: "claude-code", model: null };
+const GATE_CLAUDE: GateState = {
+  ...GATE,
+  harnesses: [CLAUDE],
+  seats: { orch: claudeSeat, workers: [claudeSeat] },
+  harnesses_with_a_login: ["claude-code"],
+};
+
 const config = (over: Partial<FleetConfig>): FleetConfig => ({
   target: "my-repo",
   target_path: "/Users/someone/code/my-repo",
@@ -94,6 +103,7 @@ process.stdout.write(
       ready: panel({ config: config({}) }),
       dirty: panel({ config: config({ dirty: 2 }) }),
       none_installed: panel({ config: config({}), gate: GATE_NONE }),
+      claude: panel({ config: config({}), gate: GATE_CLAUDE }),
       with_sheet: panel({ config: config({}), sheet: <section className="probe-sheet">seats</section> }),
       why_kept: whyFor({ harness: "alpha-cli", model: null, why: "spread across your plans" }, seat) ?? "",
       why_changed: whyFor({ harness: "beta-cli", model: null, why: "spread across your plans" }, seat) ?? "",
