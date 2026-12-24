@@ -1417,7 +1417,24 @@ fn build(
         None => placement::SessionsId::new(run_id.clone()),
     };
     let parent = reopened.as_ref().map(|r| r.parent.as_str());
-    runs::begin_as(&dir, &run_id, started_ms, &target, &sessions, parent);
+    // Every fleet works in fLeetor's clone of the target; a reopen does not refresh it (D-362).
+    let operator_home = std::env::var_os("HOME").map(PathBuf::from);
+    let (_, made) =
+        placement::ensure_project(&layout, &target, operator_home.as_deref(), reopened.is_none())?;
+    for text in made.into_iter().chain(placement::ensure_fleet(&layout, &target, &sessions)?) {
+        note(&store, NoticeLevel::Info, &text);
+    }
+    let clone = layout.clone_root(&target);
+    let integration = placement::integration_branch(&target, &sessions);
+    runs::begin_as(
+        &dir,
+        &run_id,
+        started_ms,
+        &target,
+        &sessions,
+        parent,
+        Some((&clone, &integration)),
+    );
     context.sessions = sessions.clone();
     // A pure function of the target (R26): the spawn path renders briefs from a
     // worktree and cannot recover the target from one.
@@ -2022,7 +2039,8 @@ fn task_commits(
         &placement::SessionsId::new(owner.lineage.clone()),
         window.slot,
     );
-    crate::timeline::commits(target, &branch, &owner.pane.to_string(), window.from, window.to)
+    let clone = layout().clone_root(target);
+    crate::timeline::commits(&clone, &branch, &owner.pane.to_string(), window.from, window.to)
 }
 
 struct SeatLocator<'a> {
@@ -2147,17 +2165,22 @@ pub async fn fleet_integration(
             .map(|r| crate::integration::ReceiptRef { branch: r.branch, commit: r.commit })
             .collect();
         let scratch = layout.shell().join("integration-scratch");
+        let clone = layout.clone_root(&target);
+        let integration_branch = placement::integration_branch(&target, &sessions);
         let snapshot = crate::integration::snapshot(&crate::integration::Query {
-            target: &target,
+            target: &clone,
             scratch: &scratch,
-            integration_branch: placement::INTEGRATION_BRANCH,
+            integration_branch: &integration_branch,
             seats,
             receipts: &receipts,
             predict,
         });
         Some(IntegrationRead {
             session: sessions.to_string(),
-            worktree: layout.integration_worktree().to_string_lossy().into_owned(),
+            worktree: layout
+                .integration_worktree(&target, &sessions)
+                .to_string_lossy()
+                .into_owned(),
             snapshot,
         })
     })
@@ -2172,13 +2195,15 @@ pub async fn fleet_stage_git(
     state: State<'_, FleetState>,
     commits: Vec<String>,
 ) -> Result<Vec<crate::integration::StageFact>, String> {
-    let target = {
+    let (target, sessions) = {
         let guard = state.0.lock().map_err(|e| e.to_string())?;
         let Some(fleet) = guard.as_ref() else { return Ok(Vec::new()) };
-        fleet.target.get()
+        (fleet.target.get(), fleet.sessions.clone())
     };
     tauri::async_runtime::spawn_blocking(move || {
-        crate::integration::stage_facts(&target, placement::INTEGRATION_BRANCH, &commits)
+        let clone = layout().clone_root(&target);
+        let branch = placement::integration_branch(&target, &sessions);
+        crate::integration::stage_facts(&clone, &branch, &commits)
     })
     .await
     .map_err(|e| e.to_string())

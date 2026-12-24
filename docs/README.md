@@ -59,6 +59,7 @@ Each is stamped with the Claude Code version it measured; re-measure on a CC upd
 | [`fleetor-working-loop.html`](./notes/fleetor-working-loop.html) | The working-loop design and its UI mockups, which the Tasks screens and the cards follow (D-119–D-121) | mockup, 2026-10 |
 | [`wp-36-mockup.html`](./notes/wp-36-mockup.html) | The read-only Integration view: populated, empty, loading, unavailable, error and non-git states (WP-36, slices 1, 2, 4) | mockup, 2026-12 |
 | [`wp-46-mockup.html`](./notes/wp-46-mockup.html) | WP-46 Continue: Home's last-run card and its states, the unsent draft after Continue, and the lineage delete confirm (D-445, D-446) | mockup, 2026-12 |
+| [`wp-43-mockup.html`](./notes/wp-43-mockup.html) | The goal-first first screen: folder, fleet line and Start; the "change" panel, the no-CLI state, the landing on orch (WP-43, D-360, D-362) | mockup, 2026-12 |
 | [`redesign-mockup.html`](./notes/redesign-mockup.html) | Tasks (Now, By goal, task page), Integration and Scoreboard redesigned for reading, plus the gate's seat hint (WP-38, D-200–D-207) | mockup, 2026-12 |
 | [`redesign-mockup-critique.md`](./notes/redesign-mockup-critique.md) | The design critique behind the mockup's second draft, with the style departures that need sign-off (WP-38) | critique, 2026-12 |
 | [`team-evaluation-research.md`](./notes/team-evaluation-research.md) | What to measure when choosing seat models: metrics, small-sample rule, difficulty, what to avoid (WP-38, D-205) | research, 2026-12 |

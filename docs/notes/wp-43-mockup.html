@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WP-43 · goal-first start · mockup</title>
+<style>
+:root {
+  --bg: #1b1813; --surface: #201d18; --surface-2: #29251e;
+  --fg: #e9e7e2; --fg-dim: #c2baae; --fg-mute: #b6aa96;
+  --coral: #d97757; --gold: #c69a4e; --green: #7fa36a; --red: #d66f66;
+  --border: #383229; --border-soft: #2c2720;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --t-label: 0.72rem;
+  color-scheme: dark;
+}
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans); line-height: 1.55; }
+.page { max-width: 68rem; margin-inline: auto; padding: 40px 20px 72px; display: flex; flex-direction: column; gap: 48px; }
+h1, h2, h3, h5, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+h1 { font-size: 2rem; line-height: 1.15; }
+h2 { font-size: 1.25rem; }
+.prose { max-width: 65ch; color: var(--fg-dim); }
+.label { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-mute); }
+.mono { font-family: var(--mono); font-size: 0.92em; }
+.mock-block { display: flex; flex-direction: column; gap: 12px; }
+.mock-caption .slice { font-family: var(--mono); font-size: var(--t-label); color: var(--gold); letter-spacing: 0.06em; text-transform: uppercase; }
+.mock-caption p { color: var(--fg-dim); max-width: 70ch; margin-top: 4px; }
+
+.mock { min-width: 820px; max-width: 64rem; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bg); font-size: 0.8125rem; }
+.mock-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.mock-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--border); display: inline-block; }
+.mock-bar span { margin-left: 8px; }
+.mock-body { display: grid; grid-template-columns: 132px minmax(0, 1fr); min-height: 380px; }
+.mock-side { background: var(--surface); border-right: 1px solid var(--border); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.mock-side span { padding: 5px 10px; border-radius: 5px; color: var(--fg-mute); }
+.mock-side .on { background: var(--surface-2); color: var(--fg); font-weight: 600; }
+.mock-main { padding: 36px 18px 28px; display: flex; justify-content: center; }
+
+.start { width: 34rem; display: flex; flex-direction: column; gap: 14px; }
+.brand { font-family: var(--mono); font-weight: 700; letter-spacing: 0.12em; color: var(--fg-dim); font-size: 0.8rem; }
+.folder { display: flex; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; background: var(--surface); }
+.folder .path { font-family: var(--mono); color: var(--fg); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder .path.empty { color: var(--fg-mute); font-family: var(--sans); }
+.folder .branch { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.goal-label { font-size: 1.15rem; font-weight: 600; color: var(--fg); }
+.goal { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); padding: 10px 12px; min-height: 5.5rem; color: var(--fg); white-space: pre-wrap; }
+.goal.empty { color: var(--fg-mute); }
+.goal.focus { border-color: var(--fg-dim); }
+.fleetline { display: flex; align-items: baseline; gap: 8px; color: var(--fg-dim); font-size: 0.8rem; }
+.fleetline .grow { flex: 1; }
+.link { color: var(--coral); text-decoration: underline; text-underline-offset: 3px; cursor: default; }
+.actions { display: flex; align-items: center; gap: 10px; }
+.m-btn { border: 1px solid var(--border); border-radius: 5px; padding: 5px 12px; color: var(--fg); background: var(--surface); white-space: nowrap; }
+.m-btn.primary { background: var(--coral); border-color: var(--coral); color: var(--bg); font-weight: 600; padding: 6px 22px; }
+.m-btn.primary.off { background: var(--surface-2); border-color: var(--border); color: var(--fg-mute); }
+.hint { color: var(--fg-mute); font-size: 0.78rem; }
+.kbd { font-family: var(--mono); font-size: var(--t-label); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; color: var(--fg-mute); }
+.recent { border-top: 1px solid var(--border-soft); padding-top: 10px; margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.recent .row { display: flex; gap: 10px; color: var(--fg-dim); }
+.recent .row .meta { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); margin-left: auto; }
+
+.panel { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+.panel h6 { margin: 0; font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-mute); font-weight: 400; }
+.seat { display: grid; grid-template-columns: 5.5rem 9rem minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.seat .who { color: var(--fg-mute); font-family: var(--mono); font-size: var(--t-label); }
+.sel { border: 1px solid var(--border); border-radius: 4px; padding: 1px 8px; background: var(--bg); color: var(--fg); display: inline-flex; justify-content: space-between; gap: 8px; }
+.sel::after { content: "▾"; color: var(--fg-mute); }
+.why { color: var(--fg-mute); font-size: 0.76rem; }
+.stepper { display: inline-flex; align-items: center; gap: 8px; }
+.stepper b { border: 1px solid var(--border); border-radius: 4px; padding: 0 7px; font-weight: 400; color: var(--fg-dim); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { font-family: var(--mono); font-size: var(--t-label); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; color: var(--fg-dim); }
+.chip.add { border-style: dashed; color: var(--fg-mute); }
+.chip .x { color: var(--fg-mute); margin-left: 4px; }
+.toggle { display: flex; align-items: baseline; gap: 8px; color: var(--fg-dim); }
+.box { width: 12px; height: 12px; border: 1px solid var(--fg-mute); border-radius: 3px; display: inline-block; transform: translateY(2px); }
+.err { color: var(--red); }
+.notice { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; color: var(--fg-dim); display: flex; flex-direction: column; gap: 6px; }
+.notice code { font-family: var(--mono); background: var(--surface-2); padding: 1px 6px; border-radius: 4px; color: var(--fg); }
+
+.fleet { display: grid; grid-template-columns: 1.3fr 1fr; min-height: 300px; }
+.pane { border-right: 1px solid var(--border); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.pane .t { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
+.term { flex: 1; background: var(--surface); border-radius: 6px; padding: 10px; font-family: var(--mono); font-size: 0.75rem; color: var(--fg-mute); }
+.needs { border: 1px solid var(--coral); border-radius: 6px; padding: 8px 12px; display: flex; gap: 10px; align-items: baseline; color: var(--fg-dim); }
+.needs b { color: var(--coral); font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; }
+.questions li { color: var(--fg-dim); margin-bottom: 8px; max-width: 70ch; }
+.questions li b { color: var(--fg); }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <p class="label">WP-43 · mockup · static, example data</p>
+    <h1>Goal-first start</h1>
+    <p class="prose" style="margin-top:10px">The first screen has a folder and Start. The goal is your first message in orch's chat, after Start. The seats, models and network access sit behind "change" on one fleet line. The app's sidebar and tokens stay as they are today (D-208); S1's tokens replace them when they land.</p>
+  </header>
+
+  <!-- 1 -->
+  <section class="mock-block">
+    <div class="mock-caption">
+      <span class="slice">Screen 1 · first launch, Claude Code logged in</span>
+      <p>There's no folder yet, so Start is disabled. "Choose folder…" opens the native macOS dialog, which has its own New Folder button. A new folder is made a git repo at launch (D-084, D-230). The fleet line is already filled in: you have one login, so every seat uses it.</p>
+    </div>
+    <div class="mock">
+      <div class="mock-bar"><i></i><i></i><i></i><span>fleetor</span></div>
+      <div class="mock-body">
+        <div class="mock-side"><span class="on">Home</span><span>Feed</span><span>Tasks</span><span>Scoreboard</span><span>Settings</span></div>
+        <div class="mock-main">
+          <div class="start">
+            <span class="brand">FLEETOR</span>
+            <div class="folder"><span class="path empty">No folder chosen</span><span class="m-btn">Choose folder…</span></div>
+            <div class="fleetline"><span>orch + 3 workers · all Claude Code</span><span class="grow"></span><span class="link">change</span></div>
+            <div class="actions"><span class="m-btn primary off">Start</span><span class="hint">Choose a folder to start</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section class="mock-block">
+    <div class="mock-caption">
+      <span class="slice">Screen 2 · ready to start</span>
+      <p>A folder is chosen, so Start is enabled. The fleet works in fLeetor's own copy of this repo (D-362), so a dirty folder gets one gray line: uncommitted edits stay behind. With two logins, the seats spread across both plans (D-248, when there's no Scoreboard history yet). Recent sessions sit underneath until S5's rail takes them.</p>
+    </div>
+    <div class="mock">
+      <div class="mock-bar"><i></i><i></i><i></i><span>fleetor</span></div>
+      <div class="mock-body">
+        <div class="mock-side"><span class="on">Home</span><span>Feed</span><span>Tasks</span><span>Scoreboard</span><span>Settings</span></div>
+        <div class="mock-main">
+          <div class="start">
+            <span class="brand">FLEETOR</span>
+            <div class="folder"><span class="path">~/code/parser-config</span><span class="branch">main</span><span class="m-btn">Change…</span></div>
+            <div class="fleetline"><span>orch + 3 workers · Claude Code, codex</span><span class="grow"></span><span class="link">change</span></div>
+            <div class="actions"><span class="m-btn primary">Start</span><span class="hint">2 uncommitted changes stay here · the fleet starts from your last commit a1b2c3d</span></div>
+            <div class="recent">
+              <span class="label">Recent</span>
+              <div class="row"><span>parser-config · trailing commas</span><span class="meta">yesterday · 212 msgs</span></div>
+              <div class="row"><span>site · docs nav</span><span class="meta">Dec 19 · 88 msgs</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section class="mock-block">
+    <div class="mock-caption">
+      <span class="slice">Screen 3 · "change" open</span>
+      <p>Each seat shows a harness, plus one gray line saying why it was picked. The model column stays hidden until you click "show models", so a first-time user never sees a model picker. Network access lists the D-233 defaults in one collapsed chip, then the hosts you've added for this run. The browser tool checkbox appears only for harnesses that pass the browser spike.</p>
+    </div>
+    <div class="mock">
+      <div class="mock-bar"><i></i><i></i><i></i><span>fleetor</span></div>
+      <div class="mock-body">
+        <div class="mock-side"><span class="on">Home</span><span>Feed</span><span>Tasks</span><span>Scoreboard</span><span>Settings</span></div>
+        <div class="mock-main">
+          <div class="start">
+            <span class="brand">FLEETOR</span>
+            <div class="folder"><span class="path">~/code/parser-config</span><span class="branch">main</span><span class="m-btn">Change…</span></div>
+            <div class="fleetline"><span>orch + 3 workers · Claude Code, codex</span><span class="grow"></span><span class="link">done</span></div>
+            <div class="panel">
+              <h6>Seats</h6>
+              <div class="seat"><span class="who">orch</span><span class="sel">Claude Code</span><span class="why">best goal-met rate on your Scoreboard (7 runs)</span></div>
+              <div class="seat"><span class="who">worker 1</span><span class="sel">codex</span><span class="why">fewest reworks in your runs</span></div>
+              <div class="seat"><span class="who">worker 2</span><span class="sel">Claude Code</span><span class="why">spread across your plans</span></div>
+              <div class="seat"><span class="who">worker 3</span><span class="sel">codex</span><span class="why">spread across your plans</span></div>
+              <div class="toggle"><span class="stepper">workers <b>−</b> 3 <b>+</b></span><span class="grow"></span><span class="link">show models</span></div>
+            </div>
+            <div class="panel">
+              <h6>Network for workers</h6>
+              <div class="chips"><span class="chip">registries + harness API · 13 hosts</span><span class="chip">docs.rs<span class="x">×</span></span><span class="chip">localhost<span class="x">×</span></span><span class="chip add">+ add host</span></div>
+              <div class="toggle"><span class="box"></span><span>Give workers a browser <span class="why">· Claude Code, codex</span></span></div>
+            </div>
+            <div class="panel">
+              <h6>Limits for this run</h6>
+              <div class="chips"><span class="chip">spend $25</span><span class="chip">time 4 h</span><span class="chip">3 failed attempts per task</span></div>
+              <span class="why">On a breach the fleet stops at its next tool call and asks you. No message is cut off.</span>
+            </div>
+            <div class="actions"><span class="m-btn primary">Start</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="mock-block">
+    <div class="mock-caption">
+      <span class="slice">Screen 4 · no agent CLI installed</span>
+      <p>The fleet line becomes the instruction. Start stays disabled, and "Check again" re-runs detection. "change" still opens the seat rows, with every option disabled and labelled "not installed" (D-194's render test carries over).</p>
+    </div>
+    <div class="mock">
+      <div class="mock-bar"><i></i><i></i><i></i><span>fleetor</span></div>
+      <div class="mock-body">
+        <div class="mock-side"><span class="on">Home</span><span>Feed</span><span>Tasks</span><span>Scoreboard</span><span>Settings</span></div>
+        <div class="mock-main">
+          <div class="start">
+            <span class="brand">FLEETOR</span>
+            <div class="folder"><span class="path">~/code/parser-config</span><span class="branch">main</span><span class="m-btn">Change…</span></div>
+            <div class="fleetline"><span class="err">No agent CLI found on your PATH</span><span class="grow"></span><span class="link">change</span></div>
+            <div class="notice">
+              <span>fLeetor runs Claude Code, codex or opencode. Install one and log in from any terminal:</span>
+              <span><code>claude</code> &nbsp; <code>codex login</code> &nbsp; <code>opencode auth login</code></span>
+            </div>
+            <div class="actions"><span class="m-btn primary off">Start</span><span class="m-btn">Check again</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section class="mock-block">
+    <div class="mock-caption">
+      <span class="slice">Screen 5 · just after Start · S5's screen, shown for context</span>
+      <p>You land on orch with the composer focused. The goal prompt now lives in the composer's placeholder. Nothing has been sent: orch and the workers wait until your first message (D-110). The two-minute target is measured from opening the app to orch's first turn on that message.</p>
+    </div>
+    <div class="mock">
+      <div class="mock-bar"><i></i><i></i><i></i><span>fleetor · parser-config · run 10:42</span></div>
+      <div class="mock-body">
+        <div class="mock-side"><span>Home</span><span class="on">Fleet</span><span>Feed</span><span>Tasks</span><span>Settings</span></div>
+        <div class="fleet">
+          <div class="pane">
+            <span class="t">orch · Claude Code · ready</span>
+            <div class="term" style="flex:1">&nbsp;</div>
+            <div class="goal empty focus" style="min-height:3.5rem">What are you taking on?</div>
+          </div>
+          <div class="pane" style="border-right:0">
+            <span class="t">workers</span>
+            <div class="term">worker-1 · codex · waiting<br>worker-2 · Claude Code · waiting<br>worker-3 · codex · waiting</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Questions the mockup raises</h2>
+    <ul class="questions" style="margin-top:12px">
+      <li><b>Recent sessions:</b> keep a short list under Start (screen 2) until S5's rail lands, or drop it now? S8 owns the returning-user card.</li>
+      <li><b>"Why picked" lines:</b> show one line of evidence per seat (screen 3), or the harness only?</li>
+      <li><b>Network:</b> remember added hosts per folder, or start every run from the defaults?</li>
+    </ul>
+  </section>
+</div>
+</body>
+</html>
