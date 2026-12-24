@@ -197,7 +197,7 @@ export function Sidebar({
         {onNewFleet && <Row icon="plus" text="New fleet" onClick={onNewFleet} />}
         <div className="side__hair" />
 
-        <div className="side__label">Runs</div>
+        <div className="side__label">Goals</div>
         {live && (
           <Row
             icon="run"
@@ -224,9 +224,9 @@ export function Sidebar({
           />
         ))}
         {runs.length > 0 ? (
-          <Row icon="run" text="All runs" muted on={view === "history"} onClick={() => onSelect("history")} className="side__all" />
+          <Row icon="run" text="All goals" on={view === "history"} onClick={() => onSelect("history")} className="side__all" />
         ) : (
-          <div className="side__none">No runs yet</div>
+          <div className="side__none">No goals yet</div>
         )}
 
         <div className="side__label">Views</div>
@@ -245,7 +245,7 @@ export function Sidebar({
       <div className="side__foot">
         {usage}
         <div className="side__totals">
-          <span className="side__totals-text">{totals}</span>
+          <span className="side__totals-text">{totals ?? "plan usage this week"}</span>
           <button type="button" className="ghost" onClick={() => onSelect("settings")} title="Settings" aria-label="Settings">
             <Icon name="gear" />
           </button>

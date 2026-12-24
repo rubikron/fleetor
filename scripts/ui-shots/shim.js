@@ -136,7 +136,7 @@ document.addEventListener("DOMContentLoaded", () => {
         draft: 3, drafted_at: Date.now() - 3600000,
         approved: approved ? { draft: 3, at: Date.now() - 3000000 } : null,
         intent: { purpose: "Invoices export as PDFs, and webhook deliveries never get lost.", end_state: "An invoice can be exported as a PDF from the API and the invoice page; failed webhooks retry, then land in a dead-letter table." },
-        body: { situation: "Exports are CSV only; webhooks are fire-and-forget.", blocks, predicted: "Four of five blocks land in about 90 minutes.", triggers: ["Any assumption that fails its check"] },
+        body: { situation: "Exports are CSV only; webhooks are fire-and-forget.", blocks, predicted: "Four of five blocks land in about 90 minutes.", triggers: ["Any assumption that fails its check"], limits: { spend_usd: 25, time_min: 240, attempts: 3 } },
         standing_orders: [], amendments: [],
       };
     },
@@ -377,7 +377,7 @@ document.addEventListener("DOMContentLoaded", () => {
           await until(() => document.querySelector(".sheet .land--refused"), "a refused Land");
         }
         if (view === "review-share") {
-          (await until(() => byText(".sheet__head .btn", "Share card"), "Share card")).click();
+          (await until(() => byText(".ctop__doc .btn", "Share card"), "Share card")).click();
           await until(() => document.querySelector(".sheet .share-preview"), "the run card");
         }
       }

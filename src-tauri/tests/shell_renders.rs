@@ -33,10 +33,10 @@ fn the_sidebar_has_the_specs_rows_in_order() {
         ">Home<",
         ">New fleet<",
         "side__hair",
-        ">Runs<",
+        ">Goals<",
         ">Now<",
         ">Config v1 cleanup<",
-        ">All runs<",
+        ">All goals<",
         ">Views<",
         ">Tasks<",
         ">Feed<",
@@ -85,8 +85,8 @@ fn a_run_that_cannot_reopen_stays_one_line_with_its_reason_on_hover() {
 fn no_runs_means_no_all_runs_link() {
     let Some(all) = rendered() else { return };
     let rail = markup(&all, "rail_empty");
-    assert!(!rail.contains("All runs") && !rail.contains(">Now<"), "{rail}");
-    assert!(rail.contains(">No runs yet<"), "the prototype says so:\n{rail}");
+    assert!(!rail.contains("All goals") && !rail.contains(">Now<"), "{rail}");
+    assert!(rail.contains(">No goals yet<"), "the prototype says so:\n{rail}");
     for view in ["Feed", "Tasks", "Integration"] {
         assert!(!rail.contains(&format!(">{view}<")), "{view} before any run:\n{rail}");
     }
@@ -261,9 +261,10 @@ fn seats_and_documents_share_one_tab_strip() {
     let doc = markup(&all, "centre_tabs_doc");
     assert!(doc.contains(">Home<") && !doc.contains("ctab ctab--on\">Home"), "{doc}");
     let home = markup(&all, "centre_tabs_home_running");
+    assert!(!home.contains(">orch<"), "Home is project scope, with no seat tabs (D-307):\n{home}");
     assert!(
-        home.contains(">orch<") && home.contains(">worker-1<"),
-        "Home hides the seat tabs:\n{home}"
+        home.contains(">Tasks<span class=\"ctab__hint mono\"> 6</span>"),
+        "a document tab lost its count:\n{home}"
     );
     assert!(home.contains("ctab ctab--on\">Home<"), "Home is not on:\n{home}");
     assert!(doc.contains("ctab ctab--doc ctab--on"), "the shown document is not on:\n{doc}");

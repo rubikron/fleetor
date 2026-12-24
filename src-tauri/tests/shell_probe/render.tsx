@@ -176,13 +176,14 @@ console.log(
       ),
       centre_tabs_home_running: renderToStaticMarkup(
         <CentreTabs
-          seats={[{ pane: "orch", hint: "Claude Code" }, { pane: "worker-1", hint: "codex" }]}
+          seats={[]}
           selected={null}
           home
           onHome={noop}
-          docs={[]}
+          docs={DOCS}
           active={null}
           docLabel={docLabel}
+          docCount={(d) => (d.entry.kind === "view" ? 6 : undefined)}
           onSeat={noop}
           onDoc={noop}
           onCloseDoc={noop}

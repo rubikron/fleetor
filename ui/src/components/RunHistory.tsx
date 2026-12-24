@@ -231,13 +231,6 @@ export function RunHistory({
 
   return (
     <div className="events-view">
-      <div className="events-view__head">
-        <span className="label">your sessions · newest first</span>
-        <span style={{ flex: "1 1 auto" }} />
-        <span className="label">
-          {runs.runs.length} session{runs.runs.length === 1 ? "" : "s"}
-        </span>
-      </div>
 
       {runs.error && <div className="run-note run-note--warn">{runs.error}</div>}
       {/* Where the file went, kept on screen rather than flashed: an export the

@@ -2866,9 +2866,6 @@ button.homepage__run:disabled { cursor: default; }
 .ctop .btn { height: var(--control-h); background: transparent; border: 1px solid var(--border-control); color: var(--fg); }
 .ctop .btn:hover:not(:disabled) { background: var(--raised); }
 
-/* orch stays in view while the strip scrolls; the shown tab scrolls clear of it */
-.ctabs { scroll-padding-inline: 7rem 1rem; }
-.ctab:first-child { position: sticky; left: 0; z-index: 1; background: var(--canvas); box-shadow: -0.78rem 0 0 var(--canvas); }
 
 /* the status row's limits, right-aligned in mono */
 .limitline { font-size: var(--t-label); color: var(--fg-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -2882,3 +2879,41 @@ button.homepage__run:disabled { cursor: default; }
   .tasks-view--list .task-row.task-row--now { grid-template-columns: 2.4rem minmax(0, 1fr); row-gap: 0.15rem; }
   .task-row > :nth-child(n + 3) { grid-column: 2; }
 }
+
+/* ---- S1's re-review of the frame (D-307) ---- */
+/* The first seat tab is pinned outside the scroller; the rest snap whole, with a fade at the strip's end. */
+.ctabs { padding: 0; }
+.ctabs__pin { flex: none; display: flex; padding-left: 0.78rem; box-shadow: 1px 0 0 var(--border); }
+.ctabs__scroll { position: relative; flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 0.11rem; padding: 0 0.78rem 0 0.22rem; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; scroll-padding-inline: 0.22rem 1.5rem; mask-image: linear-gradient(to right, var(--fg) calc(100% - 1.5rem), transparent); /* a mask reads alpha only */ }
+.ctabs__scroll > .ctab { scroll-snap-align: start; }
+
+/* The live bar's meta never gives way; a document's title holds to 60% and its meta gives way. */
+.ctop > .ctop__title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ctop > .ctop__id { flex: none; }
+.ctop__doc > .ctop__title { flex: 0 0 auto; max-width: 60%; min-width: 0; }
+.ctop__doc > .ctop__id { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn__icon { width: 0.78rem; height: 0.78rem; flex: none; }
+
+/* The foot's totals wrap beside the gear; the foot starts on the 16px edge. */
+.side__foot { padding-inline: 0.89rem 0.67rem; }
+.side__totals { align-items: flex-start; }
+.side__totals-text { white-space: normal; overflow: visible; line-height: 1.45; }
+
+/* Scoreboard in a narrow centre: the table scrolls sideways, with shadows at the cut edges. */
+.sheet__body > .score-view { overflow-x: auto; background:
+  linear-gradient(to right, var(--canvas) 30%, transparent) left / 2rem 100% no-repeat local,
+  linear-gradient(to left, var(--canvas) 30%, transparent) right / 2rem 100% no-repeat local,
+  linear-gradient(to right, color-mix(in srgb, var(--fg) 14%, transparent), transparent) left / 0.75rem 100% no-repeat scroll,
+  linear-gradient(to left, color-mix(in srgb, var(--fg) 14%, transparent), transparent) right / 0.75rem 100% no-repeat scroll; }
+.sheet__body > .score-view .sb-row { min-width: 48rem; }
+
+/* Tasks stacked: owner and signals share one wrapping line, 8px under the stage strip. */
+.task-row__side { display: contents; }
+@container (max-width: 44rem) {
+  .task-row--now > .task-row__side { grid-column: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; margin-top: 0.44rem; }
+  .task-row--now .task-row__owner { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.44rem; }
+  .task-row--now .task-row__owner small { display: inline; margin-top: 0; }
+}
+
+/* The feed's composer sits flush at the column's bottom. */
+.events-view > .composer { margin: auto calc(-1 * var(--main-pad)) calc(-1 * var(--main-pad)); }

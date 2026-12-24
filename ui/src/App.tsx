@@ -37,6 +37,7 @@ import { Frame, PanelIcon, useFrame } from "./shell/Frame";
 import { CentreTabs, CentreTop, homeMeta } from "./shell/Centre";
 import { BottomStrip, RightPanel, type PanelTabId, type StripTabId } from "./shell/RightPanel";
 import { PaneSlot } from "./shell/PaneHost";
+import { ShareIcon } from "./shell/Frame";
 import { WorktreeViewer } from "./viewer/WorktreeViewer";
 import { harnessName } from "./lib/names";
 import { NeedsYouStrip, SeatRows, type NeedsYouActions } from "./shell/Overview";
@@ -74,7 +75,7 @@ const SHEET_TITLE: Record<SheetView, string> = {
   feed: "Feed",
   tasks: "Tasks",
   integration: "Integration",
-  history: "All runs",
+  history: "All goals",
   scoreboard: "Scoreboard",
   settings: "Settings",
 };
@@ -110,6 +111,10 @@ export function App() {
   const [docSlot, setDocSlot] = useState<HTMLElement | null>(null);
   const [panelTab, setPanelTab] = useState<PanelTabId>("overview");
   const [stripTab, setStripTab] = useState<StripTabId>("activity");
+  const panelTabRef = useRef(panelTab);
+  panelTabRef.current = panelTab;
+  const stripTabRef = useRef(stripTab);
+  stripTabRef.current = stripTab;
   const fleet = useFleet();
   // The live workers: one list that every pane, row and lane follows (D-247).
   const seats = useMemo(() => liveSeats(bootSeats, fleet.added, off), [bootSeats, fleet.added, off]);
@@ -390,8 +395,18 @@ export function App() {
   // A past run's review or card is shown: the panel and strip follow that run (D-307).
   const pastRun = shownDoc && shownDoc.entry.kind !== "view" ? shownDoc.entry.run : null;
   const pastFeed = useRunMessages(pastRun);
+  // Entering a past run's review opens Landing and the strip's Feed; leaving restores both.
+  const beforeReview = useRef<{ panel: PanelTabId; strip: StripTabId } | null>(null);
   useEffect(() => {
-    if (pastRun) setPanelTab("landing");
+    if (pastRun) {
+      if (!beforeReview.current) beforeReview.current = { panel: panelTabRef.current, strip: stripTabRef.current };
+      setPanelTab("landing");
+      setStripTab("feed");
+    } else if (beforeReview.current) {
+      setPanelTab(beforeReview.current.panel);
+      setStripTab(beforeReview.current.strip);
+      beforeReview.current = null;
+    }
   }, [pastRun]);
   const running = runs.runs.find((r) => r.state === "running");
   const runTitle = running?.label || order?.intent.purpose || "Running fleet";
@@ -404,8 +419,9 @@ export function App() {
     setPanelTab("overview");
     setFrame({ rpOff: false });
   };
+  const ended = <p className="pbody__note">This run has ended.</p>;
   const overview = pastRun ? (
-    <p className="pbody__note">This run has ended. Its review is open in the centre.</p>
+    ended
   ) : stopped ? (
     <Panel title="Run stopped">
       <p className="panel__note">Every pane was stopped and the run is archived.</p>
@@ -416,7 +432,7 @@ export function App() {
       )}
     </Panel>
   ) : !started ? (
-    <p className="pbody__note">No fleet is running.</p>
+    runs.runs.some((r) => r.state === "archived") ? <p className="pbody__note">The last run&apos;s review is under Goals.</p> : null
   ) : (
     <div className="panel overview">
       <NeedsYouStrip
@@ -451,12 +467,10 @@ export function App() {
   // Each owner mounts its tab here (D-307): S3 the order, S6 landing.
   const panelBodies: Record<PanelTabId, ReactNode> = {
     overview,
-    work: started ? (
-      <GoalTiles board={board} git={git} hotSeats={hotSeats} onOpenTask={openTask} order={order} />
-    ) : (
-      <p className="pbody__note">No fleet is running.</p>
-    ),
-    order: order ? (
+    work: pastRun ? ended : started ? <GoalTiles board={board} git={git} hotSeats={hotSeats} onOpenTask={openTask} order={order} /> : null,
+    order: pastRun ? (
+      ended
+    ) : order ? (
       <OrderPanel
         order={order}
         seatCount={1 + seats.length}
@@ -471,8 +485,9 @@ export function App() {
     ) : (
       <p className="pbody__note">No order yet. orch drafts it from your first message.</p>
     ),
-    files:
-      started && selectedPane !== ORCH && !off.has(selectedPane) ? (
+    files: pastRun ? (
+      ended
+    ) : started && selectedPane !== ORCH && !off.has(selectedPane) ? (
         <WorktreeViewer pane={selectedPane} />
       ) : (
         <p className="pbody__note">A worker&apos;s tab shows its files here.</p>
@@ -485,13 +500,13 @@ export function App() {
     ),
   };
   const stripBodies: Record<StripTabId, ReactNode> = {
-    terminal: started && !off.has(selectedPane) ? <PaneSlot pane={selectedPane} /> : <p className="pbody__note">No fleet is running.</p>,
-    activity: started ? <ActivityLanes activity={activity} seats={seats} now={now} /> : <p className="pbody__note">No fleet is running.</p>,
+    terminal: pastRun ? ended : started && !off.has(selectedPane) ? <PaneSlot pane={selectedPane} /> : null,
+    activity: pastRun ? ended : started ? <ActivityLanes activity={activity} seats={seats} now={now} /> : null,
     feed: pastRun ? (
-      <MessageFeed messages={pastFeed.messages} commands={pastFeed.commands} roster={roster} />
-    ) : (
+      <MessageFeed messages={pastFeed.messages} commands={pastFeed.commands} roster={roster} readOnly />
+    ) : started ? (
       <MessageFeed messages={fleet.messages} commands={fleet.commands} roster={roster} />
-    ),
+    ) : null,
   };
 
   const renderView = (v: SheetView): ReactNode => {
@@ -523,6 +538,8 @@ export function App() {
   };
 
   const docLabel = (doc: DocTab) => entryLabel(doc.entry);
+  const docCount = (doc: DocTab): number | undefined =>
+    doc.entry.kind !== "view" ? undefined : doc.entry.view === "feed" ? fleet.messages.length : doc.entry.view === "history" ? runs.runs.length : undefined;
   const opener = shownDoc ? sheets.docs.find((d) => d.id === shownDoc.from) : undefined;
   const backLabel = opener ? docLabel(opener) : view === "fleet" && started ? selectedPane : "Home";
   const renderDoc = (entry: SheetEntry): ReactNode =>
@@ -534,6 +551,7 @@ export function App() {
         onBack={sheets.pop}
         headActions={
           <button type="button" className="btn" onClick={() => pushSheet({ ...entry, kind: "share" })}>
+            <ShareIcon />
             Share card
           </button>
         }
@@ -549,6 +567,8 @@ export function App() {
     );
 
   const fleetShown = view === "fleet" && started;
+  // Home is project scope: its own tab and the project's bar (D-307).
+  const homeShown = !fleetShown && !shownDoc;
   const home = returning ? (
     <ReturningHome
       runs={runs}
@@ -579,15 +599,17 @@ export function App() {
   const zoomPercent = Math.round(zoom.zoom * 100);
   const centre = (
     <>
+      {/* One rule (D-307): the live run's bar on every tab while a fleet runs, except a
+          past run's review (that run) and Home (the project); with no fleet, the project's. */}
       <CentreTop
-        title={started ? runTitle : (fleet.config?.target ?? "fLeetor")}
-        id={started && running?.started_ms ? `run ${hhmm(running.started_ms)}` : homeMeta(fleet.config?.target_path, runs.runs)}
-        docSlot={shownDoc ? setDocSlot : undefined}
+        title={started && !homeShown ? runTitle : (fleet.config?.target ?? "fLeetor")}
+        id={started && !homeShown ? (running?.started_ms ? `run ${hhmm(running.started_ms)}` : undefined) : homeMeta(fleet.config?.target_path, runs.runs)}
+        docSlot={pastRun ? setDocSlot : undefined}
         lead={frame.state.sbOff && <PanelIcon side="left" onClick={() => frame.toggle("sbOff")} label="Show sidebar (⌘B)" />}
         actions={
           <>
             {zoomPercent !== 100 && <span className="ctop__id mono">{zoomPercent}%</span>}
-            {started && !stopAsk && (
+            {started && !stopAsk && !homeShown && (
               <button type="button" className="btn" onClick={askStop}>
                 Stop fleet
               </button>
@@ -597,13 +619,14 @@ export function App() {
         trail={<PanelIcon side="right" onClick={() => frame.toggle("rpOff")} label={frame.state.rpOff ? "Show panel" : "Hide panel"} />}
       />
       <CentreTabs
-        seats={started ? roster.map((pane) => ({ pane, hint: harnessName(fleet.panes[pane]?.harness ?? ""), hot: hotSeats.has(pane) })) : []}
+        seats={fleetShown ? roster.map((pane) => ({ pane, hint: harnessName(fleet.panes[pane]?.harness ?? ""), hot: hotSeats.has(pane) })) : []}
         selected={fleetShown ? selectedPane : null}
-        home={!started || view === "home"}
+        home={!fleetShown}
         onHome={() => onRail("home")}
         docs={sheets.docs}
         active={sheets.active}
         docLabel={docLabel}
+        docCount={docCount}
         onSeat={openSeat}
         onDoc={sheets.show}
         onCloseDoc={sheets.closeTab}

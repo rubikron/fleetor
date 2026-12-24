@@ -11,10 +11,8 @@ export const AWARE_AT = 80;
 export function usePlanUsage(active: boolean): PlanUsage[] {
   const [usage, setUsage] = useState<PlanUsage[]>([]);
   useEffect(() => {
-    if (!active) {
-      setUsage([]);
-      return;
-    }
+    // The backend reads usage from live seats (D-304); with none, the last reading stays.
+    if (!active) return;
     let live = true;
     const read = () =>
       fetchPlanUsage()

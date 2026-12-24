@@ -270,11 +270,13 @@ function NowRow({ record, store, board, now, git, panes, onOpen }: RowProps & { 
         <Files record={record} />
         <StageStrip record={record} git={git} />
       </span>
-      <span className="task-row__owner">
-        {seat ? <span className="task-row__who">{seat}</span> : <span className="task-owner--none">unowned</span>}
-        {identity && <small className="task-row__seat">{[identity.harness, identity.model].filter(Boolean).join(" · ")}</small>}
+      <span className="task-row__side">
+        <span className="task-row__owner">
+          {seat ? <span className="task-row__who">{seat}</span> : <span className="task-owner--none">unowned</span>}
+          {identity && <small className="task-row__seat">{[identity.harness, identity.model].filter(Boolean).join(" · ")}</small>}
+        </span>
+        <Signals signals={signals} />
       </span>
-      <Signals signals={signals} />
     </button>
   );
 }

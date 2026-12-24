@@ -129,6 +129,14 @@ export function PanelIcon({ side, onClick, label }: { side: "left" | "right"; on
   );
 }
 
+export function ShareIcon() {
+  return (
+    <svg {...ICON} className="btn__icon">
+      <path d="M8 10V2.5M5 5.5l3-3 3 3M3 9v4h10V9" />
+    </svg>
+  );
+}
+
 export function FoldIcon({ folded }: { folded: boolean }) {
   return (
     <svg {...ICON}>
