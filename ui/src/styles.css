@@ -655,7 +655,7 @@ textarea {
   min-width: 0;
   padding: 0.6875rem 0.8125rem;
   border-radius: var(--radius);
-  background: var(--surface, var(--panel));
+  background: var(--panel);
   border: 1px solid var(--border);
   cursor: pointer;
   text-align: left;
