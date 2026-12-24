@@ -853,6 +853,7 @@ button.nf__dd:hover:not(:disabled), label.nf__dd:hover { border-color: var(--bor
 .nf__hosts li { display: flex; align-items: center; justify-content: space-between; min-height: 2rem; font-size: 0.7222rem; }
 .nf__hosts li + li { border-top: 1px solid var(--border); }
 .nf__dirty { margin: 0.8889rem 0 0; font-size: 0.7222rem; color: var(--fg-dim); }
+.nf__aware { margin: 0.8889rem 0 0; font-size: 0.7222rem; color: var(--aware); }
 .nf__dirty b { color: var(--fg); font-weight: 500; }
 .nf code, .nf__empty code { font: 0.6944rem var(--mono); background: var(--chip); padding: 1px 5px; border-radius: 4px; }
 .nf__empty { padding: 1.4444rem 0 0.5556rem; display: grid; justify-items: center; text-align: center; color: var(--fg-mute); }

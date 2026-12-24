@@ -647,6 +647,7 @@ export function App() {
         <ErrorBanner error={fleet.error} />
         {newFleet && (
           <NewFleet
+            running={started ? seats.length : null}
             launching={launching}
             launchError={launchError}
             onStart={(label) => void launch({ kind: "fresh", label: label.trim() || undefined })}

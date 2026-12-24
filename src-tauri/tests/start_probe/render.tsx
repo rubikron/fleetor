@@ -101,6 +101,7 @@ process.stdout.write(
       nofolder: dialog({ config: config({ target_path: "", branch: "", head: null }) }),
       claude: dialog({ gate: GATE_CLAUDE, advanced: true }),
       four: dialog({ gate: workers(4) }),
+      running: dialog({ running: 4 }),
       eight: dialog({ gate: workers(8) }),
       why_kept: whyFor({ harness: "alpha-cli", model: null, why: "spread across your plans" }, seat) ?? "",
       why_changed: whyFor({ harness: "beta-cli", model: null, why: "spread across your plans" }, seat) ?? "",

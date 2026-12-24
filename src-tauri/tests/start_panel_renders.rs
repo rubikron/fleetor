@@ -101,6 +101,23 @@ fn advanced_holds_seats_network_limits_and_relogin() {
 }
 
 #[test]
+fn over_a_running_fleet_start_says_it_stops_that_fleet_first() {
+    let Some(all) = rendered() else { return };
+    let m = markup(&all, "running");
+    assert!(
+        m.contains("Starting stops the running fleet (orch + 4). Its work stays in its branches."),
+        "{m}"
+    );
+    assert!(m.contains("The running fleet stops, then orch and three workers start"), "{m}");
+    assert!(
+        !start_tag(&m).contains("disabled"),
+        "a launch replaces the fleet; it isn't refused:\n{m}"
+    );
+    let ready = markup(&all, "ready");
+    assert!(!ready.contains("running fleet"), "{ready}");
+}
+
+#[test]
 fn a_seat_shows_the_prefills_reason_until_the_operator_changes_it() {
     let Some(all) = rendered() else { return };
     assert_eq!(markup(&all, "why_kept"), "spread across your plans");

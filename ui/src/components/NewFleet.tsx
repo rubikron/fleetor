@@ -54,6 +54,12 @@ export function whyFor(pick: SeatPick | undefined, seat: SeatChoice): string | u
   return pick.harness === seat.harness && pick.model === seat.model ? pick.why : "your pick";
 }
 
+/// The footer's line: what Start does, and first that it stops a running fleet.
+export function footLine(workers: number, running: number | null): string {
+  const line = startLine(workers);
+  return running === null ? line : `The running fleet stops, then ${line.charAt(0).toLowerCase()}${line.slice(1)}`;
+}
+
 /// A worker seat's one why line: what the record says of its setup, then the pre-fill's reason.
 export function seatWhy(setups: SetupsView | null, seat: SeatChoice, pick: SeatPick | undefined): string | undefined {
   const hint = setupHint(setups, "worker", seat.harness, seat.model);
@@ -241,6 +247,8 @@ export interface NewFleetDialogProps {
   network: { hosts: string[]; error: string | null; push: (h: string[]) => void };
   limits: Limits | null;
   onLimits: (l: Limits) => void;
+  /// The running fleet's worker count; Start stops that fleet first (D-099). Null with none.
+  running?: number | null;
   /// How many registry hosts workers reach by default (D-233).
   registries?: number | null;
   /// Why the folder couldn't be used or read: one line under the folder.
@@ -269,6 +277,7 @@ export function NewFleetDialog({
   limits,
   onLimits,
   registries = null,
+  running = null,
   folderError,
   errors,
   launching,
@@ -505,6 +514,11 @@ export function NewFleetDialog({
         </p>
       )}
 
+      {running !== null && (
+        <p className="nf__aware">
+          Starting stops the running fleet (orch + {running}). Its work stays in its branches.
+        </p>
+      )}
       {refusals.map((r) => (
         <p key={r.seat} className="nf__err">
           {r.seat}: {r.reason}
@@ -534,7 +548,7 @@ export function NewFleetDialog({
         </div>
         {!blocked && (
           <div className="nf__foot">
-            <span className="nf__small">{startLine(workers || 3)}</span>
+            <span className="nf__small">{footLine(workers || 3, running)}</span>
             <button className="nf__start" onClick={() => onStart(name)} disabled={!ready} aria-busy={launching}>
               {launching ? (
                 "Starting…"
@@ -583,6 +597,7 @@ function useHosts(target: string | undefined) {
 }
 
 interface NewFleetProps {
+  running?: number | null;
   onOpenScoreboard?: () => void;
   launching: boolean;
   launchError: string | null;
@@ -593,7 +608,7 @@ interface NewFleetProps {
 }
 
 /// The dialog with its state: the next fleet's folder, seats, network and limits.
-export function NewFleet({ onOpenScoreboard, launching, launchError, onStart, onClose, onTargetChanged, onScoreboard }: NewFleetProps) {
+export function NewFleet({ running = null, onOpenScoreboard, launching, launchError, onStart, onClose, onTargetChanged, onScoreboard }: NewFleetProps) {
   const [config, setConfig] = useState<FleetConfig | null>(null);
   const [folderError, setFolderError] = useState<string | null>(null);
   const [limits, setLimits] = useState<Limits | null>(null);
@@ -642,6 +657,7 @@ export function NewFleet({ onOpenScoreboard, launching, launchError, onStart, on
       limits={limits}
       onLimits={saveLimits}
       registries={registries}
+      running={running}
       onOpenScoreboard={onOpenScoreboard}
       folderError={folderError}
       errors={[pickers.error, launchError].filter((e): e is string => !!e)}
