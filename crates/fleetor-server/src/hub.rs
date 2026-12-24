@@ -28,14 +28,16 @@
 //! anywhere* — which is the one word `accepted` must never be stretched to
 //! cover (Tier 1.5).
 
+use crate::order::{OrderPaths, OrderSide};
 use anyhow::{Context, Result};
 use fleetor_core::command::Command;
 use fleetor_core::event::FleetEvent;
 use fleetor_core::handoff::Handoff;
 use fleetor_core::message::Message;
+use fleetor_core::needs_you::{self, Choice, Item, Link};
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState};
 use fleetor_core::task::{self, ChainEntry, Kind, TaskBlock, TaskRecord, TaskStatus};
-use fleetor_core::wire::{Hello, Op, OpResult, Request, Response, TaskAction};
+use fleetor_core::wire::{Hello, Op, OpResult, Request, Response, SeatAction, TaskAction};
 use fleetor_core::{ids, Store};
 use fleetor_ipc::{Conn, Transport};
 use std::collections::HashMap;
@@ -61,6 +63,21 @@ pub enum AppCommand {
     Command { to: PaneId, command: String, ack: oneshot::Sender<DeliveryResult> },
     /// Every pane the app currently holds, with its state.
     Roster { ack: oneshot::Sender<Vec<PaneEntry>> },
+    /// Append a worker seat to the running fleet (D-247). The app picks the slot,
+    /// harness and model; the pane spawns when the UI mounts it, like any seat.
+    AddSeat { reason: String, ack: oneshot::Sender<Result<AddedSeat, String>> },
+    /// Raise a needs-you item from a verb handler (D-380); the app logs it.
+    RaiseNeedsYou { item: fleetor_core::needs_you::Item },
+    /// The condition behind an open item went away without the operator.
+    WithdrawNeedsYou { key: String },
+}
+
+/// The seat the app appended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AddedSeat {
+    pub pane: PaneId,
+    pub harness: String,
+    pub model: Option<String>,
 }
 
 /// The app's answer to an [`AppCommand::Deliver`]. `accepted` means the pane was
@@ -102,6 +119,7 @@ pub struct Hub {
     app: mpsc::UnboundedSender<AppCommand>,
     tasks: Option<TaskSide>,
     peers: OnceLock<PeerCheck>,
+    order: OrderSide,
 }
 
 /// Which pane a connecting process belongs to, by what the kernel says about it.
@@ -143,6 +161,7 @@ impl Hub {
             app,
             tasks: None,
             peers: OnceLock::new(),
+            order: OrderSide::default(),
         })
     }
 
@@ -159,6 +178,7 @@ impl Hub {
             app,
             tasks: Some(TaskSide { store: tasks, ctx, write: Mutex::new(()) }),
             peers: OnceLock::new(),
+            order: OrderSide::default(),
         })
     }
 
@@ -170,6 +190,12 @@ impl Hub {
         allow_unverified_operator: bool,
     ) -> Arc<Self> {
         let _ = self.peers.set(PeerCheck { identity, allow_unverified_operator });
+        self
+    }
+
+    /// Where `order.md` is regenerated and standing orders are read (WP-42).
+    pub fn with_order(self: Arc<Self>, paths: OrderPaths) -> Arc<Self> {
+        let _ = self.order.paths.set(paths);
         self
     }
 
@@ -250,7 +276,50 @@ impl Hub {
             Op::Handoff { built, evidence, open, goal } => {
                 self.handoff(from, built, evidence, open, goal)
             }
+            Op::Order { action } => self.order.serve(self.store.as_ref(), from, action),
             Op::Roster => self.roster().await,
+            Op::Seat { action: SeatAction::Add { reason, asked_by } } => {
+                self.add_seat(from, reason, asked_by).await
+            }
+        }
+    }
+
+    /// `fleet seat add`: orch's alone. Logged after the app holds the seat.
+    async fn add_seat(&self, from: PaneId, reason: String, asked_by: Option<PaneId>) -> OpResult {
+        let error = |message: String| OpResult::Error { message };
+        if from != PaneId::Orch {
+            return error(format!(
+                "only orch adds a seat, and you are {from} — ask orch for a teammate: `fleet \
+                 send orch \"<what you need help with and why>\"`"
+            ));
+        }
+        let reason = reason.trim().to_string();
+        if reason.is_empty() {
+            return error("a seat needs --reason \"<why the fleet needs another worker>\"".into());
+        }
+        if asked_by.is_some_and(|p| !matches!(p, PaneId::Worker(_))) {
+            return error("--asked-by names the worker who asked, like `--asked-by 2`".into());
+        }
+        let (ack, rx) = oneshot::channel();
+        if self.app.send(AppCommand::AddSeat { reason: reason.clone(), ack }).is_err() {
+            return error(APP_GONE.to_string());
+        }
+        match rx.await {
+            Ok(Ok(seat)) => {
+                let item = seat_item(&seat, asked_by, &reason);
+                self.emit(FleetEvent::SeatAdded {
+                    pane: seat.pane,
+                    requested_by: from,
+                    asked_by,
+                    reason,
+                    harness: seat.harness,
+                    model: seat.model,
+                });
+                let _ = self.app.send(AppCommand::RaiseNeedsYou { item });
+                OpResult::Recorded { record_id: seat.pane.to_string() }
+            }
+            Ok(Err(why)) => error(why),
+            Err(_) => error(APP_DROPPED.to_string()),
         }
     }
 
@@ -331,15 +400,21 @@ impl Hub {
 
     /// `fleet task …` — goals and tasks in the target's task store (D-100).
     ///
-    /// Not `async` and never touches `self.app`: task operations ask the app
-    /// for nothing. A failed append fails the op, because the store is the
-    /// deliverable.
+    /// Not `async`: task operations wait on the app for nothing. The one thing
+    /// they tell it is a needs-you change, after the append (D-330). A failed
+    /// append fails the op, because the store is the deliverable.
     fn task(&self, from: PaneId, action: TaskAction) -> OpResult {
         let Some(side) = &self.tasks else {
             return OpResult::Error { message: NO_TASK_STORE.to_string() };
         };
+        let notice = side.notice(from, &action);
         match side.serve(from, action) {
-            Ok(result) => result,
+            Ok(result) => {
+                if let Some(command) = notice {
+                    let _ = self.app.send(command);
+                }
+                result
+            }
             Err(message) => OpResult::Error { message },
         }
     }
@@ -632,6 +707,28 @@ impl Hub {
 }
 
 impl TaskSide {
+    /// The needs-you change `action` makes once written (D-330): a release whose
+    /// kill criterion tripped raises `kill:<task>`; taking that task up again
+    /// withdraws it.
+    fn notice(&self, from: PaneId, action: &TaskAction) -> Option<AppCommand> {
+        let task = match action {
+            TaskAction::Release { task, why, killed: true, .. } => {
+                return Some(AppCommand::RaiseNeedsYou { item: kill_item(from, *task, why) });
+            }
+            TaskAction::Take { task, .. } => *task,
+            TaskAction::Update { task, status: TaskStatus::InProgress, .. } => *task,
+            _ => return None,
+        };
+        let board = self.board().ok()?;
+        let killed =
+            find(&board, task).ok()?.chain.iter().rev().find_map(|line| match &line.entry {
+                ChainEntry::Released { killed, .. } => Some(*killed),
+                ChainEntry::TakenUp { .. } => Some(false),
+                _ => None,
+            })?;
+        killed.then(|| AppCommand::WithdrawNeedsYou { key: format!("kill:{task}") })
+    }
+
     fn serve(&self, from: PaneId, action: TaskAction) -> Result<OpResult, String> {
         match action {
             TaskAction::Post {
@@ -639,24 +736,21 @@ impl TaskSide {
                 outcome,
                 technical,
                 vision,
-                owner,
                 instructions,
                 parent,
                 converges_on,
-                reviewer,
+                kill,
             } => {
                 let block = TaskBlock::new(
                     if goal { Kind::Goal } else { Kind::Task },
                     &outcome,
                     &technical,
                     &vision,
-                    owner,
                     instructions.as_deref(),
                     parent,
                     converges_on,
-                )?
-                .with_reviewer(reviewer)?;
-                task::may_open(from, &block)?;
+                    kill.as_deref(),
+                )?;
                 let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
                 let board = self.board()?;
                 if let Some(parent) = block.parent {
@@ -668,22 +762,27 @@ impl TaskSide {
             TaskAction::Update { task, status, note } => {
                 let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
                 let board = self.board()?;
-                find(&board, task)?.may_set(from, &self.ctx.lineage, status)?;
+                find(&board, task)?.may_set(from, status)?;
                 self.append(task, from, ChainEntry::status(status, note.as_deref()))
             }
-            TaskAction::Comment { task, text } => {
-                let entry = ChainEntry::comment(&text)?;
+            TaskAction::Take { task, files, approach, out } => {
+                let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
+                find(&self.board()?, task)?.may_set(from, TaskStatus::InProgress)?;
+                let entry = ChainEntry::take(&files, approach.as_deref(), out.as_deref());
+                self.append(task, from, entry)
+            }
+            TaskAction::Comment { task, text, tags } => {
+                let entry = ChainEntry::comment(&text, &tags)?;
                 find(&self.board()?, task)?;
                 self.append(task, from, entry)
             }
-            TaskAction::Edit { task, outcome, technical, vision, reviewer, parent } => {
+            TaskAction::Edit { task, outcome, technical, vision, parent } => {
                 let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
                 let board = self.board()?;
                 let record = find(&board, task)?;
-                // The reviewer has its own rule, so it is settled apart from the text.
                 let mut entries = Vec::new();
                 let text = outcome.is_some() || !technical.is_empty() || !vision.is_empty();
-                if text || (reviewer.is_none() && parent.is_none()) {
+                if text || parent.is_none() {
                     entries = record.edits(from, outcome.as_deref(), &technical, &vision)?;
                 }
                 if let Some(goal) = parent {
@@ -691,16 +790,13 @@ impl TaskSide {
                     a_goal(&board, goal)?;
                     entries.push(entry);
                 }
-                if let Some(reviewer) = reviewer {
-                    entries.push(record.set_reviewer(from, &self.ctx.lineage, reviewer)?);
-                }
                 let mut result = Err(String::new());
                 for entry in entries {
                     result = Ok(self.append(task, from, entry)?);
                 }
                 result
             }
-            TaskAction::Release { task, why, done, left, place, here } => {
+            TaskAction::Release { task, why, done, left, place, here, killed } => {
                 let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
                 let board = self.board()?;
                 let record = find(&board, task)?;
@@ -715,12 +811,8 @@ impl TaskSide {
                          (`fleet task show {task}` and `git branch -a` help find it)"
                     ));
                 };
-                let entry = ChainEntry::release(&why, &done, &left, &place, on_behalf_of)?;
+                let entry = ChainEntry::release(&why, &done, &left, &place, on_behalf_of, killed)?;
                 self.append(task, from, entry)
-            }
-            TaskAction::Review { task, met, reason } => {
-                let requested = find(&self.board()?, task)?.may_review(from, &self.ctx.lineage)?;
-                self.append(task, from, ChainEntry::review(met, reason.as_deref(), requested)?)
             }
             TaskAction::Flag { task, reason } => {
                 let entry = ChainEntry::flag(&reason)?;
@@ -791,6 +883,44 @@ impl TaskSide {
             .map_err(|e| {
                 format!("the task store could not be written to, so nothing was recorded: {e}")
             })
+    }
+}
+
+fn kill_item(from: PaneId, task: u64, why: &str) -> Item {
+    let why = why.trim();
+    Item {
+        key: format!("kill:{task}"),
+        kind: needs_you::Kind::Trigger,
+        seat: Some(from),
+        text: format!("{from} dropped task {task}: its kill criterion tripped — {why}"),
+        ask: None,
+        choices: vec![
+            Choice {
+                id: "replan".into(),
+                label: "Ask orch to re-plan".into(),
+                draft: Some(format!(
+                    "Task {task} hit its kill criterion ({why}). How do we re-plan it?"
+                )),
+            },
+            Choice { id: "ok".into(), label: "Got it".into(), draft: None },
+        ],
+        link: Some(Link::Task { number: task }),
+        raised_ms: 0,
+    }
+}
+
+fn seat_item(seat: &AddedSeat, asked_by: Option<PaneId>, reason: &str) -> Item {
+    let model = seat.model.as_deref().map(|m| format!(" · {m}")).unwrap_or_default();
+    let asked = asked_by.map(|p| format!(", asked by {p}")).unwrap_or_default();
+    Item {
+        key: format!("seat:{}", seat.pane),
+        kind: needs_you::Kind::Trigger,
+        seat: Some(seat.pane),
+        text: format!("orch added {} ({}{model}){asked}: {reason}", seat.pane, seat.harness),
+        ask: None,
+        choices: Vec::new(),
+        link: Some(Link::Terminal { seat: seat.pane }),
+        raised_ms: 0,
     }
 }
 

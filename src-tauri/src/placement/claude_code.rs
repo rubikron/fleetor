@@ -345,6 +345,18 @@ impl Harness for ClaudeCode {
         actions_under(dir, self.spec().transcript.file_ext)
     }
 
+    fn has_chat(&self) -> bool {
+        true
+    }
+
+    fn chat_file(&self, source: &crate::context_gauge::TranscriptSource) -> Option<PathBuf> {
+        latest_transcript(&project_dir(source), self.spec().transcript.file_ext)
+    }
+
+    fn chat_items(&self, line: &str, id: &str, cwd: &str) -> Vec<crate::chat::ChatItem> {
+        chat_items(line, id, cwd)
+    }
+
     /// Without `-w`, `security` reports the item's attributes and never its
     /// secret (D-225).
     fn read_operator_login(&self, _operator_home: Option<&Path>) -> Option<OperatorLogin> {
@@ -1807,5 +1819,239 @@ mod tests {
     fn a_seat_with_no_transcript_yields_no_actions_rather_than_none_done() {
         let empty = std::env::temp_dir().join("fleetor-actions-none");
         assert_eq!(ClaudeCode.read_actions(&empty), None);
+    }
+}
+
+// --- chat (D-383, docs/notes/chat-view-notes.md) ---------------------------------
+
+/// The record types the chat view reads; every other line is skipped unparsed
+/// (most of a large transcript is `api-request` records).
+const CHAT_TYPES: [&str; 4] =
+    [r#""type":"user""#, r#""type":"assistant""#, r#""type":"attachment""#, r#""type":"system""#];
+
+fn chat_text(text: &str, id: &str) -> Vec<crate::chat::ChatItem> {
+    use crate::chat::{Body, ChatItem};
+    if text.starts_with("[Request interrupted") {
+        return vec![ChatItem::new(id, Body::Divider { text: "Interrupted".into() })];
+    }
+    // Slash-command, bash-mode and notification wrappers.
+    if text.starts_with('<') {
+        return Vec::new();
+    }
+    crate::chat::split_frames(text, id)
+}
+
+fn tool_output(content: &serde_json::Value) -> String {
+    match content {
+        serde_json::Value::String(s) => crate::chat::clip(s),
+        serde_json::Value::Array(blocks) => crate::chat::clip(
+            &blocks
+                .iter()
+                .filter_map(|b| b.get("text").and_then(|t| t.as_str()))
+                .collect::<Vec<_>>()
+                .join("\n"),
+        ),
+        _ => String::new(),
+    }
+}
+
+fn chat_items(line: &str, id: &str, cwd: &str) -> Vec<crate::chat::ChatItem> {
+    use crate::chat::{Body, ChatItem};
+    if !CHAT_TYPES.iter().any(|t| line.contains(t)) {
+        return Vec::new();
+    }
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { return Vec::new() };
+    if v.get("isMeta").and_then(|b| b.as_bool()) == Some(true)
+        || v.get("isCompactSummary").and_then(|b| b.as_bool()) == Some(true)
+    {
+        return Vec::new();
+    }
+    let str_at = |ptr: &str| v.pointer(ptr).and_then(|s| s.as_str());
+    match str_at("/type") {
+        Some("system") if str_at("/subtype") == Some("compact_boundary") => {
+            vec![ChatItem::new(id, Body::Divider { text: "Context compacted".into() })]
+        }
+        Some("attachment") if str_at("/attachment/type") == Some("queued_command") => {
+            str_at("/attachment/prompt").map(|p| chat_text(p, id)).unwrap_or_default()
+        }
+        Some("user") => match v.pointer("/message/content") {
+            Some(serde_json::Value::String(s)) => chat_text(s, id),
+            Some(serde_json::Value::Array(blocks)) => blocks
+                .iter()
+                .enumerate()
+                .flat_map(|(n, b)| match b.get("type").and_then(|t| t.as_str()) {
+                    Some("text") => b
+                        .get("text")
+                        .and_then(|t| t.as_str())
+                        .map(|t| chat_text(t, &format!("{id}.{n}")))
+                        .unwrap_or_default(),
+                    Some("tool_result") => {
+                        let Some(tool) = b.get("tool_use_id").and_then(|t| t.as_str()) else {
+                            return Vec::new();
+                        };
+                        let failed = b.get("is_error").and_then(|e| e.as_bool()) == Some(true);
+                        let output = b.get("content").map(tool_output).unwrap_or_default();
+                        vec![ChatItem::new(tool, Body::ToolDone { failed, output })]
+                    }
+                    _ => Vec::new(),
+                })
+                .collect(),
+            _ => Vec::new(),
+        },
+        Some("assistant") => {
+            if v.get("isApiErrorMessage").and_then(|b| b.as_bool()) == Some(true) {
+                let text = str_at("/error").unwrap_or("the API returned an error").to_string();
+                return vec![ChatItem::new(id, Body::Error { text })];
+            }
+            let Some(blocks) = v.pointer("/message/content").and_then(|c| c.as_array()) else {
+                return Vec::new();
+            };
+            blocks
+                .iter()
+                .enumerate()
+                .filter_map(|(n, b)| match b.get("type").and_then(|t| t.as_str()) {
+                    Some("text") => {
+                        let text =
+                            b.get("text").and_then(|t| t.as_str()).unwrap_or_default().trim();
+                        (!text.is_empty()).then(|| {
+                            ChatItem::new(
+                                format!("{id}.{n}"),
+                                Body::Assistant { text: text.to_string() },
+                            )
+                        })
+                    }
+                    Some("tool_use") => {
+                        let tool = b.get("id").and_then(|t| t.as_str())?;
+                        let name = b.get("name").and_then(|t| t.as_str()).unwrap_or_default();
+                        let input = b.get("input").cloned().unwrap_or(serde_json::Value::Null);
+                        if name == "AskUserQuestion" {
+                            let question = input
+                                .pointer("/questions/0/question")
+                                .and_then(|q| q.as_str())
+                                .unwrap_or("A question is waiting in the terminal.")
+                                .to_string();
+                            return Some(ChatItem::new(tool, Body::Ask { question }));
+                        }
+                        let action = Action::of(0, name, &input, cwd);
+                        Some(ChatItem::new(
+                            tool,
+                            Body::Tool { name: action.tool, what: action.what },
+                        ))
+                    }
+                    _ => None,
+                })
+                .collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod chat_tests {
+    use super::chat_items;
+    use crate::chat::Body;
+
+    fn bodies(line: &str) -> Vec<Body> {
+        chat_items(line, "7", "/w").into_iter().map(|i| i.body).collect()
+    }
+
+    #[test]
+    fn records_become_chat_items() {
+        assert_eq!(
+            bodies(r#"{"type":"user","message":{"content":"[fleet · orch] take #3"}}"#),
+            vec![Body::Fleet { from: "orch".into(), to_all: false, text: "take #3".into() }]
+        );
+        assert_eq!(
+            bodies(
+                r#"{"type":"attachment","attachment":{"type":"queued_command","prompt":"stop after this"}}"#
+            ),
+            vec![Body::Typed { text: "stop after this".into() }]
+        );
+        let tool = chat_items(
+            r#"{"type":"assistant","message":{"id":"m","content":[{"type":"tool_use","id":"tu1","name":"Bash","input":{"command":"cargo test\nmore"}}]}}"#,
+            "7",
+            "/w",
+        );
+        assert_eq!(tool[0].id, "tu1");
+        assert_eq!(tool[0].body, Body::Tool { name: "ran".into(), what: "cargo test".into() });
+        let done = chat_items(
+            r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"tu1","content":"ok","is_error":true}]}}"#,
+            "8",
+            "/w",
+        );
+        assert_eq!(
+            (done[0].id.as_str(), done[0].body.clone()),
+            ("tu1", Body::ToolDone { failed: true, output: "ok".into() })
+        );
+        assert_eq!(
+            bodies(
+                r#"{"type":"assistant","message":{"content":[{"type":"thinking","thinking":""},{"type":"text","text":" Done. "}]}}"#
+            ),
+            vec![Body::Assistant { text: "Done.".into() }]
+        );
+        assert_eq!(
+            bodies(
+                r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"q","name":"AskUserQuestion","input":{"questions":[{"question":"Which branch?"}]}}]}}"#
+            ),
+            vec![Body::Ask { question: "Which branch?".into() }]
+        );
+        assert_eq!(
+            bodies(
+                r#"{"type":"assistant","isApiErrorMessage":true,"error":"authentication_failed","message":{"content":[]}}"#
+            ),
+            vec![Body::Error { text: "authentication_failed".into() }]
+        );
+        assert_eq!(
+            bodies(r#"{"type":"system","subtype":"compact_boundary"}"#),
+            vec![Body::Divider { text: "Context compacted".into() }]
+        );
+    }
+
+    #[test]
+    fn noise_is_skipped() {
+        for line in [
+            r#"{"type":"api-request","body":{}}"#,
+            r#"{"type":"user","isMeta":true,"message":{"content":"x"}}"#,
+            r#"{"type":"user","isCompactSummary":true,"message":{"content":"summary"}}"#,
+            r#"{"type":"user","message":{"content":"<command-name>/clear</command-name>"}}"#,
+            r#"{"type":"attachment","attachment":{"type":"file","path":"a"}}"#,
+            "not json",
+        ] {
+            assert!(bodies(line).is_empty(), "{line}");
+        }
+        assert_eq!(
+            bodies(r#"{"type":"user","message":{"content":"[Request interrupted by user]"}}"#),
+            vec![Body::Divider { text: "Interrupted".into() }]
+        );
+    }
+}
+
+#[cfg(test)]
+mod chat_smoke {
+    /// `CHAT_SMOKE=<transcript> cargo test --lib chat_smoke -- --ignored --nocapture`:
+    /// counts what the chat reader makes of a real file; prints no content.
+    #[test]
+    #[ignore]
+    fn counts_a_real_transcript() {
+        let Ok(path) = std::env::var("CHAT_SMOKE") else { return };
+        let mut cursor = None;
+        let mut counts = std::collections::BTreeMap::<String, usize>::new();
+        loop {
+            let page =
+                crate::chat::read_page(std::path::Path::new(&path), cursor.as_ref(), |l, id| {
+                    super::chat_items(l, id, "")
+                })
+                .unwrap();
+            if page.items.is_empty() && cursor.as_ref() == Some(&page.cursor) {
+                break;
+            }
+            for item in &page.items {
+                let kind =
+                    serde_json::to_value(item).unwrap()["kind"].as_str().unwrap().to_string();
+                *counts.entry(kind).or_default() += 1;
+            }
+            cursor = Some(page.cursor);
+        }
+        println!("{counts:?}");
     }
 }

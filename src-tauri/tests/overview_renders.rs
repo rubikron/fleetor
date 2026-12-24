@@ -1,0 +1,129 @@
+//! **The overview renders** (WP-44, D-380, D-382; C63): the needs-you strip, empty
+//! and full, and one seat row per seat with each attention word. Same shape as
+//! `attention_renders.rs`; skips loudly without `esbuild` or `node`.
+
+const PROBE: &str = "src-tauri/tests/overview_probe/render.tsx";
+
+#[path = "common/render.rs"]
+mod render;
+
+use render::markup;
+
+fn rendered() -> Option<serde_json::Value> {
+    render::probe(
+        PROBE,
+        &[PROBE, "ui/src/shell/Overview.tsx", "ui/src/fleet/needsYou.ts"],
+        "overview render",
+    )
+}
+
+/// The `<li>` of the seat row for `seat`.
+fn row<'a>(seats: &'a str, seat: &str) -> &'a str {
+    let start =
+        seats.find(&format!(">{seat}<")).unwrap_or_else(|| panic!("no row for {seat}:\n{seats}"));
+    let begin = seats[..start].rfind("<li").expect("row opens");
+    let end = start + seats[start..].find("</li>").expect("row closes");
+    &seats[begin..end]
+}
+
+#[test]
+fn an_empty_strip_is_one_quiet_line() {
+    let Some(all) = rendered() else { return };
+    let empty = markup(&all, "empty");
+    assert!(empty.contains("Nothing is waiting on you."), "{empty}");
+    assert!(
+        !empty.contains("class=\"need ") && !empty.contains("need--fresh"),
+        "an empty strip shows an item:\n{empty}"
+    );
+}
+
+#[test]
+fn logged_items_come_first_newest_first_then_prompts_then_panes() {
+    let Some(all) = rendered() else { return };
+    let order: Vec<String> =
+        all["order"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
+    assert_eq!(
+        order,
+        [
+            "limit:spend",
+            "kill:7",
+            "prompt:7",
+            "prompt:6",
+            "pane:worker-2",
+            "pane:worker-4",
+            "pane:worker-6"
+        ],
+        "worker-3's prompt was answered at seq 5 and must be gone"
+    );
+}
+
+#[test]
+fn each_item_offers_its_own_actions() {
+    let Some(all) = rendered() else { return };
+    let strip = markup(&all, "strip");
+    for needle in [
+        ">Raise to $60<",
+        ">Stop block 3<",
+        ">Open #3<",
+        ">Got it<",
+        ">Reply<",
+        ">Restart<",
+        ">Open<",
+        "worker-2 is rate-limited",
+    ] {
+        assert!(strip.contains(needle), "the strip lost `{needle}`:\n{strip}");
+    }
+    assert_eq!(
+        strip.matches(">Restart<").count(),
+        1,
+        "only the exited pane offers Restart:\n{strip}"
+    );
+    assert_eq!(strip.matches("need--fresh").count(), 1, "exactly the newest item pulses:\n{strip}");
+    assert!(
+        strip.contains("orch asks") && strip.contains("Keep the v1 API as a shim, or break it?"),
+        "{strip}"
+    );
+    assert!(!strip.contains("The order says"), "a prompt shows only its first line:\n{strip}");
+    assert!(
+        strip.contains("usage limit, resets 22:30"),
+        "a pane item lost the transcript's words:\n{strip}"
+    );
+    assert!(
+        !strip.contains("draft") && !strip.contains("Limit raised"),
+        "a draft is shown or sent from the strip:\n{strip}"
+    );
+}
+
+#[test]
+fn only_the_needs_you_words_take_colour() {
+    let Some(all) = rendered() else { return };
+    let seats = markup(&all, "seats");
+    for (seat, word, hot) in [
+        ("worker-1", ">working<", false),
+        ("worker-2", ">rate-limited<", true),
+        ("worker-3", ">idle<", false),
+        ("worker-4", ">exited<", true),
+        ("worker-5", ">quiet", false),
+        ("worker-6", ">errored<", true),
+    ] {
+        let r = row(&seats, seat);
+        assert!(r.contains(word), "{seat} lost `{word}`:\n{r}");
+        assert_eq!(r.contains("seat__word--hot"), hot, "{seat}'s colour is wrong:\n{r}");
+    }
+    assert!(row(&seats, "worker-5").contains("2 m"), "quiet no longer says for how long");
+    assert!(row(&seats, "worker-2").contains("codex · gpt-5"), "the harness and model are gone");
+    assert!(seats.contains("orch + <!-- -->6") || seats.contains("orch + 6"), "{seats}");
+}
+
+#[test]
+fn a_seat_row_says_who_it_talks_with_and_the_operator_is_not_a_partner() {
+    let Some(all) = rendered() else { return };
+    let seats = markup(&all, "seats");
+    let w1 = row(&seats, "worker-1");
+    assert!(w1.contains("talks with orch 2 · worker-3 1"), "{w1}");
+    assert!(!w1.contains("operator"), "{w1}");
+    assert!(
+        !row(&seats, "worker-2").contains("talks with"),
+        "a seat with no partners shows a line"
+    );
+}

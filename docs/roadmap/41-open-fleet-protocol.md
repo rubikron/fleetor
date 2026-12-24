@@ -1,6 +1,6 @@
 # WP-41 — Open fleet protocol: mentor orch, self-claim, receipts only
 
-status: not-started size: L
+status: landed size: L
 depends-on: — blocks: 42, 43, 45 (prompt sections), 40 (next in this slot), S7's tuning loop
 brief-cost: net negative expected (review rules removed; claim, backbrief and owner rules added). Measure, don't guess (D-053).
 session: S2 in [launch-sessions.md](launch-sessions.md)
@@ -71,3 +71,20 @@ First commit: add the marked prompt sections (order, scout, limits) so S3 and S4
 - [ ] Verb changes: both prompt files + `VERBS` + clap enum + pinned tests in one commit.
 - [ ] `docs/fleet-comms-map.md` updated for anything on the message path.
 - [ ] This doc: status → landed, "How it landed" appended; `00-index.md` row updated last.
+
+## How it landed (2026-12-23)
+
+Built as planned except where the operator moved a default during the session. Each change has its own decision file:
+
+- **Claim** is `fleet task take <n> --files … --approach … [--out …]`: it records the owner and declared files and broadcasts one backbrief (D-322). The overlap query is `fleet task overlap` under `task`, so `VERBS` stays at nine.
+- **The board is visibility, not an enforcer** (D-323). It refuses only what breaks its shape or the operator's records. `--to` is gone, and post needs only `--outcome`; `--kill` and `release --kill` are added (D-320).
+- **Integration:** workers never merge. A worker tags the task `integrate` and asks orch, and orch merges (D-326). A spike showed two concurrent merges into one worktree left it dirty in 17 of 20 runs, so a single merger replaced the planned worker-run `fleet merge`.
+- **Action tags** on comments, with an open vocabulary and `fleet task tags` (D-324). This is the operator's addition.
+- **Receipts:** `fleet done` sends orch one line, and the tail stays on the task (D-321).
+- **Accepted** = the latest receipt passed and its commit is in integration or trunk; a task with nothing to merge counts on its receipt (D-325). Every review measure is gone, and old `reviewed` entries parse and count toward nothing.
+- **UI:** the strip, Integration and task page are ink only (D-328, D-258). Marked sections are order, limits and diagrams; scout went with scout mode (D-327, D-361). The diagram rule is static HTML, CSS and SVG with no JavaScript (D-347).
+- **Brief size:** orch +36 bytes, worker −96. Without the new diagram rule, −154 and −277.
+- **After S4 and S5 merged:** accepted reads integration in fLeetor's clone and trunk in the operator's folder (D-325, D-362). A release whose kill criterion tripped raises needs-you `kill:<task>`, and taking the task again withdraws it (D-330).
+- **Tests:** five src-tauri tests fail identically on master (vendor binaries, test-root layout) and are not from this package.
+
+Plan and screens: [`docs/notes/wp-41-mockup.html`](../notes/wp-41-mockup.html).

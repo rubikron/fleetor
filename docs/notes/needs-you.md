@@ -30,7 +30,7 @@ type Link =
   | { to: "review" };
 ```
 
-The Rust struct mirrors this with serde (`snake_case`, `kind` and `link.to` as tags).
+The Rust struct mirrors this with serde (`snake_case`, `kind` and `link.to` as tags), without `source`: everything it sends is logged.
 
 ## Kinds and keys
 
@@ -88,4 +88,4 @@ Derived items are computed in the UI and never written: `pane` items come from t
 
 ## Rendering
 
-The strip lists open items newest first. Only needs-you uses colour and motion (D-258): coral edge and kind label; the newest item's dot pulses three times, then holds. With nothing open the strip is one quiet line, "Nothing is waiting on you."
+The strip lists logged items newest first, then prompts newest first, then pane items (derived items carry no time). The live run's row in the rail counts every open item. Only needs-you uses colour and motion (D-258): coral edge and kind label; the newest item's dot pulses three times, then holds. With nothing open the strip is one quiet line, "Nothing is waiting on you."

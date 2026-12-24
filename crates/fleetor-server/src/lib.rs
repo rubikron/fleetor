@@ -14,6 +14,7 @@
 
 pub mod bus;
 pub mod hub;
+pub mod order;
 
 pub use bus::{BroadcastStore, EventBus, EventFollower, BUS_CAPACITY};
-pub use hub::{AppCommand, DeliveryResult, Hub, PeerIdentity, TaskContext};
+pub use hub::{AddedSeat, AppCommand, DeliveryResult, Hub, PeerIdentity, TaskContext};

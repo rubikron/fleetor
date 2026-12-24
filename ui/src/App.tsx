@@ -6,7 +6,7 @@
 // The spend gate is an overlay on the whole workspace, not a card inside the
 // orchestrator pane: the screen whose job is stating cost covers what it gates.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TopBar } from "./components/TopBar";
 import { Sidebar, type View } from "./components/Sidebar";
 import { IntegrationView } from "./components/IntegrationView";
@@ -15,7 +15,6 @@ import { SettingsPanel } from "./components/SettingsPanel";
 import { Homepage } from "./components/Homepage";
 import { RunHistory } from "./components/RunHistory";
 import { Scoreboard } from "./components/Scoreboard";
-import { HomeCards } from "./components/MissionControl";
 import { useScoreboard } from "./fleet/useScoreboard";
 import { FeedView } from "./components/FeedView";
 import { useFleet } from "./fleet/useFleet";
@@ -28,10 +27,21 @@ import { usePaneJump } from "./ui/usePaneJump";
 import { useWindowState } from "./ui/useWindowState";
 import { useTheme } from "./ui/useTheme";
 import { FleetPanes } from "./shell/FleetPanes";
-import { Canvas, Panel, SeatSheet, StopFleet } from "./shell/Canvas";
+import { Canvas, Panel, SeatSheet, StopConfirm, type PaneModes } from "./shell/Canvas";
+import type { PaneMode } from "./shell/ChatView";
+import { NeedsYouStrip, SeatRows, type NeedsYouActions } from "./shell/Overview";
+import { ActivityLanes, GoalTiles, tileState, useActivity } from "./shell/Pictures";
+import { StatusBar, usePlanUsage } from "./shell/StatusBar";
+import { useNow } from "./components/TaskBoard";
+import { currentTask, ownedBy } from "./components/MissionControl";
+import { useNeedsYou, type NeedsYouItem } from "./fleet/needsYou";
+import { setDraft } from "./fleet/composerDraft";
+import { replayBoard } from "./fleet/board";
+import { useStageGit } from "./fleet/stages";
 import { Sheet, SheetsProvider, useEscapeToPop, useSheetStack, type SheetEntry, type SheetView } from "./shell/sheets";
 import {
   killPane,
+  resolveNeedsYou,
   sendAsOperator,
   setTerminalColors,
   stopFleet,
@@ -77,6 +87,8 @@ export function App() {
   const [statuses, setStatuses] = useState<Record<PaneId, PaneStatus>>({});
   const [selectedPane, setSelectedPane] = useState<PaneId>(ORCH);
   const [unreadPanes, setUnreadPanes] = useState<Set<PaneId>>(() => new Set());
+  // Chat is each pane's default view; Terminal is one click away (D-383).
+  const [paneModes, setPaneModes] = useState<Record<PaneId, PaneMode>>({});
   const fleet = useFleet();
   const runs = useRuns();
   const refreshRuns = runs.refresh;
@@ -147,6 +159,7 @@ export function App() {
     (pane: PaneId) => {
       setView("fleet");
       openSeat(pane);
+      setPaneModes((m) => ({ ...m, [pane]: "terminal" }));
       window.setTimeout(() => paneFocusRegistry.current[pane]?.(), 0);
     },
     [openSeat],
@@ -225,15 +238,76 @@ export function App() {
     setStatuses((prev) => ({ ...prev, [pane]: "dead" }));
   }, []);
 
+  const [stopAsk, setStopAsk] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const stop = useCallback(async () => {
-    await stopFleet();
-    setStopped(true);
-    setStarted(false);
-    closeSheets();
-    refreshRuns();
+    setStopping(true);
+    try {
+      await stopFleet();
+      setStopped(true);
+      setStarted(false);
+      closeSheets();
+      refreshRuns();
+    } finally {
+      setStopping(false);
+      setStopAsk(false);
+    }
   }, [closeSheets, refreshRuns]);
+  useEffect(() => {
+    if (!stopAsk) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setStopAsk(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [stopAsk]);
 
-  const seats = 1 + WORKER_SLOTS.map(workerPane).filter((p) => !off.has(p)).length;
+  // The workers this fleet placed. One list, so a growing fleet (WP-40) changes only this.
+  const seats = useMemo(() => WORKER_SLOTS.map(workerPane).filter((p) => !off.has(p)), [off]);
+  const board = useMemo(() => replayBoard(fleet.chain), [fleet.chain]);
+  const git = useStageGit(board, undefined, started && view === "fleet");
+  const needs = useNeedsYou(fleet.ready && started, attention.map, fleet.messages);
+  const [needsError, setNeedsError] = useState<string | null>(null);
+  const activity = useActivity(started && view === "fleet");
+  const now = useNow();
+  const modes: PaneModes = {
+    mode: (pane) => paneModes[pane] ?? "chat",
+    setMode: (pane, mode) => setPaneModes((m) => ({ ...m, [pane]: mode })),
+    now,
+  };
+  const usage = usePlanUsage(started);
+  const taskRecords = useMemo(
+    () => board.filter((r) => r.block.kind === "task" && r.status !== "dropped" && r.status !== "removed"),
+    [board],
+  );
+  const acceptedCount = taskRecords.filter((r) => tileState(r, git) === "accepted").length;
+  const hotSeats = useMemo(() => new Set(needs.flatMap((i) => (i.seat ? [i.seat] : []))), [needs]);
+  const focusComposer = (pane: PaneId) =>
+    window.setTimeout(() => {
+      const scope = pane === ORCH ? ".orch-column" : ".sheet";
+      document.querySelector<HTMLInputElement>(`${scope} .composer__input`)?.focus();
+    }, 0);
+  const act: NeedsYouActions = {
+    onOpenSeat: openSeat,
+    onRestart: restart,
+    onReply: (pane) => {
+      openSeat(pane);
+      focusComposer(pane);
+    },
+    onOpenTask: openTask,
+    onResolve: (item: NeedsYouItem, choice: string) => {
+      setNeedsError(null);
+      resolveNeedsYou(item.key, choice)
+        .then(() => {
+          const draft = item.choices.find((c) => c.id === choice)?.draft;
+          if (draft) {
+            setDraft(draft, ORCH);
+            focusComposer(ORCH);
+          }
+        })
+        .catch((e) => setNeedsError(String(e)));
+    },
+  };
   const cards = {
     statuses,
     off,
@@ -252,9 +326,35 @@ export function App() {
       <p className="panel__note">Every pane was stopped and the run is archived. Its review will appear here.</p>
     </Panel>
   ) : (
-    <Panel title="Seats" actions={started && <StopFleet seats={seats} onStop={stop} />}>
-      <HomeCards {...cards} onOpen={openSeat} />
-    </Panel>
+    <div className="panel overview">
+      <NeedsYouStrip
+        items={needs}
+        act={act}
+        actions={
+          started && (
+            <button type="button" className="btn" onClick={() => setStopAsk(true)}>
+              Stop fleet
+            </button>
+          )
+        }
+        notice={stopAsk && <StopConfirm stopping={stopping} onConfirm={() => void stop()} onCancel={() => setStopAsk(false)} />}
+      />
+      {needsError && <p className="needs__error">{needsError}</p>}
+      <ActivityLanes activity={activity} seats={seats} now={now} />
+      <GoalTiles board={board} git={git} hotSeats={hotSeats} onOpenTask={openTask} />
+      <SeatRows
+        seats={seats}
+        panes={fleet.panes}
+        statuses={statuses}
+        attention={attention.map}
+        board={board}
+        lineage={fleet.taskStore?.lineage}
+        git={git}
+        messages={fleet.messages}
+        onOpenSeat={openSeat}
+        onOpenTask={openTask}
+      />
+    </div>
   );
 
   const renderView = (v: SheetView): ReactNode => {
@@ -290,9 +390,14 @@ export function App() {
       <SeatSheet
         pane={top.pane}
         identity={fleet.panes[top.pane]}
+        task={(() => {
+          const held = currentTask(ownedBy(board, top.pane, fleet.taskStore?.lineage));
+          return held ? `#${held.number} ${held.block.outcome}` : undefined;
+        })()}
         off={off.has(top.pane)}
         backLabel={backLabel}
         onBack={sheets.pop}
+        modes={modes}
       />
     ) : (
       <Sheet width="wide" title={SHEET_TITLE[top.view]} backLabel={backLabel} onBack={sheets.pop}>
@@ -315,6 +420,10 @@ export function App() {
             onSelect={onRail}
             messageCount={fleet.messages.length}
             attention={attention.map}
+            needs={{
+              count: needs.length,
+              title: `${needs.length} waiting on you: ${needs.map((i) => (i.seat ? `${i.seat} ${i.kind}` : i.kind)).join(", ")}`,
+            }}
             collapsed={sidebar.collapsed}
             onToggleCollapse={sidebar.toggle}
             project={fleet.config?.target}
@@ -323,7 +432,7 @@ export function App() {
           />
           <main className="workspace">
             <div className={`stage-view ${view === "fleet" ? "" : "is-hidden"}`}>
-              <Canvas panel={panel} />
+              <Canvas panel={panel} modes={modes} orch={fleet.panes[ORCH]} />
             </div>
             <div className={`stage-view ${view === "home" ? "" : "is-hidden"}`}>
               <Homepage
@@ -360,6 +469,16 @@ export function App() {
             />
           </main>
         </div>
+        {started && (
+          <StatusBar
+            usage={usage}
+            workers={seats.length}
+            accepted={acceptedCount}
+            tasks={taskRecords.length}
+            startedMs={runs.runs.find((r) => r.state === "running")?.started_ms}
+            now={now}
+          />
+        )}
       </div>
     </SheetsProvider>
   );

@@ -22,13 +22,16 @@ const SLOTS: [u8; 3] = [1, 2, 3];
 
 /// Everything the fake app wrote into a pty, in order, as (pane, exact bytes).
 type Writes = Arc<Mutex<Vec<(PaneId, String)>>>;
+/// Needs-you items the hub raised.
+type Raised = Arc<Mutex<Vec<fleetor_core::needs_you::Item>>>;
 
 /// A stand-in for the Phase-3 pty registry: it holds a fixed roster and answers
 /// `Deliver` the way the real one will — accepted only for a pane that is live.
-fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writes) {
+fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writes, Raised) {
     let (tx, mut rx) = mpsc::unbounded_channel::<AppCommand>();
     let writes: Writes = Arc::new(Mutex::new(Vec::new()));
-    let sink = writes.clone();
+    let needs_you: Raised = Arc::new(Mutex::new(Vec::new()));
+    let (sink, raised) = (writes.clone(), needs_you.clone());
     tokio::spawn(async move {
         let states: HashMap<PaneId, PaneState> = roster.iter().map(|e| (e.pane, e.state)).collect();
         while let Some(cmd) = rx.recv().await {
@@ -64,16 +67,34 @@ fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writ
                 AppCommand::Roster { ack } => {
                     let _ = ack.send(roster.clone());
                 }
+                AppCommand::AddSeat { ack, .. } => {
+                    let _ = ack.send(Ok(fleetor_server::AddedSeat {
+                        pane: PaneId::Worker(5),
+                        harness: "codex".into(),
+                        model: None,
+                    }));
+                }
+                AppCommand::RaiseNeedsYou { item } => {
+                    raised.lock().unwrap().push(item);
+                }
+                _ => {}
             }
         }
     });
-    (tx, writes)
+    (tx, writes, needs_you)
 }
 
 /// A hub wired to a fake app. The roster is the app's alone: after Phase 5 there
 /// is no configured slot list to disagree with it, because a pane the app is not
 /// running cannot be messaged and a pane it is running must be reachable.
 async fn start_hub(roster: Vec<PaneEntry>) -> (Arc<UnixTransport>, Arc<SqliteStore>, Writes) {
+    let (transport, store, writes, _) = start_hub_raising(roster).await;
+    (transport, store, writes)
+}
+
+async fn start_hub_raising(
+    roster: Vec<PaneEntry>,
+) -> (Arc<UnixTransport>, Arc<SqliteStore>, Writes, Raised) {
     let dir = std::env::temp_dir().join(format!(
         "fleetor-pane-{}-{}",
         std::process::id(),
@@ -82,11 +103,11 @@ async fn start_hub(roster: Vec<PaneEntry>) -> (Arc<UnixTransport>, Arc<SqliteSto
     std::fs::create_dir_all(&dir).unwrap();
     let transport = Arc::new(UnixTransport::new(dir.join("fleet.sock")));
     let store = Arc::new(SqliteStore::open_in_memory().unwrap());
-    let (app, writes) = spawn_app(roster);
+    let (app, writes, raised) = spawn_app(roster);
     let hub = Hub::new(store.clone(), app);
     let listener = transport.bind().await.unwrap();
     tokio::spawn(hub.serve(listener));
-    (transport, store, writes)
+    (transport, store, writes, raised)
 }
 
 /// Every pane live — the ordinary case.
@@ -861,5 +882,60 @@ async fn a_slash_command_aimed_at_the_operator_is_refused_rather_than_attempted(
     assert!(
         store.events_since(0).unwrap().is_empty(),
         "a refusal before the delivery path is not a log entry",
+    );
+}
+
+fn seat_add(reason: &str, asked_by: Option<PaneId>) -> Op {
+    Op::Seat { action: fleetor_core::wire::SeatAction::Add { reason: reason.into(), asked_by } }
+}
+
+/// D-247: only orch adds a seat, it needs a reason, and the log says who asked
+/// and why once the app holds it. Nothing is typed into any pane.
+#[tokio::test]
+async fn only_orch_adds_a_seat_and_the_log_says_who_asked_and_why() {
+    let (transport, store, writes, raised) = start_hub_raising(all_live()).await;
+    let mut worker = pane(&transport, PaneId::Worker(2)).await;
+    let mut orch = pane(&transport, PaneId::Orch).await;
+
+    let OpResult::Error { message } = worker.call(seat_add("help", None)).await.unwrap() else {
+        panic!("a worker's add must be refused")
+    };
+    assert!(message.contains("only orch adds a seat") && message.contains("fleet send orch"));
+    let OpResult::Error { message } = orch.call(seat_add("  ", None)).await.unwrap() else {
+        panic!("an add with no reason must be refused")
+    };
+    assert!(message.contains("--reason"), "{message}");
+
+    let added = orch.call(seat_add("two parsers to write", Some(PaneId::Worker(2)))).await;
+    assert_eq!(added.unwrap(), OpResult::Recorded { record_id: "worker-5".into() });
+    let seat_events: Vec<FleetEvent> = store
+        .events_since(0)
+        .unwrap()
+        .into_iter()
+        .map(|(_, e)| e)
+        .filter(|e| matches!(e, FleetEvent::SeatAdded { .. }))
+        .collect();
+    assert_eq!(
+        seat_events,
+        vec![FleetEvent::SeatAdded {
+            pane: PaneId::Worker(5),
+            requested_by: PaneId::Orch,
+            asked_by: Some(PaneId::Worker(2)),
+            reason: "two parsers to write".into(),
+            harness: "codex".into(),
+            model: None,
+        }]
+    );
+    assert!(writes.lock().unwrap().is_empty(), "adding a seat types into nobody (D-110)");
+    let raised = raised.lock().unwrap();
+    assert_eq!(raised.len(), 1, "one needs-you item, for the seat that was added (D-330)");
+    assert_eq!(raised[0].key, "seat:worker-5");
+    assert_eq!(
+        raised[0].text,
+        "orch added worker-5 (codex), asked by worker-2: two parsers to write"
+    );
+    assert_eq!(
+        raised[0].link,
+        Some(fleetor_core::needs_you::Link::Terminal { seat: PaneId::Worker(5) })
     );
 }

@@ -92,6 +92,56 @@
     pty_resize: () => null,
     pty_kill: () => null,
     fleet_stop: () => null,
+    fleet_gate_hosts: () => [],
+    fleet_seat_picks: () => ({}),
+    needs_you_open: () => (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: 1 }] : []),
+    needs_you_resolve: () => null,
+    pane_chat: (a) => {
+      if (a.cursor) return { state: "page", cursor: a.cursor, reset: false, items: [], modified_ms: Date.now() - 5000 };
+      if (/^worker-[34]$/.test(a.pane)) return { state: "no_reader" };
+      return {
+        state: "page",
+        cursor: { file: a.pane + ".jsonl", offset: 1 },
+        reset: true,
+        modified_ms: Date.now() - 5000,
+        items: [
+          { id: "1:f0", kind: "fleet", from: "orch", to_all: false, text: "Take #3: invoice page needs an Export PDF button that downloads the file." },
+          { id: "2.0", kind: "assistant", text: "On it. I'll add the button to the **invoice header** and wire it to `GET /invoices/:id/pdf`:\n\n- disable it while the request runs\n- show the file name on success" },
+          { id: "tu1", kind: "tool", name: "read", what: "src/invoices/InvoicePage.tsx" },
+          { id: "tu1", kind: "tool_done", failed: false, output: "212 lines" },
+          { id: "tu2", kind: "tool", name: "edited", what: "src/invoices/InvoicePage.tsx" },
+          { id: "tu2", kind: "tool_done", failed: false, output: "" },
+          { id: "tu3", kind: "tool", name: "ran", what: "npm test -- invoices" },
+          { id: "tu3", kind: "tool_done", failed: true, output: "1 failing: button stays enabled during the request" },
+          { id: "5:t", kind: "typed", text: "disable it while the request is in flight" },
+          { id: "6.0", kind: "assistant", text: "Disabling the button while the download runs, then re-running the tests." },
+          { id: "tu4", kind: "tool", name: "ran", what: "npm test -- invoices" },
+        ],
+      };
+    },
+    fleet_plan_usage: () => [
+      { harness: "claude-code", plan: "Claude Max", windows: [{ label: "5 h", used_percent: 82, resets_at_ms: null }], reached: false },
+      { harness: "codex", plan: "ChatGPT Pro", windows: [{ label: "5 h", used_percent: 100, resets_at_ms: Date.now() + 3600000 }], reached: true },
+    ],
+    fleet_activity: () => {
+      const now = Date.now(), m = (n) => now - n * 60000;
+      const ch = (n, pane, word) => ({ ts: m(n), pane, word });
+      return {
+        attention: [
+          ch(90, "orch", "working"), ch(84, "orch", "idle"), ch(68, "orch", "working"), ch(60, "orch", "idle"), ch(38, "orch", "working"), ch(30, "orch", "idle"),
+          ch(90, "worker-1", "working"), ch(50, "worker-1", "quiet"), ch(44, "worker-1", "working"),
+          ch(90, "worker-2", "working"), ch(62, "worker-2", "idle"), ch(56, "worker-2", "working"), ch(20, "worker-2", "idle"),
+          ch(90, "worker-3", "working"), ch(72, "worker-3", "quiet"), ch(60, "worker-3", "working"), ch(26, "worker-3", "idle"),
+          ch(90, "worker-4", "working"), ch(40, "worker-4", "working"), ch(18, "worker-4", "rate-limited"),
+        ],
+        messages: [
+          { seq: 1, at: m(68), from: "orch", to: "worker-1" },
+          { seq: 2, at: m(50), from: "worker-1", to: "worker-3" },
+          { seq: 3, at: m(38), from: "orch", to: "worker-2" },
+          { seq: 4, at: m(26), from: "worker-3", to: "orch" },
+        ],
+      };
+    },
     "plugin:window|available_monitors": () => [],
     "plugin:window|is_maximized": () => false,
     "plugin:window|outer_size": () => ({ width: 1500, height: 1000 }),
@@ -173,9 +223,9 @@
   };
 
   async function drive() {
-    await until(() => document.querySelector(".homepage__start"), "the start gate");
+    await until(() => document.querySelector(".homepage__start, .start__primary:not([disabled])"), "the start gate");
     if (view !== "gate" && !q.get("focus")) {
-      document.querySelector(".homepage__start").click();
+      document.querySelector(".homepage__start, .start__primary").click();
       await until(() => document.querySelector(".terminal-host"), "launch");
       await wait(600);
       const rail = view.startsWith("task-") || view === "task" ? "tasks" : view;
@@ -183,7 +233,7 @@
       const allTab = () => byText(".task-tab", "All 6") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("All"));
       if (rail === "home") (await until(() => document.querySelector(".rail__project"), "the project row")).click();
       else if (rail === "history") (await until(() => document.querySelector(".rail__all"), "All runs")).click();
-      else if (rail === "seat") (await until(() => document.querySelectorAll(".canvas .mc-card")[1], "a worker card")).click();
+      else if (rail === "seat") (await until(() => document.querySelectorAll(".canvas .seat")[1], "a seat row")).click();
       else if (rail !== "terminals") {
         const tab = await until(() => byText(".nav__label", RAIL[rail])?.closest(".nav"), "rail " + rail);
         tab.click();

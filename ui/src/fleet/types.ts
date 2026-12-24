@@ -281,22 +281,23 @@ export interface TaskBlock {
   kind: "goal" | "task";
   outcome: string;
   technical?: string[];
-  vision: string[];
+  vision?: string[];
+  /// Old runs only; an owner now comes from a claim.
   owner?: PaneId | null;
   instructions?: string | null;
   /// The goal this task belongs to, by number.
   parent?: number | null;
   converges_on?: number | null;
-  /// Who is expected to review it. Shown, never acted on.
-  reviewer?: PaneId | null;
+  /// When to stop working on it.
+  kill?: string;
 }
 
 /// One thing that happened to a task (`fleetor_core::task::ChainEntry`).
 export type ChainEntry =
   | { entry: "opened"; block: TaskBlock }
-  | { entry: "taken-up"; note?: string | null }
+  | { entry: "taken-up"; note?: string | null; files?: string[]; approach?: string; out?: string }
   | { entry: "status"; status: TaskStatus; note?: string | null }
-  | { entry: "commented"; text: string }
+  | { entry: "commented"; text: string; tags?: string[] }
   | { entry: "edited"; field: "outcome" | "technical" | "vision"; old: string[]; new: string[] }
   | {
       entry: "released";
@@ -305,6 +306,7 @@ export type ChainEntry =
       left: string;
       where: string;
       on_behalf_of?: PaneId | null;
+      killed?: boolean;
     }
   | {
       entry: "receipt";
@@ -318,6 +320,7 @@ export type ChainEntry =
       /// The last lines of the check's output; absent on older receipts.
       tail?: string | null;
     }
+  // `reviewer-set` and `reviewed` are history from old runs.
   | { entry: "reviewer-set"; old?: PaneId | null; new: PaneId }
   | { entry: "reviewed"; met: boolean; reason?: string | null; requested: boolean }
   | { entry: "flagged"; reason: string }
@@ -348,10 +351,10 @@ export type TaskAction =
       outcome: string;
       technical: string[];
       vision: string[];
-      owner?: PaneId | null;
       instructions?: string | null;
       parent?: number | null;
-      reviewer?: PaneId | null;
+      converges_on?: number | null;
+      kill?: string | null;
     }
   | { action: "update"; task: number; status: TaskStatus; note?: string | null }
   | { action: "comment"; task: number; text: string }
@@ -361,7 +364,6 @@ export type TaskAction =
       outcome?: string | null;
       technical: string[];
       vision: string[];
-      reviewer?: PaneId | null;
       parent?: number | null;
     }
   | { action: "flag"; task: number; reason: string }
@@ -480,6 +482,17 @@ export type FleetEvent =
       /// branch written for the registered harnesses, and the third one would
       /// render as nothing on the day it was registered.
       mark?: string;
+      model?: string;
+    }
+  /// orch added a worker seat mid-run (D-247).
+  | {
+      seq: number;
+      type: "seat-added";
+      pane: PaneId;
+      requested_by: PaneId;
+      asked_by?: PaneId;
+      reason: string;
+      harness: string;
       model?: string;
     }
   | { seq: number; type: "notice"; level: NoticeLevel; text: string };
@@ -607,8 +620,10 @@ export function isTask(event: FleetEvent): event is TaskEvent {
 
 export interface BootSnapshot {
   latest_seq: number;
-  /// Worker seats this fleet left `off` (D-222): never spawned.
+  /// Worker slots with no live seat (D-222): never spawned.
   off: PaneId[];
+  /// orch, then every live worker in slot order.
+  seats: string[];
 }
 
 /// One archived run, mirroring `src-tauri::runs::RunRecord` (WP-11, D-058).
@@ -772,10 +787,9 @@ export interface SetupRow {
   confirmed: SetupMeasure;
   /// `null` on an orch row.
   rework: SetupMeasure | null;
-  check_gap: SetupMeasure | null;
   interventions: SetupInterventions;
   cost: SetupCost;
-  /// Median milliseconds from taken up to met; null when nothing was confirmed.
+  /// Median milliseconds from taken up to accepted; null when nothing was confirmed.
   median_ms: number | null;
 }
 
@@ -862,13 +876,6 @@ export interface SetupContext {
   survival: SetupSurvival;
 }
 
-export interface SetupReviewer {
-  gave: number;
-  met: number;
-  contradicted: number;
-  first: { task: number; how: "reopened" | "reworked" | "not-reached-trunk" } | null;
-}
-
 export type SetupGuardrail =
   | { state: "not-available" }
   | {
@@ -903,7 +910,6 @@ export interface SetupDetail {
   /// Newest first.
   tasks: SetupTaskLine[];
   context: SetupContext;
-  reviewer: SetupReviewer;
   guardrail: SetupGuardrail;
   availability: SetupAvailability;
   head_to_head: SetupPairing[];

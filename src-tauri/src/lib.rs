@@ -10,10 +10,12 @@
 //! A registry that could only be exercised through a GUI would be a registry
 //! nothing tests.
 
+pub mod activity;
 pub mod app_log;
 pub mod attention;
 pub mod attention_record;
 pub mod card;
+pub mod chat;
 pub mod context_gauge;
 pub mod credential_source;
 pub mod deliver;
@@ -25,6 +27,7 @@ pub mod guardrail;
 pub mod integration;
 pub mod launch_spec;
 pub mod limits;
+pub mod needs_you;
 mod orphans;
 pub mod peers;
 /// Where a pane is placed (WP-21) — the one module that owns the order a pane
@@ -40,6 +43,7 @@ pub mod scoreboard;
 pub mod seat_pick;
 pub mod testbed;
 pub mod timeline;
+pub mod worktree_docs;
 
 use std::sync::Arc;
 
@@ -136,6 +140,10 @@ pub fn run() {
             )));
 
             spawn_attention_watch(app.handle().clone());
+            let handle = app.handle().clone();
+            needs_you::set_emitter(Box::new(move |open| {
+                let _ = handle.emit("fleet://needs-you", open);
+            }));
             // Built here rather than by the runtime, so a test root gets a webview data
             // store of its own and two instances never share `localStorage` (D-220,
             // docs/notes/test-mode-notes.md).
@@ -175,6 +183,10 @@ pub fn run() {
             pty::pty_kill,
             fleet::fleet_launch,
             fleet::fleet_stop,
+            fleet::fleet_activity,
+            fleet::pane_chat,
+            needs_you::needs_you_open,
+            needs_you::needs_you_resolve,
             fleet::fleet_config,
             fleet::fleet_target,
             fleet::fleet_next_config,
@@ -197,6 +209,9 @@ pub fn run() {
             fleet::fleet_stage_git,
             fleet::fleet_task_timeline,
             fleet::fleet_task,
+            fleet::fleet_order,
+            fleet::worktree_docs,
+            fleet::worktree_doc,
             fleet::startup_tasks_get,
             fleet::startup_tasks_set,
             fleet::runs_list,
