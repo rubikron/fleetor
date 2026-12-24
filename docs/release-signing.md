@@ -12,7 +12,7 @@ gh workflow run package.yml --ref master
 
 The run uploads one artifact, `fleetor-dmg`: `fLeetor-<git sha>-arm64.dmg` and a `.sha256` file holding the value `npm run package` printed. The app ships inside the DMG; the workflow does not upload the `.app` directory, because an artifact zip drops its executable bits.
 
-**If no runner picks the job up**, cancel the run and build on any Apple Silicon Mac from a clean checkout of the same commit. `npm run package` builds the same app and DMG and prints its sha256 (D-334). The bytes differ between machines, so publish the sha256 of the DMG you ship. Hosted arm64 runners have left jobs unacquired before (D-268).
+**If no runner picks the job up**, GitHub cancels it after about 15 minutes with "The job was not acquired by Runner of type hosted even after multiple attempts". Dispatch it again later, or build on any Apple Silicon Mac from a clean checkout of the same commit. `npm run package` builds the same app and DMG and prints its sha256 (D-334). The bytes differ between machines, so publish the sha256 of the DMG you ship. Hosted arm64 runners have left jobs unacquired before (D-268).
 
 **The `signed` input is a stub.** With it ticked, the run fails at once: it names any of `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID` that are not set as repository secrets, and otherwise says signing is not automated yet. Until the PR in section 4 lands, sign and notarize by hand (section 5). Wiring signing into CI changes `.github/`, so it needs a decision and the `ci-reviewed` label (D-124).
 
