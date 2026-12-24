@@ -248,3 +248,5 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-360](D-360.md) | WP-43 | alive | the first screen is a folder and Start; the goal is the operator's first message in orch's chat (amends D-250) |
 | [D-361](D-361.md) | WP-43 | alive | no scout mode: workers start with write access in their own worktrees; approval changes no permissions (amends D-250) |
 | [D-362](D-362.md) | WP-43 | alive | every fleet lives in a fleetor-owned clone under ~/.fleetor/projects; the operator's folder is untouched until landing |
+| [D-363](D-363.md) | WP-43 | alive | run limits default to $25, 4 h, 3 failed attempts per task; a breach halts panes at their next tool call (every tool but `fleet`) and asks the operator |
+| [D-364](D-364.md) | WP-43 | alive | every Claude Code pane saves its status-line input so plan usage can be read; an operator's own status line is never replaced |

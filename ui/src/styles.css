@@ -919,6 +919,17 @@ textarea {
 .start-sheet__seats { margin: 0; }
 .start-sheet__row { display: flex; align-items: center; gap: var(--space-3, 0.5rem); color: var(--fg-dim); font-size: var(--t-small); }
 .start-sheet__grow { flex: 1; }
+.start-sheet__section { display: flex; flex-direction: column; gap: var(--space-3, 0.5rem); }
+.start-sheet__section h3 { margin: 0; font-size: var(--t-small); color: var(--fg-dim); font-weight: 600; }
+.start-sheet__row label { display: flex; align-items: center; gap: var(--space-2, 0.25rem); }
+.start-sheet__num {
+  width: 4.5rem;
+  background: var(--raised, var(--bg-2));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  padding: var(--space-1, 0.125rem) var(--space-2, 0.25rem);
+}
 .homepage__sessions { width: min(36rem, 100%); }
 .homepage__heading {
   font-size: var(--t-label);

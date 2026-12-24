@@ -23,6 +23,7 @@ pub mod fleet;
 pub mod guardrail;
 pub mod integration;
 pub mod launch_spec;
+pub mod limits;
 mod orphans;
 pub mod peers;
 /// Where a pane is placed (WP-21) — the one module that owns the order a pane
@@ -174,6 +175,8 @@ pub fn run() {
             fleet::fleet_new_target,
             fleet::fleet_seat_picks,
             fleet::fleet_plan_usage,
+            fleet::fleet_set_limits,
+            fleet::fleet_gate_limits,
             fleet::fleet_set_target,
             fleet::fleet_gate,
             fleet::fleet_set_seats,

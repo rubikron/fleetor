@@ -87,6 +87,12 @@ pub fn journal_path(shell: &Path) -> PathBuf {
     shell.join("guardrail.jsonl")
 }
 
+/// Where run limits halt panes (D-259): `all` or a pane's name, holding the reason.
+/// Inside the policy dir, so no pane may write it.
+pub fn halt_dir(shell: &Path) -> PathBuf {
+    policy_dir(shell).join("_halt")
+}
+
 /// The one directory inside the roots that is still off limits: every pane's
 /// config dir, because that is where this guardrail's own rules live.
 ///
@@ -505,6 +511,10 @@ fn hook_command(
     parts.push(quote(&at.policy.to_string_lossy()));
     parts.push("--journal".into());
     parts.push(quote(&at.journal.to_string_lossy()));
+    if let Some(shell) = at.journal.parent() {
+        parts.push("--halt-dir".into());
+        parts.push(quote(&halt_dir(shell).to_string_lossy()));
+    }
     parts.extend(flags.iter().cloned());
     parts.join(" ")
 }
@@ -748,9 +758,10 @@ mod tests {
         assert_eq!(config["model"], serde_json::json!("opus"), "an unrelated setting survived");
         assert!(config["hooks"]["Stop"].is_array(), "another event's hooks survived");
         let pre = config["hooks"]["PreToolUse"].as_array().unwrap();
-        assert_eq!(pre.len(), 2, "the operator's hook and ours: {pre:#?}");
+        assert_eq!(pre.len(), 3, "the operator's hook, our write guard and our halt check: {pre:#?}");
         assert_eq!(pre[0]["hooks"][0]["command"], serde_json::json!("/usr/bin/true"));
         assert!(pre[1]["hooks"][0]["command"].as_str().unwrap().contains(HOOK_FILE));
+        assert_eq!(pre[2]["matcher"], serde_json::json!("*"), "the halt check (D-363)");
 
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -766,7 +777,7 @@ mod tests {
             install_at(&dir, PaneId::Worker(1), &roots, &shell);
         }
         let pre = settings(&dir)["hooks"]["PreToolUse"].as_array().unwrap().len();
-        assert_eq!(pre, 1, "three launches, one hook");
+        assert_eq!(pre, 2, "three launches, one write guard and one halt check (D-363)");
 
         let _ = std::fs::remove_dir_all(&dir);
     }

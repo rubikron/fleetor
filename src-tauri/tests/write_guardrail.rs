@@ -475,3 +475,38 @@ fn a_claude_worker_may_not_add_hosts_and_orch_may() {
     assert_eq!(code, Some(0), "orch is the operator's own session: {stderr}");
     assert!(!stdout.contains("deny"), "{stdout}");
 }
+
+/// **A run limit halts a pane at its next tool call, and `fleet` still goes through**
+/// (D-259, D-034). The halt is a file in the policy dir that the hook reads; releasing
+/// it lets the same call through again.
+#[test]
+fn a_halted_pane_is_refused_every_tool_but_fleet() {
+    let bench = common::Bench::new("halt");
+    let worker = bench.pane(PaneSpec::worker(2, claude_code()));
+    let shell = bench.layout.shell();
+    assert_eq!(worker.touch(&worker.cwd, "a.rs"), None, "not halted yet");
+
+    fleetor_shell::limits::halt(&shell, "worker-2", "spend reached $25.00").unwrap();
+    let refused = worker.touch(&worker.cwd, "a.rs").expect("a halted worker is refused");
+    assert!(refused.contains("spend reached $25.00"), "{refused}");
+    assert_eq!(worker.bash("fleet send orch \"stopping: limit\""), None, "messages always go");
+
+    fleetor_shell::limits::release(&shell, "worker-2").unwrap();
+    assert_eq!(worker.touch(&worker.cwd, "a.rs"), None, "released");
+
+    // Every other tool reaches the hook only through the guarded catch-all entry.
+    let settings: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(bench.config_dir(PaneId::Worker(2)).join("settings.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    let all = settings["hooks"]["PreToolUse"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["matcher"] == "*")
+        .expect("a catch-all entry for halts");
+    let command = all["hooks"][0]["command"].as_str().unwrap();
+    assert!(command.contains("_halt/all") && command.contains("_halt/worker-2"), "{command}");
+    assert!(command.contains("|| exit 0;"), "the script runs only while halted: {command}");
+}

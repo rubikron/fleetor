@@ -161,6 +161,13 @@ export interface SeatChoice {
 /// Five seats. **The two judges are absent and there is no field for them** — a
 /// judge running the same harness as the judged is a variable this arc does not
 /// introduce, and the absence is structural on both sides of the wire.
+/// A run's limits (D-259); `null` is no limit.
+export interface Limits {
+  spend_usd: number | null;
+  time_min: number | null;
+  attempts: number | null;
+}
+
 /// The gate's pre-fill for one seat and why (D-248).
 export interface SeatPick {
   harness: string;

@@ -2,7 +2,7 @@
 // the operator's first message to orch after Start, never a field here.
 
 import { useCallback, useState, useEffect } from "react";
-import { fetchNextConfig, newTarget, pickTarget } from "../fleet/api";
+import { fetchNextConfig, gateLimits, newTarget, pickTarget } from "../fleet/api";
 import {
   DEFAULT_YOUR_LOGIN,
   ORCH,
@@ -11,6 +11,7 @@ import {
   workerPane,
   type FleetConfig,
   type GateState,
+  type Limits,
   type SeatChoice,
   type SeatPick,
   type SetupsView,
@@ -163,6 +164,64 @@ export function whyFor(pick: SeatPick | undefined, seat: SeatChoice): string | u
   return pick.harness === seat.harness && pick.model === seat.model ? pick.why : "your pick";
 }
 
+/// The limits row: blank means no limit. Time is shown in hours, stored in minutes.
+function LimitsPanel() {
+  const [limits, setLimits] = useState<Limits | null>(null);
+  useEffect(() => {
+    void gateLimits().then(setLimits).catch(() => {});
+  }, []);
+  if (!limits) return null;
+  const save = (next: Limits) => {
+    setLimits(next);
+    void gateLimits(next).then(setLimits).catch(() => {});
+  };
+  const num = (v: string) => (v.trim() === "" || Number.isNaN(Number(v)) ? null : Number(v));
+  return (
+    <div className="start-sheet__section">
+      <h3>Limits for this run</h3>
+      <div className="start-sheet__row">
+        <label>
+          spend $
+          <input
+            className="start-sheet__num mono"
+            inputMode="decimal"
+            defaultValue={limits.spend_usd ?? ""}
+            onBlur={(e) => save({ ...limits, spend_usd: num(e.target.value) })}
+          />
+        </label>
+        <label>
+          time h
+          <input
+            className="start-sheet__num mono"
+            inputMode="decimal"
+            defaultValue={limits.time_min === null ? "" : limits.time_min / 60}
+            onBlur={(e) => {
+              const h = num(e.target.value);
+              save({ ...limits, time_min: h === null ? null : Math.round(h * 60) });
+            }}
+          />
+        </label>
+        <label>
+          failed attempts per task
+          <input
+            className="start-sheet__num mono"
+            inputMode="numeric"
+            defaultValue={limits.attempts ?? ""}
+            onBlur={(e) => {
+              const n = num(e.target.value);
+              save({ ...limits, attempts: n === null ? null : Math.round(n) });
+            }}
+          />
+        </label>
+      </div>
+      <p className="start__line">
+        On a breach every pane stops at its next tool call and you decide; messages still go. Spend
+        counts priced seats only (Claude Code).
+      </p>
+    </div>
+  );
+}
+
 interface FleetSheetProps {
   gate: GateState;
   pickers: SeatPickers;
@@ -247,6 +306,7 @@ function FleetSheet({ gate, pickers, setups, onScoreboard, onClose }: FleetSheet
           {showModels ? "hide models" : "show models"}
         </button>
       </div>
+      <LimitsPanel />
       <div className="start-sheet__row">
         <button className="start__btn" onClick={pickers.recheck} disabled={pickers.rechecking}>
           {pickers.rechecking ? "Re-checking…" : "Re-check logins"}
