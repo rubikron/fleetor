@@ -148,7 +148,7 @@ section>h2{font-size:18px;margin:0 0 4px}
 <!-- 1 FIRST LAUNCH -->
 <section id="s1">
 <h2>1 · First launch</h2>
-<p class="owner">Behaviour: S4 (WP-43). Decisions: D-250, D-360, D-362, D-110.</p>
+<p class="owner">Behaviour: S4 (WP-43). Decisions: D-250, D-360, D-361, D-362, D-110.</p>
 <div class="row">
 <div class="win">
   <div class="title"><span class="lights"><i></i><i></i><i></i></span>fleetor</div>
@@ -165,7 +165,7 @@ section>h2{font-size:18px;margin:0 0 4px}
         <h3><span class="c">1</span>Open a folder</h3>
         <div style="display:flex;gap:8px"><div class="field mono" style="flex:1"><span class="c">2</span>~/code/my-repo</div><span class="btn">Choose folder…</span><span class="btn">New folder</span></div>
         <div class="fleetline"><span class="c">3</span>Fleet: orch <span class="mono">claude-code</span> · 3 workers <span class="mono">claude-code, codex, opencode</span> · network: defaults <a>change</a></div>
-        <div style="display:flex;align-items:center;gap:10px"><span class="btn p" style="height:36px;padding:0 22px"><span class="c" style="background:#fff;color:var(--ink)">4</span>Start</span><span style="font-size:12px;color:var(--g5)">Workers read the repo, but write nothing until you approve the order.</span></div>
+        <div style="display:flex;align-items:center;gap:10px"><span class="btn p" style="height:36px;padding:0 22px"><span class="c" style="background:#fff;color:var(--ink)">4</span>Start</span><span style="font-size:12px;color:var(--g5)">Orch and the workers start, each in its own worktree. Nobody acts until you message orch.</span></div>
         <div style="border:1px dashed var(--g5);border-radius:6px;padding:6px 10px;font-size:12px;color:var(--g6)"><span class="c">5</span>This folder has uncommitted changes. The fleet starts from HEAD <span class="mono">a3f9c21</span>; your edits stay here.</div>
       </div>
     </main>
@@ -175,7 +175,7 @@ section>h2{font-size:18px;margin:0 0 4px}
 <li><b>One step, centred on the canvas.</b> No goal box: the goal is the operator's first message to orch after Start (D-360). No rail content yet, no panels; the rail is present so the next screen does not jump. Heading copy is S4's.</li>
 <li><b>Folder row:</b> native picker plus "New folder"; the path is mono.</li>
 <li><b>One collapsed fleet line.</b> "change" opens a sheet with orch's seat pick (D-248), network (D-263) and per-run limits (D-259). No model picker unless asked for.</li>
-<li><b>Start is the only primary action.</b> The line under it states the scout rule in plain words. If no CLI is logged in, this area becomes the setup message (D-194 state).</li>
+<li><b>Start is the only primary action.</b> The line under it says what Start does in plain words; there is no read-only phase (D-361). If no CLI is logged in, this area becomes the setup message (D-194 state).</li>
 <li><b>Dirty-folder note</b>, shown only when the folder has uncommitted changes: the fleet works in its own clone from HEAD (D-362), so the note is awareness (gold in colour), not a blocker. Copy is S4's.</li>
 </ol></div>
 </div>
@@ -210,13 +210,16 @@ section>h2{font-size:18px;margin:0 0 4px}
         <div class="compose"><div class="in">Message orch…</div><span class="btn">Send</span></div>
       </div>
       <div class="panel order">
-        <div class="sec" style="display:flex;align-items:center;gap:8px;font-family:var(--sans);font-size:12px;color:var(--g6)"><span class="c">2</span>3 scouts reading · read-only <span class="tag" style="margin-left:auto">order draft · rev 4</span></div>
+        <div class="sec" style="display:flex;align-items:center;gap:8px;font-family:var(--sans);font-size:12px;color:var(--g6)"><span class="c">2</span>Sections appear as orch fills them <span class="tag" style="margin-left:auto">order draft · rev 4</span></div>
         <div class="sec"><h3>Rate limiter for the gateway</h3>
           <div class="intent"><div class="who"><span class="c">3</span>Intent · written by you</div><div class="ln l"></div><div class="ln m"></div></div></div>
-        <div class="sec"><div class="sh">Situation</div><div class="ln l"></div><div class="ln m"></div></div>
-        <div class="sec"><div class="sh">Assumptions · with checks</div><div class="ln m"></div><div class="ln s"></div></div>
-        <div class="sec"><div class="sh">Approach · blocks <span class="tag">owner per block</span></div><div class="ln l"></div><div class="ln m"></div><div class="ln s"></div></div>
-        <div class="sec"><div class="sh">Predicted result · limits · triggers</div><div class="ln m"></div></div>
+        <div class="sec"><div class="sh">Situation</div><div class="ln l"></div></div>
+        <div class="sec"><div class="sh">Assumptions · with check</div><div class="ln m"></div></div>
+        <div class="sec"><div class="sh">Approach</div><div class="ln l"></div></div>
+        <div class="sec"><div class="sh">Blocks · check · kill</div>
+          <div style="display:flex;gap:8px;font:11px var(--mono);color:var(--g5)"><span style="font-family:var(--serif);color:var(--ink);font-size:13px">Token bucket</span><span>check: cargo test limit</span><span>kill: 3 attempts</span></div>
+          <div style="display:flex;gap:8px;font:11px var(--mono);color:var(--g5)"><span style="font-family:var(--serif);color:var(--ink);font-size:13px">Redis store</span><span>check: cargo test store</span></div></div>
+        <div class="sec"><div class="sh">Predicted result · Limits · What needs you · Standing orders</div><div class="ln m"></div></div>
         <div class="ordfoot"><span class="c">4</span><span class="btn p">Approve and build</span><span class="btn">Shelve</span><span style="margin-left:auto;font:11px var(--sans);color:var(--g5)">Schema: S3's pick</span></div>
       </div>
     </div>
@@ -224,8 +227,8 @@ section>h2{font-size:18px;margin:0 0 4px}
 </div>
 <div class="notes"><ol>
 <li><b>Orch column, left, the same on every run screen.</b> Chat | Terminal toggle in its head (D-255); composer at the foot. After Start the operator lands here, and the composer's placeholder asks "What are you taking on?"; their first message is the goal (D-360). Its width is shared by ideation and the overview so approval does not move it.</li>
-<li><b>Scouts as one quiet line</b>, not panes. Drilling in opens a sheet (3b).</li>
-<li><b>The order is the right panel</b>, typeset (the only typeset surface). Intent is the one field the operator writes; the rest renders from orch's file. Section list follows S3's schema pick.</li>
+<li><b>Each section renders only when it has content</b>, in S3's order: Intent, Situation, Assumptions, Approach, Blocks, Predicted result, Limits, What needs you, Standing orders. Workers are reachable from the rail and drill-in sheets, not shown here.</li>
+<li><b>The order is the right panel</b>, typeset (the only typeset surface). Intent is the one field the operator writes; the rest renders from orch's file. Blocks carry a check and an optional kill criterion but no owner: the owner is whoever claims the task (D-259).</li>
 <li><b>Approve is pinned</b> at the panel's foot. At approval the panel swaps to the overview in place.</li>
 </ol></div>
 </div>
