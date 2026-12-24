@@ -18,7 +18,7 @@ import {
 } from "../fleet/types";
 import type { RunsView } from "../fleet/useRuns";
 import { useSeatPickers, type SeatPickers } from "../ui/useSeatPickers";
-import { harnessName } from "../receipt/taskData";
+import { harnessName } from "../lib/names";
 import { useGateSetups } from "../fleet/useScoreboard";
 import type { SetupKey } from "../fleet/setupHint";
 import { SeatRow } from "./StartGate";

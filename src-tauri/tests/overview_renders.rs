@@ -31,6 +31,11 @@ fn an_empty_strip_is_one_quiet_line() {
     let Some(all) = rendered() else { return };
     let empty = markup(&all, "empty");
     assert!(empty.contains("Nothing is waiting on you."), "{empty}");
+    let stopping = markup(&all, "empty_stopping");
+    assert!(
+        stopping.contains("stop-confirm") && !stopping.contains("Nothing is waiting on you."),
+        "the calm line shows under the Stop card:\n{stopping}"
+    );
     assert!(
         !empty.contains("class=\"need ") && !empty.contains("need--fresh"),
         "an empty strip shows an item:\n{empty}"

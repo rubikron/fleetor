@@ -64,6 +64,56 @@ fn no_runs_means_no_all_runs_link() {
     let Some(all) = rendered() else { return };
     let rail = markup(&all, "rail_empty");
     assert!(!rail.contains("All runs") && !rail.contains(">Now<"), "{rail}");
+    assert!(rail.contains(">No runs yet<"), "the prototype says so:\n{rail}");
+    for view in ["Feed", "Tasks", "Integration"] {
+        assert!(!rail.contains(&format!(">{view}<")), "{view} before any run:\n{rail}");
+    }
+    assert!(rail.contains(">Scoreboard<") && rail.contains(">Settings<"), "{rail}");
+}
+
+#[test]
+fn the_rail_opens_with_the_wordmark() {
+    let Some(all) = rendered() else { return };
+    for key in ["rail_empty", "rail_fleet"] {
+        let rail = markup(&all, key);
+        assert!(rail.contains("rail__wordmark\">fLeetor<"), "D-303's wordmark is gone:\n{rail}");
+    }
+    assert!(markup(&all, "rail_fleet").contains(">Feed<"), "a project with runs lists its views");
+}
+
+#[test]
+fn seats_are_named_as_the_prototype_names_them() {
+    let Some(all) = rendered() else { return };
+    assert_eq!(
+        all["labels"],
+        serde_json::json!([
+            "Claude Code · opus",
+            "Claude Code",
+            "codex · gpt-5.1-codex",
+            "opencode · kimi-k2"
+        ])
+    );
+    let sheet = markup(&all, "seat_sheet_claude");
+    assert!(sheet.contains("Claude Code · sonnet") && !sheet.contains("claude-sonnet"), "{sheet}");
+}
+
+#[test]
+fn a_reload_reattaches_the_running_fleet_and_never_relaunches() {
+    let Some(all) = rendered() else { return };
+    assert_eq!(
+        all["boot_running"],
+        serde_json::json!({"outcome": "attached", "steps": ["attached orch,worker-1,worker-2,worker-3"]}),
+        "a running fleet must not be launched over"
+    );
+    assert_eq!(
+        all["boot_fresh"],
+        serde_json::json!({"outcome": "launched", "steps": ["launch spec"]})
+    );
+    let replay = &all["replay"];
+    assert_eq!(replay["seen"], serde_json::json!([3, 7]), "the log replays oldest first");
+    assert_eq!(replay["attached"]["replayedTo"], 7);
+    assert_eq!(replay["attached"]["off"], serde_json::json!(["worker-4"]));
+    assert!(replay["none"].is_null());
 }
 
 #[test]
@@ -103,15 +153,19 @@ fn the_seat_sheet_holds_the_terminal_and_a_composer_for_that_seat() {
 fn stop_fleet_asks_once_in_place() {
     let Some(all) = rendered() else { return };
     let asking = markup(&all, "stop_confirming");
-    assert!(
-        asking.contains(
-            "Stop the fleet? Every seat stops; branches, worktrees and receipts are kept."
-        ),
-        "{asking}"
-    );
+    for line in [
+        "stop-confirm__title\">Stop the fleet?<",
+        "your folder is untouched until you land.",
+        "Two open blocks appear in the review as open, not failed.",
+    ] {
+        assert!(asking.contains(line), "the card lost `{line}`:\n{asking}");
+    }
+    let done = markup(&all, "stop_all_accepted");
+    assert!(!done.contains("open block"), "{done}");
     assert!(asking.contains(">Stop and review<") && asking.contains(">Keep running<"), "{asking}");
     let stopping = markup(&all, "stop_stopping");
     assert!(stopping.contains("Stopping…") && stopping.contains("disabled"), "{stopping}");
+    assert!(stopping.contains("One open block appears"), "{stopping}");
 }
 
 #[test]

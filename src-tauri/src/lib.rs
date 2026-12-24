@@ -189,6 +189,7 @@ pub fn run() {
             pty::pty_kill,
             fleet::fleet_launch,
             fleet::fleet_stop,
+            fleet::fleet_current,
             fleet::fleet_activity,
             fleet::pane_chat,
             needs_you::needs_you_open,

@@ -11,6 +11,7 @@ import {
   paneKey,
   type Attention,
   type BootSnapshot,
+  type Reattach,
   type ChainEvent,
   type FleetConfig,
   type FleetEvent,
@@ -57,6 +58,11 @@ export function launchFleet(source: LaunchSource): Promise<BootSnapshot> {
 }
 
 /// `true` once, when `--launch <spec>` asked for a fleet at startup (D-221).
+/// The running fleet, or null before a launch and after a stop.
+export function currentFleet(): Promise<Reattach | null> {
+  return invoke<Reattach | null>("fleet_current");
+}
+
 export function takePendingLaunch(): Promise<LaunchSource | null> {
   return invoke<LaunchSource | null>("fleet_take_pending_launch");
 }

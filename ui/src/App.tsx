@@ -23,6 +23,7 @@ import { Scoreboard } from "./components/Scoreboard";
 import { useScoreboard } from "./fleet/useScoreboard";
 import { FeedView } from "./components/FeedView";
 import { useFleet } from "./fleet/useFleet";
+import { bootFleet } from "./fleet/reattach";
 import { useRuns } from "./fleet/useRuns";
 import { useContextGauge } from "./fleet/useContextGauge";
 import { useAttention } from "./fleet/useAttention";
@@ -35,7 +36,7 @@ import { FleetPanes } from "./shell/FleetPanes";
 import { Canvas, Panel, SeatSheet, StopConfirm, type PaneModes } from "./shell/Canvas";
 import type { PaneMode } from "./shell/ChatView";
 import { NeedsYouStrip, SeatRows, type NeedsYouActions } from "./shell/Overview";
-import { ActivityLanes, GoalTiles, tileState, useActivity } from "./shell/Pictures";
+import { ActivityLanes, GoalTiles, goalTiles, tileState, useActivity } from "./shell/Pictures";
 import { StatusBar, usePlanUsage } from "./shell/StatusBar";
 import { OrderPanel } from "./order/OrderPanel";
 import { useOrder } from "./order/useOrder";
@@ -253,13 +254,26 @@ export function App() {
   const lastCard = useLastRunCard(runs.runs);
   const returning = !startingNew && lastCard !== null;
 
-  // `--launch <spec>`: the Start button's own launch, once the listeners are up (D-221).
+  // Once the listeners are up: a fleet that is already running is reattached
+  // (a webview reload, D-454); otherwise `--launch <spec>` runs the Start
+  // button's own launch (D-221).
+  const reattach = fleet.reattach;
+  const booted = useRef(false);
   useEffect(() => {
-    if (!fleet.listening) return;
-    void takePendingLaunch().then((pending) => {
-      if (pending) void launch(pending);
+    if (!fleet.listening || booted.current) return;
+    booted.current = true;
+    void bootFleet({
+      reattach,
+      attached: (live) => {
+        setOff(new Set(live.off));
+        setBootSeats(live.seats);
+        setStarted(true);
+        setView("fleet");
+      },
+      pending: takePendingLaunch,
+      launch: (source) => void launch(source),
     });
-  }, [fleet.listening, launch]);
+  }, [fleet.listening, launch, reattach]);
 
   const restart = useCallback((pane: PaneId) => {
     // Kill only: the pane's own spawn effect brings it back with a fitted size.
@@ -392,13 +406,22 @@ export function App() {
         items={needs}
         act={act}
         actions={
-          started && (
+          started && !stopAsk && (
             <button type="button" className="btn" onClick={() => setStopAsk(true)}>
               Stop fleet
             </button>
           )
         }
-        notice={stopAsk && <StopConfirm stopping={stopping} onConfirm={() => void stop()} onCancel={() => setStopAsk(false)} />}
+        notice={
+          stopAsk && (
+            <StopConfirm
+              stopping={stopping}
+              openBlocks={goalTiles(board, git, order).tiles.filter((t) => t.state !== "accepted").length}
+              onConfirm={() => void stop()}
+              onCancel={() => setStopAsk(false)}
+            />
+          )
+        }
       />
       {needsError && <p className="needs__error">{needsError}</p>}
       <ActivityLanes activity={activity} seats={seats} now={now} />

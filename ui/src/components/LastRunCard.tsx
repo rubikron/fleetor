@@ -1,8 +1,8 @@
 // Home's last-run card (D-445), drawn to S1's hi-fi (D-305): the newest lineage,
 // its handoff, and Continue.
 
-import { harnessName } from "../receipt/taskData";
 import type { RunCard } from "../fleet/types";
+import { harnessName } from "../lib/names";
 
 function when(ms?: number | null): string | null {
   if (ms == null) return null;

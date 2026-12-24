@@ -630,6 +630,11 @@ export interface BootSnapshot {
   seats: string[];
 }
 
+/// The live fleet after a webview reload: its seats and its log so far, oldest first.
+export interface Reattach extends BootSnapshot {
+  events: FleetEvent[];
+}
+
 /// One archived run, mirroring `src-tauri::runs::RunRecord` (WP-11, D-058).
 ///
 /// Every field except `label` is derived from the run's own log and would come
