@@ -146,7 +146,10 @@ const PRESS_AFTER: u32 = 3;
 /// codex repaints character by character with cursor moves between — the same
 /// reading `codex_trust_gate.rs` and `trust_probe.py` take, and the reason a raw
 /// substring search finds nothing.
-const TRUST_GATE: &str = "Do you trust the contents of this directory";
+///
+/// Two wordings: `codex-cli` 0.153.4's, and 0.167.0's `Trust this folder?` (measured
+/// 2026-12-23, WP-29). The old one never appears on 0.167.0.
+const TRUST_GATE: &[&str] = &["Do you trust the contents of this directory", "Trust this folder?"];
 
 /// One pane's writer, shared by every path that types into it. Named because
 /// three signatures here hand it around and the shape is noise at each of them.
@@ -210,7 +213,7 @@ struct BringUpContext {
 /// Only [`BringUp::AfterWaking`] panes get one. For every other pane the pump
 /// carries a `None` and pays one branch per batch.
 struct GateScanner {
-    needle: Vec<char>,
+    needles: Vec<Vec<char>>,
     window: std::collections::VecDeque<char>,
     escape: Escape,
     seen: Arc<AtomicBool>,
@@ -288,11 +291,13 @@ enum Escape {
 }
 
 impl GateScanner {
-    fn watching(literal: &str, seen: Arc<AtomicBool>) -> Self {
-        let needle: Vec<char> = literal.chars().filter(|c| !c.is_whitespace()).collect();
+    fn watching(literals: &[&str], seen: Arc<AtomicBool>) -> Self {
+        let needles: Vec<Vec<char>> =
+            literals.iter().map(|l| l.chars().filter(|c| !c.is_whitespace()).collect()).collect();
+        let longest = needles.iter().map(Vec::len).max().unwrap_or(0);
         Self {
-            window: std::collections::VecDeque::with_capacity(needle.len()),
-            needle,
+            window: std::collections::VecDeque::with_capacity(longest),
+            needles,
             escape: Escape::No,
             seen,
         }
@@ -339,11 +344,16 @@ impl GateScanner {
     }
 
     fn push(&mut self, c: char) {
-        if self.window.len() == self.needle.len() {
+        let longest = self.needles.iter().map(Vec::len).max().unwrap_or(0);
+        if self.window.len() == longest {
             self.window.pop_front();
         }
         self.window.push_back(c);
-        if self.window.len() == self.needle.len() && self.window.iter().eq(self.needle.iter()) {
+        let ends_with = |needle: &Vec<char>| {
+            self.window.len() >= needle.len()
+                && self.window.iter().skip(self.window.len() - needle.len()).eq(needle.iter())
+        };
+        if self.needles.iter().any(ends_with) {
             self.seen.store(true, Ordering::Relaxed);
         }
     }
@@ -1379,7 +1389,7 @@ mod tests {
         scanner.feed(b"\x1b[2J\x1b]0;codex\x07  \xe2\x94\x8c\xe2\x94\x80 trust \xe2\x94\x80\r\n");
         assert!(!seen.load(Ordering::Relaxed), "the header is not the dialog");
 
-        for (i, c) in TRUST_GATE.chars().enumerate() {
+        for (i, c) in TRUST_GATE[0].chars().enumerate() {
             // The split: half a CSI in one read, the rest in the next.
             scanner.feed(b"\x1b[3");
             scanner.feed(format!("{}H{c}", 10 + i).as_bytes());
@@ -1406,6 +1416,10 @@ mod tests {
             // artifact of where it moved the cursor — and the window is rolling,
             // so a prefix in front of the dialog is still the dialog.
             ("  \u{2502} Do  you\ttrust the\ncontents of this directory? \u{2502}", true),
+            // codex 0.167.0's wording.
+            ("Trust this", false),
+            ("trust this folder?", false),
+            ("\u{2502} Trust this folder? \u{2502} 1. Trust and continue", true),
         ] {
             let seen = Arc::new(AtomicBool::new(false));
             let mut scanner = GateScanner::watching(TRUST_GATE, seen.clone());
