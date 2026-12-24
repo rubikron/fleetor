@@ -3703,11 +3703,10 @@ mod tests {
     fn a_reopen_grows_to_every_recorded_seat_and_leaves_the_gaps_off() {
         let mut picked = FleetSeats::unpicked();
         picked.workers.truncate(2);
-        let record: runs::PaneRecord =
-            serde_json::from_value(serde_json::json!({
-                "harness": "codex", "model": "m5", "transcript_format": "codex"
-            }))
-                .expect("a pane record");
+        let record: runs::PaneRecord = serde_json::from_value(serde_json::json!({
+            "harness": "codex", "model": "m5", "transcript_format": "codex"
+        }))
+        .expect("a pane record");
         let recorded = [("worker-5".to_string(), record)].into_iter().collect();
         let seats = picked.with_recorded(&recorded);
         assert_eq!(seats.workers.len(), 5);

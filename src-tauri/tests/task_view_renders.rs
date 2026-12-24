@@ -604,10 +604,7 @@ fn monitor_flags_show_what_the_chain_is_missing() {
 
     let done = row(&rows, "2");
     assert!(!done.contains("task-flag"), "nothing waits on a verdict: {done}");
-    assert!(
-        done.contains("task-row__receipt\">exit 0<") && !done.contains("verdict"),
-        "{done}"
-    );
+    assert!(done.contains("task-row__receipt\">exit 0<") && !done.contains("verdict"), "{done}");
 
     assert!(row(&rows, "4").contains("done, no receipt"), "{}", row(&rows, "4"));
     assert!(
@@ -844,9 +841,10 @@ fn a_row_shows_its_signal_as_a_pill_and_its_need_as_an_edge() {
     ] {
         assert!(css.contains(marker), "the stylesheet draws {marker}");
     }
-    for rule in css.lines().filter(|l| {
-        [".stage-strip", ".task-exit", ".ig-pill"].iter().any(|p| l.starts_with(p))
-    }) {
+    for rule in css
+        .lines()
+        .filter(|l| [".stage-strip", ".task-exit", ".ig-pill"].iter().any(|p| l.starts_with(p)))
+    {
         assert!(!rule.contains("coral") && !rule.contains("green"), "ink only: {rule}");
     }
 }
@@ -1002,11 +1000,7 @@ fn now_lists_open_tasks_newest_activity_first_and_marks_the_stale_one() {
     assert!(rows[0].contains("5m ago") && !rows[0].contains("stale"), "{}", rows[0]);
     assert!(rows[0].contains("task-row__tag\">blocked<"), "{}", rows[0]);
     assert!(rows[0].contains("[blocked] tokenizer first"), "{}", rows[0]);
-    assert!(
-        rows[1].contains(">exit 0<") && rows[1].contains("15m ago"),
-        "{}",
-        rows[1]
-    );
+    assert!(rows[1].contains(">exit 0<") && rows[1].contains("15m ago"), "{}", rows[1]);
     assert!(!rows[1].contains("stale"), "15 minutes exactly is not stale: {}", rows[1]);
     assert!(!rows[1].contains("rowedge"), "a receipt waits on nobody: {}", rows[1]);
     assert!(rows[1].contains("overlaps #4 worker-3"), "{}", rows[1]);

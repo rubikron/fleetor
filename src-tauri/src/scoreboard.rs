@@ -300,36 +300,55 @@ fn spend_for_board(
         .collect()
 }
 
-/// Which receipt commits are in the integration branch or trunk, and which in trunk,
-/// by one read-only git read per target. A commit git cannot place is in neither map.
-fn reach_of(
-    questions: impl IntoIterator<Item = (PathBuf, (String, String))>,
-) -> (Landed, Trunk) {
-    let mut by_target: HashMap<PathBuf, Vec<(String, String)>> = HashMap::new();
-    for (target, pair) in questions {
-        by_target.entry(target).or_default().push(pair);
+/// One receipt commit to place: the run's target, the fleet's sessions when its
+/// integration branch should be read too, and (run, commit).
+type Question = (PathBuf, Option<String>, (String, String));
+type FleetKey = (PathBuf, Option<String>);
+
+/// Which receipt commits are in the fleet's integration branch or trunk, and which in
+/// trunk. Trunk is read in the target, integration in fLeetor's clone of it (D-362),
+/// which lives beside `runs_dir`. A commit git cannot place is in neither map.
+fn reach_of(runs_dir: &Path, questions: impl IntoIterator<Item = Question>) -> (Landed, Trunk) {
+    let clones = runs_dir.parent().map(crate::placement::Layout::under);
+    let mut by_fleet: HashMap<FleetKey, Vec<(String, String)>> = HashMap::new();
+    for (target, sessions, pair) in questions {
+        by_fleet.entry((target, sessions)).or_default().push(pair);
     }
     let (mut landed, mut trunk) = (Landed::new(), Trunk::new());
-    for (target, pairs) in by_target {
+    for ((target, sessions), pairs) in by_fleet {
         let mut commits: Vec<String> = pairs.iter().map(|(_, c)| c.clone()).collect();
         commits.sort();
         commits.dedup();
-        let facts: HashMap<String, _> = crate::integration::stage_facts(
-            &target,
-            crate::placement::INTEGRATION_BRANCH,
-            &commits,
-        )
-        .into_iter()
-        .map(|f| (f.commit.clone(), f))
-        .collect();
+        let read = |at: &Path, branch: &str| -> HashMap<String, crate::integration::StageFact> {
+            crate::integration::stage_facts(at, branch, &commits)
+                .into_iter()
+                .map(|f| (f.commit.clone(), f))
+                .collect()
+        };
+        let in_trunk = read(&target, "");
+        let in_integration = match (&clones, sessions) {
+            (Some(clones), Some(sessions)) => read(
+                &clones.clone_root(&target),
+                &crate::placement::integration_branch(
+                    &target,
+                    &crate::placement::SessionsId::new(sessions),
+                ),
+            ),
+            _ => HashMap::new(),
+        };
         for pair in pairs {
-            let Some(fact) = facts.get(&pair.1) else { continue };
-            if fact.in_integration.is_some() || fact.in_trunk.is_some() {
-                let reached = fact.in_integration == Some(true) || fact.in_trunk == Some(true);
-                landed.insert(pair.clone(), reached);
+            let i_fact = in_integration.get(&pair.1);
+            let i = i_fact.and_then(|f| f.in_integration);
+            // A commit only the clone knows has not reached trunk yet.
+            let t = in_trunk
+                .get(&pair.1)
+                .and_then(|f| f.in_trunk)
+                .or_else(|| i_fact.filter(|f| f.known).map(|_| false));
+            if t.is_some() || i.is_some() {
+                landed.insert(pair.clone(), t == Some(true) || i == Some(true));
             }
-            if let Some(reached) = fact.in_trunk {
-                trunk.insert(pair, reached);
+            if let Some(t) = t {
+                trunk.insert(pair, t);
             }
         }
     }
@@ -353,10 +372,12 @@ impl Source {
         board
     }
 
-    fn questions(&self, runs_dir: &Path) -> Vec<(PathBuf, (String, String))> {
+    fn questions(&self, runs_dir: &Path) -> Vec<Question> {
         receipt_commits(&self.chain, &self.lineage)
             .into_iter()
-            .filter_map(|pair| Some((runs::recorded_target(runs_dir, &pair.0)?, pair)))
+            .filter_map(|pair| {
+                Some((runs::recorded_target(runs_dir, &pair.0)?, Some(self.lineage.clone()), pair))
+            })
             .collect()
     }
 }
@@ -390,13 +411,8 @@ fn archived_counts(runs_dir: &Path, id: &str) -> Result<(ScoreboardView, Source)
     }
     let log = newest.ok_or_else(|| format!("no run {id}"))?;
     let events = archived_chain(runs_dir, &chain, &mut errors);
-    let source = Source {
-        id: id.to_string(),
-        lineage: lineage.clone(),
-        log,
-        chain: events,
-        bounds,
-    };
+    let source =
+        Source { id: id.to_string(), lineage: lineage.clone(), log, chain: events, bounds };
     let board = source.board(runs_dir, &Landed::new());
     let view =
         ScoreboardView { id: id.to_string(), lineage, live: false, runs: metas, board, errors };
@@ -457,8 +473,10 @@ pub fn live_counts(
     }
     bounds.push(RunBound { run: run_id.to_string(), last_seq: i64::MAX });
     metas.push(RunMeta { id: run_id.to_string(), started_ms: None });
-    let asked = receipt_commits(chain, lineage).into_iter().map(|p| (target.to_path_buf(), p));
-    let (landed, _) = reach_of(asked);
+    let asked = receipt_commits(chain, lineage)
+        .into_iter()
+        .map(|p| (target.to_path_buf(), Some(lineage.to_string()), p));
+    let (landed, _) = reach_of(runs_dir, asked);
     let mut board = tally(log, chain, lineage, &bounds, &landed);
     fill_labels(runs_dir, run_id, &mut board);
     ScoreboardView {
@@ -749,7 +767,7 @@ fn read_lineages(
         .filter_map(|r| r.entry.source.as_ref())
         .flat_map(|s| s.questions(runs_dir))
         .collect();
-    let (landed, _) = reach_of(questions);
+    let (landed, _) = reach_of(runs_dir, questions);
     for read in &mut reads {
         if let Some(source) = &read.entry.source {
             read.entry.board = source.board(runs_dir, &landed);
@@ -810,15 +828,20 @@ pub fn setup_detail_cached(
         .unwrap_or_default();
     let (reads, _) = read_lineages(cache, runs_dir, live.map(|(l, _)| l));
 
+    let lineage_of: HashMap<&str, &str> = reads
+        .iter()
+        .flat_map(|r| r.entry.facts.iter().map(|f| (f.run.as_str(), r.entry.lineage.as_str())))
+        .collect();
     let asked = trunk_questions(lineages_of(&reads), filter, key).into_iter().filter_map(|pair| {
         let at = if live_runs.contains(&pair.0) {
             target.clone()
         } else {
             runs::recorded_target(runs_dir, &pair.0)
         };
-        Some((at?, pair))
+        let sessions = lineage_of.get(pair.0.as_str()).map(|l| l.to_string());
+        Some((at?, sessions, pair))
     });
-    let (_, trunk) = reach_of(asked);
+    let (_, trunk) = reach_of(runs_dir, asked);
 
     let mut detail = setup_detail(lineages_of(&reads), filter, key, &trunk);
     for line in &mut detail.tasks {
@@ -1007,7 +1030,15 @@ mod tests {
         archive_run(&runs, "a", None, "a", 1);
         archive_run(&runs, "b", Some("a"), "a", 0);
         let w1 = PaneId::Worker(1);
-        let first = task(1, "a", "a", vec![(w1, ChainEntry::TakenUp { note: None, files: vec![], approach: None, out: None })]);
+        let first = task(
+            1,
+            "a",
+            "a",
+            vec![(
+                w1,
+                ChainEntry::TakenUp { note: None, files: vec![], approach: None, out: None },
+            )],
+        );
         let mut full = first.clone();
         full.chain.push(ChainLine {
             from: w1,
@@ -1286,8 +1317,7 @@ mod tests {
         archive_run(&runs, "b", None, "b", 0);
         let w1 = PaneId::Worker(1);
         let take = || ChainEntry::TakenUp { note: None, files: vec![], approach: None, out: None };
-        let done =
-            |n, run: &str| task(n, run, run, vec![(w1, take()), (w1, receipt_commit("c"))]);
+        let done = |n, run: &str| task(n, run, run, vec![(w1, take()), (w1, receipt_commit("c"))]);
         write_tasks(&runs, "a", &[done(1, "a")]);
         write_tasks(&runs, "b", &[done(1, "b")]);
         let record = [
@@ -1321,8 +1351,10 @@ mod tests {
 
     #[test]
     fn the_detail_checks_commits_against_trunk_and_reads_the_journal() {
+        use crate::placement::{integration_branch, Layout, SessionsId};
         use fleetor_core::scoreboard::{Guardrail, Role, Survival};
-        let runs = scratch("detail");
+        let root = scratch("detail");
+        let runs = root.join("runs");
         let repo = scratch("detail-repo");
         git(&repo, &["init", "-b", "main"]);
         std::fs::write(repo.join("f"), "1").unwrap();
@@ -1333,12 +1365,17 @@ mod tests {
         std::fs::write(repo.join("f"), "2").unwrap();
         git(&repo, &["commit", "-am", "two"]);
         let stray = git(&repo, &["rev-parse", "HEAD"]);
-        git(&repo, &["checkout", "-b", crate::placement::INTEGRATION_BRANCH, "main"]);
-        std::fs::write(repo.join("g"), "3").unwrap();
-        git(&repo, &["add", "g"]);
-        git(&repo, &["commit", "-m", "three"]);
-        let merged = git(&repo, &["rev-parse", "HEAD"]);
         git(&repo, &["checkout", "main"]);
+        // Integration lives only in fLeetor's clone (D-362).
+        let clone = Layout::under(&root).clone_root(&repo);
+        std::fs::create_dir_all(clone.parent().unwrap()).unwrap();
+        git(&root, &["clone", "-q", repo.to_str().unwrap(), clone.to_str().unwrap()]);
+        let branch = integration_branch(&repo, &SessionsId::new("a"));
+        git(&clone, &["checkout", "-b", &branch, "main"]);
+        std::fs::write(clone.join("g"), "3").unwrap();
+        git(&clone, &["add", "g"]);
+        git(&clone, &["commit", "-m", "three"]);
+        let merged = git(&clone, &["rev-parse", "HEAD"]);
 
         archive_run(&runs, "a", None, "a", 0);
         let manifest = runs.join("a/manifest.json");

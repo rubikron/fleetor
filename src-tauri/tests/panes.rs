@@ -247,7 +247,14 @@ fn a_command_reaches_a_real_pty_unframed_and_in_a_write_of_its_own() {
 
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
     let (tx, rx) = mpsc::unbounded_channel::<AppCommand>();
-    spawn_delivery(&rt, registry.clone(), rx, scratch_store(), Arc::new(GaugeSources::default()), || Err(String::new()));
+    spawn_delivery(
+        &rt,
+        registry.clone(),
+        rx,
+        scratch_store(),
+        Arc::new(GaugeSources::default()),
+        || Err(String::new()),
+    );
 
     let (first_ack, first) = oneshot::channel();
     tx.send(AppCommand::Deliver {
@@ -505,7 +512,14 @@ fn a_burst_from_four_peers_arrives_whole_in_order_and_in_fewer_writes() {
 
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
     let (tx, rx) = mpsc::unbounded_channel::<AppCommand>();
-    spawn_delivery(&rt, registry.clone(), rx, scratch_store(), Arc::new(GaugeSources::default()), || Err(String::new()));
+    spawn_delivery(
+        &rt,
+        registry.clone(),
+        rx,
+        scratch_store(),
+        Arc::new(GaugeSources::default()),
+        || Err(String::new()),
+    );
 
     // Fire all four without awaiting any of them — a real burst, not a sequence.
     let answers: Vec<oneshot::Receiver<_>> = WORKER_SLOTS
