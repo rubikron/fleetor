@@ -375,6 +375,10 @@
       row.click();
       await until(() => document.querySelector(".sb-dr__list"), "the drill-in");
     }
+    if (q.get("compose")) {
+      const sel = view === "terminals" ? ".canvas .composer__input" : ".sheet .composer__input";
+      (await until(() => document.querySelector(sel), "the composer")).focus();
+    }
     await wait(1500);
     if (unstubbed.size) console.error("SHOT-FAILED unstubbed " + [...unstubbed].join(","));
     else console.log("SHOT-READY");
