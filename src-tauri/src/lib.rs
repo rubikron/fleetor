@@ -68,6 +68,11 @@ fn webview_store() -> Option<[u8; 16]> {
 
 pub fn run() {
     app_log::redirect_stderr(&placement::Layout::for_operator().shell());
+    // When the app opened, for WP-43's time-to-first-turn measurement.
+    let shell = placement::Layout::for_operator().shell();
+    if std::fs::create_dir_all(&shell).is_ok() {
+        let _ = std::fs::write(shell.join("app-open-ms"), fleetor_core::time::now_ms().to_string());
+    }
     let gate = Arc::new(GateHold::default());
     let pending = launch_spec::PendingLaunch::default();
     // A spec is applied before the window exists, so a bad one never opens it (D-221).

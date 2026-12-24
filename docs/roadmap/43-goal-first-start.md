@@ -1,6 +1,6 @@
 # WP-43 — Goal-first start, scouts, seats and limits
 
-status: not-started size: L
+status: in review (PR #123) size: L
 depends-on: 41 (prompt sections `scout`, `limits`); 42's approval event (stub until it lands) blocks: —
 brief-cost: + two sections
 session: S4 in [launch-sessions.md](launch-sessions.md)
@@ -57,3 +57,23 @@ First checkpoint: the scout-mode spike per harness, spike-first (building.md §4
 - [ ] Spike notes committed, version-stamped, indexed in `docs/README.md`.
 - [ ] Decision file for every default that moved.
 - [ ] This doc: status → landed, "How it landed"; `00-index.md` row updated last.
+
+## How it landed
+
+Six slices on `s4/goal-first-start`, PR #123. The operator changed the plan three times while it was built, each recorded:
+
+- **D-360:** the goal is the operator's first message in orch's chat, not a field on the first screen; the app sends nothing at Start.
+- **D-361:** no scout mode. Workers write from Start in their own worktrees, so the scout spike and the approval switch were dropped.
+- **D-362:** every fleet lives in a fLeetor-owned clone under `projects/<slug>/repo`, per-fleet branches and worktrees; the operator's folder is untouched until landing. This delivered WP-31's per-session worktrees.
+
+What shipped:
+
+- **First screen** (S1's hi-fi, D-305): folder row with Choose and New folder, one fleet line, Start with ⌘↩ and its plain-words line, the dirty-folder note, "Logged in:", and the no-CLI state in place of Start (D-194 render test kept). "change" opens a sheet with seats, a worker stepper (default 3, D-247), models on request, network and limits.
+- **Seat pre-fill** (D-248): `seat_pick::pick_seat`, per-folder overrides, a "why" line per seat, `picked` recorded beside `panes`.
+- **Limits** (D-259, D-363): $25 / 4 h / 3 failed attempts per task by default; a breach halts panes at their next tool call, every tool but `fleet`. Verified live.
+- **Network at setup** (D-263): hosts per run join `[fence] host`. No browser tool: headless Chrome runs in none of the sandboxes (D-365, `browser-access-notes.md`).
+- **Plan usage** for S5 (D-304, D-364): Claude Code status-line and codex rollout `rate_limits`; opencode exposes nothing (`plan-usage-notes.md`).
+- **Measured:** about 11 s of machine time from app open to orch's first turn (`first-turn-timing-notes.md`).
+
+Open, waiting on other PRs: limit breaches become S5 needs-you items (#128); the approved order's limits replace the first screen's (S3's order types); the worker stepper moves to S2's ceiling of 8 (#130). `codex_trust_gate` and `vendor_binary_tier` fail on codex drift (recorded against 0.153.4, this machine 0.167.0), not on this work.
+

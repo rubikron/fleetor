@@ -1445,7 +1445,7 @@ fn build(
         parent,
         Some((&clone, &integration)),
     );
-    if reopened.is_none() {
+    if reopened.is_none() && !gate.from_spec.load(Ordering::Relaxed) {
         let picked = gate.picks.lock().map(|p| p.clone()).unwrap_or_default();
         runs::record_picked(&dir, picked);
     }
