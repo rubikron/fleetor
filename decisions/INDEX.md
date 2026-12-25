@@ -334,7 +334,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-455](D-455.md) | WP-45 | alive | the Landing tab reads a trace of the run's branches against the folder's branch; conflicts come from Land's own preview |
 | [D-456](D-456.md) | WP-45 | alive | a Land writes landed.json in the run's folder, and History reads it into the run's row |
 | [D-457](D-457.md) | WP-44 | alive | an opencode seat's provider refusal is read from its session events and raised as a rate-limited or errored pane item until a later step moves |
-| [D-458](D-458.md) | WP-44 | alive | the operator suspends a worker from its tab's top bar, asked in place with an optional reason, and resumes it in one click; nothing is typed into the pane |
+| [D-458](D-458.md) | WP-44 | amended by D-466 | the operator suspends a worker from its tab's top bar, asked in place with an optional reason, and resumes it in one click; nothing is typed into the pane |
 | [D-460](D-460.md) | launch | amended by D-313 | ⌘K (Ctrl+K off macOS) opens a command palette of what the UI already does; a goal goes to its review or running fleet, Stop only asks, nothing messages or starts an agent |
 | [D-480](D-480.md) | launch | alive | each fleet toolchain shim links to the operator's same-named proxy beside rustup, else rustup; Homebrew's rustup wrapper loses argv[0] (amends D-069) |
 | [D-481](D-481.md) | launch | amended by D-482 | a worker's own file tools meet its commands' HOME fence: a Claude Code read hook, opencode's plugin, symlinks resolved; codex needs none |
@@ -343,3 +343,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-462](D-462.md) | WP-44 | amended by D-463, D-313 | on the running screen j and k move focus through the overview's rows, Enter takes the focused row's main action, and r replies to its seat; none fire in a text field, a terminal or a dialog |
 | [D-463](D-463.md) | WP-44 | alive | a hub item's destructive choice is a bordered error button even when it comes first, so its row has no filled button; Enter finds the main choice by its mark and still skips it |
 | [D-464](D-464.md) | WP-44 | amended by D-314 | a disabled control's opacity is a per-theme token (0.45 dark, 0.55 light) so it reads about 3.9:1 in both; a panel tab with a count holds one width; the seat strip fades only an edge with tabs past it, over 2.5rem |
+| [D-466](D-466.md) | WP-44 | alive | the Feed's cards, inbox and composer share the column's edges, cards sit on the row surface and Send is filled like the chat's; the limits line is sans; Suspend names its seat |

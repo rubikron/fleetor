@@ -649,25 +649,33 @@ export function App() {
     );
 
   const fleetShown = view === "fleet" && started;
-  // Suspend and resume a worker from its tab's top bar (D-335, D-458); nothing is typed into a pane (D-110).
+  // Suspend and resume a worker from its tab's top bar, the seat named (D-458, D-466); nothing is typed into a pane (D-110).
   const shownWorker = fleetShown && !shownDoc && selectedPane !== ORCH && !off.has(selectedPane) ? selectedPane : null;
   const justResumed = fleet.resumed.filter((p) => attention.map[p]?.state !== "working");
   const seatControl =
     shownWorker && suspendAsk !== shownWorker ? (
       fleet.suspended.includes(shownWorker) ? (
-        <button type="button" className="btn" disabled={seatBusy} aria-busy={seatBusy || undefined} onClick={() => runSeatOp({ action: "resume", pane: shownWorker })}>
-          {seatBusy ? "Resuming…" : "Resume"}
+        <button
+          type="button"
+          className="btn"
+          aria-label={`Resume ${shownWorker}`}
+          disabled={seatBusy}
+          aria-busy={seatBusy || undefined}
+          onClick={() => runSeatOp({ action: "resume", pane: shownWorker })}
+        >
+          {seatBusy ? "Resuming…" : <>Resume<span className="ctop__seat">{shownWorker}</span></>}
         </button>
       ) : (
         <button
           type="button"
           className="btn"
+          aria-label={`Suspend ${shownWorker}`}
           onClick={() => {
             setSeatError(null);
             setSuspendAsk(shownWorker);
           }}
         >
-          Suspend
+          Suspend<span className="ctop__seat">{shownWorker}</span>
         </button>
       )
     ) : null;
