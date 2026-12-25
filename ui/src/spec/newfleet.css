@@ -37,3 +37,5 @@
 .nf__foot { gap: calc(14rem / 18); padding: calc(14rem / 18) calc(30rem / 18) calc(18rem / 18); }
 .nf__start { min-width: 0; padding: 0 calc(14rem / 18); gap: calc(10rem / 18); }
 .nf__start:disabled, .nf__start[aria-busy="true"]:disabled { opacity: 0.45; }
+.nf__on { flex: none; }
+.nf__dd--all { flex: 1; min-width: 0; }

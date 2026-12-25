@@ -245,9 +245,9 @@ interface ChatViewProps {
 }
 
 /// Counts up live from the transcript's last change; never below zero.
-function ThinkTimer({ since }: { since: number | null }) {
+function ThinkTimer({ since, at }: { since: number | null; at: number }) {
   const [start] = useState(() => Date.now());
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(at);
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 100);
     return () => window.clearInterval(id);
@@ -291,7 +291,7 @@ export function ChatView({ items, empty, modifiedMs, permission, now, onTerminal
               <div className="chat__think" role="status">
                 {CLOCK}
                 <span className="chat__think-word">Thinking</span>
-                <ThinkTimer since={modifiedMs} />
+                <ThinkTimer since={modifiedMs} at={now} />
               </div>
             )}
             {asking && asking.kind === "ask" && (

@@ -442,12 +442,9 @@ document.addEventListener("DOMContentLoaded", () => {
       if (nf === "nocli") await until(() => document.querySelector(".nf__empty"), "the no-CLI state");
       else await until(() => document.querySelector(".nf__adv, .nf__start"), "the form");
       if (["advanced", "models", "hosts"].includes(nf)) (await until(() => document.querySelector(".nf__adv"), "Advanced")).click();
-      if (nf === "models") (await until(() => byText(".nf__link", "Show models"), "Show models")).click();
+      if (nf === "models") (await until(() => byText(".nf__link", "Type a model name"), "Type a model name")).click();
       if (nf === "hosts") await until(() => document.querySelector(".nf__hosts li"), "an added host");
-      if (nf === "model") {
-        (await until(() => document.querySelector('[aria-label="Show the model"]'), "the sliders")).click();
-        await until(() => document.querySelector('[aria-label="orch model"]'), "orch's model");
-      }
+      if (nf === "model") await until(() => document.querySelector('[aria-label="orch"]'), "orch's menu");
       if (nf === "launcherr") {
         (await until(() => document.querySelector(".nf__start:not([disabled])"), "Start")).click();
         await until(() => document.querySelector(".nf__body .nf__err"), "the launch error");
@@ -596,7 +593,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
     if (q.get("focus")) {
-      (await until(() => document.querySelector('[aria-label="Show the model"]'), "the sliders")).click();
       (await until(() => document.querySelector(".nf__orch-hint .seat-row__hint-link"), "orch's hint link")).click();
       await until(() => document.querySelector(".sb-chip--focus"), "the setup focus chip");
     }

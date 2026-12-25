@@ -860,25 +860,24 @@ function modal(s, st) {
       <div><div class="fl"><span>Folder</span><button class="ghost" title="New folder">${I.fplus}</button></div>
         <div class="dd ${st === 'nofolder' ? 'ph' : ''}">${I.folder}<span class="grow">${st === 'nofolder' ? 'Choose a folder…' : 'analytics'}</span></div>
         ${st === 'folderr' ? '<div class="err" style="margin-top:5px">That folder isn\'t a git repository.</div>' : st === 'nofolder' ? '' : '<div class="under">~/code/analytics · main · a1b2c3d</div>'}</div>
-      <div><div class="fl"><span>Orch</span><button class="ghost" title="Show the model">${I.sliders}</button></div>
-        <div class="dd">${I.agent}<span class="grow">Claude Code</span>${I.chev}</div></div>
+      <div><div class="fl"><span>Orch</span></div>
+        <div class="dd">${I.agent}<span class="grow">Claude Code <span style="color:var(--fg-mute)">· opus</span></span>${I.chev}</div></div>
     </div>
     <div class="blk2"><div class="fl"><span>Name <span class="opt">[Optional]</span></span></div><div class="dd ph">${I.text}<span class="grow">Named from your first message</span></div></div>
-    <div class="blk2"><div class="fl"><span>Start with</span></div><div style="display:flex;gap:12px;align-items:center"><span class="stepper"><span>−</span><b>3</b><span>+</span></span><span class="small">workers on Claude Code, codex and opencode. orch adds or suspends seats as the work needs, up to 8.</span></div></div>
+    <div class="blk2"><div class="fl"><span>Start with</span></div><div style="display:flex;gap:12px;align-items:center"><span class="stepper"><span>−</span><b>3</b><span>+</span></span><span class="small" style="flex:none">workers on</span><span class="dd" style="height:36px;flex:1;min-width:0">${I.agent}<span class="grow">orch picks <span style="color:var(--fg-mute)">· Claude Code, codex, opencode</span></span>${I.chev}</span></div></div>
     <div class="adv">Advanced ${adv ? I.chev.replace('<svg', '<svg style="transform:rotate(180deg)"') : I.chev}</div>
     ${adv ? `<div class="chg" style="margin-top:6px">
       <div><div class="lbl">Seats</div>
-        <div class="seatpick"><span class="mono">worker-1</span><span class="sel">Claude Code ${I.chev}</span><span class="small">7 of 9 confirmed on this repo</span></div>
-        <div class="seatpick"><span class="mono">worker-2</span><span class="sel">codex ${I.chev}</span><span class="small">a second vendor on the same checks</span></div>
-        <div class="seatpick"><span class="mono">worker-3</span><span class="sel">opencode ${I.chev}</span><span class="small">offline at launch</span></div>
-        <button class="btn link" style="margin-top:4px">Show models</button></div>
+        <div class="seatpick"><span class="mono">worker-1</span><span class="sel">Claude Code · sonnet ${I.chev}</span><span class="small">7 of 9 confirmed on this repo</span></div>
+        <div class="seatpick"><span class="mono">worker-2</span><span class="sel">codex · gpt-5 ${I.chev}</span><span class="small">a second vendor on the same checks</span></div>
+        <div class="seatpick"><span class="mono">worker-3</span><span class="sel">opencode · deepseek-v3.2 ${I.chev}</span><span class="small">offline at launch</span></div></div>
       <div><div class="lbl">Network for workers</div><div class="small" style="color:var(--fg-dim)">Package registries and each harness's API (13 hosts), plus docs.rs.</div>
         <div style="display:flex;gap:8px;margin-top:8px"><span class="field mute" style="max-width:240px">host, e.g. localhost:5432</span><button class="btn">${I.plus}Add host</button></div></div>
       <div><div class="lbl">Limits for this run</div><div class="lim"><span>spend $</span><span class="field">25</span><span>time h</span><span class="field">4</span><span>failed attempts per task</span><span class="field">3</span></div>
         <div class="small" style="margin-top:6px">A breach pauses every pane at its next tool call and asks you.</div></div>
       <div><button class="btn">Re-check logins</button></div></div>` : ''}
     ${st === 'ready' || adv ? '<div class="awedge" style="margin-top:16px">This folder has 2 uncommitted changes. The fleet starts from your last commit <code>a1b2c3d</code>; your edits stay here.</div>' : ''}`;
-  const foot = st === 'nocli' ? '' : `<div class="dfoot"><span class="small">Orch and three workers start in their own clone of this folder. Nobody acts until you message orch.</span>
+  const foot = st === 'nocli' ? '' : `<div class="dfoot"><span class="small">Orch and three workers start in their own clone of this folder. orch adds or suspends seats as the work needs, up to 8. Nobody acts until you message orch.</span>
     <button class="btn light big" ${['starting', 'nofolder', 'folderr'].includes(st) ? 'disabled' : ''}>${st === 'starting' ? 'Starting…' : 'Start <span class="kc">⌘ ↵</span>'}</button></div>`;
   return `<div class="scrim"><div class="dlg"><div class="dhead"><h2>New fleet</h2><button class="ghost x" title="Close">${I.x}</button></div><div class="dbody">${body}</div>${foot}</div></div>`;
 }
