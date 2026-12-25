@@ -653,7 +653,7 @@ export function App() {
         }
       />
     ) : entry.kind === "share" ? (
-      <Sheet title="Share card" meta={entry.label} backLabel={backLabel} onBack={sheets.pop}>
+      <Sheet title="Share card" meta={<span className="ctop__meta">{entry.label}</span>} backLabel={backLabel} onBack={sheets.pop}>
         <RunShareCard run={entry.run} />
       </Sheet>
     ) : (

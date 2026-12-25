@@ -348,7 +348,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-463](D-463.md) | WP-44 | alive | a hub item's destructive choice is a bordered error button even when it comes first, so its row has no filled button; Enter finds the main choice by its mark and still skips it |
 | [D-464](D-464.md) | WP-44 | amended by D-314 | a disabled control's opacity is a per-theme token (0.45 dark, 0.55 light) so it reads about 3.9:1 in both; a panel tab with a count holds one width; the seat strip fades only an edge with tabs past it, over 2.5rem |
 | [D-466](D-466.md) | WP-44 | alive | the Feed's cards, inbox and composer share the column's edges, cards sit on the row surface and Send is filled like the chat's; the limits line is sans; Suspend names its seat |
-| [D-468](D-468.md) | launch | alive | a share card's title wraps to a second line before it is cut; a sheet's meta beside its title is sans |
+| [D-468](D-468.md) | launch | alive | a share card's title wraps to a second line before it is cut; the goal title beside "Share card" is sans |
 | [D-464](D-464.md) | WP-44 | amended by D-314, D-467 | a disabled control's opacity is a per-theme token (0.45 dark, 0.55 light) so it reads about 3.9:1 in both; a panel tab with a count holds one width; the seat strip fades only an edge with tabs past it, over 2.5rem |
 | [D-466](D-466.md) | WP-44 | amended by D-467 | the Feed's cards, inbox and composer share the column's edges, cards sit on the row surface and Send is filled like the chat's; the limits line is sans; Suspend names its seat |
 | [D-483](D-483.md) | launch | alive | the app matches the D-309 prototype to the pixel: docs/notes/design/prototype.html at e2fedc4 is the standard for layout, spacing, type and colour |

@@ -3363,5 +3363,5 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
   .need__acts { grid-column: 2; margin: var(--grid-1) 0 0; justify-content: flex-start; }
 }
 
-/* a sheet's meta is prose: sans, with tabular figures (D-468) */
+/* the goal title beside "Share card" is prose: sans (D-468) */
 .ctop__meta { font-family: var(--sans); font-variant-numeric: tabular-nums; }
