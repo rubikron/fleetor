@@ -77,7 +77,22 @@ document.addEventListener("DOMContentLoaded", () => {
               { id: "d", kind: "divider", text: "Context compacted" },
               { id: "q", kind: "ask", question: "codex hit its usage limit, which resets at 22:30." },
             ]
-          : [
+          : kind === "busy"
+            ? [
+                me,
+                { id: "a0", kind: "assistant", text: "Order approved. The workers are claiming their blocks." },
+                { id: "b1", kind: "fleet", from: "worker-1", to_all: true, text: "[backbrief] 12 Visible rows export\napproach: read rows from ReportTable\nfiles: src/reports/ReportTable.tsx" },
+                { id: "b2", kind: "fleet", from: "worker-3", to_all: true, text: "[backbrief] 13 Export button\napproach: a button in the table header\nfiles: src/reports/ExportButton.tsx" },
+                { id: "b3", kind: "fleet", from: "worker-4", to_all: true, text: "[backbrief] 15 Large exports\napproach: stream rows\nfiles: src/reports/stream.ts" },
+                { id: "b4", kind: "fleet", from: "worker-2", to_all: false, text: "Tables over 50k rows freeze the tab. I wrote up two options in `notes/large-exports.md`: stream to the file, or cap at 50k. Which do you want?" },
+                { id: "a1", kind: "assistant", text: "Stream it. I've told worker-2, and the cap stays as a fallback." },
+                { id: "r1", kind: "fleet", from: "worker-3", to_all: false, text: "[receipt] 13 · fleet/worker-3 @ 4c1e9a2 · exit 0 · `npm test -- ExportButton` — output: fleet task show 13" },
+                { id: "r2", kind: "fleet", from: "worker-4", to_all: false, text: "[receipt] 15 · fleet/worker-4 @ 71d2e05 · exit 1 · `npm test -- stream` — output: fleet task show 15" },
+                { id: "b5", kind: "fleet", from: "worker-4", to_all: true, text: "[backbrief] 15 Large exports\napproach: stream rows, smaller batches\nfiles: src/reports/stream.ts" },
+                { id: "c1", kind: "fleet", from: "worker-1", to_all: true, text: "I'm changing useReportRows' signature; rebase after 14:20." },
+                { id: "me2", kind: "typed", text: "How long until large exports land?" },
+              ]
+            : [
               me,
               { id: "a1", kind: "assistant", text: "Order approved. The workers claimed their blocks:\n\n| Block | Seat | Check |\n|---|---|---|\n| Visible rows | worker-1 | `npm test -- ReportTable` |\n| Large exports | worker-2 | `npm test -- stream` |\n| Export button | worker-3 | `npm test -- ExportButton` |\n| Filters respected | worker-1 | `npm test -- useReportRows` |\n\nI'm watching `src/reports/stream.ts`, which worker-2 and worker-4 both touch." },
               ...work,
@@ -466,22 +481,22 @@ document.addEventListener("DOMContentLoaded", () => {
       else console.log("SHOT-READY");
       return;
     }
-    // A returning user lands on Home's card (D-445); New goal opens New fleet.
+    // A returning user lands on Home's card (D-445); New fleet opens New fleet.
     await until(() => document.querySelector(".returning-home .last-run"), "Home's last-run card");
     const home = view.startsWith("returning") && view !== "returning-running";
     if (view === "returning-delete-last") {
-      byText(".returning-home__delete-last button", "Delete this goal").click();
+      byText(".returning-home__delete-last button", "Delete this fleet").click();
       await until(() => document.querySelector(".returning-home > .delete-confirm .delete-confirm__kept"), "the delete ask");
     }
     if (view === "continue-draft") {
-      byText(".last-run .btn", "Continue this goal").click();
+      byText(".last-run .btn", "Continue this fleet").click();
       await until(() => document.querySelector(".chat-input__draftnote"), "the draft note");
       await wait(1500);
       console.log("SHOT-READY");
       return;
     }
     if (!home) {
-      byText(".last-run .btn", "New goal").click();
+      byText(".last-run .btn", "New fleet").click();
       await until(() => document.querySelector(".nf__start:not([disabled])"), "New fleet");
     }
     // `sheet=<n>` steps New fleet's workers to n.
@@ -578,7 +593,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
       if (view.startsWith("history")) {
-        await until(() => document.querySelector(".goals .run"), "All goals");
+        await until(() => document.querySelector(".goals .run"), "All fleets");
         if (view === "history-delete") {
           byText(".run__quiet button", "Delete").click();
           await until(() => document.querySelector(".run--confirm .delete-confirm__kept"), "the delete ask");

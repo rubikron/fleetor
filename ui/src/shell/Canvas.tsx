@@ -20,6 +20,8 @@ export interface PaneModes {
   runStart?: number;
   /// The seat's terminal has gone idle or quiet.
   settled?: (pane: PaneId) => boolean;
+  /// A seat's harness by its display name.
+  hint?: (pane: PaneId) => string | undefined;
 }
 
 /// `label` is the composer's read-only seat line, e.g. "orch · Claude Code · opus".
@@ -63,6 +65,7 @@ function LiveSeat({ pane, modes, label, suspended }: { pane: PaneId; modes: Pane
           permission={modes.permission(pane)}
           now={modes.now}
           runStart={modes.runStart}
+          hint={modes.hint}
           onTerminal={() => modes.onTerminal(pane)}
         />
       )}

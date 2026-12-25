@@ -40,13 +40,13 @@ export function paletteCommands(c: PaletteContext): Command[] {
   const live = goals.find((r) => r.state === "running");
   const cmds: Command[] = [{ id: "home", label: "Home", hint: "View", run: () => c.go("home") }];
   // A goal goes to its fleet when it runs and to its newest review otherwise: Continue
-  // reopens a fleet, so it stays on Home, the sidebar and All goals.
-  if (live) cmds.push({ id: `goal:${live.id}`, label: goalTitle(live.label, live.target) || "Running fleet", hint: "Goal · running", run: () => c.go("fleet") });
+  // reopens a fleet, so it stays on Home, the sidebar and All fleets.
+  if (live) cmds.push({ id: `goal:${live.id}`, label: goalTitle(live.label, live.target) || "Running fleet", hint: "Fleet · running", run: () => c.go("fleet") });
   for (const run of goals) {
     if (run === live) continue;
-    cmds.push({ id: `goal:${run.id}`, label: goalTitle(run.label, run.target) || run.id, hint: "Goal · review", run: () => c.openReview(run) });
+    cmds.push({ id: `goal:${run.id}`, label: goalTitle(run.label, run.target) || run.id, hint: "Fleet · review", run: () => c.openReview(run) });
   }
-  if (c.runs.length > 0) cmds.push({ id: "history", label: "All goals", hint: "View", run: () => c.go("history") });
+  if (c.runs.length > 0) cmds.push({ id: "history", label: "All fleets", hint: "View", run: () => c.go("history") });
   for (const v of VIEWS) {
     if (v.needsRuns && c.runs.length === 0) continue;
     cmds.push({ id: v.view, label: v.label, hint: "View", run: () => c.go(v.view) });

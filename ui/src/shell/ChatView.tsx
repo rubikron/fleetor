@@ -9,14 +9,23 @@ import { turnOpen, type ShownItem } from "../fleet/chat";
 import { OPERATOR, type PaneId } from "../fleet/types";
 import { fetchSlashItems, type SlashItem } from "../fleet/api";
 import { builtinCommands, slashQuery, type SlashCommand } from "./slashCommands";
+import { FOLD_AT, factOf } from "./fleetMessages";
 
 /// No update for this long during an open turn offers the terminal.
 export const QUIET_HINT_MS = 40_000;
 
 type Tool = Extract<ShownItem, { kind: "tool" }>;
-type Row = { kind: "item"; item: ShownItem } | { kind: "work"; id: string; tools: Tool[] };
+type Fleet = Extract<ShownItem, { kind: "fleet" }>;
+type Row =
+  | { kind: "item"; item: ShownItem }
+  | { kind: "work"; id: string; tools: Tool[] }
+  | { kind: "burst"; id: string; items: Fleet[] };
+
+/// A seat's claim or receipt line: these fold; a seat's own words are always shown (D-317).
+const factFromSeat = (item: ShownItem): item is Fleet => item.kind === "fleet" && item.from !== OPERATOR && factOf(item.text) !== null;
 
 /// Consecutive tool calls fold into one "Worked" row.
+/// Consecutive tool calls fold into one "Worked" row; a run of seats' messages folds into one burst (D-317).
 export function chatRows(items: ShownItem[]): Row[] {
   const rows: Row[] = [];
   for (const item of items) {
@@ -24,9 +33,11 @@ export function chatRows(items: ShownItem[]): Row[] {
     if (item.kind === "tool") {
       if (last?.kind === "work") last.tools.push(item);
       else rows.push({ kind: "work", id: item.id, tools: [item] });
-    } else rows.push({ kind: "item", item });
+    } else if (factFromSeat(item) && last?.kind === "burst") last.items.push(item);
+    else if (factFromSeat(item)) rows.push({ kind: "burst", id: item.id, items: [item] });
+    else rows.push({ kind: "item", item });
   }
-  return rows;
+  return rows.flatMap((r) => (r.kind === "burst" && r.items.length < FOLD_AT ? r.items.map((item) => ({ kind: "item" as const, item })) : [r]));
 }
 
 const VERB: Record<string, [string, string]> = {
@@ -98,23 +109,70 @@ function Mine({ text }: { text: string }) {
   return <div className="chat__bubble">{text}</div>;
 }
 
-function Item({ item }: { item: ShownItem }) {
+/// A seat's message (D-317): a verb's line is one fact row; its own words are an outlined card on the left.
+function FleetMessage({ item, hint }: { item: Fleet; hint?: (pane: PaneId) => string | undefined }) {
+  const fact = factOf(item.text);
+  if (fact)
+    return (
+      <div className="chat__fact" title={fact.files ? `files: ${fact.files}` : undefined}>
+        <span className="chat__fact-who">{item.from}</span>
+        <span>{`${fact.verb} #${fact.task}`}</span>
+        {fact.check && (
+          <>
+            <span className="chat__fact-sep">·</span>
+            <span className={fact.check.ok ? "chat__fact-ok" : "chat__fact-bad"}>{fact.check.ok ? "check passed" : "check failed"}</span>
+            {!fact.check.ok && (
+              <>
+                <span className="chat__fact-sep">·</span>
+                <span>{fact.check.exit}</span>
+              </>
+            )}
+          </>
+        )}
+        <span className="chat__fact-sep">·</span>
+        <span className={fact.verb === "finished" ? "mono" : undefined}>{fact.what}</span>
+      </div>
+    );
+  const h = hint?.(item.from);
+  return (
+    <div className="chat__fleet">
+      <div className="chat__fleet-head">
+        <span className="chat__fleet-who">{item.from}</span>
+        {h && <span className="chat__fleet-hint mono">{h}</span>}
+        <span className="chat__fleet-to">{item.to_all ? "→ all" : "→ you"}</span>
+      </div>
+      <div className="chat__fleet-body">
+        <Prose markdown={item.text} className="chat__prose" />
+      </div>
+    </div>
+  );
+}
+
+/// Three or more claim or receipt lines in a row fold into one line; the newest burst stays open (D-317).
+function Burst({ items, open, hint }: { items: Fleet[]; open: boolean; hint?: (pane: PaneId) => string | undefined }) {
+  const who = [...new Set(items.map((i) => i.from))].join(", ");
+  return (
+    <details className="chat__burst" open={open}>
+      <summary className="chat__burst-sum">
+        <span className="chat__burst-n">{`${items.length} updates from the fleet`}</span>
+        <span>{` · ${who}`}</span>
+      </summary>
+      <div className="chat__burst-body">
+        {items.map((item) => (
+          <FleetMessage key={item.id} item={item} hint={hint} />
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function Item({ item, hint }: { item: ShownItem; hint?: (pane: PaneId) => string | undefined }) {
   switch (item.kind) {
     case "typed":
       return <Mine text={item.text} />;
     case "fleet":
       if (item.from === OPERATOR) return <Mine text={item.text} />;
-      return (
-        <div className="chat__fleet">
-          <span className="chat__from">
-            fleet · <span>{item.from}</span>
-            {item.to_all ? " → all" : ""}
-          </span>
-          <div className="chat__fleet-body">
-            <Prose markdown={item.text} className="chat__prose" />
-          </div>
-        </div>
-      );
+      return <FleetMessage item={item} hint={hint} />;
     case "assistant":
       return (
         <div className="chat__said">
@@ -316,6 +374,8 @@ interface ChatViewProps {
   /// Messages the transcript never took while the seat sat idle.
   lost?: string[];
   onResend?: (text: string) => void;
+  /// A seat's harness, for a fleet card's head (D-317).
+  hint?: (pane: PaneId) => string | undefined;
 }
 
 /// Counts up live from the transcript's last change; never below zero.
@@ -339,7 +399,7 @@ function span(ms: number): string {
   return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} m`;
 }
 
-export function ChatView({ items, empty, modifiedMs, permission, now, onTerminal, side, runStart, lost = [], onResend }: ChatViewProps) {
+export function ChatView({ items, empty, modifiedMs, permission, now, onTerminal, side, runStart, lost = [], onResend, hint }: ChatViewProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   useLayoutEffect(() => {
@@ -369,8 +429,14 @@ export function ChatView({ items, empty, modifiedMs, permission, now, onTerminal
             {items.length === 0 && (
               <p className="chat__empty">{empty ? "No transcript yet. It starts with this pane's first message." : "Nothing in the transcript yet."}</p>
             )}
-            {chatRows(items).map((row) =>
-              row.kind === "work" ? <Work key={row.id} tools={row.tools} /> : <Item key={row.item.id} item={row.item} />,
+            {chatRows(items).map((row, at, rows) =>
+              row.kind === "work" ? (
+                <Work key={row.id} tools={row.tools} />
+              ) : row.kind === "burst" ? (
+                <Burst key={row.id} items={row.items} open={!rows.slice(at + 1).some((r) => r.kind === "burst")} hint={hint} />
+              ) : (
+                <Item key={row.item.id} item={row.item} hint={hint} />
+              ),
             )}
             {thinking && (
               <div className="chat__think" role="status">

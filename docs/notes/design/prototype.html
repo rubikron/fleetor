@@ -456,6 +456,10 @@ del { color: var(--fg-mute); }
 .ticks i.on, .strip i.on, .strip i.cur { background: color-mix(in srgb, var(--accent) 55%, var(--fg-mute)); border-color: transparent; }
 .need .k, .lbl.ny, .banner .lbl { font-weight: 400; }
 .wm em { color: var(--accent); }
+/* a seat's message (D-317): an outlined card on the left */
+.fcard { align-self: stretch; border: 1px solid var(--border-field); border-radius: 6px; padding: 10px 14px 11px; }
+.fhd { display: flex; align-items: baseline; gap: 6px; font-size: 13px; margin-bottom: 4px; }
+.fwho { font-weight: 500; } .fh { font: 11px var(--mono); color: var(--fg-mute); } .fto { color: var(--fg-mute); }
 </style>
 </head>
 <body>
@@ -490,7 +494,7 @@ del { color: var(--fg-mute); }
 <li><b>A flexible fleet:</b> you choose how many workers to start with; orch adds seats (D-329) and suspends them when their work is done. Suspended seats stay as muted tabs. Suspending is new and needs a decision and backend work.</li>
 <li><b>Seats are tabs</b> over the chat; a seat's terminal sits in the bottom strip (amends D-381). Drill-ins become tabs, with ← and Esc kept (amends D-384). New fleet is a dialog over the frame, on first launch and from New fleet (amends D-384 for this one overlay).</li>
 <li><b>The dialog:</b> its title row and its footer with Start stay in place; only the body between them scrolls. No shadow: the panel surface and a 1px border separate it from the scrim.</li>
-<li><b>Names:</b> a row in the sidebar, on Home and in the list of all of them is a goal; one working session on it is a sitting. The sidebar section is "Goals" and the full list is "All goals".</li>
+<li><b>Names:</b> a row in the sidebar, on Home and in the list of all of them is a fleet (D-318); one working session on it is a sitting. The sidebar section is "Goals" and the full list is "All goals".</li>
 <li><b>Buttons and tabs:</b> one filled main action per region (a bar, a card, a dialog); a destructive action is bordered with error-coloured text. The right panel's pills are fill-only; the accent underline belongs to the centre strip and the bottom strip.</li>
 <li><b>Colour:</b> the neutrals are plain dark shades with no orange tint. The muted orange accent marks the main action, the send button, the active tab, the wordmark's L, progress ticks and Thinking. Needs-you keeps its coral and always carries words ("Needs you", a count). This relaxes "colour only means needs-you" (amends D-258). There are no highlight bars or washes; status is coloured text.</li>
 <li><b>Type and chat:</b> system sans at 14px, with mono for ids, timers, checks and code (amends D-119); the order drops its serif look (S3 amends D-258). Your messages are right-hand bubbles; replies are plain markdown; tool runs fold into one row; Thinking shows a summary when the harness writes one. The composer shows the seat read-only.</li>
@@ -538,12 +542,12 @@ let screen = 'run', state = 'overview';
 
 function sidebar(s, st) {
   const live = ['run', 'seat', 'idea'].includes(s) || (s === 'home' && (st === 'running' || st === 'draft'));
-  const runs = s === 'first' ? '<div class="item sub mute" style="cursor:default">No goals yet</div>' : `
+  const runs = s === 'first' ? '<div class="item sub mute" style="cursor:default">No fleets yet</div>' : `
     <div class="item sub ${['run', 'seat', 'idea', 'review'].includes(s) || (s === 'home' && st === 'draft') ? 'on' : ''}">${I.run}<span class="t">CSV export for reports</span><span class="end ${live ? 'ny' : ''}">${live ? (s === 'idea' ? 'now' : '2') : 'Dec 21'}</span></div>
     <div class="item sub">${I.run}<span class="t">Search indexing</span><span class="end">Tue</span></div>
     <div class="item sub">${I.run}<span class="t">Flaky test sweep</span><span class="end">Dec 18</span></div>
     <div class="item sub mute">${I.run}<span class="t">Old prototype · can't reopen</span><span class="end">Dec 11</span></div>
-    <div class="item sub mute">${I.run}<span>All goals</span></div>`;
+    <div class="item sub mute">${I.run}<span>All fleets</span></div>`;
   return `
   <div class="top"><span class="lights"><i></i><i></i><i></i></span><span class="wm">f<em>L</em>eetor</span><span class="grow"></span><button class="ghost" data-act="sb" title="Hide sidebar">${I.sidebar}</button></div>
   <div class="body">
@@ -551,7 +555,7 @@ function sidebar(s, st) {
     <div class="item ${s === 'home' && st !== 'draft' ? 'on' : ''}">${I.home}<span>Home</span></div>
     <div class="item ${s === 'first' ? 'on' : ''}">${I.plus}<span>New fleet</span></div>
     <div class="hair"></div>
-    <div class="sect">Goals</div>
+    <div class="sect">Fleets</div>
     ${runs}
     <div class="sect">Views</div>
     <div class="item">${I.tasks}<span>Tasks</span>${live ? '<span class="end">5</span>' : ''}</div>
@@ -597,24 +601,24 @@ function centre(s, st) {
         <span class="small" style="display:block;margin-top:4px">Keeps <code>fleet/analytics/r3/worker-2</code> (3 commits not in your branches), work that never landed. <span class="cb"><i></i>Delete these 2 too</span></span></span>
         <span class="acts"><button class="btn">Keep</button><button class="btn danger">Delete</button></span></div>`
       : `<div><span class="t">${t}</span><span class="d">${d}</span><span class="d">${c}</span><span class="acts"><button class="btn">Open</button></span></div>`;
-    return head('analytics', '~/code/analytics · 4 goals') + `<div class="tabs"><div class="tab on">Home</div></div>
+    return head('analytics', '~/code/analytics · 4 fleets') + `<div class="tabs"><div class="tab on">Home</div></div>
       <div class="scroll"><div class="chat" style="gap:12px">
         <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font-size:18px;font-weight:600">${GOAL}</span><span class="mono mute" style="font-size:12px">${running ? 'running now · sitting 3 · 50 m' : '2 sittings · 3 h 33 m · last Dec 21'}</span></div>
         <div class="handoff">orch: Four of five blocks are accepted. The seven-report sweep is still open; worker-1 has context on large exports if you continue.</div>
         <div class="lineage" style="margin-top:6px">
           <div class="sit"><h4>Sitting 1 <span class="m">Dec 20 · 1 h 19 m · orch + 3</span></h4><p>Accepted Visible rows and Export button. Landed 4 commits. One finding became a standing order.</p></div>
           <div class="sit"><h4>Sitting 2 <span class="m">Dec 21 · 2 h 14 m · orch + 4, one suspended</span></h4><p>orch added worker-4 for large exports and suspended worker-3 when its block closed. Accepted Filters respected and Large exports. 6 commits not landed yet.</p></div>
-          <div class="sit next"><h4>${running ? 'Sitting 3, running' : 'Next sitting'}</h4><p>${!can ? "Can't continue: worker-2 ran codex, which is no longer installed. Start a new goal instead." : 'Reopens the same seats with their context, the open sweep, 1 standing order and the 6 commits waiting to land.'}</p>
-            <div style="display:flex;gap:8px;align-items:center;margin-top:10px">${running ? '<button class="btn light">Go to the fleet</button>' : can ? '<button class="btn light">Continue this goal</button><button class="btn">Land sitting 2 first</button>' : ''}${running ? '' : '<button class="btn">New goal</button>'}<button class="btn link">Read the review</button></div></div>
+          <div class="sit next"><h4>${running ? 'Sitting 3, running' : 'Next sitting'}</h4><p>${!can ? "Can't continue: worker-2 ran codex, which is no longer installed. Start a new fleet instead." : 'Reopens the same seats with their context, the open sweep, 1 standing order and the 6 commits waiting to land.'}</p>
+            <div style="display:flex;gap:8px;align-items:center;margin-top:10px">${running ? '<button class="btn light">Go to the fleet</button>' : can ? '<button class="btn light">Continue this fleet</button><button class="btn">Land sitting 2 first</button>' : ''}${running ? '' : '<button class="btn">New fleet</button>'}<button class="btn link">Read the review</button></div></div>
         </div>
-        <div class="hist" style="margin-top:8px"><div style="border-top:0;padding-bottom:4px"><span class="sect2" style="margin:0">Other goals</span></div>
+        <div class="hist" style="margin-top:8px"><div style="border-top:0;padding-bottom:4px"><span class="sect2" style="margin:0">Other fleets</span></div>
           ${row('Search indexing', 'Tue 10:40', '3 done · landed', st === 'delete')}
           <div><span class="t">Flaky test sweep</span><span class="d">Dec 18</span><span class="d">5 done · 2 open</span><span class="acts"><button class="btn link">Export</button><button class="btn link">Delete</button><button class="btn">Open</button></span></div>
           <div><span class="t mute">Old prototype · can't reopen: made before per-fleet clones</span><span class="d">Dec 11</span><span class="d">2 done</span><span></span></div>
         </div>
         <button class="btn link" style="align-self:flex-start;margin-top:8px">Delete the last run</button>
       </div></div>
-      ${composer('orch · Claude Code · opus', { off: true, text: can ? 'Continue this goal to reopen the fleet with a draft here.' : 'Start a new goal.' })}`;
+      ${composer('orch · Claude Code · opus', { off: true, text: can ? 'Continue this fleet to reopen it with a draft here.' : 'Start a new fleet.' })}`;
   }
 
   if (s === 'review') {
@@ -665,7 +669,7 @@ function centre(s, st) {
 
   if (s === 'seat') return live + seatTabs('worker-2') + `
     <div class="scroll"><div class="chat ag">
-      <div class="fleetmsg"><div class="from">fleet · orch</div><div class="me">worker-2, #14 is yours. Keep the writer separate so worker-4 isn't blocked.</div></div>
+      <div class="fcard"><div class="fhd"><span class="fwho">orch</span><span class="fh">Claude Code</span><span class="fto">→ you</span></div>worker-2, #14 is yours. Keep the writer separate so worker-4 isn't blocked.</div>
       <div><p>Claimed #14. I'll touch <code>src/reports/stream.ts</code> and <code>tests/stream.test.ts</code>; worker-4 also declared <code>stream.ts</code>, so I'll keep to the writer and leave the reader to them.</p></div>
       <div class="fold"><div class="h">${small(I.chevr)}<span>Worked · read 3 files, edited 1, ran 1 command · <span class="f">1 failed</span></span></div></div>
       <div><p>Tables over 50k rows freeze the tab. I wrote up two options in <code>notes/large-exports.md</code> and asked orch which to take.</p></div>
@@ -733,7 +737,7 @@ function orderPanel(st) {
   const amend = approved ? `<div class="amend"><div class="h"><b>Amendment 1 · needs you</b> <span class="mute">from orch</span><span class="mono mute" style="float:right">worker-1</span></div><div style="margin:4px 0 8px">An empty table crashes the export; add a block for it.</div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn">Reject</button><button class="btn light">Accept</button></div></div>` : '';
   const blocks = `<div class="os"><div class="olbl">Blocks${approved ? ' <span class="ins" style="margin-left:6px">A1</span>' : ''}</div><table class="md"><tr><th>Outcome</th><th>Check</th></tr><tr><td>ReportTable exposes its visible rows</td><td><code>cargo test limit</code></td></tr><tr><td>Export CSV downloads the visible rows<span class="s">kill: still failing after two attempts</span></td><td><code>npm test -- reports/export</code></td></tr>${approved ? '<tr><td>An empty table exports a header row <span class="ins">new</span></td><td><code>npm test -- empty-table</code></td></tr>' : ''}</table></div>`;
   const foot = st === 'shelve'
-    ? `<div class="ofoot"><span style="font-size:13px"><b style="font-weight:600">Shelve this goal?</b> The fleet stops and the run is archived as shelved.</span><span class="grow"></span><button class="btn">Keep</button><button class="btn light">Shelve and stop</button></div>`
+    ? `<div class="ofoot"><span style="font-size:13px"><b style="font-weight:600">Shelve this fleet?</b> The fleet stops and the run is archived as shelved.</span><span class="grow"></span><button class="btn">Keep</button><button class="btn light">Shelve and stop</button></div>`
     : approved ? '' : `<div class="ofoot"><button class="btn light" ${st === 'drafting' ? 'disabled' : ''}>Approve and build <span class="kbd">⌘↵</span></button><button class="btn">Shelve</button><span class="grow"></span><span class="small">${st === 'drafting' ? 'Set the purpose to approve.' : 'Orch drafts; you approve.'}</span></div>`;
   return ptabs('Order', TABS(approved ? '1' : undefined)) + `<div class="otitle">${title}<span class="ostamp">${approved ? 'approved' : 'draft'} · rev 2</span></div>
     <div class="pbody">${amend}${approved ? '' : intent}

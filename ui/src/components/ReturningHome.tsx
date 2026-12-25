@@ -141,7 +141,7 @@ export function ReturningHome({
       )}
       {history.length > 0 && (
         <section className="returning-home__history" aria-label="History">
-          <h3>Other goals</h3>
+          <h3>Other fleets</h3>
           <ul>
             {history.map((run) =>
               deleting?.id === run.id ? (
@@ -192,7 +192,7 @@ export function ReturningHome({
     {card && !running && (
       <div className="chat-input home-composer">
         <div className="chat-input__frame">
-          <p className="home-composer__ph">{card.cannot_reopen ? "Start a new goal." : "Continue this goal to reopen the fleet with a draft here."}</p>
+          <p className="home-composer__ph">{card.cannot_reopen ? "Start a new fleet." : "Continue this fleet to reopen it with a draft here."}</p>
           <div className="chat-input__row">
             <span className="chat-input__seat">{["orch", seatLabel(orch?.harness, orch?.model)].filter(Boolean).join(" · ")}</span>
             <button type="button" className="chat-input__send" disabled aria-label="Send">

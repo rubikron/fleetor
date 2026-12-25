@@ -131,16 +131,16 @@ code { font: 12.5px var(--mono); background: var(--chip); padding: 1px 5px; bord
 
   <div>
     <h2>Busy fleet: a burst folds (adds 2)</h2>
-    <p class="sub">Three or more fleet messages in a row become one line, like Worked. Open, they show as the fact rows and cards from the middle column. A failed check stays in red text.</p>
+    <p class="sub">Three or more claim or receipt lines in a row become one line; a seat's own words never fold, like Worked. Open, they show as the fact rows and cards from the middle column. A failed check stays in red text.</p>
     <div class="win">
       <div class="tabs"><span class="tab on">orch <span class="h">Claude Code</span></span><span class="tab">worker-1 <span class="h">Claude Code</span></span><span class="tab">worker-2 <span class="h">codex</span></span></div>
       <div class="chat">
         <div class="me">Let analysts export any report table to CSV, exactly the rows on screen.</div>
         <div class="ag"><p>Order approved. The workers are claiming their blocks.</p></div>
-        <div class="fold"><div class="sum"><span class="chev">›</span><b>4 messages from the fleet</b><span>· worker-1, worker-3, worker-4</span></div></div>
+        <div class="fold"><div class="sum"><span class="chev">›</span><b>3 updates from the fleet</b><span>· worker-1, worker-3, worker-4</span></div></div>
         <div class="card"><div class="hd"><span class="who">worker-2</span><span class="h">codex</span><span class="to">→ orch</span><span class="t">14:09</span></div>Tables over 50k rows freeze the tab. I wrote up two options in <code>notes/large-exports.md</code>: stream to the file, or cap at 50k. Which do you want?</div>
         <div class="ag"><p>Stream it. I've told worker-2, and the cap stays as a fallback.</p></div>
-        <div class="fold"><div class="sum"><span class="chev">⌄</span><b>3 messages from the fleet</b><span>· worker-3, worker-4</span></div>
+        <div class="fold"><div class="sum"><span class="chev">⌄</span><b>3 updates from the fleet</b><span>· worker-3, worker-4</span></div>
           <div class="inner">
             <div class="fact"><span class="who">worker-3</span><span>finished #13</span><span class="sep">·</span><span class="ok">check passed</span><span class="sep">·</span><span>2 commits</span><span class="t">14:16</span></div>
             <div class="fact"><span class="who">worker-4</span><span>finished #15</span><span class="sep">·</span><span class="f">check failed</span><span class="sep">·</span><span>exit 1</span><span class="t">14:17</span></div>

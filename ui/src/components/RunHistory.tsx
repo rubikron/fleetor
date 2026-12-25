@@ -1,4 +1,4 @@
-// All goals (WP-11, WP-27, D-307): every goal with its sittings, in Home's row
+// All fleets (WP-11, WP-27, D-307): every goal with its sittings, in Home's row
 // language. Opening a row is Continue: the vendor reopens its own sessions; fLeetor
 // reconstructs nothing (D-030). Delete is asked in place and says what it takes (R15).
 
@@ -107,7 +107,7 @@ function GoalRow({
           className="run__rename"
           value={draft}
           autoFocus
-          aria-label="Goal name"
+          aria-label="Fleet name"
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => {
@@ -126,7 +126,7 @@ function GoalRow({
         <>
           {archived && draft === null && (
             <span className="run__quiet">
-              <button onClick={onSave} title="Save this goal's log as JSON">
+              <button onClick={onSave} title="Save this fleet's log as JSON">
                 Export
               </button>
               <button onClick={() => setDraft(run.label)}>Rename</button>
@@ -142,7 +142,7 @@ function GoalRow({
           </span>
           <span className="run__go">
             {archived && !blocked && (
-              <button className="btn" onClick={onOpen} disabled={busy} title="Open this goal — the fleet you have now is archived first">
+              <button className="btn" onClick={onOpen} disabled={busy} title="Open this fleet — the fleet you have now is archived first">
                 Open
               </button>
             )}

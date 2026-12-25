@@ -50,3 +50,5 @@
 .returning-home__history h3 { font-weight: 400; color: var(--fg-mute); }
 .homepage:has(> .homepage__empty:only-child) { justify-content: center; }
 .homepage__empty p { font-size: calc(13rem / 18); }
+/* orch's last word is a summary: two lines at most, the rest on hover (D-318) */
+.last-run__handoff { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

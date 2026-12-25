@@ -33,7 +33,7 @@ fn a_tool_result_completes_its_card_instead_of_adding_one() {
 fn who_said_it_is_told_apart() {
     let Some(all) = rendered() else { return };
     let full = markup(&all, "full");
-    assert!(full.contains("chat__fleet") && full.contains("fleet · <span>orch</span>"), "{full}");
+    assert!(full.contains("chat__fleet") && full.contains("chat__fleet-who\">orch<"), "{full}");
     assert!(!full.contains("chat__who"), "a sender label on every reply is back (D-307):\n{full}");
     assert_eq!(
         full.matches("chat__bubble").count(),

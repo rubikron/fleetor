@@ -89,7 +89,7 @@ const SHEET_TITLE: Record<SheetView, string> = {
   feed: "Feed",
   tasks: "Tasks",
   integration: "Integration",
-  history: "All goals",
+  history: "All fleets",
   scoreboard: "Scoreboard",
   settings: "Settings",
 };
@@ -397,6 +397,7 @@ export function App() {
     onTerminal: openTerminal,
     runStart: runs.runs.find((r) => r.state === "running")?.started_ms ?? undefined,
     settled: (pane) => ["idle", "quiet"].includes(attention.map[pane]?.state ?? ""),
+    hint: (pane) => (fleet.panes[pane]?.harness ? harnessName(fleet.panes[pane]?.harness ?? "") : undefined),
   };
   const taskRecords = useMemo(
     () => board.filter((r) => r.block.kind === "task" && r.status !== "dropped" && r.status !== "removed"),

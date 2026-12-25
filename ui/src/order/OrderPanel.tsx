@@ -415,7 +415,7 @@ export function OrderPanel({
           {confirming ? (
             <>
               <span className="order__confirm">
-                <strong>Shelve this goal?</strong> The fleet stops and the run is archived as shelved.
+                <strong>Shelve this fleet?</strong> The fleet stops and the run is archived as shelved.
               </span>
               <button type="button" className="btn" autoFocus onClick={() => setConfirming(false)}>
                 Keep
