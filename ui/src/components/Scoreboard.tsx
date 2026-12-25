@@ -176,12 +176,7 @@ function Row({
   );
 }
 
-const RANGE = (
-  <small>
-    <i>0</i>
-    <i>100%</i>
-  </small>
-);
+const RANGE = <small>0–100%</small>;
 
 function SortHead({
   sort,

@@ -16,7 +16,7 @@ import { paneSlot, workerPane, type ChainEvent, type PaneId, type PaneIdentityMa
 import type { TaskStoreInfo } from "../fleet/useFleet";
 import { NewForm } from "./TaskForm";
 import { TaskPage, type Mode } from "./TaskPage";
-import { Chips, NEEDS_FLEET, StageStrip, Status, carriedFrom, clock, earlier, isOpen, runStarts, summary, tagged, useNow, type TaskOps } from "./taskKit";
+import { NEEDS_FLEET, Pick, Segmented, StageStrip, Status, carriedFrom, clock, earlier, isOpen, runStarts, summary, tagged, useNow, type TaskOps } from "./taskKit";
 
 export { summary, useNow, type TaskOps };
 
@@ -64,8 +64,8 @@ const TABS: [TaskFilter, string][] = [
 
 /// `any`, `unowned`, or a pane.
 export type OwnerFilter = "any" | "unowned" | PaneId;
-/// One chip per worker that owns a task here, so any seat count fits (D-247).
-/// The selected worker keeps its chip after its last task moves on.
+/// One option per worker that owns a task here, so any seat count fits (D-247).
+/// The selected worker keeps its option after its last task moves on.
 function ownerOptions(board: TaskRecord[], selected: OwnerFilter): [OwnerFilter, string][] {
   const slots = new Set<number>();
   for (const pane of [...board.map((r) => r.owner?.pane), selected]) {
@@ -110,7 +110,7 @@ function Latest({ record }: { record: TaskRecord }) {
   const what = latest.entry.entry === "commented" ? `commented: "${clip(tagged(latest.entry.text, latest.entry.tags))}"` : summary(latest) + quote(latest);
   return (
     <span className="task-row__latest">
-      {latest.from} {what} · {clock(latest.at)}
+      {latest.from} {what} <span className="task-row__when">· {clock(latest.at)}</span>
       {release && release !== latest && isOpen(record) && (
         <>
           {"  ·  "}earlier, {release.from} released it{quote(release)}
@@ -263,9 +263,9 @@ function NowRow({ record, store, board, now, git, panes, onOpen }: RowProps & { 
       <span className="mono task-row__number">#{record.number}</span>
       <span className="task-row__main">
         <span className="task-row__outcome">{record.block.outcome}</span>
+        {goal && <span className="task-row__goalref">#{goal.number} {goal.block.outcome}</span>}
         <span className="task-row__latest">
-          {goal && `#${goal.number} ${goal.block.outcome} · `}
-          {latest.from} {sentence(latest)} · {ago(now - lastActivity(record))}
+          {latest.from} {sentence(latest)} <span className="task-row__when">· {ago(now - lastActivity(record))}</span>
         </span>
       </span>
       <span className="task-row__owner">
@@ -474,10 +474,7 @@ export function TaskBoard({
       ) : tab === "now" ? (
         <div className="tasks">
           <div className="tasks__filters">
-            <span className="tasks__filter">
-              <span className="tasks__filter-label">Owner</span>
-              <Chips label="filter tasks by owner" options={ownerOptions(board, nowOwner)} value={nowOwner} onChange={setNowOwner} dashed="unowned" />
-            </span>
+            <Pick label="filter tasks by owner" name="Owner" options={ownerOptions(board, nowOwner)} value={nowOwner} onChange={setNowOwner} />
           </div>
           {flying.length === 0 ? (
             inFlight(board).length === 0 ? (
@@ -518,25 +515,17 @@ export function TaskBoard({
               ))}
             </span>
             {thisRun && (
-              <span className="tasks__filter">
-                <span className="tasks__filter-label">Run</span>
-                <Chips
-                  label="filter tasks by run"
-                  options={[
-                    ["any", "any run"],
-                    ["this", "this run"],
-                  ]}
-                  value={runFilter}
-                  onChange={setRunFilter}
-                />
-              </span>
+              <Segmented
+                label="filter tasks by run"
+                options={[
+                  ["any", "any run"],
+                  ["this", "this run"],
+                ]}
+                value={runFilter}
+                onChange={setRunFilter}
+              />
             )}
-          </div>
-          <div className="tasks__filters">
-            <span className="tasks__filter">
-              <span className="tasks__filter-label">Owner</span>
-              <Chips label="filter tasks by owner" options={ownerOptions(board, owner)} value={owner} onChange={setOwner} dashed="unowned" />
-            </span>
+            <Pick label="filter tasks by owner" name="Owner" options={ownerOptions(board, owner)} value={owner} onChange={setOwner} />
           </div>
           {carried > 0 && (
             <div className="tasks__carried">

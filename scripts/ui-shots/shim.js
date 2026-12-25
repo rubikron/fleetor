@@ -606,8 +606,10 @@ document.addEventListener("DOMContentLoaded", () => {
         if (view === "history-hover") byText(".run__quiet button", "Export").focus();
       }
       if (view === "task") {
-        const row = await until(() => document.querySelector(".task-row:not(.task-row--goal)"), "a task row");
-        row.click();
+        // Wait for By goal's rows: a "Now" row found first is detached by the re-render and its click is lost.
+        await until(() => document.querySelector(".task-row--goal"), "the By goal rows");
+        (await until(() => document.querySelector(".task-row:not(.task-row--goal)"), "a task row")).click();
+        await until(() => document.querySelector(".tasks-view:not(.tasks-view--list)"), "the task page");
       }
     }
     if (q.get("focus")) {
