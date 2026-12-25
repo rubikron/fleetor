@@ -239,3 +239,26 @@ fn a_row_shows_its_action_busy_then_its_result() {
         "a failed fetch never reads as empty: {failed_fetch}"
     );
 }
+
+/// j and k move focus through the rows (D-462): every Needs-you row and seat takes
+/// focus without joining the Tab order, and a row with a seat names it for r.
+#[test]
+fn every_row_takes_focus_from_j_and_k_and_a_seat_row_names_its_seat() {
+    let Some(all) = rendered() else { return };
+    let strip = markup(&all, "strip");
+    let rows = strip.matches("<li class=\"need").count();
+    assert!(rows > 3, "{strip}");
+    assert_eq!(strip.matches("tabindex=\"-1\"").count(), rows, "{strip}");
+    assert!(strip.contains("data-seat=\"worker-2\" aria-keyshortcuts=\"J K Enter R\""), "{strip}");
+    let seats = markup(&all, "seats");
+    let w2 = row(&seats, "worker-2");
+    assert!(w2.contains("tabindex=\"-1\" data-seat=\"worker-2\""), "{w2}");
+    let css = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/src/styles.css"),
+    )
+    .expect("css reads");
+    assert!(
+        css.contains(":where(.need, .seat):focus-visible { outline: 1px solid var(--focus-ring); outline-offset: calc(-1 * var(--grid-1));"),
+        "the row ring sits inside the row"
+    );
+}

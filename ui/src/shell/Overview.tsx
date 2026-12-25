@@ -178,7 +178,13 @@ export function NeedsYouStrip({ items, actions, notice, act, feedback = {}, reso
           {items.map((item, i) => {
             const f = feedback[item.key];
             return (
-              <li key={item.key} className={`need${i === 0 ? " need--fresh" : ""}${item.kind === "limit" ? " need--urgent" : ""}`}>
+              <li
+                key={item.key}
+                className={`need${i === 0 ? " need--fresh" : ""}${item.kind === "limit" ? " need--urgent" : ""}`}
+                tabIndex={-1}
+                data-seat={item.seat ?? undefined}
+                aria-keyshortcuts={item.seat ? "J K Enter R" : "J K Enter"}
+              >
                 <span className="need__kind">{kindLabel(item)}</span>
                 <span className="need__body">
                   <Tip text={item.kind === "pane" ? `${item.seat} is ${item.text}` : item.text}>
@@ -283,7 +289,14 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, ga
           const context = contextOf(gauges, seat);
           const off = suspensions[seat];
           return (
-            <li key={seat} className={`seat${off ? " seat--off" : ""}`} onClick={() => onOpenSeat(seat)}>
+            <li
+              key={seat}
+              className={`seat${off ? " seat--off" : ""}`}
+              onClick={() => onOpenSeat(seat)}
+              tabIndex={-1}
+              data-seat={seat}
+              aria-keyshortcuts="J K Enter R"
+            >
               <span className="seat__col">
                 <span className="seat__name">{seat}</span>
                 {identity && <span className="seat__sub">{seatLabel(identity.harness, identity.model)}</span>}

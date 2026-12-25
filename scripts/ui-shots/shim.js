@@ -569,6 +569,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (q.get("focusbtn")) (await until(() => document.querySelector(".need .btn"), "a row button")).focus();
     if (q.get("tipfocus")) (await until(() => document.querySelector(".seat__task:not(.seat__task--none)"), "a seat's task")).focus();
     if (q.get("stopgo")) (await until(() => byText(".btn", "Stop and review"), "Stop and review")).click();
+    // D-462: `keys=j,j,Enter` presses each key on whatever holds focus, as the operator would.
+    if (q.get("keys")) {
+      await until(() => document.querySelector(".need"), "a Needs-you row");
+      for (const key of q.get("keys").split(",")) {
+        (document.activeElement || document.body).dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+        await new Promise((r) => setTimeout(r, 60));
+      }
+    }
     if (q.get("ptab")) (await until(() => byText(".ptab", q.get("ptab")) || [...document.querySelectorAll(".ptab")].find((e) => e.textContent.startsWith(q.get("ptab"))), "the panel tab " + q.get("ptab"))).click();
     if (q.get("btab")) (await until(() => byText(".btab", q.get("btab")), "the strip tab " + q.get("btab"))).click();
     if (q.get("fold")) (await until(() => document.querySelector(".btabs .ghost"), "the fold chevron")).click();

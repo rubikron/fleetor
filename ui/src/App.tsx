@@ -75,6 +75,7 @@ import {
 import { warmTheme, warmThemeLight } from "./theme";
 import { ORCH, type PaneId, type PaneStatus } from "./fleet/types";
 import { liveSeats } from "./fleet/seats";
+import { useRowKeys } from "./shell/useRowKeys";
 
 /// The operator's task changes go through the hub, like the composer's messages.
 const TASK_OPS = { run: taskOp, message: sendAsOperator };
@@ -399,6 +400,7 @@ export function App() {
     window.setTimeout(() => {
       document.querySelector<HTMLInputElement>(`.seat-view[aria-label="${pane}"] .composer__input`)?.focus();
     }, 0);
+  useRowKeys((pane) => act.onReply(pane));
   const act: NeedsYouActions = {
     onOpenSeat: openSeat,
     onRestart: (pane: PaneId) => {

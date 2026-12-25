@@ -338,3 +338,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-481](D-481.md) | launch | amended by D-482 | a worker's own file tools meet its commands' HOME fence: a Claude Code read hook, opencode's plugin, symlinks resolved; codex needs none |
 | [D-482](D-482.md) | launch | alive | the read fence compares the path the kernel opens (symlinks before `..`, F_GETPATH for case and firmlinks); a search holding HOME or a glob climbing after a wildcard is refused |
 | [D-461](D-461.md) | WP-44 | alive | every control on the running screen shares one set of hover, pressed, focus and disabled states; each action shows busy and then its own result in its row; a tooltip shows what is cut off |
+| [D-462](D-462.md) | WP-44 | alive | on the running screen j and k move focus through the overview's rows, Enter takes the focused row's main action, and r replies to its seat; none fire in a text field, a terminal or a dialog |
