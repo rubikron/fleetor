@@ -419,7 +419,7 @@ export function NewFleetDialog({
       <div className="nf__blk">
         <div className="nf__fl">
           <span>
-            Name <span className="nf__opt">[Optional]</span>
+            Name <span className="nf__opt">optional</span>
           </span>
         </div>
         <label className="nf__dd">

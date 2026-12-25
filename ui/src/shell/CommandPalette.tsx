@@ -60,6 +60,10 @@ export function CommandPalette({ commands, onClose, initialQuery = "" }: Command
   const shown = useMemo(() => matchCommands(commands, query), [commands, query]);
   const list = useRef<HTMLUListElement>(null);
   const ids = useId();
+  const more = () => {
+    const el = list.current;
+    if (el) el.classList.toggle("cp__list--more", el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+  };
   // Focus goes back where it was, a terminal included.
   const back = useRef(typeof document === "undefined" ? null : document.activeElement);
   useEffect(() => {
@@ -70,6 +74,7 @@ export function CommandPalette({ commands, onClose, initialQuery = "" }: Command
   }, []);
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    more();
   }, [at, shown]);
 
   const run = (c: Command | undefined) => {
@@ -111,7 +116,7 @@ export function CommandPalette({ commands, onClose, initialQuery = "" }: Command
         {shown.length === 0 ? (
           <p className="cp__none">No commands match</p>
         ) : (
-          <ul className="cp__list" role="listbox" id={`${ids}-list`} ref={list}>
+          <ul className="cp__list" role="listbox" id={`${ids}-list`} ref={list} onScroll={more}>
             {shown.map((c, i) => (
               <li
                 key={c.id}
