@@ -53,6 +53,8 @@ function LiveSeat({ pane, modes, label, suspended }: { pane: PaneId; modes: Pane
 
 interface StopConfirmProps {
   stopping: boolean;
+  /// Why the last Stop failed, as the backend said it.
+  error?: string | null;
   /// Blocks not yet accepted, which the review will list as open.
   openBlocks: number;
   onConfirm: () => void;
@@ -63,7 +65,7 @@ interface StopConfirmProps {
 const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 
 /// The prototype's confirm card (D-305): what stops, what is kept, and what the review will show.
-export function StopConfirm({ stopping, openBlocks, onConfirm, onCancel }: StopConfirmProps) {
+export function StopConfirm({ stopping, error, openBlocks, onConfirm, onCancel }: StopConfirmProps) {
   const open =
     openBlocks > 0
       ? ` ${WORDS[openBlocks] ?? openBlocks} open block${openBlocks === 1 ? "" : "s"} appear${openBlocks === 1 ? "s" : ""} in the review as open, not failed.`
@@ -75,7 +77,12 @@ export function StopConfirm({ stopping, openBlocks, onConfirm, onCancel }: StopC
         Every seat stops. Branches, worktrees and receipts are kept in the fleet&apos;s clone; your folder is untouched until you land.
         {open}
       </p>
-      <span className="stop-confirm__acts">
+      {error && (
+        <span className="act-result act-result--bad stop-confirm__error" role="alert">
+          {error}
+        </span>
+      )}
+      <span className="stop-confirm__acts" aria-busy={stopping || undefined}>
         <button type="button" className="btn" onClick={onCancel} disabled={stopping}>
           Keep running
         </button>
@@ -134,7 +141,7 @@ export function SuspendAsk({ pane, busy, error, onSuspend, onCancel }: SuspendAs
           if (e.key === "Escape") onCancel();
         }}
       />
-      <span className="stop-confirm__acts">
+      <span className="stop-confirm__acts" aria-busy={busy || undefined}>
         <button type="button" className="btn" disabled={busy} onClick={onCancel}>
           Keep it running
         </button>
@@ -142,7 +149,11 @@ export function SuspendAsk({ pane, busy, error, onSuspend, onCancel }: SuspendAs
           {busy ? "Suspending…" : "Suspend"}
         </button>
       </span>
-      {error && <p className="suspend-ask__error">{error}</p>}
+      {error && (
+        <p className="suspend-ask__error act-result act-result--bad" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

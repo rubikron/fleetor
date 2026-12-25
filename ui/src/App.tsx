@@ -43,7 +43,7 @@ import { PaneSlot } from "./shell/PaneHost";
 import { ShareIcon } from "./shell/Frame";
 import { WorktreeViewer } from "./viewer/WorktreeViewer";
 import { goalTitle, harnessName, seatLabel } from "./lib/names";
-import { NeedsYouStrip, SeatRows, WorkLine, type NeedsYouActions } from "./shell/Overview";
+import { NeedsYouStrip, type RowFeedback, SeatRows, WorkLine, type NeedsYouActions } from "./shell/Overview";
 import { ActivityLanes, GoalTiles, goalTiles, tileState, useActivity } from "./shell/Pictures";
 import { UsageRow, totalsLine, usePlanUsage } from "./shell/usage";
 import { useRunMessages } from "./fleet/runFeed";
@@ -76,6 +76,10 @@ import { liveSeats } from "./fleet/seats";
 
 /// The operator's task changes go through the hub, like the composer's messages.
 const TASK_OPS = { run: taskOp, message: sendAsOperator };
+/// How long an action's result line stays on a resolved row.
+const RESULT_MS = 4000;
+/// A failure's own words: Tauri rejects with a string, a thrown Error carries a message.
+const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const SHEET_TITLE: Record<SheetView, string> = {
   feed: "Feed",
@@ -120,12 +124,19 @@ export function App() {
   const [suspendAsk, setSuspendAsk] = useState<PaneId | null>(null);
   const [seatBusy, setSeatBusy] = useState(false);
   const [seatError, setSeatError] = useState<string | null>(null);
+  const [seatDone, setSeatDone] = useState<string | null>(null);
   // The hub's refusal text is shown as it comes ("worker-3 is already suspended").
   const runSeatOp = (action: SeatAction) => {
     setSeatBusy(true);
     setSeatError(null);
     seatOp(action)
-      .then(() => setSuspendAsk(null))
+      .then((pane) => {
+        setSuspendAsk(null);
+        // seatOp answers with the pane id: the line names it (D-460).
+        const done = `${pane} ${action.action === "suspend" ? "suspended" : "resumed"}`;
+        setSeatDone(done);
+        window.setTimeout(() => setSeatDone((d) => (d === done ? null : d)), RESULT_MS);
+      })
       .catch((e) => {
         setSeatError(String(e));
         if (action.action === "resume") setSuspendAsk(null);
@@ -317,16 +328,19 @@ export function App() {
 
   const restart = useCallback((pane: PaneId) => {
     // Kill only: the pane's own spawn effect brings it back with a fitted size.
-    void killPane(pane).catch(() => {});
     setStatuses((prev) => ({ ...prev, [pane]: "dead" }));
+    return killPane(pane);
   }, []);
+  const restartQuiet = useCallback((pane: PaneId) => void restart(pane).catch(() => {}), [restart]);
 
   const [stopAsk, setStopAsk] = useState(false);
   const [stopping, setStopping] = useState(false);
   // Stop and review opens the review once the stopped run is archived (D-405).
   const [reviewAfter, setReviewAfter] = useState<string | null | undefined>(undefined);
+  const [stopError, setStopError] = useState<string | null>(null);
   const stop = useCallback(async () => {
     setStopping(true);
+    setStopError(null);
     try {
       setReviewAfter(runs.runs.find((r) => r.state === "archived")?.id ?? null);
       await stopFleet();
@@ -334,9 +348,12 @@ export function App() {
       setStarted(false);
       closeSheets();
       refreshRuns();
+      setStopAsk(false);
+    } catch (e) {
+      // The card stays with the reason, so the operator can try again (D-460).
+      setStopError(reason(e));
     } finally {
       setStopping(false);
-      setStopAsk(false);
     }
   }, [closeSheets, refreshRuns, runs.runs]);
   useEffect(() => {
@@ -352,8 +369,14 @@ export function App() {
   const git = useStageGit(board, undefined, started && view === "fleet");
   const usage = usePlanUsage(started);
   const plans = useMemo(() => planItems(usage, fleet.panes, seats), [usage, fleet.panes, seats]);
-  const needs = useNeedsYou(fleet.ready && started, attention.map, fleet.messages, plans);
-  const [needsError, setNeedsError] = useState<string | null>(null);
+  const { items: needs, loaded: needsLoaded, error: needsError } = useNeedsYou(fleet.ready && started, attention.map, fleet.messages, plans);
+  // Each row's action state, and rows just resolved with their result (D-460).
+  const [rowFeedback, setRowFeedback] = useState<Record<string, RowFeedback>>({});
+  const [resolvedRows, setResolvedRows] = useState<{ item: NeedsYouItem; text: string }[]>([]);
+  const feedRow = (key: string, f: RowFeedback | undefined) =>
+    setRowFeedback(({ [key]: _old, ...rest }) => (f ? { ...rest, [key]: f } : rest));
+  // A resolved row keeps its result until the operator's next action, so it is read, not flashed.
+  const showResolved = (item: NeedsYouItem, text: string) => setResolvedRows([{ item, text }]);
   const activity = useActivity(started && view === "fleet");
   const now = useNow();
   const modes: PaneModes = {
@@ -373,23 +396,34 @@ export function App() {
     }, 0);
   const act: NeedsYouActions = {
     onOpenSeat: openSeat,
-    onRestart: restart,
+    onRestart: (pane: PaneId) => {
+      const key = `pane:${pane}`;
+      feedRow(key, { busy: "Restarting" });
+      restart(pane)
+        .then(() => feedRow(key, { ok: `${pane} is restarting; it comes back on its own.` }))
+        .catch((e) => feedRow(key, { bad: `Restart failed: ${reason(e)}` }));
+    },
     onReply: (pane) => {
       openSeat(pane);
       focusComposer(pane);
     },
     onOpenTask: openTask,
     onResolve: (item: NeedsYouItem, choice: string) => {
-      setNeedsError(null);
+      const label = item.choices.find((c) => c.id === choice)?.label ?? "Got it";
+      setResolvedRows([]);
+      feedRow(item.key, { busy: label });
+      // The hub answers with nothing but success or its refusal: the line says so.
       resolveNeedsYou(item.key, choice)
         .then(() => {
+          feedRow(item.key, undefined);
+          showResolved(item, `${label} · recorded`);
           const draft = item.choices.find((c) => c.id === choice)?.draft;
           if (draft) {
             setDraft(draft, ORCH);
             focusComposer(ORCH);
           }
         })
-        .catch((e) => setNeedsError(String(e)));
+        .catch((e) => feedRow(item.key, { bad: `${label} failed: ${reason(e)}` }));
     },
   };
   const cards = {
@@ -463,10 +497,15 @@ export function App() {
       <NeedsYouStrip
         items={needs}
         act={act}
+        feedback={rowFeedback}
+        resolved={resolvedRows}
+        loading={!needsLoaded}
+        error={needsError}
         notice={
           stopAsk && (
             <StopConfirm
               stopping={stopping}
+              error={stopError}
               openBlocks={goalTiles(board, git, order).tiles.filter((t) => t.state !== "accepted").length}
               onConfirm={() => void stop()}
               onCancel={() => setStopAsk(false)}
@@ -474,7 +513,6 @@ export function App() {
           )
         }
       />
-      {needsError && <p className="needs__error">{needsError}</p>}
       <SeatRows
         seats={seats}
         panes={fleet.panes}
@@ -607,7 +645,7 @@ export function App() {
   const seatControl =
     shownWorker && suspendAsk !== shownWorker ? (
       fleet.suspended.includes(shownWorker) ? (
-        <button type="button" className="btn" disabled={seatBusy} onClick={() => runSeatOp({ action: "resume", pane: shownWorker })}>
+        <button type="button" className="btn" disabled={seatBusy} aria-busy={seatBusy || undefined} onClick={() => runSeatOp({ action: "resume", pane: shownWorker })}>
           {seatBusy ? "Resuming…" : "Resume"}
         </button>
       ) : (
@@ -700,7 +738,16 @@ export function App() {
           <DocHeadSlot.Provider value={docSlot}>{renderDoc(shownDoc.entry)}</DocHeadSlot.Provider>
         ) : fleetShown ? (
           <>
-            {seatError && suspendAsk === null && shownWorker === selectedPane && <p className="suspend-ask__error">{seatError}</p>}
+            {seatError && suspendAsk === null && shownWorker === selectedPane && (
+              <p className="suspend-ask__error act-result act-result--bad" role="alert">
+                {seatError}
+              </p>
+            )}
+            {seatDone && !seatError && shownWorker === selectedPane && (
+              <p className="suspend-ask__error act-result act-result--ok" role="status">
+                {seatDone}
+              </p>
+            )}
             {suspendAsk === selectedPane && (
               <SuspendAsk
                 pane={selectedPane}
@@ -782,7 +829,7 @@ export function App() {
                 ) : needs.length > 0 ? (
                   <span className="rtop__need">{needs.length} need you</span>
                 ) : (
-                  <span className="rtop__calm">{started ? "Nothing waiting on you" : "No fleet"}</span>
+                  <span className="rtop__calm">{!started ? "No fleet" : !needsLoaded ? "Checking…" : needsError ? "Couldn’t check" : "Nothing waiting on you"}</span>
                 )
               }
               limits={started && !pastRun ? <LimitsLine limits={order?.body.limits} startedMs={running?.started_ms} now={now} /> : undefined}
@@ -818,7 +865,7 @@ export function App() {
           fontSize={zoom.terminalFontSize}
           theme={themeControls.theme}
           onStatus={onStatus}
-          onRestart={restart}
+          onRestart={restartQuiet}
           onRegisterFocus={registerPaneFocus}
           gauges={gauges}
           attention={attention.map}

@@ -82,6 +82,12 @@ console.log(
       order: items.map((i) => i.key),
       empty: renderToStaticMarkup(<NeedsYouStrip items={[]} act={act} />),
       empty_stopping: renderToStaticMarkup(<NeedsYouStrip items={[]} act={act} notice={<div className="stop-confirm" />} />),
+      loading: renderToStaticMarkup(<NeedsYouStrip items={[]} act={act} loading />),
+      fb_busy: renderToStaticMarkup(<NeedsYouStrip items={[LIMIT]} act={act} feedback={{ "limit:spend": { busy: "Raise to $60" } }} />),
+      fb_bad: renderToStaticMarkup(<NeedsYouStrip items={[LIMIT]} act={act} feedback={{ "limit:spend": { bad: "Raise to $60 failed: the cap was already raised" } }} />),
+      fb_done: renderToStaticMarkup(<NeedsYouStrip items={[]} act={act} resolved={[{ item: LIMIT, text: "Raise to $60 · recorded" }]} />),
+      fb_error: renderToStaticMarkup(<NeedsYouStrip items={[LIMIT]} act={act} error="the hub refused the action" />),
+      fb_error_empty: renderToStaticMarkup(<NeedsYouStrip items={[]} act={act} error="Couldn’t read what needs you: closed" />),
       plans: PLANS.map((i) => ({ key: i.key, text: i.text, detail: i.detail, seat: i.seat })),
       plan_strip: renderToStaticMarkup(<NeedsYouStrip items={PLANS} act={act} />),
       overlap_seats: renderToStaticMarkup(

@@ -221,6 +221,7 @@ console.log(
       totals_suspended: totalsLine(4, 2, 5, undefined, 0, 1),
       stop_confirming: renderToStaticMarkup(<StopConfirm stopping={false} openBlocks={2} onConfirm={noop} onCancel={noop} />),
       stop_all_accepted: renderToStaticMarkup(<StopConfirm stopping={false} openBlocks={0} onConfirm={noop} onCancel={noop} />),
+      stop_failed: renderToStaticMarkup(<StopConfirm stopping={false} error="the hub did not answer the stop" openBlocks={1} onConfirm={noop} onCancel={noop} />),
       stop_stopping: renderToStaticMarkup(<StopConfirm stopping openBlocks={1} onConfirm={noop} onCancel={noop} />),
       labels: [seatLabel("claude", "claude-opus-4-7"), seatLabel("claude-code", null), seatLabel("codex", "gpt-5.1-codex"), seatLabel("opencode", "kimi-k2")],
       panel: renderToStaticMarkup(

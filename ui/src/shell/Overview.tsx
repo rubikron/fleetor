@@ -8,6 +8,7 @@ import type { TaskRecord } from "../fleet/board";
 import { declaredFiles, overlaps } from "../fleet/overlap";
 import type { ContextGaugeMap } from "../fleet/useContextGauge";
 import { seatLabel } from "../lib/names";
+import { Tip } from "./Tip";
 import type { NeedsYouItem } from "../fleet/needsYou";
 import {
   OPERATOR,
@@ -20,6 +21,13 @@ import {
 } from "../fleet/types";
 
 const NEEDS_YOU_STATES = new Set(["rate-limited", "permission", "errored", "exited"]);
+
+/// An action's state on its row (D-460): busy while it runs, then what it returned.
+export interface RowFeedback {
+  busy?: string;
+  ok?: string;
+  bad?: string;
+}
 
 export interface NeedsYouActions {
   onOpenSeat: (pane: PaneId) => void;
@@ -110,7 +118,30 @@ function itemWhy(item: NeedsYouItem): string | undefined {
   return item.ask ?? (item.seat ? item.seat : undefined);
 }
 
-export function NeedsYouStrip({ items, actions, notice, act }: { items: NeedsYouItem[]; actions?: ReactNode; notice?: ReactNode; act: NeedsYouActions }) {
+function Result({ f }: { f?: RowFeedback }) {
+  if (!f) return null;
+  if (f.busy) return <span className="act-result need__busy" role="status">{f.busy}…</span>;
+  if (f.bad) return <span className="act-result act-result--bad" role="alert">{f.bad}</span>;
+  if (f.ok) return <span className="act-result act-result--ok" role="status">{f.ok}</span>;
+  return null;
+}
+
+interface NeedsYouStripProps {
+  items: NeedsYouItem[];
+  actions?: ReactNode;
+  notice?: ReactNode;
+  act: NeedsYouActions;
+  /// Each row's action state, by item key.
+  feedback?: Record<string, RowFeedback>;
+  /// Rows the hub just resolved, kept a moment with their result.
+  resolved?: { item: NeedsYouItem; text: string }[];
+  /// The first fetch has not answered yet: no "nothing waiting" before it does.
+  loading?: boolean;
+  /// The last action's failure that belongs to no row.
+  error?: string | null;
+}
+
+export function NeedsYouStrip({ items, actions, notice, act, feedback = {}, resolved = [], loading = false, error }: NeedsYouStripProps) {
   return (
     <section className="ov-section" aria-label="Needs you">
       <header className="ov-head">
@@ -119,20 +150,49 @@ export function NeedsYouStrip({ items, actions, notice, act }: { items: NeedsYou
         {actions}
       </header>
       {notice}
-      {items.length === 0 ? (
-        !notice && <p className="needs__calm">Nothing is waiting on you.</p>
+      {error && (
+        <p className="needs__error act-result act-result--bad" role="alert">
+          {error}
+        </p>
+      )}
+      {items.length === 0 && resolved.length === 0 ? (
+        !notice &&
+        !error &&
+        (loading ? <p className="needs__calm">Checking what needs you…</p> : <p className="needs__calm">Nothing is waiting on you.</p>)
       ) : (
         <ul className="needs">
-          {items.map((item, i) => (
-            <li key={item.key} className={`need${i === 0 ? " need--fresh" : ""}${item.kind === "limit" ? " need--urgent" : ""}`}>
-              <span className="need__kind">{kindLabel(item)}</span>
-              <span className="need__body">
-                <span className="need__what">{item.kind === "pane" ? `${item.seat} is ${item.text}` : item.text}</span>
-                {itemWhy(item) && <span className="need__why">{itemWhy(item)}</span>}
-              </span>
-              <span className="need__acts">{itemActions(item, act)}</span>
-            </li>
-          ))}
+          {resolved
+            .filter((r) => !items.some((i) => i.key === r.item.key))
+            .map(({ item, text }) => (
+              <li key={`done:${item.key}`} className="need need--done">
+                <span className="need__kind">{kindLabel(item)}</span>
+                <span className="need__body">
+                  <span className="need__what">{item.kind === "pane" ? `${item.seat} is ${item.text}` : item.text}</span>
+                  <span className="act-result act-result--ok" role="status">
+                    {text}
+                  </span>
+                </span>
+                <span className="need__acts" />
+              </li>
+            ))}
+          {items.map((item, i) => {
+            const f = feedback[item.key];
+            return (
+              <li key={item.key} className={`need${i === 0 ? " need--fresh" : ""}${item.kind === "limit" ? " need--urgent" : ""}`}>
+                <span className="need__kind">{kindLabel(item)}</span>
+                <span className="need__body">
+                  <Tip text={item.kind === "pane" ? `${item.seat} is ${item.text}` : item.text}>
+                    <span className="need__what">{item.kind === "pane" ? `${item.seat} is ${item.text}` : item.text}</span>
+                  </Tip>
+                  {itemWhy(item) && <span className="need__why">{itemWhy(item)}</span>}
+                  <Result f={f} />
+                </span>
+                <span className="need__acts" aria-busy={f?.busy ? true : undefined}>
+                  {f?.busy ? <fieldset className="need__hold" disabled>{itemActions(item, act)}</fieldset> : itemActions(item, act)}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
@@ -244,29 +304,37 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, ga
               )}
               <span className="seat__col">
                 {task ? (
-                  <button
-                    type="button"
-                    className="seat__task"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpenTask(task.number);
-                    }}
-                  >
-                    {task.block.outcome}
-                  </button>
+                  <Tip text={`#${task.number} ${task.block.outcome}`}>
+                    <button
+                      type="button"
+                      className="seat__task"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenTask(task.number);
+                      }}
+                    >
+                      {task.block.outcome}
+                    </button>
+                  </Tip>
                 ) : (
                   <span className="seat__task seat__task--none">no task held</span>
                 )}
                 {meets.length > 0 ? (
-                  <span className="seat__sub">
-                    {meets.map((tag, i) => (
-                      <span key={tag} className="seat__overlap">
-                        {i > 0 ? " · " : ""}overlaps {tag}
-                      </span>
-                    ))}
-                  </span>
+                  <Tip text={meets.map((tag) => `overlaps ${tag}`).join(" · ")}>
+                    <span className="seat__sub">
+                      {meets.map((tag, i) => (
+                        <span key={tag} className="seat__overlap">
+                          {i > 0 ? " · " : ""}overlaps {tag}
+                        </span>
+                      ))}
+                    </span>
+                  </Tip>
                 ) : (
-                  file && <span className="seat__sub">{file}</span>
+                  file && (
+                    <Tip text={file}>
+                      <span className="seat__sub">{file}</span>
+                    </Tip>
+                  )
                 )}
               </span>
             </li>

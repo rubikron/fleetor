@@ -196,3 +196,46 @@ fn a_suspended_seat_says_by_whom_and_when_with_the_reason_on_hover() {
         "the heading differs from the foot:\n{seats}"
     );
 }
+
+#[test]
+fn a_row_shows_its_action_busy_then_its_result() {
+    let Some(all) = rendered() else { return };
+    let loading = markup(&all, "loading");
+    assert!(
+        loading.contains("Checking what needs you…") && !loading.contains("Nothing is waiting"),
+        "{loading}"
+    );
+    let busy = markup(&all, "fb_busy");
+    assert!(
+        busy.contains("need__busy\" role=\"status\">Raise to $60<!-- -->…<")
+            || busy.contains("need__busy\" role=\"status\">Raise to $60…<"),
+        "{busy}"
+    );
+    assert!(
+        busy.contains("aria-busy=\"true\"")
+            && busy.contains("<fieldset class=\"need__hold\" disabled"),
+        "{busy}"
+    );
+    let bad = markup(&all, "fb_bad");
+    assert!(bad.contains("act-result act-result--bad\" role=\"alert\">Raise to $60 failed: the cap was already raised<"), "{bad}");
+    let done = markup(&all, "fb_done");
+    assert!(
+        done.contains("need need--done")
+            && done
+                .contains("act-result act-result--ok\" role=\"status\">Raise to $60 · recorded<"),
+        "{done}"
+    );
+    let error = markup(&all, "fb_error");
+    assert!(
+        error.contains(
+            "needs__error act-result act-result--bad\" role=\"alert\">the hub refused the action<"
+        ),
+        "{error}"
+    );
+    let failed_fetch = markup(&all, "fb_error_empty");
+    assert!(
+        failed_fetch.contains("Couldn’t read what needs you: closed")
+            && !failed_fetch.contains("Nothing is waiting"),
+        "a failed fetch never reads as empty: {failed_fetch}"
+    );
+}

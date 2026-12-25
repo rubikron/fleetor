@@ -121,9 +121,13 @@ export function useNeedsYou(
   attention: AttentionMap,
   messages: MessageEvent[],
   plans: NeedsYouItem[] = [],
-): NeedsYouItem[] {
+): { items: NeedsYouItem[]; loaded: boolean; error: string | null } {
   const [logged, setLogged] = useState<NeedsYouItem[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
+    setLoaded(false);
+    setError(null);
     if (!active) {
       setLogged([]);
       return;
@@ -131,15 +135,21 @@ export function useNeedsYou(
     let live = true;
     void fetchNeedsYou()
       .then((open) => live && setLogged(open))
-      .catch(() => {});
-    const unlisten = onNeedsYou((open) => live && setLogged(open));
+      .catch((e) => live && setError(`Couldn’t read what needs you: ${e instanceof Error ? e.message : String(e)}`))
+      .finally(() => live && setLoaded(true));
+    const unlisten = onNeedsYou((open) => {
+      if (!live) return;
+      setLogged(open);
+      setError(null);
+    });
     return () => {
       live = false;
       void unlisten.then((u) => u());
     };
   }, [active]);
-  return useMemo(
+  const items = useMemo(
     () => mergeNeedsYou(logged, promptItems(messages), paneItems(attention), plans),
     [logged, messages, attention, plans],
   );
+  return { items, loaded, error };
 }
