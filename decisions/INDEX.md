@@ -350,3 +350,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-466](D-466.md) | WP-44 | amended by D-467 | the Feed's cards, inbox and composer share the column's edges, cards sit on the row surface and Send is filled like the chat's; the limits line is sans; Suspend names its seat |
 | [D-483](D-483.md) | launch | alive | the app matches the D-309 prototype to the pixel: docs/notes/design/prototype.html at e2fedc4 is the standard for layout, spacing, type and colour |
 | [D-467](D-467.md) | WP-44 | alive | an empty send is grey and a ready one the accent, as the prototype draws it, in the Feed and the chat alike; seat names in the Feed and its inbox are sans like the prototype's Feed rows |
+| [D-468](D-468.md) | launch | alive | a share card's title wraps to a second line before it is cut; the fleet's title beside "Share card" is sans |
