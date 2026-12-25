@@ -133,7 +133,7 @@ function GoalRow({
               <button onClick={onAskDelete}>Delete</button>
             </span>
           )}
-          <span className="run__links">
+          <span className={blocked ? "run__links run__links--end" : "run__links"}>
             {archived && (
               <button className="btn-link" onClick={onReview}>
                 Review
@@ -149,7 +149,7 @@ function GoalRow({
           </span>
         </>
       )}
-      <span className="run__meta mono" title={detail(run)}>
+      <span className="run__meta" title={detail(run)}>
         {meta(run, counts, project)}
       </span>
       {blocked && (
