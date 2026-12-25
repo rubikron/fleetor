@@ -1,41 +1,41 @@
 /* Design tokens: role names (D-300). Components read these, never raw values.
-   Names are final; values follow the approved spec (D-307,
-   docs/notes/design/prototype.html): neutral dark shades, a muted orange
-   accent, no blue. Text pairs pass WCAG AA. Kept by S1. */
+   Names are final; values follow D-310: a neutral grey scale, a high-contrast
+   neutral fill for the main action, and one attention colour used as text only.
+   No tinted fills. Text pairs pass WCAG AA on canvas and panel. Kept by S1. */
 
 :root {
   color-scheme: dark; /* native controls (checkboxes, scrollbars) follow the theme */
   /* Depths (D-307): the chat sits on canvas; the sidebar, right panel and top bars on panel. */
-  --rail: #1b1917;
-  --titlebar: #1b1917;
-  --canvas: #151110;
-  --panel: #1b1917;
-  --raised: #272523; /* the selected item, the active pill tab, a lifted row */
-  --field: #201e1c; /* the composer, inputs, the Thinking pill */
-  --chip: #262221; /* inline code */
-  --bubble: #282423; /* the operator's own message */
+  --rail: #191919;
+  --titlebar: #191919;
+  --canvas: #111111;
+  --panel: #191919;
+  --raised: #2a2a2a; /* the selected item, the active pill tab, a lifted row */
+  --field: #222222; /* the composer, inputs, the Thinking pill */
+  --chip: #222222; /* inline code */
+  --bubble: #222222; /* the operator's own message */
   --paper: #fbf8f3; /* the worktree viewer's page: light in both themes, as agent HTML assumes */
-  --dialog-scrim: rgb(8 6 5 / 0.62); /* behind the New fleet dialog, the one overlay (D-307) */
-  --hover: #211f1d;
-  --active: #272523;
+  --dialog-scrim: rgb(0 0 0 / 0.6); /* behind the New fleet dialog, the one overlay (D-307) */
+  --hover: #222222;
+  --active: #2a2a2a;
 
-  /* Lines (D-307): hairlines between panels and rows; field and control edges. */
-  --border-field: #373533;
-  --border-control: #434140; /* compact bordered buttons */
+  /* Lines (D-310): translucent, so they hold on every depth. */
+  --border-field: rgb(255 255 255 / 0.1);
+  --border-control: rgb(255 255 255 / 0.13); /* compact bordered buttons */
 
-  /* The accent (D-307): the main action, send, the active tab, the wordmark, progress. */
-  --accent: #c98564;
-  --on-accent: #1a120d;
+  /* The main action's fill (D-310): high-contrast neutral. Also send, the active tab's line and progress. */
+  --accent: #eeeeee;
+  --on-accent: #111111;
 
-  /* Signals: needs-you is coral and always carries words (D-258, D-307). */
-  --needs-you: #d27c5a;
-  --needs-you-wash: color-mix(in srgb, var(--needs-you) 13%, transparent);
-  --aware: #c69a4e;
-  --aware-wash: color-mix(in srgb, var(--aware) 14%, transparent);
+  /* Signals are text colours only (D-310). Needs-you always carries words (D-258). */
+  --needs-you: #ffa057;
+  --needs-you-wash: transparent; /* D-310: no tinted fills; kept so old rules resolve, removed once unused */
+  --aware: #d4b24c;
+  --aware-wash: transparent;
   --passed: var(--fg); /* passed states are ink, not green (D-382) */
-  --passed-wash: color-mix(in srgb, var(--fg) 8%, transparent);
-  --error: #d66f66;
-  --on-signal: #1a120d; /* text on a filled signal; dark in both themes */
+  --passed-wash: transparent;
+  --error: #ec5d5e;
+  --on-signal: #111111; /* text on a filled signal; dark in both themes */
   --focus-ring: var(--fg); /* focus is an ink border (#163) */
 
   /* Text and lines keep their names: --fg, --fg-dim, --fg-mute, --border,
@@ -72,46 +72,46 @@
   --dur-base: 140ms;
 }
 
-/* Signals are deepened, not reused: each is also text, and must pass AA on cream. */
+/* Signals are deepened, not reused: each is text, and must pass AA on the light greys. */
 :root[data-theme="light"] {
   color-scheme: light;
-  --dialog-scrim: rgb(40 32 24 / 0.28);
-  --rail: #f4f1ec;
-  --titlebar: #f4f1ec;
-  --canvas: #fbf9f6;
-  --panel: #f4f1ec;
-  --raised: #e9e4dd;
-  --field: #f1ede7;
-  --chip: #ebe6df;
-  --bubble: #ece7e1;
-  --hover: #efebe5;
-  --active: #e9e4dd;
-  --border-field: #d8d1c8;
-  --border-control: #c8c0b6;
-  --accent: #9f5f39;
-  --on-accent: #ffffff;
-  --needs-you: #a34a2c;
+  --dialog-scrim: rgb(0 0 0 / 0.3);
+  --rail: #f9f9f9;
+  --titlebar: #f9f9f9;
+  --canvas: #fcfcfc;
+  --panel: #f9f9f9;
+  --raised: #e8e8e8;
+  --field: #ffffff;
+  --chip: #f0f0f0;
+  --bubble: #f0f0f0;
+  --hover: #f0f0f0;
+  --active: #e8e8e8;
+  --border-field: rgb(0 0 0 / 0.12);
+  --border-control: rgb(0 0 0 / 0.14);
+  --accent: #202020;
+  --on-accent: #fcfcfc;
+  --needs-you: #cc4e00;
   --aware: #7f5a1a;
-  --error: #a83a34;
+  --error: #ce2c31;
 }
 
 /* Registered so the theme switch morphs them with the rest (styles.css, THEME MORPH). */
-@property --rail { syntax: "<color>"; inherits: true; initial-value: #1b1917; }
-@property --titlebar { syntax: "<color>"; inherits: true; initial-value: #1b1917; }
-@property --canvas { syntax: "<color>"; inherits: true; initial-value: #151110; }
-@property --panel { syntax: "<color>"; inherits: true; initial-value: #1b1917; }
-@property --raised { syntax: "<color>"; inherits: true; initial-value: #272523; }
-@property --hover { syntax: "<color>"; inherits: true; initial-value: #211f1d; }
-@property --active { syntax: "<color>"; inherits: true; initial-value: #272523; }
-@property --needs-you { syntax: "<color>"; inherits: true; initial-value: #d27c5a; }
-@property --aware { syntax: "<color>"; inherits: true; initial-value: #c69a4e; }
-@property --field { syntax: "<color>"; inherits: true; initial-value: #201e1c; }
-@property --chip { syntax: "<color>"; inherits: true; initial-value: #262221; }
-@property --bubble { syntax: "<color>"; inherits: true; initial-value: #282423; }
-@property --border-field { syntax: "<color>"; inherits: true; initial-value: #373533; }
-@property --border-control { syntax: "<color>"; inherits: true; initial-value: #434140; }
-@property --accent { syntax: "<color>"; inherits: true; initial-value: #c98564; }
-@property --error { syntax: "<color>"; inherits: true; initial-value: #d66f66; }
+@property --rail { syntax: "<color>"; inherits: true; initial-value: #191919; }
+@property --titlebar { syntax: "<color>"; inherits: true; initial-value: #191919; }
+@property --canvas { syntax: "<color>"; inherits: true; initial-value: #111111; }
+@property --panel { syntax: "<color>"; inherits: true; initial-value: #191919; }
+@property --raised { syntax: "<color>"; inherits: true; initial-value: #2a2a2a; }
+@property --hover { syntax: "<color>"; inherits: true; initial-value: #222222; }
+@property --active { syntax: "<color>"; inherits: true; initial-value: #2a2a2a; }
+@property --needs-you { syntax: "<color>"; inherits: true; initial-value: #ffa057; }
+@property --aware { syntax: "<color>"; inherits: true; initial-value: #d4b24c; }
+@property --field { syntax: "<color>"; inherits: true; initial-value: #222222; }
+@property --chip { syntax: "<color>"; inherits: true; initial-value: #222222; }
+@property --bubble { syntax: "<color>"; inherits: true; initial-value: #222222; }
+@property --border-field { syntax: "<color>"; inherits: true; initial-value: rgb(255 255 255 / 0.1); }
+@property --border-control { syntax: "<color>"; inherits: true; initial-value: rgb(255 255 255 / 0.13); }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #eeeeee; }
+@property --error { syntax: "<color>"; inherits: true; initial-value: #ec5d5e; }
 
 @media (prefers-reduced-motion: reduce) {
   :root {

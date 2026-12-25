@@ -10,6 +10,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ErrorBanner } from "./components/TopBar";
 import { Sidebar, type View } from "./components/Sidebar";
 import { IntegrationView } from "./components/IntegrationView";
+import { LandingPanel } from "./components/LandingPanel";
+import { useRunReview } from "./fleet/useRunReview";
 import { TaskBoard } from "./components/TaskBoard";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { Homepage } from "./components/Homepage";
@@ -92,6 +94,9 @@ export function App() {
   // New goal opens S4's start screen; Home from the rail, or a launch, comes back to the card.
   const [startingNew, setStartingNew] = useState(false);
   const sheets = useSheetStack();
+  const activeDoc = sheets.docs.find((d) => d.id === sheets.active)?.entry;
+  const reviewRun = activeDoc && activeDoc.kind !== "view" ? activeDoc.run : null;
+  const reviewData = useRunReview(reviewRun);
   useEscapeToPop(sheets);
   const top = sheets.shown;
   const sheetView = top?.kind === "view" ? top.view : null;
@@ -523,9 +528,9 @@ export function App() {
       ) : (
         <p className="pbody__note">A worker&apos;s tab shows its files here.</p>
       ),
-    // S6's Landing panel mounts here; it traces `pastRun` when one is shown, else the live run.
+    // The shown run's path to the operator's branch (D-455); the live run's integration otherwise.
     landing: pastRun ? (
-      <p className="pbody__note">This run&apos;s path to your main shows here.</p>
+      <LandingPanel trace={reviewData.trace} land={reviewData.land} review={reviewData.review} error={reviewData.traceError} />
     ) : (
       <IntegrationView active={panelTab === "landing"} chain={fleet.chain} store={fleet.taskStore} panes={fleet.panes} />
     ),
@@ -581,6 +586,7 @@ export function App() {
         label={entry.label}
         backLabel={backLabel}
         onBack={sheets.pop}
+        data={reviewData}
         headActions={
           <button type="button" className="btn" onClick={() => pushSheet({ ...entry, kind: "share" })}>
             <ShareIcon />

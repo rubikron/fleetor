@@ -32,13 +32,16 @@ const OPENS: RunRecord = {
 };
 
 /// The fleet that is up, and the run the last launch left behind (D-099).
-const RUNNING: RunRecord = { ...OPENS, id: "2026-09-10T12-00-00Z-dddd", label: "live work", state: "running" };
-const ARCHIVING: RunRecord = { ...OPENS, id: "2026-09-10T11-30-00Z-eeee", label: "just left", state: "archiving" };
+const RUNNING: RunRecord = { ...OPENS, id: "2026-09-10T12-00-00Z-dddd", sessions: "dddd", label: "live work", state: "running" };
+const ARCHIVING: RunRecord = { ...OPENS, id: "2026-09-10T11-30-00Z-eeee", sessions: "eeee", label: "just left", state: "archiving" };
+/// A reopen of OPENS: the same goal, one sitting older.
+const OLDER: RunRecord = { ...OPENS, id: "2026-09-09T10-00-00Z-ffff", label: "parser rewrite, first sitting" };
 
 /// A session one seat of which has lost its transcript since (R19).
 const BLOCKED: RunRecord = {
   ...OPENS,
   id: "2026-09-10T11-00-00Z-bbbb",
+  sessions: "bbbb",
   label: "flaky tests",
   cannot_reopen: "worker-2’s session is no longer on disk, so there is nothing to resume",
 };
@@ -69,7 +72,7 @@ process.stdout.write(
     // A reopened goal's second line, in the project and out of it.
     meta: renderToStaticMarkup(
       <RunHistory
-        runs={view([{ ...OPENS, reopened: 1 }])}
+        runs={view([{ ...OPENS, reopened: 1, landed: { into: "main", before: "a", after: "b", commits: 3, at_ms: 0 } }])}
         launching={false}
         project="/work/logstat"
         initialCounts={{ [OPENS.id]: { done: 9, open: 2, dropped: 0, receipts_passed: 9 } }}
@@ -77,6 +80,9 @@ process.stdout.write(
         onShowFleet={noop}
         onReview={noop}
       />,
+    ),
+    one_goal: renderToStaticMarkup(
+      <RunHistory runs={view([OPENS, OLDER])} launching={false} onOpen={noop} onShowFleet={noop} onReview={noop} />,
     ),
     elsewhere: renderToStaticMarkup(
       <RunHistory runs={view([OPENS])} launching={false} project="/work/other" onOpen={noop} onShowFleet={noop} onReview={noop} />,
