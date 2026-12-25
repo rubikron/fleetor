@@ -1799,6 +1799,11 @@ mod tests {
     const TURN_DURATION: &str = r#"{"type":"system","subtype":"turn_duration","durationMs":10}"#;
 
     #[test]
+    fn a_synthetic_stand_in_reply_is_not_shown() {
+        let line = r#"{"type":"assistant","isApiErrorMessage":false,"message":{"model":"<synthetic>","role":"assistant","content":[{"type":"text","text":"No response requested."}]}}"#;
+        assert!(chat_items(line, "x", "/tmp").is_empty());
+    }
+    #[test]
     fn an_error_line_as_the_last_turn_is_errored() {
         let tail = format!("{END_TURN}\n{AUTH_ERROR}\n{TURN_DURATION}\n");
         let verdict = last_turn_verdict(&tail).expect("verdict");
@@ -2116,6 +2121,11 @@ fn chat_items(line: &str, id: &str, cwd: &str) -> Vec<crate::chat::ChatItem> {
             if v.get("isApiErrorMessage").and_then(|b| b.as_bool()) == Some(true) {
                 let text = str_at("/error").unwrap_or("the API returned an error").to_string();
                 return vec![ChatItem::new(id, Body::Error { text })];
+            }
+            // Claude Code's own stand-in reply (model `<synthetic>`), e.g. "No response requested."
+            // when it closes a turn left open; nobody said it (D-483).
+            if str_at("/message/model") == Some("<synthetic>") {
+                return Vec::new();
             }
             let Some(blocks) = v.pointer("/message/content").and_then(|c| c.as_array()) else {
                 return Vec::new();

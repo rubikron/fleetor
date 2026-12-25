@@ -396,6 +396,7 @@ export function App() {
     now,
     onTerminal: openTerminal,
     runStart: runs.runs.find((r) => r.state === "running")?.started_ms ?? undefined,
+    settled: (pane) => ["idle", "quiet"].includes(attention.map[pane]?.state ?? ""),
   };
   const taskRecords = useMemo(
     () => board.filter((r) => r.block.kind === "task" && r.status !== "dropped" && r.status !== "removed"),

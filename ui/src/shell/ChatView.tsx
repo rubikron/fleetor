@@ -313,6 +313,9 @@ interface ChatViewProps {
   side?: ReactNode;
   /// When this run started (D-483): an open turn older than this is the last run's.
   runStart?: number;
+  /// Messages the transcript never took while the seat sat idle.
+  lost?: string[];
+  onResend?: (text: string) => void;
 }
 
 /// Counts up live from the transcript's last change; never below zero.
@@ -336,7 +339,7 @@ function span(ms: number): string {
   return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} m`;
 }
 
-export function ChatView({ items, empty, modifiedMs, permission, now, onTerminal, side, runStart }: ChatViewProps) {
+export function ChatView({ items, empty, modifiedMs, permission, now, onTerminal, side, runStart, lost = [], onResend }: ChatViewProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   useLayoutEffect(() => {
@@ -387,6 +390,17 @@ export function ChatView({ items, empty, modifiedMs, permission, now, onTerminal
               </div>
             )}
             {unanswered && <p className="chat__unanswered">The last run ended before a reply. Send it again to ask.</p>}
+            {lost.map((text) => (
+              <div key={text} className="chat__lost">
+                <Mine text={text} />
+                <p className="chat__unanswered">
+                  This didn&apos;t reach the conversation; the terminal may have had a prompt open.{" "}
+                  <button type="button" className="btn-link" onClick={() => onResend?.(text)}>
+                    Send again
+                  </button>
+                </p>
+              </div>
+            ))}
             {quiet && (
               <div className="chat__banner" role="status">
                 <span>No update for {span(quietFor)}. The terminal may show something chat can&apos;t.</span>

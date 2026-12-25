@@ -55,3 +55,6 @@
 .chat-input__slash-name { flex: none; min-width: calc(110rem / 18); font-size: calc(12.5rem / 18); }
 .chat-input__slash-about { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fg-mute); }
 .chat__unanswered { margin: 0; font-size: calc(13rem / 18); color: var(--fg-mute); }
+.chat__lost { display: flex; flex-direction: column; align-items: flex-end; gap: calc(6rem / 18); }
+.chat__lost .chat__unanswered { align-self: stretch; text-align: right; }
+.chat__lost .btn-link { all: unset; cursor: pointer; color: var(--fg-dim); text-decoration: underline; text-underline-offset: 3px; }
