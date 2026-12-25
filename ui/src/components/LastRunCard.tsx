@@ -83,19 +83,19 @@ export function LastRunCard({ card, running, since, launching, unlanded = 0, onC
     <section className="last-run" aria-label={running ? "Running now" : "Last goal"}>
       <div className="last-run__head">
         <h2 className="last-run__title">{title}</h2>
-        <span className="last-run__meta mono">{meta}</span>
+        <span className="last-run__meta">{meta}</span>
       </div>
       {card.handoff && (
         <p className="last-run__handoff">
           <span className="last-run__who">orch:</span> {card.handoff}
         </p>
       )}
-      <ol className={`sittings${n === 0 ? " sittings--solo" : ""}`}>
+      <ol className="sittings">
         {sittings.map((s, i) => (
           <li key={s.id} className="sitting">
             <h4>
               Sitting {i + 1}
-              <span className="sitting__meta mono">
+              <span className="sitting__meta">
                 {[s.started_ms != null ? day(s.started_ms) : null, minutesOf(s) ? span(minutesOf(s)) : null, seats(s.seats)]
                   .filter(Boolean)
                   .join(" · ")}

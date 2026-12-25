@@ -486,6 +486,7 @@ export function App() {
     setFrame({ rpOff: false });
   };
   const ended = <p className="pbody__note">This run has ended.</p>;
+  const noFleet = (what: string) => <p className="pbody__note">{what} once a fleet runs.</p>;
   const overview = pastRun ? (
     ended
   ) : stopped ? (
@@ -498,7 +499,7 @@ export function App() {
       )}
     </Panel>
   ) : !started ? (
-    runs.runs.some((r) => r.state === "archived") ? <p className="pbody__note">The last run&apos;s review is under Goals.</p> : null
+    runs.runs.some((r) => r.state === "archived") ? <p className="pbody__note">The last run&apos;s review is under Goals.</p> : noFleet("What needs you shows here")
   ) : (
     <div className="panel overview">
       <NeedsYouStrip
@@ -544,7 +545,7 @@ export function App() {
   // Each owner mounts its tab here (D-307): S3 the order, S6 landing.
   const panelBodies: Record<PanelTabId, ReactNode> = {
     overview,
-    work: pastRun ? ended : started ? <GoalTiles board={board} git={git} hotSeats={hotSeats} onOpenTask={openTask} order={order} /> : null,
+    work: pastRun ? ended : started ? <GoalTiles board={board} git={git} hotSeats={hotSeats} onOpenTask={openTask} order={order} /> : noFleet("The goal's blocks show here"),
     order: pastRun ? (
       ended
     ) : order ? (
@@ -577,13 +578,15 @@ export function App() {
     ),
   };
   const stripBodies: Record<StripTabId, ReactNode> = {
-    terminal: pastRun ? ended : started && !off.has(selectedPane) ? <PaneSlot pane={selectedPane} /> : null,
-    activity: pastRun ? ended : started ? <ActivityLanes activity={activity} seats={seats} now={now} /> : null,
+    terminal: pastRun ? ended : !started ? noFleet("A seat's terminal shows here") : !off.has(selectedPane) ? <PaneSlot pane={selectedPane} /> : null,
+    activity: pastRun ? ended : started ? <ActivityLanes activity={activity} seats={seats} now={now} /> : noFleet("Each seat's activity shows here"),
     feed: pastRun ? (
       <MessageFeed messages={pastFeed.messages} commands={pastFeed.commands} roster={roster} readOnly />
     ) : started ? (
       <MessageFeed messages={fleet.messages} commands={fleet.commands} roster={roster} />
-    ) : null,
+    ) : (
+      noFleet("Messages between the seats show here")
+    ),
   };
 
   const renderView = (v: SheetView): ReactNode => {
