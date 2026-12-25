@@ -2,8 +2,6 @@
 .pbody { mask-image: none; }
 .pbody > .overview { padding: 0; display: flex; flex-direction: column; }
 .overview > .ov-section { flex: none; padding: calc(14rem / 18) calc(16rem / 18) calc(6rem / 18); border: 0; }
-.overview > .ov-section[aria-label="Work"] { order: 1; }
-.overview > .ov-section[aria-label="Seats"] { order: 2; }
 .overview .ov-head { margin: 0 0 calc(6rem / 18); padding: 0; gap: calc(8rem / 18); align-items: baseline; line-height: 1.5; }
 .overview .ov-title { font-size: calc(13rem / 18); font-weight: 600; color: var(--fg); }
 .overview .ov-count { font: calc(11.5rem / 18) var(--mono); color: var(--fg-mute); }
@@ -74,7 +72,7 @@
 .ny .stop-confirm__title { font-size: calc(13rem / 18); font-weight: 600; }
 .ny .stop-confirm__body { margin: calc(2rem / 18) 0 calc(10rem / 18); font-size: calc(13rem / 18); line-height: 1.5; }
 .ny .stop-confirm__error { margin: 0 0 calc(10rem / 18); }
-.ny .stop-confirm__acts { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: calc(8rem / 18); }
+.ny .stop-confirm__acts { display: flex; gap: calc(8rem / 18); }
 .ny .stop-confirm .btn.btn { height: var(--control-h); padding: 0 calc(10rem / 18); font-size: calc(13rem / 18); border-radius: var(--radius); }
 .ny .stop-confirm .btn.btn--danger { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 500; }
 .ny .stop-confirm .btn.btn--danger:hover:not(:disabled) { background: var(--accent); opacity: 0.9; }

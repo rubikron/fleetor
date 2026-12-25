@@ -83,11 +83,11 @@ export function StopConfirm({ stopping, error, openBlocks, onConfirm, onCancel }
         </span>
       )}
       <span className="stop-confirm__acts" aria-busy={stopping || undefined}>
-        <button type="button" className="btn" onClick={onCancel} disabled={stopping}>
-          Keep running
-        </button>
         <button type="button" className="btn btn--danger" onClick={onConfirm} disabled={stopping}>
           {stopping ? "Stopping…" : "Stop and review"}
+        </button>
+        <button type="button" className="btn" onClick={onCancel} disabled={stopping}>
+          Keep running
         </button>
       </span>
     </div>

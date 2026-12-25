@@ -1,5 +1,6 @@
 /* The D-310 prototype, to the pixel (D-483). Loaded last. Measures are the
    prototype's px over the 18px root, written calc(<px>rem / 18). */
+:root[data-theme="light"] { --disabled: 0.45; }
 :root { --radius: calc(6rem / 18); --radius-lg: calc(10rem / 18); --control-h: calc(28rem / 18); }
 html, body, #root { line-height: 1.5; -webkit-font-smoothing: auto; }
 
@@ -8,6 +9,7 @@ html, body, #root { line-height: 1.5; -webkit-font-smoothing: auto; }
 .btn svg { width: calc(14rem / 18); height: calc(14rem / 18); }
 .btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 500; }
 .btn--primary:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { background-color: var(--accent); opacity: 0.9; }
+.frame__panel .btn, .suspend-ask .btn { padding: 0 calc(10rem / 18); font-size: calc(13rem / 18); border-radius: var(--radius); }
 .btn--quiet { border-color: transparent; color: var(--fg-dim); }
 
 .ghost { width: calc(26rem / 18); height: calc(26rem / 18); border-radius: var(--radius); }

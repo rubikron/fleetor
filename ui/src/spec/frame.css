@@ -51,7 +51,7 @@
 .ptab--counted > * { gap: calc(6rem / 18); }
 .ptab__n { font-size: calc(11rem / 18); line-height: normal; }
 /* half size, so the reserved "88" is as wide as one digit */
-.ptab__room .ptab__n { font-size: calc(5.5rem / 18); }
+.ptab__room { display: none; }
 
 /* bottom strip tab bar */
 .btabs { height: calc(40rem / 18); gap: calc(4rem / 18); padding: 0 calc(10rem / 18); }
@@ -59,3 +59,4 @@
 .btab { padding: 0 calc(10rem / 18); font-size: calc(13rem / 18); }
 .btab--on { border-bottom-color: var(--fg); }
 .btabs__who { font-size: calc(12.5rem / 18); }
+.side__row--mute, .side__none { color: var(--fg); }

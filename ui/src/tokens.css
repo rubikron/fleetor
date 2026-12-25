@@ -16,7 +16,7 @@
   --chip: #222222; /* inline code */
   --bubble: #222222; /* the operator's own message */
   --paper: #fbf8f3; /* the worktree viewer's page: light in both themes, as agent HTML assumes */
-  --dialog-scrim: rgb(0 0 0 / 0.6); /* behind the New fleet dialog, the one overlay (D-307) */
+  --dialog-scrim: rgb(8 6 5 / 0.62); /* behind the New fleet dialog, the one overlay (D-307) */
   --hover: #222222;
   --active: #2a2a2a;
 
@@ -83,7 +83,7 @@
 /* Signals are deepened, not reused: each is text, and must pass AA on the light greys. */
 :root[data-theme="light"] {
   color-scheme: light;
-  --dialog-scrim: rgb(0 0 0 / 0.3);
+  --dialog-scrim: rgb(40 32 24 / 0.28);
   --rail: #f9f9f9;
   --titlebar: #f9f9f9;
   --canvas: #fcfcfc;

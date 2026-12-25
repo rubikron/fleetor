@@ -106,8 +106,6 @@ export function App() {
   usePaletteKey(togglePalette, !newFleet);
   const sheets = useSheetStack();
   const activeDoc = sheets.docs.find((d) => d.id === sheets.active)?.entry;
-  const reviewRun = activeDoc && activeDoc.kind !== "view" ? activeDoc.run : null;
-  const reviewData = useRunReview(reviewRun);
   useEscapeToPop(sheets);
   const top = sheets.shown;
   const sheetView = top?.kind === "view" ? top.view : null;
@@ -308,6 +306,10 @@ export function App() {
   );
   const lastCard = useLastRunCard(runs.runs);
   const returning = lastCard !== null;
+  // Home with no fleet up shows the last goal's Landing and Feed, as a past run does (D-483).
+  const homeRun = (!started && !activeDoc && runs.runs.find((r) => r.state === "archived")?.id) || null;
+  const reviewRun = activeDoc && activeDoc.kind !== "view" ? activeDoc.run : homeRun;
+  const reviewData = useRunReview(reviewRun);
 
   // Once the listeners are up: a fleet that is already running is reattached
   // (a webview reload, D-454); otherwise `--launch <spec>` runs the Start
@@ -459,7 +461,8 @@ export function App() {
   }, [reviewAfter, stopped, lastArchived, openSheet]);
   const shownDoc = sheets.docs.find((d) => d.id === sheets.active);
   // A past run's review or card is shown: the panel and strip follow that run (D-307).
-  const pastRun = shownDoc && shownDoc.entry.kind !== "view" ? shownDoc.entry.run : null;
+  const docRun = shownDoc && shownDoc.entry.kind !== "view" ? shownDoc.entry.run : null;
+  const pastRun = docRun ?? homeRun;
   const pastFeed = useRunMessages(pastRun);
   // Entering a past run's review opens Landing and the strip's Feed; leaving restores both.
   const beforeReview = useRef<{ panel: PanelTabId; strip: StripTabId } | null>(null);
@@ -520,6 +523,13 @@ export function App() {
           )
         }
       />
+      <WorkLine
+        accepted={acceptedCount}
+        total={taskRecords.length}
+        passed={taskRecords.filter((r) => r.chain.some((e) => e.entry.entry === "receipt" && e.entry.accepted === true)).length}
+        merged={taskRecords.filter((r) => stageSteps(r, git).some((s) => s.key === "integration" && s.state !== "off")).length}
+        onOpen={() => setPanelTab("work")}
+      />
       <SeatRows
         seats={seats}
         panes={fleet.panes}
@@ -531,13 +541,6 @@ export function App() {
         suspensions={fleet.suspensions}
         onOpenSeat={openSeat}
         onOpenTask={openTask}
-      />
-      <WorkLine
-        accepted={acceptedCount}
-        total={taskRecords.length}
-        passed={taskRecords.filter((r) => r.chain.some((e) => e.entry.entry === "receipt" && e.entry.accepted === true)).length}
-        merged={taskRecords.filter((r) => stageSteps(r, git).some((s) => s.key === "integration" && s.state !== "off")).length}
-        onOpen={() => setPanelTab("work")}
       />
     </div>
   );
@@ -699,7 +702,7 @@ export function App() {
       <CentreTop
         title={started && !homeShown ? runTitle : (fleet.config?.target ?? "fLeetor")}
         id={started && !homeShown ? (running?.started_ms ? `run ${hhmm(running.started_ms)}` : undefined) : homeMeta(fleet.config?.target_path, runs.runs)}
-        docSlot={pastRun ? setDocSlot : undefined}
+        docSlot={docRun ? setDocSlot : undefined}
         lead={frame.state.sbOff && <PanelIcon side="left" onClick={() => frame.toggle("sbOff")} label="Show sidebar (⌘B)" />}
         actions={
           <>
@@ -848,7 +851,7 @@ export function App() {
               project={fleet.config?.target}
               runs={runs.runs}
               liveTitle={runTitle}
-              shownRun={pastRun ?? undefined}
+              shownRun={docRun ?? undefined}
               taskCount={started ? taskRecords.length : 0}
               onOpenRun={continueLineage}
               usage={usage.length > 0 ? usage.map((u) => <UsageRow key={u.harness} u={u} />) : undefined}
@@ -864,7 +867,7 @@ export function App() {
                 ) : needs.length > 0 ? (
                   <span className="rtop__need">{needs.length} need you</span>
                 ) : (
-                  <span className="rtop__calm">{!started ? "No fleet" : !needsLoaded ? "Checking…" : needsError ? "Couldn’t check" : "Nothing waiting on you"}</span>
+                  <span className="rtop__calm">{!started ? "Not started" : !needsLoaded ? "Checking…" : needsError ? "Couldn’t check" : "Nothing waiting on you"}</span>
                 )
               }
               limits={started && !pastRun ? <LimitsLine limits={order?.body.limits} startedMs={running?.started_ms} now={now} /> : undefined}
