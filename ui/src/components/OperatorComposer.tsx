@@ -138,7 +138,7 @@ export function OperatorComposer({ replyTo, fixedTarget, roster = ROSTER }: Oper
         }}
       />
       <button className="composer__send" type="submit" disabled={busy || !text.trim()}>
-        {busy ? "sending…" : "send"}
+        {busy ? "Sending…" : "Send"}
       </button>
       {sent && (
         <span className={`composer__result ${sent.ok ? "" : "composer__result--bad"}`}>

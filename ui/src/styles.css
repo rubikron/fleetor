@@ -3331,3 +3331,27 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .ig-grid { background: var(--row); }
 .ig-grid > :first-child > .ig-br, .ig-grid > .ig-br:first-child { border-top: 0; }
 .ig-sec b { font-weight: 500; }
+
+/* ---- the sweep's Feed and chrome findings (D-466) ---- */
+/* The Feed's cards, inbox and composer share the column's content edges. */
+.events-view > .feed--messages { padding-inline: 0; }
+.events-view > .inbox { padding-inline: 0; }
+.events-view > .composer { padding-inline: 1.3125rem; background: none; }
+.bbody > .events-view > .composer { padding-inline: 0.889rem; }
+/* A card sits on the row surface; the composer's boxes are fields. */
+.msg { background: var(--row); }
+.composer__target, .composer__input { background: var(--field); border-color: var(--border-field); }
+/* Send stays filled at rest, like the chat's. */
+.composer__send, .composer__send:disabled { background: var(--accent); color: var(--on-accent); border-color: transparent; opacity: 1; }
+/* The limits line is words in sans, its figures tabular. */
+.limitline { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+/* Suspend drops its seat's name where the bar is tight; the tab on screen still names it. */
+.ctop { container-type: inline-size; }
+.ctop .btn:has(> .ctop__seat) { gap: 0.28em; } /* a word space, not the icon gap */
+@container (max-width: 36rem) { .ctop__seat { display: none; } }
+/* A narrow panel puts a row's buttons under its text, not beside it. */
+.overview { container-type: inline-size; }
+@container (max-width: 25rem) {
+  .need { grid-template-columns: 3.5556rem minmax(0, 1fr); }
+  .need__acts { grid-column: 2; margin: var(--grid-1) 0 0; justify-content: flex-start; }
+}
