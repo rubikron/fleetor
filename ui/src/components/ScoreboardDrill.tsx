@@ -37,7 +37,7 @@ function TaskItem({ line, onOpen }: { line: SetupTaskLine; onOpen?: (task: numbe
       ) : (
         <span className="sb-dr__title">{line.title}</span>
       )}
-      <span className="pill pill--quiet">{OUTCOME[line.outcome]}</span>
+      <span className={`sb-dr__out sb-dr__out--${line.outcome}`}>{OUTCOME[line.outcome]}</span>
     </li>
   );
 }

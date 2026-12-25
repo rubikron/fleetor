@@ -12,18 +12,18 @@ function clock(ms: number, now: Date): string {
   return d.toDateString() === now.toDateString() ? hm : `${d.toLocaleDateString([], { month: "short", day: "numeric" })}, ${hm}`;
 }
 
-function Row({ k, v, aware }: { k: string; v: string; aware?: boolean }) {
+function Row({ k, v, tone, mono }: { k: string; v: string; tone?: "aware" | "needs-you"; mono?: boolean }) {
   return (
     <div className="lp__r">
-      <span>{k}</span>
-      <span className={`lp__v${aware ? " rv-aware" : ""}`}>{v}</span>
+      <span className={mono ? "lp__k rv-mono" : "lp__k"}>{k}</span>
+      <span className={`lp__v${tone ? ` lp__v--${tone}` : ""}`}>{v}</span>
     </div>
   );
 }
 
 function conflicts(land: LandState | null): string | null {
   if (!land) return "checking…";
-  if (land.state === "ready" || land.state === "nothing" || land.state === "landed") return "none";
+  if (land.state === "ready" || land.state === "nothing") return "none";
   if (land.state === "refused" && land.conflict) return n(land.paths.length, "file");
   return null;
 }
@@ -51,12 +51,12 @@ export function LandingPanel({
         <h4>Worker branches</h4>
         {trace.workers.length === 0 && <span className="lp__none">No worker branches.</span>}
         {trace.workers.map((w) => (
-          <div key={w.pane} className="lp__r">
-            <span className="lp__v">{w.pane}</span>
-            <span className="lp__v">
-              {w.commits === null ? "commits unknown" : n(w.commits, "commit")} · {n(w.receipts, "receipt")}
-            </span>
-          </div>
+          <Row
+            key={w.pane}
+            k={w.pane}
+            mono
+            v={`${w.commits === null ? "commits unknown" : n(w.commits, "commit")} · ${n(w.receipts, "receipt")}`}
+          />
         ))}
       </section>
       <div className="lp__down">↓ orch merges</div>
@@ -68,7 +68,7 @@ export function LandingPanel({
           <Row k="commits" v={trace.commits === null ? "unknown" : String(trace.commits)} />
         )}
         <Row k="receipts passed" v={`${trace.receipts_passed} of ${trace.receipts}`} />
-        {check && <Row k="order's check" v={check.outcome === "passed" ? "passed" : "not run"} aware={check.outcome !== "passed"} />}
+        {check && <Row k="order's check" v={check.outcome === "passed" ? "passed" : "not run"} tone={check.outcome === "passed" ? undefined : "aware"} />}
       </section>
       <div className="lp__down">↓ you land</div>
       <section className="lp__box">
@@ -80,7 +80,15 @@ export function LandingPanel({
             <Row k="untouched since" v={`${short(trace.into_tip)}${trace.into_at_ms ? ` · ${clock(trace.into_at_ms, now)}` : ""}`} />
           )
         )}
-        {predicted && <Row k="conflicts predicted" v={predicted} />}
+        {predicted && <Row k="conflicts predicted" v={predicted} tone={land?.state === "refused" ? "needs-you" : undefined} />}
+        {land?.state === "refused" && land.conflict && (
+          <ul className="lp__paths">
+            {land.paths.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        )}
+        {land?.state === "unavailable" && <span className="lp__none">{land.why}</span>}
       </section>
     </div>
   );
