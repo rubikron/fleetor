@@ -191,8 +191,9 @@ document.addEventListener("DOMContentLoaded", () => {
     fleet_worker_hosts: () => 11,
     fleet_seat_picks: () => ({}),
     // `needs=hang`: the first fetch never answers, so the panel shows loading (D-461).
+    // `stopfirst=1`: the cap's first choice stops the block, so Enter must skip it (D-462).
     // `needs=fail`: the fetch is refused, so the panel shows the error row (D-461).
-    needs_you_open: () => q.get("needs") === "fail" ? Promise.reject(new Error("the hub socket is closed")) : q.get("needs") === "hang" ? new Promise(() => {}) : (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: 1 }] : []),
+    needs_you_open: () => q.get("needs") === "fail" ? Promise.reject(new Error("the hub socket is closed")) : q.get("needs") === "hang" ? new Promise(() => {}) : (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: q.get("stopfirst") ? [{ id: "stop", label: "Stop block 3" }, { id: "raise-60", label: "Raise to $60" }] : [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: 1 }] : []),
     // `resolve=fail|hang`: a row's action fails with the hub's reason, or stays busy (D-461).
     needs_you_resolve: () => {
       if (q.get("resolve") === "fail") throw new Error("the cap was already raised");

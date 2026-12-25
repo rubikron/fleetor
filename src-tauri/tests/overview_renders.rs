@@ -262,3 +262,32 @@ fn every_row_takes_focus_from_j_and_k_and_a_seat_row_names_its_seat() {
         "the row ring sits inside the row"
     );
 }
+
+/// Enter never fires a main action that stops or discards work (D-462): the button
+/// says so, the key handler skips it, and a safe main action carries no such mark.
+#[test]
+fn a_destructive_main_action_is_marked_so_enter_skips_it() {
+    let Some(all) = rendered() else { return };
+    let stop = markup(&all, "stop_first");
+    assert!(
+        stop.contains("class=\"btn btn--primary\" data-destructive=\"true\">Stop block 3<"),
+        "{stop}"
+    );
+    let raise = markup(&all, "strip");
+    assert!(!raise.contains("data-destructive=\"true\">Raise"), "{raise}");
+    let keys = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/src/shell/useRowKeys.ts"),
+    )
+    .expect("hook reads");
+    assert!(keys.contains("main.dataset.destructive"), "Enter checks the mark");
+    let css = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/src/styles.css"),
+    )
+    .expect("css reads");
+    assert!(
+        css.contains(
+            ".need--urgent:focus-visible { outline-offset: calc(-1 * var(--grid-1) - 0.1667rem); }"
+        ),
+        "an urgent row's ring sits inside its outline"
+    );
+}

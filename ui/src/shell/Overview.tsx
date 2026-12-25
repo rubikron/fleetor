@@ -92,6 +92,7 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
             key={c.id}
             type="button"
             className={c === item.choices[0] ? "btn btn--primary" : destructive(c.id) ? "btn btn--danger" : "btn"}
+            data-destructive={destructive(c.id) || undefined}
             onClick={() => act.onResolve(item, c.id)}
           >
             {c.label}

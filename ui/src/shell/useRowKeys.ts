@@ -51,7 +51,8 @@ export function useRowKeys(onReply: (pane: PaneId) => void): void {
       if (!here || e.target !== here) return;
       if (e.key === "Enter") {
         const main = mainAction(here);
-        if (!main || here.querySelector("[aria-busy='true']")) return;
+        // A main action that stops or discards work takes a click, never one key.
+        if (!main || main.dataset.destructive || here.querySelector("[aria-busy='true']")) return;
         e.preventDefault();
         main.click();
       } else if (key === "r" && here.dataset.seat) {

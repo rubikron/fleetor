@@ -88,6 +88,9 @@ console.log(
       fb_done: renderToStaticMarkup(<NeedsYouStrip items={[]} act={act} resolved={[{ item: LIMIT, text: "Raise to $60 · recorded" }]} />),
       fb_error: renderToStaticMarkup(<NeedsYouStrip items={[LIMIT]} act={act} error="the hub refused the action" />),
       fb_error_empty: renderToStaticMarkup(<NeedsYouStrip items={[]} act={act} error="Couldn’t read what needs you: closed" />),
+      stop_first: renderToStaticMarkup(
+        <NeedsYouStrip items={[{ ...LIMIT, choices: [{ id: "stop", label: "Stop block 3" }, { id: "raise-60", label: "Raise to $60" }] }]} act={act} />,
+      ),
       plans: PLANS.map((i) => ({ key: i.key, text: i.text, detail: i.detail, seat: i.seat })),
       plan_strip: renderToStaticMarkup(<NeedsYouStrip items={PLANS} act={act} />),
       overlap_seats: renderToStaticMarkup(
