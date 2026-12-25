@@ -30,6 +30,7 @@
   /* Signals are text colours only (D-310). Needs-you always carries words (D-258). */
   --needs-you: #ffa057;
   --needs-you-wash: transparent; /* D-310: no tinted fills; kept so old rules resolve, removed once unused */
+  --needs-you-edge: color-mix(in srgb, var(--needs-you) 45%, transparent); /* the thin outline around an urgent item (D-310) */
   --aware: #d4b24c;
   --aware-wash: transparent;
   --passed: var(--fg); /* passed states are ink, not green (D-382) */
