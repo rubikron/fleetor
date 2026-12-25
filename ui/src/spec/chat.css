@@ -49,3 +49,8 @@
 .chat-input__row { gap: calc(6rem / 18); margin-top: calc(10rem / 18); }
 .chat-input__seat { font-size: calc(12.5rem / 18); }
 .chat-input__draftnote { flex: none; font-size: calc(11.5rem / 18); margin-bottom: calc(6rem / 18); }
+/* the `/` menu (D-316), in the app's menu look, above the composer */
+.chat-input__frame { position: relative; }
+.chat-input__frame .chat-input__slash { position: absolute; left: 0; right: 0; bottom: calc(100% + 6rem / 18); max-height: calc(260rem / 18); }
+.chat-input__slash-name { flex: none; min-width: calc(110rem / 18); font-size: calc(12.5rem / 18); }
+.chat-input__slash-about { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fg-mute); }

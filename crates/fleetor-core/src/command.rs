@@ -76,7 +76,9 @@ impl Command {
         command: impl AsRef<str>,
         why: impl AsRef<str>,
     ) -> Result<Self, String> {
-        let command = check_command(command.as_ref())?;
+        // The allowlist bounds what a pane may run in another pane. The operator's own
+        // typing is not bounded by it (D-316): it is their terminal and their plan.
+        let command = check_command(command.as_ref(), from != PaneId::Operator)?;
         let why = check_why(why.as_ref())?;
         Ok(Self {
             id: crate::ids::new_id("cmd"),
@@ -139,7 +141,7 @@ fn command_word(command: &str) -> &str {
 /// Trim, then check: non-empty, control-free, slash-prefixed, allowlisted. Each
 /// refusal is a sentence the sending model reads on its own stderr and can act
 /// on, so each says what is allowed rather than only what was wrong.
-fn check_command(raw: &str) -> Result<String, String> {
+fn check_command(raw: &str, listed_only: bool) -> Result<String, String> {
     let command = raw.trim();
     if command.is_empty() {
         return Err(format!("a command cannot be empty — {}", allowed()));
@@ -158,7 +160,7 @@ fn check_command(raw: &str) -> Result<String, String> {
             allowed()
         ));
     }
-    if !ALLOWED_COMMANDS.contains(&command_word(command)) {
+    if listed_only && !ALLOWED_COMMANDS.contains(&command_word(command)) {
         return Err(format!(
             "`{}` is not an allowed command — {}",
             command_word(command),
@@ -195,6 +197,16 @@ mod tests {
     /// The allowlist is matched on the command *word*, so arguments are free —
     /// which matters, because `/compact <what to keep>` is the form both briefs
     /// teach and the form that bypasses CC's menu ranking entirely.
+    #[test]
+    fn the_operator_may_run_any_slash_command_with_its_arguments() {
+        let cmd =
+            Command::new(PaneId::Operator, PaneId::Orch, "/model sonnet", "typed by the operator")
+                .expect("the operator is not bound by the allowlist");
+        assert_eq!(cmd.keystrokes(), "/model sonnet");
+        assert!(Command::new(PaneId::Orch, PaneId::Worker(1), "/model sonnet", "why").is_err());
+        assert!(Command::new(PaneId::Operator, PaneId::Orch, "not a command", "why").is_err());
+    }
+
     #[test]
     fn an_allowed_command_keeps_its_arguments() {
         let cmd = make("/compact focus on the current task").expect("allowed");

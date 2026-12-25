@@ -2849,8 +2849,79 @@ fn operator_op(target: &str, text: &str) -> Result<Op, String> {
     match target.trim() {
         TARGET_ALL => Ok(Op::Broadcast { text }),
         TARGET_REPLY => Ok(Op::Reply { text }),
-        name => Ok(Op::Send { to: name.parse::<PaneId>().map_err(|e| e.to_string())?, text }),
+        name => {
+            let to = name.parse::<PaneId>().map_err(|e| e.to_string())?;
+            // A slash command typed in the chat runs in that seat's terminal, unframed (D-316).
+            if is_slash_command(&text) {
+                Ok(Op::Cmd { to, command: text, why: OPERATOR_TYPED.to_string() })
+            } else {
+                Ok(Op::Send { to, text })
+            }
+        }
     }
+}
+
+const OPERATOR_TYPED: &str = "typed by the operator";
+
+/// A slash command the target folder defines itself, for the chat's `/` menu (D-316).
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct SlashItem {
+    name: String,
+    /// `skill` or `command`.
+    kind: &'static str,
+    about: Option<String>,
+}
+
+/// The folder's own skills (`.claude/skills/<name>/SKILL.md`) and commands
+/// (`.claude/commands/<name>.md`). Every seat's checkout carries them.
+#[tauri::command]
+pub fn fleet_slash_items(state: State<'_, FleetState>) -> Result<Vec<SlashItem>, String> {
+    let target = {
+        let guard = state.0.lock().map_err(|e| e.to_string())?;
+        let Some(fleet) = guard.as_ref() else { return Ok(Vec::new()) };
+        fleet.target.get()
+    };
+    Ok(project_slash_items(&target))
+}
+
+fn project_slash_items(target: &std::path::Path) -> Vec<SlashItem> {
+    let mut out = Vec::new();
+    let dot = target.join(".claude");
+    for (dir, kind) in [("skills", "skill"), ("commands", "command")] {
+        let Ok(entries) = std::fs::read_dir(dot.join(dir)) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let (name, file) = if kind == "skill" {
+                (entry.file_name().to_string_lossy().into_owned(), path.join("SKILL.md"))
+            } else {
+                let Some(stem) =
+                    path.file_stem().filter(|_| path.extension().is_some_and(|e| e == "md"))
+                else {
+                    continue;
+                };
+                (stem.to_string_lossy().into_owned(), path.clone())
+            };
+            let Ok(text) = std::fs::read_to_string(&file) else { continue };
+            let about = text
+                .lines()
+                .find_map(|l| l.strip_prefix("description:"))
+                .map(|d| d.trim().trim_matches('"').chars().take(120).collect::<String>())
+                .filter(|d| !d.is_empty());
+            out.push(SlashItem { name, kind, about });
+        }
+    }
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    out
+}
+
+/// `/word` or `/word args`, where the word holds no second slash: a path like
+/// `/Users/me/file` stays a message.
+fn is_slash_command(text: &str) -> bool {
+    let Some(rest) = text.strip_prefix('/') else { return false };
+    let word = rest.split_whitespace().next().unwrap_or("");
+    word.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        && word.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | ':'))
+        && !text.contains('\n')
 }
 
 /// The hub's answer in the operator's words. Pure, and separate from
@@ -4125,6 +4196,24 @@ mod tests {
         );
         assert_eq!(operator_op("all", "stop").unwrap(), Op::Broadcast { text: "stop".into() });
         assert_eq!(operator_op("reply", "yes").unwrap(), Op::Reply { text: "yes".into() });
+    }
+
+    /// A slash command typed in the chat is a command op; a path is still a message (D-316).
+    #[test]
+    fn a_slash_command_from_the_composer_runs_in_the_terminal() {
+        assert_eq!(
+            operator_op("orch", "/model sonnet").unwrap(),
+            Op::Cmd {
+                to: PaneId::Orch,
+                command: "/model sonnet".into(),
+                why: OPERATOR_TYPED.into()
+            }
+        );
+        assert_eq!(
+            operator_op("orch", "/Users/me/notes.md is the file").unwrap(),
+            Op::Send { to: PaneId::Orch, text: "/Users/me/notes.md is the file".into() }
+        );
+        assert_eq!(operator_op("all", "/clear").unwrap(), Op::Broadcast { text: "/clear".into() });
     }
 
     /// An empty body would be typed into a live terminal as a bare newline — a

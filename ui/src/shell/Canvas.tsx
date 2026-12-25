@@ -26,7 +26,8 @@ function LiveSeat({ pane, modes, label, suspended }: { pane: PaneId; modes: Pane
   // A sent message shows at once and gives way when the transcript carries it (D-483).
   const [sent, setSent] = useState<{ id: string; text: string; seen: number }[]>([]);
   const mine = chat.items.filter((i) => i.kind === "typed" || (i.kind === "fleet" && i.from === OPERATOR)).length;
-  const pending = sent.filter((m) => mine <= m.seen);
+  // A slash command never enters the transcript as a message: its bubble stays until anything else does.
+  const pending = sent.filter((m) => (m.text.startsWith("/") ? chat.items.length <= m.seen : mine <= m.seen));
   const items = pending.length ? [...chat.items, ...pending.map((m) => ({ id: m.id, kind: "typed" as const, text: m.text }))] : chat.items;
   return (
     <section className="seat-view" aria-label={pane}>
@@ -50,7 +51,9 @@ function LiveSeat({ pane, modes, label, suspended }: { pane: PaneId; modes: Pane
       {suspended ? (
         <p className="seat-view__suspended">{pane} is suspended. Resume it to send it a message.</p>
       ) : (
-        <ChatInput pane={pane} label={label} onSent={(text) => setSent((l) => [...l.filter((m) => mine <= m.seen), { id: `sent-${Date.now()}`, text, seen: mine + l.filter((m) => mine <= m.seen).length }])} />
+        <ChatInput pane={pane} label={label} onSent={(text) =>
+            setSent(() => [...pending, { id: `sent-${Date.now()}`, text, seen: text.startsWith("/") ? chat.items.length : mine + pending.filter((m) => !m.text.startsWith("/")).length }])
+          } />
       )}
     </section>
   );

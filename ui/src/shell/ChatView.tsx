@@ -7,6 +7,8 @@ import { sendAsOperator } from "../fleet/api";
 import { useDraft } from "../fleet/composerDraft";
 import { turnOpen, type ShownItem } from "../fleet/chat";
 import { OPERATOR, type PaneId } from "../fleet/types";
+import { fetchSlashItems, type SlashItem } from "../fleet/api";
+import { builtinCommands, slashQuery, type SlashCommand } from "./slashCommands";
 
 /// No update for this long during an open turn offers the terminal.
 export const QUIET_HINT_MS = 40_000;
@@ -142,6 +144,32 @@ export function ChatInput({ pane, label, onSent }: { pane: PaneId; label?: strin
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [origin, setOrigin] = useState<string | null>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
+  // The `/` menu (D-316): the harness's common commands and the folder's own.
+  const [own, setOwn] = useState<SlashItem[]>([]);
+  const [at, setAt] = useState(0);
+  const [shut, setShut] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fetchSlashItems()
+      .then((items) => live && setOwn(items))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [pane]);
+  const query = shut ? null : slashQuery(text);
+  const all: SlashCommand[] = [
+    ...own.map((i) => ({ name: i.name, about: i.about ?? (i.kind === "skill" ? "A skill in this folder" : "A command in this folder"), arg: true })),
+    ...builtinCommands(label),
+  ];
+  const matches = query === null ? [] : all.filter((c) => c.name.toLowerCase().startsWith(query.toLowerCase()));
+  const shown = Math.min(at, Math.max(0, matches.length - 1));
+  const choose = (c: SlashCommand) => {
+    if (c.arg) {
+      setText(`/${c.name} `);
+      boxRef.current?.focus();
+    } else void send(`/${c.name}`);
+  };
   useDraft(pane, (draft, from) => {
     setText(draft);
     setOrigin(from ?? null);
@@ -163,8 +191,8 @@ export function ChatInput({ pane, label, onSent }: { pane: PaneId; label?: strin
     }
   }, [text]);
 
-  async function send() {
-    const body = text.trim();
+  async function send(typed: string = text) {
+    const body = typed.trim();
     if (!body || busy) return;
     setBusy(true);
     try {
@@ -193,6 +221,27 @@ export function ChatInput({ pane, label, onSent }: { pane: PaneId; label?: strin
       }}
     >
       <div className="chat-input__frame">
+        {matches.length > 0 && (
+          <ul className="menu__list chat-input__slash" role="listbox" aria-label="Commands">
+            {matches.map((c, i) => (
+              <li key={c.name} role="presentation">
+                <div
+                  role="option"
+                  aria-selected={i === shown}
+                  className={`menu__opt${i === shown ? " menu__opt--active" : ""}`}
+                  onPointerMove={() => setAt(i)}
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    choose(c);
+                  }}
+                >
+                  <span className="chat-input__slash-name mono">/{c.name}</span>
+                  <span className="chat-input__slash-about">{c.about}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
         {origin && <div className="chat-input__draftnote">{origin}</div>}
         <textarea
           ref={boxRef}
@@ -202,10 +251,30 @@ export function ChatInput({ pane, label, onSent }: { pane: PaneId; label?: strin
           placeholder={`Message ${pane}…`}
           onChange={(e) => {
             setText(e.target.value);
+            setAt(0);
+            setShut(false);
             if (!e.target.value) setOrigin(null);
             if (note) setNote(null);
           }}
           onKeyDown={(e) => {
+            if (matches.length > 0) {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setAt((shown + (e.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length);
+                return;
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setShut(true);
+                return;
+              }
+              if ((e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) || e.key === "Tab") {
+                e.preventDefault();
+                choose(matches[shown]);
+                return;
+              }
+            }
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               void send();

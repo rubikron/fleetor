@@ -262,6 +262,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-313](D-313.md) | launch | amended by D-314, D-483 | a focused overview row's ring takes the urgent outline's shape and is always closed; a busy action shows on its button; busy and success never change a row's height; the Stop card reads top to bottom |
 | [D-314](D-314.md) | launch | amended by D-483 | the seat strip's left edge lands on a whole tab with no fade; the urgent outline and row ring sit 4px in on every side; Integration and Landing rows follow the overview's row pattern; the palette's cut row fades |
 | [D-315](D-315.md) | launch | alive | New fleet picks a seat's harness and model in one menu; one menu sets every worker; the prototype is changed with it |
+| [D-316](D-316.md) | launch | alive | a slash command typed in a seat's chat runs in that seat's terminal; the operator is not bound by the panes' allowlist; the composer has a / menu |
 | [D-320](D-320.md) | WP-41 | alive | a task needs only an outcome; its owner comes only from a claim (`--to` is gone); a task may carry a kill criterion, and a release says when it tripped |
 | [D-321](D-321.md) | WP-41 | alive | `fleet done` sends orch one line; the full receipt (check, exit, branch, commit, output tail) lives only on the task |
 | [D-322](D-322.md) | WP-41 | alive | a claim is `fleet task take <n> --files … --approach … [--out …]`: it records the owner and the declared files, then broadcasts one backbrief; `fleet task overlap` reads who else holds those files |

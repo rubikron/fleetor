@@ -186,6 +186,16 @@ export function sendAsOperator(target: PaneId | "all" | "reply", text: string): 
   return invoke<OperatorSend>("fleet_send", { target, text });
 }
 
+/// The folder's own skills and commands, for the chat's `/` menu (D-316).
+export interface SlashItem {
+  name: string;
+  kind: "skill" | "command";
+  about: string | null;
+}
+export function fetchSlashItems(): Promise<SlashItem[]> {
+  return invoke<SlashItem[]>("fleet_slash_items");
+}
+
 // --- panes --------------------------------------------------------------------
 
 /// Spawn one pane's `claude` under a pty. Spends tokens — every caller is behind

@@ -121,6 +121,7 @@ document.addEventListener("DOMContentLoaded", () => {
     fleet_task: () => "ok",
     fleet_task_timeline: (a) => (launched ? fx.timeline[a.task] || [] : []),
     fleet_send: () => ({ outcome: "accepted", id: "x" }),
+    fleet_slash_items: () => [{ name: "ship-check", kind: "skill", about: "Run the checks before a release" }],
     // `&reload=1`: the webview reloaded mid-run; the fleet is already up (D-454).
     fleet_current: () => {
       if (!q.get("reload")) return null;
@@ -645,6 +646,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (q.get("scroll")) {
       await wait(500);
       document.querySelector(".rv-body").scrollTop = 1e6;
+    }
+    // `typed=<text>`: that text in the chat's composer, unsent (D-316's `/` menu with `typed=/`).
+    if (q.get("typed")) {
+      const box = await until(() => document.querySelector(".seat-view:not(.is-hidden) .chat-input__box, .chat-input__box"), "the composer");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(box, q.get("typed"));
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+      await wait(300);
     }
     if (q.get("ptab")) (await until(() => byText(".ptab", q.get("ptab")) || [...document.querySelectorAll(".ptab")].find((e) => e.textContent.startsWith(q.get("ptab"))), "the panel tab " + q.get("ptab"))).click();
     if (q.get("shelveask")) (await until(() => byText(".order__foot button", "Shelve"), "Shelve")).click();
