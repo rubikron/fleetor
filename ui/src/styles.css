@@ -3175,3 +3175,54 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .seats__note { margin: var(--grid-1) var(--grid-2) 0; font-size: var(--t-meta); }
 /* Mono is for numbers and ids only. */
 .side__totals-text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+
+/* ---- The command palette (D-460): New fleet's dialog surface, rows of label and muted hint ---- */
+.cp-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-sheet) + 20);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 18vh;
+  background: var(--dialog-scrim);
+}
+.cp {
+  width: min(33.3333rem, calc(100% - 2rem));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.cp__input {
+  height: var(--grid-4);
+  margin: var(--grid-1);
+  padding: 0 var(--grid-1);
+  background: var(--field);
+  border: 1px solid var(--border-field);
+  border-radius: var(--radius);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--t-body);
+}
+.cp__input::placeholder { color: var(--fg-mute); }
+.cp__input:focus { border-color: var(--focus-ring); outline: none; }
+.cp__list { list-style: none; margin: 0; padding: 0 var(--grid-1) var(--grid-1); max-height: calc(10 * var(--grid-4)); overflow-y: auto; }
+.cp__row {
+  height: var(--grid-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--grid-2);
+  padding: 0 var(--grid-1);
+  border-radius: var(--radius);
+  font-size: var(--t-body);
+  color: var(--fg);
+  cursor: pointer;
+}
+.cp__row[aria-selected="true"] { background: var(--hover); }
+.cp__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp__hint { flex: none; color: var(--fg-mute); font-size: var(--t-small); }
+.cp__none { margin: 0; padding: 0 var(--grid-2) var(--grid-2); color: var(--fg-mute); font-size: var(--t-body); }
