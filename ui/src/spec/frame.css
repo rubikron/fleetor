@@ -27,6 +27,8 @@
 .ctop { height: calc(40rem / 18); gap: calc(10rem / 18); padding: 0 calc(12rem / 18); background: var(--canvas); }
 .ctop__title { font-size: calc(14rem / 18); font-weight: 500; }
 .ctop__id { font-size: calc(12rem / 18); }
+/* the fleet's title beside "Share card" is prose: sans (D-468) */
+.ctop__meta { font-family: var(--sans); font-variant-numeric: tabular-nums; }
 .ctop__doc { gap: calc(10rem / 18); }
 .ctop .btn.btn--danger { border-color: var(--border-control); color: var(--fg); }
 
