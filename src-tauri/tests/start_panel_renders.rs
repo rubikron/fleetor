@@ -57,7 +57,7 @@ fn a_dirty_folder_gets_the_plain_note_and_still_starts() {
     let Some(all) = rendered() else { return };
     let m = markup(&all, "dirty");
     assert!(
-        m.contains("<b>2 uncommitted changes</b> stay in this folder. The fleet starts from your last commit <code>a3f9c21</code>."),
+        m.contains("This folder has 2 uncommitted changes. The fleet starts from your last commit <code>a3f9c21</code>; your edits stay here."),
         "{m}"
     );
     assert!(!start_tag(&m).contains("disabled"), "not a blocker:\n{m}");

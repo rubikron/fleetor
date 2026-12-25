@@ -177,7 +177,7 @@ function Network({
     <div className="nf__sect">
       <div className="nf__lbl">Network for workers</div>
       <p className="nf__dim">
-        Package registries{registries ? ` (${registries} hosts)` : ""} and each harness&rsquo;s API
+        Package registries and each harness&apos;s API{registries ? ` (${registries} hosts)` : ""}
         {hosts.length > 0 ? ", plus:" : "."}
       </p>
       {hosts.length > 0 && (
@@ -419,7 +419,7 @@ export function NewFleetDialog({
       <div className="nf__blk">
         <div className="nf__fl">
           <span>
-            Name <span className="nf__opt">optional</span>
+            Name <span className="nf__opt">[Optional]</span>
           </span>
         </div>
         <label className="nf__dd">
@@ -438,7 +438,7 @@ export function NewFleetDialog({
               <button aria-label="one fewer worker" disabled={workers <= 1} onClick={() => pickers.setWorkerCount(workers - 1)}>
                 −
               </button>
-              <b className="mono">{workers}</b>
+              <b>{workers}</b>
               <button aria-label="one more worker" disabled={workers >= SEAT_CEILING} onClick={() => pickers.setWorkerCount(workers + 1)}>
                 +
               </button>
@@ -498,19 +498,16 @@ export function NewFleetDialog({
         </div>
       )}
 
-      {config && folder && !folderError && config.dirty > 0 && (
+      {config && folder && !folderError && !launching && config.dirty > 0 && (
         <p className="nf__dirty">
-          <b>
-            {config.dirty} uncommitted change{config.dirty === 1 ? "" : "s"}
-          </b>{" "}
-          stay in this folder. The fleet starts from your last commit
+          This folder has {config.dirty} uncommitted change{config.dirty === 1 ? "" : "s"}. The fleet starts from your last commit
           {config.head ? (
             <>
               {" "}
               <code>{config.head}</code>
             </>
           ) : null}
-          .
+          ; your edits stay here.
         </p>
       )}
 
