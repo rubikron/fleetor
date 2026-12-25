@@ -3251,3 +3251,6 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .cp__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp__hint { flex: none; color: var(--fg-mute); font-size: var(--t-small); }
 .cp__none { margin: 0; padding: 0 var(--grid-2) var(--grid-2); color: var(--fg-mute); font-size: var(--t-body); }
+/* the overview's rows take focus from j and k (D-462): the ring sits inside the row */
+:where(.need, .seat):focus-visible { outline: 1px solid var(--focus-ring); outline-offset: calc(-1 * var(--grid-1)); border-radius: calc(var(--radius) + var(--grid-1)); }
+.need--urgent:focus-visible { outline-offset: calc(-1 * var(--grid-1) - 0.1667rem); } /* inside the urgent outline (D-462) */

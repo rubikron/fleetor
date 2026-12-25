@@ -191,8 +191,9 @@ document.addEventListener("DOMContentLoaded", () => {
     fleet_worker_hosts: () => 11,
     fleet_seat_picks: () => ({}),
     // `needs=hang`: the first fetch never answers, so the panel shows loading (D-461).
+    // `stopfirst=1`: the cap's first choice stops the block, so Enter must skip it (D-462).
     // `needs=fail`: the fetch is refused, so the panel shows the error row (D-461).
-    needs_you_open: () => q.get("needs") === "fail" ? Promise.reject(new Error("the hub socket is closed")) : q.get("needs") === "hang" ? new Promise(() => {}) : (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: 1 }] : []),
+    needs_you_open: () => q.get("needs") === "fail" ? Promise.reject(new Error("the hub socket is closed")) : q.get("needs") === "hang" ? new Promise(() => {}) : (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: q.get("stopfirst") ? [{ id: "stop", label: "Stop block 3" }, { id: "raise-60", label: "Raise to $60" }] : [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: 1 }] : []),
     // `resolve=fail|hang`: a row's action fails with the hub's reason, or stays busy (D-461).
     needs_you_resolve: () => {
       if (q.get("resolve") === "fail") throw new Error("the cap was already raised");
@@ -569,6 +570,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (q.get("focusbtn")) (await until(() => document.querySelector(".need .btn"), "a row button")).focus();
     if (q.get("tipfocus")) (await until(() => document.querySelector(".seat__task:not(.seat__task--none)"), "a seat's task")).focus();
     if (q.get("stopgo")) (await until(() => byText(".btn", "Stop and review"), "Stop and review")).click();
+    // D-462: `keys=j,j,Enter` presses each key on whatever holds focus, as the operator would.
+    if (q.get("keys")) {
+      await until(() => document.querySelector(".need"), "a Needs-you row");
+      for (const key of q.get("keys").split(",")) {
+        (document.activeElement || document.body).dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+        await new Promise((r) => setTimeout(r, 60));
+      }
+    }
     if (q.get("ptab")) (await until(() => byText(".ptab", q.get("ptab")) || [...document.querySelectorAll(".ptab")].find((e) => e.textContent.startsWith(q.get("ptab"))), "the panel tab " + q.get("ptab"))).click();
     if (q.get("btab")) (await until(() => byText(".btab", q.get("btab")), "the strip tab " + q.get("btab"))).click();
     if (q.get("fold")) (await until(() => document.querySelector(".btabs .ghost"), "the fold chevron")).click();
