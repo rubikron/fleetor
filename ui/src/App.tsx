@@ -34,7 +34,7 @@ import { usePaneJump } from "./ui/usePaneJump";
 import { useWindowState } from "./ui/useWindowState";
 import { useTheme } from "./ui/useTheme";
 import { FleetPanes } from "./shell/FleetPanes";
-import { Panel, SeatView, StopConfirm, type PaneModes } from "./shell/Canvas";
+import { Panel, SeatView, StopConfirm, SuspendAsk, type PaneModes } from "./shell/Canvas";
 import { Frame, PanelIcon, useFrame } from "./shell/Frame";
 import { CentreTabs, CentreTop, homeMeta } from "./shell/Centre";
 import { BottomStrip, RightPanel, type PanelTabId, type StripTabId } from "./shell/RightPanel";
@@ -58,6 +58,7 @@ import { DocHeadSlot, Sheet, SheetsProvider, useEscapeToPop, useSheetStack, type
 import {
   killPane,
   resolveNeedsYou,
+  seatOp,
   sendAsOperator,
   setTerminalColors,
   stopFleet,
@@ -65,6 +66,7 @@ import {
   taskOp,
   type LaunchFailure,
   type LaunchSource,
+  type SeatAction,
 } from "./fleet/api";
 import { warmTheme, warmThemeLight } from "./theme";
 import { ORCH, type PaneId, type PaneStatus } from "./fleet/types";
@@ -113,6 +115,21 @@ export function App() {
   const [selectedPane, setSelectedPane] = useState<PaneId>(ORCH);
   const [unreadPanes, setUnreadPanes] = useState<Set<PaneId>>(() => new Set());
   const frame = useFrame();
+  const [suspendAsk, setSuspendAsk] = useState<PaneId | null>(null);
+  const [seatBusy, setSeatBusy] = useState(false);
+  const [seatError, setSeatError] = useState<string | null>(null);
+  // The hub's refusal text is shown as it comes ("worker-3 is already suspended").
+  const runSeatOp = (action: SeatAction) => {
+    setSeatBusy(true);
+    setSeatError(null);
+    seatOp(action)
+      .then(() => setSuspendAsk(null))
+      .catch((e) => {
+        setSeatError(String(e));
+        if (action.action === "resume") setSuspendAsk(null);
+      })
+      .finally(() => setSeatBusy(false));
+  };
   const [docSlot, setDocSlot] = useState<HTMLElement | null>(null);
   const [panelTab, setPanelTab] = useState<PanelTabId>("overview");
   const [stripTab, setStripTab] = useState<StripTabId>("activity");
@@ -470,6 +487,7 @@ export function App() {
         board={board}
         lineage={fleet.taskStore?.lineage}
         gauges={gauges}
+        suspensions={fleet.suspensions}
         onOpenSeat={openSeat}
         onOpenTask={openTask}
       />
@@ -580,6 +598,28 @@ export function App() {
     );
 
   const fleetShown = view === "fleet" && started;
+  // Suspend and resume a worker from its tab's top bar (D-335, D-458); nothing is typed into a pane (D-110).
+  const shownWorker = fleetShown && !shownDoc && selectedPane !== ORCH && !off.has(selectedPane) ? selectedPane : null;
+  const justResumed = fleet.resumed.filter((p) => attention.map[p]?.state !== "working");
+  const seatControl =
+    shownWorker && suspendAsk !== shownWorker ? (
+      fleet.suspended.includes(shownWorker) ? (
+        <button type="button" className="btn" disabled={seatBusy} onClick={() => runSeatOp({ action: "resume", pane: shownWorker })}>
+          {seatBusy ? "Resuming…" : "Resume"}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setSeatError(null);
+            setSuspendAsk(shownWorker);
+          }}
+        >
+          Suspend
+        </button>
+      )
+    ) : null;
   // Home is project scope: its own tab and the project's bar (D-307).
   const homeShown = !fleetShown && !shownDoc;
   const home = returning ? (
@@ -622,6 +662,7 @@ export function App() {
         actions={
           <>
             {zoomPercent !== 100 && <span className="ctop__id mono">{zoomPercent}%</span>}
+            {seatControl}
             {started && !stopAsk && !homeShown && (
               <button type="button" className="btn" onClick={askStop}>
                 Stop fleet
@@ -632,7 +673,20 @@ export function App() {
         trail={<PanelIcon side="right" onClick={() => frame.toggle("rpOff")} label={frame.state.rpOff ? "Show panel" : "Hide panel"} />}
       />
       <CentreTabs
-        seats={fleetShown ? roster.map((pane) => ({ pane, hint: harnessName(fleet.panes[pane]?.harness ?? ""), hot: hotSeats.has(pane) })) : []}
+        seats={
+          fleetShown
+            ? roster.map((pane) => ({
+                pane,
+                hint: fleet.suspended.includes(pane)
+                  ? "suspended"
+                  : justResumed.includes(pane)
+                    ? "resumed · acts on its next message"
+                    : harnessName(fleet.panes[pane]?.harness ?? ""),
+                hot: hotSeats.has(pane),
+                off: fleet.suspended.includes(pane),
+              }))
+            : []
+        }
         selected={fleetShown ? selectedPane : null}
         home={!fleetShown}
         onHome={() => onRail("home")}
@@ -648,13 +702,26 @@ export function App() {
         {shownDoc ? (
           <DocHeadSlot.Provider value={docSlot}>{renderDoc(shownDoc.entry)}</DocHeadSlot.Provider>
         ) : fleetShown ? (
+          <>
+            {seatError && suspendAsk === null && shownWorker === selectedPane && <p className="suspend-ask__error">{seatError}</p>}
+            {suspendAsk === selectedPane && (
+              <SuspendAsk
+                pane={selectedPane}
+                busy={seatBusy}
+                error={seatError}
+                onSuspend={(reason) => runSeatOp({ action: "suspend", pane: selectedPane, reason })}
+                onCancel={() => setSuspendAsk(null)}
+              />
+            )}
           <SeatView
             key={selectedPane}
             pane={selectedPane}
             off={off.has(selectedPane)}
+            suspended={fleet.suspended.includes(selectedPane)}
             modes={modes}
             label={[selectedPane, seatLabel(fleet.panes[selectedPane]?.harness, fleet.panes[selectedPane]?.model)].filter(Boolean).join(" · ")}
           />
+          </>
         ) : (
           home
         )}
@@ -690,7 +757,7 @@ export function App() {
               taskCount={started ? taskRecords.length : 0}
               onOpenRun={continueLineage}
               usage={usage.length > 0 ? usage.map((u) => <UsageRow key={u.harness} u={u} />) : undefined}
-              totals={started ? totalsLine(seats.length, acceptedCount, taskRecords.length, running?.started_ms, now) : undefined}
+              totals={started ? totalsLine(seats.length, acceptedCount, taskRecords.length, running?.started_ms, now, fleet.suspended.length) : undefined}
             />
           }
           centre={centre}

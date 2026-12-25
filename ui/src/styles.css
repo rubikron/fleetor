@@ -2961,12 +2961,12 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .need--fresh .need__kind::before { content: none; }
 .need__why { font-size: 0.667rem; color: var(--fg-mute); }
 .need__acts { gap: 0.333rem; }
-.frame__panel .btn { height: var(--control-h); padding: 0 0.556rem; background: transparent; border: 1px solid var(--border-control); color: var(--fg); font-size: var(--t-small); border-radius: var(--radius-sm); }
-.frame__panel .btn:hover:not(:disabled) { background: var(--raised); }
-.frame__panel .btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 500; }
+.frame__panel .btn, .suspend-ask .btn { height: var(--control-h); padding: 0 0.556rem; background: transparent; border: 1px solid var(--border-control); color: var(--fg); font-size: var(--t-small); border-radius: var(--radius-sm); }
+.frame__panel .btn:hover:not(:disabled), .suspend-ask .btn:hover:not(:disabled) { background: var(--raised); }
+.frame__panel .btn--primary, .suspend-ask .btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 500; }
 .frame__panel .btn--primary:hover:not(:disabled) { background: var(--accent); opacity: 0.9; }
 .work-line { margin: 0; font-size: var(--t-small); color: var(--fg-dim); }
-.seat { grid-template-columns: minmax(0, 1fr) 5.1rem minmax(0, 1.2fr); gap: 0.556rem; align-items: start; padding: 0.5rem 0; border-radius: 0; border-top: 1px solid var(--border); font-size: var(--t-small); }
+.seat { grid-template-columns: minmax(0, 1fr) 7.4rem minmax(0, 1.2fr); gap: 0.556rem; align-items: start; padding: 0.5rem 0; border-radius: 0; border-top: 1px solid var(--border); font-size: var(--t-small); }
 .seat:hover { background: none; }
 .seat__col { display: flex; flex-direction: column; min-width: 0; }
 .seat__name { color: var(--fg); }
@@ -2984,6 +2984,19 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .side__totals { align-items: center; }
 /* labels are sentence case and muted */
 .inbox__title, .composer__label, .inbox__outcome { text-transform: none; letter-spacing: 0; }
+
+/* ---- suspended seats (D-335, D-458): muted tabs and rows, Suspend asks in place ---- */
+.ctab--off { color: var(--fg-mute); font-style: italic; }
+.seat--off .seat__name,
+.seat--off .seat__word,
+.seat--off .seat__task { color: var(--fg-mute); }
+.suspend-ask { margin: 0.778rem 1.778rem 0; max-width: 48.9rem; align-self: center; width: calc(100% - 3.556rem); box-sizing: border-box; }
+.suspend-ask__reason { grid-column: 1; height: var(--control-h); box-sizing: border-box; padding: 0 0.556rem; background: var(--field); border: 1px solid var(--border-field); border-radius: var(--radius-sm); color: var(--fg); font: var(--t-small) var(--sans); }
+.suspend-ask__reason:focus { outline: none; border-color: var(--fg-mute); }
+.suspend-ask__error { margin: 0.444rem 1.778rem 0; font-size: var(--t-small); color: var(--error); }
+.cbody > .suspend-ask, .cbody > .suspend-ask__error { flex: none; }
+.stop-confirm { background: none; border-color: var(--border-control); } /* the spec's card: a neutral border, no fill */
+.seat-view__suspended { margin: 0 auto 1rem; padding: 0 1.778rem; max-width: 48.9rem; width: 100%; box-sizing: border-box; font-size: var(--t-small); color: var(--fg-mute); }
 
 /* ---- S1's review of #215 ---- */
 /* send stays filled at rest; it dims only where sending is impossible */

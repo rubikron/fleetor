@@ -164,6 +164,8 @@ interface SeatRowsProps {
   lineage?: string | null;
   /// Each seat's context gauge, read as "context 62%".
   gauges?: ContextGaugeMap;
+  /// Seats suspended now, with who did it (D-335).
+  suspensions?: Partial<Record<PaneId, { by: PaneId; reason: string; at?: number }>>;
   onOpenSeat: (pane: PaneId) => void;
   onOpenTask: (number: number) => void;
 }
@@ -190,7 +192,12 @@ export function overlapTags(board: TaskRecord[], lineage: string | null | undefi
 }
 
 /// Seats as the spec draws them (D-307): three two-line columns, no header row.
-export function SeatRows({ seats, panes, statuses, attention, board, lineage, gauges, onOpenSeat, onOpenTask }: SeatRowsProps) {
+const clock = (ms: number) => {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
+export function SeatRows({ seats, panes, statuses, attention, board, lineage, gauges, suspensions = {}, onOpenSeat, onOpenTask }: SeatRowsProps) {
   const overlapsOf = overlapTags(board, lineage);
   return (
     <section className="ov-section" aria-label="Seats">
@@ -205,16 +212,27 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, ga
           const file = task ? declaredFiles(task)[0] : undefined;
           const meets = overlapsOf.get(seat) ?? [];
           const context = contextOf(gauges, seat);
+          const off = suspensions[seat];
           return (
-            <li key={seat} className="seat" onClick={() => onOpenSeat(seat)}>
+            <li key={seat} className={`seat${off ? " seat--off" : ""}`} onClick={() => onOpenSeat(seat)}>
               <span className="seat__col">
                 <span className="seat__name">{seat}</span>
                 {identity && <span className="seat__sub mono">{seatLabel(identity.harness, identity.model)}</span>}
               </span>
-              <span className="seat__col">
-                <Word status={statuses[seat] ?? "idle"} attention={attention[seat]} />
-                {context && <span className="seat__sub mono">{context}</span>}
-              </span>
+              {off ? (
+                <span className="seat__col" title={off.reason}>
+                  <span className="seat__word">suspended</span>
+                  <span className="seat__sub mono">
+                    by {off.by}
+                    {off.at ? ` ${clock(off.at)}` : ""}
+                  </span>
+                </span>
+              ) : (
+                <span className="seat__col">
+                  <Word status={statuses[seat] ?? "idle"} attention={attention[seat]} />
+                  {context && <span className="seat__sub mono">{context}</span>}
+                </span>
+              )}
               <span className="seat__col">
                 {task ? (
                   <button
@@ -246,7 +264,7 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, ga
           );
         })}
       </ul>
-      <p className="seats__note">orch adds seats as the work needs them, up to 8.</p>
+      <p className="seats__note">orch adds seats as the work needs them and suspends them when it is done, up to 8.</p>
     </section>
   );
 }

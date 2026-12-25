@@ -132,7 +132,12 @@ fn a_seat_row_is_three_two_line_columns_with_no_header() {
     let w2 = row(&seats, "worker-2");
     assert_eq!(w2.matches("seat__col").count(), 3, "{w2}");
     assert!(!w2.contains("talks with"), "the spec's seat row has no partners line:\n{w2}");
-    assert!(seats.contains("orch adds seats as the work needs them, up to 8."), "{seats}");
+    assert!(
+        seats.contains(
+            "orch adds seats as the work needs them and suspends them when it is done, up to 8."
+        ),
+        "{seats}"
+    );
 }
 
 #[test]
@@ -175,4 +180,15 @@ fn a_reached_plan_limit_names_its_seats_and_reset() {
         strip.contains(">Open terminal<") && !strip.contains("Got it"),
         "a derived limit offers resolve:\n{strip}"
     );
+}
+
+#[test]
+fn a_suspended_seat_says_by_whom_and_when_with_the_reason_on_hover() {
+    let Some(all) = rendered() else { return };
+    let seats = markup(&all, "seats_suspended");
+    let w3 = row(&seats, "worker-3");
+    assert!(w3.contains("seat seat--off"), "{w3}");
+    assert!(w3.contains("title=\"its block closed\"") && w3.contains(">suspended<"), "{w3}");
+    assert!(w3.contains("by orch 14:02"), "{w3}");
+    assert!(!row(&seats, "worker-1").contains("suspended"), "{seats}");
 }

@@ -247,9 +247,9 @@ fn the_frame_has_three_columns_with_handles_that_hide_and_fold() {
 fn seats_and_documents_share_one_tab_strip() {
     let Some(all) = rendered() else { return };
     let tabs = markup(&all, "centre_tabs");
-    assert!(tabs.contains("ctab ctab--on \">worker-1<"), "the selected seat is not on:\n{tabs}");
+    assert!(tabs.contains("ctab ctab--on\">worker-1<"), "the selected seat is not on:\n{tabs}");
     assert!(
-        tabs.contains("ctab  ctab--hot\">worker-2<"),
+        tabs.contains("ctab ctab--hot\">worker-2<"),
         "a seat that needs you is not coral:\n{tabs}"
     );
     assert!(tabs.contains("ctab__hint mono\">codex<"), "{tabs}");
@@ -399,5 +399,40 @@ fn the_sidebar_lists_one_row_per_goal_and_says_when_usage_shows() {
     assert!(
         rail.contains(">Plan usage shows once a fleet runs.<"),
         "no reading leaves a bare caption:\n{rail}"
+    );
+}
+
+#[test]
+fn a_suspended_seat_is_muted_and_suspend_asks_with_a_reason() {
+    let Some(all) = rendered() else { return };
+    let tabs = markup(&all, "tabs_suspended");
+    assert!(
+        tabs.contains("ctab ctab--off\">worker-3<span class=\"ctab__hint mono\">suspended<"),
+        "{tabs}"
+    );
+    assert!(tabs.contains(">resumed · acts on its next message<"), "{tabs}");
+    let ask = markup(&all, "suspend_ask");
+    for line in [
+        "stop-confirm__title\">Suspend worker-3?<",
+        "its open claims are released.",
+        "placeholder=\"suspended by the operator\"",
+        ">Suspend<",
+        ">Keep it running<",
+        ">worker-3 is already suspended<",
+    ] {
+        assert!(ask.contains(line), "the ask lost `{line}`:\n{ask}");
+    }
+    assert_eq!(all["totals_suspended"], "orch + 3 live · 1 suspended · 2 of 5 accepted");
+}
+
+#[test]
+fn a_suspended_seat_offers_no_composer() {
+    let Some(all) = rendered() else { return };
+    let seat = markup(&all, "seat_view_suspended");
+    assert!(!seat.contains("chat-input"), "{seat}");
+    assert!(
+        seat.contains("worker-3<!-- --> is suspended. Resume it to send it a message.")
+            || seat.contains("worker-3 is suspended. Resume it to send it a message."),
+        "{seat}"
     );
 }
