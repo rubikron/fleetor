@@ -213,7 +213,7 @@ export function Sidebar({
         {live && (
           <Row
             icon="run"
-            className="side__run--live"
+            className="side__run--live side__row--sub"
             text={goalTitle(live.label, live.target) || liveTitle || "Running fleet"}
             meta={needCount > 0 ? count(needCount, true) : meta(hhmm(live.started_ms))}
             on={view === "fleet" && !shownRun}
@@ -232,11 +232,11 @@ export function Sidebar({
             disabled={!!run.cannot_reopen}
             title={run.cannot_reopen ? `Can’t reopen: ${run.cannot_reopen}` : goalTitle(run.label, run.target)}
             onClick={() => onOpenRun(run.id)}
-            className={run.cannot_reopen ? "side__run--closed" : ""}
+            className={run.cannot_reopen ? "side__run--closed side__row--sub" : "side__row--sub"}
           />
         ))}
         {runs.length > 0 ? (
-          <Row icon="run" text="All goals" on={view === "history"} onClick={() => onSelect("history")} className="side__all" />
+          <Row icon="run" text="All goals" on={view === "history"} onClick={() => onSelect("history")} className="side__row--sub side__all" />
         ) : (
           <div className="side__none">No goals yet</div>
         )}
