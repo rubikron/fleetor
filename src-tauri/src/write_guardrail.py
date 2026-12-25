@@ -49,6 +49,7 @@ program.
 """
 
 import argparse
+import fcntl
 import json
 import os
 import re
@@ -391,30 +392,89 @@ GLOB_CHARS = "*?[{"
 
 
 def read_targets(tool_input, cwd):
-    """Every path a file-reading tool would read. A search with no path searches
-    the cwd; an absolute or `~` glob pattern reads from its fixed prefix."""
+    """Every path a file-reading tool would read, and whether its glob climbs past
+    a wildcard. A search with no path searches the cwd; an absolute, `~` or `..`
+    glob reads from its fixed prefix."""
     targets = [tool_input[f] for f in READ_PATH_FIELDS if isinstance(tool_input.get(f), str) and tool_input[f]]
+    climbs = False
     for field in ("pattern", "include"):
         pattern = tool_input.get(field)
-        if isinstance(pattern, str) and (pattern.startswith(os.sep) or pattern.startswith("~") or pattern.startswith("..")):
-            fixed = []
-            for part in pattern.split(os.sep):
-                if any(c in part for c in GLOB_CHARS):
-                    break
-                fixed.append(part)
+        if not isinstance(pattern, str):
+            continue
+        parts = pattern.split(os.sep)
+        wild = [i for i, part in enumerate(parts) if any(c in part for c in GLOB_CHARS)]
+        if wild and ".." in parts[wild[0]:]:
+            climbs = True
+        if pattern.startswith(os.sep) or pattern.startswith("~") or pattern.startswith(".."):
+            fixed = parts[: wild[0]] if wild else parts
             targets.append(os.sep.join(fixed) or os.sep)
-    return targets or [cwd]
+    return targets or [cwd], climbs
+
+
+def kernel_path(path):
+    """The path the kernel names for an existing file or directory: case as stored,
+    firmlinks and symlinks resolved (macOS `F_GETPATH`). Elsewhere, or if it
+    cannot be opened, the realpath."""
+    real = os.path.realpath(path)
+    if not hasattr(fcntl, "F_GETPATH"):
+        return real
+    try:
+        fd = os.open(real, os.O_RDONLY | os.O_NONBLOCK)
+    except OSError:
+        return real
+    try:
+        named = fcntl.fcntl(fd, fcntl.F_GETPATH, b"\0" * 1024).split(b"\0")[0]
+        return os.fsdecode(named) or real
+    except OSError:
+        return real
+    finally:
+        os.close(fd)
+
+
+def canonical(raw, cwd):
+    """`raw` as the kernel would resolve it (D-482): symlinks followed before any
+    `..`, then the deepest existing part named by the kernel, the rest appended."""
+    path = os.path.expanduser(raw)
+    if not os.path.isabs(path):
+        path = os.path.join(cwd, path)
+    path = os.path.realpath(path)
+    head, tail = path, []
+    while head != os.sep and not os.path.exists(head):
+        head, part = os.path.split(head)
+        tail.append(part)
+    resolved = kernel_path(head)
+    for part in reversed(tail):
+        resolved = os.path.join(resolved, part)
+    return os.path.normpath(resolved)
+
+
+def within_any_case(path, root):
+    """`within`, ignoring case on macOS, where volumes default to case-insensitive.
+    Used only to widen what is refused, never what is allowed."""
+    if sys.platform == "darwin":
+        return within(path.casefold(), root.casefold())
+    return within(path, root)
 
 
 def read_refusals(tool_input, cwd, fence, roots, closed):
-    """The targets a worker may not read: inside its HOME fence but outside every
-    root, or a credential path anywhere. Symlinks are resolved first."""
+    """The targets a worker may not read (D-481, D-482): inside its HOME fence but
+    outside every root, on a credential path, or a search whose root holds the
+    fence. Each target is checked as the kernel resolves it and as a tool that
+    collapses `..` first would."""
+    targets, climbs = read_targets(tool_input, cwd)
+    fence = canonical(fence, cwd)
+    roots = [canonical(r, cwd) for r in roots]
+    closed = [canonical(c, cwd) for c in closed]
     hits = []
-    for raw in read_targets(tool_input, cwd):
-        path = resolve(raw, cwd)
-        fenced = within(path, fence) and not any(within(path, r) for r in roots)
-        if fenced or any(within(path, c) for c in closed):
-            hits.append((raw, path))
+    for raw in targets:
+        for path in {canonical(raw, cwd), resolve(raw, cwd)}:
+            fenced = within_any_case(path, fence) and not any(within(path, r) for r in roots)
+            holds = within_any_case(fence, path)
+            if fenced or holds or any(within_any_case(path, c) for c in closed):
+                hits.append((raw, path))
+                break
+    if climbs:
+        hits.append(("a glob that climbs with `..` after a wildcard", cwd))
     return hits
 
 
@@ -521,10 +581,7 @@ def main():
             )
 
         if tool in args.read_tool and args.read_fence:
-            fence = resolve(args.read_fence, cwd)
-            roots = [resolve(r, cwd) for r in args.read_root]
-            closed = [resolve(c, cwd) for c in args.read_deny]
-            hits = read_refusals(tool_input, cwd, fence, roots, closed)
+            hits = read_refusals(tool_input, cwd, args.read_fence, args.read_root, args.read_deny)
             if not hits:
                 return {}
             journal(

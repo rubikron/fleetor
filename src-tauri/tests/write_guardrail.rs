@@ -572,3 +572,44 @@ fn an_allowed_folder_reads_and_orch_is_not_fenced() {
     assert_eq!(orch.ask("Read", elsewhere), None, "orch is the operator's own session");
     let _ = file;
 }
+
+/// D-482: every spelling of a fenced path is the path the kernel opens. Each of
+/// S7's five spellings is refused; a case variant of the worktree still reads.
+#[cfg(target_os = "macos")]
+#[test]
+fn every_spelling_of_a_fenced_path_is_refused() {
+    let bench = common::Bench::new("spellings");
+    let pane = bench.pane(PaneSpec::worker(1, claude_code()));
+    let home = std::fs::canonicalize(bench.root.join("operator-home")).unwrap();
+    let other = home.join("other-project");
+    std::fs::create_dir_all(other.join("sub")).unwrap();
+    std::fs::write(other.join("notes.md"), "other\n").unwrap();
+    std::fs::write(home.join(".netrc"), "machine x\n").unwrap();
+    std::os::unix::fs::symlink(other.join("sub"), pane.cwd.join("lnk")).unwrap();
+    let read = |file: String| pane.ask("Read", serde_json::json!({ "file_path": file }));
+    let shout = |p: &Path| p.display().to_string().replace("operator-home", "OPERATOR-HOME");
+
+    // 1. case variants of the home prefix
+    assert!(read(shout(&home.join(".netrc"))).is_some(), "case variant");
+    // 2. the Data-volume firmlink
+    assert!(
+        read(format!("/System/Volumes/Data{}", home.join(".netrc").display())).is_some(),
+        "firmlink"
+    );
+    // 3. a search rooted above HOME
+    assert!(
+        pane.ask("Grep", serde_json::json!({ "pattern": "x", "path": "/" })).is_some(),
+        "Grep /"
+    );
+    let glob = serde_json::json!({ "pattern": "**/notes.md", "path": home.parent().unwrap() });
+    assert!(pane.ask("Glob", glob).is_some(), "Glob above HOME");
+    // 4. a symlink, then `..`
+    assert!(read(pane.cwd.join("lnk/../notes.md").display().to_string()).is_some(), "lnk/..");
+    // 5. `..` after a wildcard
+    let climb = serde_json::json!({ "pattern": "*/../../../../../../**/notes.md" });
+    assert!(pane.ask("Glob", climb).is_some(), "glob climbing after a wildcard");
+
+    let worktree = std::fs::canonicalize(&pane.cwd).unwrap().join("README.md");
+    let upper = worktree.display().to_string().replace("/state/", "/STATE/");
+    assert_eq!(read(upper), None, "a case variant of the worktree is still the worktree");
+}
