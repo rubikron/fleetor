@@ -2504,6 +2504,10 @@ button.homepage__run:disabled { cursor: default; }
   border-top: 1px solid var(--border);
 }
 .need:first-child { border-top: 0; }
+/* An urgent item (it blocks the operator) carries a thin outline, no fill (D-310). */
+.need--urgent { border: 1px solid var(--needs-you-edge); border-radius: var(--radius); padding: 0.34rem 0.56rem; margin: 0.22rem 0; }
+.need--urgent:first-child { border-top: 1px solid var(--needs-you-edge); margin-top: 0; }
+.need--urgent + .need:not(.need--urgent) { border-top: 0; }
 .need__what { color: var(--fg); min-width: 0; }
 .need__kind { font: 0.71rem var(--mono); color: var(--needs-you); margin-right: 0.4rem; }
 .need__why { grid-column: 1; font-size: 0.77rem; color: var(--fg-dim); }

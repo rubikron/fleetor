@@ -113,7 +113,7 @@ export function NeedsYouStrip({ items, actions, notice, act }: { items: NeedsYou
       ) : (
         <ul className="needs">
           {items.map((item, i) => (
-            <li key={item.key} className={`need${i === 0 ? " need--fresh" : ""}`}>
+            <li key={item.key} className={`need${i === 0 ? " need--fresh" : ""}${item.kind === "limit" ? " need--urgent" : ""}`}>
               <span className="need__what">
                 <span className="need__kind mono">{kindLabel(item)}</span>
                 {item.kind === "pane" ? (
