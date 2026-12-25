@@ -521,10 +521,59 @@ body { background: #0a0a0a; }
 .q .more { color: var(--fg-mute); font-size: 12px; padding: 4px 10px 0; }
 .ny-clear { padding: 28px 16px 34px; text-align: center; color: var(--fg-mute); }
 .ny-clear b { display: block; color: var(--fg); font-weight: 500; }
+/* D-312: one background with rows a step above it; a blue accent for the main action,
+   selection and focus; signal colours as text; the overview is lists of identical rows on an 8px grid. */
+:root {
+  --canvas: #161616; --panel: #161616; --row: #1e1e1e; --hover: #272727; --raised: #303030; --field: #1e1e1e; --chip: #272727; --bubble: #272727;
+  --border: #333333; --border-field: #3a3a3a; --border-control: #454545;
+  --fg: #ededed; --fg-dim: #c2c2c2; --fg-mute: #a0a0a0;
+  --accent: #6e9bff; --on-accent: #111111; --on-light: #111111;
+  --needs-you: #f5a05a; --error: #f06c6c; --success: #5cc98b;
+}
+[data-theme="light"] {
+  --canvas: #f7f7f7; --panel: #f7f7f7; --row: #ffffff; --hover: #ececec; --raised: #e2e2e2; --field: #ffffff; --chip: #ececec; --bubble: #ececec;
+  --border: #dcdcdc; --border-field: #d2d2d2; --border-control: #c6c6c6;
+  --fg: #1a1a1a; --fg-dim: #4a4a4a; --fg-mute: #5f5f5f;
+  --accent: #2f5fd0; --on-accent: #ffffff; --on-light: #ffffff;
+  --needs-you: #b84700; --error: #ce2c31; --success: #1f7a47;
+}
+.tab.on, .btabs .ptab.on { border-bottom-color: var(--accent); }
+.btn:focus-visible, .tab:focus-visible, .ptab:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+.ov { padding-bottom: 24px; }
+.ov .sec, .ov .ny-sec { padding: 24px 8px 0; font-size: 14px; line-height: 20px; }
+.ov > :first-child { padding-top: 16px; }
+.ov .sh, .ov .ny-h { padding: 0 16px; margin: 0 0 8px; gap: 8px; font-size: 15px; font-weight: 500; color: var(--fg); }
+.ov .sh .m { font: 12px var(--sans); font-variant-numeric: tabular-nums; }
+.list { background: var(--row); border-radius: 8px; overflow: hidden; }
+.list > div { padding: 12px 16px; }
+.list > div + div { border-top: 1px solid var(--border); }
+.nrow { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; }
+.nrow .k { font-size: 12px; color: var(--fg-mute); }
+.nrow .b { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nrow .b small { font-size: 12px; color: var(--fg-mute); }
+.nrow .acts { align-self: center; display: flex; gap: 8px; margin-left: 8px; }
+/* Urgent rows share one thin outline (D-311). */
+.nrow.urgent { position: relative; z-index: 1; }
+.nrow.urgent .k { color: var(--needs-you); }
+.nrow.urgent::after { content: ""; position: absolute; inset: -1px 0; border: 1px solid color-mix(in srgb, var(--needs-you) 45%, var(--row)); border-radius: inherit; pointer-events: none; }
+.nrow.urgent:first-child { border-radius: 8px 8px 0 0; }
+.nrow.urgent:last-child { border-radius: 0 0 8px 8px; }
+.nrow.urgent:first-child:last-child { border-radius: 8px; }
+.nrow.urgent:first-child::after { top: 0; }
+.nrow.urgent:last-child::after { bottom: 0; }
+.nrow.urgent + .nrow.urgent::after { border-top: 0; top: 0; }
+.nrow.urgent:has(+ .nrow.urgent)::after { border-bottom: 0; bottom: 0; }
+.list .more { font-size: 12px; color: var(--fg-mute); }
+.ov .ny-clear, .ov .mini2, .ov .stopcard { margin: 0; padding: 12px 16px; background: var(--row); border: 0; border-radius: 8px; text-align: left; font-size: 13px; }
+.ov .stopcard { margin-bottom: 8px; }
+.ov .list.seats > div { display: grid; grid-template-columns: 1fr 112px 1.2fr; gap: 8px; align-items: start; font-size: 14px; cursor: pointer; }
+.ov .list.seats > div:hover { background: var(--hover); }
+.ov .seat .h { font: 12px var(--sans); font-variant-numeric: tabular-nums; }
+.ov .seatnote { padding: 8px 16px 0; font-size: 12px; color: var(--fg-mute); }
 </style>
 </head>
 <body>
-<div class="sectionhead"><h2>fLeetor launch screens · the spec (D-307, D-310)</h2><p>Every screen and state the app ships. Owners build to it; UI changes are verified against it (docs/ui-testing.md).</p></div>
+<div class="sectionhead"><h2>fLeetor launch screens · the spec (D-307, D-310, D-312)</h2><p>Every screen and state the app ships. Owners build to it; UI changes are verified against it (docs/ui-testing.md).</p></div>
 <div class="bar">
   <span><b>Screen</b><span class="seg" id="screens1"></span></span>
   <span><b>State</b><span class="seg" id="states1"></span></span>
@@ -547,7 +596,7 @@ body { background: #0a0a0a; }
 </div>
 <p class="note">Drag any hairline between panels to resize; double-click it to reset. The sidebar and panel icons hide those columns; the chevron folds the bottom strip. Sample data; no agents run.</p>
 <div class="note" style="max-width:1100px">
-<b>What this spec decided (D-307, amended by D-310)</b>
+<b>What this spec decided (D-307, amended by D-310, D-312)</b>
 <ul style="margin:6px 0 0;padding-left:18px;line-height:1.6">
 <li><b>Frame:</b> three resizable columns: the sidebar, the chat, and a right panel. The panel's top has tabs Overview, Work, Order, Files and Landing; its bottom strip has Terminal, Activity and Feed. The sidebar no longer auto-collapses, and plan usage moves to its foot (amends D-302).</li>
 <li><b>Made visible:</b> limits headroom in the top bar; a Work tab with the blocks against the stages and their proof; seats with their Scoreboard record on this repo and their context; declared files and clashes in Files; a Landing tab tracing worker branches → integration → your main; Home as a goal's sittings in place of count tags.</li>
@@ -556,11 +605,11 @@ body { background: #0a0a0a; }
 <li><b>Seats are tabs</b> over the chat; a seat's terminal sits in the bottom strip (amends D-381). Drill-ins become tabs, with ← and Esc kept (amends D-384). New fleet is a dialog over the frame, on first launch and from New fleet (amends D-384 for this one overlay).</li>
 <li><b>The dialog:</b> its title row and its footer with Start stay in place; only the body between them scrolls. No shadow: the panel surface and a 1px border separate it from the scrim.</li>
 <li><b>Names:</b> a row in the sidebar, on Home and in the list of all of them is a goal; one working session on it is a sitting. The sidebar section is "Goals" and the full list is "All goals".</li>
-<li><b>Buttons and tabs:</b> one filled main action per region (a bar, a card, a dialog); a destructive action is bordered with error-coloured text. The right panel's pills are fill-only; the ink underline belongs to the centre strip and the bottom strip.</li>
-<li><b>Colour (D-310):</b> a neutral grey scale. The main action is a high-contrast neutral fill; nothing is filled in orange. One attention colour, as text only, marks what blocks you: the word "Blocked" and the count on the Overview tab. Gold (awareness) and red (errors, Delete) are text colours too. Thin progress bars may carry colour: a usage bar or an activity lane at its limit. An urgent item, one that blocks you, carries a thin outline in the attention colour with no fill. No tinted box sits behind a row, no coloured bar runs down an element's left edge, and no dot sits before a label.</li>
-<li><b>Needs you (D-310):</b> the most urgent item is open on the panel itself: its kind and source, its place in the list with ↑ ↓, a one-line title, one or two lines of context, its actions and its age. The rest wait below as one line each under "Then N": blocked first, then questions, then notices, oldest first within each. Five lines show; the rest fold into "N more". The open item changes only when you act, press Next or pick another line. Arrivals join the queue in a heavier weight with "1 new". After you act, one line says what happened and offers Undo, and the next item opens. An open item that clears by itself says why and offers Next; a queued one just leaves. Nothing animates. Keys: ↑ ↓ move, ↵ takes the main action, E dismisses, ⌘Z undoes. With nothing waiting: "You're clear".</li>
+<li><b>Buttons and tabs:</b> one filled main action per region (a bar, a card, a dialog); a destructive action is bordered with error-coloured text. The right panel's pills are fill-only; the accent underline belongs to the centre strip and the bottom strip.</li>
+<li><b>Colour (D-310, D-312):</b> one background, with rows and cards a step above it. A blue accent marks the main action, the selected tab and keyboard focus; at most one filled button sits in a row. The attention colour, gold and red are text colours: attention marks what blocks you, red marks errors and destructive actions such as Stop fleet, and green is kept for the line that says an action worked. Thin progress bars may carry colour. Urgent rows share one thin outline in the attention colour (D-311). No tinted box sits behind a row, no coloured bar runs down an element's left edge, and no dot sits before a label.</li>
+<li><b>Overview rows (D-312):</b> Needs you comes first, then Seats, then Work. Every Needs-you item is the same row: a type label in a fixed-width column (Limit, Permission, Question, Seat, Notice), a title with one muted line under it, and its actions at the right edge with the main one last. Rows sit in one list with 1px dividers. Spacing is on an 8px grid: 8 inside a row, 16 at a row's sides, 24 between sections. Section titles are 15px medium, row titles 14px, metadata 12px muted; mono is for numbers and ids only. With nothing waiting, one row says "Nothing is waiting on you."</li>
 <li><b>Type and chat:</b> system sans at 14px, with mono for ids, timers, checks and code (amends D-119); the order drops its serif look (S3 amends D-258). Your messages are right-hand bubbles; replies are plain markdown; tool runs fold into one row; Thinking shows a summary when the harness writes one. The composer shows the seat read-only.</li>
-<li><b>Tokens (D-310):</b> dark: canvas #111111, panel #191919, hover #222222, selected #2a2a2a, ink #eeeeee, quiet text #b4b4b4, meta text #8f8f8f, lines white at 7% and control edges at 13%, attention #ffa057. Light: canvas #fcfcfc, panel #f9f9f9, hover #f0f0f0, selected #e8e8e8, ink #202020, quiet text #646464, meta text #6a6a6a, lines black at 8% and 14%, attention #cc4e00. Meta text is for timestamps and counts; anything that must be read uses quiet text or ink. Controls in one row share a height.</li>
+<li><b>Tokens (D-312):</b> dark: background #161616, row #1e1e1e, hover #272727, selected #303030, border #333333, text #ededed, quiet text #c2c2c2, muted #a0a0a0, accent #6e9bff, attention #f5a05a, error #f06c6c, success #5cc98b. Light: background #f7f7f7, row #ffffff, hover #ececec, selected #e2e2e2, border #dcdcdc, text #1a1a1a, quiet text #4a4a4a, muted #5f5f5f, accent #2f5fd0, attention #b84700, error #ce2c31, success #1f7a47. Controls in one row share a height.</li>
 <li><b>This page is the spec</b>, in place of the gate-2 prototype (amends D-305). The sample goal is a CSV export, so "rate-limited" only ever means a seat's plan limit.</li>
 </ul></div>
 <script>
@@ -595,7 +644,7 @@ const SCREENS = [['first', 'New fleet'], ['idea', 'Order'], ['run', 'Running'], 
 const STATES = {
   first: [['ready', 'Ready'], ['advanced', 'Advanced open'], ['nocli', 'No CLI'], ['starting', 'Starting'], ['folderr', 'Folder error'], ['nofolder', 'No folder']],
   idea: [['empty', 'No draft yet'], ['drafting', 'Drafting'], ['amend', 'Amendment'], ['shelve', 'Shelve']],
-  run: [['overview', 'Overview'], ['permission', 'A worker asks'], ['arrived', 'New arrival'], ['acted', 'After acting'], ['cleared', 'Cleared by itself'], ['long', 'Long queue'], ['clear', 'Nothing waiting'], ['work', 'Work tab'], ['stop', 'Stop'], ['worked', 'Tools open']],
+  run: [['overview', 'Overview'], ['permission', 'A worker asks'], ['long', 'Many items'], ['clear', 'Nothing waiting'], ['work', 'Work tab'], ['stop', 'Stop'], ['worked', 'Tools open']],
   seat: [['default', 'worker-2']],
   review: [['ready', 'Ready'], ['checking', 'Checking'], ['busy', 'Landing'], ['landed', 'Landed'], ['nothing', 'Nothing'], ['unavailable', 'Unavailable'], ['refused', 'Refused'], ['editor', 'Standing order']],
   home: [['card', 'Last goal'], ['cant', "Can't continue"], ['running', 'Running now'], ['delete', 'Delete'], ['draft', 'Continue draft']],
@@ -654,7 +703,7 @@ const LIMITS = '<span class="limitline">spend <b>$11.40</b>/$25 · time <b>50 m<
 function centre(s, st) {
   if (s === 'first') return head('', '') + `<div class="tabs"></div><div class="empty"><div><p>No fleet yet.</p></div></div>`;
 
-  if (s === 'home' && st === 'draft') return head(GOAL, 'reopened just now', '<button class="btn">Stop fleet</button>') + seatTabs('orch') + `
+  if (s === 'home' && st === 'draft') return head(GOAL, 'reopened just now', '<button class="btn danger">Stop fleet</button>') + seatTabs('orch') + `
       <div class="scroll"><div class="chat ag"><div class="divider">Reopened · sitting 2</div><div class="empty" style="padding:40px 0"><div><p>Orch is back with the same seats and context.<br>Your draft is below; nothing is sent until you send it.</p></div></div></div></div>
       ${composer('orch · Claude Code · opus', { draft: true, grow: true, text: 'Picking this goal back up: CSV export for reports.\n\nStill open from last time:\n- #15 Seven-report sweep (unclaimed)\n- #14 Large exports fallback (worker-1)\n\nStanding orders from the review:\n- Run the task\'s check before claiming it with fleet done (check: cargo clippy -D warnings)\n\nLet\'s plan the next round.' })}`;
   if (s === 'home') {
@@ -727,7 +776,7 @@ function centre(s, st) {
       <div class="land ${st === 'refused' ? 'refused' : ''}">${land}</div>`;
   }
 
-  const live = head(GOAL, 'run 14:02', s === 'idea' ? '' : '<button class="btn">Stop fleet</button>');
+  const live = head(GOAL, 'run 14:02', s === 'idea' ? '' : '<button class="btn danger">Stop fleet</button>');
 
   if (s === 'seat') return live + seatTabs('worker-2') + `
     <div class="scroll"><div class="chat ag">
@@ -786,24 +835,17 @@ function rightTop(s, st) {
 const TABS = (ny) => [['Overview', ny, 'ny'], ['Work'], ['Order'], ['Files'], ['Landing']];
 const kbd = (k) => `<kbd>${k}</kbd>`;
 const NY = {
-  spend: { kind: ['Blocked', 'block 3', 1], t: 'Spend reached $11.40 of $11.40', p: 'Large exports stopped at its limit. Raising the cap lets it finish; stopping leaves it open in the review.', a: [['Raise to $20', 1], ['Stop the block']], age: '3m', who: 'block 3' },
-  push: { kind: ['Blocked', 'worker-2', 1], t: 'worker-2 wants to run git push', p: 'Answered here; your answer is typed into worker-2\'s terminal.', a: [['Allow once', 1], ['Deny']], age: '1m', who: 'worker-2' },
-  csv: { kind: ['Question', 'worker-1'], t: 'The CSV library isn\'t in the bundle', p: 'An assumption in the order broke. worker-1 asks whether it may add papaparse.', a: [['Reply', 1], ['Dismiss', 0, 'E']], age: '6m', who: 'worker-1' },
-  rate: { kind: ['Notice', 'worker-2'], t: 'worker-2 is rate-limited', p: 'The codex usage limit resets at 22:30. worker-2 picks its task back up then.', a: [['Open terminal', 1], ['Dismiss', 0, 'E']], age: '12m', who: 'worker-2' },
-  quiet: { kind: ['Notice', 'worker-4'], t: 'worker-4 has been quiet for 20 m', p: '', a: [], age: '20m', who: 'worker-4' },
+  spend: { k: 'Limit', urgent: 1, t: 'Spend reached $11.40 of $11.40', p: 'Large exports stopped at its limit.', a: [['Stop the block', 'danger'], ['Raise to $20', 'light']] },
+  push: { k: 'Permission', urgent: 1, t: 'worker-2 wants to run git push', p: 'Your answer is typed into worker-2\'s terminal.', a: [['Deny'], ['Allow once', 'light']] },
+  csv: { k: 'Question', t: 'The CSV library isn\'t in the bundle. May I add papaparse?', p: 'worker-1 asks', a: [['Reply']] },
+  rate: { k: 'Seat', t: 'worker-2 is rate-limited', p: 'usage limit, resets 22:30', a: [['Open terminal']] },
+  quiet: { k: 'Seat', t: 'worker-4 has been quiet for 20 m', p: 'last output 14:02', a: [['Open terminal']] },
 };
-function needsYou(open, queue, o = {}) {
-  const total = queue.length + (open ? 1 : 0) + (o.more || 0);
+function needsYou(ids, o = {}) {
   const head = `<div class="ny-h"><span>Needs you</span></div>`;
-  if (!open) return `<div class="ny-sec">${head}<div class="ny-clear"><b>You're clear</b>Decisions that need you show up here.</div></div>`;
-  const it = o.cleared ? { kind: ['Cleared', 'worker-2'], t: 'worker-2 is rate-limited', p: 'The limit reset at 22:30 and worker-2 picked its task back up. Nothing to do.', a: [['Next', 1]], age: 'now' } : NY[open];
-  const acts = it.a.map(([l, main, k]) => `<button class="btn${main ? ' light' : ''}">${l}${main ? ' ' + kbd('↵') : k ? ' ' + kbd(k) : ''}</button>`).join('');
-  const row = (id) => { const q = NY[id]; return `<div class="qrow${o.fresh === id ? ' new' : ''}${q.kind[2] ? ' urgent' : ''}"><span class="t">${q.kind[2] ? '<span class="attn">Blocked</span>' : ''}${q.t}</span><span class="who">${q.who}</span></div>`; };
-  return `<div class="ny-sec">${head}
-    ${o.done ? `<div class="ny-done"><span><b>${o.done[0]}</b> ${o.done[1]}</span><span class="grow"></span><button class="btn quiet">Undo ${kbd('⌘Z')}</button></div>` : ''}
-    <div class="lead${it.kind[2] ? ' urgent' : ''}"><div class="ltop"><span class="${it.kind[2] ? 'attn' : ''}">${it.kind[0]}</span><span class="sep">·</span><span>${it.kind[1]}</span><span class="pos">${o.pos || 1} of ${total}<button aria-label="Previous">↑</button><button aria-label="Next">↓</button></span></div>
-      <h3>${it.t}</h3><p>${it.p}</p><div class="acts">${acts}<span class="age">${it.age}</span></div></div>
-    ${queue.length ? `<div class="ny-rule"></div><div class="ny-h" style="padding-top:12px"><span>Then</span><span class="n">${queue.length + (o.more || 0)}</span><span class="grow"></span>${o.fresh ? '<span>1 new</span>' : ''}</div><div class="q">${queue.map(row).join('')}${o.more ? `<div class="more">${o.more} more</div>` : ''}</div>` : ''}</div>`;
+  if (!ids.length) return `<div class="ny-sec">${head}<div class="ny-clear">Nothing is waiting on you.</div></div>`;
+  const row = (id) => { const q = NY[id]; return `<div class="nrow${q.urgent ? ' urgent' : ''}"><span class="k">${q.k}</span><span class="b"><span>${q.t}</span><small>${q.p}</small></span><span class="acts">${q.a.map(([l, c]) => `<button class="btn${c ? ' ' + c : ''}">${l}</button>`).join('')}</span></div>`; };
+  return `<div class="ny-sec">${head}<div class="list">${ids.map(row).join('')}</div></div>`;
 }
 function ptabs(on, list) {
   return `<div class="ptabs">${list.map(([id, n, cls]) => `<span class="ptab ${on === id ? 'on' : ''}">${id}${n !== undefined ? ` <span class="n ${cls || ''}">${n}</span>` : ''}</span>`).join('')}</div>`;
@@ -879,27 +921,24 @@ function rightPane(s, st) {
   if (s === 'review') return ptabs('Landing', TABS()) + landingPanel(st === 'landed');
   if (s === 'home') return ptabs('Landing', TABS()) + landingPanel(false);
   if (st === 'work') return ptabs('Work', TABS('3')) + workPanel();
-  const stop = st === 'stop' ? `<div class="stopcard"><b style="font-weight:600;font-size:13px">Stop the fleet?</b><p>Every seat stops. Branches, worktrees and receipts are kept in the fleet's clone; your folder is untouched until you land. One open block appears in the review as open, not failed.</p><div style="display:flex;gap:8px"><button class="btn light">Stop and review</button><button class="btn">Keep running</button></div></div>` : '';
-  const ny = st === 'permission' ? needsYou('push', ['spend', 'csv', 'rate'], { fresh: null })
-    : st === 'arrived' ? needsYou('spend', ['push', 'csv', 'rate'], { fresh: 'push' })
-    : st === 'acted' ? needsYou('csv', ['rate'], { done: ['Raised to $20.', 'Large exports is running again.'] })
-    : st === 'cleared' ? needsYou('rate', ['csv'], { cleared: true })
-    : st === 'clear' ? needsYou(null, [])
-    : st === 'long' ? needsYou('spend', ['push', 'csv', 'rate', 'quiet'], { more: 6 })
-    : needsYou('spend', ['csv', 'rate']);
-  const nyCount = { permission: '4', arrived: '4', acted: '2', cleared: '2', clear: '', long: '11' }[st] ?? '3';
+  const stop = st === 'stop' ? `<div class="stopcard"><b style="font-weight:600;font-size:13px">Stop the fleet?</b><p>Every seat stops. Branches, worktrees and receipts are kept in the fleet's clone; your folder is untouched until you land. One open block appears in the review as open, not failed.</p><div style="display:flex;gap:8px"><button class="btn">Keep running</button><button class="btn danger">Stop and review</button></div></div>` : '';
+  const ny = st === 'permission' ? needsYou(['spend', 'push', 'csv', 'rate'])
+    : st === 'clear' ? needsYou([])
+    : st === 'long' ? needsYou(['spend', 'push', 'csv', 'rate', 'quiet'])
+    : needsYou(['spend', 'csv', 'rate']);
+  const nyCount = { permission: '4', clear: '', long: '5' }[st] ?? '3';
   return ptabs('Overview', TABS(nyCount)) + `
-    <div class="pbody">
+    <div class="pbody ov">
       ${stop ? `<div class="sec">${stop}</div>` : ''}${ny}
-      <div class="sec"><div class="sh">Work <span class="m">2 of 5 blocks accepted</span><span class="grow"></span><button class="btn link" style="font-size:12px">Open Work</button></div>
-        <div class="mini2">3 receipts passed · 4 commits in integration · Large exports failed its check once (worker-4)</div></div>
-      <div class="sec"><div class="sh">Seats <span class="m">orch + 3 live · 1 suspended</span></div><div class="rows">
+      <div class="sec"><div class="sh">Seats <span class="m">orch + 3 live · 1 suspended</span></div><div class="list seats">
         <div class="seat"><span>worker-1<span class="h">Claude Code · sonnet · 7 of 9 here</span></span><span>working<span class="h">context 62%</span></span><span>Filters respected<span class="h">src/reports/useReportRows.ts</span></span></div>
         <div class="seat"><span>worker-2<span class="h">codex · gpt-5 · 4 of 5 here</span></span><span class="ny">rate-limited<span class="h">context 38%</span></span><span>review of stream.ts<span class="h">after 22:30</span></span></div>
         <div class="seat"><span>worker-4<span class="h">Claude Code · sonnet · added 14:12</span></span><span>working<span class="h">context 21%</span></span><span>Large exports<span class="h">src/reports/stream.ts</span></span></div>
         <div class="seat"><span class="mute">worker-3<span class="h">opencode · kimi</span></span><span class="mute">suspended<span class="h">by orch 14:20</span></span><span class="mute">Export button, accepted</span></div>
       </div>
       <div class="seatnote">orch adds and suspends seats as the work needs, up to 8. Each seat writes only in its own worktree and reaches only your allowed hosts.</div></div>
+      <div class="sec"><div class="sh">Work <span class="m">2 of 5 blocks accepted</span><span class="grow"></span><button class="btn link" style="font-size:12px">Open Work</button></div>
+        <div class="mini2">3 receipts passed · 4 commits in integration · Large exports failed its check once (worker-4)</div></div>
     </div>`;
 }
 

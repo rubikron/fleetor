@@ -100,7 +100,7 @@ fn no_runs_means_no_all_runs_link() {
 }
 
 #[test]
-fn the_wordmark_carries_the_accent_on_its_l() {
+fn the_wordmark_marks_its_l_in_ink() {
     let Some(all) = rendered() else { return };
     for key in ["rail_empty", "rail_fleet"] {
         let rail = markup(&all, key);
@@ -111,8 +111,8 @@ fn the_wordmark_carries_the_accent_on_its_l() {
     }
     let css = std::fs::read_to_string(render::root().join("ui/src/styles.css")).expect("css reads");
     assert!(
-        css.contains(".rail__wordmark em { font-style: normal; color: var(--accent); }"),
-        "the L is not accented"
+        css.contains(".rail__wordmark em { font-style: normal; color: inherit; }"),
+        "the L takes a colour: the accent is for actions, selection and focus (D-312)"
     );
     assert!(
         css.contains("calc(var(--traffic-lights) + 0.9rem)"),

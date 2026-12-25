@@ -3014,7 +3014,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .ov-count, .ov-link { font: var(--t-meta) var(--sans); font-variant-numeric: tabular-nums; }
 .needs, .seats { background: var(--row); border-radius: var(--radius); overflow: hidden; }
 .need {
-  grid-template-columns: 3.5556rem minmax(0, 1fr) auto;
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
   gap: 0 var(--grid-1);
   align-items: baseline;
   padding: var(--row-pad);
