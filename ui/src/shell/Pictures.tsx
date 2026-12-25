@@ -185,7 +185,7 @@ export function GoalTiles({ board, git, hotSeats, onOpenTask, order }: GoalTiles
     <section className="ov-section" aria-label="Goal">
       <header className="ov-head">
         <h2 className="ov-title">Goal</h2>
-        <span className="ov-count mono">
+        <span className="ov-count">
           {accepted} of {tiles.length} {fromOrder ? "blocks " : ""}accepted{approvedAt}
         </span>
       </header>
@@ -204,9 +204,9 @@ export function GoalTiles({ board, git, hotSeats, onOpenTask, order }: GoalTiles
                   onClick={() => t.number !== undefined && onOpenTask(t.number)}
                 >
                   <span className="tile__name">{t.name}</span>
-                  <span className="tile__meta mono">
+                  <span className="tile__meta">
                     <span>{t.owner ?? "unclaimed"}</span>
-                    <span>{t.state === "accepted" ? "accepted" : t.number !== undefined ? `#${t.number}` : ""}</span>
+                    <span className={t.state === "accepted" ? undefined : "mono"}>{t.state === "accepted" ? "accepted" : t.number !== undefined ? `#${t.number}` : ""}</span>
                   </span>
                 </button>
               </li>

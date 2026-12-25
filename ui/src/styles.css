@@ -3286,3 +3286,45 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .ptab--counted { display: inline-grid; justify-items: center; }
 .ptab--counted > * { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 0.33rem; }
 .ptab__room { visibility: hidden; }
+
+/* D-314: S1's blemish sweep of the merged screens */
+/* The seat strip's left edge lands on a whole tab, so nothing half-shows under a fade. */
+.ctabs__scroll--left { mask-image: none; }
+.ctabs__scroll--left.ctabs__scroll--right { mask-image: linear-gradient(to right, var(--fg) calc(100% - var(--tab-fade)), transparent); }
+.ctabs__scroll { scroll-padding-inline: 0.22rem var(--tab-fade); }
+/* The urgent outline and the row ring sit 4px in, 12px clear of the row's content. */
+.need--urgent::after, .need:not(.need--urgent):focus-visible::after, .seat:focus-visible::after { left: 0.2222rem; right: 0.2222rem; }
+/* The Work tab keeps the panel's left edge. */
+.goal__intent { margin: 0 var(--grid-2) var(--grid-1); font-size: var(--t-body); }
+.tiles { margin: 0 var(--grid-2); gap: var(--grid-1); }
+.tile__meta { font-family: var(--sans); }
+/* The strip's Feed keeps its composer inside the strip. */
+.bbody > .events-view > .composer { margin: auto -0.889rem 0; }
+/* A goal that can't reopen is muted, not faded twice. */
+.side__row.side__run--closed { opacity: 1; }
+/* The palette's cut row fades while rows continue below. */
+.cp__list--more { mask-image: linear-gradient(to bottom, var(--fg) calc(100% - var(--grid-4)), transparent); }
+/* Integration and Landing: rows as in the overview (D-312); a status is a word, with no pill, dot or bars. */
+.ig-view { gap: var(--grid-2); }
+.ig-card { border-radius: var(--radius); background: var(--row); padding: var(--grid-2); gap: var(--grid-1); }
+.ig-card__big { font-size: var(--t-body); font-weight: 500; }
+.ig-card__big::before { content: none; }
+.ig-card__meta, .ig-card__detail { font-size: var(--t-small); }
+.ig-card__landed { padding-top: var(--grid-1); font-size: var(--t-small); }
+.ig-sec { gap: var(--grid-1); margin-top: var(--grid-1); font-size: var(--t-head); font-weight: 500; }
+.ig-sec span { font-size: var(--t-meta); }
+.ig-br { grid-template-columns: 6.6667rem minmax(0, 1fr) 4rem 7.5rem; gap: 0 var(--grid-2); align-items: baseline; padding: 0.6667rem var(--grid-2); border-top-color: var(--border); font-size: var(--t-body); line-height: 1.4286; }
+.ig-br .pill { display: inline; padding: 0; border: 0; border-radius: 0; background: none; font-size: var(--t-meta); font-weight: 400; line-height: inherit; color: var(--fg-mute); white-space: normal; }
+.ig-br .pill::before { content: none; }
+.ig-br .ig-pill--failed { color: var(--fg); font-weight: 500; }
+.ig-br .ig-pill--muted { opacity: 1; }
+.ig-br__body { gap: 0; }
+.ig-br__body > b { font-weight: 500; }
+.ig-br__sub { font-size: var(--t-meta); line-height: 1.3333; color: var(--fg-mute); }
+.ig-ahead i { display: none; }
+.ig-ahead span { margin-left: 0; }
+.ig-ahead, .ig-hash { padding-top: 0; font-size: var(--t-meta); white-space: nowrap; }
+.ig-ahead { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+.ig-grid { background: var(--row); }
+.ig-grid > :first-child > .ig-br, .ig-grid > .ig-br:first-child { border-top: 0; }
+.ig-sec b { font-weight: 500; }

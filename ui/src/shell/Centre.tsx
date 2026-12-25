@@ -97,15 +97,19 @@ export function CentreTabs({
     const align = () => {
       const on = el.querySelector<HTMLElement>(".ctab--on");
       // The pinned tab lives outside the strip: the edges still follow the overflow.
-      if (!on) return edges(el);
+      if (!on) {
+        el.scrollLeft = 0;
+        return edges(el);
+      }
+      const pad = parseFloat(getComputedStyle(el).paddingLeft);
       let left = el.scrollLeft;
       if (on.offsetLeft < left) left = on.offsetLeft;
       else if (on.offsetLeft + on.offsetWidth + FADE_PX > left + el.clientWidth) left = on.offsetLeft + on.offsetWidth + FADE_PX - el.clientWidth;
-      // Past the start, a tab lands clear of the left fade.
+      // Past the start, the left edge lands on a whole tab (D-314).
       const tabs = [...el.children] as HTMLElement[];
-      const whole = tabs.find((t) => t.offsetLeft - FADE_PX >= left - 1 && t.offsetLeft <= on.offsetLeft);
+      const whole = tabs.find((t) => t.offsetLeft - pad >= left - 1 && t.offsetLeft <= on.offsetLeft);
       // At the start nothing scrolls; never past the tab on screen.
-      const target = left < 1 ? 0 : whole ? Math.max(0, whole.offsetLeft - FADE_PX) : Math.max(0, on.offsetLeft - FADE_PX);
+      const target = left < 1 ? 0 : Math.max(0, (whole ?? on).offsetLeft - pad);
       // Past the strip's end the browser would clamp mid-tab: make room after the last tab.
       el.style.paddingRight = "";
       const room = target - (el.scrollWidth - el.clientWidth);
