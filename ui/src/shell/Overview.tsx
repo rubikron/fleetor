@@ -50,8 +50,8 @@ const destructive = (id: string) => /^(stop|kill|shelve|discard|delete)/.test(id
 
 function itemActions(item: NeedsYouItem, act: NeedsYouActions, busy?: string): ReactNode {
   const seat = item.seat;
-  // The pressed button says it is working, so the row keeps its height.
-  const shown = (label: string) => (busy === label ? `${label}…` : label);
+  // The pressed button says it is working; CSS draws its ellipsis inside the button's own width.
+  const working = (label: string) => busy === label || undefined;
   if (item.kind === "pane" && seat) {
     return (
       <>
@@ -84,8 +84,8 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions, busy?: string): R
   return (
     <>
       {item.choices.length === 0 ? (
-        <button type="button" className="btn" onClick={() => act.onResolve(item, "ack")}>
-          {shown("Got it")}
+        <button type="button" className="btn" data-busy={working("Got it")} onClick={() => act.onResolve(item, "ack")}>
+          Got it
         </button>
       ) : (
         // The first choice is the main action: filled, at the right edge (D-307).
@@ -97,9 +97,10 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions, busy?: string): R
             className={destructive(c.id) ? "btn btn--danger" : c === item.choices[0] ? "btn btn--primary" : "btn"}
             data-main={c === item.choices[0] || undefined}
             data-destructive={destructive(c.id) || undefined}
+            data-busy={working(c.label)}
             onClick={() => act.onResolve(item, c.id)}
           >
-            {shown(c.label)}
+            {c.label}
           </button>
         ))
       )}

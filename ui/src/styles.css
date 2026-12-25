@@ -3261,6 +3261,13 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 /* ---- D-313: S1's review of the merged states ---- */
 /* a result line has the subtitle's metrics, so a row keeps its height when it takes one */
 .need__body .act-result { font: var(--t-meta) / 1.3333 var(--sans); margin-top: 0; }
+/* a working button draws its ellipsis in its own right padding, so it keeps its width */
+.btn[data-busy] { position: relative; padding-left: 0.3333rem; padding-right: 0.7778rem; }
+.btn[data-busy]::after { content: "…"; position: absolute; right: 0.2222rem; }
+/* a focused urgent row closes its ring on the edge it shares with the next urgent row */
+.need--urgent:focus-visible:has(+ .need--urgent)::after { border-bottom: 1px solid var(--focus-ring); }
+.need--urgent + .need--urgent:focus-visible::after { border-top: 1px solid var(--focus-ring); }
+.need--urgent:focus-visible + .need--urgent::before { content: none; }
 /* the outline is its own boundary: no divider beside it */
 .need--urgent + .need:not(.need--urgent)::before, .need:not(.need--urgent) + .need--urgent::before { content: none; }
 /* a failed check is a row, like the calm line */

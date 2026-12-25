@@ -259,7 +259,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-310](D-310.md) | launch | amended by D-311, D-312 | the UI is neutral grey with a neutral main action; one attention colour is used as text only; no tinted fills, coloured edges or dots; Needs you opens the blocking item first |
 | [D-311](D-311.md) | launch | amended by D-312 | an urgent needs-you item carries a thin outline in the attention colour, with no fill |
 | [D-312](D-312.md) | launch | amended by D-313 | the overview is lists of identical rows on an 8px grid; a blue accent marks the main action, selection and focus; green is success text |
-| [D-313](D-313.md) | launch | alive | a focused overview row's ring takes the urgent outline's shape; a busy action shows on its button; a result line never changes a row's height; the Stop card reads top to bottom |
+| [D-313](D-313.md) | launch | alive | a focused overview row's ring takes the urgent outline's shape and is always closed; a busy action shows on its button; busy and success never change a row's height; the Stop card reads top to bottom |
 | [D-320](D-320.md) | WP-41 | alive | a task needs only an outcome; its owner comes only from a claim (`--to` is gone); a task may carry a kill criterion, and a release says when it tripped |
 | [D-321](D-321.md) | WP-41 | alive | `fleet done` sends orch one line; the full receipt (check, exit, branch, commit, output tail) lives only on the task |
 | [D-322](D-322.md) | WP-41 | alive | a claim is `fleet task take <n> --files … --approach … [--out …]`: it records the owner and the declared files, then broadcasts one backbrief; `fleet task overlap` reads who else holds those files |
