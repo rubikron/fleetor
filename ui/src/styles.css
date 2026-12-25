@@ -11,13 +11,13 @@
      hairlines are intentionally left in px — they are structural, not type. */
   font-size: 18px; /* must equal ROOT_FONT_SIZE_PX in ui/zoomConstants.ts */
 
-  --fg: #ededed;
+  --fg: #eeeeee;
   --disabled: 0.45; /* a disabled control's opacity: about 3.9:1 on a row in both themes (D-464) */
-  --fg-dim: #c2c2c2;
-  --fg-mute: #a0a0a0; /* meta text: 4.5:1+ on background, row and hover (AA) */
+  --fg-dim: #b4b4b4;
+  --fg-mute: #8f8f8f; /* meta text: 4.5:1+ on background, row and hover (AA) */
 
-  --border: #333333;
-  --border-soft: #2a2a2a;
+  --border: rgb(255 255 255 / 0.07);
+  --border-soft: rgb(255 255 255 / 0.05);
 
   /* The terminal pane's own background — kept apart from --canvas because
      xterm paints its canvas from a hardcoded hex in theme.ts
@@ -27,7 +27,7 @@
      two ever drift, light mode gets a mismatched ring around the canvas.
      This value must always equal whichever of warmTheme/warmThemeLight
      TerminalPane.tsx currently hands to xterm for the active theme. */
-  --term-bg: #161616;
+  --term-bg: #111111;
 
   /* the mockup's main padding (16px 18px 20px at its 13px base) */
   --main-pad: 1.125rem 1.3125rem 1.4375rem;
@@ -121,15 +121,15 @@
    Text and lines here; depths and signals in tokens.css. --term-bg must match
    warmThemeLight.background in theme.ts (see its comment above). */
 :root[data-theme="light"] {
-  --term-bg: #f7f7f7;
+  --term-bg: #fcfcfc;
 
-  --fg: #1a1a1a;
+  --fg: #202020;
   --disabled: 0.55;
-  --fg-dim: #4a4a4a;
-  --fg-mute: #5f5f5f; /* meta text: 4.5:1+ on background, row and hover (AA) */
+  --fg-dim: #646464;
+  --fg-mute: #6a6a6a; /* meta text: 4.5:1+ on background, row and hover (AA) */
 
-  --border: #dcdcdc;
-  --border-soft: #e6e6e6;
+  --border: rgb(0 0 0 / 0.08);
+  --border-soft: rgb(0 0 0 / 0.05);
 }
 
 /* THEME MORPH — the light/dark switch moves every colour together instead of

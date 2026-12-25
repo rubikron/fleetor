@@ -1,0 +1,15 @@
+/* The D-310 prototype, to the pixel (D-483). Loaded last. Measures are the
+   prototype's px over the 18px root, written calc(<px>rem / 18). */
+:root { --radius: calc(6rem / 18); --radius-lg: calc(10rem / 18); --control-h: calc(28rem / 18); }
+html, body, #root { line-height: 1.5; }
+
+.btn { height: var(--control-h); padding: 0 calc(10rem / 18); gap: calc(6rem / 18); border: 1px solid var(--border-control); background: none; color: var(--fg); border-radius: var(--radius); font: calc(13rem / 18) var(--sans); }
+.btn:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { background-color: var(--raised); }
+.btn svg { width: calc(14rem / 18); height: calc(14rem / 18); }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 500; }
+.btn--primary:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { background-color: var(--accent); opacity: 0.9; }
+.btn--quiet { border-color: transparent; color: var(--fg-dim); }
+
+.ghost { width: calc(26rem / 18); height: calc(26rem / 18); border-radius: var(--radius); }
+.ghost:hover:not(:disabled, [aria-disabled="true"]) { background-color: var(--raised); color: var(--fg); }
+.ghost svg { width: calc(16rem / 18); height: calc(16rem / 18); }
