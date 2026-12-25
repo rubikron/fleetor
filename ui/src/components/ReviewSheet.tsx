@@ -79,6 +79,12 @@ function countLine(c: ReviewCounts): [string, number | null][] {
   ];
 }
 
+const fit = (el: HTMLTextAreaElement | null) => {
+  if (!el) return;
+  el.style.height = "0";
+  el.style.height = `${el.scrollHeight + 2}px`;
+};
+
 function Editor({ finding, onSave, onCancel }: { finding: Finding; onSave: (text: string, check: string | null) => Promise<void>; onCancel: () => void }) {
   const [text, setText] = useState(finding.template);
   const [check, setCheck] = useState("");
@@ -96,13 +102,13 @@ function Editor({ finding, onSave, onCancel }: { finding: Finding; onSave: (text
       <span className="rv-editor__from">From: {finding.text}</span>
       <label className="rv-field">
         Standing order
-        <textarea className="rv-input" rows={2} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+        <textarea className="rv-input" ref={(el) => fit(el)} rows={1} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
       </label>
       <label className="rv-field">
         <span>
-          Check (optional) <span className="rv-dim-inline">a command a worker can run</span>
+          <span className="rv-dim-inline">Check (optional)</span> · a command a worker can run
         </span>
-        <input className="rv-input rv-mono" value={check} onChange={(e) => setCheck(e.target.value)} placeholder="cargo test -p parser" />
+        <input className="rv-input rv-input--check" value={check} onChange={(e) => setCheck(e.target.value)} placeholder="e.g. npm test -- reports" />
       </label>
       {error && <span className="rv-error">{error}</span>}
       <span className="rv-editor__acts">

@@ -1,1 +1,64 @@
 /* The D-310 prototype, to the pixel (D-483): review. */
+.rv { font-size: calc(13rem / 18); }
+.rv-body { mask-image: none; }
+.rv-col { max-width: calc(880rem / 18); width: 100%; box-sizing: border-box; padding: calc(28rem / 18) calc(32rem / 18) calc(24rem / 18); gap: calc(6rem / 18); }
+.rv-col > * { flex: none; }
+.rv-note { padding: calc(28rem / 18) calc(32rem / 18); }
+.rv-label { margin: calc(18rem / 18) 0 calc(2rem / 18); font-size: calc(12rem / 18); line-height: 1.5; }
+.rv-label:first-child { margin-top: 0; }
+.rv-mono { font-size: calc(12.5rem / 18); }
+.rv-order { grid-template-columns: calc(96rem / 18) minmax(0, 1fr); gap: calc(6rem / 18) calc(12rem / 18); font-size: calc(13.5rem / 18); }
+
+.rv-row, .rv-finding, .rv-so { gap: calc(10rem / 18); padding: calc(9rem / 18) 0; }
+.rv-row { grid-template-columns: calc(150rem / 18) minmax(0, 1fr) auto; }
+.rv-row--gap { border-top: 0; margin-top: calc(4rem / 18); color: var(--fg-dim); }
+.rv-row--gap .rv-row__ev { color: var(--aware); }
+.rv-row__tasks { font-size: calc(13rem / 18); }
+.rv-chip { font-size: calc(12.5rem / 18); line-height: normal; border-radius: calc(4rem / 18); padding: 1px calc(5rem / 18); }
+
+.rv-rate { margin: calc(4rem / 18) 0 calc(8rem / 18); }
+.rv-rate th, .rv-rate td { padding: calc(7rem / 18) calc(10rem / 18); vertical-align: middle; }
+.rv-rate th { font-size: calc(12rem / 18); }
+.rv-rate td:first-child, .rv-rate td:nth-child(2) { width: auto; }
+
+.rv-finding { grid-template-columns: minmax(0, 1fr) auto auto; }
+.rv-editor + .rv-finding { border-top: 1px solid var(--border); }
+.rv-finding__kind { font-size: calc(12.5rem / 18); }
+.rv-finding__saved { min-height: 0; }
+.rv-btn { height: var(--control-h); padding: 0 calc(10rem / 18); justify-content: center; border-radius: var(--radius); font: calc(13rem / 18) var(--sans); }
+.rv-btn:disabled { opacity: 0.45; }
+.rv-btn--accent { font-weight: 500; }
+
+.rv-counts { gap: calc(6rem / 18) calc(14rem / 18); margin-top: calc(10rem / 18); font-size: calc(12.5rem / 18); }
+
+.rv-editor { gap: calc(8rem / 18); padding: calc(10rem / 18) calc(12rem / 18); margin: calc(9rem / 18) 0; border-radius: var(--radius); }
+.rv-editor__from, .rv-error { font-size: calc(12.5rem / 18); }
+.rv-field { gap: calc(8rem / 18); color: var(--fg-mute); font-size: calc(12.5rem / 18); }
+.rv-dim-inline { color: var(--fg-dim); }
+.rv-input { flex: none; box-sizing: border-box; height: var(--control-h); padding: 0 calc(10rem / 18); border-radius: var(--radius); font: calc(13rem / 18) var(--sans); }
+.rv-input--check { height: calc(18rem / 18); line-height: normal; }
+textarea.rv-input { min-height: calc(32rem / 18); padding: calc(7rem / 18) calc(10rem / 18); line-height: normal; resize: none; overflow: hidden; }
+.rv-editor__acts { gap: calc(8rem / 18); }
+
+.rv-standing { margin-top: calc(8rem / 18); }
+.rv-standing__line, .rv-so__sub { font-size: calc(12.5rem / 18); }
+.rv-link { font-size: calc(13rem / 18); }
+
+.land { gap: calc(12rem / 18); padding: calc(12rem / 18) calc(32rem / 18); font-size: calc(13rem / 18); }
+.land .rv-mono { font-size: inherit; }
+.land__text { gap: calc(2rem / 18); }
+.land__sub, .land .land__sub.rv-mono { font-size: calc(12.5rem / 18); }
+.land .rv-chip { font-size: calc(12.5rem / 18); color: inherit; }
+.land__btn { height: var(--control-h); padding: 0 calc(10rem / 18); border-radius: var(--radius); font: 500 calc(13rem / 18) var(--sans); }
+.land__btn:disabled { opacity: 0.45; }
+.land__btn--quiet { font-weight: 400; }
+
+.lp { padding: calc(14rem / 18) calc(16rem / 18) calc(6rem / 18); font-size: calc(13rem / 18); }
+.lp__note { padding: calc(14rem / 18) calc(16rem / 18); font-size: calc(13rem / 18); }
+.lp__box { border-radius: var(--radius); padding: calc(10rem / 18) calc(12rem / 18); gap: calc(6rem / 18); }
+.lp__box h4 { font-size: calc(12rem / 18); line-height: 1.5; }
+.lp__r { gap: calc(8rem / 18); padding-top: calc(6rem / 18); }
+.lp__v, .lp__k.rv-mono { font-size: calc(12rem / 18); }
+.lp__k.rv-mono, .lp__v--aware { color: var(--fg-dim); }
+.lp__down { padding: calc(4rem / 18) 0; }
+.lp__paths { font-size: calc(12rem / 18); }
