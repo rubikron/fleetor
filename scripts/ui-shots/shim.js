@@ -422,6 +422,21 @@ document.addEventListener("DOMContentLoaded", () => {
         console.log("SHOT-READY");
         return;
       }
+      // The command palette (D-460) over the running fleet: open, filtered, no match.
+      if (view.startsWith("palette")) {
+        const mac = /Mac/.test(navigator.platform);
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", code: "KeyK", metaKey: mac, ctrlKey: !mac, bubbles: true }));
+        const input = await until(() => document.querySelector(".cp__input"), "the palette");
+        const typed = view === "palette-filtered" ? "feed" : view === "palette-none" ? "deploy staging" : "";
+        if (typed) {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, typed);
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          await until(() => document.querySelector(view === "palette-none" ? ".cp__none" : ".cp__row"), "the filtered list");
+        }
+        await wait(800);
+        console.log("SHOT-READY");
+        return;
+      }
       const rail = view.startsWith("task-") || view === "task" ? "tasks" : view.startsWith("review") || view.startsWith("history") ? "history" : view;
       const byGoal = view === "tasks-bygoal" || view === "tasksall" || view === "taskdone" || view === "task" || view.startsWith("task-");
       const allTab = () => byText(".task-tab", "All 6") || [...document.querySelectorAll(".task-tab")].find((e) => e.textContent.startsWith("All"));

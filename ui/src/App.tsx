@@ -41,6 +41,8 @@ import { CentreTabs, CentreTop, homeMeta } from "./shell/Centre";
 import { BottomStrip, RightPanel, type PanelTabId, type StripTabId } from "./shell/RightPanel";
 import { PaneSlot } from "./shell/PaneHost";
 import { ShareIcon } from "./shell/Frame";
+import { CommandPalette, usePaletteKey } from "./shell/CommandPalette";
+import { paletteCommands } from "./shell/paletteCommands";
 import { WorktreeViewer } from "./viewer/WorktreeViewer";
 import { goalTitle, harnessName, seatLabel } from "./lib/names";
 import { NeedsYouStrip, SeatRows, WorkLine, type NeedsYouActions } from "./shell/Overview";
@@ -94,6 +96,9 @@ export function App() {
   const [view, setView] = useState<View>("home");
   // New fleet (D-307): open on a first launch with no runs, and from the sidebar.
   const [newFleet, setNewFleet] = useState(false);
+  const [palette, setPalette] = useState(false);
+  const togglePalette = useCallback(() => setPalette((p) => !p), []);
+  usePaletteKey(togglePalette, !newFleet);
   const sheets = useSheetStack();
   const activeDoc = sheets.docs.find((d) => d.id === sheets.active)?.entry;
   const reviewRun = activeDoc && activeDoc.kind !== "view" ? activeDoc.run : null;
@@ -747,6 +752,34 @@ export function App() {
               scoreboard.setFocus?.(key);
               openSheet({ kind: "view", view: "scoreboard" });
             }}
+          />
+        )}
+        {palette && (
+          <CommandPalette
+            onClose={() => setPalette(false)}
+            commands={paletteCommands({
+              runs: runs.runs,
+              roster: started ? roster : [],
+              sbOff: frame.state.sbOff,
+              rpOff: frame.state.rpOff,
+              theme: themeControls.theme,
+              go: onRail,
+              openReview: (run) => pushSheet({ kind: "review", run: run.id, label: run.label }),
+              openSeat,
+              panelTab: (t) => {
+                setPanelTab(t);
+                setFrame({ rpOff: false });
+              },
+              stripTab: (t) => {
+                setStripTab(t);
+                setFrame({ rpOff: false, rbFolded: false });
+              },
+              newFleet: () => setNewFleet(true),
+              askStop: started && !stopAsk ? askStop : undefined,
+              toggleSidebar: () => frame.toggle("sbOff"),
+              togglePanel: () => frame.toggle("rpOff"),
+              toggleTheme: themeControls.toggle,
+            })}
           />
         )}
         <Frame
