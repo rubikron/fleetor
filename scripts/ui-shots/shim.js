@@ -205,6 +205,31 @@ document.addEventListener("DOMContentLoaded", () => {
       return null;
     },
     fleet_order: () => {
+      // `orderstate=empty|drafting|amend`: the prototype's Order states, in its words.
+      const os = q.get("orderstate");
+      if (os) {
+        const intent = { purpose: "CSV export for every report", end_state: "every report table has Export CSV, which downloads exactly the rows on screen." };
+        const body = {
+          check: "npm test -- ReportTable",
+          situation: "All seven reports render through ReportTable; filtering is client-side in useReportRows.",
+          approach: "Build the CSV in the browser from the rows ReportTable already holds.",
+          blocks: [
+            { outcome: "ReportTable exposes its visible rows", check: "cargo test limit" },
+            { outcome: "Export CSV downloads the visible rows", check: "npm test -- reports/export", kill: "still failing after two attempts" },
+          ],
+          predicted: "Two blocks land in about an hour.", limits: { spend_usd: 25, time_min: 240, attempts: 3 },
+        };
+        const base = { status: "drafting", draft: 2, drafted_at: Date.now() - 3600000, approved: null, intent, body, standing_orders: [], amendments: [] };
+        if (os === "empty") return { ...base, status: "none", draft: null, intent: { purpose: null, end_state: null }, body: {} };
+        if (os === "drafting") return { ...base, intent: { purpose: null, end_state: null }, body: { ...body, suggested_end_state: "Export CSV downloads exactly the rows on screen" } };
+        if (os === "amend") {
+          const was = { ...body, approach: "Build the CSV in the browser." };
+          const next = { ...was, approach: "Build the CSV in the browser; an empty table exports a header row, not an error.", blocks: [...body.blocks, { outcome: "An empty table exports a header row", check: "npm test -- empty-table" }] };
+          return { ...base, status: "approved", approved: { draft: 2, at: Date.now() - 3000000 }, body: was,
+            amendments: [{ n: 1, from: "orch", seats: ["worker-1"], note: "An empty table crashes the export; add a block for it.", status: "pending", at: Date.now() - 60000, body: next, intent: null }] };
+        }
+        return base;
+      }
       const blocks = [
         { outcome: "GET /invoices/:id/pdf returns a valid PDF" },
         { outcome: "Invoice page has an Export PDF button that downloads the file" },
@@ -631,6 +656,7 @@ document.addEventListener("DOMContentLoaded", () => {
       emit("fleet://needs-you", q.get("later") === "arrive" ? [...now, push] : now.slice(1));
     }
     if (q.get("ptab")) (await until(() => byText(".ptab", q.get("ptab")) || [...document.querySelectorAll(".ptab")].find((e) => e.textContent.startsWith(q.get("ptab"))), "the panel tab " + q.get("ptab"))).click();
+    if (q.get("shelveask")) (await until(() => byText(".order__foot button", "Shelve"), "Shelve")).click();
     if (q.get("btab")) (await until(() => byText(".btab", q.get("btab")), "the strip tab " + q.get("btab"))).click();
     if (q.get("fold")) (await until(() => document.querySelector(".btabs .ghost"), "the fold chevron")).click();
     if (q.get("sboff")) (await until(() => document.querySelector('[aria-label="Hide sidebar (⌘B)"]'), "the sidebar icon")).click();
