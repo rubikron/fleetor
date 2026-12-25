@@ -455,10 +455,12 @@ fn every_control_shares_one_set_of_states_and_stop_says_why_it_failed() {
         // About 3.9:1 on a row in both themes (D-464).
         "--disabled: 0.45;",
         "--disabled: 0.55;",
+        ".btn:disabled { opacity: var(--disabled); cursor: default; }",
         "transition: background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out);",
     ] {
         assert!(css.contains(rule), "the shared states lost `{rule}`");
     }
+    assert!(!css.contains("opacity: 0.45"), "a disabled rule bypasses --disabled");
     let tokens =
         std::fs::read_to_string(render::root().join("ui/src/tokens.css")).expect("tokens read");
     assert!(tokens.contains("--dur-base: 150ms;"), "transitions are not 150ms");

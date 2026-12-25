@@ -2433,7 +2433,7 @@ button.homepage__run:disabled { cursor: default; }
 .delete-confirm__actions button { height: var(--control-h); padding: 0 0.67rem; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: transparent; color: var(--fg); font: var(--t-small) var(--sans); cursor: pointer; }
 .delete-confirm__actions button:hover:not(:disabled) { background: var(--hover); }
 .delete-confirm__actions .delete-confirm__delete { color: var(--error); }
-.delete-confirm__actions button:disabled { opacity: 0.45; cursor: default; }
+.delete-confirm__actions button:disabled { opacity: var(--disabled); cursor: default; }
 .delete-confirm__kept, .delete-confirm__error { grid-column: 1; font-size: var(--t-label); }
 .delete-confirm__kept { color: var(--fg-mute); }
 .delete-confirm__kept label { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--fg-dim); white-space: nowrap; }
@@ -2483,7 +2483,7 @@ button.homepage__run:disabled { cursor: default; }
 .seg { display: inline-flex; flex: none; border: 1px solid var(--border); border-radius: 0.4rem; overflow: hidden; }
 .seg__opt { all: unset; padding: 0.13rem 0.6rem; font-size: 0.74rem; color: var(--fg-mute); cursor: pointer; }
 .seg__opt--on { background: var(--raised); color: var(--fg); }
-.seg__opt:disabled { opacity: 0.45; cursor: default; }
+.seg__opt:disabled { opacity: var(--disabled); cursor: default; }
 
 /* buttons: the prototype's .btn */
 .btn {
@@ -2500,7 +2500,7 @@ button.homepage__run:disabled { cursor: default; }
   white-space: nowrap;
   cursor: pointer;
 }
-.btn:disabled { opacity: 0.45; cursor: default; }
+.btn:disabled { opacity: var(--disabled); cursor: default; }
 .btn--quiet { background: transparent; }
 .btn--primary { background: var(--fg); border-color: var(--fg); color: var(--canvas); }
 
@@ -2714,7 +2714,7 @@ button.homepage__run:disabled { cursor: default; }
 .rv-btn { height: var(--control-h); padding: 0 var(--space-3); display: inline-flex; align-items: center; border-radius: var(--radius-sm); border: 1px solid var(--border-control); background: none; color: var(--fg); font: 0.7222rem var(--sans); white-space: nowrap; cursor: pointer; }
 .rv-btn:hover { background: var(--raised); }
 .rv-btn:focus-visible, .rv-link:focus-visible, .land__btn:focus-visible { outline: 1px solid var(--focus-ring); outline-offset: 2px; }
-.rv-btn:disabled { opacity: 0.45; cursor: default; }
+.rv-btn:disabled { opacity: var(--disabled); cursor: default; }
 .rv-btn--accent { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 500; }
 .rv-btn--accent:hover { background: var(--accent); opacity: 0.9; }
 .rv-note { padding: var(--space-5) var(--space-7); color: var(--fg-dim); margin: 0; }
@@ -2771,7 +2771,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .land__grow { flex: 1 1 auto; }
 .land__btn { flex: none; height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); font: 500 0.7222rem var(--sans); white-space: nowrap; cursor: pointer; }
 .land__btn:hover { opacity: 0.9; }
-.land__btn:disabled { opacity: 0.45; cursor: default; }
+.land__btn:disabled { opacity: var(--disabled); cursor: default; }
 .land__btn--quiet { background: none; border-color: var(--border-control); color: var(--fg); font-weight: 400; }
 .land__btn--quiet:hover { background: var(--raised); opacity: 1; }
 .land--refused .land__text > :first-child { color: var(--needs-you); }
