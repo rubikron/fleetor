@@ -98,6 +98,13 @@ document.addEventListener("DOMContentLoaded", () => {
     for (let i = 0; q.get("needs") === "spec-long" && i < 8; i++) items.push(item("spec:" + i, "trigger", "worker-4", "worker-4 has been quiet for 20 m", null, 20 + i));
     return items;
   };
+  // `docs=spec`, `claims=spec`: the prototype's Files tab, its two documents and its declared files.
+  if (q.get("claims") === "spec") {
+    const files = { 8: ["src/reports/ReportTable.tsx"], 3: ["src/reports/stream.ts", "tests/stream.test.ts"], 6: ["src/reports/stream.ts"] };
+    for (const e of fx.tasks.events) if (e.entry?.entry === "taken-up" && files[e.task]) e.entry.files = files[e.task];
+  }
+  const specDocs = q.get("docs") === "spec";
+
   const answers = {
     fleet_config: () => fx.config,
     fleet_next_config: () =>
@@ -247,8 +254,8 @@ document.addEventListener("DOMContentLoaded", () => {
         standing_orders: [], amendments: [],
       };
     },
-    worktree_docs: () => [{ path: "notes/pdf-export.md", kind: "md", modified_ms: Date.now() - 600000, size: 800 }],
-    worktree_doc: () => "# PDF export\n\nThe button calls `GET /invoices/:id/pdf` and disables itself while the request runs.\n\n- streams the file\n- names it `invoice-<id>.pdf`",
+    worktree_docs: () => specDocs ? ["notes/large-exports.md", "design/export-flow.html"].map((path, i) => ({ path, kind: i ? "html" : "md", modified_ms: Date.now() - 600000, size: 800 })) : [{ path: "notes/pdf-export.md", kind: "md", modified_ms: Date.now() - 600000, size: 800 }],
+    worktree_doc: () => specDocs ? "# Large exports: plan\n\nTables over 50k rows freeze the tab when built in memory. Two options:\n\n1. Stream rows to the file in chunks.\n2. Cap exports at 50k rows and say so.\n\n## Proposed check\n\n`npm test -- stream`" : "# PDF export\n\nThe button calls `GET /invoices/:id/pdf` and disables itself while the request runs.\n\n- streams the file\n- names it `invoice-<id>.pdf`",
     fleet_gate_hosts: () => (nf === "hosts" ? ["docs.rs", "localhost"] : []),
     fleet_worker_hosts: () => 11,
     fleet_seat_picks: () => ({}),

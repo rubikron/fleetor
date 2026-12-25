@@ -135,14 +135,10 @@ export function TerminalPane({
       theme: themeRef.current === "light" ? warmThemeLight : warmTheme,
       fontFamily: 'ui-monospace, "SF Mono", Menlo, monospace',
       fontSize: fontSizeRef.current,
-      // **1.0, because the panes hold TUIs and a TUI draws boxes.** Leading is a
-      // prose virtue: a chat log reads better at 1.2, which is why this was 1.2.
-      // But `│`, `╭` and `─` are drawn *inside the cell*, so any leading above 1
-      // puts a gap between one row's vertical border and the next — codex's
-      // header panels and composer frame come out as dashed columns rather than
-      // boxes, and no amount of font choice fixes it. Terminals ship 1.0 for this
-      // reason; xterm's own default is 1.0.
-      lineHeight: 1.0,
+      // A multiple of the font's own cell height, not of fontSize: 1.38 gives
+      // the prototype's 12px/1.6 row. Box drawing fills the taller cell only
+      // under WebGL; the DOM fallback leaves gaps.
+      lineHeight: 1.38,
       // Glyphs that overflow their cell (box drawing, powerline, the odd emoji)
       // are scaled to fit instead of being clipped by the next cell's paint.
       rescaleOverlappingGlyphs: true,

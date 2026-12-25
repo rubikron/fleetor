@@ -43,6 +43,7 @@ import { PaneSlot } from "./shell/PaneHost";
 import { ShareIcon } from "./shell/Frame";
 import { CommandPalette, usePaletteKey } from "./shell/CommandPalette";
 import { paletteCommands } from "./shell/paletteCommands";
+import { DeclaredFiles } from "./viewer/DeclaredFiles";
 import { WorktreeViewer } from "./viewer/WorktreeViewer";
 import { goalTitle, harnessName, seatLabel } from "./lib/names";
 import { NeedsYouStrip, type RowFeedback, SeatRows, WorkLine, type NeedsYouActions } from "./shell/Overview";
@@ -576,7 +577,7 @@ export function App() {
     files: pastRun ? (
       ended
     ) : started && selectedPane !== ORCH && !off.has(selectedPane) ? (
-        <WorktreeViewer pane={selectedPane} />
+        <WorktreeViewer pane={selectedPane} head={<DeclaredFiles board={board} lineage={fleet.taskStore?.lineage} seats={seats.filter((s) => !fleet.suspended.includes(s))} />} />
       ) : (
         <p className="pbody__note">A worker&apos;s tab shows its files here.</p>
       ),

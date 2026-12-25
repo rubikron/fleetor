@@ -37,8 +37,7 @@
 }
 .viewer__tab,
 .viewer__toggle,
-.viewer__label,
-.viewer__caption {
+.viewer__label {
   font-family: var(--mono);
   font-size: 0.5833rem;
   color: var(--fg-mute);

@@ -4,19 +4,19 @@ import type { ITheme } from "@xterm/xterm";
 // ANSI blue -> gold (#c69a4e), ANSI cyan -> tan (#a98f5f), so claude's TUI sits
 // on-theme. Exit-test caveat (§176): if CC's own color semantics suffer, favor
 // legibility over theme — flagged for the visual check.
-// background/cursorAccent are kept in lockstep with --term-bg in styles.css:
+// background/cursorAccent are kept in lockstep with --term-bg (spec/files.css):
 // xterm paints its own canvas from this hardcoded value rather than the CSS
 // custom property, and .terminal-host's padding shows the pane's real
 // --term-bg around that canvas — if the two drift, every pane gets a visible
 // seam where the container color meets the terminal's. --term-bg is
-// redeclared per theme (see styles.css's :root and :root[data-theme="light"]
+// redeclared per theme (see that file's :root and :root[data-theme="light"]
 // blocks) specifically so it can track whichever of warmTheme/warmThemeLight
 // TerminalPane.tsx currently hands to xterm.
 export const warmTheme: ITheme = {
-  background: "#111111",
-  foreground: "#eeeeee",
+  background: "#191919",
+  foreground: "#b4b4b4",
   cursor: "#b4b4b4",
-  cursorAccent: "#111111",
+  cursorAccent: "#191919",
   selectionBackground: "#3a3a3a",
   selectionForeground: "#eeeeee",
 
@@ -50,10 +50,10 @@ export const warmTheme: ITheme = {
 // brightWhite = foreground (darkest, most prominent), mirroring warmTheme's
 // own brightWhite = foreground pattern.
 export const warmThemeLight: ITheme = {
-  background: "#fcfcfc",
-  foreground: "#202020",
+  background: "#f9f9f9",
+  foreground: "#646464",
   cursor: "#646464",
-  cursorAccent: "#fcfcfc",
+  cursorAccent: "#f9f9f9",
   selectionBackground: "#d9d9d9",
   selectionForeground: "#202020",
 
