@@ -258,7 +258,8 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-309](D-309.md) | launch | amended by D-310 | the UI's neutrals are plain dark shades with no orange tint; orange stays only in the muted accent and needs-you |
 | [D-310](D-310.md) | launch | amended by D-311, D-312 | the UI is neutral grey with a neutral main action; one attention colour is used as text only; no tinted fills, coloured edges or dots; Needs you opens the blocking item first |
 | [D-311](D-311.md) | launch | amended by D-312 | an urgent needs-you item carries a thin outline in the attention colour, with no fill |
-| [D-312](D-312.md) | launch | alive | the overview is lists of identical rows on an 8px grid; a blue accent marks the main action, selection and focus; green is success text |
+| [D-312](D-312.md) | launch | amended by D-313 | the overview is lists of identical rows on an 8px grid; a blue accent marks the main action, selection and focus; green is success text |
+| [D-313](D-313.md) | launch | alive | a focused overview row's ring takes the urgent outline's shape; a busy action shows on its button; a result line never changes a row's height; the Stop card reads top to bottom |
 | [D-320](D-320.md) | WP-41 | alive | a task needs only an outcome; its owner comes only from a claim (`--to` is gone); a task may carry a kill criterion, and a release says when it tripped |
 | [D-321](D-321.md) | WP-41 | alive | `fleet done` sends orch one line; the full receipt (check, exit, branch, commit, output tail) lives only on the task |
 | [D-322](D-322.md) | WP-41 | alive | a claim is `fleet task take <n> --files … --approach … [--out …]`: it records the owner and the declared files, then broadcasts one backbrief; `fleet task overlap` reads who else holds those files |
@@ -333,10 +334,10 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-456](D-456.md) | WP-45 | alive | a Land writes landed.json in the run's folder, and History reads it into the run's row |
 | [D-457](D-457.md) | WP-44 | alive | an opencode seat's provider refusal is read from its session events and raised as a rate-limited or errored pane item until a later step moves |
 | [D-458](D-458.md) | WP-44 | alive | the operator suspends a worker from its tab's top bar, asked in place with an optional reason, and resumes it in one click; nothing is typed into the pane |
-| [D-460](D-460.md) | launch | alive | ⌘K (Ctrl+K off macOS) opens a command palette of what the UI already does; a goal goes to its review or running fleet, Stop only asks, nothing messages or starts an agent |
+| [D-460](D-460.md) | launch | amended by D-313 | ⌘K (Ctrl+K off macOS) opens a command palette of what the UI already does; a goal goes to its review or running fleet, Stop only asks, nothing messages or starts an agent |
 | [D-480](D-480.md) | launch | alive | each fleet toolchain shim links to the operator's same-named proxy beside rustup, else rustup; Homebrew's rustup wrapper loses argv[0] (amends D-069) |
 | [D-481](D-481.md) | launch | amended by D-482 | a worker's own file tools meet its commands' HOME fence: a Claude Code read hook, opencode's plugin, symlinks resolved; codex needs none |
 | [D-482](D-482.md) | launch | alive | the read fence compares the path the kernel opens (symlinks before `..`, F_GETPATH for case and firmlinks); a search holding HOME or a glob climbing after a wildcard is refused |
-| [D-461](D-461.md) | WP-44 | alive | every control on the running screen shares one set of hover, pressed, focus and disabled states; each action shows busy and then its own result in its row; a tooltip shows what is cut off |
-| [D-462](D-462.md) | WP-44 | amended by D-463 | on the running screen j and k move focus through the overview's rows, Enter takes the focused row's main action, and r replies to its seat; none fire in a text field, a terminal or a dialog |
+| [D-461](D-461.md) | WP-44 | amended by D-313 | every control on the running screen shares one set of hover, pressed, focus and disabled states; each action shows busy and then its own result in its row; a tooltip shows what is cut off |
+| [D-462](D-462.md) | WP-44 | amended by D-463, D-313 | on the running screen j and k move focus through the overview's rows, Enter takes the focused row's main action, and r replies to its seat; none fire in a text field, a terminal or a dialog |
 | [D-463](D-463.md) | WP-44 | alive | a hub item's destructive choice is a bordered error button even when it comes first, so its row has no filled button; Enter finds the main choice by its mark and still skips it |

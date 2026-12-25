@@ -446,7 +446,7 @@ fn a_suspended_seat_offers_no_composer() {
 fn every_control_shares_one_set_of_states_and_stop_says_why_it_failed() {
     let Some(all) = rendered() else { return };
     let failed = markup(&all, "stop_failed");
-    assert!(failed.contains("act-result act-result--bad stop-confirm__error\" role=\"alert\">the hub did not answer the stop<"), "{failed}");
+    assert!(failed.contains("act-result act-result--bad stop-confirm__error\" role=\"alert\">Stop failed: the hub did not answer the stop<"), "{failed}");
     let css = std::fs::read_to_string(render::root().join("ui/src/styles.css")).expect("css reads");
     for rule in [
         ":hover:not(:disabled, [aria-disabled=\"true\"], [aria-busy=\"true\"]) { background-color: var(--hover); }",
