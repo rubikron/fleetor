@@ -97,7 +97,7 @@ function Item({ item }: { item: ShownItem }) {
       if (item.from === OPERATOR) return <Mine text={item.text} />;
       return (
         <div className="chat__fleet">
-          <span className="chat__from mono">
+          <span className="chat__from">
             fleet · <span>{item.from}</span>
             {item.to_all ? " → all" : ""}
           </span>
@@ -117,7 +117,7 @@ function Item({ item }: { item: ShownItem }) {
     case "ask":
       return (
         <div className="chat__said">
-          <span className="chat__from mono">asked you{item.done ? " · answered" : ""}</span>
+          <span className="chat__from">asked you{item.done ? " · answered" : ""}</span>
           <Prose markdown={item.question} className="chat__prose" />
         </div>
       );

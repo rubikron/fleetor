@@ -9,7 +9,7 @@ import { goalKey } from "../lib/goals";
 
 export interface SeatTab {
   pane: string;
-  /// The harness, in mono after the name.
+  /// The harness, after the name.
   hint?: string;
   /// A seat that needs you reads in coral (D-258).
   hot?: boolean;
@@ -124,7 +124,7 @@ export function CentreTabs({
         onClick={() => onSeat(s.pane)}
       >
         {s.pane}
-        {s.hint && <span className="ctab__hint mono">{s.hint}</span>}
+        {s.hint && <span className="ctab__hint">{s.hint}</span>}
       </button>
     );
   };

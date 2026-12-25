@@ -540,35 +540,29 @@ body { background: #0a0a0a; }
 .tab.on, .btabs .ptab.on { border-bottom-color: var(--accent); }
 .btn:focus-visible, .tab:focus-visible, .ptab:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
 .ov { padding-bottom: 24px; }
-.ov .sec, .ov .ny-sec { padding: 24px 8px 0; font-size: 14px; line-height: 20px; }
+.ov .sec, .ov .ny-sec { padding: 24px 0 0; font-size: 14px; line-height: 20px; }
 .ov > :first-child { padding-top: 16px; }
 .ov .sh, .ov .ny-h { padding: 0 16px; margin: 0 0 8px; gap: 8px; font-size: 15px; font-weight: 500; color: var(--fg); }
 .ov .sh .m { font: 12px var(--sans); font-variant-numeric: tabular-nums; }
-.list { background: var(--row); border-radius: 8px; overflow: hidden; }
-.list > div { padding: 12px 16px; }
-.list > div + div { border-top: 1px solid var(--border); }
+.list { background: var(--row); }
+.list > div { position: relative; padding: 12px 16px; border: 0; }
+.list > div + div::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: var(--border); }
 .nrow { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; }
 .nrow .k { font-size: 12px; color: var(--fg-mute); }
 .nrow .b { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.nrow .b small { font-size: 12px; color: var(--fg-mute); }
+.nrow .b small { font-size: 12px; line-height: 16px; color: var(--fg-mute); }
 .nrow .acts { align-self: center; display: flex; gap: 8px; margin-left: 8px; }
-/* Urgent rows share one thin outline (D-311). */
-.nrow.urgent { position: relative; z-index: 1; }
+/* Urgent rows share one thin outline (D-311), 8px outside their content. */
 .nrow.urgent .k { color: var(--needs-you); }
-.nrow.urgent::after { content: ""; position: absolute; inset: -1px 0; border: 1px solid color-mix(in srgb, var(--needs-you) 45%, var(--row)); border-radius: inherit; pointer-events: none; }
-.nrow.urgent:first-child { border-radius: 8px 8px 0 0; }
-.nrow.urgent:last-child { border-radius: 0 0 8px 8px; }
-.nrow.urgent:first-child:last-child { border-radius: 8px; }
-.nrow.urgent:first-child::after { top: 0; }
-.nrow.urgent:last-child::after { bottom: 0; }
-.nrow.urgent + .nrow.urgent::after { border-top: 0; top: 0; }
-.nrow.urgent:has(+ .nrow.urgent)::after { border-bottom: 0; bottom: 0; }
-.list .more { font-size: 12px; color: var(--fg-mute); }
-.ov .ny-clear, .ov .mini2, .ov .stopcard { margin: 0; padding: 12px 16px; background: var(--row); border: 0; border-radius: 8px; text-align: left; font-size: 13px; }
+.nrow.urgent::after { content: ""; position: absolute; inset: 4px 8px; border: 1px solid color-mix(in srgb, var(--needs-you) 45%, var(--row)); border-radius: 7px; pointer-events: none; }
+.nrow.urgent + .nrow.urgent::after { top: 0; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.nrow.urgent:has(+ .nrow.urgent)::after { bottom: 0; border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.ov .ny-clear, .ov .mini2, .ov .stopcard { margin: 0; padding: 12px 16px; background: var(--row); border: 0; border-radius: 0; text-align: left; font-size: 14px; }
+.ov .ny-clear { color: var(--fg-mute); }
 .ov .stopcard { margin-bottom: 8px; }
 .ov .list.seats > div { display: grid; grid-template-columns: 1fr 112px 1.2fr; gap: 8px; align-items: start; font-size: 14px; cursor: pointer; }
 .ov .list.seats > div:hover { background: var(--hover); }
-.ov .seat .h { font: 12px var(--sans); font-variant-numeric: tabular-nums; }
+.ov .seat .h { font: 12px/16px var(--sans); font-variant-numeric: tabular-nums; }
 .ov .seatnote { padding: 8px 16px 0; font-size: 12px; color: var(--fg-mute); }
 </style>
 </head>

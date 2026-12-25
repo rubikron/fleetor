@@ -2488,10 +2488,6 @@ button.homepage__run:disabled { cursor: default; }
   border-top: 1px solid var(--border);
 }
 .need:first-child { border-top: 0; }
-/* An urgent item (it blocks the operator) carries a thin outline, no fill (D-310). */
-.need--urgent { border: 1px solid var(--needs-you-edge); border-radius: var(--radius); padding: 0.34rem 0.56rem; margin: 0.22rem 0; }
-.need--urgent:first-child { border-top: 1px solid var(--needs-you-edge); margin-top: 0; }
-.need--urgent + .need:not(.need--urgent) { border-top: 0; }
 .need__what { color: var(--fg); min-width: 0; }
 .need__kind { font: 0.71rem var(--mono); color: var(--needs-you); margin-right: 0.4rem; }
 .need__why { grid-column: 1; font-size: 0.77rem; color: var(--fg-dim); }
@@ -3005,50 +3001,36 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .btn.btn--danger { color: var(--error); }
 
 /* ---- D-312: the overview is lists of identical rows on the 8px grid ---- */
+/* Everything in the panel starts 16px in: titles, labels, names; buttons end 16px from the right. */
 .overview { --row-pad: 0.6667rem var(--grid-2); padding-bottom: var(--grid-3); } /* rows: 12px above and below, 16px at the sides */
 .lanes-section.ov-section { padding: var(--grid-2); }
-.ov-section { padding: var(--grid-3) var(--grid-1) 0; }
+.ov-section { padding: var(--grid-3) 0 0; }
 .ov-section:first-child { padding-top: var(--grid-2); }
 .ov-head { margin: 0 0 var(--grid-1); padding: 0 var(--grid-2); gap: var(--grid-1); align-items: baseline; }
 .ov-title { font-size: var(--t-head); font-weight: 500; color: var(--fg); }
 .ov-count, .ov-link { font: var(--t-meta) var(--sans); font-variant-numeric: tabular-nums; }
-.needs, .seats { background: var(--row); border-radius: var(--radius); overflow: hidden; }
-.need {
-  grid-template-columns: 3.5556rem minmax(0, 1fr) auto;
-  gap: 0 var(--grid-1);
-  align-items: baseline;
-  padding: var(--row-pad);
-  border: 0;
-  border-radius: 0;
-  margin: 0;
-  font-size: var(--t-body);
-}
-.need + .need, .seat + .seat { border-top: 1px solid var(--border); }
+.needs, .seats { background: var(--row); }
+.need, .seat { position: relative; padding: var(--row-pad); border: 0; border-radius: 0; margin: 0; font-size: var(--t-body); line-height: 1.4286; }
+.need + .need::before, .seat + .seat::before { content: ""; position: absolute; top: 0; left: var(--grid-2); right: var(--grid-2); height: 1px; background: var(--border); }
+.need { grid-template-columns: 3.5556rem minmax(0, 1fr) auto; gap: 0 var(--grid-1); align-items: baseline; }
 .need__kind { margin: 0; font: var(--t-meta) var(--sans); color: var(--fg-mute); }
-.need__body { display: flex; flex-direction: column; gap: 0.1111rem; min-width: 0; }
-.need__what { line-height: 1.4; overflow-wrap: anywhere; }
-.need__why { font-size: var(--t-meta); color: var(--fg-mute); overflow-wrap: anywhere; }
+.need__body, .seat__col { display: flex; flex-direction: column; gap: 0.1111rem; min-width: 0; }
+.need__what { overflow-wrap: anywhere; }
+.need__why, .seat__sub { font: var(--t-meta) / 1.3333 var(--sans); font-variant-numeric: tabular-nums; color: var(--fg-mute); }
+.need__why { overflow-wrap: anywhere; }
 .need__acts { grid-row: auto; grid-column: auto; align-self: center; gap: var(--grid-1); margin-left: var(--grid-1); }
-/* Urgent rows share one thin outline (D-311); it lies over the dividers at its edges. */
-.need--urgent { position: relative; z-index: 1; }
+/* Urgent rows share one thin outline (D-311), 8px outside their content. */
 .need--urgent .need__kind { color: var(--needs-you); }
-.need--urgent::after { content: ""; position: absolute; inset: -1px 0; border: 1px solid var(--needs-you-edge); border-radius: inherit; pointer-events: none; }
-.need--urgent:first-child { border-radius: var(--radius) var(--radius) 0 0; }
-.need--urgent:last-child { border-radius: 0 0 var(--radius) var(--radius); }
-.need--urgent:first-child:last-child { border-radius: var(--radius); }
-.need--urgent:first-child::after { top: 0; }
-.need--urgent:last-child::after { bottom: 0; }
-.need--urgent + .need--urgent::after { border-top: 0; top: 0; }
-.need--urgent:has(+ .need--urgent)::after { border-bottom: 0; bottom: 0; }
-.needs__calm, .work-line, .stop-confirm { margin: 0; padding: var(--grid-2); background: var(--row); border: 0; border-radius: var(--radius); }
-.needs__calm { font-size: var(--t-small); }
+.need--urgent::after { content: ""; position: absolute; inset: 0.2222rem var(--grid-1); border: 1px solid var(--needs-you-edge); border-radius: var(--radius); pointer-events: none; }
+.need--urgent + .need--urgent::after { top: 0; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.need--urgent:has(+ .need--urgent)::after { bottom: 0; border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.needs__calm, .work-line, .stop-confirm { margin: 0; padding: var(--row-pad); background: var(--row); border: 0; border-radius: 0; font-size: var(--t-body); }
+.needs__calm { color: var(--fg-mute); }
 .stop-confirm { margin-bottom: var(--grid-1); gap: var(--grid-1) var(--grid-2); }
-.needs__error { margin: var(--grid-1) calc(var(--grid-1) + var(--grid-2)) 0; }
-.seat { grid-template-columns: minmax(0, 1fr) 6.2222rem minmax(0, 1.2fr); gap: var(--grid-1); padding: var(--row-pad); border-radius: 0; border-top: 0; font-size: var(--t-body); transition: background-color var(--dur-base) var(--ease-out); }
+.needs__error { margin: var(--grid-1) var(--grid-2) 0; }
+.seat { grid-template-columns: minmax(0, 1fr) 6.2222rem minmax(0, 1.2fr); gap: var(--grid-1); transition: background-color var(--dur-base) var(--ease-out); }
 .seat:hover { background: var(--hover); }
-.seat__col { gap: 0.1111rem; }
-.seat__word { font-size: var(--t-body); }
-.seat__sub { font: var(--t-meta) var(--sans); font-variant-numeric: tabular-nums; }
+.seat__word, .seat__task { font-size: var(--t-body); line-height: inherit; }
 .seats__note { margin: var(--grid-1) var(--grid-2) 0; font-size: var(--t-meta); }
-/* D-310: the attention colour is text on "Blocked" and the need count only, so seat tab names are neutral */
-.ctab--hot { color: var(--fg-dim); }
+/* Mono is for numbers and ids only. */
+.side__totals-text { font-family: var(--sans); font-variant-numeric: tabular-nums; }

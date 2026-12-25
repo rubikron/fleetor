@@ -252,7 +252,7 @@ fn seats_and_documents_share_one_tab_strip() {
         tabs.contains("ctab ctab--hot\">worker-2<"),
         "a seat that needs you is not coral:\n{tabs}"
     );
-    assert!(tabs.contains("ctab__hint mono\">codex<"), "{tabs}");
+    assert!(tabs.contains("ctab__hint\">codex<"), "{tabs}");
     assert!(
         tabs.contains(">Tasks<") && tabs.contains(">Review<"),
         "the document tabs are gone:\n{tabs}"
@@ -407,7 +407,7 @@ fn a_suspended_seat_is_muted_and_suspend_asks_with_a_reason() {
     let Some(all) = rendered() else { return };
     let tabs = markup(&all, "tabs_suspended");
     assert!(
-        tabs.contains("ctab ctab--off\">worker-3<span class=\"ctab__hint mono\">suspended<"),
+        tabs.contains("ctab ctab--off\">worker-3<span class=\"ctab__hint\">suspended<"),
         "{tabs}"
     );
     assert!(tabs.contains(">resumed · acts on its next message<"), "{tabs}");
