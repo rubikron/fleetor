@@ -135,11 +135,11 @@ export function SuspendAsk({ pane, busy, error, onSuspend, onCancel }: SuspendAs
         }}
       />
       <span className="stop-confirm__acts">
-        <button type="button" className="btn btn--primary" disabled={busy} onClick={() => onSuspend(reason.trim() || DEFAULT_REASON)}>
-          {busy ? "Suspending…" : "Suspend"}
-        </button>
         <button type="button" className="btn" disabled={busy} onClick={onCancel}>
           Keep it running
+        </button>
+        <button type="button" className="btn btn--primary" disabled={busy} onClick={() => onSuspend(reason.trim() || DEFAULT_REASON)}>
+          {busy ? "Suspending…" : "Suspend"}
         </button>
       </span>
       {error && <p className="suspend-ask__error">{error}</p>}
