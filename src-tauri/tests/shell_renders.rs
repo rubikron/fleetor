@@ -519,11 +519,26 @@ fn the_feed_keeps_one_edge_and_a_narrow_panel_wraps_a_rows_buttons() {
         ".events-view > .inbox { padding-inline: 0; }",
         ".events-view > .composer { padding-inline: 1.3125rem; background: none; }",
         ".msg { background: var(--row); }",
+        ".composer__send:disabled { background: var(--raised); color: var(--fg-mute); border-color: transparent; opacity: 1; }",
+        ".chat-input__send:disabled { background: var(--raised); color: var(--fg-mute); opacity: 1;",
         ".limitline { font-family: var(--sans); font-variant-numeric: tabular-nums; }",
         "@container (max-width: 36rem) { .ctop__seat { display: none; } }",
         ".overview { container-type: inline-size; }",
         ".need__acts { grid-column: 2;",
     ] {
         assert!(css.contains(rule), "missing: {rule}");
+    }
+    let root = render::root();
+    let feed = std::fs::read_to_string(root.join("ui/src/components/MessageFeed.tsx"))
+        .expect("feed reads");
+    let inbox = std::fs::read_to_string(root.join("ui/src/components/OperatorInbox.tsx"))
+        .expect("inbox reads");
+    for seat in [
+        "mono msg__from",
+        "mono msg__to",
+        "mono inbox__from",
+        "<span className=\"mono\">{OPERATOR}",
+    ] {
+        assert!(!feed.contains(seat) && !inbox.contains(seat), "a seat name is mono: {seat}");
     }
 }

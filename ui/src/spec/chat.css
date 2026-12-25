@@ -44,7 +44,7 @@
 .chat__ask .chat__ask-link { border: 0; padding: 0; height: var(--control-h); background: none; color: var(--fg-dim); text-decoration: underline; text-underline-offset: 3px; }
 
 .chat-input { padding: 0 calc(32rem / 18) calc(18rem / 18); }
-.chat-input__frame { max-width: calc(880rem / 18); min-height: calc(132rem / 18); padding: calc(12rem / 18) calc(14rem / 18) calc(10rem / 18); }
+.chat-input__frame { max-width: calc(880rem / 18); min-height: calc(132rem / 18); max-height: calc(220rem / 18); padding: calc(12rem / 18) calc(14rem / 18) calc(10rem / 18); }
 .chat-input__box { flex: 1 0 auto; line-height: 1.5; padding: 0; }
 .chat-input__row { gap: calc(6rem / 18); margin-top: calc(10rem / 18); }
 .chat-input__seat { font-size: calc(12.5rem / 18); }

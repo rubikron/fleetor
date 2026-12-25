@@ -134,7 +134,7 @@ fn a_seat_row_is_three_two_line_columns_with_no_header() {
     assert!(!w2.contains("talks with"), "the spec's seat row has no partners line:\n{w2}");
     assert!(
         seats.contains(
-            "orch adds seats as the work needs them and suspends them when it is done, up to 8."
+            "orch adds and suspends seats as the work needs, up to 8. Each seat writes only in its own worktree and reaches only your allowed hosts."
         ),
         "{seats}"
     );

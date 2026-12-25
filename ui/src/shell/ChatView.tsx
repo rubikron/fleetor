@@ -244,7 +244,8 @@ export function ChatInput({ pane, label, onSent }: { pane: PaneId; label?: strin
       const style = getComputedStyle(box);
       const line = parseFloat(style.lineHeight) || 20;
       const pad = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-      const cap = Math.floor((220 - pad) / line) * line + pad;
+      // The text holds to 150px inside a frame that holds to 220px, as the prototype's .box.grow (D-483).
+      const cap = Math.floor((150 - pad) / line) * line + pad;
       box.style.height = `${Math.min(box.scrollHeight, cap)}px`;
     }
   }, [text]);
