@@ -578,6 +578,11 @@ document.addEventListener("DOMContentLoaded", () => {
         await new Promise((r) => setTimeout(r, 60));
       }
     }
+    // `scroll=end`: the review scrolled to its foot.
+    if (q.get("scroll")) {
+      await wait(500);
+      document.querySelector(".rv-body").scrollTop = 1e6;
+    }
     if (q.get("ptab")) (await until(() => byText(".ptab", q.get("ptab")) || [...document.querySelectorAll(".ptab")].find((e) => e.textContent.startsWith(q.get("ptab"))), "the panel tab " + q.get("ptab"))).click();
     if (q.get("btab")) (await until(() => byText(".btab", q.get("btab")), "the strip tab " + q.get("btab"))).click();
     if (q.get("fold")) (await until(() => document.querySelector(".btabs .ghost"), "the fold chevron")).click();
