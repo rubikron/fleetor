@@ -13,9 +13,12 @@ function price(cost: SetupRow["cost"]): string | null {
 export function SetupHintLine({
   hint,
   onScoreboard,
+  bare = false,
 }: {
   hint: SetupHint;
   onScoreboard?: (key: SetupKey) => void;
+  /// The link reads "Scoreboard", without the "›".
+  bare?: boolean;
 }) {
   if (hint.kind === "none") {
     return <p className="seat-row__hint">no history for this setup</p>;
@@ -24,7 +27,7 @@ export function SetupHintLine({
   const orch = key.role === "orch";
   const link = onScoreboard && (
     <button type="button" className="seat-row__hint-link" onClick={() => onScoreboard(key)}>
-      › Scoreboard
+      {bare ? "Scoreboard" : "› Scoreboard"}
     </button>
   );
   if (hint.kind === "few") {

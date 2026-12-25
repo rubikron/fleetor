@@ -205,6 +205,7 @@ pub fn run() {
             fleet::fleet_set_limits,
             fleet::fleet_gate_limits,
             fleet::fleet_gate_hosts,
+            fleet::fleet_worker_hosts,
             fleet::fleet_set_target,
             fleet::fleet_gate,
             fleet::fleet_set_seats,

@@ -121,10 +121,10 @@ fn the_gate_reads_the_setups_once_and_never_per_seat() {
     let gate_hook = &hook[hook.find("export function useGateSetups").expect("useGateSetups")..];
     assert_eq!(gate_hook.matches("scoreboardSetups(").count(), 1);
     assert!(gate_hook.contains("}, []);"), "the read must not depend on any seat");
-    for file in ["ui/src/components/Homepage.tsx", "ui/src/components/StartGate.tsx"] {
+    for file in ["ui/src/components/NewFleet.tsx", "ui/src/components/StartGate.tsx"] {
         assert!(!read(file).contains("scoreboardSetups"), "{file} reads the record itself");
     }
-    assert!(read("ui/src/components/Homepage.tsx").contains("role=\"orch\""));
+    assert!(read("ui/src/components/NewFleet.tsx").contains("setupHint(setups, \"orch\""));
 }
 
 /// The hint's markup, as the words an operator reads.

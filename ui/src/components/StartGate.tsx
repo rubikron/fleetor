@@ -44,6 +44,7 @@ import { offerFor, useSeatPickers } from "../ui/useSeatPickers";
 import { setupHint, type SeatRole, type SetupKey } from "../fleet/setupHint";
 import type { SetupsView } from "../fleet/types";
 import { SetupHintLine } from "./SetupHintLine";
+import { harnessName } from "../lib/names";
 
 /// **What FLEETOR is and is not deciding about a model** (M16).
 ///
@@ -78,13 +79,13 @@ function factsFor(offer: HarnessOffer | undefined): string {
 function optionLabel(offer: HarnessOffer): string {
   switch (offer.status) {
     case "logged-in":
-      return offer.name;
+      return harnessName(offer.name);
     case "no-credential":
-      return `${offer.name} — not logged in`;
+      return `${harnessName(offer.name)} — not logged in`;
     case "not-installed":
-      return `${offer.name} — not installed`;
+      return `${harnessName(offer.name)} — not installed`;
     case "unreadable":
-      return `${offer.name} — login could not be read`;
+      return `${harnessName(offer.name)} — login could not be read`;
   }
 }
 
