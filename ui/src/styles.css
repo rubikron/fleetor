@@ -3015,3 +3015,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 
 /* D-310: the attention colour is text on "Blocked" and the need count only, so seat tab names are neutral */
 .ctab--hot { color: var(--fg-dim); }
+/* S1, #220: what blocks the operator carries a thin outline in the attention colour, no fill */
+.nq__open--blocked, .nq__line--blocked { outline: 1px solid var(--needs-you-edge, color-mix(in srgb, var(--needs-you) 45%, transparent)); outline-offset: 0; border-radius: var(--radius-sm); }
+.nq__open--blocked { padding: 0.556rem 0.667rem 0.667rem; margin-bottom: 0.111rem; border-bottom: 0; }
+.nq__line--blocked { padding: 0 0.444rem; margin: 0.111rem 0; }

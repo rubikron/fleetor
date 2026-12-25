@@ -81,10 +81,12 @@ fn the_queue_opens_the_blocking_item_and_lines_up_the_rest() {
     );
     let q = markup(&all, "queue");
     assert!(q.contains("nq__kind nq__kind--blocked\">Blocked<"), "{q}");
+    assert!(q.contains("nq__open nq__open--blocked"), "a blocked open item has no outline:\n{q}");
+    assert!(q.contains("nq__line nq__line--blocked"), "a blocked line has no outline:\n{q}");
     assert!(q.contains(">1<!-- --> of <!-- -->8<") || q.contains(">1 of 8<"), "{q}");
     assert!(q.contains("nq__title\">Spend reached $40.00 of $40.00<"), "{q}");
     assert!(q.contains("Then <span class=\"mono\">7</span>"), "{q}");
-    assert_eq!(q.matches("class=\"nq__line\"").count(), 5, "five lines show:\n{q}");
+    assert_eq!(q.matches("nq__line-text").count(), 5, "five lines show:\n{q}");
     assert!(q.contains(">2<!-- --> more<") || q.contains(">2 more<"), "{q}");
     assert!(q.contains(">Dismiss <span class=\"nq__kbd mono\">E</span>"), "{q}");
     assert!(!q.contains("need--fresh") && !q.contains("::before"), "{q}");

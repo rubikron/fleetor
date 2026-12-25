@@ -111,6 +111,8 @@ export function App() {
   const [selectedPane, setSelectedPane] = useState<PaneId>(ORCH);
   const [unreadPanes, setUnreadPanes] = useState<Set<PaneId>>(() => new Set());
   const frame = useFrame();
+  // What still needs the operator once the queue's dismissals and held actions are out (D-459).
+  const [shownNeeds, setShownNeeds] = useState<number | null>(null);
   const [suspendAsk, setSuspendAsk] = useState<PaneId | null>(null);
   const [seatBusy, setSeatBusy] = useState(false);
   const [seatError, setSeatError] = useState<string | null>(null);
@@ -346,6 +348,7 @@ export function App() {
   const usage = usePlanUsage(started);
   const plans = useMemo(() => planItems(usage, fleet.panes, seats), [usage, fleet.panes, seats]);
   const needs = useNeedsYou(fleet.ready && started, attention.map, fleet.messages, plans);
+  const needCount = shownNeeds ?? needs.length;
   const [needsError, setNeedsError] = useState<string | null>(null);
   const activity = useActivity(started && view === "fleet");
   const now = useNow();
@@ -458,6 +461,7 @@ export function App() {
         act={act}
         attention={attention.map}
         now={now}
+        onCount={setShownNeeds}
         notice={
           stopAsk && (
             <StopConfirm
@@ -739,7 +743,7 @@ export function App() {
               messageCount={fleet.messages.length}
               attention={attention.map}
               needs={{
-                count: needs.length,
+                count: needCount,
                 title: `${needs.length} waiting on you: ${needs.map((i) => (i.seat ? `${i.seat} ${i.kind}` : i.kind)).join(", ")}`,
               }}
               onHide={() => frame.toggle("sbOff")}
@@ -763,8 +767,8 @@ export function App() {
               status={
                 pastRun || (stopped && !started) ? (
                   <span className="rtop__calm">Ended</span>
-                ) : needs.length > 0 ? (
-                  <span className="rtop__need">{needs.length} need you</span>
+                ) : needCount > 0 ? (
+                  <span className="rtop__need">{needCount} need you</span>
                 ) : (
                   <span className="rtop__calm">{started ? "Nothing waiting on you" : "No fleet"}</span>
                 )
@@ -772,7 +776,7 @@ export function App() {
               limits={started && !pastRun ? <LimitsLine limits={order?.body.limits} startedMs={running?.started_ms} now={now} /> : undefined}
               tab={panelTab}
               onTab={setPanelTab}
-              counts={pastRun ? {} : { overview: { n: needs.length, hot: true } }}
+              counts={pastRun ? {} : { overview: { n: needCount, hot: true } }}
               bodies={panelBodies}
             />
           }

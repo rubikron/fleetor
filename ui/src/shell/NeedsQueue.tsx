@@ -124,7 +124,7 @@ export function QueueView({ open, cleared, place, queue, fresh, result, expanded
           <span>Decisions that need you show up here.</span>
         </div>
       ) : open ? (
-        <div className="nq__open">
+        <div className={!cleared && weightOf(open) === 0 ? "nq__open nq__open--blocked" : "nq__open"}>
           <div className="nq__meta">
             <span className={cleared ? "nq__kind" : weightOf(open) === 0 ? "nq__kind nq__kind--blocked" : "nq__kind"}>
               {cleared ? "Cleared" : LABEL[weightOf(open)]}
@@ -178,7 +178,7 @@ export function QueueView({ open, cleared, place, queue, fresh, result, expanded
             {fresh_n > 0 && <span className="nq__new">{fresh_n} new</span>}
           </div>
           {shown.map((item) => (
-            <button key={item.key} type="button" className={`nq__line${fresh.has(item.key) ? " nq__line--new" : ""}`} onClick={() => onPick(item.key)}>
+            <button key={item.key} type="button" className={["nq__line", fresh.has(item.key) && "nq__line--new", weightOf(item) === 0 && "nq__line--blocked"].filter(Boolean).join(" ")} onClick={() => onPick(item.key)}>
               {weightOf(item) === 0 && <span className="nq__kind nq__kind--blocked">Blocked </span>}
               <span className="nq__line-text">{titleOf(item)}</span>
               <span className="nq__line-src mono">{sourceOf(item)}</span>
@@ -204,6 +204,8 @@ interface NeedsQueueProps {
   notice?: ReactNode;
   /// Holds a hub choice before it is sent; the default sends after UNDO_MS.
   hold?: (send: () => void) => { cancel: () => void };
+  /// How many still need the operator, after dismissals and held actions.
+  onCount?: (n: number) => void;
 }
 
 const holdFor = (send: () => void) => {
@@ -211,7 +213,7 @@ const holdFor = (send: () => void) => {
   return { cancel: () => window.clearTimeout(id) };
 };
 
-export function NeedsQueue({ items, act, attention, now, notice, hold = holdFor }: NeedsQueueProps) {
+export function NeedsQueue({ items, act, attention, now, notice, hold = holdFor, onCount }: NeedsQueueProps) {
   // When each key first showed here, and when the operator last looked: later arrivals are new.
   const appeared = useRef(new Map<string, number>());
   const lookedAt = useRef<number | null>(null);
@@ -227,6 +229,7 @@ export function NeedsQueue({ items, act, attention, now, notice, hold = holdFor 
   const sig = (i: NeedsYouItem) => `${i.key}\u0000${i.text}`;
   const live = useMemo(() => items.filter((i) => !dismissed.has(sig(i)) && !held.has(i.key)), [items, dismissed, held]);
   const ordered = useMemo(() => queueOrder(live, since), [live, since]);
+  useEffect(() => onCount?.(ordered.length), [ordered.length, onCount]);
 
   const [openKey, setOpenKey] = useState<string | null>(null);
   const snap = useRef<NeedsYouItem | null>(null);
