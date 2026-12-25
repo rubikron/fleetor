@@ -86,18 +86,11 @@ document.addEventListener("DOMContentLoaded", () => {
     return { state: "page", reset: true, cursor: { file: pane + ".jsonl", offset: 1 }, modified_ms: Date.now() - 4100, items };
   };
 
-  // `needs=spec|spec-long`: the prototype's own Needs-you items (D-310), so its Running states can be compared.
-  const specNeeds = () => {
-    const at = (min) => Date.now() - min * 60000;
-    const item = (key, kind, seat, text, ask, min, choices = []) => ({ key, kind, seat, text, ask, choices, link: null, raised_ms: at(min) });
-    const items = [
-      { ...item("limit:spend", "limit", null, "Spend reached $11.40 of $11.40", "Large exports stopped at its limit. Raising the cap lets it finish; stopping leaves it open in the review.", 3, [{ id: "raise-20", label: "Raise to $20" }, { id: "stop", label: "Stop the block" }]), link: { to: "order" } },
-      item("spec:csv", "trigger", "worker-1", "The CSV library isn't in the bundle", "An assumption in the order broke. worker-1 asks whether it may add papaparse.", 6),
-      item("spec:rate", "trigger", "worker-2", "worker-2 is rate-limited", "The codex usage limit resets at 22:30. worker-2 picks its task back up then.", 12),
-    ];
-    for (let i = 0; q.get("needs") === "spec-long" && i < 8; i++) items.push(item("spec:" + i, "trigger", "worker-4", "worker-4 has been quiet for 20 m", null, 20 + i));
-    return items;
-  };
+  // `needs=spec`: the prototype's own Needs-you items, so its Running states can be compared.
+  const specNeeds = () => [
+    { key: "spec:rate", kind: "pane", seat: "worker-2", text: "rate-limited", detail: "codex usage limit · resets 22:30", choices: [], link: { to: "terminal", seat: "worker-2" }, raised_ms: Date.now() - 180000 },
+    { key: "spec:csv", kind: "trigger", seat: "worker-1", text: "Assumption broke: the CSV library isn't in the bundle", ask: "from worker-1 · allow adding papaparse?", choices: [{ id: "allow", label: "Allow" }, { id: "reply", label: "Reply" }], link: null, raised_ms: Date.now() - 360000 },
+  ];
   // `docs=spec`, `claims=spec`: the prototype's Files tab, its two documents and its declared files.
   if (q.get("claims") === "spec") {
     const files = { 8: ["src/reports/ReportTable.tsx"], 3: ["src/reports/stream.ts", "tests/stream.test.ts"], 6: ["src/reports/stream.ts"] };
@@ -262,13 +255,13 @@ document.addEventListener("DOMContentLoaded", () => {
     // `needs=hang`: the first fetch never answers, so the panel shows loading (D-461).
     // `stopfirst=1`: the cap's first choice stops the block, so Enter must skip it (D-462).
     // `needs=fail`: the fetch is refused, so the panel shows the error row (D-461).
-    needs_you_open: () => q.get("needs") === "none" ? [] : (q.get("needs") || "").startsWith("spec") ? (launched ? specNeeds() : []) : q.get("needs") === "fail" ? Promise.reject(new Error("the hub socket is closed")) : q.get("needs") === "hang" ? new Promise(() => {}) : (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: q.get("stopfirst") ? [{ id: "stop", label: "Stop block 3" }, { id: "raise-60", label: "Raise to $60" }] : [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: Date.now() - 180000 }] : []),
+    needs_you_open: () => q.get("needs") === "none" ? [] : q.get("needs") === "spec" ? (launched ? specNeeds() : []) : q.get("needs") === "fail" ? Promise.reject(new Error("the hub socket is closed")) : q.get("needs") === "hang" ? new Promise(() => {}) : (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: q.get("stopfirst") ? [{ id: "stop", label: "Stop block 3" }, { id: "raise-60", label: "Raise to $60" }] : [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: Date.now() - 180000 }] : []),
     // `resolve=fail|hang`: a row's action fails with the hub's reason, or stays busy (D-461).
     needs_you_resolve: () => {
       if (q.get("resolve") === "fail") throw new Error("the cap was already raised");
       if (q.get("resolve") === "hang") return new Promise(() => {});
       // As the hub does: the resolved item leaves the open list.
-      setTimeout(() => emit("fleet://needs-you", (q.get("needs") || "").startsWith("spec") ? specNeeds().slice(1) : []), 10);
+      setTimeout(() => emit("fleet://needs-you", q.get("needs") === "spec" ? specNeeds().slice(0, 1) : []), 10);
       return null;
     },
     pane_chat: (a) => {
@@ -654,13 +647,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (q.get("scroll")) {
       await wait(500);
       document.querySelector(".rv-body").scrollTop = 1e6;
-    }
-    // `later=arrive|clear`: once the panel has settled, a blocking item joins, or the open one leaves by itself (D-310).
-    if (q.get("later")) {
-      await wait(2500);
-      const now = specNeeds();
-      const push = { key: "limit:attempts:2", kind: "limit", seat: "worker-2", text: "worker-2 wants to run git push", ask: "Answered here.", choices: [], link: null, raised_ms: Date.now() - 60000 };
-      emit("fleet://needs-you", q.get("later") === "arrive" ? [...now, push] : now.slice(1));
     }
     if (q.get("ptab")) (await until(() => byText(".ptab", q.get("ptab")) || [...document.querySelectorAll(".ptab")].find((e) => e.textContent.startsWith(q.get("ptab"))), "the panel tab " + q.get("ptab"))).click();
     if (q.get("shelveask")) (await until(() => byText(".order__foot button", "Shelve"), "Shelve")).click();
