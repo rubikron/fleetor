@@ -2184,8 +2184,7 @@ button.homepage__run:disabled { cursor: default; }
 .score-setups .task-tab.is-on { background: var(--raised); color: var(--fg); font-weight: 500; box-shadow: none; }
 .score-setups .score-foot { font-size: 0.74rem; max-width: none; }
 .sb-verdict { display: flex; gap: 0.5rem; align-items: baseline; color: var(--fg-mute); font-size: var(--t-small); }
-.sb-verdict::before { content: "\2248"; font-family: var(--mono); color: var(--fg-mute); font-size: 1rem; }
-.sb-empty { border: 1px dashed var(--border); border-radius: 8px; padding: 1.7rem; text-align: center; color: var(--fg-mute); }
+.sb-empty { border: 0; padding: 1.7rem; text-align: center; color: var(--fg-mute); }
 .sb-empty b { display: block; color: var(--fg); font-weight: 600; margin-bottom: 0.25rem; font-size: 0.95rem; }
 .sb-tbl { max-width: 64rem; }
 .sb-row { display: grid; align-items: center; column-gap: 1.5rem; padding: 1rem 0.75rem; border-top: 1px solid var(--border-soft); grid-template-columns: minmax(9rem, 1.4fr) 2.4rem repeat(3, minmax(9rem, 1.3fr)); }
@@ -2230,7 +2229,7 @@ button.homepage__run:disabled { cursor: default; }
 /* WP-38 ticket 08 */
 .task-tab__n { font-size: 0.72rem; color: var(--fg-mute); margin-left: 0.4rem; }
 .tasks-view--list .task-tabs--view { margin-right: 0.1rem; }
-.tasks__none { border: 1px dashed var(--border); border-radius: 8px; padding: 1.9rem; text-align: center; color: var(--fg-mute); margin-top: 1rem; }
+.tasks__none { border: 0; padding: 1.9rem; text-align: center; color: var(--fg-mute); margin-top: 1rem; }
 .tasks__none strong { display: block; color: var(--fg); font-weight: 600; margin-bottom: 0.25rem; font-size: 1.05em; }
 .tasks__now { margin-top: 0.6rem; }
 .tasks__landed {
@@ -2329,7 +2328,7 @@ button.homepage__run:disabled { cursor: default; }
 .chain__entry--box .chain__out { background: var(--raised); }
 .task-exit { border: 0; border-radius: 999px; padding: 1px 7px; font-size: 0.7rem; }
 .task-exit--ok { background: var(--raised); }
-.task-exit--bad { border: 1px dashed var(--fg-mute); }
+.task-exit--bad { background: var(--raised); }
 
 /* WP-38 ticket 04 */
 .score-setups .sb-tbl { max-width: none; }
@@ -2342,8 +2341,8 @@ button.homepage__run:disabled { cursor: default; }
 .sb-txt b { color: var(--fg); font-size: 0.95rem; font-weight: 700; }
 .sb-txt.sb-mute { color: var(--fg-mute); }
 .sb-r { text-align: right; }
-.sb-filters { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; color: var(--fg-mute); }
-.sb-filters__gap { margin-left: 0.9rem; }
+.sb-filters { display: flex; flex-wrap: wrap; gap: var(--grid-1) var(--space-5); align-items: center; color: var(--fg-mute); }
+.sb-filters__time { display: inline-flex; align-items: center; gap: var(--space-3); }
 .sb-filters > span { font-size: var(--t-small); }
 .sb-chip { font: inherit; font-size: var(--t-label); background: none; border: 1px solid var(--border); border-radius: 999px; padding: 0.1rem 0.65rem; color: var(--fg-dim); white-space: nowrap; cursor: pointer; }
 .sb-chip:hover { color: var(--fg); }
@@ -3062,6 +3061,9 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .sb-txt .sb-mute, .sb-txt.sb-mute, .sb-pips .v, .sb-wh .v u { font-family: var(--sans); font-variant-numeric: tabular-nums; }
 .sb-row--head > span:has(> small) { flex-direction: row; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 .sb-row--head small { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+/* D-471: the task page's status is a coloured word, as Integration's (D-312): no wash, no marker */
+.task-facts .pill { display: inline; padding: 0; border-radius: 0; background: none; font-size: inherit; }
+.task-facts .pill::before { content: none; }
 /* the drill-in's outcomes are coloured text (D-307); the default order's column reads as sorted */
 .sb-dr__out { justify-self: end; white-space: nowrap; font-size: var(--t-small); color: var(--fg-dim); }
 .sb-dr__out--confirmed-after-rework, .sb-dr__out--needed-rework { color: var(--aware); }
