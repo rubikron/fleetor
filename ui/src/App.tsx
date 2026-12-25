@@ -40,7 +40,8 @@ import { PaneSlot } from "./shell/PaneHost";
 import { ShareIcon } from "./shell/Frame";
 import { WorktreeViewer } from "./viewer/WorktreeViewer";
 import { goalTitle, harnessName, seatLabel } from "./lib/names";
-import { NeedsYouStrip, SeatRows, WorkLine, type NeedsYouActions } from "./shell/Overview";
+import { SeatRows, WorkLine, type NeedsYouActions } from "./shell/Overview";
+import { NeedsQueue } from "./shell/NeedsQueue";
 import { ActivityLanes, GoalTiles, goalTiles, tileState, useActivity } from "./shell/Pictures";
 import { UsageRow, totalsLine, usePlanUsage } from "./shell/usage";
 import { useRunMessages } from "./fleet/runFeed";
@@ -452,9 +453,11 @@ export function App() {
     runs.runs.some((r) => r.state === "archived") ? <p className="pbody__note">The last run&apos;s review is under Goals.</p> : null
   ) : (
     <div className="panel overview">
-      <NeedsYouStrip
+      <NeedsQueue
         items={needs}
         act={act}
+        attention={attention.map}
+        now={now}
         notice={
           stopAsk && (
             <StopConfirm

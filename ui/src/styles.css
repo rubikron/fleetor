@@ -2980,3 +2980,38 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 /* 10: the strip's feed starts on the panel's inset */
 .bbody .feed--empty { padding: 0; }
 .chat__work[open] .chat__work-sum::before { content: none; }
+
+/* ---- Needs you as a queue (D-310, D-459): the open item on the panel with no card ---- */
+.nq { gap: 0; }
+.nq__head { margin: 0 0 0.5rem; font-size: 0.694rem; font-weight: 400; color: var(--fg-mute); }
+.nq__result { display: flex; align-items: baseline; gap: 0.444rem; margin: 0 0 0.667rem; font-size: var(--t-small); color: var(--fg-dim); }
+.nq__result-text { flex: 1; min-width: 0; }
+.nq__undo { all: unset; flex: none; cursor: pointer; color: var(--fg); font-size: var(--t-small); }
+.nq__kbd { margin-left: 0.278rem; font-size: 0.556rem; color: var(--fg-mute); }
+.btn--primary .nq__kbd { color: inherit; opacity: 0.6; }
+.nq__open { display: flex; flex-direction: column; gap: 0.333rem; padding-bottom: 0.778rem; border-bottom: 1px solid var(--border); }
+.nq__meta { display: flex; align-items: center; gap: 0.222rem; font-size: 0.694rem; color: var(--fg-mute); }
+.nq__kind { color: var(--fg-dim); }
+.nq__kind--blocked { color: var(--needs-you); }
+.nq__src { color: var(--fg-mute); }
+.nq__grow { flex: 1; }
+.nq__place { font-size: var(--t-label); color: var(--fg-mute); margin-right: 0.222rem; }
+.nq__step { width: 1.111rem; height: 1.111rem; font-size: var(--t-small); }
+.nq__title { margin: 0.111rem 0 0; font-size: var(--t-body); font-weight: 600; color: var(--fg); }
+.nq__context { margin: 0; font-size: var(--t-small); color: var(--fg-dim); line-height: 1.5; }
+.nq__acts { display: flex; align-items: center; gap: 0.333rem; margin-top: 0.333rem; }
+.nq__age { font-size: var(--t-label); color: var(--fg-mute); }
+.nq__queue { display: flex; flex-direction: column; padding-top: 0.778rem; }
+.nq__then { display: flex; align-items: baseline; gap: 0.333rem; font-size: 0.694rem; color: var(--fg-mute); margin-bottom: 0.222rem; }
+.nq__new { color: var(--fg); }
+.nq__line { all: unset; box-sizing: border-box; height: 1.778rem; display: flex; align-items: center; gap: 0.333rem; font-size: var(--t-small); color: var(--fg); cursor: pointer; }
+.nq__line:hover .nq__line-text { text-decoration: underline; text-underline-offset: 3px; }
+.nq__line--new .nq__line-text { font-weight: 500; }
+.nq__line-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nq__line-src { flex: none; font-size: var(--t-label); color: var(--fg-mute); }
+.nq__more { all: unset; cursor: pointer; font-size: 0.694rem; color: var(--fg-mute); padding: 0.222rem 0; }
+.nq__clear { display: flex; flex-direction: column; align-items: center; gap: 0.222rem; padding: 1.333rem 0 1.556rem; text-align: center; font-size: var(--t-small); color: var(--fg-dim); }
+.nq__clear b { color: var(--fg); font-weight: 500; }
+
+/* D-310: the attention colour is text on "Blocked" and the need count only, so seat tab names are neutral */
+.ctab--hot { color: var(--fg-dim); }

@@ -2,7 +2,8 @@
 // and the real item derivation, data only; the markup comes from the components.
 
 import { renderToStaticMarkup } from "react-dom/server";
-import { NeedsYouStrip, SeatRows, type NeedsYouActions } from "../../../ui/src/shell/Overview";
+import { SeatRows, type NeedsYouActions } from "../../../ui/src/shell/Overview";
+import { NeedsQueue, QueueView, actionsOf, queueOrder, weightOf } from "../../../ui/src/shell/NeedsQueue";
 import { mergeNeedsYou, paneItems, planItems, promptItems, type NeedsYouItem } from "../../../ui/src/fleet/needsYou";
 import type { TaskRecord } from "../../../ui/src/fleet/board";
 import type { Attention, AttentionMap, MessageEvent } from "../../../ui/src/fleet/types";
@@ -76,14 +77,45 @@ const PLANS = planItems(
   seats,
 );
 
+const NOW = new Date(2026, 11, 24, 15, 0).getTime();
+const since = (i: NeedsYouItem) => i.raised_ms || NOW - 60_000;
+const ordered = queueOrder(items, since);
+const view = (extra: Partial<Parameters<typeof QueueView>[0]>) =>
+  renderToStaticMarkup(
+    <QueueView
+      open={ordered[0]}
+      place={{ at: 1, of: ordered.length }}
+      queue={ordered.slice(1)}
+      fresh={new Set()}
+      expanded={false}
+      now={NOW}
+      since={since}
+      actions={actionsOf(ordered[0], act)}
+      onAction={noop}
+      onDismiss={noop}
+      onNext={noop}
+      onPrev={noop}
+      onPick={noop}
+      onMore={noop}
+      {...extra}
+    />,
+  );
+
 console.log(
   JSON.stringify(
     {
       order: items.map((i) => i.key),
-      empty: renderToStaticMarkup(<NeedsYouStrip items={[]} act={act} />),
-      empty_stopping: renderToStaticMarkup(<NeedsYouStrip items={[]} act={act} notice={<div className="stop-confirm" />} />),
+      empty: renderToStaticMarkup(<NeedsQueue items={[]} act={act} attention={{}} now={NOW} />),
+      empty_stopping: renderToStaticMarkup(<NeedsQueue items={[]} act={act} attention={{}} now={NOW} notice={<div className="stop-confirm" />} />),
+      queue_order: queueOrder(items, since).map((i) => i.key),
+      weights: items.map((i) => [i.key, weightOf(i)]),
+      actions: Object.fromEntries(items.map((i) => [i.key, actionsOf(i, act).map((a) => a.label)])),
+      queue: renderToStaticMarkup(<NeedsQueue items={items} act={act} attention={ATTENTION} now={NOW} />),
+      arrived: view({ fresh: new Set(["pane:worker-7"]) }),
+      acted: view({ result: { text: "Raise to $60 · Spend reached $40.00 of $40.00", undo: noop } }),
+      cleared: view({ cleared: "worker-2 is working now. Nothing to do." }),
       plans: PLANS.map((i) => ({ key: i.key, text: i.text, detail: i.detail, seat: i.seat })),
-      plan_strip: renderToStaticMarkup(<NeedsYouStrip items={PLANS} act={act} />),
+      plan_strip: renderToStaticMarkup(<NeedsQueue items={PLANS} act={act} attention={{}} now={NOW} />),
       overlap_seats: renderToStaticMarkup(
         <SeatRows
           seats={seats}
@@ -98,7 +130,6 @@ console.log(
           onOpenTask={noop}
         />,
       ),
-      strip: renderToStaticMarkup(<NeedsYouStrip items={items} act={act} actions={<i>stop</i>} />),
       seats: renderToStaticMarkup(
         <SeatRows
           seats={seats}

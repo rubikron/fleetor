@@ -27,19 +27,16 @@ fn row<'a>(seats: &'a str, seat: &str) -> &'a str {
 }
 
 #[test]
-fn an_empty_strip_is_one_quiet_line() {
+fn with_nothing_waiting_the_queue_says_you_are_clear() {
     let Some(all) = rendered() else { return };
     let empty = markup(&all, "empty");
-    assert!(empty.contains("Nothing is waiting on you."), "{empty}");
+    assert!(
+        empty.contains("You&#x27;re clear")
+            && empty.contains("Decisions that need you show up here."),
+        "{empty}"
+    );
     let stopping = markup(&all, "empty_stopping");
-    assert!(
-        stopping.contains("stop-confirm") && !stopping.contains("Nothing is waiting on you."),
-        "the calm line shows under the Stop card:\n{stopping}"
-    );
-    assert!(
-        !empty.contains("class=\"need ") && !empty.contains("need--fresh"),
-        "an empty strip shows an item:\n{empty}"
-    );
+    assert!(stopping.contains("stop-confirm") && !stopping.contains("clear"), "{stopping}");
 }
 
 #[test]
@@ -64,42 +61,72 @@ fn logged_items_come_first_newest_first_then_prompts_then_panes() {
 }
 
 #[test]
+fn the_queue_opens_the_blocking_item_and_lines_up_the_rest() {
+    let Some(all) = rendered() else { return };
+    let order: Vec<&str> =
+        all["queue_order"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    assert_eq!(
+        order,
+        [
+            "limit:spend",
+            "pane:worker-4",
+            "pane:worker-6",
+            "pane:worker-7",
+            "kill:7",
+            "prompt:6",
+            "prompt:7",
+            "pane:worker-2"
+        ],
+        "blocked, then questions, then notices; oldest first within each"
+    );
+    let q = markup(&all, "queue");
+    assert!(q.contains("nq__kind nq__kind--blocked\">Blocked<"), "{q}");
+    assert!(q.contains(">1<!-- --> of <!-- -->8<") || q.contains(">1 of 8<"), "{q}");
+    assert!(q.contains("nq__title\">Spend reached $40.00 of $40.00<"), "{q}");
+    assert!(q.contains("Then <span class=\"mono\">7</span>"), "{q}");
+    assert_eq!(q.matches("class=\"nq__line\"").count(), 5, "five lines show:\n{q}");
+    assert!(q.contains(">2<!-- --> more<") || q.contains(">2 more<"), "{q}");
+    assert!(q.contains(">Dismiss <span class=\"nq__kbd mono\">E</span>"), "{q}");
+    assert!(!q.contains("need--fresh") && !q.contains("::before"), "{q}");
+}
+
+#[test]
 fn each_item_offers_its_own_actions() {
     let Some(all) = rendered() else { return };
-    let strip = markup(&all, "strip");
-    for needle in [
-        ">Raise to $60<",
-        ">Stop block 3<",
-        ">Open #3<",
-        ">Got it<",
-        ">Reply<",
-        ">Restart<",
-        ">Open terminal<",
-        "worker-2 is rate-limited",
-        "worker-7 is waiting for permission",
-        "Bash · git push",
-    ] {
-        assert!(strip.contains(needle), "the strip lost `{needle}`:\n{strip}");
-    }
-    assert_eq!(
-        strip.matches(">Restart<").count(),
-        1,
-        "only the exited pane offers Restart:\n{strip}"
-    );
-    assert_eq!(strip.matches("need--fresh").count(), 1, "exactly the newest item pulses:\n{strip}");
+    let a = &all["actions"];
+    assert_eq!(a["limit:spend"], serde_json::json!(["Raise to $60", "Stop block 3"]));
+    assert_eq!(a["pane:worker-4"], serde_json::json!(["Open terminal", "Restart"]));
+    assert_eq!(a["pane:worker-7"], serde_json::json!(["Open terminal"]));
+    assert_eq!(a["prompt:6"], serde_json::json!(["Reply"]));
+    let q = markup(&all, "queue");
     assert!(
-        strip.contains("orch asks") && strip.contains("Keep the v1 API as a shim, or break it?"),
-        "{strip}"
+        q.contains("btn btn--primary\">Raise to $60<span class=\"nq__kbd mono\">↵</span>"),
+        "the main action is first with ↵:\n{q}"
     );
-    assert!(!strip.contains("The order says"), "a prompt shows only its first line:\n{strip}");
+}
+
+#[test]
+fn an_arrival_joins_quietly_an_action_offers_undo_and_a_cleared_item_offers_next() {
+    let Some(all) = rendered() else { return };
+    let arrived = markup(&all, "arrived");
     assert!(
-        strip.contains("usage limit, resets 22:30"),
-        "a pane item lost the transcript's words:\n{strip}"
+        arrived.contains("nq__new\">1<!-- --> new<") || arrived.contains("nq__new\">1 new<"),
+        "{arrived}"
     );
+    assert!(arrived.contains("nq__line nq__line--new"), "{arrived}");
+    let acted = markup(&all, "acted");
     assert!(
-        !strip.contains("draft") && !strip.contains("Limit raised"),
-        "a draft is shown or sent from the strip:\n{strip}"
+        acted.contains("Raise to $60 · Spend reached $40.00 of $40.00")
+            && acted.contains(">Undo <span class=\"nq__kbd mono\">⌘Z</span>"),
+        "{acted}"
     );
+    let cleared = markup(&all, "cleared");
+    assert!(
+        cleared.contains("nq__kind\">Cleared<")
+            && cleared.contains("worker-2 is working now. Nothing to do."),
+        "{cleared}"
+    );
+    assert!(cleared.contains(">Next <span class=\"nq__kbd mono\">↵</span>"), "{cleared}");
 }
 
 #[test]
@@ -141,18 +168,6 @@ fn a_seat_row_is_three_two_line_columns_with_no_header() {
 }
 
 #[test]
-fn the_first_choice_is_the_one_accent_action() {
-    let Some(all) = rendered() else { return };
-    let strip = markup(&all, "strip");
-    assert!(strip.contains("btn btn--primary\">Raise to $60<"), "{strip}");
-    assert_eq!(strip.matches("btn--primary").count(), 1, "more than one main action:\n{strip}");
-    assert!(
-        strip.find(">Stop block 3<") < strip.find(">Raise to $60<"),
-        "the main action is not last:\n{strip}"
-    );
-}
-
-#[test]
 fn seats_whose_declared_files_meet_are_marked_in_ink() {
     let Some(all) = rendered() else { return };
     let seats = markup(&all, "overlap_seats");
@@ -177,7 +192,7 @@ fn a_reached_plan_limit_names_its_seats_and_reset() {
     assert_eq!(plans[0]["detail"], "worker-2, worker-6 · resets 22:30");
     let strip = markup(&all, "plan_strip");
     assert!(
-        strip.contains(">Open terminal<") && !strip.contains("Got it"),
+        strip.contains(">Open terminal") && !strip.contains("Got it"),
         "a derived limit offers resolve:\n{strip}"
     );
 }

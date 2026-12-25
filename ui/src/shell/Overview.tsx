@@ -1,7 +1,6 @@
 // The overview (D-254, D-382): am I needed, is it moving, how close is the goal.
 // Only needs-you takes colour and motion (D-258).
 
-import type { ReactNode } from "react";
 import { currentTask, ownedBy } from "../components/MissionControl";
 import { paneWord, quietFor } from "../lib/attention";
 import type { TaskRecord } from "../fleet/board";
@@ -10,10 +9,8 @@ import type { ContextGaugeMap } from "../fleet/useContextGauge";
 import { seatLabel } from "../lib/names";
 import type { NeedsYouItem } from "../fleet/needsYou";
 import {
-  OPERATOR,
   type Attention,
   type AttentionMap,
-  type MessageEvent,
   type PaneId,
   type PaneIdentityMap,
   type PaneStatus,
@@ -27,122 +24,6 @@ export interface NeedsYouActions {
   onReply: (pane: PaneId) => void;
   onOpenTask: (number: number) => void;
   onResolve: (item: NeedsYouItem, choice: string) => void;
-}
-
-function kindLabel(item: NeedsYouItem): string {
-  if (item.kind === "prompt") return `${item.seat ?? "a seat"} asks`;
-  return item.kind;
-}
-
-function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
-  const seat = item.seat;
-  if (item.kind === "pane" && seat) {
-    return (
-      <>
-        <button type="button" className="btn" onClick={() => act.onOpenSeat(seat)}>
-          Open terminal
-        </button>
-        {item.text === "exited" && (
-          <button type="button" className="btn" onClick={() => act.onRestart(seat)}>
-            Restart
-          </button>
-        )}
-      </>
-    );
-  }
-  if (item.kind === "prompt" && seat && item.choices.length === 0) {
-    return (
-      <button type="button" className="btn" onClick={() => act.onReply(seat)}>
-        Reply
-      </button>
-    );
-  }
-  const link = item.link;
-  if (item.source === "derived") {
-    return seat ? (
-      <button type="button" className="btn" onClick={() => act.onOpenSeat(seat)}>
-        Open terminal
-      </button>
-    ) : null;
-  }
-  return (
-    <>
-      {item.choices.length === 0 ? (
-        <button type="button" className="btn" onClick={() => act.onResolve(item, "ack")}>
-          Got it
-        </button>
-      ) : (
-        // The first choice is the main action: filled, at the right edge (D-307).
-        [...item.choices.slice(1), item.choices[0]].map((c) => (
-          <button key={c.id} type="button" className={c === item.choices[0] ? "btn btn--primary" : "btn"} onClick={() => act.onResolve(item, c.id)}>
-            {c.label}
-          </button>
-        ))
-      )}
-      {link?.to === "task" && (
-        <button type="button" className="btn btn--quiet" onClick={() => act.onOpenTask(link.number)}>
-          Open #{link.number}
-        </button>
-      )}
-      {link?.to === "terminal" && (
-        <button type="button" className="btn btn--quiet" onClick={() => act.onOpenSeat(link.seat)}>
-          Open terminal
-        </button>
-      )}
-    </>
-  );
-}
-
-function itemWhy(item: NeedsYouItem): string | undefined {
-  if (item.kind === "pane" || item.source === "derived") return item.detail;
-  if (item.kind === "prompt") return item.seat ?? undefined;
-  return item.ask ?? (item.seat ? item.seat : undefined);
-}
-
-export function NeedsYouStrip({ items, actions, notice, act }: { items: NeedsYouItem[]; actions?: ReactNode; notice?: ReactNode; act: NeedsYouActions }) {
-  return (
-    <section className="ov-section" aria-label="Needs you">
-      <header className="ov-head">
-        <h2 className="ov-title">Needs you</h2>
-        <span className="ov-grow" />
-        {actions}
-      </header>
-      {notice}
-      {items.length === 0 ? (
-        !notice && <p className="needs__calm">Nothing is waiting on you.</p>
-      ) : (
-        <ul className="needs">
-          {items.map((item, i) => (
-            <li key={item.key} className={`need${i === 0 ? " need--fresh" : ""}`}>
-              <span className="need__what">
-                <span className="need__kind mono">{kindLabel(item)}</span>
-                {item.kind === "pane" ? (
-                  <>
-                    {item.seat} is {item.text}
-                  </>
-                ) : (
-                  item.text
-                )}
-              </span>
-              {itemWhy(item) && <span className="need__why">{itemWhy(item)}</span>}
-              <span className="need__acts">{itemActions(item, act)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-/// Who a seat exchanged messages with this run, most first; the operator is not a partner.
-export function talksWith(seat: PaneId, messages: MessageEvent[]): [PaneId, number][] {
-  const counts = new Map<PaneId, number>();
-  for (const m of messages) {
-    const other = m.from === seat ? m.to : m.to === seat ? m.from : null;
-    if (!other || other === seat || other === OPERATOR) continue;
-    counts.set(other, (counts.get(other) ?? 0) + 1);
-  }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
 function Word({ status, attention }: { status: PaneStatus; attention?: Attention }) {

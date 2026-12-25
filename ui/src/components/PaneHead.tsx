@@ -13,7 +13,6 @@
 // harness name would be the archaeology the seam exists to end (C57), and
 // `src-tauri/tests/gate_pickers.rs` fails the build if one appears.
 
-import { paneTone } from "../lib/attention";
 import { AttentionWord } from "./AttentionWord";
 import { PaneGauge } from "./PaneGauge";
 import type { Attention, GaugeReading, PaneIdentity, PaneStatus } from "../fleet/types";
@@ -77,7 +76,6 @@ export function PaneHead({
 }: PaneHeadProps) {
   return (
     <div className="pane__head">
-      <span className={`dot dot--${paneTone(status, attention)}`} />
       <span className="mono pane__title">{label}</span>
       {identity && (
         <span className="pane__harness">
