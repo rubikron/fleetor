@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>fLeetor: fleet messages in orch's chat (mockup)</title>
+<style>
+:root {
+  --canvas: #151110; --panel: #1b1917; --raised: #272523; --field: #201e1c; --chip: #262221; --bubble: #282423;
+  --border: #2c2826; --border-field: #373533; --border-control: #434140; --hover: #211f1d;
+  --fg: #eae8e6; --fg-dim: #a5a09c; --fg-mute: #95908c; --accent: #c98564; --on-accent: #1a120d;
+  --needs-you: #d27c5a; --aware: #c69a4e; --error: #d66f66;
+  --sans: system-ui, -apple-system, "SF Pro Text", sans-serif; --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+[data-theme="light"] {
+  --canvas: #fbf9f6; --panel: #f4f1ec; --raised: #e9e4dd; --field: #f1ede7; --chip: #ebe6df; --bubble: #ece7e1;
+  --border: #e3ddd5; --border-field: #d8d1c8; --border-control: #c8c0b6; --hover: #efebe5;
+  --fg: #221d19; --fg-dim: #5c554e; --fg-mute: #6a625b; --accent: #9f5f39; --on-accent: #ffffff;
+  --needs-you: #a34a2c; --aware: #7f5a1a; --error: #a83a34;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: #0a0a0a; font: 14px/1.5 var(--sans); color: var(--fg); padding: 20px 24px 48px; }
+[data-theme="light"] body { background: #ececec; }
+.bar { display: flex; gap: 14px; align-items: center; margin: 0 0 16px; color: #fff; font-size: 13px; }
+[data-theme="light"] .bar { color: #221d19; }
+.seg { display: inline-flex; border-radius: 7px; overflow: hidden; border: 1px solid rgba(255,255,255,.35); }
+[data-theme="light"] .seg { border-color: rgba(0,0,0,.25); }
+.seg button { font: inherit; background: none; border: 0; color: inherit; padding: 4px 10px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: rgba(0,0,0,.45); color: #fff; }
+.grid { display: grid; grid-template-columns: repeat(3, 680px); gap: 20px; align-items: start; }
+h2 { margin: 0 0 4px; font-size: 14px; color: #fff; font-weight: 600; }
+[data-theme="light"] h2 { color: #221d19; }
+.sub { margin: 0 0 10px; font-size: 12.5px; color: #b9b3ad; max-width: 660px; }
+[data-theme="light"] .sub { color: #5c554e; }
+.win { background: var(--canvas); border-radius: 10px; overflow: hidden; }
+.tabs { height: 40px; display: flex; align-items: stretch; gap: 2px; padding: 0 14px; border-bottom: 1px solid var(--border); background: var(--canvas); }
+.tab { display: flex; align-items: center; gap: 6px; padding: 0 12px; color: var(--fg-dim); border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 13px; }
+.tab.on { color: var(--fg); border-bottom-color: color-mix(in srgb, var(--accent) 75%, transparent); }
+.tab .h { font: 11px var(--mono); color: var(--fg-mute); }
+.chat { padding: 28px 32px 24px; display: flex; flex-direction: column; gap: 18px; }
+.me { align-self: flex-end; max-width: 72%; background: var(--bubble); padding: 9px 14px; border-radius: 6px; }
+.ag p { margin: 0 0 10px; } .ag p:last-child { margin: 0; }
+code { font: 12.5px var(--mono); background: var(--chip); padding: 1px 5px; border-radius: 4px; }
+.worked { display: flex; align-items: center; gap: 8px; color: var(--fg-dim); font-size: 13px; }
+.worked .chev { color: var(--fg-mute); width: 14px; text-align: center; }
+.f { color: var(--error); }
+
+/* current: a fleet message is a right-hand bubble with a small label */
+.cur { align-self: flex-end; max-width: 72%; display: flex; flex-direction: column; align-items: flex-end; }
+.cur .from { font: 11.5px var(--mono); color: var(--fg-mute); margin-bottom: 3px; }
+.cur .body { background: var(--bubble); padding: 9px 14px; border-radius: 6px; }
+
+/* proposed 1 + 5: incoming card, left, outlined, led by the seat */
+.card { align-self: stretch; border: 1px solid var(--border-field); border-radius: 6px; padding: 10px 14px 11px; }
+.card .hd { display: flex; align-items: baseline; gap: 6px; font-size: 13px; margin-bottom: 4px; }
+.card .who { font-weight: 500; }
+.card .h { font: 11px var(--mono); color: var(--fg-mute); }
+.card .to { color: var(--fg-mute); }
+.card .t { margin-left: auto; font: 11.5px var(--mono); color: var(--fg-mute); }
+
+/* proposed 3: a verb's message is one fact row */
+.fact { display: flex; align-items: baseline; gap: 6px; font-size: 13px; color: var(--fg-dim); white-space: nowrap; overflow: hidden; }
+.fact + .fact { margin-top: -12px; }
+.fact .who { color: var(--fg); font-weight: 500; }
+.fact .sep { color: var(--fg-mute); }
+.fact .ok { color: var(--fg); }
+.fact .t { margin-left: auto; font: 11.5px var(--mono); color: var(--fg-mute); }
+
+/* proposed 2: a burst folds, like Worked */
+.fold { display: flex; flex-direction: column; gap: 10px; }
+.fold .sum { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--fg-dim); }
+.fold .sum b { color: var(--fg); font-weight: 500; }
+.fold .sum .chev { color: var(--fg-mute); width: 14px; text-align: center; }
+.fold .inner { display: flex; flex-direction: column; gap: 10px; padding-left: 22px; }
+.fold .inner .fact + .fact { margin-top: 0; }
+
+.comp { margin: 0 32px 18px; border: 1px solid var(--border-field); background: var(--field); border-radius: 10px; padding: 12px 14px 10px; min-height: 96px; display: flex; flex-direction: column; justify-content: space-between; }
+.comp .ph { color: var(--fg-mute); }
+.comp .row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--fg-dim); }
+.send { width: 26px; height: 26px; border-radius: 6px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-weight: 600; }
+.notes { max-width: 2080px; margin-top: 20px; color: #d8d2cc; font-size: 13px; }
+[data-theme="light"] .notes { color: #221d19; }
+.notes li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="bar"><b>fleet messages in orch's chat</b><span class="seg" id="themes"><button data-t="dark" aria-pressed="true">Dark</button><button data-t="light">Light</button></span></div>
+
+<div class="grid">
+  <div>
+    <h2>Now</h2>
+    <p class="sub">A seat's message is a filled bubble on the right, like yours; only the small label tells them apart. A `fleet done` line is a bubble too.</p>
+    <div class="win">
+      <div class="tabs"><span class="tab on">orch <span class="h">Claude Code</span></span><span class="tab">worker-1 <span class="h">Claude Code</span></span><span class="tab">worker-2 <span class="h">codex</span></span></div>
+      <div class="chat">
+        <div class="me">Let analysts export any report table to CSV, exactly the rows on screen.</div>
+        <div class="ag"><p>Order approved. The workers are claiming their blocks.</p></div>
+        <div class="cur"><span class="from">fleet · worker-1</span><div class="body">claimed #12 · src/reports/ReportTable.tsx</div></div>
+        <div class="cur"><span class="from">fleet · worker-3</span><div class="body">claimed #13 · src/reports/ExportButton.tsx</div></div>
+        <div class="cur"><span class="from">fleet · worker-2</span><div class="body">Tables over 50k rows freeze the tab. I wrote up two options in <code>notes/large-exports.md</code>: stream to the file, or cap at 50k. Which do you want?</div></div>
+        <div class="worked"><span class="chev">›</span>Worked · read 1 file</div>
+        <div class="ag"><p>Stream it. I've told worker-2, and the cap stays as a fallback.</p></div>
+        <div class="cur"><span class="from">fleet · worker-3</span><div class="body">done #13 · check passed · 2 commits</div></div>
+        <div class="cur"><span class="from">fleet · worker-1 → all</span><div class="body">I'm changing useReportRows' signature; rebase after 14:20.</div></div>
+        <div class="me">How long until large exports land?</div>
+      </div>
+      <div class="comp"><span class="ph">Message orch…</span><div class="row"><span>orch · Claude Code · opus</span><span class="send">↑</span></div></div>
+    </div>
+  </div>
+
+  <div>
+    <h2>Recommended: cards, fact rows, seat names (1 + 3 + 5)</h2>
+    <p class="sub">Yours stays the only filled bubble on the right. A seat's own words are an outlined card on the left, led by the seat and its harness. A verb's message (claim, done) is one fact row.</p>
+    <div class="win">
+      <div class="tabs"><span class="tab on">orch <span class="h">Claude Code</span></span><span class="tab">worker-1 <span class="h">Claude Code</span></span><span class="tab">worker-2 <span class="h">codex</span></span></div>
+      <div class="chat">
+        <div class="me">Let analysts export any report table to CSV, exactly the rows on screen.</div>
+        <div class="ag"><p>Order approved. The workers are claiming their blocks.</p></div>
+        <div class="fact"><span class="who">worker-1</span><span>claimed #12</span><span class="sep">·</span><span>ReportTable.tsx</span><span class="t">14:02</span></div>
+        <div class="fact"><span class="who">worker-3</span><span>claimed #13</span><span class="sep">·</span><span>ExportButton.tsx</span><span class="t">14:02</span></div>
+        <div class="card"><div class="hd"><span class="who">worker-2</span><span class="h">codex</span><span class="to">→ orch</span><span class="t">14:09</span></div>Tables over 50k rows freeze the tab. I wrote up two options in <code>notes/large-exports.md</code>: stream to the file, or cap at 50k. Which do you want?</div>
+        <div class="worked"><span class="chev">›</span>Worked · read 1 file</div>
+        <div class="ag"><p>Stream it. I've told worker-2, and the cap stays as a fallback.</p></div>
+        <div class="fact"><span class="who">worker-3</span><span>finished #13</span><span class="sep">·</span><span class="ok">check passed</span><span class="sep">·</span><span>2 commits</span><span class="t">14:16</span></div>
+        <div class="card"><div class="hd"><span class="who">worker-1</span><span class="h">Claude Code</span><span class="to">→ all</span><span class="t">14:18</span></div>I'm changing useReportRows' signature; rebase after 14:20.</div>
+        <div class="me">How long until large exports land?</div>
+      </div>
+      <div class="comp"><span class="ph">Message orch…</span><div class="row"><span>orch · Claude Code · opus</span><span class="send">↑</span></div></div>
+    </div>
+  </div>
+
+  <div>
+    <h2>Busy fleet: a burst folds (adds 2)</h2>
+    <p class="sub">Three or more fleet messages in a row become one line, like Worked. Open, they show as the fact rows and cards from the middle column. A failed check stays in red text.</p>
+    <div class="win">
+      <div class="tabs"><span class="tab on">orch <span class="h">Claude Code</span></span><span class="tab">worker-1 <span class="h">Claude Code</span></span><span class="tab">worker-2 <span class="h">codex</span></span></div>
+      <div class="chat">
+        <div class="me">Let analysts export any report table to CSV, exactly the rows on screen.</div>
+        <div class="ag"><p>Order approved. The workers are claiming their blocks.</p></div>
+        <div class="fold"><div class="sum"><span class="chev">›</span><b>4 messages from the fleet</b><span>· worker-1, worker-3, worker-4</span></div></div>
+        <div class="card"><div class="hd"><span class="who">worker-2</span><span class="h">codex</span><span class="to">→ orch</span><span class="t">14:09</span></div>Tables over 50k rows freeze the tab. I wrote up two options in <code>notes/large-exports.md</code>: stream to the file, or cap at 50k. Which do you want?</div>
+        <div class="ag"><p>Stream it. I've told worker-2, and the cap stays as a fallback.</p></div>
+        <div class="fold"><div class="sum"><span class="chev">⌄</span><b>3 messages from the fleet</b><span>· worker-3, worker-4</span></div>
+          <div class="inner">
+            <div class="fact"><span class="who">worker-3</span><span>finished #13</span><span class="sep">·</span><span class="ok">check passed</span><span class="sep">·</span><span>2 commits</span><span class="t">14:16</span></div>
+            <div class="fact"><span class="who">worker-4</span><span>finished #15</span><span class="sep">·</span><span class="f">check failed</span><span class="sep">·</span><span>exit 1</span><span class="t">14:17</span></div>
+            <div class="fact"><span class="who">worker-4</span><span>claimed #15 again</span><span class="sep">·</span><span>stream.ts</span><span class="t">14:18</span></div>
+          </div>
+        </div>
+        <div class="me">How long until large exports land?</div>
+      </div>
+      <div class="comp"><span class="ph">Message orch…</span><div class="row"><span>orch · Claude Code · opus</span><span class="send">↑</span></div></div>
+    </div>
+  </div>
+</div>
+
+<ul class="notes">
+  <li><b>What tells them apart:</b> side and fill. Right and filled is you; left and outlined is a seat; a bare line is a fact. No colour is spent on it, so the accent and the attention colour keep their jobs.</li>
+  <li><b>Fact rows</b> come only from fleet verbs (`fleet task take`, `fleet done`), which the app already records as structured events; free text is always a card.</li>
+  <li><b>Seat names</b> replace the word "fleet": the seat and its harness, as on the seat tabs. A broadcast says "→ all".</li>
+  <li><b>Later, behaviour:</b> hovering a card or fact row could offer "Open worker-2" and "Reply as operator".</li>
+</ul>
+
+<script>
+document.getElementById('themes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; document.documentElement.dataset.theme = b.dataset.t; document.querySelectorAll('#themes button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+const th = new URLSearchParams(location.search).get('theme');
+if (th) { document.documentElement.dataset.theme = th; document.querySelectorAll('#themes button').forEach(x => x.setAttribute('aria-pressed', x.dataset.t === th)); }
+</script>
+</body>
+</html>
