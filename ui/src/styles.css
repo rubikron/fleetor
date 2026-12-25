@@ -2289,6 +2289,23 @@ button.homepage__run:disabled { cursor: default; }
 .task-btn--head { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 0.25rem 0.8rem; color: var(--fg); font-family: var(--sans); white-space: nowrap; }
 .task-btn--head:disabled { color: var(--fg-mute); }
 .task__head + .stage-strip { margin-top: -0.55rem; }
+/* D-470: the task page never breaks text per character. The head's buttons wrap under a title of 20rem at least;
+   a criterion's side column is only as wide as its text; a narrow centre stacks the facts under the main column. */
+.task__head { flex-wrap: wrap; row-gap: var(--grid-1); }
+.task__title { flex: 1 1 20rem; }
+.task__acts { flex: 0 1 auto; flex-wrap: wrap; row-gap: var(--grid-1); margin-left: 0; }
+.task-crits > .task-crit { grid-template-columns: 4.8rem minmax(0, 1fr) fit-content(13rem); }
+.events-view.tasks-view:has(> .task-page) { container: task-view / inline-size; }
+.task-page__main { container: task-main / inline-size; }
+@container task-main (max-width: 24rem) {
+  .task-crits > .task-crit { grid-template-columns: 4.8rem minmax(0, 1fr); }
+  .task-crits .task-crit__s { grid-column: 2; }
+}
+@container task-view (max-width: 36rem) {
+  .tasks-view > .task-page { grid-template-columns: minmax(0, 1fr); align-content: start; overflow-y: auto; }
+  .tasks-view > .task-page > * { min-height: auto; overflow-y: visible; }
+  .task-page__main { border-right: 0; border-bottom: 1px solid var(--border); }
+}
 .task__instructions { font-family: var(--sans); font-size: 0.93rem; color: var(--fg-dim); max-width: 70ch; }
 .task-crits { font-family: var(--sans); }
 .task-crit { grid-template-columns: 4.8rem minmax(0, 1fr) minmax(0, 13rem); gap: 0.7rem; padding: 0.6rem 0.8rem; align-items: baseline; }
