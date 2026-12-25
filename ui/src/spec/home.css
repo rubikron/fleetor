@@ -1,4 +1,4 @@
-/* The D-310 prototype, to the pixel (D-483): home. */
+/* The prototype, to the pixel (D-483): home. */
 .returning-home { gap: calc(12rem / 18); max-width: none; overflow-y: auto; padding: calc(28rem / 18) max(calc(32rem / 18), (100% - calc(816rem / 18)) / 2) calc(24rem / 18); }
 .returning-home > * { flex: none; }
 .returning-home .btn { height: var(--control-h); border-radius: var(--radius); font-size: calc(13rem / 18); }

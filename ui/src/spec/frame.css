@@ -1,4 +1,4 @@
-/* The D-310 prototype, to the pixel (D-483): frame. */
+/* The prototype, to the pixel (D-483): frame. */
 
 .frame__handle--x:hover::before, .frame__handle--x.frame__handle--drag::before { left: -0.5px; width: 2px; }
 .frame__handle--y:hover::before, .frame__handle--y.frame__handle--drag::before { top: -0.5px; height: 2px; }

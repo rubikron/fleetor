@@ -1,4 +1,4 @@
-/* The D-310 prototype, to the pixel (D-483): review. */
+/* The prototype, to the pixel (D-483): review. */
 .rv { font-size: calc(13rem / 18); }
 .rv-body { mask-image: none; }
 .rv-col { max-width: calc(880rem / 18); width: 100%; box-sizing: border-box; padding: calc(28rem / 18) calc(32rem / 18) calc(24rem / 18); gap: calc(6rem / 18); }

@@ -1,4 +1,4 @@
-/* The D-310 prototype, to the pixel (D-483): overview. */
+/* The prototype, to the pixel (D-483): overview. */
 .pbody { mask-image: none; }
 .pbody > .overview { padding: 0; display: flex; flex-direction: column; }
 .overview > .ov-section { flex: none; padding: calc(14rem / 18) calc(16rem / 18) calc(6rem / 18); border: 0; }
