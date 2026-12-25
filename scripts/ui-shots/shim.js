@@ -217,6 +217,7 @@ document.addEventListener("DOMContentLoaded", () => {
           { id: "5:t", kind: "typed", text: "disable it while the request is in flight" },
           { id: "6.0", kind: "assistant", text: "Disabling the button while the download runs, then re-running the tests." },
           { id: "tu4", kind: "tool", name: "ran", what: "npm test -- invoices" },
+          ...(q.get("table") ? [{ id: "7.0", kind: "assistant", text: "Where the blocks stand:\n\n| Block | Seat | Check |\n|---|---|---|\n| Export button | worker-1 | `npm test -- ExportButton` |\n| PDF endpoint | worker-2 | `cargo test -p invoices pdf` |\n| Retries | worker-3 | `cargo test -p webhooks retry` |" }] : []),
         ],
       };
     },
@@ -390,7 +391,8 @@ document.addEventListener("DOMContentLoaded", () => {
         (await until(() => [...document.querySelectorAll(".ctab")].find((e) => e.textContent.trim().startsWith(want)), "the seat tab " + want)).click();
         if (q.get("expand")) {
           await until(() => document.querySelector(".seat-view .chat__work-sum"), "a tool row");
-          for (const sum of document.querySelectorAll(".seat-view .chat__work-sum")) sum.click();
+          await wait(800);
+          for (const d of document.querySelectorAll(".seat-view details.chat__work")) d.open = true;
         }
       }
       else if (rail !== "terminals") {

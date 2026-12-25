@@ -32,16 +32,13 @@ fn lanes_clip_to_ninety_minutes_and_a_wordless_change_is_a_gap() {
 }
 
 #[test]
-fn only_needs_you_takes_colour_and_stems_join_two_lanes() {
+fn only_needs_you_takes_colour_and_the_lanes_have_no_heading_or_stems() {
     let Some(all) = rendered() else { return };
     let lanes = markup(&all, "lanes");
     assert_eq!(lanes.matches("lanes__band--hot").count(), 1, "{lanes}");
     assert!(lanes.contains("lanes__band lanes__band--quiet"), "{lanes}");
-    assert_eq!(
-        lanes.matches("lanes__stem lanes__stem--").count(),
-        1,
-        "a message to the operator or outside the window drew a stem:\n{lanes}"
-    );
+    assert!(!lanes.contains("lanes__stem"), "connector lines are back (D-307):\n{lanes}");
+    assert!(!lanes.contains(">Activity<"), "the strip's tab already names the lanes:\n{lanes}");
     for label in [">orch<", ">worker-1<", ">worker-3<", "−90 m", ">now<"] {
         assert!(lanes.contains(label), "the lanes lost `{label}`:\n{lanes}");
     }

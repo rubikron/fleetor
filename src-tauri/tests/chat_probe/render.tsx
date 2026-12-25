@@ -2,7 +2,7 @@
 // the merge rule it draws from, with data only.
 
 import { renderToStaticMarkup } from "react-dom/server";
-import { ChatView, ModeToggle, QUIET_HINT_MS } from "../../../ui/src/shell/ChatView";
+import { ChatInput, ChatView, QUIET_HINT_MS } from "../../../ui/src/shell/ChatView";
 import { mergeChat, turnOpen, type ChatItem } from "../../../ui/src/fleet/chat";
 
 const NOW = 10_000_000;
@@ -29,7 +29,7 @@ const ask = mergeChat([], [{ id: "q", kind: "ask", question: "Which branch?" }])
 
 const view = (items: typeof merged, quietMs: number, permission?: string) =>
   renderToStaticMarkup(
-    <ChatView pane="worker-1" items={items} modifiedMs={NOW - quietMs} permission={permission} now={NOW} onTerminal={noop} />,
+    <ChatView items={items} modifiedMs={NOW - quietMs} permission={permission} now={NOW} onTerminal={noop} />,
   );
 
 console.log(
@@ -42,10 +42,11 @@ console.log(
       full: view(merged, 1000),
       quiet: view(open, QUIET_HINT_MS + 5000),
       busy: view(open, 1000),
+      thinking: view([{ id: "9:t", kind: "typed", text: "go" }] as typeof merged, 14_900),
       ask: view(ask, QUIET_HINT_MS + 5000),
       permission: view(open, QUIET_HINT_MS + 5000, "Bash · git push"),
       empty: view([], 0),
-      toggle_off: renderToStaticMarkup(<ModeToggle mode="terminal" chatOk={false} onMode={noop} />),
+      composer: renderToStaticMarkup(<ChatInput pane="orch" label="orch · Claude Code · opus" />),
     },
     null,
     2,

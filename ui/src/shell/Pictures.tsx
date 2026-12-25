@@ -66,41 +66,19 @@ export function laneSegments(changes: Activity["attention"], seats: PaneId[], no
 }
 
 const pct = (n: number) => `${Math.max(0, Math.min(100, n)).toFixed(2)}%`;
-/// Lane rows are 0.67rem tall with a 0.34rem gap; stems are placed in those units.
-const ROW_REM = 1.01;
 
+/// The strip's Activity tab (D-307): a lane per seat, with no heading (the tab names it) and no stems.
 export function ActivityLanes({ activity, seats, now }: { activity: Activity; seats: PaneId[]; now: number }) {
   const lanes = [ORCH, ...seats];
   const segments = laneSegments(activity.attention, lanes, now);
   const start = now - WINDOW_MS;
   const x = (t: number) => ((t - start) / WINDOW_MS) * 100;
-  const stems = activity.messages.filter(
-    (m) => m.at >= start && m.at <= now && lanes.includes(m.from) && lanes.includes(m.to) && m.from !== m.to,
-  );
   return (
-    <section className="ov-section" aria-label="Activity">
-      <header className="ov-head">
-        <h2 className="ov-title">Activity</h2>
-        <span className="ov-count mono">last 90 m</span>
-      </header>
+    <section className="ov-section lanes-section" aria-label="Activity">
       <div className="lanes" role="img" aria-label="Activity lanes">
         {lanes.map((seat) => (
           <LaneRow key={seat} seat={seat} segments={segments.get(seat)!} x={x} />
         ))}
-        <div className="lanes__plot" style={{ height: `${lanes.length * ROW_REM - 0.34}rem` }}>
-          {stems.map((m) => {
-            const a = lanes.indexOf(m.from);
-            const b = lanes.indexOf(m.to);
-            const top = Math.min(a, b) * ROW_REM + 0.34;
-            return (
-              <i
-                key={m.seq}
-                className={`lanes__stem ${b > a ? "lanes__stem--down" : "lanes__stem--up"}`}
-                style={{ left: pct(x(m.at)), top: `${top}rem`, height: `${Math.abs(b - a) * ROW_REM}rem` }}
-              />
-            );
-          })}
-        </div>
         <div className="lanes__axis">
           <span>−90 m</span>
           <span>−60 m</span>

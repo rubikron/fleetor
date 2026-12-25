@@ -21,7 +21,7 @@ export function OperatorInbox({ messages }: OperatorInboxProps) {
     <section className="inbox">
       <header className="inbox__head">
         <span className="inbox__title">
-          inbox · addressed to <span className="mono">{OPERATOR}</span>
+          Inbox · addressed to <span className="mono">{OPERATOR}</span>
         </span>
         <span className="grow" style={{ flex: "1 1 auto" }} />
         <span className="mono text-mute">{messages.length}</span>

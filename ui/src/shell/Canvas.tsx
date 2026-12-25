@@ -14,12 +14,13 @@ export interface PaneModes {
   onTerminal: (pane: PaneId) => void;
 }
 
-export function SeatView({ pane, off, modes }: { pane: PaneId; off: boolean; modes: PaneModes }) {
+/// `label` is the composer's read-only seat line, e.g. "orch · Claude Code · opus".
+export function SeatView({ pane, off, modes, label }: { pane: PaneId; off: boolean; modes: PaneModes; label?: string }) {
   if (off) return <div className="pane-off mono">{pane} is off in this fleet</div>;
-  return <LiveSeat pane={pane} modes={modes} />;
+  return <LiveSeat pane={pane} modes={modes} label={label} />;
 }
 
-function LiveSeat({ pane, modes }: { pane: PaneId; modes: PaneModes }) {
+function LiveSeat({ pane, modes, label }: { pane: PaneId; modes: PaneModes; label?: string }) {
   const chat = useChat(pane, true);
   return (
     <section className="seat-view" aria-label={pane}>
@@ -32,7 +33,6 @@ function LiveSeat({ pane, modes }: { pane: PaneId; modes: PaneModes }) {
         </div>
       ) : (
         <ChatView
-          pane={pane}
           items={chat.items}
           empty={chat.empty}
           modifiedMs={chat.modifiedMs}
@@ -41,7 +41,7 @@ function LiveSeat({ pane, modes }: { pane: PaneId; modes: PaneModes }) {
           onTerminal={() => modes.onTerminal(pane)}
         />
       )}
-      <ChatInput pane={pane} />
+      <ChatInput pane={pane} label={label} />
     </section>
   );
 }
