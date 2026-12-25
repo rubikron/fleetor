@@ -2094,7 +2094,7 @@ button.homepage__run:disabled { cursor: default; }
 .run__rename { height: var(--control-h); box-sizing: border-box; border: 1px solid var(--border-field); border-radius: var(--radius-sm); background: var(--field); color: var(--fg); font: var(--t-body) var(--sans); padding: 0 0.5rem; outline: none; }
 .run__rename:focus { border-color: var(--focus-ring); }
 .run__meta, .run__why { grid-column: 1 / -1; }
-.run__meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-label); color: var(--fg-mute); }
+.run__meta { font-variant-numeric: tabular-nums; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-label); color: var(--fg-mute); }
 .run__why { font-size: var(--t-small); color: var(--fg-mute); }
 .run__links { display: flex; gap: var(--space-4); align-items: center; justify-content: flex-end; height: var(--control-h); padding-left: var(--space-5); }
 .run__quiet { justify-self: end; z-index: 1; display: flex; gap: var(--space-4); padding-left: var(--space-7); background: linear-gradient(to right, transparent, var(--canvas) var(--space-6)); opacity: 0; pointer-events: none; }
@@ -2106,6 +2106,8 @@ button.homepage__run:disabled { cursor: default; }
 .run__go { display: flex; justify-content: flex-end; padding-left: var(--space-5); }
 .run__go:empty { padding-left: 0; }
 .run__go--wide { grid-column: 2 / -1; grid-row: 1; justify-self: end; }
+/* A row with no Open ends its Review on the same right edge. */
+.run__links--end { grid-column: 2 / -1; }
 .run--confirm { display: block; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
 .run--confirm + .run { border-top: 0; }
 .run-note {
@@ -2401,30 +2403,30 @@ button.homepage__run:disabled { cursor: default; }
 .last-run { display: flex; flex-direction: column; gap: var(--space-4); }
 .last-run__head { display: flex; align-items: baseline; gap: var(--space-4); flex-wrap: wrap; }
 .last-run__title { margin: 0; font-size: var(--t-title); font-weight: 600; letter-spacing: -0.01em; color: var(--fg); }
-.last-run__meta { font-size: var(--t-label); color: var(--fg-mute); }
+.last-run__meta { font-variant-numeric: tabular-nums; font-size: var(--t-label); color: var(--fg-mute); }
 .last-run__handoff { margin: 0; padding: var(--space-1) 0 var(--space-1) var(--space-4); border-left: 0; padding-left: 0; color: var(--fg-dim); font-size: var(--t-body); }
 .last-run__who { color: var(--fg-mute); }
 .last-run__actions { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; margin-top: var(--space-4); }
 .sittings { position: relative; list-style: none; margin: var(--space-2) 0 0; padding: 0 0 0 1.25rem; }
-.sittings::before { content: ""; position: absolute; left: 0.3rem; top: 0.6rem; bottom: 0; width: 1px; background: var(--border-control); }
-.sittings--solo::before { display: none; }
 .sitting { position: relative; padding: var(--space-1) 0 var(--space-5); }
 .sitting::before { content: ""; position: absolute; left: -1.2rem; top: 0.42rem; width: 0.5rem; height: 0.5rem; border-radius: 50%; border: 1px solid var(--fg-dim); background: var(--canvas); }
 .sitting--next::before { border-style: dashed; }
+/* The line joins node to node and stops at the last one. */
+.sitting:not(:last-child)::after { content: ""; position: absolute; left: -0.95rem; top: 0.92rem; bottom: -0.42rem; width: 1px; background: var(--border-control); }
 .sitting--next { padding-bottom: 0; }
 .sitting h4 { margin: 0; display: flex; gap: var(--space-4); align-items: baseline; font-size: var(--t-body); font-weight: 600; color: var(--fg); }
-.sitting__meta { font-size: var(--t-label); font-weight: 400; color: var(--fg-mute); }
+.sitting__meta { font-variant-numeric: tabular-nums; font-size: var(--t-label); font-weight: 400; color: var(--fg-mute); }
 .sitting p { margin: var(--space-2) 0 0; font-size: var(--t-small); color: var(--fg-dim); }
 .returning-home__history { margin-top: var(--space-6); }
-.returning-home__history h3 { margin: 0 0 var(--space-2); font-size: var(--t-label); font-weight: 400; color: var(--fg-mute); }
+.returning-home__history h3 { margin: 0 0 var(--space-3); font-size: var(--t-body); font-weight: 600; color: var(--fg); }
 .returning-home__history ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: var(--space-5); }
 .history-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; box-sizing: border-box; min-height: calc(var(--control-h) + 2 * var(--space-3)); padding: var(--space-3) 0; border-top: 1px solid var(--border); font-size: var(--t-small); }
 .history-row__title { color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-row--closed .history-row__title { color: var(--fg-mute); }
-.history-row__meta { font-size: var(--t-label); color: var(--fg-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.history-row__meta { font-variant-numeric: tabular-nums; font-size: var(--t-label); color: var(--fg-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .history-row__actions { display: flex; gap: var(--space-4); align-items: center; justify-content: flex-end; }
-.returning-home__delete-last button { all: unset; color: var(--fg-dim); cursor: pointer; font-size: var(--t-small); text-decoration: underline; text-underline-offset: 3px; }
-.returning-home__delete-last button:hover { color: var(--fg); }
+.returning-home__delete-last button { all: unset; color: var(--error); cursor: pointer; font-size: var(--t-small); text-decoration: underline; text-underline-offset: 3px; }
+.returning-home__delete-last button:hover { color: color-mix(in srgb, var(--error) 80%, var(--fg)); }
 .returning-home__delete-last { margin: 0; }
 .returning-home__error { margin: 0; color: var(--needs-you); font-size: var(--t-small); }
 .delete-confirm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2) var(--space-5); align-items: center; font-size: var(--t-small); }
@@ -2962,6 +2964,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 
 /* The foot's totals wrap beside the gear; the foot starts on the 16px edge. */
 .side__foot { padding-inline: 0.89rem 0.67rem; }
+.side__foot .usage { margin-right: 0.22rem; } /* values end on the nav counts' edge (16px); the totals line keeps its width */
 .side__totals { align-items: flex-start; }
 .side__totals-text { white-space: normal; overflow: visible; line-height: 1.45; }
 
@@ -3331,3 +3334,27 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .ig-grid { background: var(--row); }
 .ig-grid > :first-child > .ig-br, .ig-grid > .ig-br:first-child { border-top: 0; }
 .ig-sec b { font-weight: 500; }
+
+/* ---- the sweep's Feed and chrome findings (D-466) ---- */
+/* The Feed's cards, inbox and composer share the column's content edges. */
+.events-view > .feed--messages { padding-inline: 0; }
+.events-view > .inbox { padding-inline: 0; }
+.events-view > .composer { padding-inline: 1.3125rem; background: none; }
+.bbody > .events-view > .composer { padding-inline: 0.889rem; }
+/* A card sits on the row surface; the composer's boxes are fields. */
+.msg { background: var(--row); }
+.composer__target, .composer__input { background: var(--field); border-color: var(--border-field); }
+/* Send stays filled at rest, like the chat's. */
+.composer__send, .composer__send:disabled { background: var(--accent); color: var(--on-accent); border-color: transparent; opacity: 1; }
+/* The limits line is words in sans, its figures tabular. */
+.limitline { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+/* Suspend drops its seat's name where the bar is tight; the tab on screen still names it. */
+.ctop { container-type: inline-size; }
+.ctop .btn:has(> .ctop__seat) { gap: 0.28em; } /* a word space, not the icon gap */
+@container (max-width: 36rem) { .ctop__seat { display: none; } }
+/* A narrow panel puts a row's buttons under its text, not beside it. */
+.overview { container-type: inline-size; }
+@container (max-width: 25rem) {
+  .need { grid-template-columns: 3.5556rem minmax(0, 1fr); }
+  .need__acts { grid-column: 2; margin: var(--grid-1) 0 0; justify-content: flex-start; }
+}

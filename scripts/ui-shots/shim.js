@@ -628,7 +628,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // The frame (D-307): `ptab` and `btab` pick the panel's and the strip's tab;
     // `fold`, `sboff` and `rpoff` fold the strip and hide the side columns.
     // `suspendask=1` opens the shown worker's Suspend ask from the top bar (D-458).
-    if (q.get("suspendask")) (await until(() => byText(".ctop .btn", "Suspend"), "the Suspend button")).click();
+    if (q.get("suspendask")) (await until(() => [...document.querySelectorAll(".ctop .btn")].find((e) => e.textContent.trim().startsWith("Suspend ")), "the Suspend button")).click();
     // D-461: `act=1` takes the first row's main action; `focusbtn=1` gives a row button keyboard focus;
     // `tipfocus=1` focuses a seat's task so its tooltip shows; `stopgo=1` confirms Stop.
     if (q.get("act")) (await until(() => document.querySelector(".need .btn--primary"), "a row's main action")).click();

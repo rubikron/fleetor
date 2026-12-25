@@ -14,7 +14,7 @@ export function LimitsLine({ limits, startedMs, now }: { limits?: Limits; starte
   if (limits.attempts != null) parts.push({ k: "attempts", cap: String(limits.attempts) });
   if (parts.length === 0) return null;
   return (
-    <span className="limitline mono">
+    <span className="limitline">
       {parts.map((p, i) => (
         <span key={p.k}>
           {i > 0 && " · "}

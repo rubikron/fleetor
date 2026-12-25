@@ -156,9 +156,9 @@ export function ReturningHome({
                 >
                   {rowTitle(run)}
                 </span>
-                <span className="history-row__meta mono">{rowDate(run)}</span>
+                <span className="history-row__meta">{rowDate(run)}</span>
                 <span
-                  className="history-row__meta mono"
+                  className="history-row__meta"
                   title={run.cannot_reopen ? `Can’t reopen: ${run.cannot_reopen}. Its log and transcripts are intact.` : undefined}
                 >
                   {rowCounts(run, counts[run.id])}
