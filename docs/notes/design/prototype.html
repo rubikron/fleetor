@@ -456,75 +456,10 @@ del { color: var(--fg-mute); }
 .ticks i.on, .strip i.on, .strip i.cur { background: color-mix(in srgb, var(--accent) 55%, var(--fg-mute)); border-color: transparent; }
 .need .k, .lbl.ny, .banner .lbl { font-weight: 400; }
 .wm em { color: var(--accent); }
-/* D-310: a neutral grey scale, a high-contrast neutral fill for the main action,
-   one attention colour as text only, no tinted fills and no coloured edges. */
-:root {
-  --canvas: #111111; --panel: #191919; --hover: #222222; --raised: #2a2a2a; --field: #222222; --chip: #222222; --bubble: #222222;
-  --border: rgb(255 255 255 / 0.07); --border-field: rgb(255 255 255 / 0.1); --border-control: rgb(255 255 255 / 0.13);
-  --fg: #eeeeee; --fg-dim: #b4b4b4; --fg-mute: #8f8f8f;
-  --accent: #eeeeee; --on-accent: #111111; --on-light: #111111;
-  --needs-you: #ffa057; --aware: #d4b24c; --error: #ec5d5e; --needs-you-wash: transparent;
-}
-[data-theme="light"] {
-  --canvas: #fcfcfc; --panel: #f9f9f9; --hover: #f0f0f0; --raised: #e8e8e8; --field: #ffffff; --chip: #f0f0f0; --bubble: #f0f0f0;
-  --border: rgb(0 0 0 / 0.08); --border-field: rgb(0 0 0 / 0.12); --border-control: rgb(0 0 0 / 0.14);
-  --fg: #202020; --fg-dim: #646464; --fg-mute: #6a6a6a;
-  --accent: #202020; --on-accent: #fcfcfc; --on-light: #fcfcfc;
-  --needs-you: #cc4e00; --aware: #7f5a1a; --error: #ce2c31;
-}
-body { background: #0a0a0a; }
-[data-theme="light"] body { background: #ececec; }
-.wm em { color: inherit; }
-.tab.on, .btabs .ptab.on { border-bottom-color: var(--fg); }
-.ticks i.on, .strip i.on, .strip i.cur { background: var(--fg-dim); border-color: transparent; }
-.tab.ny { color: var(--fg); }
-.tab.ny .cnt { font: 11px var(--mono); color: var(--needs-you); margin-left: 6px; }
-/* thin progress bars may carry colour: a limit reached is the attention colour, near a limit is gold */
-.usage .track i.lim, .lane .l { background: var(--needs-you); }
-.usage .track i.near { background: var(--aware); }
-.seat .ny { color: var(--fg); }
-
-/* Needs you (D-310): the blocking item is open on the panel; the rest queue as one line each. */
-.ny-sec { padding: 12px 0 6px; font-size: 13px; line-height: 20px; }
-.ny-h { padding: 0 16px 6px; font-size: 12px; font-weight: 500; color: var(--fg-dim); display: flex; gap: 8px; }
-.ny-h .n { color: var(--fg-mute); font-variant-numeric: tabular-nums; }
-.ny-h .grow { flex: 1; }
-.lead { padding: 4px 16px 16px; }
-.lead.urgent { margin: 0 6px 12px; padding: 8px 10px 12px; border: 1px solid color-mix(in srgb, var(--needs-you) 45%, transparent); border-radius: 8px; }
-.q .qrow.urgent { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--needs-you) 45%, transparent); }
-.lead .ltop { display: flex; align-items: center; font-size: 12px; color: var(--fg-dim); }
-.lead .ltop .attn { color: var(--needs-you); }
-.lead .ltop .sep { color: var(--fg-mute); padding: 0 5px; }
-.lead .ltop .pos { margin-left: auto; display: flex; align-items: center; gap: 2px; color: var(--fg-mute); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.lead .ltop .pos button { all: unset; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; color: var(--fg-dim); cursor: pointer; }
-.lead .ltop .pos button:hover { background: var(--raised); color: var(--fg); }
-.lead h3 { margin: 6px 0 2px; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lead p { margin: 0 0 12px; color: var(--fg-dim); text-wrap: pretty; }
-.lead .acts { display: flex; gap: 6px; align-items: center; }
-.lead .acts .age { margin-left: auto; font: 11.5px var(--mono); color: var(--fg-mute); font-variant-numeric: tabular-nums; }
-.lead .btn, .ny-done .btn { height: 26px; padding: 0 9px; border-radius: 7px; font-size: 12px; font-weight: 500; }
-.btn kbd { font: 10.5px var(--mono); color: var(--fg-mute); }
-.btn.light kbd { color: color-mix(in srgb, var(--on-accent) 55%, transparent); }
-.btn.quiet { border-color: transparent; color: var(--fg-dim); }
-.btn.quiet:hover { background: var(--raised); color: var(--fg); }
-.ny-done { display: flex; align-items: center; gap: 8px; padding: 4px 16px 12px; color: var(--fg-dim); }
-.ny-done b { color: var(--fg); font-weight: 500; }
-.ny-done .grow { flex: 1; }
-.ny-rule { height: 1px; background: var(--border); margin: 0 16px; }
-.q { padding: 2px 6px 8px; }
-.q .qrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; height: 32px; padding: 0 10px; border-radius: 7px; cursor: pointer; }
-.q .qrow:hover { background: var(--hover); }
-.q .qrow.new .t { font-weight: 500; }
-.q .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.q .t .attn { color: var(--needs-you); margin-right: 6px; }
-.q .who { font-size: 11.5px; color: var(--fg-mute); }
-.q .more { color: var(--fg-mute); font-size: 12px; padding: 4px 10px 0; }
-.ny-clear { padding: 28px 16px 34px; text-align: center; color: var(--fg-mute); }
-.ny-clear b { display: block; color: var(--fg); font-weight: 500; }
 </style>
 </head>
 <body>
-<div class="sectionhead"><h2>fLeetor launch screens · the spec (D-307, D-310)</h2><p>Every screen and state the app ships. Owners build to it; UI changes are verified against it (docs/ui-testing.md).</p></div>
+<div class="sectionhead"><h2>fLeetor launch screens · the spec (D-307)</h2><p>Every screen and state the app ships. Owners build to it; UI changes are verified against it (docs/ui-testing.md).</p></div>
 <div class="bar">
   <span><b>Screen</b><span class="seg" id="screens1"></span></span>
   <span><b>State</b><span class="seg" id="states1"></span></span>
@@ -547,7 +482,7 @@ body { background: #0a0a0a; }
 </div>
 <p class="note">Drag any hairline between panels to resize; double-click it to reset. The sidebar and panel icons hide those columns; the chevron folds the bottom strip. Sample data; no agents run.</p>
 <div class="note" style="max-width:1100px">
-<b>What this spec decided (D-307, amended by D-310)</b>
+<b>What this spec decided (D-307)</b>
 <ul style="margin:6px 0 0;padding-left:18px;line-height:1.6">
 <li><b>Frame:</b> three resizable columns: the sidebar, the chat, and a right panel. The panel's top has tabs Overview, Work, Order, Files and Landing; its bottom strip has Terminal, Activity and Feed. The sidebar no longer auto-collapses, and plan usage moves to its foot (amends D-302).</li>
 <li><b>Made visible:</b> limits headroom in the top bar; a Work tab with the blocks against the stages and their proof; seats with their Scoreboard record on this repo and their context; declared files and clashes in Files; a Landing tab tracing worker branches → integration → your main; Home as a goal's sittings in place of count tags.</li>
@@ -556,11 +491,10 @@ body { background: #0a0a0a; }
 <li><b>Seats are tabs</b> over the chat; a seat's terminal sits in the bottom strip (amends D-381). Drill-ins become tabs, with ← and Esc kept (amends D-384). New fleet is a dialog over the frame, on first launch and from New fleet (amends D-384 for this one overlay).</li>
 <li><b>The dialog:</b> its title row and its footer with Start stay in place; only the body between them scrolls. No shadow: the panel surface and a 1px border separate it from the scrim.</li>
 <li><b>Names:</b> a row in the sidebar, on Home and in the list of all of them is a goal; one working session on it is a sitting. The sidebar section is "Goals" and the full list is "All goals".</li>
-<li><b>Buttons and tabs:</b> one filled main action per region (a bar, a card, a dialog); a destructive action is bordered with error-coloured text. The right panel's pills are fill-only; the ink underline belongs to the centre strip and the bottom strip.</li>
-<li><b>Colour (D-310):</b> a neutral grey scale. The main action is a high-contrast neutral fill; nothing is filled in orange. One attention colour, as text only, marks what blocks you: the word "Blocked" and the count on the Overview tab. Gold (awareness) and red (errors, Delete) are text colours too. Thin progress bars may carry colour: a usage bar or an activity lane at its limit. An urgent item, one that blocks you, carries a thin outline in the attention colour with no fill. No tinted box sits behind a row, no coloured bar runs down an element's left edge, and no dot sits before a label.</li>
-<li><b>Needs you (D-310):</b> the most urgent item is open on the panel itself: its kind and source, its place in the list with ↑ ↓, a one-line title, one or two lines of context, its actions and its age. The rest wait below as one line each under "Then N": blocked first, then questions, then notices, oldest first within each. Five lines show; the rest fold into "N more". The open item changes only when you act, press Next or pick another line. Arrivals join the queue in a heavier weight with "1 new". After you act, one line says what happened and offers Undo, and the next item opens. An open item that clears by itself says why and offers Next; a queued one just leaves. Nothing animates. Keys: ↑ ↓ move, ↵ takes the main action, E dismisses, ⌘Z undoes. With nothing waiting: "You're clear".</li>
+<li><b>Buttons and tabs:</b> one filled main action per region (a bar, a card, a dialog); a destructive action is bordered with error-coloured text. The right panel's pills are fill-only; the accent underline belongs to the centre strip and the bottom strip.</li>
+<li><b>Colour:</b> the neutrals are plain dark shades with no orange tint. The muted orange accent marks the main action, the send button, the active tab, the wordmark's L, progress ticks and Thinking. Needs-you keeps its coral and always carries words ("Needs you", a count). This relaxes "colour only means needs-you" (amends D-258). There are no highlight bars or washes; status is coloured text.</li>
 <li><b>Type and chat:</b> system sans at 14px, with mono for ids, timers, checks and code (amends D-119); the order drops its serif look (S3 amends D-258). Your messages are right-hand bubbles; replies are plain markdown; tool runs fold into one row; Thinking shows a summary when the harness writes one. The composer shows the seat read-only.</li>
-<li><b>Tokens (D-310):</b> dark: canvas #111111, panel #191919, hover #222222, selected #2a2a2a, ink #eeeeee, quiet text #b4b4b4, meta text #8f8f8f, lines white at 7% and control edges at 13%, attention #ffa057. Light: canvas #fcfcfc, panel #f9f9f9, hover #f0f0f0, selected #e8e8e8, ink #202020, quiet text #646464, meta text #6a6a6a, lines black at 8% and 14%, attention #cc4e00. Meta text is for timestamps and counts; anything that must be read uses quiet text or ink. Controls in one row share a height.</li>
+<li><b>Tokens:</b> --canvas #151110, --panel #1b1917, --raised #272523, --field #201e1c, --chip #262221, --bubble #282423, --border #2c2826, --border-field #373533, --border-control #434140, --accent #c98564, ink #eae8e6, dim #a5a09c, mute #95908c (AA). Controls in one row share a height.</li>
 <li><b>This page is the spec</b>, in place of the gate-2 prototype (amends D-305). The sample goal is a CSV export, so "rate-limited" only ever means a seat's plan limit.</li>
 </ul></div>
 <script>
@@ -595,7 +529,7 @@ const SCREENS = [['first', 'New fleet'], ['idea', 'Order'], ['run', 'Running'], 
 const STATES = {
   first: [['ready', 'Ready'], ['advanced', 'Advanced open'], ['nocli', 'No CLI'], ['starting', 'Starting'], ['folderr', 'Folder error'], ['nofolder', 'No folder']],
   idea: [['empty', 'No draft yet'], ['drafting', 'Drafting'], ['amend', 'Amendment'], ['shelve', 'Shelve']],
-  run: [['overview', 'Overview'], ['permission', 'A worker asks'], ['arrived', 'New arrival'], ['acted', 'After acting'], ['cleared', 'Cleared by itself'], ['long', 'Long queue'], ['clear', 'Nothing waiting'], ['work', 'Work tab'], ['stop', 'Stop'], ['worked', 'Tools open']],
+  run: [['overview', 'Overview'], ['permission', 'A worker asks'], ['work', 'Work tab'], ['stop', 'Stop'], ['worked', 'Tools open']],
   seat: [['default', 'worker-2']],
   review: [['ready', 'Ready'], ['checking', 'Checking'], ['busy', 'Landing'], ['landed', 'Landed'], ['nothing', 'Nothing'], ['unavailable', 'Unavailable'], ['refused', 'Refused'], ['editor', 'Standing order']],
   home: [['card', 'Last goal'], ['cant', "Can't continue"], ['running', 'Running now'], ['delete', 'Delete'], ['draft', 'Continue draft']],
@@ -605,7 +539,7 @@ let screen = 'run', state = 'overview';
 function sidebar(s, st) {
   const live = ['run', 'seat', 'idea'].includes(s) || (s === 'home' && (st === 'running' || st === 'draft'));
   const runs = s === 'first' ? '<div class="item sub mute" style="cursor:default">No goals yet</div>' : `
-    <div class="item sub ${['run', 'seat', 'idea', 'review'].includes(s) || (s === 'home' && st === 'draft') ? 'on' : ''}">${I.run}<span class="t">CSV export for reports</span><span class="end ${live ? 'ny' : ''}">${live ? (s === 'idea' ? 'now' : '3') : 'Dec 21'}</span></div>
+    <div class="item sub ${['run', 'seat', 'idea', 'review'].includes(s) || (s === 'home' && st === 'draft') ? 'on' : ''}">${I.run}<span class="t">CSV export for reports</span><span class="end ${live ? 'ny' : ''}">${live ? (s === 'idea' ? 'now' : '2') : 'Dec 21'}</span></div>
     <div class="item sub">${I.run}<span class="t">Search indexing</span><span class="end">Tue</span></div>
     <div class="item sub">${I.run}<span class="t">Flaky test sweep</span><span class="end">Dec 18</span></div>
     <div class="item sub mute">${I.run}<span class="t">Old prototype · can't reopen</span><span class="end">Dec 11</span></div>
@@ -778,33 +712,12 @@ function centre(s, st) {
 }
 
 function rightTop(s, st) {
-  const status = s === 'first' ? '<span class="mute">Not started</span>' : (s === 'home' && st !== 'running') || s === 'review' ? '<span class="mute">Ended</span>' : s === 'idea' ? (st === 'amend' ? '<span class="ny">1 needs you</span>' : '<span class="dim">Drafting the order</span>') : (() => { const n = s === 'run' ? ({ permission: 4, arrived: 4, acted: 2, cleared: 2, clear: 0, long: 11 }[st] ?? 3) : 3; return n ? `<span class="ny">${n} need you</span>` : '<span class="mute">Nothing needs you</span>'; })();
+  const status = s === 'first' ? '<span class="mute">Not started</span>' : (s === 'home' && st !== 'running') || s === 'review' ? '<span class="mute">Ended</span>' : s === 'idea' ? (st === 'amend' ? '<span class="ny">1 needs you</span>' : '<span class="dim">Drafting the order</span>') : `<span class="ny">${st === 'permission' ? 3 : 2} need you</span>`;
   const lim = ['run', 'seat', 'idea'].includes(s) ? LIMITS : '';
   return status + '<span class="grow"></span>' + lim;
 }
 
 const TABS = (ny) => [['Overview', ny, 'ny'], ['Work'], ['Order'], ['Files'], ['Landing']];
-const kbd = (k) => `<kbd>${k}</kbd>`;
-const NY = {
-  spend: { kind: ['Blocked', 'block 3', 1], t: 'Spend reached $11.40 of $11.40', p: 'Large exports stopped at its limit. Raising the cap lets it finish; stopping leaves it open in the review.', a: [['Raise to $20', 1], ['Stop the block']], age: '3m', who: 'block 3' },
-  push: { kind: ['Blocked', 'worker-2', 1], t: 'worker-2 wants to run git push', p: 'Answered here; your answer is typed into worker-2\'s terminal.', a: [['Allow once', 1], ['Deny']], age: '1m', who: 'worker-2' },
-  csv: { kind: ['Question', 'worker-1'], t: 'The CSV library isn\'t in the bundle', p: 'An assumption in the order broke. worker-1 asks whether it may add papaparse.', a: [['Reply', 1], ['Dismiss', 0, 'E']], age: '6m', who: 'worker-1' },
-  rate: { kind: ['Notice', 'worker-2'], t: 'worker-2 is rate-limited', p: 'The codex usage limit resets at 22:30. worker-2 picks its task back up then.', a: [['Open terminal', 1], ['Dismiss', 0, 'E']], age: '12m', who: 'worker-2' },
-  quiet: { kind: ['Notice', 'worker-4'], t: 'worker-4 has been quiet for 20 m', p: '', a: [], age: '20m', who: 'worker-4' },
-};
-function needsYou(open, queue, o = {}) {
-  const total = queue.length + (open ? 1 : 0) + (o.more || 0);
-  const head = `<div class="ny-h"><span>Needs you</span></div>`;
-  if (!open) return `<div class="ny-sec">${head}<div class="ny-clear"><b>You're clear</b>Decisions that need you show up here.</div></div>`;
-  const it = o.cleared ? { kind: ['Cleared', 'worker-2'], t: 'worker-2 is rate-limited', p: 'The limit reset at 22:30 and worker-2 picked its task back up. Nothing to do.', a: [['Next', 1]], age: 'now' } : NY[open];
-  const acts = it.a.map(([l, main, k]) => `<button class="btn${main ? ' light' : ''}">${l}${main ? ' ' + kbd('↵') : k ? ' ' + kbd(k) : ''}</button>`).join('');
-  const row = (id) => { const q = NY[id]; return `<div class="qrow${o.fresh === id ? ' new' : ''}${q.kind[2] ? ' urgent' : ''}"><span class="t">${q.kind[2] ? '<span class="attn">Blocked</span>' : ''}${q.t}</span><span class="who">${q.who}</span></div>`; };
-  return `<div class="ny-sec">${head}
-    ${o.done ? `<div class="ny-done"><span><b>${o.done[0]}</b> ${o.done[1]}</span><span class="grow"></span><button class="btn quiet">Undo ${kbd('⌘Z')}</button></div>` : ''}
-    <div class="lead${it.kind[2] ? ' urgent' : ''}"><div class="ltop"><span class="${it.kind[2] ? 'attn' : ''}">${it.kind[0]}</span><span class="sep">·</span><span>${it.kind[1]}</span><span class="pos">${o.pos || 1} of ${total}<button aria-label="Previous">↑</button><button aria-label="Next">↓</button></span></div>
-      <h3>${it.t}</h3><p>${it.p}</p><div class="acts">${acts}<span class="age">${it.age}</span></div></div>
-    ${queue.length ? `<div class="ny-rule"></div><div class="ny-h" style="padding-top:12px"><span>Then</span><span class="n">${queue.length + (o.more || 0)}</span><span class="grow"></span>${o.fresh ? '<span>1 new</span>' : ''}</div><div class="q">${queue.map(row).join('')}${o.more ? `<div class="more">${o.more} more</div>` : ''}</div>` : ''}</div>`;
-}
 function ptabs(on, list) {
   return `<div class="ptabs">${list.map(([id, n, cls]) => `<span class="ptab ${on === id ? 'on' : ''}">${id}${n !== undefined ? ` <span class="n ${cls || ''}">${n}</span>` : ''}</span>`).join('')}</div>`;
 }
@@ -880,17 +793,14 @@ function rightPane(s, st) {
   if (s === 'home') return ptabs('Landing', TABS()) + landingPanel(false);
   if (st === 'work') return ptabs('Work', TABS('3')) + workPanel();
   const stop = st === 'stop' ? `<div class="stopcard"><b style="font-weight:600;font-size:13px">Stop the fleet?</b><p>Every seat stops. Branches, worktrees and receipts are kept in the fleet's clone; your folder is untouched until you land. One open block appears in the review as open, not failed.</p><div style="display:flex;gap:8px"><button class="btn light">Stop and review</button><button class="btn">Keep running</button></div></div>` : '';
-  const ny = st === 'permission' ? needsYou('push', ['spend', 'csv', 'rate'], { fresh: null })
-    : st === 'arrived' ? needsYou('spend', ['push', 'csv', 'rate'], { fresh: 'push' })
-    : st === 'acted' ? needsYou('csv', ['rate'], { done: ['Raised to $20.', 'Large exports is running again.'] })
-    : st === 'cleared' ? needsYou('rate', ['csv'], { cleared: true })
-    : st === 'clear' ? needsYou(null, [])
-    : st === 'long' ? needsYou('spend', ['push', 'csv', 'rate', 'quiet'], { more: 6 })
-    : needsYou('spend', ['csv', 'rate']);
-  const nyCount = { permission: '4', arrived: '4', acted: '2', cleared: '2', clear: '', long: '11' }[st] ?? '3';
-  return ptabs('Overview', TABS(nyCount)) + `
+  const perm = st === 'permission' ? `<div class="need"><span><span class="k">ask</span>worker-2 wants to run <code>git push</code><div class="y">answered here; typed into worker-2's terminal</div></span><span class="a"><button class="btn">Deny</button><button class="btn light">Allow once</button></span></div>` : '';
+  return ptabs('Overview', TABS(st === 'permission' ? '3' : '2')) + `
     <div class="pbody">
-      ${stop ? `<div class="sec">${stop}</div>` : ''}${ny}
+      <div class="sec"><div class="sh">Needs you <span class="m">${st === 'permission' ? 3 : 2}</span></div>${stop}<div class="rows">
+        ${perm}
+        <div class="need"><span><span class="k">pane</span>worker-2 is rate-limited<div class="y">codex usage limit · resets 22:30</div></span><span class="a"><button class="btn">Open terminal</button></span></div>
+        <div class="need"><span><span class="k">trigger</span>Assumption broke: the CSV library isn't in the bundle<div class="y">from worker-1 · allow adding papaparse?</div></span><span class="a"><button class="btn">Reply</button><button class="btn light">Allow</button></span></div>
+      </div></div>
       <div class="sec"><div class="sh">Work <span class="m">2 of 5 blocks accepted</span><span class="grow"></span><button class="btn link" style="font-size:12px">Open Work</button></div>
         <div class="mini2">3 receipts passed · 4 commits in integration · Large exports failed its check once (worker-4)</div></div>
       <div class="sec"><div class="sh">Seats <span class="m">orch + 3 live · 1 suspended</span></div><div class="rows">
