@@ -451,7 +451,10 @@ fn every_control_shares_one_set_of_states_and_stop_says_why_it_failed() {
     for rule in [
         ":hover:not(:disabled, [aria-disabled=\"true\"], [aria-busy=\"true\"]) { background-color: var(--hover); }",
         ":focus-visible {\n  outline: 1px solid var(--focus-ring);\n  outline-offset: 2px;\n}",
-        ":is(:disabled, [aria-disabled=\"true\"]) { opacity: 0.45; cursor: default; }",
+        ":is(:disabled, [aria-disabled=\"true\"]) { opacity: var(--disabled); cursor: default; }",
+        // About 3.9:1 on a row in both themes (D-464).
+        "--disabled: 0.45;",
+        "--disabled: 0.55;",
         "transition: background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out);",
     ] {
         assert!(css.contains(rule), "the shared states lost `{rule}`");
@@ -459,4 +462,32 @@ fn every_control_shares_one_set_of_states_and_stop_says_why_it_failed() {
     let tokens =
         std::fs::read_to_string(render::root().join("ui/src/tokens.css")).expect("tokens read");
     assert!(tokens.contains("--dur-base: 150ms;"), "transitions are not 150ms");
+}
+
+/// A tab with a count keeps one width, so the tabs after it stay put; the seat strip
+/// fades each edge with tabs past it (D-464).
+#[test]
+fn a_counted_tab_holds_its_width_and_the_seat_strip_fades_where_tabs_continue() {
+    let Some(all) = rendered() else { return };
+    let panel = markup(&all, "right_panel");
+    assert!(
+        panel.contains("ptab ptab--counted\"><span>Overview<span class=\"ptab__n mono ptab__n--hot\">2</span></span><span class=\"ptab__room\" aria-hidden=\"true\">Overview<span class=\"ptab__n mono\">88</span></span>"),
+        "{panel}"
+    );
+    let css = std::fs::read_to_string(render::root().join("ui/src/styles.css")).expect("css reads");
+    for rule in [
+        ".ptab__room { visibility: hidden; }",
+        ".ctabs__scroll--right { mask-image: linear-gradient(to right, var(--fg) calc(100% - var(--tab-fade)), transparent); }",
+        "--tab-fade: 2.5rem;",
+    ] {
+        assert!(css.contains(rule), "lost `{rule}`");
+    }
+    let base = css.lines().find(|l| l.starts_with(".ctabs__scroll {")).expect("the strip's rule");
+    assert!(!base.contains("mask-image"), "a strip whose tabs all fit has no fade: {base}");
+    let centre =
+        std::fs::read_to_string(render::root().join("ui/src/shell/Centre.tsx")).expect("reads");
+    assert!(
+        centre.contains("el.scrollLeft + el.clientWidth < el.scrollWidth - 1"),
+        "the right fade follows the overflow"
+    );
 }

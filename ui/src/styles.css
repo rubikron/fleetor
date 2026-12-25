@@ -12,6 +12,7 @@
   font-size: 18px; /* must equal ROOT_FONT_SIZE_PX in ui/zoomConstants.ts */
 
   --fg: #ededed;
+  --disabled: 0.45; /* a disabled control's opacity: about 3.9:1 on a row in both themes (D-464) */
   --fg-dim: #c2c2c2;
   --fg-mute: #a0a0a0; /* meta text: 4.5:1+ on background, row and hover (AA) */
 
@@ -123,6 +124,7 @@
   --term-bg: #f7f7f7;
 
   --fg: #1a1a1a;
+  --disabled: 0.55;
   --fg-dim: #4a4a4a;
   --fg-mute: #5f5f5f; /* meta text: 4.5:1+ on background, row and hover (AA) */
 
@@ -648,7 +650,7 @@ textarea {
   cursor: pointer;
 }
 .nf__ghost:hover:not(:disabled), .nf__ghost[aria-pressed="true"] { color: var(--fg); background: var(--hover); }
-.nf__ghost:disabled { opacity: 0.45; cursor: default; }
+.nf__ghost:disabled { opacity: var(--disabled); cursor: default; }
 .nf__x { margin-right: -0.4444rem; }
 .nf__g2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 0.7778rem; }
 /* The folder's path line spans the dialog; with Orch's model open it shares the row. */
@@ -862,7 +864,7 @@ button.nf__dd:hover:not(:disabled), label.nf__dd:hover { border-color: var(--bor
   cursor: pointer;
 }
 .nf__start:hover:not(:disabled) { opacity: 0.9; }
-.nf__start:disabled { opacity: 0.45; cursor: default; }
+.nf__start:disabled { opacity: var(--disabled); cursor: default; }
 .nf__start[aria-busy="true"]:disabled { opacity: 0.75; }
 .nf__kc { font: 0.6111rem var(--mono); border: 1px solid color-mix(in srgb, var(--on-accent) 30%, transparent); border-radius: 4px; padding: 1px 5px; }
 /* Focus is one ink ring: the border where a control has one, an outline where it has none. */
@@ -2941,9 +2943,12 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 /* The first seat tab is pinned outside the scroller; the rest snap whole, with a fade at the strip's end. */
 .ctabs { padding: 0; }
 .ctabs__pin { flex: none; display: flex; padding-left: 0.78rem; box-shadow: 1px 0 0 var(--border); }
-.ctabs__scroll { position: relative; flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 0.11rem; padding: 0 0.78rem 0 0.22rem; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; scroll-padding-inline: 0.22rem 1.5rem; mask-image: linear-gradient(to right, var(--fg) calc(100% - 1.5rem), transparent); /* a mask reads alpha only */ }
+.ctabs__scroll { position: relative; flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 0.11rem; padding: 0 0.78rem 0 0.22rem; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; scroll-padding-inline: 0.22rem var(--tab-fade); --tab-fade: 2.5rem; }
 .ctabs__scroll > .ctab { scroll-snap-align: start; }
-.ctabs__scroll--left { mask-image: linear-gradient(to right, transparent, var(--fg) 1.5rem, var(--fg) calc(100% - 1.5rem), transparent); }
+/* a fade only on an edge with tabs past it, wide enough to read as "more" (D-464); a mask reads alpha only */
+.ctabs__scroll--left { mask-image: linear-gradient(to right, transparent, var(--fg) var(--tab-fade)); }
+.ctabs__scroll--right { mask-image: linear-gradient(to right, var(--fg) calc(100% - var(--tab-fade)), transparent); }
+.ctabs__scroll--left.ctabs__scroll--right { mask-image: linear-gradient(to right, transparent, var(--fg) var(--tab-fade), var(--fg) calc(100% - var(--tab-fade)), transparent); }
 
 /* The live bar's meta never gives way; a document's title holds to 60% and its meta gives way. */
 .ctop > .ctop__title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -3186,7 +3191,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
   outline: 1px solid var(--focus-ring);
   outline-offset: 2px;
 }
-:where(.btn, .ghost, .chat-input__send, .side__row):is(:disabled, [aria-disabled="true"]) { opacity: 0.45; cursor: default; }
+:where(.btn, .ghost, .chat-input__send, .side__row):is(:disabled, [aria-disabled="true"]) { opacity: var(--disabled); cursor: default; }
 [aria-busy="true"] { cursor: progress; }
 /* an action's result, as text in its row: success green, failure red with the reason */
 .act-result { display: block; font-size: var(--t-meta, 0.667rem); line-height: 1.4; margin-top: 0.111rem; }
@@ -3277,3 +3282,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .stop-confirm__title { font-size: var(--t-body); font-weight: 500; }
 .stop-confirm__body { font-size: var(--t-small); line-height: 1.4286; color: var(--fg-dim); }
 .stop-confirm__acts { align-self: flex-end; gap: var(--grid-1); }
+/* a tab with a count keeps the width of its label and two digits, so the tabs after it never move (D-464) */
+.ptab--counted { display: inline-grid; justify-items: center; }
+.ptab--counted > * { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 0.33rem; }
+.ptab__room { visibility: hidden; }

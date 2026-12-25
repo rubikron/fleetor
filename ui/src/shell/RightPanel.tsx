@@ -78,11 +78,23 @@ export function RightPanel({ status, limits, tab, onTab, counts = {}, bodies }: 
               type="button"
               role="tab"
               aria-selected={tab === t.id}
-              className={`ptab ${tab === t.id ? "ptab--on" : ""}`}
+              className={`ptab${tab === t.id ? " ptab--on" : ""}${c ? " ptab--counted" : ""}`}
               onClick={() => onTab(t.id)}
             >
-              {t.label}
-              {c && c.n > 0 && <span className={`ptab__n mono ${c.hot ? "ptab__n--hot" : ""}`}>{c.n}</span>}
+              {c ? (
+                <>
+                  <span>
+                    {t.label}
+                    {c.n > 0 && <span className={`ptab__n mono ${c.hot ? "ptab__n--hot" : ""}`}>{c.n}</span>}
+                  </span>
+                  <span className="ptab__room" aria-hidden="true">
+                    {t.label}
+                    <span className="ptab__n mono">88</span>
+                  </span>
+                </>
+              ) : (
+                t.label
+              )}
             </button>
           );
         })}
