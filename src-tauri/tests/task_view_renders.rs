@@ -631,7 +631,10 @@ fn monitor_flags_show_what_the_chain_is_missing() {
     let answered_rows = rows_of(&answered);
     let old = row(&answered_rows, "2");
     let signals = old.split("task-row__signals").nth(1).expect("the row's signals");
-    assert!(!signals.contains("not met") && !old.contains("rowedge"), "history only: {old}");
+    assert!(
+        !signals.contains("not met") && !old.contains("task-row__aware"),
+        "history only: {old}"
+    );
     assert!(old.contains("not met (before review was removed)"), "{old}");
 }
 
@@ -808,21 +811,21 @@ fn a_flagged_task_counts_its_flaggers_and_an_attached_one_joins_its_goal() {
 /// A row that needs awareness gets a gold edge and a gold pill (D-208); a failed
 /// receipt is ink, with no coral.
 #[test]
-fn a_row_shows_its_signal_as_a_pill_and_its_need_as_an_edge() {
+fn a_row_says_its_signal_in_words_without_a_pill_or_an_edge() {
     let Some(all) = rendered() else { return };
     let curated = markup(&all, "curatedList");
     let flagged = row(&rows(&curated), "2").to_string();
     assert!(
-        flagged.starts_with(" rowedge rowedge--warm\""),
-        "gold edge on a flagged row: {flagged}"
+        flagged.contains("task-row__aware task-row__flagged\">flagged by 2<"),
+        "flagged is aware text: {flagged}"
     );
     assert!(
-        flagged.contains("pill pill--wait task-row__flagged\">flagged by 2<"),
-        "flagged is a gold pill: {flagged}"
+        !flagged.contains("rowedge") && !flagged.contains("pill--wait"),
+        "no edge, no pill (D-307): {flagged}"
     );
     assert!(
-        !row(&rows(&curated), "3").contains("rowedge"),
-        "a row with nothing to flag has no edge: {curated}"
+        !row(&rows(&curated), "3").contains("flagged"),
+        "a row with nothing flagged says nothing: {curated}"
     );
 
     let red = markup(&all, "redList");
@@ -837,7 +840,6 @@ fn a_row_shows_its_signal_as_a_pill_and_its_need_as_an_edge() {
         ".pill--wait::before { background: none; border: 1.5px solid currentColor;",
         ".pill--ok::before { border-radius: 50%; }",
         ".rowedge--ink::before { background: var(--fg-mute); }",
-        ".rowedge--warm::before { background: var(--aware); }",
     ] {
         assert!(css.contains(marker), "the stylesheet draws {marker}");
     }
@@ -1002,9 +1004,9 @@ fn now_lists_open_tasks_newest_activity_first_and_marks_the_stale_one() {
     assert!(rows[0].contains("[blocked] tokenizer first"), "{}", rows[0]);
     assert!(rows[1].contains(">exit 0<") && rows[1].contains("15m ago"), "{}", rows[1]);
     assert!(!rows[1].contains("stale"), "15 minutes exactly is not stale: {}", rows[1]);
-    assert!(!rows[1].contains("rowedge"), "a receipt waits on nobody: {}", rows[1]);
+    assert!(!rows[1].contains("task-row__aware"), "a receipt waits on nobody: {}", rows[1]);
     assert!(rows[1].contains("overlaps #4 worker-3"), "{}", rows[1]);
-    assert!(rows[2].contains("stale 30m") && rows[2].contains("rowedge--warm"), "{}", rows[2]);
+    assert!(rows[2].contains("task-row__aware\">stale 30m<"), "{}", rows[2]);
     assert!(rows[2].contains("#1 one grammar") && rows[2].contains("stage-strip"), "{}", rows[2]);
     assert!(list.contains("landed this run (1)"), "{list}");
     assert!(list.contains(">Now<") && list.contains(">By goal<"), "{list}");

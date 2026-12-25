@@ -217,13 +217,26 @@ function SortHead({
 
 type HeadProps = { sort: Sort | null; onSort: (key: SortKey) => void };
 
+/// The column the server's fixed order follows, marked while no measure sorts the table.
+const Default = ({ on, label, caret }: { on: boolean; label: string; caret: string }) =>
+  on ? (
+    <span className="sb-default is-sorted">
+      {label}
+      <span className="sb-caret"> {caret}</span>
+    </span>
+  ) : (
+    <>{label}</>
+  );
+
 function Header({ sort, onSort }: HeadProps) {
   const head = (k: SortKey, label: string, extra?: ReactNode, cls = "") => (
     <SortHead sort={sort} onSort={onSort} k={k} label={label} extra={extra} cls={cls} />
   );
   return (
     <div className="sb-row sb-row--head">
-      <span>setup</span>
+      <span>
+        <Default on={sort === null} label="setup" caret="▴" />
+      </span>
       <span className="r">n</span>
       {head("confirmed", "accepted", RANGE)}
       {head("rework", "rework", RANGE)}
@@ -241,7 +254,9 @@ function TeamHeader({ sort, onSort }: HeadProps) {
   return (
     <div className="sb-row sb-row--head sb-row--team">
       <span>team</span>
-      <span className="r">runs</span>
+      <span className="r">
+        <Default on={sort === null} label="runs" caret="▾" />
+      </span>
       <span className="r">tasks</span>
       {head("confirmed", "accepted", RANGE)}
       {head("rework", "rework", RANGE)}
@@ -423,8 +438,6 @@ function SetupsTab({
   );
 }
 
-export const NO_DIFFERENCE = "≈ no clear difference on accepted — the two intervals overlap";
-
 function TeamsTab({ state, initialSort }: { state: ScoreboardState; initialSort: Sort | null }) {
   const [sort, setSort] = useState<Sort | null>(initialSort);
   const view = state.teams ?? null;
@@ -433,6 +446,9 @@ function TeamsTab({ state, initialSort }: { state: ScoreboardState; initialSort:
   const enough = rows.filter((r) => r.enough);
   const small = rows.filter((r) => !r.enough);
   const bands = adjacentBands(enough);
+  // teams inside an overlapping run of adjacent rows, and how many such runs there are
+  const overlapping = enough.filter((_, i) => bands[i] || bands[i - 1]).length;
+  const chains = bands.filter((b, i) => b && !bands[i - 1]).length;
   const repos = view?.repos ?? state.setups?.repos ?? [];
 
   return (
@@ -464,13 +480,17 @@ function TeamsTab({ state, initialSort }: { state: ScoreboardState; initialSort:
               <span>every team is under n = 5, so rows show counts only</span>
             </div>
           )}
+          {overlapping > 0 && (
+            <div className="sb-verdict">
+              {chains === 1
+                ? `no clear difference on accepted between these ${WORDS[overlapping] ?? overlapping} teams: their intervals overlap`
+                : "no clear difference on accepted between teams that share a shaded band: their intervals overlap"}
+            </div>
+          )}
           <div className="sb-tbl">
             <TeamHeader sort={sort} onSort={(key) => setSort((cur) => nextSort(cur, key))} />
             {enough.map((r, i) => (
-              <Fragment key={r.name}>
-                <TeamLine row={r} band={bands[i] ?? bands[i - 1] ?? undefined} />
-                {bands[i] && <div className="sb-nodiff">{NO_DIFFERENCE}</div>}
-              </Fragment>
+              <TeamLine key={r.name} row={r} band={bands[i] ?? bands[i - 1] ?? undefined} />
             ))}
             {enough.length > 0 && small.length > 0 && (
               <div className="sb-divider">not enough data (n &lt; 5)</div>
