@@ -273,7 +273,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-332](D-332.md) | WP-40 | alive | the Tasks owner chips are anyone, unowned, orch, each worker that owns a task here, and operator |
 | [D-333](D-333.md) | WP-41 | alive | every seat has its harness's in-pane question dialog off (CC `--disallowedTools AskUserQuestion`, opencode `permission.question` deny, codex `default_mode_request_user_input` false); questions go through `fleet send operator` |
 | [D-334](D-334.md) | L1 | alive | `package.yml` builds the ad-hoc DMG on `macos-26` arm64 and uploads it with its sha256; a stuck runner falls back to `npm run package` locally; `signed` is a stub that names missing Apple secrets |
-| [D-336](D-336.md) | launch | alive | a worker's commands read nothing under the operator's HOME but its worktree, the clone, its own `_shell` paths, the `fleet` binary and its measured toolchains; credential paths stay closed even there |
+| [D-336](D-336.md) | launch | amended by D-481 | a worker's commands read nothing under the operator's HOME but its worktree, the clone, its own `_shell` paths, the `fleet` binary and its measured toolchains; credential paths stay closed even there |
 | [D-337](D-337.md) | launch | alive | the orphan sweep reaps only a pid whose recorded start time matches and which leads its own session; a bare pid is never acted on |
 | [D-338](D-338.md) | launch | alive | a worker writes under `_shell` only the fleet's cargo and rustup homes and its own HOME, by command or file tool |
 | [D-339](D-339.md) | launch | alive | a worker's git writes are its worktree's git dir, the objects, and its own branch's ref, lock and reflog; the clone never packs refs |
@@ -333,3 +333,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-457](D-457.md) | WP-44 | alive | an opencode seat's provider refusal is read from its session events and raised as a rate-limited or errored pane item until a later step moves |
 | [D-458](D-458.md) | WP-44 | alive | the operator suspends a worker from its tab's top bar, asked in place with an optional reason, and resumes it in one click; nothing is typed into the pane |
 | [D-480](D-480.md) | launch | alive | each fleet toolchain shim links to the operator's same-named proxy beside rustup, else rustup; Homebrew's rustup wrapper loses argv[0] (amends D-069) |
+| [D-481](D-481.md) | launch | alive | a worker's own file tools meet its commands' HOME fence: a Claude Code read hook, opencode's plugin, symlinks resolved; codex needs none |

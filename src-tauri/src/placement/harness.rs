@@ -587,6 +587,10 @@ pub struct GuardrailInstall {
     /// nobody asked for is worse — so a name missing here is a write the guardrail
     /// waves through while looking perfectly installed.
     pub write_tools: &'static [&'static str],
+    /// The vendor's names for its own file tools that read (D-481). On a worker
+    /// they meet the same HOME fence as its commands (D-336). Empty for a
+    /// harness whose reads all go through its command sandbox.
+    pub read_tools: &'static [&'static str],
     /// The script file dropped into the config dir, shared by every harness
     /// because the policy is the fleet's rather than the vendor's.
     pub hook_file: &'static str,

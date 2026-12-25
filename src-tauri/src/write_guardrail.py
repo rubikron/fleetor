@@ -384,6 +384,40 @@ def journal(path, record):
 #     and `assert_reason` below says so out loud rather than trusting it.
 
 
+# --- reads (D-481) ----------------------------------------------------------------
+
+READ_PATH_FIELDS = ("file_path", "filePath", "notebook_path", "path")
+GLOB_CHARS = "*?[{"
+
+
+def read_targets(tool_input, cwd):
+    """Every path a file-reading tool would read. A search with no path searches
+    the cwd; an absolute or `~` glob pattern reads from its fixed prefix."""
+    targets = [tool_input[f] for f in READ_PATH_FIELDS if isinstance(tool_input.get(f), str) and tool_input[f]]
+    for field in ("pattern", "include"):
+        pattern = tool_input.get(field)
+        if isinstance(pattern, str) and (pattern.startswith(os.sep) or pattern.startswith("~") or pattern.startswith("..")):
+            fixed = []
+            for part in pattern.split(os.sep):
+                if any(c in part for c in GLOB_CHARS):
+                    break
+                fixed.append(part)
+            targets.append(os.sep.join(fixed) or os.sep)
+    return targets or [cwd]
+
+
+def read_refusals(tool_input, cwd, fence, roots, closed):
+    """The targets a worker may not read: inside its HOME fence but outside every
+    root, or a credential path anywhere. Symlinks are resolved first."""
+    hits = []
+    for raw in read_targets(tool_input, cwd):
+        path = resolve(raw, cwd)
+        fenced = within(path, fence) and not any(within(path, r) for r in roots)
+        if fenced or any(within(path, c) for c in closed):
+            hits.append((raw, path))
+    return hits
+
+
 def assert_reason(reason):
     """A denial with an empty reason is not a denial: codex rejects it outright
     and the write proceeds. Cheap to check, and the failure it catches is silent."""
@@ -460,6 +494,10 @@ def main():
     parser.add_argument("--journal", default="")
     parser.add_argument("--no-extra-hosts", action="store_true")
     parser.add_argument("--halt-dir", default="")
+    parser.add_argument("--read-tool", action="append", default=[])
+    parser.add_argument("--read-fence", default="")
+    parser.add_argument("--read-root", action="append", default=[])
+    parser.add_argument("--read-deny", action="append", default=[])
     args = parser.parse_args()
 
     raw = sys.stdin.read()
@@ -480,6 +518,26 @@ def main():
                 f"FLEETOR limit: {stop}. Every tool except `fleet` is paused until the operator "
                 "decides. Stop here, and tell orch or the operator what is done and what is left "
                 "with `fleet send`.",
+            )
+
+        if tool in args.read_tool and args.read_fence:
+            fence = resolve(args.read_fence, cwd)
+            roots = [resolve(r, cwd) for r in args.read_root]
+            closed = [resolve(c, cwd) for c in args.read_deny]
+            hits = read_refusals(tool_input, cwd, fence, roots, closed)
+            if not hits:
+                return {}
+            journal(
+                args.journal,
+                {"ts": int(time.time() * 1000), "pane": args.pane, "tool": tool, "paths": [h[1] for h in hits], "level": "warn", "detail": "read"},
+            )
+            listed = "\n".join(f"  {raw}" for raw, _ in hits)
+            return deny(
+                args.event,
+                f"FLEETOR read fence: {args.pane} reads only its own worktree, the fleet's clone, "
+                f"its toolchains and the folders the operator allowed inside your home folder, so "
+                f"this read is refused:\n{listed}\n\nIf you need it, ask the operator with "
+                "`fleet send operator` to add the folder to `[fence] allow`.",
             )
 
         if tool not in args.tool:

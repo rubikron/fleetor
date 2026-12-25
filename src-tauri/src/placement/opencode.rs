@@ -88,6 +88,7 @@ pub const OPENCODE_SPEC: HarnessSpec = HarnessSpec {
         settings_file: "plugins/fleetor-guardrail.js",
         hook_event: "execute.before",
         write_tools: &["shell", "write", "edit", "patch", "worktree_remove"],
+        read_tools: &["read", "glob", "grep", "list"],
         hook_file: guardrail::HOOK_FILE,
         settings_in_worktree: false,
         guards_the_operators_seat: true,
