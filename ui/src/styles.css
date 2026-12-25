@@ -29,12 +29,12 @@
      hairlines are intentionally left in px — they are structural, not type. */
   font-size: 18px; /* must equal ROOT_FONT_SIZE_PX in ui/zoomConstants.ts */
 
-  --fg: #eae8e6;
-  --fg-dim: #a5a09c;
-  --fg-mute: #95908c; /* 4.8:1+ on every surface, raised included (AA) */
+  --fg: #eeeeee;
+  --fg-dim: #b4b4b4;
+  --fg-mute: #8f8f8f; /* meta text: 4.5:1+ on canvas, panel and hover (AA) */
 
-  --border: #2c2826;
-  --border-soft: #252220;
+  --border: rgb(255 255 255 / 0.07);
+  --border-soft: rgb(255 255 255 / 0.05);
 
   /* The terminal pane's own background — kept apart from --canvas because
      xterm paints its canvas from a hardcoded hex in theme.ts
@@ -44,7 +44,7 @@
      two ever drift, light mode gets a mismatched ring around the canvas.
      This value must always equal whichever of warmTheme/warmThemeLight
      TerminalPane.tsx currently hands to xterm for the active theme. */
-  --term-bg: #151110;
+  --term-bg: #111111;
 
   /* the mockup's main padding (16px 18px 20px at its 13px base) */
   --main-pad: 1.125rem 1.3125rem 1.4375rem;
@@ -136,14 +136,14 @@
    Text and lines here; depths and signals in tokens.css. --term-bg must match
    warmThemeLight.background in theme.ts (see its comment above). */
 :root[data-theme="light"] {
-  --term-bg: #fbf9f6;
+  --term-bg: #fcfcfc;
 
-  --fg: #221d19;
-  --fg-dim: #5c554e;
-  --fg-mute: #6a625b; /* 4.7:1+ on every surface, raised included (AA) */
+  --fg: #202020;
+  --fg-dim: #646464;
+  --fg-mute: #6a6a6a; /* meta text: 4.5:1+ on canvas, panel and hover (AA) */
 
-  --border: #e3ddd5;
-  --border-soft: #ebe6df;
+  --border: rgb(0 0 0 / 0.08);
+  --border-soft: rgb(0 0 0 / 0.05);
 }
 
 /* THEME MORPH — the light/dark switch moves every colour together instead of
@@ -164,12 +164,12 @@
    operator makes. xterm paints its canvas outside CSS, so TerminalPane tweens
    it itself: THEME_MORPH_MS and easeThemeMorph in theme.ts must move with the
    duration and curve below. */
-@property --term-bg { syntax: "<color>"; inherits: true; initial-value: #151110; }
-@property --fg { syntax: "<color>"; inherits: true; initial-value: #eae8e6; }
-@property --fg-dim { syntax: "<color>"; inherits: true; initial-value: #a5a09c; }
-@property --fg-mute { syntax: "<color>"; inherits: true; initial-value: #95908c; }
-@property --border { syntax: "<color>"; inherits: true; initial-value: #2c2826; }
-@property --border-soft { syntax: "<color>"; inherits: true; initial-value: #252220; }
+@property --term-bg { syntax: "<color>"; inherits: true; initial-value: #111111; }
+@property --fg { syntax: "<color>"; inherits: true; initial-value: #eeeeee; }
+@property --fg-dim { syntax: "<color>"; inherits: true; initial-value: #b4b4b4; }
+@property --fg-mute { syntax: "<color>"; inherits: true; initial-value: #8f8f8f; }
+@property --border { syntax: "<color>"; inherits: true; initial-value: rgb(255 255 255 / 0.07); }
+@property --border-soft { syntax: "<color>"; inherits: true; initial-value: rgb(255 255 255 / 0.05); }
 
 :root[data-theme-morph] {
   transition-property:
@@ -451,7 +451,7 @@ textarea {
   transition: var(--transition-fast);
 }
 .mc-card:hover { border-color: var(--fg-mute); }
-.mc-card--selected, .mc-card--selected:hover { border-color: var(--needs-you); box-shadow: inset 0 0 0 1px var(--needs-you); }
+.mc-card--selected, .mc-card--selected:hover { border-color: var(--fg-mute); }
 .mc-card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .mc-card__top {
   display: flex;
@@ -473,7 +473,7 @@ textarea {
 .mc-card__status--red { color: var(--error); }
 .mc-card__status--coral { color: var(--needs-you); }
 .attention__for { color: var(--fg-mute); font-size: inherit; }
-.mc-card--attention { border-color: var(--needs-you); box-shadow: inset 0 0 0 1px var(--needs-you); }
+.mc-card--attention { }
 .mc-card__detail { color: var(--fg-mute); font-size: var(--t-label); overflow-wrap: anywhere; }
 .mc-card__detail code { color: var(--fg-dim); }
 .attention-banner {
@@ -482,7 +482,7 @@ textarea {
   align-items: baseline;
   margin: 0;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--aware);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-sm);
   color: var(--fg-dim);
   font-size: var(--t-small);
@@ -694,7 +694,7 @@ textarea {
 .start__line { margin: 0; color: var(--fg-mute); font-size: var(--t-small); }
 .start__dirty {
   margin: 0;
-  border: 1px solid var(--aware);
+  border: 1px solid var(--border-control);
   background: var(--aware-wash);
   border-radius: var(--radius-sm);
   padding: var(--space-2, 0.25rem) var(--space-4, 0.75rem);
@@ -801,10 +801,10 @@ button.homepage__run:disabled { cursor: default; }
    Subtle on the head (a tinted hairline, not a colour change on the text)
    so it doesn't compete with the frame itself for attention. */
 .terminal-pane--focused {
-  border-color: var(--needs-you);
+  border-color: var(--border-control);
 }
 .terminal-pane--focused .pane__head {
-  border-bottom-color: color-mix(in srgb, var(--needs-you) 35%, var(--border-soft));
+  border-bottom-color: var(--border-soft);
 }
 .divider {
   flex: 0 0 0.75rem;
@@ -1105,7 +1105,7 @@ button.homepage__run:disabled { cursor: default; }
   padding: 0.5rem 0.875rem;
   cursor: pointer;
 }
-.pane-gate__alt:hover:not(:disabled) { border-color: var(--needs-you); color: var(--fg); }
+.pane-gate__alt:hover:not(:disabled) { border-color: var(--border-control); color: var(--fg); }
 .pane-gate__alt:disabled { opacity: 0.55; cursor: default; }
 .pane-gate__actions {
   display: flex;
@@ -1129,7 +1129,7 @@ button.homepage__run:disabled { cursor: default; }
   margin: 0.625rem 0 0;
   max-width: 60ch;
   padding: 0.5rem 0.75rem;
-  border-left: 2px solid var(--border);
+  border-left: 0;
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   background: var(--panel);
   font-size: var(--t-label);
@@ -1139,7 +1139,7 @@ button.homepage__run:disabled { cursor: default; }
 /* The reachability caveat and the stale-model fallback both ask to be read
    before the operator presses Start — gold is this system's own token for
    awareness/cost/pending, so it is reached for here rather than a new hue. */
-.pane-gate__note--warn { border-left-color: var(--aware); color: var(--fg-dim); }
+.pane-gate__note--warn { color: var(--fg-dim); }
 
 /* what each harness will actually spend (WP-25 #36, story 12). Directly under the
    body sentence and above the seat rows, because it qualifies "it will spend
@@ -1153,7 +1153,7 @@ button.homepage__run:disabled { cursor: default; }
   margin: 0 0 1rem;
   padding: 0 0 0 0.75rem;
   max-width: 60ch;
-  border-left: 2px solid var(--border);
+  border-left: 0;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -1272,7 +1272,7 @@ button.homepage__run:disabled { cursor: default; }
   cursor: pointer;
   white-space: nowrap;
 }
-.seat-row__sentinel:hover:not(:disabled) { border-color: var(--needs-you); color: var(--fg-dim); }
+.seat-row__sentinel:hover:not(:disabled) { border-color: var(--border-control); color: var(--fg-dim); }
 .seat-row__sentinel:disabled { opacity: 0.4; cursor: default; }
 
 /* The workers disclosure, now a labelled header instead of a floating line
@@ -1367,7 +1367,7 @@ button.homepage__run:disabled { cursor: default; }
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--aware);
-  border: 1px solid color-mix(in srgb, var(--aware) 45%, transparent);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-sm);
   padding: 0 0.3125rem;
 }
@@ -1401,8 +1401,7 @@ button.homepage__run:disabled { cursor: default; }
    something to it. Gold-edged so it reads as a different kind of row at a
    glance, and never mistakable for a message the pane sent. */
 .msg--command {
-  border-color: color-mix(in srgb, var(--aware) 38%, var(--border-soft));
-  border-left-width: 2px;
+  border-color: var(--border-soft);
 }
 .msg__command {
   margin: 0.375rem 0 0;
@@ -1480,7 +1479,7 @@ button.homepage__run:disabled { cursor: default; }
 .tasks__filter > .task-chips { min-width: 0; }
 .tasks__carried {
   display: flex; flex-wrap: wrap; gap: 0.1rem 0.55rem; align-items: baseline;
-  border: 1px solid var(--aware); border-radius: var(--radius); padding: 0.45rem 0.8rem; color: var(--fg-dim); font-size: var(--tk-body);
+  border: 1px solid var(--border-control); border-radius: var(--radius); padding: 0.45rem 0.8rem; color: var(--fg-dim); font-size: var(--tk-body);
 }
 .tasks__carried strong {
   font-size: var(--tk-label); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--aware);
@@ -1521,7 +1520,7 @@ button.homepage__run:disabled { cursor: default; }
 .task-row__aware, .task-row__signals .task-flag { color: var(--aware); border: 0; padding: 0; white-space: nowrap; }
 .task-flag {
   font-size: var(--tk-label); color: var(--needs-you);
-  border: 1px solid var(--needs-you); border-radius: var(--radius-sm); padding: 0 0.3rem; white-space: nowrap;
+  border: 1px solid var(--border-control); border-radius: var(--radius-sm); padding: 0 0.3rem; white-space: nowrap;
 }
 .task__status { font-size: var(--tk-label); letter-spacing: 0.04em; white-space: nowrap; }
 .task__status--planned { color: var(--fg-mute); }
@@ -1545,7 +1544,7 @@ button.homepage__run:disabled { cursor: default; }
 .pill--ok { color: var(--passed); background: var(--passed-wash); }
 .pill--ok::before { border-radius: 50%; }
 .rowedge { position: relative; }
-.rowedge::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+.rowedge::before { content: none; } /* D-310: no edge bars; the classes stay until their markup goes */
 .rowedge--hot, .rowedge--hot:hover { background: var(--needs-you-wash); }
 .rowedge--hot::before { background: var(--needs-you); }
 .rowedge--ink::before { background: var(--fg-mute); }
@@ -1628,7 +1627,7 @@ button.homepage__run:disabled { cursor: default; }
 
 /* the timeline: a rail with a dot per entry; comments, receipts and releases boxed */
 .chain { position: relative; list-style: none; margin: 0; padding: 0 0 0 1.25rem; display: flex; flex-direction: column; gap: 0.55rem; }
-.chain::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; border-left: 2px solid var(--border); }
+.chain::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; border-left: 0; }
 .chain__entry { position: relative; color: var(--fg-dim); line-height: 1.5; min-width: 0; }
 .chain__entry::before {
   content: ""; position: absolute; left: calc(-1.25rem); top: 0.45em; width: 10px; height: 10px; box-sizing: border-box;
@@ -1727,7 +1726,7 @@ button.homepage__run:disabled { cursor: default; }
   line-height: 1.5;
 }
 .line:hover { background: var(--hover); }
-.line--rail { border-left-color: var(--needs-you); background: var(--needs-you-wash); }
+.line--rail { }
 .line__seq { font-family: var(--mono); color: var(--fg-mute); font-size: var(--t-small); min-width: 2.125rem; text-align: right; font-variant-numeric: tabular-nums; }
 .line__kind {
   font-size: var(--t-label);
@@ -1754,8 +1753,7 @@ button.homepage__run:disabled { cursor: default; }
 /* a message the human said. A left rail in coral, the same idiom .msg--command
    uses in gold, so "who is talking" is legible without reading the name. */
 .msg--operator {
-  border-color: color-mix(in srgb, var(--needs-you) 38%, var(--border-soft));
-  border-left-width: 2px;
+  border-color: var(--border-soft);
 }
 
 .inbox {
@@ -1850,7 +1848,7 @@ button.homepage__run:disabled { cursor: default; }
   font-size: var(--t-small);
   color: var(--on-signal);
   background: var(--needs-you);
-  border: 1px solid var(--needs-you);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-sm);
   padding: 0.25rem 0.75rem;
   cursor: pointer;
@@ -2014,7 +2012,7 @@ button.homepage__run:disabled { cursor: default; }
 .ig-note { color: var(--fg-mute); font-size: var(--tk-small); }
 .ig-banner { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.8rem; color: var(--fg-dim); display: flex; gap: 0.6rem; align-items: baseline; font-size: var(--tk-body); }
 .ig-banner b { font-size: var(--tk-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-mute); white-space: nowrap; }
-.ig-banner--err { border-color: var(--needs-you); }
+.ig-banner--err { border-color: var(--border-control); }
 .ig-banner--err b { color: var(--needs-you); }
 
 /* the Scoreboard's shell (WP-34, D-160): coral marks a read error and nothing else. */
@@ -2022,7 +2020,7 @@ button.homepage__run:disabled { cursor: default; }
 .score-foot { margin: 0; color: var(--fg-mute); font-size: var(--t-label); max-width: 80ch; line-height: 1.5; }
 .score-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; padding: 2.2rem 1.2rem; text-align: center; color: var(--fg-mute); }
 .score-center strong { color: var(--fg); }
-.score-err { border: 1px solid var(--needs-you); border-radius: var(--radius); padding: 0.45rem 0.75rem; display: flex; gap: 0.6rem; align-items: baseline; color: var(--fg-dim); }
+.score-err { border: 1px solid var(--border-control); border-radius: var(--radius); padding: 0.45rem 0.75rem; display: flex; gap: 0.6rem; align-items: baseline; color: var(--fg-dim); }
 .score-err b { color: var(--needs-you); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; flex: none; }
 /* WP-38 ticket 07 */
 .stage-strip { display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 0 5px; font-family: var(--sans); font-size: 0.72rem; margin-top: 0.45rem; min-width: 0; overflow: hidden; }
@@ -2277,7 +2275,7 @@ button.homepage__run:disabled { cursor: default; }
 .last-run__head { display: flex; align-items: baseline; gap: var(--space-4); flex-wrap: wrap; }
 .last-run__title { margin: 0; font-size: var(--t-title); font-weight: 600; letter-spacing: -0.01em; color: var(--fg); }
 .last-run__meta { font-size: var(--t-label); color: var(--fg-mute); }
-.last-run__handoff { margin: 0; padding: var(--space-1) 0 var(--space-1) var(--space-4); border-left: 2px solid var(--border-control); color: var(--fg-dim); font-size: var(--t-body); }
+.last-run__handoff { margin: 0; padding: var(--space-1) 0 var(--space-1) var(--space-4); border-left: 0; padding-left: 0; color: var(--fg-dim); font-size: var(--t-body); }
 .last-run__who { color: var(--fg-mute); }
 .last-run__actions { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; margin-top: var(--space-4); }
 .sittings { position: relative; list-style: none; margin: var(--space-2) 0 0; padding: 0 0 0 1.25rem; }
@@ -2437,9 +2435,9 @@ button.homepage__run:disabled { cursor: default; }
 .chat__out { grid-column: 1 / -1; margin: 0; padding: 0.34rem 0.47rem; background: var(--canvas); border-radius: 0.2rem; white-space: pre-wrap; max-height: 14rem; overflow: auto; color: var(--fg-dim); }
 .chat__divider { align-self: center; font-size: 0.71rem; color: var(--fg-mute); }
 .chat__error { font-size: var(--t-small); color: var(--needs-you); }
-.chat__banner { display: flex; align-items: center; gap: 0.6rem; font-size: 0.81rem; border: 1px solid var(--aware); background: color-mix(in srgb, var(--aware) 14%, transparent); border-radius: 0.4rem; padding: 0.4rem 0.6rem; color: var(--fg); }
+.chat__banner { display: flex; align-items: center; gap: 0.6rem; font-size: 0.81rem; border: 1px solid var(--border); background: none; border-radius: 0.4rem; padding: 0.4rem 0.6rem; color: var(--fg); }
 .chat__banner span { flex: 1; }
-.chat__banner--ask { border-color: var(--needs-you); background: var(--needs-you-wash); }
+.chat__banner--ask { }
 .chat-input { padding: 0 0.67rem 0.67rem; display: flex; flex-direction: column; gap: 0.2rem; }
 .chat-input__frame {
   display: flex;
@@ -2496,31 +2494,18 @@ button.homepage__run:disabled { cursor: default; }
 .ov-title { margin: 0; font-size: 0.81rem; font-weight: 650; color: var(--fg-dim); }
 .ov-count { font: 0.74rem var(--mono); color: var(--fg-mute); }
 .ov-grow { flex: 1; }
-.needs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+.needs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .need {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 1px 0.81rem;
   align-items: center;
-  padding: 0.34rem 0.54rem;
-  background: var(--needs-you-wash);
-  border-left: 2px solid var(--needs-you);
+  padding: 0.34rem 0;
+  border-top: 1px solid var(--border);
 }
+.need:first-child { border-top: 0; }
 .need__what { color: var(--fg); min-width: 0; }
 .need__kind { font: 0.71rem var(--mono); color: var(--needs-you); margin-right: 0.4rem; }
-.need--fresh .need__kind::before {
-  content: "";
-  display: inline-block;
-  width: 0.34rem;
-  height: 0.34rem;
-  margin-right: 0.34rem;
-  border-radius: 50%;
-  background: var(--needs-you);
-  vertical-align: 1px;
-  animation: need-pulse 1.6s ease-in-out 3;
-}
-@keyframes need-pulse { 50% { opacity: 0.25; } }
-@media (prefers-reduced-motion: reduce) { .need--fresh .need__kind::before { animation: none; } }
 .need__why { grid-column: 1; font-size: 0.77rem; color: var(--fg-dim); }
 .need__acts { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 0.4rem; }
 .needs__calm { margin: 0; color: var(--fg-mute); font-size: var(--t-small); }
@@ -2566,7 +2551,7 @@ button.homepage__run:disabled { cursor: default; }
 .tile--accepted .tile__name::after { content: " ✓"; }
 .tile--todo { border-style: dashed; }
 .tile--todo .tile__name { color: var(--fg-mute); }
-.tile--hot { border-color: var(--needs-you); box-shadow: inset 0 0 0 1px var(--needs-you); }
+.tile--hot { }
 
 .seats { list-style: none; margin: 0; padding: 0; }
 .seat {
