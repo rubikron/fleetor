@@ -152,6 +152,7 @@ pub const CLAUDE_CODE_SPEC: HarnessSpec = HarnessSpec {
         settings_file: "settings.json",
         hook_event: "PreToolUse",
         write_tools: &["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit"],
+        read_tools: &["Read", "Grep", "Glob", "LS", "NotebookRead"],
         hook_file: guardrail::HOOK_FILE,
         settings_in_worktree: false,
         guards_the_operators_seat: true,
@@ -556,6 +557,13 @@ fn install_json_settings(
         "matcher": spec.write_tools.join("|"),
         "hooks": [{ "type": "command", "command": command }],
     }));
+    // A worker's file reads meet the same HOME fence as its commands (D-481).
+    if at.sandbox.is_some() && !spec.read_tools.is_empty() {
+        pre.push(serde_json::json!({
+            "matcher": spec.read_tools.join("|"),
+            "hooks": [{ "type": "command", "command": command }],
+        }));
+    }
     // Every other tool reaches the script only while a run limit halts this pane (D-259).
     if let Some(shell) = at.journal.parent() {
         let dir = guardrail::halt_dir(shell);

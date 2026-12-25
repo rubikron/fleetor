@@ -602,6 +602,7 @@ pub const CODEX_SPEC: HarnessSpec = HarnessSpec {
         // `Write`. So a list of Claude Code's five names alone would have let
         // every codex file edit through. Both spellings, measured, both carried.
         write_tools: &["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", "apply_patch"],
+        read_tools: &[],
         hook_file: crate::guardrail::HOOK_FILE,
         settings_in_worktree: false,
         guards_the_operators_seat: false,

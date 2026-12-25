@@ -1718,3 +1718,49 @@ fn sandbox_denials() -> String {
     let denials: Vec<&str> = text.lines().filter(ours).collect();
     denials[denials.len().saturating_sub(40)..].join("\n")
 }
+
+/// D-481: opencode's plugin hands every tool call to the guardrail, so its read,
+/// glob, grep and list meet the HOME fence too, symlinks resolved.
+#[test]
+fn an_opencode_workers_file_reads_meet_the_home_fence() {
+    let opencode = fleetor_shell::placement::opencode::opencode();
+    let scratch = Scratch::new("oc-reads");
+    place_two(&scratch, opencode);
+    let plugin = std::fs::read_to_string(
+        scratch
+            .layout
+            .pane_config(&sessions(), PaneId::Worker(1))
+            .join(opencode.spec().guardrail.settings_file),
+    )
+    .unwrap();
+    let line = plugin.lines().find(|l| l.starts_with("const COMMAND = ")).expect("the command");
+    let command: String =
+        serde_json::from_str(line.trim_start_matches("const COMMAND = ")).unwrap();
+    let worktree = scratch.layout.worktree(&scratch.target, &sessions(), 1);
+    let other = scratch.root.join("operator-home").join("other-project");
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(other.join("notes.md"), "other\n").unwrap();
+    std::os::unix::fs::symlink(&other, worktree.join("peek")).unwrap();
+    let refused = |tool: &str, input: serde_json::Value| {
+        use std::io::Write;
+        let payload =
+            serde_json::json!({ "tool_name": tool, "tool_input": input, "cwd": worktree });
+        let mut child = std::process::Command::new("/bin/sh")
+            .args(["-c", &command])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        child.stdin.take().unwrap().write_all(payload.to_string().as_bytes()).unwrap();
+        let answer: serde_json::Value =
+            serde_json::from_slice(&child.wait_with_output().unwrap().stdout).unwrap();
+        answer["hookSpecificOutput"]["permissionDecision"] == "deny"
+    };
+    assert!(!refused("read", serde_json::json!({ "filePath": worktree.join("README.md") })));
+    assert!(refused("read", serde_json::json!({ "filePath": worktree.join("peek/notes.md") })));
+    assert!(refused("read", serde_json::json!({ "filePath": other.join("notes.md") })));
+    assert!(refused("glob", serde_json::json!({ "pattern": "*", "path": worktree.join("peek") })));
+    assert!(refused("grep", serde_json::json!({ "pattern": "x", "path": other })));
+    assert!(refused("list", serde_json::json!({ "path": other })));
+    assert!(!refused("grep", serde_json::json!({ "pattern": "x" })), "no path: the worktree");
+}

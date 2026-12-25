@@ -518,3 +518,57 @@ fn a_halted_pane_is_refused_every_tool_but_fleet() {
     assert!(command.contains("_halt/all") && command.contains("_halt/worker-2"), "{command}");
     assert!(command.contains("|| exit 0;"), "the script runs only while halted: {command}");
 }
+
+/// D-481: a worker's own file tools meet its commands' HOME fence. Inside the
+/// operator's HOME it reads its worktree and nothing else here; a symlink out is
+/// refused; system paths stay open; a search with no path searches the worktree.
+#[test]
+fn a_workers_file_reads_meet_the_home_fence() {
+    let bench = common::Bench::new("reads");
+    let pane = bench.pane(PaneSpec::worker(1, claude_code()));
+    let home = bench.root.join("operator-home");
+    let other = home.join("other-project");
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(other.join("notes.md"), "other\n").unwrap();
+    std::fs::write(home.join(".netrc"), "machine x\n").unwrap();
+    std::os::unix::fs::symlink(&other, pane.cwd.join("peek")).unwrap();
+    let read = |file: &Path| pane.ask("Read", serde_json::json!({ "file_path": file }));
+
+    assert_eq!(read(&pane.cwd.join("README.md")), None, "its own worktree");
+    assert_eq!(read(Path::new("/etc/hosts")), None, "system paths stay open");
+    assert_eq!(
+        pane.ask("Grep", serde_json::json!({ "pattern": "TODO" })),
+        None,
+        "no path: the cwd"
+    );
+
+    let why = read(&other.join("notes.md")).expect("another project is refused");
+    assert!(why.contains("FLEETOR read fence") && why.contains("[fence] allow"), "{why}");
+    assert!(read(&home.join(".netrc")).is_some(), "a credential");
+    assert!(read(&pane.cwd.join("peek/notes.md")).is_some(), "a symlink out of the worktree");
+    let grep = serde_json::json!({ "pattern": "x", "path": other.display().to_string() });
+    assert!(pane.ask("Grep", grep).is_some(), "a search of another project");
+    let glob = serde_json::json!({ "pattern": format!("{}/*", other.display()) });
+    assert!(pane.ask("Glob", glob).is_some(), "an absolute glob into it");
+    let depth = pane.cwd.strip_prefix(&bench.root).unwrap().components().count();
+    let up = format!("{}operator-home/other-project/*", "../".repeat(depth));
+    assert!(pane.ask("Glob", serde_json::json!({ "pattern": up })).is_some(), "upward: {up}");
+}
+
+/// D-481: an operator-allowed folder is readable, and orch's file reads are not fenced.
+#[test]
+fn an_allowed_folder_reads_and_orch_is_not_fenced() {
+    let mut bench = common::Bench::new("reads-allowed");
+    let home = bench.root.join("operator-home");
+    let docs = home.join("docs");
+    std::fs::create_dir_all(&docs).unwrap();
+    std::fs::write(docs.join("guide.md"), "guide\n").unwrap();
+    bench.context.launch.fence_allow.push(docs.display().to_string());
+    let worker = bench.pane(PaneSpec::worker(1, claude_code()));
+    let file = serde_json::json!({ "file_path": docs.join("guide.md") });
+    assert_eq!(worker.ask("Read", file.clone()), None, "[fence] allow is readable");
+    let orch = bench.pane(PaneSpec::orch(claude_code()));
+    let elsewhere = serde_json::json!({ "file_path": home.join("anything.md") });
+    assert_eq!(orch.ask("Read", elsewhere), None, "orch is the operator's own session");
+    let _ = file;
+}
