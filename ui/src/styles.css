@@ -3122,8 +3122,8 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .seat-view__suspended { margin: 0 auto 1rem; padding: 0 1.778rem; max-width: 48.9rem; width: 100%; box-sizing: border-box; font-size: var(--t-small); color: var(--fg-mute); }
 
 /* ---- S1's review of #215 ---- */
-/* send stays filled at rest; it dims only where sending is impossible */
-.chat-input__send:disabled { background: var(--accent); color: var(--on-accent); opacity: 1; cursor: default; }
+/* an empty or sending send stays accent and fades like every disabled control (D-467) */
+.chat-input__send:disabled { background: var(--accent); color: var(--on-accent); opacity: var(--disabled); cursor: default; }
 /* 1: the operator's own feed message has no coral outline or heavier edge */
 .msg--operator { border-color: var(--border-soft); border-left-width: 1px; }
 /* 5: the panel's scroll fades its last 16px, so no line is cut in half */
@@ -3344,8 +3344,9 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 /* A card sits on the row surface; the composer's boxes are fields. */
 .msg { background: var(--row); }
 .composer__target, .composer__input { background: var(--field); border-color: var(--border-field); }
-/* Send stays filled at rest, like the chat's. */
-.composer__send, .composer__send:disabled { background: var(--accent); color: var(--on-accent); border-color: transparent; opacity: 1; }
+/* Send is the accent and fades while it can't send, like the chat's (D-467). */
+.composer__send, .composer__send:disabled { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.composer__send:disabled { opacity: var(--disabled); }
 /* The limits line is words in sans, its figures tabular. */
 .limitline { font-family: var(--sans); font-variant-numeric: tabular-nums; }
 /* Suspend drops its seat's name where the bar is tight; the tab on screen still names it. */

@@ -102,9 +102,9 @@ function MessageRow({ row }: { row: Row }) {
   return (
     <article className={`msg ${row.fromOperator ? "msg--operator" : ""}`}>
       <header className="msg__head">
-        <span className="mono msg__from">{row.from}</span>
+        <span className="msg__from">{row.from}</span>
         <span className="msg__arrow">→</span>
-        <span className="mono msg__to">
+        <span className="msg__to">
           {row.broadcast ? `all (${row.to.length})` : row.to[0]}
         </span>
         {row.broadcast && <span className="msg__tag">broadcast</span>}
@@ -126,7 +126,7 @@ function MessageRow({ row }: { row: Row }) {
             // "undelivered", never "failed to send" — the send happened; it is
             // the arrival that did not.
             <span key={f.to} className="msg__failure">
-              undelivered to <span className="mono">{f.to}</span> — {f.detail}
+              undelivered to {f.to} — {f.detail}
             </span>
           ))}
         </footer>
@@ -139,9 +139,9 @@ function CommandRow({ event }: { event: CommandEvent }) {
   return (
     <article className="msg msg--command">
       <header className="msg__head">
-        <span className="mono msg__from">{event.from}</span>
+        <span className="msg__from">{event.from}</span>
         <span className="msg__arrow">→</span>
-        <span className="mono msg__to">{event.to}</span>
+        <span className="msg__to">{event.to}</span>
         <span className="msg__tag">command</span>
         <span className="grow" style={{ flex: "1 1 auto" }} />
         <span className="mono text-mute">{event.seq}</span>
