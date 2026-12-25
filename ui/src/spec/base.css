@@ -1,7 +1,7 @@
 /* The D-310 prototype, to the pixel (D-483). Loaded last. Measures are the
    prototype's px over the 18px root, written calc(<px>rem / 18). */
 :root { --radius: calc(6rem / 18); --radius-lg: calc(10rem / 18); --control-h: calc(28rem / 18); }
-html, body, #root { line-height: 1.5; }
+html, body, #root { line-height: 1.5; -webkit-font-smoothing: auto; }
 
 .btn { height: var(--control-h); padding: 0 calc(10rem / 18); gap: calc(6rem / 18); border: 1px solid var(--border-control); background: none; color: var(--fg); border-radius: var(--radius); font: calc(13rem / 18) var(--sans); }
 .btn:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { background-color: var(--raised); }
