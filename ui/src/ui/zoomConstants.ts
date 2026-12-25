@@ -18,7 +18,8 @@ export const ZOOM_MAX: ZoomStep = ZOOM_STEPS[ZOOM_STEPS.length - 1];
 // original baseline read too small in the app's real window. This is a rebase,
 // not a new default zoom: 100% now *is* what used to be 115%, so the readout
 // stays honest and the operator still has the full ladder in both directions
-// from where they actually sit. Anything already in localStorage multiplies
+// from where they actually sit. (The terminal base has since gone to the
+// prototype's 12, D-483.) Anything already in localStorage multiplies
 // against the new base, so a stored 1.15 comes back visibly bigger once —
 // acceptable for a value the operator re-sets with one keystroke.
 //
@@ -26,7 +27,7 @@ export const ZOOM_MAX: ZoomStep = ZOOM_STEPS[ZOOM_STEPS.length - 1];
 // pre-JS default, and a mismatch shows up as a flash of the wrong scale on
 // every launch.
 export const ROOT_FONT_SIZE_PX = 18;
-export const TERMINAL_FONT_SIZE_PX = 15;
+export const TERMINAL_FONT_SIZE_PX = 12;
 
 export const ZOOM_STORAGE_KEY = "fleetor:zoom";
 

@@ -21,6 +21,22 @@ export const STRIP_TABS = [
 ] as const;
 export type StripTabId = (typeof STRIP_TABS)[number]["id"];
 
+/// A pane with nothing to show before a fleet runs: the prototype's icon and two lines.
+function Empty({ icon, children }: { icon: string; children: ReactNode }) {
+  return (
+    <div className="strip-empty">
+      <div>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d={icon} />
+        </svg>
+        <p>{children}</p>
+      </div>
+    </div>
+  );
+}
+const PULSE = "M2 8h3l1.5-4 3 8L11 8h3";
+const TERMINAL = "M3.5 3h9A1.5 1.5 0 0 1 14 4.5v7a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7A1.5 1.5 0 0 1 3.5 3zM5 7l2 1.5L5 10M8.5 10.5H11";
+
 interface RightPanelProps {
   /// The status row's left: "N need you", or the run's state.
   status: ReactNode;
@@ -100,7 +116,15 @@ export function RightPanel({ status, limits, tab, onTab, counts = {}, bodies }: 
         })}
       </div>
       <div className="pbody" role="tabpanel" data-tab={tab} ref={anchor.ref} onScroll={anchor.onScroll}>
-        {bodies[tab]}
+        {tab === "overview" && bodies.overview === null ? (
+          <Empty icon={PULSE}>
+            Nothing is running.
+            <br />
+            What needs you, the work and the seats show here.
+          </Empty>
+        ) : (
+          bodies[tab]
+        )}
       </div>
     </>
   );
@@ -140,7 +164,15 @@ export function BottomStrip({ tab, onTab, folded, onFold, who, bodies }: BottomS
       </div>
       {/* Folded keeps the body mounted but hidden, so a terminal's slot stays put. */}
       <div className="bbody" role="tabpanel" data-tab={tab} hidden={folded}>
-        {bodies[tab]}
+        {tab === "terminal" && !who && bodies.terminal === null ? (
+          <Empty icon={TERMINAL}>
+            No terminals yet.
+            <br />
+            Each seat&apos;s terminal opens here once the fleet starts.
+          </Empty>
+        ) : (
+          bodies[tab]
+        )}
       </div>
     </>
   );

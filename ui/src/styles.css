@@ -11,13 +11,13 @@
      hairlines are intentionally left in px — they are structural, not type. */
   font-size: 18px; /* must equal ROOT_FONT_SIZE_PX in ui/zoomConstants.ts */
 
-  --fg: #ededed;
+  --fg: #eae8e6;
   --disabled: 0.45; /* a disabled control's opacity: about 3.9:1 on a row in both themes (D-464) */
-  --fg-dim: #c2c2c2;
-  --fg-mute: #a0a0a0; /* meta text: 4.5:1+ on background, row and hover (AA) */
+  --fg-dim: #a5a09c;
+  --fg-mute: #95908c; /* meta text: 4.5:1+ on background, row and hover (AA) */
 
-  --border: #333333;
-  --border-soft: #2a2a2a;
+  --border: #2c2826;
+  --border-soft: #2c2826;
 
   /* The terminal pane's own background — kept apart from --canvas because
      xterm paints its canvas from a hardcoded hex in theme.ts
@@ -27,7 +27,7 @@
      two ever drift, light mode gets a mismatched ring around the canvas.
      This value must always equal whichever of warmTheme/warmThemeLight
      TerminalPane.tsx currently hands to xterm for the active theme. */
-  --term-bg: #161616;
+  --term-bg: #151110;
 
   /* the mockup's main padding (16px 18px 20px at its 13px base) */
   --main-pad: 1.125rem 1.3125rem 1.4375rem;
@@ -121,15 +121,15 @@
    Text and lines here; depths and signals in tokens.css. --term-bg must match
    warmThemeLight.background in theme.ts (see its comment above). */
 :root[data-theme="light"] {
-  --term-bg: #f7f7f7;
+  --term-bg: #fbf9f6;
 
-  --fg: #1a1a1a;
+  --fg: #221d19;
   --disabled: 0.55;
-  --fg-dim: #4a4a4a;
-  --fg-mute: #5f5f5f; /* meta text: 4.5:1+ on background, row and hover (AA) */
+  --fg-dim: #5c554e;
+  --fg-mute: #6a625b; /* meta text: 4.5:1+ on background, row and hover (AA) */
 
-  --border: #dcdcdc;
-  --border-soft: #e6e6e6;
+  --border: #e3ddd5;
+  --border-soft: #e3ddd5;
 }
 
 /* THEME MORPH — the light/dark switch moves every colour together instead of
@@ -3122,8 +3122,8 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .seat-view__suspended { margin: 0 auto 1rem; padding: 0 1.778rem; max-width: 48.9rem; width: 100%; box-sizing: border-box; font-size: var(--t-small); color: var(--fg-mute); }
 
 /* ---- S1's review of #215 ---- */
-/* an empty or sending send stays accent and fades like every disabled control (D-467) */
-.chat-input__send:disabled { background: var(--accent); color: var(--on-accent); opacity: var(--disabled); cursor: default; }
+/* an empty or sending send is grey, as the prototype's .send.off (D-467) */
+.chat-input__send:disabled { background: var(--raised); color: var(--fg-mute); opacity: 1; cursor: default; }
 /* 1: the operator's own feed message has no coral outline or heavier edge */
 .msg--operator { border-color: var(--border-soft); border-left-width: 1px; }
 /* 5: the panel's scroll fades its last 16px, so no line is cut in half */
@@ -3344,9 +3344,12 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 /* A card sits on the row surface; the composer's boxes are fields. */
 .msg { background: var(--row); }
 .composer__target, .composer__input { background: var(--field); border-color: var(--border-field); }
-/* Send is the accent and fades while it can't send, like the chat's (D-467). */
-.composer__send, .composer__send:disabled { background: var(--accent); color: var(--on-accent); border-color: transparent; }
-.composer__send:disabled { opacity: var(--disabled); }
+/* Send is the accent when ready and grey while it can't send, like the chat's (D-467). */
+.composer__send { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.composer__send:disabled { background: var(--raised); color: var(--fg-mute); border-color: transparent; opacity: 1; }
+/* the route keeps the head's gap inside its wrapper; the strip lays it out itself */
+.msg__route { display: inline-flex; align-items: center; gap: 0.4375rem; }
+.bbody .msg__route { display: block; }
 /* The limits line is words in sans, its figures tabular. */
 .limitline { font-family: var(--sans); font-variant-numeric: tabular-nums; }
 /* Suspend drops its seat's name where the bar is tight; the tab on screen still names it. */

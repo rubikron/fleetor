@@ -456,118 +456,14 @@ del { color: var(--fg-mute); }
 .ticks i.on, .strip i.on, .strip i.cur { background: color-mix(in srgb, var(--accent) 55%, var(--fg-mute)); border-color: transparent; }
 .need .k, .lbl.ny, .banner .lbl { font-weight: 400; }
 .wm em { color: var(--accent); }
-/* D-310: a neutral grey scale, a high-contrast neutral fill for the main action,
-   one attention colour as text only, no tinted fills and no coloured edges. */
-:root {
-  --canvas: #111111; --panel: #191919; --hover: #222222; --raised: #2a2a2a; --field: #222222; --chip: #222222; --bubble: #222222;
-  --border: rgb(255 255 255 / 0.07); --border-field: rgb(255 255 255 / 0.1); --border-control: rgb(255 255 255 / 0.13);
-  --fg: #eeeeee; --fg-dim: #b4b4b4; --fg-mute: #8f8f8f;
-  --accent: #eeeeee; --on-accent: #111111; --on-light: #111111;
-  --needs-you: #ffa057; --aware: #d4b24c; --error: #ec5d5e; --needs-you-wash: transparent;
-}
-[data-theme="light"] {
-  --canvas: #fcfcfc; --panel: #f9f9f9; --hover: #f0f0f0; --raised: #e8e8e8; --field: #ffffff; --chip: #f0f0f0; --bubble: #f0f0f0;
-  --border: rgb(0 0 0 / 0.08); --border-field: rgb(0 0 0 / 0.12); --border-control: rgb(0 0 0 / 0.14);
-  --fg: #202020; --fg-dim: #646464; --fg-mute: #6a6a6a;
-  --accent: #202020; --on-accent: #fcfcfc; --on-light: #fcfcfc;
-  --needs-you: #cc4e00; --aware: #7f5a1a; --error: #ce2c31;
-}
-body { background: #0a0a0a; }
-[data-theme="light"] body { background: #ececec; }
-.wm em { color: inherit; }
-.tab.on, .btabs .ptab.on { border-bottom-color: var(--fg); }
-.ticks i.on, .strip i.on, .strip i.cur { background: var(--fg-dim); border-color: transparent; }
-.tab.ny { color: var(--fg); }
-.tab.ny .cnt { font: 11px var(--mono); color: var(--needs-you); margin-left: 6px; }
-/* thin progress bars may carry colour: a limit reached is the attention colour, near a limit is gold */
-.usage .track i.lim, .lane .l { background: var(--needs-you); }
-.usage .track i.near { background: var(--aware); }
-.seat .ny { color: var(--fg); }
-
-/* Needs you (D-310): the blocking item is open on the panel; the rest queue as one line each. */
-.ny-sec { padding: 12px 0 6px; font-size: 13px; line-height: 20px; }
-.ny-h { padding: 0 16px 6px; font-size: 12px; font-weight: 500; color: var(--fg-dim); display: flex; gap: 8px; }
-.ny-h .n { color: var(--fg-mute); font-variant-numeric: tabular-nums; }
-.ny-h .grow { flex: 1; }
-.lead { padding: 4px 16px 16px; }
-.lead.urgent { margin: 0 6px 12px; padding: 8px 10px 12px; border: 1px solid color-mix(in srgb, var(--needs-you) 45%, transparent); border-radius: 8px; }
-.q .qrow.urgent { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--needs-you) 45%, transparent); }
-.lead .ltop { display: flex; align-items: center; font-size: 12px; color: var(--fg-dim); }
-.lead .ltop .attn { color: var(--needs-you); }
-.lead .ltop .sep { color: var(--fg-mute); padding: 0 5px; }
-.lead .ltop .pos { margin-left: auto; display: flex; align-items: center; gap: 2px; color: var(--fg-mute); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.lead .ltop .pos button { all: unset; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; color: var(--fg-dim); cursor: pointer; }
-.lead .ltop .pos button:hover { background: var(--raised); color: var(--fg); }
-.lead h3 { margin: 6px 0 2px; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lead p { margin: 0 0 12px; color: var(--fg-dim); text-wrap: pretty; }
-.lead .acts { display: flex; gap: 6px; align-items: center; }
-.lead .acts .age { margin-left: auto; font: 11.5px var(--mono); color: var(--fg-mute); font-variant-numeric: tabular-nums; }
-.lead .btn, .ny-done .btn { height: 26px; padding: 0 9px; border-radius: 7px; font-size: 12px; font-weight: 500; }
-.btn kbd { font: 10.5px var(--mono); color: var(--fg-mute); }
-.btn.light kbd { color: color-mix(in srgb, var(--on-accent) 55%, transparent); }
-.btn.quiet { border-color: transparent; color: var(--fg-dim); }
-.btn.quiet:hover { background: var(--raised); color: var(--fg); }
-.ny-done { display: flex; align-items: center; gap: 8px; padding: 4px 16px 12px; color: var(--fg-dim); }
-.ny-done b { color: var(--fg); font-weight: 500; }
-.ny-done .grow { flex: 1; }
-.ny-rule { height: 1px; background: var(--border); margin: 0 16px; }
-.q { padding: 2px 6px 8px; }
-.q .qrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; height: 32px; padding: 0 10px; border-radius: 7px; cursor: pointer; }
-.q .qrow:hover { background: var(--hover); }
-.q .qrow.new .t { font-weight: 500; }
-.q .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.q .t .attn { color: var(--needs-you); margin-right: 6px; }
-.q .who { font-size: 11.5px; color: var(--fg-mute); }
-.q .more { color: var(--fg-mute); font-size: 12px; padding: 4px 10px 0; }
-.ny-clear { padding: 28px 16px 34px; text-align: center; color: var(--fg-mute); }
-.ny-clear b { display: block; color: var(--fg); font-weight: 500; }
-/* D-312: one background with rows a step above it; a blue accent for the main action,
-   selection and focus; signal colours as text; the overview is lists of identical rows on an 8px grid. */
-:root {
-  --canvas: #161616; --panel: #161616; --row: #1e1e1e; --hover: #272727; --raised: #303030; --field: #1e1e1e; --chip: #272727; --bubble: #272727;
-  --border: #333333; --border-field: #3a3a3a; --border-control: #454545;
-  --fg: #ededed; --fg-dim: #c2c2c2; --fg-mute: #a0a0a0;
-  --accent: #6e9bff; --on-accent: #111111; --on-light: #111111;
-  --needs-you: #f5a05a; --error: #f06c6c; --success: #5cc98b;
-}
-[data-theme="light"] {
-  --canvas: #f7f7f7; --panel: #f7f7f7; --row: #ffffff; --hover: #ececec; --raised: #e2e2e2; --field: #ffffff; --chip: #ececec; --bubble: #ececec;
-  --border: #dcdcdc; --border-field: #d2d2d2; --border-control: #c6c6c6;
-  --fg: #1a1a1a; --fg-dim: #4a4a4a; --fg-mute: #5f5f5f;
-  --accent: #2f5fd0; --on-accent: #ffffff; --on-light: #ffffff;
-  --needs-you: #b84700; --error: #c2262b; --success: #1f7a47;
-}
-.tab.on, .btabs .ptab.on { border-bottom-color: var(--accent); }
-.btn:focus-visible, .tab:focus-visible, .ptab:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
-.ov { padding-bottom: 24px; }
-.ov .sec, .ov .ny-sec { padding: 24px 0 0; font-size: 14px; line-height: 20px; }
-.ov > :first-child { padding-top: 16px; }
-.ov .sh, .ov .ny-h { padding: 0 16px; margin: 0 0 8px; gap: 8px; font-size: 15px; font-weight: 500; color: var(--fg); }
-.ov .sh .m { font: 12px var(--sans); font-variant-numeric: tabular-nums; }
-.list { background: var(--row); }
-.list > div { position: relative; padding: 12px 16px; border: 0; }
-.list > div + div::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: var(--border); }
-.nrow { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; }
-.nrow .k { font-size: 12px; color: var(--fg-mute); }
-.nrow .b { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.nrow .b small { font-size: 12px; line-height: 16px; color: var(--fg-mute); }
-.nrow .acts { align-self: center; display: flex; gap: 8px; margin-left: 8px; }
-/* Urgent rows share one thin outline (D-311), 8px outside their content. */
-.nrow.urgent .k { color: var(--needs-you); }
-.nrow.urgent::after { content: ""; position: absolute; inset: 4px 8px; border: 1px solid color-mix(in srgb, var(--needs-you) 45%, var(--row)); border-radius: 7px; pointer-events: none; }
-.nrow.urgent + .nrow.urgent::after { top: 0; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
-.nrow.urgent:has(+ .nrow.urgent)::after { bottom: 0; border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-.ov .ny-clear, .ov .mini2, .ov .stopcard { margin: 0; padding: 12px 16px; background: var(--row); border: 0; border-radius: 0; text-align: left; font-size: 14px; }
-.ov .ny-clear { color: var(--fg-mute); }
-.ov .stopcard { margin-bottom: 8px; }
-.ov .list.seats > div { display: grid; grid-template-columns: 1fr 112px 1.2fr; gap: 8px; align-items: start; font-size: 14px; cursor: pointer; }
-.ov .list.seats > div:hover { background: var(--hover); }
-.ov .seat .h { font: 12px/16px var(--sans); font-variant-numeric: tabular-nums; }
-.ov .seatnote { padding: 8px 16px 0; font-size: 12px; color: var(--fg-mute); }
+/* a seat's message (D-317): an outlined card on the left */
+.fcard { align-self: stretch; border: 1px solid var(--border-field); border-radius: 6px; padding: 10px 14px 11px; }
+.fhd { display: flex; align-items: baseline; gap: 6px; font-size: 13px; margin-bottom: 4px; }
+.fwho { font-weight: 500; } .fh { font: 11px var(--mono); color: var(--fg-mute); } .fto { color: var(--fg-mute); }
 </style>
 </head>
 <body>
-<div class="sectionhead"><h2>fLeetor launch screens · the spec (D-307, D-310, D-312)</h2><p>Every screen and state the app ships. Owners build to it; UI changes are verified against it (docs/ui-testing.md).</p></div>
+<div class="sectionhead"><h2>fLeetor launch screens · the spec (D-307)</h2><p>Every screen and state the app ships. Owners build to it; UI changes are verified against it (docs/ui-testing.md).</p></div>
 <div class="bar">
   <span><b>Screen</b><span class="seg" id="screens1"></span></span>
   <span><b>State</b><span class="seg" id="states1"></span></span>
@@ -590,7 +486,7 @@ body { background: #0a0a0a; }
 </div>
 <p class="note">Drag any hairline between panels to resize; double-click it to reset. The sidebar and panel icons hide those columns; the chevron folds the bottom strip. Sample data; no agents run.</p>
 <div class="note" style="max-width:1100px">
-<b>What this spec decided (D-307, amended by D-310, D-312)</b>
+<b>What this spec decided (D-307)</b>
 <ul style="margin:6px 0 0;padding-left:18px;line-height:1.6">
 <li><b>Frame:</b> three resizable columns: the sidebar, the chat, and a right panel. The panel's top has tabs Overview, Work, Order, Files and Landing; its bottom strip has Terminal, Activity and Feed. The sidebar no longer auto-collapses, and plan usage moves to its foot (amends D-302).</li>
 <li><b>Made visible:</b> limits headroom in the top bar; a Work tab with the blocks against the stages and their proof; seats with their Scoreboard record on this repo and their context; declared files and clashes in Files; a Landing tab tracing worker branches → integration → your main; Home as a goal's sittings in place of count tags.</li>
@@ -598,13 +494,11 @@ body { background: #0a0a0a; }
 <li><b>A flexible fleet:</b> you choose how many workers to start with; orch adds seats (D-329) and suspends them when their work is done. Suspended seats stay as muted tabs. Suspending is new and needs a decision and backend work.</li>
 <li><b>Seats are tabs</b> over the chat; a seat's terminal sits in the bottom strip (amends D-381). Drill-ins become tabs, with ← and Esc kept (amends D-384). New fleet is a dialog over the frame, on first launch and from New fleet (amends D-384 for this one overlay).</li>
 <li><b>The dialog:</b> its title row and its footer with Start stay in place; only the body between them scrolls. No shadow: the panel surface and a 1px border separate it from the scrim.</li>
-<li><b>Names:</b> a row in the sidebar, on Home and in the list of all of them is a goal; one working session on it is a sitting. The sidebar section is "Goals" and the full list is "All goals".</li>
+<li><b>Names:</b> a row in the sidebar, on Home and in the list of all of them is a fleet (D-318); one working session on it is a sitting. The sidebar section is "Goals" and the full list is "All goals".</li>
 <li><b>Buttons and tabs:</b> one filled main action per region (a bar, a card, a dialog); a destructive action is bordered with error-coloured text. The right panel's pills are fill-only; the accent underline belongs to the centre strip and the bottom strip.</li>
-<li><b>Colour (D-310, D-312):</b> one background, with rows and cards a step above it. A blue accent marks the main action, the selected tab and keyboard focus; at most one filled button sits in a row. The attention colour, gold and red are text colours: attention marks what blocks you, red marks errors and destructive actions such as Stop fleet, and green is kept for the line that says an action worked. Thin progress bars may carry colour. Urgent rows share one thin outline in the attention colour (D-311). No tinted box sits behind a row, no coloured bar runs down an element's left edge, and no dot sits before a label.</li>
-<li><b>Overview rows (D-312):</b> Needs you comes first, then Seats, then Work. Every Needs-you item is the same row: a type label in a fixed-width column (Limit, Approval, Question, Seat, Notice), a title with one muted line under it, and its actions at the right edge with the main one last. Rows sit in one list with 1px dividers. Spacing is on an 8px grid: 8 inside a row, 16 at a row's sides, 24 between sections. Section titles are 15px medium, row titles 14px, metadata 12px muted; mono is for numbers and ids only. With nothing waiting, one row says "Nothing is waiting on you."</li>
+<li><b>Colour:</b> the neutrals are plain dark shades with no orange tint. The muted orange accent marks the main action, the send button, the active tab, the wordmark's L, progress ticks and Thinking. Needs-you keeps its coral and always carries words ("Needs you", a count). This relaxes "colour only means needs-you" (amends D-258). There are no highlight bars or washes; status is coloured text.</li>
 <li><b>Type and chat:</b> system sans at 14px, with mono for ids, timers, checks and code (amends D-119); the order drops its serif look (S3 amends D-258). Your messages are right-hand bubbles; replies are plain markdown; tool runs fold into one row; Thinking shows a summary when the harness writes one. The composer shows the seat read-only.</li>
-<li><b>States and keys (D-460 to D-463):</b> every control shares one set of hover, pressed, focus and disabled states, moving over 150ms. An action shows busy, then one line in its row: green when it worked, red with the reason when it failed. The panel says when it is still checking or couldn't check. A tooltip shows text that is cut off and what a stage or lane segment means. j and k move through the overview's rows, Enter takes a row's main action unless it is destructive, r replies to its seat, and ⌘K (Ctrl+K off macOS) opens the command palette. No key fires in a text field, a terminal or a dialog. This page draws the resting state only.</li>
-<li><b>Tokens (D-312):</b> dark: background #161616, row #1e1e1e, hover #272727, selected #303030, border #333333, text #ededed, quiet text #c2c2c2, muted #a0a0a0, accent #6e9bff, attention #f5a05a, error #f06c6c, success #5cc98b. Light: background #f7f7f7, row #ffffff, hover #ececec, selected #e2e2e2, border #dcdcdc, text #1a1a1a, quiet text #4a4a4a, muted #5f5f5f, accent #2f5fd0, attention #b84700, error #c2262b, success #1f7a47. Controls in one row share a height.</li>
+<li><b>Tokens:</b> --canvas #151110, --panel #1b1917, --raised #272523, --field #201e1c, --chip #262221, --bubble #282423, --border #2c2826, --border-field #373533, --border-control #434140, --accent #c98564, ink #eae8e6, dim #a5a09c, mute #95908c (AA). Controls in one row share a height.</li>
 <li><b>This page is the spec</b>, in place of the gate-2 prototype (amends D-305). The sample goal is a CSV export, so "rate-limited" only ever means a seat's plan limit.</li>
 </ul></div>
 <script>
@@ -639,7 +533,7 @@ const SCREENS = [['first', 'New fleet'], ['idea', 'Order'], ['run', 'Running'], 
 const STATES = {
   first: [['ready', 'Ready'], ['advanced', 'Advanced open'], ['nocli', 'No CLI'], ['starting', 'Starting'], ['folderr', 'Folder error'], ['nofolder', 'No folder']],
   idea: [['empty', 'No draft yet'], ['drafting', 'Drafting'], ['amend', 'Amendment'], ['shelve', 'Shelve']],
-  run: [['overview', 'Overview'], ['permission', 'A worker asks'], ['long', 'Many items'], ['clear', 'Nothing waiting'], ['work', 'Work tab'], ['stop', 'Stop'], ['worked', 'Tools open']],
+  run: [['overview', 'Overview'], ['permission', 'A worker asks'], ['work', 'Work tab'], ['stop', 'Stop'], ['worked', 'Tools open']],
   seat: [['default', 'worker-2']],
   review: [['ready', 'Ready'], ['checking', 'Checking'], ['busy', 'Landing'], ['landed', 'Landed'], ['nothing', 'Nothing'], ['unavailable', 'Unavailable'], ['refused', 'Refused'], ['editor', 'Standing order']],
   home: [['card', 'Last goal'], ['cant', "Can't continue"], ['running', 'Running now'], ['delete', 'Delete'], ['draft', 'Continue draft']],
@@ -648,12 +542,12 @@ let screen = 'run', state = 'overview';
 
 function sidebar(s, st) {
   const live = ['run', 'seat', 'idea'].includes(s) || (s === 'home' && (st === 'running' || st === 'draft'));
-  const runs = s === 'first' ? '<div class="item sub mute" style="cursor:default">No goals yet</div>' : `
-    <div class="item sub ${['run', 'seat', 'idea', 'review'].includes(s) || (s === 'home' && st === 'draft') ? 'on' : ''}">${I.run}<span class="t">CSV export for reports</span><span class="end ${live ? 'ny' : ''}">${live ? (s === 'idea' ? 'now' : '3') : 'Dec 21'}</span></div>
+  const runs = s === 'first' ? '<div class="item sub mute" style="cursor:default">No fleets yet</div>' : `
+    <div class="item sub ${['run', 'seat', 'idea', 'review'].includes(s) || (s === 'home' && st === 'draft') ? 'on' : ''}">${I.run}<span class="t">CSV export for reports</span><span class="end ${live ? 'ny' : ''}">${live ? (s === 'idea' ? 'now' : '2') : 'Dec 21'}</span></div>
     <div class="item sub">${I.run}<span class="t">Search indexing</span><span class="end">Tue</span></div>
     <div class="item sub">${I.run}<span class="t">Flaky test sweep</span><span class="end">Dec 18</span></div>
     <div class="item sub mute">${I.run}<span class="t">Old prototype · can't reopen</span><span class="end">Dec 11</span></div>
-    <div class="item sub mute">${I.run}<span>All goals</span></div>`;
+    <div class="item sub mute">${I.run}<span>All fleets</span></div>`;
   return `
   <div class="top"><span class="lights"><i></i><i></i><i></i></span><span class="wm">f<em>L</em>eetor</span><span class="grow"></span><button class="ghost" data-act="sb" title="Hide sidebar">${I.sidebar}</button></div>
   <div class="body">
@@ -661,7 +555,7 @@ function sidebar(s, st) {
     <div class="item ${s === 'home' && st !== 'draft' ? 'on' : ''}">${I.home}<span>Home</span></div>
     <div class="item ${s === 'first' ? 'on' : ''}">${I.plus}<span>New fleet</span></div>
     <div class="hair"></div>
-    <div class="sect">Goals</div>
+    <div class="sect">Fleets</div>
     ${runs}
     <div class="sect">Views</div>
     <div class="item">${I.tasks}<span>Tasks</span>${live ? '<span class="end">5</span>' : ''}</div>
@@ -698,7 +592,7 @@ const LIMITS = '<span class="limitline">spend <b>$11.40</b>/$25 · time <b>50 m<
 function centre(s, st) {
   if (s === 'first') return head('', '') + `<div class="tabs"></div><div class="empty"><div><p>No fleet yet.</p></div></div>`;
 
-  if (s === 'home' && st === 'draft') return head(GOAL, 'reopened just now', '<button class="btn danger">Stop fleet</button>') + seatTabs('orch') + `
+  if (s === 'home' && st === 'draft') return head(GOAL, 'reopened just now', '<button class="btn">Stop fleet</button>') + seatTabs('orch') + `
       <div class="scroll"><div class="chat ag"><div class="divider">Reopened · sitting 2</div><div class="empty" style="padding:40px 0"><div><p>Orch is back with the same seats and context.<br>Your draft is below; nothing is sent until you send it.</p></div></div></div></div>
       ${composer('orch · Claude Code · opus', { draft: true, grow: true, text: 'Picking this goal back up: CSV export for reports.\n\nStill open from last time:\n- #15 Seven-report sweep (unclaimed)\n- #14 Large exports fallback (worker-1)\n\nStanding orders from the review:\n- Run the task\'s check before claiming it with fleet done (check: cargo clippy -D warnings)\n\nLet\'s plan the next round.' })}`;
   if (s === 'home') {
@@ -707,24 +601,24 @@ function centre(s, st) {
         <span class="small" style="display:block;margin-top:4px">Keeps <code>fleet/analytics/r3/worker-2</code> (3 commits not in your branches), work that never landed. <span class="cb"><i></i>Delete these 2 too</span></span></span>
         <span class="acts"><button class="btn">Keep</button><button class="btn danger">Delete</button></span></div>`
       : `<div><span class="t">${t}</span><span class="d">${d}</span><span class="d">${c}</span><span class="acts"><button class="btn">Open</button></span></div>`;
-    return head('analytics', '~/code/analytics · 4 goals') + `<div class="tabs"><div class="tab on">Home</div></div>
+    return head('analytics', '~/code/analytics · 4 fleets') + `<div class="tabs"><div class="tab on">Home</div></div>
       <div class="scroll"><div class="chat" style="gap:12px">
         <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font-size:18px;font-weight:600">${GOAL}</span><span class="mono mute" style="font-size:12px">${running ? 'running now · sitting 3 · 50 m' : '2 sittings · 3 h 33 m · last Dec 21'}</span></div>
         <div class="handoff">orch: Four of five blocks are accepted. The seven-report sweep is still open; worker-1 has context on large exports if you continue.</div>
         <div class="lineage" style="margin-top:6px">
           <div class="sit"><h4>Sitting 1 <span class="m">Dec 20 · 1 h 19 m · orch + 3</span></h4><p>Accepted Visible rows and Export button. Landed 4 commits. One finding became a standing order.</p></div>
           <div class="sit"><h4>Sitting 2 <span class="m">Dec 21 · 2 h 14 m · orch + 4, one suspended</span></h4><p>orch added worker-4 for large exports and suspended worker-3 when its block closed. Accepted Filters respected and Large exports. 6 commits not landed yet.</p></div>
-          <div class="sit next"><h4>${running ? 'Sitting 3, running' : 'Next sitting'}</h4><p>${!can ? "Can't continue: worker-2 ran codex, which is no longer installed. Start a new goal instead." : 'Reopens the same seats with their context, the open sweep, 1 standing order and the 6 commits waiting to land.'}</p>
-            <div style="display:flex;gap:8px;align-items:center;margin-top:10px">${running ? '<button class="btn light">Go to the fleet</button>' : can ? '<button class="btn light">Continue this goal</button><button class="btn">Land sitting 2 first</button>' : ''}${running ? '' : '<button class="btn">New goal</button>'}<button class="btn link">Read the review</button></div></div>
+          <div class="sit next"><h4>${running ? 'Sitting 3, running' : 'Next sitting'}</h4><p>${!can ? "Can't continue: worker-2 ran codex, which is no longer installed. Start a new fleet instead." : 'Reopens the same seats with their context, the open sweep, 1 standing order and the 6 commits waiting to land.'}</p>
+            <div style="display:flex;gap:8px;align-items:center;margin-top:10px">${running ? '<button class="btn light">Go to the fleet</button>' : can ? '<button class="btn light">Continue this fleet</button><button class="btn">Land sitting 2 first</button>' : ''}${running ? '' : '<button class="btn">New fleet</button>'}<button class="btn link">Read the review</button></div></div>
         </div>
-        <div class="hist" style="margin-top:8px"><div style="border-top:0;padding-bottom:4px"><span class="sect2" style="margin:0">Other goals</span></div>
+        <div class="hist" style="margin-top:8px"><div style="border-top:0;padding-bottom:4px"><span class="sect2" style="margin:0">Other fleets</span></div>
           ${row('Search indexing', 'Tue 10:40', '3 done · landed', st === 'delete')}
           <div><span class="t">Flaky test sweep</span><span class="d">Dec 18</span><span class="d">5 done · 2 open</span><span class="acts"><button class="btn link">Export</button><button class="btn link">Delete</button><button class="btn">Open</button></span></div>
           <div><span class="t mute">Old prototype · can't reopen: made before per-fleet clones</span><span class="d">Dec 11</span><span class="d">2 done</span><span></span></div>
         </div>
         <button class="btn link" style="align-self:flex-start;margin-top:8px">Delete the last run</button>
       </div></div>
-      ${composer('orch · Claude Code · opus', { off: true, text: can ? 'Continue this goal to reopen the fleet with a draft here.' : 'Start a new goal.' })}`;
+      ${composer('orch · Claude Code · opus', { off: true, text: can ? 'Continue this fleet to reopen it with a draft here.' : 'Start a new fleet.' })}`;
   }
 
   if (s === 'review') {
@@ -771,11 +665,11 @@ function centre(s, st) {
       <div class="land ${st === 'refused' ? 'refused' : ''}">${land}</div>`;
   }
 
-  const live = head(GOAL, 'run 14:02', s === 'idea' ? '' : '<button class="btn danger">Stop fleet</button>');
+  const live = head(GOAL, 'run 14:02', s === 'idea' ? '' : '<button class="btn">Stop fleet</button>');
 
   if (s === 'seat') return live + seatTabs('worker-2') + `
     <div class="scroll"><div class="chat ag">
-      <div class="fleetmsg"><div class="from">fleet · orch</div><div class="me">worker-2, #14 is yours. Keep the writer separate so worker-4 isn't blocked.</div></div>
+      <div class="fcard"><div class="fhd"><span class="fwho">orch</span><span class="fh">Claude Code</span><span class="fto">→ you</span></div>worker-2, #14 is yours. Keep the writer separate so worker-4 isn't blocked.</div>
       <div><p>Claimed #14. I'll touch <code>src/reports/stream.ts</code> and <code>tests/stream.test.ts</code>; worker-4 also declared <code>stream.ts</code>, so I'll keep to the writer and leave the reader to them.</p></div>
       <div class="fold"><div class="h">${small(I.chevr)}<span>Worked · read 3 files, edited 1, ran 1 command · <span class="f">1 failed</span></span></div></div>
       <div><p>Tables over 50k rows freeze the tab. I wrote up two options in <code>notes/large-exports.md</code> and asked orch which to take.</p></div>
@@ -822,26 +716,12 @@ function centre(s, st) {
 }
 
 function rightTop(s, st) {
-  const status = s === 'first' ? '<span class="mute">Not started</span>' : (s === 'home' && st !== 'running') || s === 'review' ? '<span class="mute">Ended</span>' : s === 'idea' ? (st === 'amend' ? '<span class="ny">1 needs you</span>' : '<span class="dim">Drafting the order</span>') : (() => { const n = s === 'run' ? ({ permission: 4, arrived: 4, acted: 2, cleared: 2, clear: 0, long: 11 }[st] ?? 3) : 3; return n ? `<span class="ny">${n} need you</span>` : '<span class="mute">Nothing needs you</span>'; })();
+  const status = s === 'first' ? '<span class="mute">Not started</span>' : (s === 'home' && st !== 'running') || s === 'review' ? '<span class="mute">Ended</span>' : s === 'idea' ? (st === 'amend' ? '<span class="ny">1 needs you</span>' : '<span class="dim">Drafting the order</span>') : `<span class="ny">${st === 'permission' ? 3 : 2} need you</span>`;
   const lim = ['run', 'seat', 'idea'].includes(s) ? LIMITS : '';
   return status + '<span class="grow"></span>' + lim;
 }
 
 const TABS = (ny) => [['Overview', ny, 'ny'], ['Work'], ['Order'], ['Files'], ['Landing']];
-const kbd = (k) => `<kbd>${k}</kbd>`;
-const NY = {
-  spend: { k: 'Limit', urgent: 1, t: 'Spend reached $11.40 of $11.40', p: 'Large exports stopped at its limit.', a: [['Stop the block', 'danger'], ['Raise to $20', 'light']] },
-  push: { k: 'Approval', urgent: 1, t: 'worker-2 wants to run git push', p: 'Your answer is typed into worker-2\'s terminal.', a: [['Deny'], ['Allow once', 'light']] },
-  csv: { k: 'Question', t: 'The CSV library isn\'t in the bundle. May I add papaparse?', p: 'worker-1 asks', a: [['Reply']] },
-  rate: { k: 'Seat', t: 'worker-2 is rate-limited', p: 'usage limit, resets 22:30', a: [['Open terminal']] },
-  quiet: { k: 'Seat', t: 'worker-4 has been quiet for 20 m', p: 'last output 14:02', a: [['Open terminal']] },
-};
-function needsYou(ids, o = {}) {
-  const head = `<div class="ny-h"><span>Needs you</span></div>`;
-  if (!ids.length) return `<div class="ny-sec">${head}<div class="ny-clear">Nothing is waiting on you.</div></div>`;
-  const row = (id) => { const q = NY[id]; return `<div class="nrow${q.urgent ? ' urgent' : ''}"><span class="k">${q.k}</span><span class="b"><span>${q.t}</span><small>${q.p}</small></span><span class="acts">${q.a.map(([l, c]) => `<button class="btn${c ? ' ' + c : ''}">${l}</button>`).join('')}</span></div>`; };
-  return `<div class="ny-sec">${head}<div class="list">${ids.map(row).join('')}</div></div>`;
-}
 function ptabs(on, list) {
   return `<div class="ptabs">${list.map(([id, n, cls]) => `<span class="ptab ${on === id ? 'on' : ''}">${id}${n !== undefined ? ` <span class="n ${cls || ''}">${n}</span>` : ''}</span>`).join('')}</div>`;
 }
@@ -857,7 +737,7 @@ function orderPanel(st) {
   const amend = approved ? `<div class="amend"><div class="h"><b>Amendment 1 · needs you</b> <span class="mute">from orch</span><span class="mono mute" style="float:right">worker-1</span></div><div style="margin:4px 0 8px">An empty table crashes the export; add a block for it.</div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn">Reject</button><button class="btn light">Accept</button></div></div>` : '';
   const blocks = `<div class="os"><div class="olbl">Blocks${approved ? ' <span class="ins" style="margin-left:6px">A1</span>' : ''}</div><table class="md"><tr><th>Outcome</th><th>Check</th></tr><tr><td>ReportTable exposes its visible rows</td><td><code>cargo test limit</code></td></tr><tr><td>Export CSV downloads the visible rows<span class="s">kill: still failing after two attempts</span></td><td><code>npm test -- reports/export</code></td></tr>${approved ? '<tr><td>An empty table exports a header row <span class="ins">new</span></td><td><code>npm test -- empty-table</code></td></tr>' : ''}</table></div>`;
   const foot = st === 'shelve'
-    ? `<div class="ofoot"><span style="font-size:13px"><b style="font-weight:600">Shelve this goal?</b> The fleet stops and the run is archived as shelved.</span><span class="grow"></span><button class="btn">Keep</button><button class="btn light">Shelve and stop</button></div>`
+    ? `<div class="ofoot"><span style="font-size:13px"><b style="font-weight:600">Shelve this fleet?</b> The fleet stops and the run is archived as shelved.</span><span class="grow"></span><button class="btn">Keep</button><button class="btn light">Shelve and stop</button></div>`
     : approved ? '' : `<div class="ofoot"><button class="btn light" ${st === 'drafting' ? 'disabled' : ''}>Approve and build <span class="kbd">⌘↵</span></button><button class="btn">Shelve</button><span class="grow"></span><span class="small">${st === 'drafting' ? 'Set the purpose to approve.' : 'Orch drafts; you approve.'}</span></div>`;
   return ptabs('Order', TABS(approved ? '1' : undefined)) + `<div class="otitle">${title}<span class="ostamp">${approved ? 'approved' : 'draft'} · rev 2</span></div>
     <div class="pbody">${amend}${approved ? '' : intent}
@@ -916,24 +796,24 @@ function rightPane(s, st) {
   if (s === 'review') return ptabs('Landing', TABS()) + landingPanel(st === 'landed');
   if (s === 'home') return ptabs('Landing', TABS()) + landingPanel(false);
   if (st === 'work') return ptabs('Work', TABS('3')) + workPanel();
-  const stop = st === 'stop' ? `<div class="stopcard"><b style="font-weight:600;font-size:13px">Stop the fleet?</b><p>Every seat stops. Branches, worktrees and receipts are kept in the fleet's clone; your folder is untouched until you land. One open block appears in the review as open, not failed.</p><div style="display:flex;gap:8px"><button class="btn">Keep running</button><button class="btn danger">Stop and review</button></div></div>` : '';
-  const ny = st === 'permission' ? needsYou(['spend', 'push', 'csv', 'rate'])
-    : st === 'clear' ? needsYou([])
-    : st === 'long' ? needsYou(['spend', 'push', 'csv', 'rate', 'quiet'])
-    : needsYou(['spend', 'csv', 'rate']);
-  const nyCount = { permission: '4', clear: '', long: '5' }[st] ?? '3';
-  return ptabs('Overview', TABS(nyCount)) + `
-    <div class="pbody ov">
-      ${stop ? `<div class="sec">${stop}</div>` : ''}${ny}
-      <div class="sec"><div class="sh">Seats <span class="m">orch + 3 live · 1 suspended</span></div><div class="list seats">
+  const stop = st === 'stop' ? `<div class="stopcard"><b style="font-weight:600;font-size:13px">Stop the fleet?</b><p>Every seat stops. Branches, worktrees and receipts are kept in the fleet's clone; your folder is untouched until you land. One open block appears in the review as open, not failed.</p><div style="display:flex;gap:8px"><button class="btn light">Stop and review</button><button class="btn">Keep running</button></div></div>` : '';
+  const perm = st === 'permission' ? `<div class="need"><span><span class="k">ask</span>worker-2 wants to run <code>git push</code><div class="y">answered here; typed into worker-2's terminal</div></span><span class="a"><button class="btn">Deny</button><button class="btn light">Allow once</button></span></div>` : '';
+  return ptabs('Overview', TABS(st === 'permission' ? '3' : '2')) + `
+    <div class="pbody">
+      <div class="sec"><div class="sh">Needs you <span class="m">${st === 'permission' ? 3 : 2}</span></div>${stop}<div class="rows">
+        ${perm}
+        <div class="need"><span><span class="k">pane</span>worker-2 is rate-limited<div class="y">codex usage limit · resets 22:30</div></span><span class="a"><button class="btn">Open terminal</button></span></div>
+        <div class="need"><span><span class="k">trigger</span>Assumption broke: the CSV library isn't in the bundle<div class="y">from worker-1 · allow adding papaparse?</div></span><span class="a"><button class="btn">Reply</button><button class="btn light">Allow</button></span></div>
+      </div></div>
+      <div class="sec"><div class="sh">Work <span class="m">2 of 5 blocks accepted</span><span class="grow"></span><button class="btn link" style="font-size:12px">Open Work</button></div>
+        <div class="mini2">3 receipts passed · 4 commits in integration · Large exports failed its check once (worker-4)</div></div>
+      <div class="sec"><div class="sh">Seats <span class="m">orch + 3 live · 1 suspended</span></div><div class="rows">
         <div class="seat"><span>worker-1<span class="h">Claude Code · sonnet · 7 of 9 here</span></span><span>working<span class="h">context 62%</span></span><span>Filters respected<span class="h">src/reports/useReportRows.ts</span></span></div>
         <div class="seat"><span>worker-2<span class="h">codex · gpt-5 · 4 of 5 here</span></span><span class="ny">rate-limited<span class="h">context 38%</span></span><span>review of stream.ts<span class="h">after 22:30</span></span></div>
         <div class="seat"><span>worker-4<span class="h">Claude Code · sonnet · added 14:12</span></span><span>working<span class="h">context 21%</span></span><span>Large exports<span class="h">src/reports/stream.ts</span></span></div>
         <div class="seat"><span class="mute">worker-3<span class="h">opencode · kimi</span></span><span class="mute">suspended<span class="h">by orch 14:20</span></span><span class="mute">Export button, accepted</span></div>
       </div>
       <div class="seatnote">orch adds and suspends seats as the work needs, up to 8. Each seat writes only in its own worktree and reaches only your allowed hosts.</div></div>
-      <div class="sec"><div class="sh">Work <span class="m">2 of 5 blocks accepted</span><span class="grow"></span><button class="btn link" style="font-size:12px">Open Work</button></div>
-        <div class="mini2">3 receipts passed · 4 commits in integration · Large exports failed its check once (worker-4)</div></div>
     </div>`;
 }
 
@@ -984,25 +864,24 @@ function modal(s, st) {
       <div><div class="fl"><span>Folder</span><button class="ghost" title="New folder">${I.fplus}</button></div>
         <div class="dd ${st === 'nofolder' ? 'ph' : ''}">${I.folder}<span class="grow">${st === 'nofolder' ? 'Choose a folder…' : 'analytics'}</span></div>
         ${st === 'folderr' ? '<div class="err" style="margin-top:5px">That folder isn\'t a git repository.</div>' : st === 'nofolder' ? '' : '<div class="under">~/code/analytics · main · a1b2c3d</div>'}</div>
-      <div><div class="fl"><span>Orch</span><button class="ghost" title="Show the model">${I.sliders}</button></div>
-        <div class="dd">${I.agent}<span class="grow">Claude Code</span>${I.chev}</div></div>
+      <div><div class="fl"><span>Orch</span></div>
+        <div class="dd">${I.agent}<span class="grow">Claude Code <span style="color:var(--fg-mute)">· opus</span></span>${I.chev}</div></div>
     </div>
     <div class="blk2"><div class="fl"><span>Name <span class="opt">[Optional]</span></span></div><div class="dd ph">${I.text}<span class="grow">Named from your first message</span></div></div>
-    <div class="blk2"><div class="fl"><span>Start with</span></div><div style="display:flex;gap:12px;align-items:center"><span class="stepper"><span>−</span><b>3</b><span>+</span></span><span class="small">workers on Claude Code, codex and opencode. orch adds or suspends seats as the work needs, up to 8.</span></div></div>
+    <div class="blk2"><div class="fl"><span>Start with</span></div><div style="display:flex;gap:12px;align-items:center"><span class="stepper"><span>−</span><b>3</b><span>+</span></span><span class="small" style="flex:none">workers on</span><span class="dd" style="height:36px;flex:1;min-width:0">${I.agent}<span class="grow">orch picks <span style="color:var(--fg-mute)">· Claude Code, codex, opencode</span></span>${I.chev}</span></div></div>
     <div class="adv">Advanced ${adv ? I.chev.replace('<svg', '<svg style="transform:rotate(180deg)"') : I.chev}</div>
     ${adv ? `<div class="chg" style="margin-top:6px">
       <div><div class="lbl">Seats</div>
-        <div class="seatpick"><span class="mono">worker-1</span><span class="sel">Claude Code ${I.chev}</span><span class="small">7 of 9 confirmed on this repo</span></div>
-        <div class="seatpick"><span class="mono">worker-2</span><span class="sel">codex ${I.chev}</span><span class="small">a second vendor on the same checks</span></div>
-        <div class="seatpick"><span class="mono">worker-3</span><span class="sel">opencode ${I.chev}</span><span class="small">offline at launch</span></div>
-        <button class="btn link" style="margin-top:4px">Show models</button></div>
+        <div class="seatpick"><span class="mono">worker-1</span><span class="sel">Claude Code · sonnet ${I.chev}</span><span class="small">7 of 9 confirmed on this repo</span></div>
+        <div class="seatpick"><span class="mono">worker-2</span><span class="sel">codex · gpt-5 ${I.chev}</span><span class="small">a second vendor on the same checks</span></div>
+        <div class="seatpick"><span class="mono">worker-3</span><span class="sel">opencode · deepseek-v3.2 ${I.chev}</span><span class="small">offline at launch</span></div></div>
       <div><div class="lbl">Network for workers</div><div class="small" style="color:var(--fg-dim)">Package registries and each harness's API (13 hosts), plus docs.rs.</div>
         <div style="display:flex;gap:8px;margin-top:8px"><span class="field mute" style="max-width:240px">host, e.g. localhost:5432</span><button class="btn">${I.plus}Add host</button></div></div>
       <div><div class="lbl">Limits for this run</div><div class="lim"><span>spend $</span><span class="field">25</span><span>time h</span><span class="field">4</span><span>failed attempts per task</span><span class="field">3</span></div>
         <div class="small" style="margin-top:6px">A breach pauses every pane at its next tool call and asks you.</div></div>
       <div><button class="btn">Re-check logins</button></div></div>` : ''}
     ${st === 'ready' || adv ? '<div class="awedge" style="margin-top:16px">This folder has 2 uncommitted changes. The fleet starts from your last commit <code>a1b2c3d</code>; your edits stay here.</div>' : ''}`;
-  const foot = st === 'nocli' ? '' : `<div class="dfoot"><span class="small">Orch and three workers start in their own clone of this folder. Nobody acts until you message orch.</span>
+  const foot = st === 'nocli' ? '' : `<div class="dfoot"><span class="small">Orch and three workers start in their own clone of this folder. orch adds or suspends seats as the work needs, up to 8. Nobody acts until you message orch.</span>
     <button class="btn light big" ${['starting', 'nofolder', 'folderr'].includes(st) ? 'disabled' : ''}>${st === 'starting' ? 'Starting…' : 'Start <span class="kc">⌘ ↵</span>'}</button></div>`;
   return `<div class="scrim"><div class="dlg"><div class="dhead"><h2>New fleet</h2><button class="ghost x" title="Close">${I.x}</button></div><div class="dbody">${body}</div>${foot}</div></div>`;
 }

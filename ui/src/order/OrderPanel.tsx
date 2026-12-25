@@ -62,7 +62,7 @@ function IntentValue({
     if (value === null) {
       return (
         <span>
-          {unset}
+          {unset}{" "}
           <button type="button" className="order__link" aria-label={`Edit ${label}`} onClick={open}>
             Edit
           </button>
@@ -115,16 +115,16 @@ function AmendmentCard({
   return (
     <div className="order__amend">
       <div className="order__amend-top">
-        <h3>Amendment {amendment.n} · needs you</h3>
+        <h3>Amendment {amendment.n} · needs you</h3>{" "}
         <span className="order__mute">from {amendment.from === "operator" ? "you" : amendment.from}</span>
         {amendment.seats.length > 0 && <span className="order__seats">{amendment.seats.join(" ")}</span>}
       </div>
       <p>{amendment.note}</p>
       <div className="order__actions">
-        <button type="button" className="order__btn" disabled={busy} onClick={() => onReject(amendment.n)}>
+        <button type="button" className="btn" disabled={busy} onClick={() => onReject(amendment.n)}>
           Reject
         </button>
-        <button type="button" className="order__btn order__btn--primary" disabled={busy} onClick={() => onAccept(amendment.n)}>
+        <button type="button" className="btn btn--primary" disabled={busy} onClick={() => onAccept(amendment.n)}>
           Accept
         </button>
       </div>
@@ -180,7 +180,7 @@ export function OrderPanel({
       {drafted && suggestion && suggestion !== intent.end_state && (
         <div className="order__suggest">
           <span>orch suggests “{suggestion}”</span>
-          <button type="button" className="order__btn" disabled={busy} onClick={() => onEditIntent("end_state", suggestion)}>
+          <button type="button" className="btn" disabled={busy} onClick={() => onEditIntent("end_state", suggestion)}>
             Use this
           </button>
         </div>
@@ -193,10 +193,13 @@ export function OrderPanel({
     editable ? "only you edit the purpose and end state" : undefined,
   );
 
-  const prose = (current: string | undefined, next: string | undefined) => {
-    if (next) return <Prose markdown={next} className="order__flow" />;
-    return current ? <span className="del">{current}</span> : null;
-  };
+  /// A rewritten text shows the old one struck before the new.
+  const prose = (current: string | undefined, next: string | undefined) => (
+    <>
+      {current && current !== next && <><span className="del">{current}</span>{" "}</>}
+      {next && <Prose markdown={next} className="order__flow" />}
+    </>
+  );
 
   if (shown.situation || body.situation) {
     add("Situation", "situation", <div>{prose(body.situation, shown.situation)}</div>, diff.changed.situation);
@@ -225,11 +228,7 @@ export function OrderPanel({
       "Approach",
       "approach",
       <div>
-        {shown.approach ? (
-          <Prose markdown={shown.approach} className="order__flow" />
-        ) : (
-          body.approach && <span className="del">{body.approach}</span>
-        )}
+        {prose(body.approach, shown.approach)}
         {diff.options.filter((r) => r.item.chosen).map((row, i) => (
           <span key={i}> {option(row, row.item.text)}</span>
         ))}
@@ -416,14 +415,14 @@ export function OrderPanel({
           {confirming ? (
             <>
               <span className="order__confirm">
-                <strong>Shelve this goal?</strong> The fleet stops and the run is archived as shelved.
+                <strong>Shelve this fleet?</strong> The fleet stops and the run is archived as shelved.
               </span>
-              <button type="button" className="order__btn" autoFocus onClick={() => setConfirming(false)}>
+              <button type="button" className="btn" autoFocus onClick={() => setConfirming(false)}>
                 Keep
               </button>
               <button
                 type="button"
-                className="order__btn order__btn--primary"
+                className="btn btn--primary"
                 disabled={busy}
                 onClick={() => {
                   setConfirming(false);
@@ -437,14 +436,14 @@ export function OrderPanel({
             <>
               <button
                 type="button"
-                className="order__btn order__btn--primary"
+                className="btn btn--primary"
                 title={`Approving tells all ${seatCount} seats to start building.`}
                 disabled={busy || missing !== null}
                 onClick={approve}
               >
                 Approve and build <kbd className="order__kbd">{isMac ? "⌘↵" : "Ctrl ↵"}</kbd>
               </button>
-              <button type="button" className="order__btn" disabled={busy} onClick={() => setConfirming(true)}>
+              <button type="button" className="btn" disabled={busy} onClick={() => setConfirming(true)}>
                 Shelve
               </button>
               <span className="order__note">{missing ?? "Orch drafts; you approve."}</span>

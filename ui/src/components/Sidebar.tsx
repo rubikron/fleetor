@@ -38,6 +38,8 @@ interface SidebarProps {
   needs?: { count: number; title: string };
   onHide: () => void;
   onNewFleet?: () => void;
+  /// The New fleet dialog is open: its row is the selected one.
+  newFleetOpen?: boolean;
   /// The target folder's name.
   project?: string;
   runs: RunRecord[];
@@ -165,6 +167,7 @@ export function Sidebar({
   needs,
   onHide,
   onNewFleet,
+  newFleetOpen,
   project,
   runs,
   liveTitle,
@@ -205,15 +208,15 @@ export function Sidebar({
           onClick={() => onSelect("home")}
           title={project}
         />
-        <Row icon="home" text="Home" on={view === "home" && !shownRun} onClick={() => onSelect("home")} />
-        {onNewFleet && <Row icon="plus" text="New fleet" onClick={onNewFleet} />}
+        <Row icon="home" text="Home" on={view === "home" && !shownRun && !newFleetOpen} onClick={() => onSelect("home")} />
+        {onNewFleet && <Row icon="plus" text="New fleet" on={newFleetOpen} onClick={onNewFleet} />}
         <div className="side__hair" />
 
-        <div className="side__label">Goals</div>
+        <div className="side__label">Fleets</div>
         {live && (
           <Row
             icon="run"
-            className="side__run--live"
+            className="side__run--live side__row--sub"
             text={goalTitle(live.label, live.target) || liveTitle || "Running fleet"}
             meta={needCount > 0 ? count(needCount, true) : meta(hhmm(live.started_ms))}
             on={view === "fleet" && !shownRun}
@@ -232,13 +235,13 @@ export function Sidebar({
             disabled={!!run.cannot_reopen}
             title={run.cannot_reopen ? `Can’t reopen: ${run.cannot_reopen}` : goalTitle(run.label, run.target)}
             onClick={() => onOpenRun(run.id)}
-            className={run.cannot_reopen ? "side__run--closed" : ""}
+            className={run.cannot_reopen ? "side__run--closed side__row--sub" : "side__row--sub"}
           />
         ))}
         {runs.length > 0 ? (
-          <Row icon="run" text="All goals" on={view === "history"} onClick={() => onSelect("history")} className="side__all" />
+          <Row icon="run" text="All fleets" on={view === "history"} onClick={() => onSelect("history")} className="side__row--sub side__all" />
         ) : (
-          <div className="side__none">No goals yet</div>
+          <div className="side__none">No fleets yet</div>
         )}
 
         <div className="side__label">Views</div>

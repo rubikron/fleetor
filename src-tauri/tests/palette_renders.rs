@@ -59,15 +59,15 @@ fn a_goal_is_one_command_however_many_sittings() {
     let labels = strings(&all, "labels");
     let invoices = labels.iter().filter(|l| l.starts_with("Invoices download as PDF")).count();
     assert_eq!(invoices, 1, "{labels:?}");
-    assert!(labels.iter().any(|l| l == "Invoices download as PDF | Goal · running"), "{labels:?}");
-    assert!(labels.iter().any(|l| l == "Webhook retries back off | Goal · review"), "{labels:?}");
+    assert!(labels.iter().any(|l| l == "Invoices download as PDF | Fleet · running"), "{labels:?}");
+    assert!(labels.iter().any(|l| l == "Webhook retries back off | Fleet · review"), "{labels:?}");
 }
 
 #[test]
 fn with_no_fleet_and_no_goals_only_what_works_is_listed() {
     let Some(all) = rendered() else { return };
     let idle = strings(&all, "idle");
-    for gone in ["Stop fleet", "orch", "All goals", "Tasks"] {
+    for gone in ["Stop fleet", "orch", "All fleets", "Tasks"] {
         assert!(!idle.iter().any(|l| l == gone), "{gone} with no fleet: {idle:?}");
     }
     assert!(idle.iter().any(|l| l == "New fleet"), "{idle:?}");

@@ -20,7 +20,8 @@ import { useSeatPickers, type SeatPickers } from "../ui/useSeatPickers";
 import { harnessName } from "../lib/names";
 import { useGateSetups } from "../fleet/useScoreboard";
 import { setupHint, type SetupKey } from "../fleet/setupHint";
-import { SeatRow } from "./StartGate";
+import { SeatRow, parseSeatValue, seatMenuOptions, seatValue } from "./StartGate";
+import { Menu } from "../ui/Menu";
 import { SetupHintLine } from "./SetupHintLine";
 
 const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"];
@@ -28,7 +29,7 @@ const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eig
 /// What Start does, in the operator's words (D-361, D-362, D-110).
 export function startLine(workers: number): string {
   const n = COUNT[workers] ?? String(workers);
-  return `Orch and ${n} worker${workers === 1 ? "" : "s"} start in their own clone of this folder. Nobody acts until you message orch.`;
+  return `Orch and ${n} worker${workers === 1 ? "" : "s"} start in their own clone of this folder. orch adds or suspends seats as the work needs, up to ${SEAT_CEILING}. Nobody acts until you message orch.`;
 }
 
 /// "a", "a and b", "a, b and c".
@@ -40,7 +41,7 @@ function andList(items: string[]): string {
 export function workersLine(gate: GateState): string {
   const live = gate.seats.workers.filter((s): s is SeatChoice => s !== null);
   const names = andList([...new Set(live.map((s) => harnessName(s.harness)))]);
-  return `worker${live.length === 1 ? "" : "s"} on ${names}. orch adds or suspends seats as the work needs, up to ${SEAT_CEILING}.`;
+  return `worker${live.length === 1 ? "" : "s"} on ${names}`;
 }
 
 /// The machine has no harness that can take a seat (D-194's state).
@@ -177,7 +178,7 @@ function Network({
     <div className="nf__sect">
       <div className="nf__lbl">Network for workers</div>
       <p className="nf__dim">
-        Package registries{registries ? ` (${registries} hosts)` : ""} and each harness&rsquo;s API
+        Package registries and each harness&apos;s API{registries ? ` (${registries} hosts)` : ""}
         {hosts.length > 0 ? ", plus:" : "."}
       </p>
       {hosts.length > 0 && (
@@ -290,9 +291,20 @@ export function NewFleetDialog({
   onOpenScoreboard,
 }: NewFleetDialogProps) {
   const [name, setName] = useState("");
-  const [showModel, setShowModel] = useState(false);
+  const orchListed = (gate?.harnesses.find((h) => h.name === gate.seats.orch.harness)?.models.length ?? 0) > 0;
+  const orchHint = gate ? setupHint(setups, "orch", gate.seats.orch.harness, gate.seats.orch.model) : null;
+  const showModel = !!gate && (!orchListed || !!orchHint);
   const [open, setOpen] = useState(advanced);
   const [showModels, setShowModels] = useState(false);
+  // The all-workers menu (D-315): orch's pre-fill, one harness and model for all, or mixed.
+  const liveWorkers = (gate?.seats.workers ?? []).filter((w): w is SeatChoice => w !== null);
+  const names = (seats: { harness: string }[]) => andList([...new Set(seats.map((x) => harnessName(x.harness)))]);
+  const workerPicks = (gate?.seats.workers ?? []).flatMap((w, at) => (w && pickers.picks[workerPane(at + 1)] ? [pickers.picks[workerPane(at + 1)]] : []));
+  const hasPicks = workerPicks.length > 0 && workerPicks.length === liveWorkers.length;
+  const onPicks = hasPicks && liveWorkers.every((w, at) => w.harness === workerPicks[at].harness && w.model === workerPicks[at].model);
+  const pickNames = names(workerPicks);
+  const mixedNames = names(liveWorkers);
+  const allValue = onPicks ? "auto" : pickers.workersAgree && liveWorkers[0] ? seatValue(liveWorkers[0]) : "mixed";
   const box = useRef<HTMLDivElement>(null);
 
   const folder = config?.target_path ?? "";
@@ -351,31 +363,22 @@ export function NewFleetDialog({
         <div>
           <div className="nf__fl">
             <span>Orch</span>
-            {gate && (
-              <button
-                className="nf__ghost"
-                title={showModel ? "Hide the model" : "Show the model"}
-                aria-label={showModel ? "Hide the model" : "Show the model"}
-                aria-pressed={showModel}
-                onClick={() => setShowModel(!showModel)}
-              >
-                {I.sliders}
-              </button>
-            )}
           </div>
           {gate ? (
             <>
-              <label className="nf__dd">
-                {I.agent}
-                <select aria-label="orch harness" value={gate.seats.orch.harness} onChange={(e) => pickers.chooseHarness(ORCH, e.target.value)}>
-                  {gate.harnesses.map((h) => (
-                    <option key={h.name} value={h.name} disabled={!canTakeASeat(h) || !h.orchestrator}>
-                      {harnessName(h.name)}
-                    </option>
-                  ))}
-                </select>
-                {I.chev}
-              </label>
+              <Menu
+                className="nf__dd"
+                label="orch"
+                value={seatValue(gate.seats.orch)}
+                options={seatMenuOptions(gate, gate.seats.orch, true)}
+                onPick={(v) => {
+                  const [harness, model] = parseSeatValue(v);
+                  pickers.chooseHarness(ORCH, harness);
+                  pickers.chooseModel(ORCH, model);
+                }}
+                before={I.agent}
+                after={I.chev}
+              />
             </>
           ) : (
             <div className="nf__dd nf__dd--ph">
@@ -401,17 +404,12 @@ export function NewFleetDialog({
         ) : null}
         {showModel && gate && (
           <div className="nf__orch-more">
-            <OrchModel gate={gate} seat={gate.seats.orch} onModel={(m) => pickers.chooseModel(ORCH, m)} />
-            {(() => {
-              const hint = setupHint(setups, "orch", gate.seats.orch.harness, gate.seats.orch.model);
-              return (
-                hint && (
-                  <div className="nf__orch-hint">
-                    <SetupHintLine hint={hint} onScoreboard={onScoreboard} bare />
-                  </div>
-                )
-              );
-            })()}
+            {!orchListed && <OrchModel gate={gate} seat={gate.seats.orch} onModel={(m) => pickers.chooseModel(ORCH, m)} />}
+            {orchHint && (
+              <div className="nf__orch-hint">
+                <SetupHintLine hint={orchHint} onScoreboard={onScoreboard} bare />
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -419,7 +417,7 @@ export function NewFleetDialog({
       <div className="nf__blk">
         <div className="nf__fl">
           <span>
-            Name <span className="nf__opt">optional</span>
+            Name <span className="nf__opt">[Optional]</span>
           </span>
         </div>
         <label className="nf__dd">
@@ -438,12 +436,38 @@ export function NewFleetDialog({
               <button aria-label="one fewer worker" disabled={workers <= 1} onClick={() => pickers.setWorkerCount(workers - 1)}>
                 −
               </button>
-              <b className="mono">{workers}</b>
+              <b>{workers}</b>
               <button aria-label="one more worker" disabled={workers >= SEAT_CEILING} onClick={() => pickers.setWorkerCount(workers + 1)}>
                 +
               </button>
             </span>
-            <span className="nf__small">{workersLine(gate)}</span>
+            <span className="nf__small nf__on">{`worker${workers === 1 ? "" : "s"} on`}</span>
+            <Menu
+              className="nf__dd nf__dd--all"
+              label="all workers"
+              value={allValue}
+              options={[
+                ...(hasPicks ? [{ value: "auto", label: `orch picks · ${pickNames}` }] : []),
+                ...(allValue === "mixed" ? [{ value: "mixed", label: `mixed · ${mixedNames}`, disabled: true }] : []),
+                ...seatMenuOptions(gate, liveWorkers[0]),
+              ]}
+              onPick={(v) => {
+                if (v === "auto") {
+                  gate.seats.workers.forEach((seat, at) => {
+                    const pick = pickers.picks[workerPane(at + 1)];
+                    if (!seat || !pick) return;
+                    pickers.chooseHarness(workerPane(at + 1), pick.harness);
+                    pickers.chooseModel(workerPane(at + 1), pick.model ?? "");
+                  });
+                  return;
+                }
+                const [harness, model] = parseSeatValue(v);
+                pickers.chooseWorkersHarness(harness);
+                pickers.chooseWorkersModel(model);
+              }}
+              before={I.agent}
+              after={I.chev}
+            />
           </div>
         </div>
       )}
@@ -471,6 +495,7 @@ export function NewFleetDialog({
                     onHarness={(h) => pickers.chooseHarness(workerPane(slot), h)}
                     onModel={(m) => pickers.chooseModel(workerPane(slot), m)}
                     showModel={showModels}
+                    combined={!showModels}
                     showFacts={false}
                     aside={seatWhy(setups, seat, pickers.picks[workerPane(slot)])}
                   />
@@ -479,7 +504,7 @@ export function NewFleetDialog({
             </ul>
             <div className="nf__links">
               <button className="nf__link" onClick={() => setShowModels(!showModels)}>
-                {showModels ? "Hide models" : "Show models"}
+                {showModels ? "Pick from the list" : "Type a model name"}
               </button>
               {onOpenScoreboard && (
                 <button className="nf__link" onClick={onOpenScoreboard}>
@@ -498,19 +523,16 @@ export function NewFleetDialog({
         </div>
       )}
 
-      {config && folder && !folderError && config.dirty > 0 && (
+      {config && folder && !folderError && !launching && config.dirty > 0 && (
         <p className="nf__dirty">
-          <b>
-            {config.dirty} uncommitted change{config.dirty === 1 ? "" : "s"}
-          </b>{" "}
-          stay in this folder. The fleet starts from your last commit
+          This folder has {config.dirty} uncommitted change{config.dirty === 1 ? "" : "s"}. The fleet starts from your last commit
           {config.head ? (
             <>
               {" "}
               <code>{config.head}</code>
             </>
           ) : null}
-          .
+          ; your edits stay here.
         </p>
       )}
 

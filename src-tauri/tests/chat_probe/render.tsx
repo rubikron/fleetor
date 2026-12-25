@@ -43,6 +43,10 @@ console.log(
       quiet: view(open, QUIET_HINT_MS + 5000),
       busy: view(open, 1000),
       thinking: view([{ id: "9:t", kind: "typed", text: "go" }] as typeof merged, 14_900),
+      // Reopened: the open turn's last write is older than this run (D-483).
+      reopened: renderToStaticMarkup(
+        <ChatView items={[{ id: "9:t", kind: "typed", text: "go" }] as typeof merged} modifiedMs={NOW - 2_586_000} permission={undefined} now={NOW} onTerminal={noop} runStart={NOW - 60_000} />,
+      ),
       ask: view(ask, QUIET_HINT_MS + 5000),
       permission: view(open, QUIET_HINT_MS + 5000, "Bash · git push"),
       empty: view([], 0),

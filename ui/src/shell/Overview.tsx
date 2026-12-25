@@ -37,13 +37,11 @@ export interface NeedsYouActions {
   onResolve: (item: NeedsYouItem, choice: string) => void;
 }
 
-/// The row's type label (D-312): one word, in a fixed-width column.
-function kindLabel(item: NeedsYouItem): string {
-  if (item.kind === "limit") return "Limit";
-  if (item.kind === "prompt") return "Question";
-  if (item.kind === "pane") return "Seat";
-  return "Notice";
-}
+/// The row's kind, in the prototype's words (D-483).
+const kindLabel = (item: NeedsYouItem): string =>
+  item.kind === "prompt" || (item.kind === "pane" && item.text === "waiting for permission") ? "ask" : item.kind;
+
+const titleOf = (item: NeedsYouItem) => (item.kind === "pane" ? `${item.seat} is ${item.text}` : item.text);
 
 /// A choice that stops or discards work reads as destructive.
 const destructive = (id: string) => /^(stop|kill|shelve|discard|delete)/.test(id);
@@ -83,8 +81,18 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions, busy?: string): R
   }
   return (
     <>
+      {link?.to === "task" && (
+        <button type="button" className="btn" onClick={() => act.onOpenTask(link.number)}>
+          Open #{link.number}
+        </button>
+      )}
+      {link?.to === "terminal" && (
+        <button type="button" className="btn" onClick={() => act.onOpenSeat(link.seat)}>
+          Open terminal
+        </button>
+      )}
       {item.choices.length === 0 ? (
-        <button type="button" className="btn" data-busy={working("Got it")} onClick={() => act.onResolve(item, "ack")}>
+        <button type="button" className="btn" data-main data-busy={working("Got it")} onClick={() => act.onResolve(item, "ack")}>
           Got it
         </button>
       ) : (
@@ -103,16 +111,6 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions, busy?: string): R
             {c.label}
           </button>
         ))
-      )}
-      {link?.to === "task" && (
-        <button type="button" className="btn btn--quiet" onClick={() => act.onOpenTask(link.number)}>
-          Open #{link.number}
-        </button>
-      )}
-      {link?.to === "terminal" && (
-        <button type="button" className="btn btn--quiet" onClick={() => act.onOpenSeat(link.seat)}>
-          Open terminal
-        </button>
       )}
     </>
   );
@@ -152,6 +150,7 @@ export function NeedsYouStrip({ items, actions, notice, act, feedback = {}, reso
     <section className="ov-section" aria-label="Needs you">
       <header className="ov-head">
         <h2 className="ov-title">Needs you</h2>
+        {items.length > 0 && <span className="ov-count">{items.length}</span>}
         <span className="ov-grow" />
         {actions}
       </header>
@@ -171,9 +170,11 @@ export function NeedsYouStrip({ items, actions, notice, act, feedback = {}, reso
             .filter((r) => !items.some((i) => i.key === r.item.key))
             .map(({ item, text }) => (
               <li key={`done:${item.key}`} className="need need--done">
-                <span className="need__kind">{kindLabel(item)}</span>
                 <span className="need__body">
-                  <span className="need__what">{item.kind === "pane" ? `${item.seat} is ${item.text}` : item.text}</span>
+                  <span className="need__what">
+                    <span className="need__kind">{kindLabel(item)}</span>
+                    {titleOf(item)}
+                  </span>
                   <span className="act-result act-result--ok" role="status">
                     {text}
                   </span>
@@ -186,15 +187,17 @@ export function NeedsYouStrip({ items, actions, notice, act, feedback = {}, reso
             return (
               <li
                 key={item.key}
-                className={`need${i === 0 ? " need--fresh" : ""}${item.kind === "limit" ? " need--urgent" : ""}`}
+                className={`need${i === 0 ? " need--fresh" : ""}`}
                 tabIndex={-1}
                 data-seat={item.seat ?? undefined}
                 aria-keyshortcuts={item.seat ? "J K Enter R" : "J K Enter"}
               >
-                <span className="need__kind">{kindLabel(item)}</span>
                 <span className="need__body">
-                  <Tip text={item.kind === "pane" ? `${item.seat} is ${item.text}` : item.text}>
-                    <span className="need__what">{item.kind === "pane" ? `${item.seat} is ${item.text}` : item.text}</span>
+                  <Tip text={titleOf(item)}>
+                    <span className="need__what">
+                      <span className="need__kind">{kindLabel(item)}</span>
+                      {titleOf(item)}
+                    </span>
                   </Tip>
                   {itemWhy(item) && <span className="need__why">{itemWhy(item)}</span>}
                   <Result f={f} />

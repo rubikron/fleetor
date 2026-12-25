@@ -95,7 +95,7 @@ fn a_row_offers_what_its_state_allows() {
     let running = row("live work");
     assert!(running.contains("Running now"), "{running}");
     assert!(running.contains("title=\"Go to the running fleet\""), "it navigates:\n{running}");
-    assert!(!running.contains("Open this goal"), "and never reopens the run it is:\n{running}");
+    assert!(!running.contains("Open this fleet"), "and never reopens the run it is:\n{running}");
     assert!(!has_actions(running), "there is no archive to act on yet:\n{running}");
 
     let archiving = row("just left");
@@ -103,12 +103,12 @@ fn a_row_offers_what_its_state_allows() {
     assert!(!archiving.contains("<button"), "an archiving row is inert:\n{archiving}");
 
     let archived = row("parser rewrite");
-    assert!(archived.contains("Open this goal"), "{archived}");
+    assert!(archived.contains("Open this fleet"), "{archived}");
     assert!(has_actions(archived), "{archived}");
     assert!(!archived.contains("Running now") && !archived.contains("Archiving…"), "{archived}");
 }
 
-/// All goals (D-307): one name per concept, and line 2 is Home's counts sentence,
+/// All fleets (D-307): one name per concept, and line 2 is Home's counts sentence,
 /// not tags; the folder shows only when it isn't the open project's.
 #[test]
 fn a_goal_row_says_its_counts_in_one_sentence() {

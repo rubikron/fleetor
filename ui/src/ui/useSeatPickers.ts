@@ -57,6 +57,8 @@ interface Remembered {
   harness: Record<string, string>;
   /// Model per seat, keyed by harness (M3).
   model: Record<string, Record<string, string | null>>;
+  /// How many workers the last fleet started with (D-315).
+  workers?: number;
 }
 
 const NOTHING_REMEMBERED: Remembered = { harness: {}, model: {} };
@@ -81,7 +83,7 @@ function readRemembered(target: string | null): Remembered {
     if (raw === null) return NOTHING_REMEMBERED;
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null) return NOTHING_REMEMBERED;
-    const { harness, model } = parsed as Partial<Remembered>;
+    const { harness, model, workers } = parsed as Partial<Remembered>;
     const cleanHarness: Record<string, string> = {};
     const cleanModel: Record<string, Record<string, string | null>> = {};
     for (const seat of PICKABLE_SEATS) {
@@ -102,10 +104,17 @@ function readRemembered(target: string | null): Remembered {
       }
       cleanModel[seat] = kept;
     }
-    return { harness: cleanHarness, model: cleanModel };
+    const count = typeof workers === "number" && workers >= 1 && workers <= CEILING_SLOTS.length ? Math.floor(workers) : undefined;
+    return { harness: cleanHarness, model: cleanModel, workers: count };
   } catch {
     return NOTHING_REMEMBERED;
   }
+}
+
+/// The folder's own picks, or the last picks made anywhere when this folder has none (D-315).
+function lastPicks(target: string | null): Remembered {
+  const here = readRemembered(target);
+  return Object.keys(here.harness).length > 0 || here.workers !== undefined ? here : readRemembered(null);
 }
 
 function writeRemembered(target: string | null, remembered: Remembered): void {
@@ -200,7 +209,7 @@ export function useSeatPickers(target: string | null | undefined = null): SeatPi
         if (!live) return;
         setPicks(offered);
         const filled = { ...answered, seats: prefill(answered, offered) };
-        const seats = restore(filled, readRemembered(target)) ?? filled.seats;
+        const seats = restore(filled, lastPicks(target)) ?? filled.seats;
         const settled = answered.from_spec ? answered : await setSeats(seats);
         if (!live) return;
         setGate(settled);
@@ -238,11 +247,13 @@ export function useSeatPickers(target: string | null | undefined = null): SeatPi
 
   const remember = useCallback(
     (seat: PaneId, choice: SeatChoice) => {
-      const folder = target ?? null;
-      const remembered = readRemembered(folder);
-      remembered.harness[seat] = choice.harness;
-      remembered.model[seat] = { ...remembered.model[seat], [choice.harness]: choice.model };
-      writeRemembered(folder, remembered);
+      // Under the folder, and as the last picks for a folder that has none yet (D-315).
+      for (const folder of new Set([target ?? null, null])) {
+        const remembered = readRemembered(folder);
+        remembered.harness[seat] = choice.harness;
+        remembered.model[seat] = { ...remembered.model[seat], [choice.harness]: choice.model };
+        writeRemembered(folder, remembered);
+      }
     },
     [target],
   );
@@ -341,11 +352,12 @@ export function useSeatPickers(target: string | null | undefined = null): SeatPi
           (_, at) => current.seats.workers[at] ?? { ...template },
         );
         const next = { ...current.seats, workers };
+        for (const folder of new Set([target ?? null, null])) writeRemembered(folder, { ...readRemembered(folder), workers: count });
         push(next);
         return { ...current, seats: next };
       });
     },
-    [push],
+    [push, target],
   );
 
   return {
@@ -385,6 +397,11 @@ function restore(gate: GateState, remembered: Remembered): FleetSeats | null {
   const known = new Set(gate.harnesses.map((harness) => harness.name));
   let seats = gate.seats;
   let changed = false;
+  if (remembered.workers !== undefined && remembered.workers !== seats.workers.length && !seats.workers.includes(null)) {
+    const template = seats.workers[seats.workers.length - 1] ?? seats.orch;
+    seats = { ...seats, workers: Array.from({ length: remembered.workers }, (_, at) => seats.workers[at] ?? { ...template }) };
+    changed = true;
+  }
   for (const seat of PICKABLE_SEATS) {
     const harness = remembered.harness[seat];
     if (harness === undefined || !known.has(harness)) continue;

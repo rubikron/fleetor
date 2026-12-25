@@ -65,14 +65,17 @@ fn the_tiles_count_tasks_show_the_goal_and_mark_needs_you_owners() {
     let Some(all) = rendered() else { return };
     let tiles = markup(&all, "tiles");
     assert!(
-        tiles.contains("1<!-- --> of <!-- -->4<!-- --> accepted")
-            || tiles.contains("1 of 4 accepted"),
+        tiles.contains("<b>1<!-- --> of <!-- -->4</b> accepted")
+            || tiles.contains("<b>1 of 4</b> accepted"),
         "{tiles}"
     );
     assert!(tiles.contains("The parser reads config v2"), "the goal's outcome is gone:\n{tiles}");
     assert!(!tiles.contains("Task 6 outcome"), "a dropped task has a tile:\n{tiles}");
-    assert_eq!(tiles.matches("tile--hot").count(), 2, "worker-2 owns two tiles:\n{tiles}");
-    assert!(tiles.contains("tile tile--accepted") && tiles.contains("tile tile--todo"), "{tiles}");
+    assert_eq!(tiles.matches("wblock--hot").count(), 2, "worker-2 owns two tiles:\n{tiles}");
+    assert!(
+        tiles.contains("wblock wblock--accepted") && tiles.contains("wblock wblock--todo"),
+        "{tiles}"
+    );
     assert!(tiles.contains(">unclaimed<"), "{tiles}");
     assert!(markup(&all, "tiles_empty").contains("No tasks yet."));
 }

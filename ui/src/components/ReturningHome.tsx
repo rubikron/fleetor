@@ -6,7 +6,7 @@ import { deletePlan, landPreview, runCounts } from "../fleet/api";
 import type { LandState } from "../fleet/review";
 import type { DeletePlan, RunCard, RunCounts, RunRecord } from "../fleet/types";
 import { goalKey, latestPerGoal } from "../lib/goals";
-import { goalTitle } from "../lib/names";
+import { goalTitle, seatLabel } from "../lib/names";
 import type { RunsView } from "../fleet/useRuns";
 import { DeleteConfirm } from "./DeleteConfirm";
 import { LastRunCard } from "./LastRunCard";
@@ -120,7 +120,10 @@ export function ReturningHome({
     }
   };
 
+  const orch = card?.seats.find((s) => s.pane === "orch");
+
   return (
+    <>
     <div className="returning-home">
       {launchError && <p className="returning-home__error">{launchError}</p>}
       {card && (
@@ -138,9 +141,14 @@ export function ReturningHome({
       )}
       {history.length > 0 && (
         <section className="returning-home__history" aria-label="History">
-          <h3>Other goals</h3>
+          <h3>Other fleets</h3>
           <ul>
-            {history.map((run) => (
+            {history.map((run) =>
+              deleting?.id === run.id ? (
+                <li key={run.id} className="history-row history-row--confirm">
+                  {confirmFor(run)}
+                </li>
+              ) : (
               <li key={run.id} className={`history-row${run.cannot_reopen ? " history-row--closed" : ""}`}>
                 <span
                   className="history-row__title"
@@ -156,6 +164,10 @@ export function ReturningHome({
                   {rowCounts(run, counts[run.id])}
                 </span>
                 <span className="history-row__actions">
+                  <span className="history-row__quiet">
+                    <button onClick={() => void runs.save(run.id)}>Export</button>
+                    <button onClick={() => askDelete(run)}>Delete</button>
+                  </span>
                   {!run.cannot_reopen && run.state === "archived" && (
                     <button className="btn" onClick={() => onContinue(run.id)} disabled={launching}>
                       Open
@@ -163,7 +175,8 @@ export function ReturningHome({
                   )}
                 </span>
               </li>
-            ))}
+              ),
+            )}
           </ul>
         </section>
       )}
@@ -171,10 +184,26 @@ export function ReturningHome({
       {card && !running && deleting?.id !== card.id && (
         <p className="returning-home__delete-last">
           <button onClick={() => askDelete(runs.runs.find((r) => r.id === card.id) ?? ({ id: card.id, label: card.label } as RunRecord))}>
-            Delete this goal
+            Delete the last run
           </button>
         </p>
       )}
     </div>
+    {card && !running && (
+      <div className="chat-input home-composer">
+        <div className="chat-input__frame">
+          <p className="home-composer__ph">{card.cannot_reopen ? "Start a new fleet." : "Continue this fleet to reopen it with a draft here."}</p>
+          <div className="chat-input__row">
+            <span className="chat-input__seat">{["orch", seatLabel(orch?.harness, orch?.model)].filter(Boolean).join(" · ")}</span>
+            <button type="button" className="chat-input__send" disabled aria-label="Send">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M8 13V3M4 7l4-4 4 4" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

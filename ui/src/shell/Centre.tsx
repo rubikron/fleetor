@@ -190,6 +190,6 @@ export function CentreTabs({
 /// Home's top-bar meta: the folder's path, then how many goals it has (one per lineage).
 export function homeMeta(path: string | undefined, runs: RunRecord[]): string | undefined {
   const goals = new Set(runs.map(goalKey)).size;
-  const parts = [path?.replace(/^\/Users\/[^/]+/, "~"), goals > 0 ? `${goals} goal${goals === 1 ? "" : "s"}` : undefined];
+  const parts = [path?.replace(/^\/Users\/[^/]+/, "~"), goals > 0 ? `${goals} fleet${goals === 1 ? "" : "s"}` : undefined];
   return parts.filter(Boolean).join(" · ") || undefined;
 }

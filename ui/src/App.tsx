@@ -43,6 +43,7 @@ import { PaneSlot } from "./shell/PaneHost";
 import { ShareIcon } from "./shell/Frame";
 import { CommandPalette, usePaletteKey } from "./shell/CommandPalette";
 import { paletteCommands } from "./shell/paletteCommands";
+import { DeclaredFiles } from "./viewer/DeclaredFiles";
 import { WorktreeViewer } from "./viewer/WorktreeViewer";
 import { goalTitle, harnessName, seatLabel } from "./lib/names";
 import { NeedsYouStrip, type RowFeedback, SeatRows, WorkLine, type NeedsYouActions } from "./shell/Overview";
@@ -88,7 +89,7 @@ const SHEET_TITLE: Record<SheetView, string> = {
   feed: "Feed",
   tasks: "Tasks",
   integration: "Integration",
-  history: "All goals",
+  history: "All fleets",
   scoreboard: "Scoreboard",
   settings: "Settings",
 };
@@ -106,8 +107,6 @@ export function App() {
   usePaletteKey(togglePalette, !newFleet);
   const sheets = useSheetStack();
   const activeDoc = sheets.docs.find((d) => d.id === sheets.active)?.entry;
-  const reviewRun = activeDoc && activeDoc.kind !== "view" ? activeDoc.run : null;
-  const reviewData = useRunReview(reviewRun);
   useEscapeToPop(sheets);
   const top = sheets.shown;
   const sheetView = top?.kind === "view" ? top.view : null;
@@ -151,7 +150,7 @@ export function App() {
   };
   const [docSlot, setDocSlot] = useState<HTMLElement | null>(null);
   const [panelTab, setPanelTab] = useState<PanelTabId>("overview");
-  const [stripTab, setStripTab] = useState<StripTabId>("activity");
+  const [stripTab, setStripTab] = useState<StripTabId>("terminal");
   const panelTabRef = useRef(panelTab);
   panelTabRef.current = panelTab;
   const stripTabRef = useRef(stripTab);
@@ -221,6 +220,9 @@ export function App() {
       setView("fleet");
       selectPane(pane);
       showTab(null);
+      // A worker's tab brings its files and terminal forward; orch's brings the overview back (D-483).
+      setPanelTab(pane === ORCH ? "overview" : "files");
+      setStripTab(pane === ORCH ? "activity" : "terminal");
     },
     [selectPane, showTab],
   );
@@ -308,6 +310,10 @@ export function App() {
   );
   const lastCard = useLastRunCard(runs.runs);
   const returning = lastCard !== null;
+  // Home with no fleet up shows the last goal's Landing and Feed, as a past run does (D-483).
+  const homeRun = (!started && !activeDoc && runs.runs.find((r) => r.state === "archived")?.id) || null;
+  const reviewRun = activeDoc && activeDoc.kind !== "view" ? activeDoc.run : homeRun;
+  const reviewData = useRunReview(reviewRun);
 
   // Once the listeners are up: a fleet that is already running is reattached
   // (a webview reload, D-454); otherwise `--launch <spec>` runs the Start
@@ -389,6 +395,9 @@ export function App() {
     permission: (pane) => (attention.map[pane]?.state === "permission" ? (attention.map[pane]?.text ?? "") : undefined),
     now,
     onTerminal: openTerminal,
+    runStart: runs.runs.find((r) => r.state === "running")?.started_ms ?? undefined,
+    settled: (pane) => ["idle", "quiet"].includes(attention.map[pane]?.state ?? ""),
+    hint: (pane) => (fleet.panes[pane]?.harness ? harnessName(fleet.panes[pane]?.harness ?? "") : undefined),
   };
   const taskRecords = useMemo(
     () => board.filter((r) => r.block.kind === "task" && r.status !== "dropped" && r.status !== "removed"),
@@ -459,7 +468,8 @@ export function App() {
   }, [reviewAfter, stopped, lastArchived, openSheet]);
   const shownDoc = sheets.docs.find((d) => d.id === sheets.active);
   // A past run's review or card is shown: the panel and strip follow that run (D-307).
-  const pastRun = shownDoc && shownDoc.entry.kind !== "view" ? shownDoc.entry.run : null;
+  const docRun = shownDoc && shownDoc.entry.kind !== "view" ? shownDoc.entry.run : null;
+  const pastRun = docRun ?? homeRun;
   const pastFeed = useRunMessages(pastRun);
   // Entering a past run's review opens Landing and the strip's Feed; leaving restores both.
   const beforeReview = useRef<{ panel: PanelTabId; strip: StripTabId } | null>(null);
@@ -474,6 +484,10 @@ export function App() {
       beforeReview.current = null;
     }
   }, [pastRun]);
+  // No fleet: the strip rests on Terminal's empty state; a started fleet brings Activity forward (D-483).
+  useEffect(() => {
+    if (started) setStripTab("activity");
+  }, [started]);
   const running = runs.runs.find((r) => r.state === "running");
   const runTitle = (running && goalTitle(running.label, running.target)) || order?.intent.purpose || "Running fleet";
   // The Order tab comes forward until the order is approved, then the overview; a pending amendment brings it back (D-350).
@@ -499,7 +513,7 @@ export function App() {
       )}
     </Panel>
   ) : !started ? (
-    runs.runs.some((r) => r.state === "archived") ? <p className="pbody__note">The last run&apos;s review is under Goals.</p> : noFleet("What needs you shows here")
+    null
   ) : (
     <div className="panel overview">
       <NeedsYouStrip
@@ -521,6 +535,13 @@ export function App() {
           )
         }
       />
+      <WorkLine
+        accepted={acceptedCount}
+        total={taskRecords.length}
+        passed={taskRecords.filter((r) => r.chain.some((e) => e.entry.entry === "receipt" && e.entry.accepted === true)).length}
+        merged={taskRecords.filter((r) => stageSteps(r, git).some((s) => s.key === "integration" && s.state !== "off")).length}
+        onOpen={() => setPanelTab("work")}
+      />
       <SeatRows
         seats={seats}
         panes={fleet.panes}
@@ -532,13 +553,6 @@ export function App() {
         suspensions={fleet.suspensions}
         onOpenSeat={openSeat}
         onOpenTask={openTask}
-      />
-      <WorkLine
-        accepted={acceptedCount}
-        total={taskRecords.length}
-        passed={taskRecords.filter((r) => r.chain.some((e) => e.entry.entry === "receipt" && e.entry.accepted === true)).length}
-        merged={taskRecords.filter((r) => stageSteps(r, git).some((s) => s.key === "integration" && s.state !== "off")).length}
-        onOpen={() => setPanelTab("work")}
       />
     </div>
   );
@@ -566,7 +580,7 @@ export function App() {
     files: pastRun ? (
       ended
     ) : started && selectedPane !== ORCH && !off.has(selectedPane) ? (
-        <WorktreeViewer pane={selectedPane} />
+        <WorktreeViewer pane={selectedPane} head={<DeclaredFiles board={board} lineage={fleet.taskStore?.lineage} seats={seats.filter((s) => !fleet.suspended.includes(s))} />} />
       ) : (
         <p className="pbody__note">A worker&apos;s tab shows its files here.</p>
       ),
@@ -578,7 +592,7 @@ export function App() {
     ),
   };
   const stripBodies: Record<StripTabId, ReactNode> = {
-    terminal: pastRun ? ended : !started ? noFleet("A seat's terminal shows here") : !off.has(selectedPane) ? <PaneSlot pane={selectedPane} /> : null,
+    terminal: pastRun ? ended : !started ? null : !off.has(selectedPane) ? <PaneSlot pane={selectedPane} /> : null,
     activity: pastRun ? ended : started ? <ActivityLanes activity={activity} seats={seats} now={now} /> : noFleet("Each seat's activity shows here"),
     feed: pastRun ? (
       <MessageFeed messages={pastFeed.messages} commands={pastFeed.commands} roster={roster} readOnly />
@@ -710,7 +724,7 @@ export function App() {
       <CentreTop
         title={started && !homeShown ? runTitle : (fleet.config?.target ?? "fLeetor")}
         id={started && !homeShown ? (running?.started_ms ? `run ${hhmm(running.started_ms)}` : undefined) : homeMeta(fleet.config?.target_path, runs.runs)}
-        docSlot={pastRun ? setDocSlot : undefined}
+        docSlot={docRun ? setDocSlot : undefined}
         lead={frame.state.sbOff && <PanelIcon side="left" onClick={() => frame.toggle("sbOff")} label="Show sidebar (⌘B)" />}
         actions={
           <>
@@ -856,10 +870,11 @@ export function App() {
               }}
               onHide={() => frame.toggle("sbOff")}
               onNewFleet={() => setNewFleet(true)}
+              newFleetOpen={newFleet}
               project={fleet.config?.target}
               runs={runs.runs}
               liveTitle={runTitle}
-              shownRun={pastRun ?? undefined}
+              shownRun={docRun ?? undefined}
               taskCount={started ? taskRecords.length : 0}
               onOpenRun={continueLineage}
               usage={usage.length > 0 ? usage.map((u) => <UsageRow key={u.harness} u={u} />) : undefined}
@@ -875,7 +890,7 @@ export function App() {
                 ) : needs.length > 0 ? (
                   <span className="rtop__need">{needs.length} need you</span>
                 ) : (
-                  <span className="rtop__calm">{!started ? "No fleet" : !needsLoaded ? "Checking…" : needsError ? "Couldn’t check" : "Nothing waiting on you"}</span>
+                  <span className="rtop__calm">{!started ? "Not started" : !needsLoaded ? "Checking…" : needsError ? "Couldn’t check" : "Nothing waiting on you"}</span>
                 )
               }
               limits={started && !pastRun ? <LimitsLine limits={order?.body.limits} startedMs={running?.started_ms} now={now} /> : undefined}

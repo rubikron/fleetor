@@ -1,0 +1,63 @@
+/* The prototype, to the pixel (D-483): frame. */
+
+.frame__handle--x:hover::before, .frame__handle--x.frame__handle--drag::before { left: -0.5px; width: 2px; }
+.frame__handle--y:hover::before, .frame__handle--y.frame__handle--drag::before { top: -0.5px; height: 2px; }
+
+/* sidebar; the lights are native px, so the wordmark's gap is too */
+.side__top { height: calc(40rem / 18); gap: calc(10rem / 18); padding: 0 calc(12rem / 18) 0 calc(var(--traffic-lights) + 11.65px); }
+.rail__wordmark { font-size: calc(14rem / 18); font-weight: 650; }
+.side__body { padding: calc(8rem / 18); }
+.side__row { gap: calc(10rem / 18); height: calc(32rem / 18); padding: 0 calc(8rem / 18); border-radius: var(--radius); font-size: calc(14rem / 18); }
+.side__row--sub { padding-left: calc(14rem / 18); }
+.side__row:hover:not(.side__row--on, :disabled) { background-color: color-mix(in srgb, var(--raised) 60%, transparent); }
+.side__icon, .side__icon svg { width: calc(15rem / 18); height: calc(15rem / 18); }
+.side__meta, .nav__count { font-size: calc(12rem / 18); }
+.side__chev svg { width: calc(12rem / 18); height: calc(12rem / 18); }
+.side__hair { margin: calc(8rem / 18) calc(-8rem / 18); }
+.side__label { font-size: calc(12rem / 18); padding: calc(14rem / 18) calc(8rem / 18) calc(4rem / 18); }
+.side__none { font-size: calc(14rem / 18); padding: 0 calc(8rem / 18) 0 calc(14rem / 18); height: calc(32rem / 18); flex: none; display: flex; align-items: center; }
+
+.side__foot { padding: calc(10rem / 18) calc(14rem / 18); gap: calc(6rem / 18); font-size: calc(12rem / 18); }
+.usage { grid-template-columns: minmax(0, 1fr) calc(64rem / 18) auto; gap: calc(8rem / 18); }
+.side__totals { gap: calc(8rem / 18); margin-top: calc(2rem / 18); }
+.side__totals-text { flex: 0 1 auto; font: calc(11.5rem / 18) / 1.5 var(--mono); }
+.side__totals > .ghost { margin-left: auto; }
+
+/* centre top bar and tabs */
+.ctop { height: calc(40rem / 18); gap: calc(10rem / 18); padding: 0 calc(12rem / 18); background: var(--canvas); }
+.ctop__title { font-size: calc(14rem / 18); font-weight: 500; }
+.ctop__id { font-size: calc(12rem / 18); }
+.ctop__doc { gap: calc(10rem / 18); }
+.ctop .btn.btn--danger { border-color: var(--border-control); color: var(--fg); }
+
+.ctabs { height: calc(40rem / 18); }
+.ctabs__pin { padding-left: calc(14rem / 18); box-shadow: none; }
+.ctabs:has(.ctabs__scroll--left) .ctabs__pin { box-shadow: 1px 0 0 var(--border); }
+.ctabs__scroll { gap: calc(2rem / 18); padding: 0 calc(14rem / 18) 0 0; scroll-padding-inline: 0 var(--tab-fade); }
+.ctabs__scroll:first-child { padding-left: calc(14rem / 18); }
+.ctab { gap: calc(6rem / 18); padding: 0 calc(12rem / 18); font-size: calc(13rem / 18); }
+.ctab--hot { color: var(--needs-you); }
+.ctab--off { color: var(--fg-mute); font-style: normal; }
+.ctab--off .ctab__hint { font-style: italic; }
+.ctab--on { color: var(--fg); border-bottom-color: color-mix(in srgb, var(--accent) 75%, transparent); }
+.ctab__hint { font: calc(11rem / 18) / normal var(--mono); }
+
+/* right panel: status row and pill tabs */
+.rtop { height: calc(40rem / 18); gap: calc(8rem / 18); padding: 0 calc(12rem / 18); }
+.limitline { font: calc(11.5rem / 18) var(--mono); }
+.rtop > .limitline { margin-left: calc(8rem / 18); }
+.ptabs { height: calc(40rem / 18); gap: calc(4rem / 18); padding: 0 calc(10rem / 18); }
+.ptab { height: calc(26rem / 18); gap: calc(6rem / 18); padding: 0 calc(10rem / 18); border-radius: var(--radius); font-size: calc(13rem / 18); }
+.ptab--counted > * { gap: calc(6rem / 18); }
+.ptab__n { font-size: calc(11rem / 18); line-height: normal; }
+/* half size, so the reserved "88" is as wide as one digit */
+.ptab__room { display: none; }
+
+/* bottom strip tab bar */
+.btabs { height: calc(40rem / 18); gap: calc(4rem / 18); padding: 0 calc(10rem / 18); }
+.btabs > .ghost { margin-right: 0; }
+.btab { padding: 0 calc(10rem / 18); font-size: calc(13rem / 18); }
+.btab--on { border-bottom-color: color-mix(in srgb, var(--accent) 75%, transparent); }
+.btabs__who { font-size: calc(12.5rem / 18); }
+.side__row--mute, .side__none { color: var(--fg); }
+.rail__wordmark em { color: var(--accent); }

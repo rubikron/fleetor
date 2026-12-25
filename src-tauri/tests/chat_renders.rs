@@ -33,7 +33,7 @@ fn a_tool_result_completes_its_card_instead_of_adding_one() {
 fn who_said_it_is_told_apart() {
     let Some(all) = rendered() else { return };
     let full = markup(&all, "full");
-    assert!(full.contains("chat__fleet") && full.contains("fleet · <span>orch</span>"), "{full}");
+    assert!(full.contains("chat__fleet") && full.contains("chat__fleet-who\">orch<"), "{full}");
     assert!(!full.contains("chat__who"), "a sender label on every reply is back (D-307):\n{full}");
     assert_eq!(
         full.matches("chat__bubble").count(),
@@ -74,6 +74,16 @@ fn a_quiet_open_turn_offers_the_terminal_and_never_claims_a_wait() {
     );
     assert!(!markup(&all, "busy").contains("No update"), "a fresh update shows the hint");
     assert!(!markup(&all, "full").contains("No update"), "a finished turn shows the hint");
+}
+
+/// A reopened seat's old transcript ends on the operator's unanswered message: no
+/// Thinking and no wait, only that the last run ended before a reply (D-483).
+#[test]
+fn a_turn_left_open_by_the_last_run_is_not_thinking() {
+    let Some(all) = rendered() else { return };
+    let m = markup(&all, "reopened");
+    assert!(!m.contains(">Thinking<") && !m.contains("No update"), "{m}");
+    assert!(m.contains("The last run ended before a reply."), "{m}");
 }
 
 #[test]

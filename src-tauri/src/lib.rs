@@ -212,6 +212,7 @@ pub fn run() {
             fleet::fleet_roster,
             fleet::fleet_attention,
             fleet::fleet_send,
+            fleet::fleet_slash_items,
             fleet::fleet_tasks,
             fleet::fleet_integration,
             fleet::fleet_stage_git,

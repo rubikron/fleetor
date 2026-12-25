@@ -77,7 +77,7 @@ export function LastRunCard({ card, running, since, launching, unlanded = 0, onC
       ? `Reopened with the same seats and their context${withCarries}.`
       : null
     : blocked
-      ? `Can’t continue: ${blocked}. Start a new goal instead.`
+      ? `Can’t continue: ${blocked}. Start a new fleet instead.`
       : `Reopens the same seats with their context${withCarries}.`;
   return (
     <section className="last-run" aria-label={running ? "Running now" : "Last goal"}>
@@ -86,7 +86,7 @@ export function LastRunCard({ card, running, since, launching, unlanded = 0, onC
         <span className="last-run__meta">{meta}</span>
       </div>
       {card.handoff && (
-        <p className="last-run__handoff">
+        <p className="last-run__handoff" title={card.handoff}>
           <span className="last-run__who">orch:</span> {card.handoff}
         </p>
       )}
@@ -123,7 +123,7 @@ export function LastRunCard({ card, running, since, launching, unlanded = 0, onC
               <>
                 {!blocked && (
                   <button className="btn btn--accent" onClick={onContinue} disabled={launching}>
-                    Continue this goal
+                    Continue this fleet
                   </button>
                 )}
                 {!blocked && unlanded > 0 && onReview && (
@@ -132,7 +132,7 @@ export function LastRunCard({ card, running, since, launching, unlanded = 0, onC
                   </button>
                 )}
                 <button className="btn" onClick={onNewGoal} disabled={launching}>
-                  New goal
+                  New fleet
                 </button>
                 {onReview && (
                   <button className="btn-link" onClick={onReview}>

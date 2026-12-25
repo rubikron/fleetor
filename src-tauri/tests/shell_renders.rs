@@ -33,10 +33,10 @@ fn the_sidebar_has_the_specs_rows_in_order() {
         ">Home<",
         ">New fleet<",
         "side__hair",
-        ">Goals<",
+        ">Fleets<",
         ">Now<",
         ">Config v1 cleanup<",
-        ">All goals<",
+        ">All fleets<",
         ">Views<",
         ">Tasks<",
         ">Feed<",
@@ -86,8 +86,8 @@ fn a_run_that_cannot_reopen_stays_one_line_with_its_reason_on_hover() {
 fn no_runs_means_no_all_runs_link() {
     let Some(all) = rendered() else { return };
     let rail = markup(&all, "rail_empty");
-    assert!(!rail.contains("All goals") && !rail.contains(">Now<"), "{rail}");
-    assert!(rail.contains(">No goals yet<"), "the prototype says so:\n{rail}");
+    assert!(!rail.contains("All fleets") && !rail.contains(">Now<"), "{rail}");
+    assert!(rail.contains(">No fleets yet<"), "the prototype says so:\n{rail}");
     for view in ["Feed", "Tasks", "Integration"] {
         assert!(!rail.contains(&format!(">{view}<")), "{view} before any run:\n{rail}");
     }
@@ -383,7 +383,7 @@ fn home_names_its_folder_and_goal_count() {
     let Some(all) = rendered() else { return };
     assert_eq!(
         all["home_meta"],
-        serde_json::json!(["~/code/analytics · 3 goals", null]),
+        serde_json::json!(["~/code/analytics · 3 fleets", null]),
         "a reopened run is the same goal"
     );
 }
@@ -519,8 +519,8 @@ fn the_feed_keeps_one_edge_and_a_narrow_panel_wraps_a_rows_buttons() {
         ".events-view > .inbox { padding-inline: 0; }",
         ".events-view > .composer { padding-inline: 1.3125rem; background: none; }",
         ".msg { background: var(--row); }",
-        ".composer__send:disabled { opacity: var(--disabled); }",
-        ".chat-input__send:disabled { background: var(--accent); color: var(--on-accent); opacity: var(--disabled);",
+        ".composer__send:disabled { background: var(--raised); color: var(--fg-mute); border-color: transparent; opacity: 1; }",
+        ".chat-input__send:disabled { background: var(--raised); color: var(--fg-mute); opacity: 1;",
         ".limitline { font-family: var(--sans); font-variant-numeric: tabular-nums; }",
         "@container (max-width: 36rem) { .ctop__seat { display: none; } }",
         ".overview { container-type: inline-size; }",

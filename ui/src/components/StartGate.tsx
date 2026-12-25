@@ -45,6 +45,7 @@ import { setupHint, type SeatRole, type SetupKey } from "../fleet/setupHint";
 import type { SetupsView } from "../fleet/types";
 import { SetupHintLine } from "./SetupHintLine";
 import { harnessName } from "../lib/names";
+import { Menu, type MenuOption } from "../ui/Menu";
 
 /// **What FLEETOR is and is not deciding about a model** (M16).
 ///
@@ -91,6 +92,32 @@ function optionLabel(offer: HarnessOffer): string {
 
 /// The models one seat may run: its harness's own list, off the wire. **No vendor
 /// name is written here**, which `tests/gate_pickers.rs` enforces.
+const PICK_SEP = "\u0001";
+export const seatValue = (seat: SeatChoice) => `${seat.harness}${PICK_SEP}${seat.model ?? ""}`;
+export function parseSeatValue(value: string): [string, string] {
+  const at = value.indexOf(PICK_SEP);
+  return [value.slice(0, at), value.slice(at + 1)];
+}
+
+/// One menu for a seat: each harness, then each of its models, so a pick is two clicks (D-315).
+/// A harness this machine cannot run stays listed, disabled, with the vendor's reason.
+export function seatMenuOptions(gate: GateState, seat?: SeatChoice, orchestrator = false): MenuOption[] {
+  const out: MenuOption[] = [];
+  const { harnesses } = gate;
+  for (const harness of harnesses) {
+    const name = harnessName(harness.name);
+    const group = optionLabel(harness);
+    const disabled = !canTakeASeat(harness) || (orchestrator && !harness.orchestrator);
+    const title = harness.reason ?? undefined;
+    out.push({ value: `${harness.name}${PICK_SEP}`, label: harness.models.length > 0 ? DEFAULT_YOUR_LOGIN : name, picked: name, group, disabled, title });
+    if (seat && seat.harness === harness.name && seat.model !== null && !harness.models.some((m) => m.slug === seat.model))
+      out.push({ value: `${harness.name}${PICK_SEP}${seat.model}`, label: seat.model, picked: `${name} · ${seat.model}`, group, title });
+    for (const m of harness.models)
+      out.push({ value: `${harness.name}${PICK_SEP}${m.slug}`, label: m.display_name, picked: `${name} · ${m.display_name}`, group, disabled, title });
+  }
+  return out;
+}
+
 function modelsFor(gate: GateState, seat: SeatChoice): ModelOffer[] {
   return offerFor(gate, seat.harness)?.models ?? [];
 }
@@ -118,6 +145,8 @@ export interface SeatRowProps {
   role?: SeatRole;
   /// The model field shows only when the operator asks for it (WP-43).
   showModel?: boolean;
+  /// One menu holds harness and model (D-315); the model field is not drawn.
+  combined?: boolean;
 }
 
 /// One seat's harness and model, with the harness's own facts beneath them.
@@ -141,6 +170,7 @@ export function SeatRow({
   onScoreboard,
   role = "worker",
   showModel = true,
+  combined = false,
 }: SeatRowProps) {
   const offer = offerFor(gate, seat.harness);
   const models = modelsFor(gate, seat);
@@ -152,6 +182,19 @@ export function SeatRow({
     <li className="seat-row">
       <span className="k">{label}</span>
       <div className="seat-row__controls">
+        {combined ? (
+          <Menu
+            className="seat-row__harness seat-row__pick"
+            label={label}
+            value={seatValue(seat)}
+            options={seatMenuOptions(gate, seat, orchestrator)}
+            onPick={(v) => {
+              const [harness, model] = parseSeatValue(v);
+              onHarness(harness);
+              onModel(model);
+            }}
+          />
+        ) : (
         <select
           className="seat-row__harness"
           aria-label={`${label} harness`}
@@ -176,7 +219,8 @@ export function SeatRow({
             </option>
           ))}
         </select>
-        {showModel && <div className="seat-row__field">
+        )}
+        {showModel && !combined && <div className="seat-row__field">
           {models.length > 0 ? (
             <select
               className="seat-row__model"

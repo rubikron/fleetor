@@ -49,8 +49,8 @@ fn the_card_draws_the_goal_as_its_sittings_and_leads_to_continue() {
     );
     assert!(!card.contains("receipts passed"), "counts are sentences, not tags: {card}");
     assert!(
-        card.contains("btn--accent\">Continue this goal</button>")
-            && card.contains(">New goal</button>")
+        card.contains("btn--accent\">Continue this fleet</button>")
+            && card.contains(">New fleet</button>")
     );
     assert!(!card.contains("Land sitting"), "nothing waits to land: {card}");
     assert!(!card.contains("Read the review"), "no review link until S6 can build one");
@@ -71,9 +71,9 @@ fn a_card_that_cannot_continue_says_why_and_offers_new_goal() {
     let Some(all) = rendered() else { return };
     let card = markup(&all, "blocked");
     assert!(card.contains("Can’t continue: worker-2’s session is no longer on disk"), "{card}");
-    assert!(card.contains("Start a new goal instead."), "{card}");
-    assert!(!card.contains("Continue this goal"), "Continue is hidden: {card}");
-    assert!(card.contains(">New goal</button>"), "{card}");
+    assert!(card.contains("Start a new fleet instead."), "{card}");
+    assert!(!card.contains("Continue this fleet"), "Continue is hidden: {card}");
+    assert!(card.contains(">New fleet</button>"), "{card}");
 }
 
 #[test]
@@ -91,7 +91,7 @@ fn a_running_fleet_only_offers_the_way_to_it() {
     );
     assert!(card.contains("Reopened with the same seats and their context"), "{card}");
     assert!(card.contains("Go to the fleet"), "{card}");
-    assert!(!card.contains("Continue this goal") && !card.contains("New goal"), "{card}");
+    assert!(!card.contains("Continue this fleet") && !card.contains("New fleet"), "{card}");
 }
 
 #[test]
@@ -111,10 +111,10 @@ fn a_history_row_that_cannot_reopen_offers_no_open() {
     let open = rows.iter().find(|r| r.contains("Fuzz target")).unwrap();
     assert!(open.contains(">Open<") && open.contains("3 done · 1 open · landed"), "{open}");
     assert!(
-        !open.contains(">Export<") && !open.contains(">Delete<"),
-        "Home's rows continue or open; managing a goal lives in All goals: {open}"
+        open.contains(">Export<") && open.contains(">Delete<"),
+        "Home's rows carry Export and Delete, as the prototype draws them (D-483): {open}"
     );
-    assert!(home.contains(">Delete this goal<"), "{home}");
+    assert!(home.contains(">Delete the last run<"), "{home}");
 }
 
 #[test]

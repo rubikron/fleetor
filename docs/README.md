@@ -90,6 +90,7 @@ Each is stamped with the Claude Code version it measured; re-measure on a CC upd
 | [`design/prototype.html`](./notes/design/prototype.html) | Every launch screen and state in dark and light, resizable and clickable; the visual spec (D-307) | hi-fi, 2026-12 |
 | [`design/review-brief.md`](./notes/design/review-brief.md) | What a design-review agent checks in a UI PR, and how it reports (D-308) | brief, 2026-12 |
 | [`design/receipt-card.html`](./notes/design/receipt-card.html) | The shareable task and run receipt cards and their rules (L12) | design, 2026-12 |
+| [`design/fleet-messages-mockup.html`](./notes/design/fleet-messages-mockup.html) | Seats' messages in a chat: outlined cards, fact rows, folded bursts, against the old bubbles (D-317) | mockup, 2026-12 |
 | [`checkpoint-2026-12-05.html`](./notes/checkpoint-2026-12-05.html) | Release checkpoint: problems solved, harness parity, beta and public blockers, security issues, roadmap state (D-227, D-228) | snapshot, 2026-12-05 |
 | [`beta-stress-test.md`](./notes/beta-stress-test.md) | What to break before the first beta tester: core loop, harness parity, safety, resilience, views | checklist, 2026-12-05 |
 | [`sandbox-spike-notes.md`](./notes/sandbox-spike-notes.md) | Whether a macOS profile around a worker can block its keychain read and limit hosts (D-228, #92) | macOS 27.0.1, CC 2.1.337 |

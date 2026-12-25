@@ -44,7 +44,8 @@ fn ready_names_the_folder_and_says_what_start_does() {
     assert!(m.contains("main</span>") && m.contains("a3f9c21</span>"), "{m}");
     assert!(m.contains("Orch and three workers start in their own clone"), "{m}");
     assert!(
-        m.contains("workers on alpha-cli. orch adds or suspends seats as the work needs, up to 8."),
+        m.contains(">workers on</span>")
+            && m.contains("orch adds or suspends seats as the work needs, up to 8."),
         "{m}"
     );
     assert!(!start_tag(&m).contains("disabled"), "{m}");
@@ -57,7 +58,7 @@ fn a_dirty_folder_gets_the_plain_note_and_still_starts() {
     let Some(all) = rendered() else { return };
     let m = markup(&all, "dirty");
     assert!(
-        m.contains("<b>2 uncommitted changes</b> stay in this folder. The fleet starts from your last commit <code>a3f9c21</code>."),
+        m.contains("This folder has 2 uncommitted changes. The fleet starts from your last commit <code>a3f9c21</code>; your edits stay here."),
         "{m}"
     );
     assert!(!start_tag(&m).contains("disabled"), "not a blocker:\n{m}");
@@ -144,6 +145,6 @@ fn the_worker_stepper_runs_to_the_seat_ceiling() {
 fn new_fleet_names_harnesses_by_their_display_names() {
     let Some(all) = rendered() else { return };
     let m = markup(&all, "claude");
-    assert!(m.contains("worker on Claude Code. orch adds"), "{m}");
+    assert!(m.contains(">worker on</span>") && m.contains(">Claude Code<"), "{m}");
     assert!(!m.contains(">claude-code<"), "a harness id leaks:\n{m}");
 }
