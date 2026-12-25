@@ -484,8 +484,14 @@ document.addEventListener("DOMContentLoaded", () => {
     // A returning user lands on Home's card (D-445); New fleet opens New fleet.
     await until(() => document.querySelector(".returning-home .last-run"), "Home's last-run card");
     const home = view.startsWith("returning") && view !== "returning-running";
+    // `rowdelete=1`: the delete ask on Home's first other-fleet row (D-483).
+    if (q.get("rowdelete")) {
+      byText(".history-row__quiet button", "Delete").click();
+      await until(() => document.querySelector(".history-row--confirm .delete-confirm"), "the row's delete ask");
+      await wait(800);
+    }
     if (view === "returning-delete-last") {
-      byText(".returning-home__delete-last button", "Delete this fleet").click();
+      byText(".returning-home__delete-last button", "Delete the last run").click();
       await until(() => document.querySelector(".returning-home > .delete-confirm .delete-confirm__kept"), "the delete ask");
     }
     if (view === "continue-draft") {

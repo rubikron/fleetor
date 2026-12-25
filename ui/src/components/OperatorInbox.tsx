@@ -21,7 +21,7 @@ export function OperatorInbox({ messages }: OperatorInboxProps) {
     <section className="inbox">
       <header className="inbox__head">
         <span className="inbox__title">
-          Inbox · addressed to <span className="mono">{OPERATOR}</span>
+          Inbox · addressed to {OPERATOR}
         </span>
         <span className="grow" style={{ flex: "1 1 auto" }} />
         <span className="mono text-mute">{messages.length}</span>
@@ -35,7 +35,7 @@ export function OperatorInbox({ messages }: OperatorInboxProps) {
         <ul className="inbox__list">
           {messages.map((m) => (
             <li className="inbox__item" key={m.id}>
-              <span className="mono inbox__from">{m.from}</span>
+              <span className="inbox__from">{m.from}</span>
               {/* The word is `recorded` and it is stated on every row, not
                   inferred from its absence: the human has no terminal, so no
                   pty took these bytes and none of them is `accepted`. */}

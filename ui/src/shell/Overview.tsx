@@ -363,7 +363,7 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, ga
           );
         })}
       </ul>
-      <p className="seats__note">orch adds seats as the work needs them and suspends them when it is done, up to 8.</p>
+      <p className="seats__note">orch adds and suspends seats as the work needs, up to 8. Each seat writes only in its own worktree and reaches only your allowed hosts.</p>
     </section>
   );
 }
