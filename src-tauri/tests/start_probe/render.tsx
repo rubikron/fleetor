@@ -1,8 +1,8 @@
-// The render probe behind `tests/start_panel_renders.rs` (WP-43, D-360, D-362). It mounts
-// the real `StartPanel` in each first-screen state and prints the markup; it asserts nothing.
+// The render probe behind `tests/start_panel_renders.rs` (WP-43, D-307). It mounts the real
+// New fleet dialog in each state and prints the markup; it asserts nothing.
 
 import { renderToStaticMarkup } from "react-dom/server";
-import { FleetSheet, StartPanel, whyFor, type StartPanelProps } from "../../../ui/src/components/Homepage";
+import { NewFleetDialog, whyFor, type NewFleetDialogProps } from "../../../ui/src/components/NewFleet";
 import type { SeatPickers } from "../../../ui/src/ui/useSeatPickers";
 import type { FleetConfig, GateState, HarnessOffer } from "../../../ui/src/fleet/types";
 
@@ -66,50 +66,46 @@ const config = (over: Partial<FleetConfig>): FleetConfig => ({
 });
 
 const noop = () => {};
-const panel = (over: Partial<StartPanelProps>) =>
+const pickers = { picks: {}, loading: false, setWorkerCount: noop, chooseHarness: noop, chooseModel: noop, recheck: noop, rechecking: false } as unknown as SeatPickers;
+const dialog = (over: Partial<NewFleetDialogProps>) =>
   renderToStaticMarkup(
-    <StartPanel
-      config={null}
+    <NewFleetDialog
+      config={config({})}
       gate={GATE}
-      loading={false}
-      launching={false}
+      pickers={pickers}
+      setups={null}
+      network={{ hosts: [], error: null, push: noop }}
+      limits={{ spend_usd: 25, time_min: 240, attempts: 3 }}
+      onLimits={noop}
+      folderError={null}
       errors={[]}
+      launching={false}
       onChoose={noop}
       onNew={noop}
-      onChange={noop}
       onStart={noop}
-      onRecheck={noop}
-      rechecking={false}
+      onClose={noop}
       {...over}
     />,
   );
-
-const pickers = { picks: {}, setWorkerCount: noop, chooseHarness: noop, chooseModel: noop, recheck: noop, rechecking: false } as unknown as SeatPickers;
-const sheet = (workers: number) =>
-  renderToStaticMarkup(
-    <FleetSheet
-      gate={{ ...GATE, seats: { orch: seat, workers: Array.from({ length: workers }, () => seat) } }}
-      network={{ hosts: [], error: null, push: noop }}
-      pickers={pickers}
-      setups={null}
-      onClose={noop}
-    />,
-  );
+const workers = (n: number): GateState => ({ ...GATE, seats: { orch: seat, workers: Array.from({ length: n }, () => seat) } });
 
 process.stdout.write(
   JSON.stringify(
     {
-      no_folder: panel({ config: config({ target_path: "", branch: "" }) }),
-      ready: panel({ config: config({}) }),
-      dirty: panel({ config: config({ dirty: 2 }) }),
-      none_installed: panel({ config: config({}), gate: GATE_NONE }),
-      claude: panel({ config: config({}), gate: GATE_CLAUDE }),
-      with_sheet: panel({ config: config({}), sheet: <section className="probe-sheet">seats</section> }),
+      ready: dialog({}),
+      dirty: dialog({ config: config({ dirty: 2 }) }),
+      advanced: dialog({ advanced: true, network: { hosts: ["docs.rs"], error: null, push: noop } }),
+      nocli: dialog({ gate: GATE_NONE }),
+      starting: dialog({ launching: true }),
+      folderr: dialog({ folderError: "That folder isn't a git repository." }),
+      nofolder: dialog({ config: config({ target_path: "", branch: "", head: null }) }),
+      claude: dialog({ gate: GATE_CLAUDE, advanced: true }),
+      four: dialog({ gate: workers(4) }),
+      running: dialog({ running: 4 }),
+      eight: dialog({ gate: workers(8) }),
       why_kept: whyFor({ harness: "alpha-cli", model: null, why: "spread across your plans" }, seat) ?? "",
       why_changed: whyFor({ harness: "beta-cli", model: null, why: "spread across your plans" }, seat) ?? "",
       why_none: whyFor(undefined, seat) ?? "(none)",
-      sheet_four: sheet(4),
-      sheet_eight: sheet(8),
     },
     null,
     2,

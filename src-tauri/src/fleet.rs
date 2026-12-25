@@ -1209,8 +1209,14 @@ fn parse_target(text: &str) -> Result<Option<PathBuf>, String> {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum LaunchSource {
-    Fresh,
-    Reopen { id: String },
+    /// `label` names the run from the start; without one it is named from its log.
+    Fresh {
+        #[serde(default)]
+        label: Option<String>,
+    },
+    Reopen {
+        id: String,
+    },
 }
 
 /// Why a launch brought no fleet up. `torn_down` is false for a refusal at the
@@ -1242,6 +1248,7 @@ struct LaunchPlan {
     seats: FleetSeats,
     /// The run to reopen and the target it recorded. `None` on a fresh launch.
     reopen: Option<(String, Option<PathBuf>)>,
+    label: Option<String>,
     probe_notices: Vec<(NoticeLevel, String)>,
 }
 
@@ -1344,7 +1351,7 @@ fn verdict(
     let cannot_open =
         |id: &str, why: String| format!("\u{201c}{id}\u{201d} can\u{2019}t be opened: {why}");
     let reopen = match source {
-        LaunchSource::Fresh => None,
+        LaunchSource::Fresh { .. } => None,
         LaunchSource::Reopen { id } => {
             if let Some(why) = runs::reopen_blocker_for(&runs_dir, id) {
                 return Err(cannot_open(id, why));
@@ -1375,11 +1382,22 @@ fn verdict(
     let start = StartVerdict::for_seats(&seats, &readings, model_fallbacks, offer);
     if let Some(why) = start.why_it_will_not_start() {
         return Err(match source {
-            LaunchSource::Fresh => why,
+            LaunchSource::Fresh { .. } => why,
             LaunchSource::Reopen { id } => cannot_open(id, why),
         });
     }
-    Ok(LaunchPlan { seats, reopen: reopen.map(|(id, target, _)| (id, target)), probe_notices })
+    let label = match source {
+        LaunchSource::Fresh { label } => {
+            label.as_deref().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string)
+        }
+        LaunchSource::Reopen { .. } => None,
+    };
+    Ok(LaunchPlan {
+        seats,
+        reopen: reopen.map(|(id, target, _)| (id, target)),
+        label,
+        probe_notices,
+    })
 }
 
 /// Kill every pane and drop the live fleet, which closes its store and frees
@@ -1512,6 +1530,9 @@ fn build(
     if reopened.is_none() && !gate.from_spec.load(Ordering::Relaxed) {
         let picked = gate.picks.lock().map(|p| p.clone()).unwrap_or_default();
         runs::record_picked(&dir, picked);
+    }
+    if let Some(label) = &plan.label {
+        runs::record_label(&dir, label);
     }
     context.sessions = sessions.clone();
     // A pure function of the target (R26): the spawn path renders briefs from a
@@ -2055,6 +2076,12 @@ pub fn fleet_set_limits(
         live.wake.notify_one();
     }
     Ok(())
+}
+
+/// How many package-registry hosts every worker may reach by default (D-233), for New fleet.
+#[tauri::command]
+pub fn fleet_worker_hosts() -> usize {
+    crate::guardrail::WORKER_HOSTS.len()
 }
 
 /// The next fleet's extra worker hosts (D-263): read, or replace with `hosts`. Each is a
@@ -4300,7 +4327,7 @@ mod tests {
         seats.workers[1] = None;
         seats.workers[2].as_mut().unwrap().model = Some("claude-opus-4".into());
         bench.gate.store_seats(seats);
-        let snap = bench.launch(LaunchSource::Fresh).expect("a fresh launch");
+        let snap = bench.launch(LaunchSource::Fresh { label: None }).expect("a fresh launch");
         assert_eq!(snap.seats, ["orch", "worker-1", "worker-3"]);
         assert!(snap.off.contains(&"worker-2".to_string()));
 
@@ -4412,7 +4439,8 @@ mod tests {
         }
 
         fn fresh(&self) {
-            self.launch(LaunchSource::Fresh).expect("a fresh launch on a logged-in machine");
+            self.launch(LaunchSource::Fresh { label: None })
+                .expect("a fresh launch on a logged-in machine");
         }
 
         fn reopen(&self, id: &str) -> Result<BootSnapshot, LaunchFailure> {
@@ -4819,7 +4847,7 @@ mod tests {
         );
 
         let held = runs::hold_finishes();
-        bench.launch_unsettled(LaunchSource::Fresh).expect("a second fleet");
+        bench.launch_unsettled(LaunchSource::Fresh { label: None }).expect("a second fleet");
         let (second, _) = bench.ids();
         assert_eq!(
             rows(),
@@ -4877,8 +4905,9 @@ mod tests {
             "claude-code",
             LoginState::NoCredential { summary: "records no login".into(), provider_key: None },
         )]);
-        let logged_out =
-            bench.launch(LaunchSource::Fresh).expect_err("a logged-out fleet may not start");
+        let logged_out = bench
+            .launch(LaunchSource::Fresh { label: None })
+            .expect_err("a logged-out fleet may not start");
         assert!(
             !logged_out.torn_down && logged_out.reason.contains("records no login"),
             "{logged_out:?}"
@@ -5009,6 +5038,27 @@ mod tests {
             .unwrap()
             .success();
         assert!(ok, "{want} exists in {clone}");
+    }
+
+    #[test]
+    fn a_name_given_at_new_fleet_labels_the_run_live_and_archived() {
+        let bench = Bench::new("named-run");
+        bench
+            .launch(LaunchSource::Fresh { label: Some("  checkout flow ".into()) })
+            .expect("a fresh launch");
+        let (run, _) = bench.ids();
+        let shell = bench.layout.shell();
+        let live = runs::list_all(&shell, &bench.runs_dir(), Some(0));
+        assert_eq!(
+            live.iter().find(|r| r.id == run).map(|r| r.label.as_str()),
+            Some("checkout flow")
+        );
+        bench.fresh();
+        let archived = runs::list(&bench.runs_dir());
+        assert_eq!(
+            archived.iter().find(|r| r.id == run).map(|r| r.label.as_str()),
+            Some("checkout flow")
+        );
     }
 
     /// **Rapid relaunches each archive cleanly** (story 36): one self-contained

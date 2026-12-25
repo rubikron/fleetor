@@ -52,13 +52,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const taskSet = () => (view === "tasks-empty" ? fx.tasksEmpty : fx.tasks);
 
+  // `view=first&nf=<state>`: a first launch, New fleet in one of the spec's states (D-307).
+  const nf = view === "first" ? q.get("nf") || "ready" : null;
+  const gate = () =>
+    nf === "nocli" ? { ...fx.gate, harnesses: fx.gate.harnesses.map((h) => ({ ...h, status: "not-installed", models: [] })) } : fx.gate;
   const answers = {
     fleet_config: () => fx.config,
-    fleet_next_config: () => fx.config,
-    fleet_gate: () => fx.gate,
+    fleet_next_config: () =>
+      nf === "nofolder" ? { ...fx.config, target: "", target_path: "", branch: "", head: null } : nf ? { ...fx.config, dirty: 2, head: "a1b2c3d" } : fx.config,
+    fleet_gate: () => gate(),
     fleet_gate_limits: () => ({ spend_usd: 25, time_min: 240, attempts: 3 }),
-    fleet_set_seats: (a) => (a && a.seats ? { ...fx.gate, seats: a.seats } : fx.gate),
-    fleet_pick_target: () => null,
+    fleet_set_seats: (a) => (a && a.seats ? { ...gate(), seats: a.seats } : gate()),
+    fleet_pick_target: () => {
+      if (nf === "folderr") throw "That folder isn’t a git repository.";
+      return null;
+    },
     fleet_set_target: (a) => a.path,
     fleet_roster: () => fx.roster,
     fleet_attention: () =>
@@ -78,6 +86,8 @@ document.addEventListener("DOMContentLoaded", () => {
       return { latest_seq: fx.feed.length, off: [], seats: ["orch", "worker-1", "worker-2", "worker-3", "worker-4"], events: fx.feed };
     },
     fleet_launch: () => {
+      if (nf === "starting") return new Promise(() => {});
+      if (nf === "launcherr") throw { reason: "worker-2: codex is not logged in on this machine", torn_down: false };
       setTimeout(() => {
         for (const e of fx.feed) emit("fleet://event", e);
         for (const e of taskSet().events) emit("fleet://task", e);
@@ -106,7 +116,7 @@ document.addEventListener("DOMContentLoaded", () => {
     standing_orders_list: () => fx.standing,
     standing_order_add: (a) => ({ id: "so-2", text: a.text, check: a.check, from_run: "r", at: 0 }),
     runs_list: () => {
-      const runs = q.get("norun") ? [] : launched ? fx.runs : fx.runs.filter((r) => r.state !== "running");
+      const runs = q.get("norun") || nf ? [] : launched ? fx.runs : fx.runs.filter((r) => r.state !== "running");
       return view === "history-closed"
         ? runs.filter((r) => r.state !== "running").map((r) => ({ ...r, cannot_reopen: r.cannot_reopen || "made before fleets had their own copy of the repo" }))
         : runs;
@@ -168,7 +178,8 @@ document.addEventListener("DOMContentLoaded", () => {
     },
     worktree_docs: () => [{ path: "notes/pdf-export.md", kind: "md", modified_ms: Date.now() - 600000, size: 800 }],
     worktree_doc: () => "# PDF export\n\nThe button calls `GET /invoices/:id/pdf` and disables itself while the request runs.\n\n- streams the file\n- names it `invoice-<id>.pdf`",
-    fleet_gate_hosts: () => [],
+    fleet_gate_hosts: () => (nf === "hosts" ? ["docs.rs", "localhost"] : []),
+    fleet_worker_hosts: () => 11,
     fleet_seat_picks: () => ({}),
     needs_you_open: () => (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: 1 }] : []),
     needs_you_resolve: () => null,
@@ -343,7 +354,35 @@ document.addEventListener("DOMContentLoaded", () => {
       console.log("SHOT-READY");
       return;
     }
-    // A returning user lands on Home's card (D-445); New goal opens the start gate.
+    if (nf) {
+      await until(() => document.querySelector(".nf"), "New fleet");
+      if (nf === "nocli") await until(() => document.querySelector(".nf__empty"), "the no-CLI state");
+      else await until(() => document.querySelector(".nf__adv, .nf__start"), "the form");
+      if (["advanced", "models", "hosts"].includes(nf)) (await until(() => document.querySelector(".nf__adv"), "Advanced")).click();
+      if (nf === "models") (await until(() => byText(".nf__link", "Show models"), "Show models")).click();
+      if (nf === "hosts") await until(() => document.querySelector(".nf__hosts li"), "an added host");
+      if (nf === "model") {
+        (await until(() => document.querySelector('[aria-label="Show the model"]'), "the sliders")).click();
+        await until(() => document.querySelector('[aria-label="orch model"]'), "orch's model");
+      }
+      if (nf === "launcherr") {
+        (await until(() => document.querySelector(".nf__start:not([disabled])"), "Start")).click();
+        await until(() => document.querySelector(".nf__body .nf__err"), "the launch error");
+      }
+      if (nf === "folderr") {
+        (await until(() => document.querySelector('[aria-label="Choose a folder"]'), "the folder")).click();
+        await until(() => document.querySelector(".nf__err"), "the folder error");
+      }
+      if (nf === "starting") {
+        (await until(() => document.querySelector(".nf__start:not([disabled])"), "Start")).click();
+        await until(() => byText(".nf__start", "Starting…"), "Starting…");
+      }
+      await wait(1500);
+      if (unstubbed.size) console.error("SHOT-FAILED unstubbed " + [...unstubbed].join(","));
+      else console.log("SHOT-READY");
+      return;
+    }
+    // A returning user lands on Home's card (D-445); New goal opens New fleet.
     await until(() => document.querySelector(".returning-home .last-run"), "Home's last-run card");
     const home = view.startsWith("returning") && view !== "returning-running";
     if (view === "returning-delete-last") {
@@ -359,11 +398,10 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (!home) {
       byText(".last-run .btn", "New goal").click();
-      await until(() => document.querySelector(".homepage__start, .start__primary:not([disabled])"), "the start gate");
+      await until(() => document.querySelector(".nf__start:not([disabled])"), "New fleet");
     }
-    // `sheet=<n>` opens the fleet sheet behind "change" and steps the workers to n.
+    // `sheet=<n>` steps New fleet's workers to n.
     if (q.get("sheet")) {
-      (await until(() => byText(".start__link", "change"), "the change link")).click();
       const want = Number(q.get("sheet"));
       for (let i = 0; i < 8; i++) {
         const plus = await until(() => document.querySelector('[aria-label="one more worker"]'), "the + button");
@@ -374,7 +412,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
     if (view !== "gate" && !home && !q.get("focus")) {
-      document.querySelector(".homepage__start, .start__primary").click();
+      document.querySelector(".nf__start").click();
       await until(() => document.querySelector(".terminal-host"), "launch");
       await wait(600);
       if (view === "returning-running") {
@@ -459,8 +497,8 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
     if (q.get("focus")) {
-      if (!document.querySelector(".start-sheet")) (await until(() => byText(".start__link", "change"), "the fleet's change link")).click();
-      (await until(() => document.querySelectorAll(".seat-row__hint-link")[1], "the gate hint link")).click();
+      (await until(() => document.querySelector('[aria-label="Show the model"]'), "the sliders")).click();
+      (await until(() => document.querySelector(".nf__orch-hint .seat-row__hint-link"), "orch's hint link")).click();
       await until(() => document.querySelector(".sb-chip--focus"), "the setup focus chip");
     }
     if (q.get("tab") === "teams") {
@@ -479,6 +517,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (q.get("stop")) {
       (await until(() => byText(".btn", "Stop fleet"), "Stop fleet")).click();
       await until(() => document.querySelector(".stop-confirm"), "the stop card");
+    }
+    // `&newfleet=1`: New fleet opened from the sidebar over a running fleet (D-307).
+    if (q.get("newfleet")) {
+      [...document.querySelectorAll(".side__row")].find((e) => e.textContent.trim() === "New fleet").click();
+      await until(() => document.querySelector(".nf__start:not([disabled])"), "New fleet over the fleet");
     }
     if (q.get("compose")) {
       (await until(() => document.querySelector(".seat-view .composer__input"), "the composer")).focus();

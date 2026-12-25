@@ -15,6 +15,7 @@ import { useRunReview } from "./fleet/useRunReview";
 import { TaskBoard } from "./components/TaskBoard";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { Homepage } from "./components/Homepage";
+import { NewFleet } from "./components/NewFleet";
 import { ReturningHome } from "./components/ReturningHome";
 import { continueRun } from "./fleet/continueRun";
 import { useLastRunCard } from "./fleet/useLastRunCard";
@@ -61,6 +62,7 @@ import {
   seatOp,
   sendAsOperator,
   setTerminalColors,
+  listRuns,
   stopFleet,
   takePendingLaunch,
   taskOp,
@@ -90,8 +92,8 @@ const entryLabel = (entry: SheetEntry): string =>
 export function App() {
   // The canvas. Always Home at launch: no fleet is running yet.
   const [view, setView] = useState<View>("home");
-  // New goal opens S4's start screen; Home from the rail, or a launch, comes back to the card.
-  const [startingNew, setStartingNew] = useState(false);
+  // New fleet (D-307): open on a first launch with no runs, and from the sidebar.
+  const [newFleet, setNewFleet] = useState(false);
   const sheets = useSheetStack();
   const activeDoc = sheets.docs.find((d) => d.id === sheets.active)?.entry;
   const reviewRun = activeDoc && activeDoc.kind !== "view" ? activeDoc.run : null;
@@ -229,7 +231,6 @@ export function App() {
   const onRail = useCallback(
     (next: View) => {
       if (next === "home" || next === "fleet") {
-        if (next === "home") setStartingNew(false);
         setView(next);
         showTab(null);
       } else {
@@ -268,7 +269,7 @@ export function App() {
         setOff(new Set(placed.off));
         setBootSeats(placed.seats);
         setStarted(true);
-        setStartingNew(false);
+        setNewFleet(false);
         return true;
       } catch (e) {
         setLaunchError((e as LaunchFailure).reason);
@@ -289,7 +290,7 @@ export function App() {
     [launch],
   );
   const lastCard = useLastRunCard(runs.runs);
-  const returning = !startingNew && lastCard !== null;
+  const returning = lastCard !== null;
 
   // Once the listeners are up: a fleet that is already running is reattached
   // (a webview reload, D-454); otherwise `--launch <spec>` runs the Start
@@ -309,6 +310,8 @@ export function App() {
       },
       pending: takePendingLaunch,
       launch: (source) => void launch(source),
+    }).then((how) => {
+      if (how === "idle") void listRuns().then((rows) => rows.length === 0 && setNewFleet(true)).catch(() => {});
     });
   }, [fleet.listening, launch, reattach]);
 
@@ -629,7 +632,7 @@ export function App() {
       launching={launching}
       error={launchError}
       onContinue={continueLineage}
-      onNewGoal={() => setStartingNew(true)}
+      onNewGoal={() => setNewFleet(true)}
       onShowFleet={() => onRail("fleet")}
       onReview={(id) => pushSheet({ kind: "review", run: id, label: lastCard?.label || id })}
     />
@@ -637,15 +640,9 @@ export function App() {
     <Homepage
       runs={runs}
       launching={launching}
-      launchError={launchError}
-      onStart={() => void launch({ kind: "fresh" })}
+      onNewFleet={() => setNewFleet(true)}
       onOpen={continueLineage}
       onShowFleet={() => onRail("fleet")}
-      onTargetChanged={fleet.refreshConfig}
-      onScoreboard={(key) => {
-        scoreboard.setFocus?.(key);
-        openSheet({ kind: "view", view: "scoreboard" });
-      }}
       fleet={started ? { ...cards, onOpen: jumpToPane } : null}
     />
   );
@@ -733,6 +730,25 @@ export function App() {
     <SheetsProvider value={sheets}>
       <div className="app">
         <ErrorBanner error={fleet.error} />
+        {newFleet && (
+          <NewFleet
+            running={started ? seats.length : null}
+            launching={launching}
+            launchError={launchError}
+            onStart={(label) => void launch({ kind: "fresh", label: label.trim() || undefined })}
+            onClose={() => setNewFleet(false)}
+            onTargetChanged={fleet.refreshConfig}
+            onOpenScoreboard={() => {
+              setNewFleet(false);
+              openSheet({ kind: "view", view: "scoreboard" });
+            }}
+            onScoreboard={(key) => {
+              setNewFleet(false);
+              scoreboard.setFocus?.(key);
+              openSheet({ kind: "view", view: "scoreboard" });
+            }}
+          />
+        )}
         <Frame
           frame={frame}
           sidebar={
@@ -746,10 +762,7 @@ export function App() {
                 title: `${needs.length} waiting on you: ${needs.map((i) => (i.seat ? `${i.seat} ${i.kind}` : i.kind)).join(", ")}`,
               }}
               onHide={() => frame.toggle("sbOff")}
-              onNewFleet={() => {
-                onRail("home");
-                setStartingNew(true);
-              }}
+              onNewFleet={() => setNewFleet(true)}
               project={fleet.config?.target}
               runs={runs.runs}
               liveTitle={runTitle}
