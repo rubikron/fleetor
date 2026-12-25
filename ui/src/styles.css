@@ -12,6 +12,7 @@
   font-size: 18px; /* must equal ROOT_FONT_SIZE_PX in ui/zoomConstants.ts */
 
   --fg: #ededed;
+  --disabled: 0.45; /* a disabled control's opacity: about 3.9:1 on a row in both themes (D-464) */
   --fg-dim: #c2c2c2;
   --fg-mute: #a0a0a0; /* meta text: 4.5:1+ on background, row and hover (AA) */
 
@@ -123,6 +124,7 @@
   --term-bg: #f7f7f7;
 
   --fg: #1a1a1a;
+  --disabled: 0.55;
   --fg-dim: #4a4a4a;
   --fg-mute: #5f5f5f; /* meta text: 4.5:1+ on background, row and hover (AA) */
 
@@ -648,7 +650,7 @@ textarea {
   cursor: pointer;
 }
 .nf__ghost:hover:not(:disabled), .nf__ghost[aria-pressed="true"] { color: var(--fg); background: var(--hover); }
-.nf__ghost:disabled { opacity: 0.45; cursor: default; }
+.nf__ghost:disabled { opacity: var(--disabled); cursor: default; }
 .nf__x { margin-right: -0.4444rem; }
 .nf__g2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 0.7778rem; }
 /* The folder's path line spans the dialog; with Orch's model open it shares the row. */
@@ -862,7 +864,7 @@ button.nf__dd:hover:not(:disabled), label.nf__dd:hover { border-color: var(--bor
   cursor: pointer;
 }
 .nf__start:hover:not(:disabled) { opacity: 0.9; }
-.nf__start:disabled { opacity: 0.45; cursor: default; }
+.nf__start:disabled { opacity: var(--disabled); cursor: default; }
 .nf__start[aria-busy="true"]:disabled { opacity: 0.75; }
 .nf__kc { font: 0.6111rem var(--mono); border: 1px solid color-mix(in srgb, var(--on-accent) 30%, transparent); border-radius: 4px; padding: 1px 5px; }
 /* Focus is one ink ring: the border where a control has one, an outline where it has none. */
@@ -2431,7 +2433,7 @@ button.homepage__run:disabled { cursor: default; }
 .delete-confirm__actions button { height: var(--control-h); padding: 0 0.67rem; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: transparent; color: var(--fg); font: var(--t-small) var(--sans); cursor: pointer; }
 .delete-confirm__actions button:hover:not(:disabled) { background: var(--hover); }
 .delete-confirm__actions .delete-confirm__delete { color: var(--error); }
-.delete-confirm__actions button:disabled { opacity: 0.45; cursor: default; }
+.delete-confirm__actions button:disabled { opacity: var(--disabled); cursor: default; }
 .delete-confirm__kept, .delete-confirm__error { grid-column: 1; font-size: var(--t-label); }
 .delete-confirm__kept { color: var(--fg-mute); }
 .delete-confirm__kept label { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--fg-dim); white-space: nowrap; }
@@ -2481,7 +2483,7 @@ button.homepage__run:disabled { cursor: default; }
 .seg { display: inline-flex; flex: none; border: 1px solid var(--border); border-radius: 0.4rem; overflow: hidden; }
 .seg__opt { all: unset; padding: 0.13rem 0.6rem; font-size: 0.74rem; color: var(--fg-mute); cursor: pointer; }
 .seg__opt--on { background: var(--raised); color: var(--fg); }
-.seg__opt:disabled { opacity: 0.45; cursor: default; }
+.seg__opt:disabled { opacity: var(--disabled); cursor: default; }
 
 /* buttons: the prototype's .btn */
 .btn {
@@ -2498,7 +2500,7 @@ button.homepage__run:disabled { cursor: default; }
   white-space: nowrap;
   cursor: pointer;
 }
-.btn:disabled { opacity: 0.45; cursor: default; }
+.btn:disabled { opacity: var(--disabled); cursor: default; }
 .btn--quiet { background: transparent; }
 .btn--primary { background: var(--fg); border-color: var(--fg); color: var(--canvas); }
 
@@ -2712,7 +2714,7 @@ button.homepage__run:disabled { cursor: default; }
 .rv-btn { height: var(--control-h); padding: 0 var(--space-3); display: inline-flex; align-items: center; border-radius: var(--radius-sm); border: 1px solid var(--border-control); background: none; color: var(--fg); font: 0.7222rem var(--sans); white-space: nowrap; cursor: pointer; }
 .rv-btn:hover { background: var(--raised); }
 .rv-btn:focus-visible, .rv-link:focus-visible, .land__btn:focus-visible { outline: 1px solid var(--focus-ring); outline-offset: 2px; }
-.rv-btn:disabled { opacity: 0.45; cursor: default; }
+.rv-btn:disabled { opacity: var(--disabled); cursor: default; }
 .rv-btn--accent { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 500; }
 .rv-btn--accent:hover { background: var(--accent); opacity: 0.9; }
 .rv-note { padding: var(--space-5) var(--space-7); color: var(--fg-dim); margin: 0; }
@@ -2769,7 +2771,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .land__grow { flex: 1 1 auto; }
 .land__btn { flex: none; height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); font: 500 0.7222rem var(--sans); white-space: nowrap; cursor: pointer; }
 .land__btn:hover { opacity: 0.9; }
-.land__btn:disabled { opacity: 0.45; cursor: default; }
+.land__btn:disabled { opacity: var(--disabled); cursor: default; }
 .land__btn--quiet { background: none; border-color: var(--border-control); color: var(--fg); font-weight: 400; }
 .land__btn--quiet:hover { background: var(--raised); opacity: 1; }
 .land--refused .land__text > :first-child { color: var(--needs-you); }
@@ -2941,9 +2943,12 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 /* The first seat tab is pinned outside the scroller; the rest snap whole, with a fade at the strip's end. */
 .ctabs { padding: 0; }
 .ctabs__pin { flex: none; display: flex; padding-left: 0.78rem; box-shadow: 1px 0 0 var(--border); }
-.ctabs__scroll { position: relative; flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 0.11rem; padding: 0 0.78rem 0 0.22rem; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; scroll-padding-inline: 0.22rem 1.5rem; mask-image: linear-gradient(to right, var(--fg) calc(100% - 1.5rem), transparent); /* a mask reads alpha only */ }
+.ctabs__scroll { position: relative; flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 0.11rem; padding: 0 0.78rem 0 0.22rem; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; scroll-padding-inline: 0.22rem var(--tab-fade); --tab-fade: 2.5rem; }
 .ctabs__scroll > .ctab { scroll-snap-align: start; }
-.ctabs__scroll--left { mask-image: linear-gradient(to right, transparent, var(--fg) 1.5rem, var(--fg) calc(100% - 1.5rem), transparent); }
+/* a fade only on an edge with tabs past it, wide enough to read as "more" (D-464); a mask reads alpha only */
+.ctabs__scroll--left { mask-image: linear-gradient(to right, transparent, var(--fg) var(--tab-fade)); }
+.ctabs__scroll--right { mask-image: linear-gradient(to right, var(--fg) calc(100% - var(--tab-fade)), transparent); }
+.ctabs__scroll--left.ctabs__scroll--right { mask-image: linear-gradient(to right, transparent, var(--fg) var(--tab-fade), var(--fg) calc(100% - var(--tab-fade)), transparent); }
 
 /* The live bar's meta never gives way; a document's title holds to 60% and its meta gives way. */
 .ctop > .ctop__title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -3186,7 +3191,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
   outline: 1px solid var(--focus-ring);
   outline-offset: 2px;
 }
-:where(.btn, .ghost, .chat-input__send, .side__row):is(:disabled, [aria-disabled="true"]) { opacity: 0.45; cursor: default; }
+:where(.btn, .ghost, .chat-input__send, .side__row):is(:disabled, [aria-disabled="true"]) { opacity: var(--disabled); cursor: default; }
 [aria-busy="true"] { cursor: progress; }
 /* an action's result, as text in its row: success green, failure red with the reason */
 .act-result { display: block; font-size: var(--t-meta, 0.667rem); line-height: 1.4; margin-top: 0.111rem; }
@@ -3277,3 +3282,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .stop-confirm__title { font-size: var(--t-body); font-weight: 500; }
 .stop-confirm__body { font-size: var(--t-small); line-height: 1.4286; color: var(--fg-dim); }
 .stop-confirm__acts { align-self: flex-end; gap: var(--grid-1); }
+/* a tab with a count keeps the width of its label and two digits, so the tabs after it never move (D-464) */
+.ptab--counted { display: inline-grid; justify-items: center; }
+.ptab--counted > * { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 0.33rem; }
+.ptab__room { visibility: hidden; }

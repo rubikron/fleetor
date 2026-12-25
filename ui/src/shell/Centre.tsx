@@ -29,6 +29,12 @@ interface CentreTopProps {
   docSlot?: (el: HTMLElement | null) => void;
 }
 
+/// Fade each edge of the strip that has tabs past it (D-464).
+function edges(el: HTMLElement) {
+  el.classList.toggle("ctabs__scroll--left", el.scrollLeft > 0);
+  el.classList.toggle("ctabs__scroll--right", el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+}
+
 export function CentreTop({ title, id, actions, lead, trail, docSlot }: CentreTopProps) {
   return (
     <header className="ctop" data-tauri-drag-region="deep">
@@ -67,7 +73,7 @@ interface CentreTabsProps {
 }
 
 /// The strip's edge fade, in px (styles.css `.ctabs__scroll`).
-const FADE_PX = 28;
+const FADE_PX = 46; // --tab-fade (2.5rem) plus a pixel
 
 export function CentreTabs({
   seats,
@@ -90,7 +96,8 @@ export function CentreTabs({
     if (!el) return;
     const align = () => {
       const on = el.querySelector<HTMLElement>(".ctab--on");
-      if (!on) return;
+      // The pinned tab lives outside the strip: the edges still follow the overflow.
+      if (!on) return edges(el);
       let left = el.scrollLeft;
       if (on.offsetLeft < left) left = on.offsetLeft;
       else if (on.offsetLeft + on.offsetWidth + FADE_PX > left + el.clientWidth) left = on.offsetLeft + on.offsetWidth + FADE_PX - el.clientWidth;
@@ -104,7 +111,7 @@ export function CentreTabs({
       const room = target - (el.scrollWidth - el.clientWidth);
       if (room > 0) el.style.paddingRight = `${parseFloat(getComputedStyle(el).paddingRight) + room}px`;
       el.scrollLeft = target;
-      el.classList.toggle("ctabs__scroll--left", el.scrollLeft > 0);
+      edges(el);
     };
     align();
     const seen = new ResizeObserver(align);
@@ -135,7 +142,7 @@ export function CentreTabs({
       <div
         className="ctabs__scroll"
         ref={strip}
-        onScroll={(e) => e.currentTarget.classList.toggle("ctabs__scroll--left", e.currentTarget.scrollLeft > 0)}
+        onScroll={(e) => edges(e.currentTarget)}
       >
         {rest.map(seatTab)}
         {home && (
