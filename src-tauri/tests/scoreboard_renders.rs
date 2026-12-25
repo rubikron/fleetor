@@ -263,10 +263,10 @@ fn small_rows_never_rise_above_the_divider_under_any_sort() {
     }
 }
 
-/// **A filter with no rows says so in a dashed box and keeps the filters to change**, and
+/// **A filter with no rows says so and keeps the filters to change**, and
 /// the plain empty state does not claim a filter did it.
 #[test]
-fn an_empty_filter_result_says_so_and_keeps_the_chips() {
+fn an_empty_filter_result_says_so_and_keeps_the_filters() {
     let Some(all) = rendered() else { return };
     let html = markup(&all, "filteredEmpty");
     for needle in ["no runs match these filters", "class=\"sb-empty\"", "all repos", "harness-test"]
@@ -280,29 +280,32 @@ fn an_empty_filter_result_says_so_and_keeps_the_chips() {
     assert!(!markup(&all, "empty").contains("no runs match"), "no filter, no such claim");
 }
 
-/// **Repo and time chips list all and each repo seen, and mark the ones in force** (D-204).
+/// **Repo is a dropdown of all and each repo seen, Time a segmented control, and each
+/// marks the choice in force** (D-204, D-471).
 #[test]
 fn the_filters_list_every_repo_and_mark_the_active_ones() {
     let Some(all) = rendered() else { return };
     let html = markup(&all, "populated");
     for needle in [
-        "<span>Repo</span>",
+        "<span class=\"tasks__filter-label\">Repo</span>",
         ">Time</span>",
-        "<button type=\"button\" class=\"sb-chip is-on\" aria-pressed=\"true\">all repos</button>",
-        "aria-pressed=\"false\">dubhacks26</button>",
-        "aria-pressed=\"false\">harness-test</button>",
+        "<select aria-label=\"filter by repo\"><option value=\"\" selected=\"\">all repos</option>",
+        "<option value=\"dubhacks26\">dubhacks26</option>",
+        "<option value=\"harness-test\">harness-test</option>",
+        "<span class=\"task-tabs\" role=\"group\" aria-label=\"filter by time\">",
         "aria-pressed=\"true\">all</button>",
         "aria-pressed=\"false\">30d</button>",
         "aria-pressed=\"false\">7d</button>",
     ] {
         assert!(html.contains(needle), "the filters no longer render `{needle}`:\n{html}");
     }
+    assert!(!html.contains("sb-chip "), "no pill chips: {html}");
     let on = markup(&all, "filtered");
     assert!(
-        on.contains("class=\"sb-chip is-on\" aria-pressed=\"true\">harness-test</button>"),
+        on.contains("<option value=\"harness-test\" selected=\"\">harness-test</option>"),
         "{on}"
     );
-    assert!(on.contains("class=\"sb-chip is-on\" aria-pressed=\"true\">7d</button>"), "{on}");
+    assert!(on.contains("class=\"task-tab is-on\" aria-pressed=\"true\">7d</button>"), "{on}");
 }
 
 /// **Loading, nothing counted and a bad file are each said in words**, and a bad file

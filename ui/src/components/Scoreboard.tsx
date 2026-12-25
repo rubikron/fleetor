@@ -11,7 +11,7 @@ import { nextSort, sortRows, type Sort, type SortKey } from "../fleet/scoreboard
 import { sameSetup } from "../fleet/setupHint";
 import type { SetupDetail } from "../fleet/types";
 import { Drill } from "./ScoreboardDrill";
-import { duration } from "./taskKit";
+import { duration, Pick, Segmented } from "./taskKit";
 
 const keyOf = (r: SetupRow) => `${r.role}-${r.harness}-${r.model}`;
 
@@ -293,18 +293,19 @@ function Filters({
   focusChip?: boolean;
 }) {
   const { filter, setFilter } = state;
-  const chip = (on: boolean, label: string, pick: () => void) => (
-    <button key={label} type="button" className={`sb-chip ${on ? "is-on" : ""}`} aria-pressed={on} onClick={pick}>
-      {label}
-    </button>
-  );
+  const repoOptions: [string, string][] = [["", "all repos"], ...repos.map((r): [string, string] => [r, r])];
   return (
     <div className="sb-filters">
-      <span>Repo</span>
-      {chip(filter.repo === null, "all repos", () => setFilter({ repo: null }))}
-      {repos.map((r) => chip(filter.repo === r, r, () => setFilter({ repo: r })))}
-      <span className="sb-filters__gap">Time</span>
-      {TIMES.map((t) => chip(filter.days === t.days, t.label, () => setFilter({ days: t.days })))}
+      <Pick label="filter by repo" name="Repo" options={repoOptions} value={filter.repo ?? ""} onChange={(r) => setFilter({ repo: r || null })} />
+      <span className="sb-filters__time">
+        <span className="tasks__filter-label">Time</span>
+        <Segmented
+          label="filter by time"
+          options={TIMES.map((t): [string, string] => [t.label, t.label])}
+          value={TIMES.find((t) => t.days === filter.days)?.label ?? "all"}
+          onChange={(label) => setFilter({ days: TIMES.find((t) => t.label === label)?.days ?? null })}
+        />
+      </span>
       {focusChip && state.focus && state.setFocus && (
         <button
           type="button"

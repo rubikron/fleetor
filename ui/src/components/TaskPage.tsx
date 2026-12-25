@@ -283,7 +283,7 @@ function Criteria({ record }: { record: TaskRecord }) {
   )?.entry;
   const brief = claim?.entry === "taken-up" ? claim : undefined;
   const rows = [
-    ...(block.technical ?? []).map((item, i) => row("technical", <span className="mono">{item}</span>, added(item), `t${i}`)),
+    ...(block.technical ?? []).map((item, i) => row("technical", item, added(item), `t${i}`)),
     ...(task
       ? receipts.length > 0
         ? receipts.map((e) => {
