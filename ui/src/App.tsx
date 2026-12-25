@@ -395,6 +395,7 @@ export function App() {
     permission: (pane) => (attention.map[pane]?.state === "permission" ? (attention.map[pane]?.text ?? "") : undefined),
     now,
     onTerminal: openTerminal,
+    runStart: runs.runs.find((r) => r.state === "running")?.started_ms ?? undefined,
   };
   const taskRecords = useMemo(
     () => board.filter((r) => r.block.kind === "task" && r.status !== "dropped" && r.status !== "removed"),

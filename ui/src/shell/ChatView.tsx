@@ -311,6 +311,8 @@ interface ChatViewProps {
   onTerminal: () => void;
   /// S3's worktree viewer (D-264) mounts here.
   side?: ReactNode;
+  /// When this run started (D-483): an open turn older than this is the last run's.
+  runStart?: number;
 }
 
 /// Counts up live from the transcript's last change; never below zero.
@@ -322,10 +324,19 @@ function ThinkTimer({ since, at }: { since: number | null; at: number }) {
     return () => window.clearInterval(id);
   }, []);
   const elapsed = Math.max(0, now - (since ?? start));
-  return <span className="chat__think-timer mono">{(elapsed / 1000).toFixed(1)}s</span>;
+  return <span className="chat__think-timer mono">{elapsed < 60_000 ? `${(elapsed / 1000).toFixed(1)}s` : span(elapsed)}</span>;
 }
 
-export function ChatView({ items, empty, modifiedMs, permission, now, onTerminal, side }: ChatViewProps) {
+/// 42 s, 3 m 05 s, 1 h 04 m.
+function span(ms: number): string {
+  const s = Math.floor(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} m ${String(s % 60).padStart(2, "0")} s`;
+  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} m`;
+}
+
+export function ChatView({ items, empty, modifiedMs, permission, now, onTerminal, side, runStart }: ChatViewProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   useLayoutEffect(() => {
@@ -334,10 +345,12 @@ export function ChatView({ items, empty, modifiedMs, permission, now, onTerminal
   }, [items, permission]);
   const asking = [...items].reverse().find((i) => i.kind === "ask" && !i.done);
   const quietFor = modifiedMs === null ? 0 : now - modifiedMs;
-  const open = turnOpen(items);
+  // A reopened seat resumes its old transcript: a turn left open before this run started got no reply.
+  const unanswered = turnOpen(items) && runStart !== undefined && modifiedMs !== null && modifiedMs < runStart;
+  const open = turnOpen(items) && !unanswered;
   const quiet = !asking && permission === undefined && open && quietFor > QUIET_HINT_MS;
   const last = items[items.length - 1];
-  const thinking = open && !asking && permission === undefined && !(last?.kind === "tool" && !last.done);
+  const thinking = open && !quiet && !asking && permission === undefined && !(last?.kind === "tool" && !last.done);
   return (
     <div className={`chat${side ? " chat--with-side" : ""}`}>
       <div className="chat__main">
@@ -373,9 +386,10 @@ export function ChatView({ items, empty, modifiedMs, permission, now, onTerminal
                 </button>
               </div>
             )}
+            {unanswered && <p className="chat__unanswered">The last run ended before a reply. Send it again to ask.</p>}
             {quiet && (
               <div className="chat__banner" role="status">
-                <span>No update for {Math.floor(quietFor / 1000)} s. The terminal may show something chat can't.</span>
+                <span>No update for {span(quietFor)}. The terminal may show something chat can&apos;t.</span>
                 <button type="button" className="btn" onClick={onTerminal}>
                   Open terminal
                 </button>

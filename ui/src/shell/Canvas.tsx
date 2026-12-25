@@ -13,6 +13,8 @@ export interface PaneModes {
   now: number;
   /// Shows the seat's terminal in the bottom strip.
   onTerminal: (pane: PaneId) => void;
+  /// When this run started: a turn left open before it is the last run's, not this one's.
+  runStart?: number;
 }
 
 /// `label` is the composer's read-only seat line, e.g. "orch · Claude Code · opus".
@@ -45,6 +47,7 @@ function LiveSeat({ pane, modes, label, suspended }: { pane: PaneId; modes: Pane
           modifiedMs={chat.modifiedMs}
           permission={modes.permission(pane)}
           now={modes.now}
+          runStart={modes.runStart}
           onTerminal={() => modes.onTerminal(pane)}
         />
       )}

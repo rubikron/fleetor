@@ -54,3 +54,4 @@
 .chat-input__frame .chat-input__slash { position: absolute; left: 0; right: 0; bottom: calc(100% + 6rem / 18); max-height: calc(260rem / 18); }
 .chat-input__slash-name { flex: none; min-width: calc(110rem / 18); font-size: calc(12.5rem / 18); }
 .chat-input__slash-about { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fg-mute); }
+.chat__unanswered { margin: 0; font-size: calc(13rem / 18); color: var(--fg-mute); }

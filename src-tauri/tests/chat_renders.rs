@@ -76,6 +76,16 @@ fn a_quiet_open_turn_offers_the_terminal_and_never_claims_a_wait() {
     assert!(!markup(&all, "full").contains("No update"), "a finished turn shows the hint");
 }
 
+/// A reopened seat's old transcript ends on the operator's unanswered message: no
+/// Thinking and no wait, only that the last run ended before a reply (D-483).
+#[test]
+fn a_turn_left_open_by_the_last_run_is_not_thinking() {
+    let Some(all) = rendered() else { return };
+    let m = markup(&all, "reopened");
+    assert!(!m.contains(">Thinking<") && !m.contains("No update"), "{m}");
+    assert!(m.contains("The last run ended before a reply."), "{m}");
+}
+
 #[test]
 fn a_question_in_the_tui_is_said_plainly() {
     let Some(all) = rendered() else { return };
