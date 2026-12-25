@@ -1,5 +1,5 @@
-// The overview's two pictures (D-382): activity lanes answer "is it moving",
-// block tiles answer "how close is the goal". Ink only; coral means needs-you.
+// The panel's two pictures (D-382): activity lanes answer "is it moving", the Work
+// tab's blocks answer "how close is the goal" (D-310).
 
 import { Tip } from "./Tip";
 import { useEffect, useState } from "react";
@@ -140,6 +140,9 @@ interface Tile {
   state: TileState;
   owner?: PaneId;
   number?: number;
+  task?: TaskRecord;
+  /// The order block's kill criterion.
+  kill?: string;
 }
 
 const norm = (s: string) => s.trim().toLowerCase();
@@ -159,60 +162,101 @@ export function goalTiles(board: TaskRecord[], git: StageGit, order?: OrderView 
           return have === want || have.startsWith(want) || want.startsWith(have);
         });
         return task
-          ? { key: `b${i}`, name: b.outcome, state: tileState(task, git), owner: task.owner?.pane, number: task.number }
-          : { key: `b${i}`, name: b.outcome, state: "todo" as const };
+          ? { key: `b${i}`, name: b.outcome, state: tileState(task, git), owner: task.owner?.pane, number: task.number, task, kill: b.kill }
+          : { key: `b${i}`, name: b.outcome, state: "todo" as const, kill: b.kill };
       }),
     };
   }
   return {
     fromOrder: false,
-    tiles: tasks.map((r) => ({ key: `t${r.number}`, name: r.block.outcome, state: tileState(r, git), owner: r.owner?.pane, number: r.number })),
+    tiles: tasks.map((r) => ({ key: `t${r.number}`, name: r.block.outcome, state: tileState(r, git), owner: r.owner?.pane, number: r.number, task: r })),
   };
 }
 
-const hhmm = (ms: number) => {
-  const d = new Date(ms);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-};
+/// A task's receipts so far: the latest one, and how many failed.
+function receiptsOf(task?: TaskRecord) {
+  const all = (task?.chain ?? []).flatMap((e) => (e.entry.entry === "receipt" ? [e.entry] : []));
+  return { last: all[all.length - 1], failed: all.filter((r) => !r.accepted).length };
+}
 
+const None = () => <td className="wboard__wait">—</td>;
+
+/// The Work tab (D-310): each block against its owner, receipt, integration and trunk.
 export function GoalTiles({ board, git, hotSeats, onOpenTask, order }: GoalTilesProps) {
   const { tiles, fromOrder } = goalTiles(board, git, order);
   const goal = board.find((r) => r.block.kind === "goal" && r.status !== "removed");
   const intent = fromOrder ? (order?.intent.end_state ?? order?.intent.purpose) : goal?.block.outcome;
-  const accepted = tiles.filter((t) => t.state === "accepted").length;
-  const approvedAt = fromOrder && order?.approved ? ` · approved ${hhmm(order.approved.at)}` : "";
+  const rows = tiles.map((t) => {
+    const steps = t.task ? stageSteps(t.task, git) : [];
+    const lit = (key: string) => steps.some((s) => s.key === key && s.state !== "off");
+    return { ...t, ...receiptsOf(t.task), merged: lit("integration") || lit("trunk"), landed: lit("trunk") };
+  });
+  const count = (is: (r: (typeof rows)[number]) => boolean) => rows.filter(is).length;
+  const attempts = fromOrder ? order?.body.limits?.attempts : undefined;
+  const check = fromOrder ? order?.body.check : undefined;
+  if (rows.length === 0) return <p className="pbody__note">No tasks yet.</p>;
   return (
-    <section className="ov-section" aria-label="Goal">
-      <header className="ov-head">
-        <h2 className="ov-title">Goal</h2>
-        <span className="ov-count">
-          {accepted} of {tiles.length} {fromOrder ? "blocks " : ""}accepted{approvedAt}
-        </span>
-      </header>
-      {intent && <p className="goal__intent">{intent}</p>}
-      {tiles.length === 0 ? (
-        <p className="needs__calm">No tasks yet.</p>
-      ) : (
-        <ul className="tiles">
-          {tiles.map((t) => {
-            const hot = t.owner !== undefined && hotSeats.has(t.owner);
+    <section className="work" aria-label="Goal">
+      {intent && <p className="vh">{intent}</p>}
+      <p className="work__sum">
+        <b>
+          {count((r) => r.state === "accepted")} of {rows.length}
+        </b>{" "}
+        {fromOrder ? "blocks " : ""}accepted · <b>{count((r) => r.last?.accepted === true)}</b> receipts passed · <b>{count((r) => r.merged)}</b> in integration
+        {count((r) => r.landed) === 0 && " · your main unchanged until you land"}
+      </p>
+      <table className="wboard">
+        <thead>
+          <tr>
+            <th>Block</th>
+            <th>Owner</th>
+            <th>Receipt</th>
+            <th>Integration</th>
+            <th>Trunk</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const { number, last } = r;
+            const hot = r.owner !== undefined && hotSeats.has(r.owner);
             return (
-              <li key={t.key}>
-                <button
-                  type="button"
-                  className={`tile tile--${t.state}${hot ? " tile--hot" : ""}`}
-                  onClick={() => t.number !== undefined && onOpenTask(t.number)}
-                >
-                  <span className="tile__name">{t.name}</span>
-                  <span className="tile__meta">
-                    <span>{t.owner ?? "unclaimed"}</span>
-                    <span className={t.state === "accepted" ? undefined : "mono"}>{t.state === "accepted" ? "accepted" : t.number !== undefined ? `#${t.number}` : ""}</span>
-                  </span>
-                </button>
-              </li>
+              <tr key={r.key} className={`wblock wblock--${r.state}${hot ? " wblock--hot" : ""}`}>
+                <td>
+                  {number === undefined ? (
+                    <span className="wblock__name">{r.name}</span>
+                  ) : (
+                    <button type="button" className="wblock__name" onClick={() => onOpenTask(number)}>
+                      {r.name}
+                    </button>
+                  )}
+                  {r.kill && <span className="wboard__sub">kill: {r.kill}</span>}
+                </td>
+                {r.owner ? <td className="wboard__owner">{r.owner}</td> : <td className="wboard__wait">unclaimed</td>}
+                {last ? (
+                  <td className={last.accepted ? undefined : "wboard__bad"}>
+                    {last.status}
+                    {last.accepted
+                      ? last.commit && <span className="wboard__sub">{last.commit.slice(0, 7)}</span>
+                      : attempts !== undefined && (
+                          <span className="wboard__sub">
+                            attempt {r.failed} of {attempts}
+                          </span>
+                        )}
+                  </td>
+                ) : (
+                  <None />
+                )}
+                {r.merged ? <td>merged</td> : <None />}
+                {r.landed ? <td>landed</td> : r.merged ? <td className="wboard__wait">on Land</td> : <None />}
+              </tr>
             );
           })}
-        </ul>
+        </tbody>
+      </table>
+      {check && (
+        <p className="work__note">
+          The order&apos;s own check, <code>{check}</code>, runs on the integration branch before you land.
+        </p>
       )}
     </section>
   );

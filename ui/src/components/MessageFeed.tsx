@@ -102,14 +102,16 @@ function MessageRow({ row }: { row: Row }) {
   return (
     <article className={`msg ${row.fromOperator ? "msg--operator" : ""}`}>
       <header className="msg__head">
-        <span className="mono msg__from">{row.from}</span>
-        <span className="msg__arrow">→</span>
-        <span className="mono msg__to">
-          {row.broadcast ? `all (${row.to.length})` : row.to[0]}
+        <span className="msg__route">
+          <span className="mono msg__from">{row.from}</span>
+          <span className="msg__arrow">→</span>
+          <span className="mono msg__to">
+            {row.broadcast ? `all (${row.to.length})` : row.to[0]}
+          </span>
+          {row.broadcast && <span className="msg__tag">broadcast</span>}
         </span>
-        {row.broadcast && <span className="msg__tag">broadcast</span>}
         <span className="grow" style={{ flex: "1 1 auto" }} />
-        <span className="mono text-mute">{row.seq}</span>
+        <span className="mono text-mute msg__seq">{row.seq}</span>
       </header>
       <p className="msg__body">{row.body}</p>
       {/* "recorded", never "accepted": the human has no terminal, so no pty
@@ -139,12 +141,14 @@ function CommandRow({ event }: { event: CommandEvent }) {
   return (
     <article className="msg msg--command">
       <header className="msg__head">
-        <span className="mono msg__from">{event.from}</span>
-        <span className="msg__arrow">→</span>
-        <span className="mono msg__to">{event.to}</span>
-        <span className="msg__tag">command</span>
+        <span className="msg__route">
+          <span className="mono msg__from">{event.from}</span>
+          <span className="msg__arrow">→</span>
+          <span className="mono msg__to">{event.to}</span>
+          <span className="msg__tag">command</span>
+        </span>
         <span className="grow" style={{ flex: "1 1 auto" }} />
-        <span className="mono text-mute">{event.seq}</span>
+        <span className="mono text-mute msg__seq">{event.seq}</span>
       </header>
       <p className="mono msg__command">{event.command}</p>
       {/* The why is never collapsed or hidden. It is the record the whole verb
