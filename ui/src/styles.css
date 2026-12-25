@@ -3050,3 +3050,5 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .seat__word { font-size: var(--t-body); }
 .seat__sub { font: var(--t-meta) var(--sans); font-variant-numeric: tabular-nums; }
 .seats__note { margin: var(--grid-1) var(--grid-2) 0; font-size: var(--t-meta); }
+/* D-310: the attention colour is text on "Blocked" and the need count only, so seat tab names are neutral */
+.ctab--hot { color: var(--fg-dim); }

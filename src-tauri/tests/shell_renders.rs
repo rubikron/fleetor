@@ -423,6 +423,10 @@ fn a_suspended_seat_is_muted_and_suspend_asks_with_a_reason() {
         assert!(ask.contains(line), "the ask lost `{line}`:\n{ask}");
     }
     assert_eq!(all["totals_suspended"], "orch + 3 live · 1 suspended · 2 of 5 accepted");
+    assert!(
+        ask.find(">Keep it running<") < ask.find(">Suspend<"),
+        "the filled action is not last:\n{ask}"
+    );
 }
 
 #[test]
