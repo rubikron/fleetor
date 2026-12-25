@@ -61,6 +61,31 @@ document.addEventListener("DOMContentLoaded", () => {
   const nf = view === "first" ? q.get("nf") || "ready" : null;
   const gate = () =>
     nf === "nocli" ? { ...fx.gate, harnesses: fx.gate.harnesses.map((h) => ({ ...h, status: "not-installed", models: [] })) } : fx.gate;
+  const specChat = (pane, kind) => {
+    const tool = (id, name, what, failed) => [{ id, kind: "tool", name, what }, { id, kind: "tool_done", failed: !!failed, output: "" }];
+    const me = { id: "me", kind: "typed", text: "Let analysts export any report table to CSV, exactly the rows on screen." };
+    const work = [...tool("t1", "read", "src/reports/stream.ts"), ...tool("t2", "read", "src/reports/useReportRows.ts"), ...tool("t3", "ran", "npm test -- useReportRows"), ...tool("t4", "ran", "npm test -- stream", true)];
+    const items =
+      kind === "think"
+        ? [me, ...work]
+        : kind === "seat"
+          ? [
+              { id: "f", kind: "fleet", from: "orch", to_all: false, text: `${pane}, #14 is yours. Keep the writer separate so worker-4 isn't blocked.` },
+              { id: "a1", kind: "assistant", text: "Claimed #14. I'll touch `src/reports/stream.ts` and `tests/stream.test.ts`; worker-4 also declared `stream.ts`, so I'll keep to the writer and leave the reader to them." },
+              ...tool("s1", "read", "a"), ...tool("s2", "read", "b"), ...tool("s3", "read", "c"), ...tool("s4", "edited", "d"), ...tool("s5", "ran", "e", true),
+              { id: "a2", kind: "assistant", text: "Tables over 50k rows freeze the tab. I wrote up two options in `notes/large-exports.md` and asked orch which to take." },
+              { id: "d", kind: "divider", text: "Context compacted" },
+              { id: "q", kind: "ask", question: "codex hit its usage limit, which resets at 22:30." },
+            ]
+          : [
+              me,
+              { id: "a1", kind: "assistant", text: "Order approved. The workers claimed their blocks:\n\n| Block | Seat | Check |\n|---|---|---|\n| Visible rows | worker-1 | `npm test -- ReportTable` |\n| Large exports | worker-2 | `npm test -- stream` |\n| Export button | worker-3 | `npm test -- ExportButton` |\n| Filters respected | worker-1 | `npm test -- useReportRows` |\n\nI'm watching `src/reports/stream.ts`, which worker-2 and worker-4 both touch." },
+              ...work,
+              { id: "a2", kind: "assistant", text: "**worker-3's export button passed**, and its block is closed, so I suspended worker-3. worker-2 hit the codex limit; it resets at 22:30. I suggest:\n\n1. Hand **Large exports** to worker-4, which I added for it.\n2. Bring worker-2 back on review of `stream.ts` after the reset." },
+            ];
+    return { state: "page", reset: true, cursor: { file: pane + ".jsonl", offset: 1 }, modified_ms: Date.now() - 4100, items };
+  };
+
   const answers = {
     fleet_config: () => fx.config,
     fleet_next_config: () =>
@@ -203,6 +228,8 @@ document.addEventListener("DOMContentLoaded", () => {
       return null;
     },
     pane_chat: (a) => {
+      // `chat=run|think|seat`: the D-310 prototype's own chat words, to measure against it.
+      if (q.get("chat") && !a.cursor) return specChat(a.pane, q.get("chat"));
       // codex (worker-2) and opencode (worker-3) seats sit on a quiet open turn, so the hint shows.
       const quiet = a.pane === "worker-2" || a.pane === "worker-3";
       const modified = Date.now() - (quiet ? 62000 : 5000);
