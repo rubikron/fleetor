@@ -91,7 +91,9 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
           <button
             key={c.id}
             type="button"
-            className={c === item.choices[0] ? "btn btn--primary" : destructive(c.id) ? "btn btn--danger" : "btn"}
+            // A destructive choice is bordered with error text even when it comes first (D-312).
+            className={destructive(c.id) ? "btn btn--danger" : c === item.choices[0] ? "btn btn--primary" : "btn"}
+            data-main={c === item.choices[0] || undefined}
             data-destructive={destructive(c.id) || undefined}
             onClick={() => act.onResolve(item, c.id)}
           >

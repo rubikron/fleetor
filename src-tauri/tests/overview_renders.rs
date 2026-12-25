@@ -144,7 +144,7 @@ fn a_seat_row_is_three_two_line_columns_with_no_header() {
 fn the_first_choice_is_the_one_accent_action() {
     let Some(all) = rendered() else { return };
     let strip = markup(&all, "strip");
-    assert!(strip.contains("btn btn--primary\">Raise to $60<"), "{strip}");
+    assert!(strip.contains("btn btn--primary\" data-main=\"true\">Raise to $60<"), "{strip}");
     assert_eq!(strip.matches("btn--primary").count(), 1, "more than one main action:\n{strip}");
     assert!(
         strip.find(">Stop block 3<") < strip.find(">Raise to $60<"),
@@ -270,11 +270,20 @@ fn a_destructive_main_action_is_marked_so_enter_skips_it() {
     let Some(all) = rendered() else { return };
     let stop = markup(&all, "stop_first");
     assert!(
-        stop.contains("class=\"btn btn--primary\" data-destructive=\"true\">Stop block 3<"),
+        stop.contains(
+            "class=\"btn btn--danger\" data-main=\"true\" data-destructive=\"true\">Stop block 3<"
+        ),
         "{stop}"
     );
+    assert!(
+        !stop.contains("btn--primary"),
+        "no filled button beside a destructive main one: {stop}"
+    );
     let raise = markup(&all, "strip");
-    assert!(!raise.contains("data-destructive=\"true\">Raise"), "{raise}");
+    assert!(
+        raise.contains("class=\"btn btn--primary\" data-main=\"true\">Raise to $60<"),
+        "{raise}"
+    );
     let keys = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/src/shell/useRowKeys.ts"),
     )
