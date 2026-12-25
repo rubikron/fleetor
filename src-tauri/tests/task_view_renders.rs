@@ -58,7 +58,8 @@ fn the_list_groups_tasks_under_their_goal_and_each_row_answers_at_a_glance() {
 fn strip_of(markup: &str, number: &str) -> String {
     let row = rows(markup).into_iter().find(|r| r.contains(&format!(">#{number}<"))).unwrap();
     let from = row.find("class=\"stage-strip\"").expect("a stage strip");
-    format!("{}</span>", row[from..].split("</span></span></span>").next().unwrap())
+    // Each step sits in its tooltip's span (D-461), so the strip ends at four closings.
+    format!("{}</span>", row[from..].split("</span></span></span></span>").next().unwrap())
 }
 
 fn step<'a>(strip: &'a str, label: &str) -> &'a str {

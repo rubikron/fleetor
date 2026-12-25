@@ -206,14 +206,19 @@ export function ChatInput({ pane, label }: { pane: PaneId; label?: string }) {
         />
         <div className="chat-input__row">
           <span className="chat-input__seat">{label ?? pane}</span>
-          <button className="chat-input__send" type="submit" disabled={busy || !text.trim()} aria-label="Send">
+          <button className="chat-input__send" type="submit" disabled={busy || !text.trim()} aria-label={busy ? "Sending" : "Send"} aria-busy={busy || undefined}>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M8 13V3M4 7l4-4 4 4" />
             </svg>
           </button>
         </div>
       </div>
-      {note && <span className={`chat-input__note${note.ok ? "" : " chat-input__note--bad"}`}>{note.text}</span>}
+      {busy && <span className="chat-input__note act-result" role="status">Sending…</span>}
+      {!busy && note && (
+        <span className={`chat-input__note act-result ${note.ok ? "act-result--ok" : "act-result--bad"}`} role={note.ok ? "status" : "alert"}>
+          {note.text}
+        </span>
+      )}
     </form>
   );
 }

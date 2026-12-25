@@ -2,7 +2,7 @@
 // them the bottom strip with Terminal, Activity and Feed. Each owner mounts its
 // tab's body by id in App (`panelBodies`); the strip's bodies mount the same way.
 
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { FoldIcon } from "./Frame";
 
 export const PANEL_TABS = [
@@ -33,7 +33,35 @@ interface RightPanelProps {
   bodies: Record<PanelTabId, ReactNode>;
 }
 
+/// Rows that change above the view must not move it (D-461): WebKit has no CSS
+/// scroll anchoring, so the first visible row is kept at the same offset by hand.
+function useScrollAnchor() {
+  const ref = useRef<HTMLDivElement>(null);
+  const anchor = useRef<{ el: HTMLElement; top: number } | null>(null);
+  const remember = () => {
+    const box = ref.current;
+    if (!box || box.scrollTop === 0) {
+      anchor.current = null;
+      return;
+    }
+    const rows = box.querySelectorAll<HTMLElement>(".need, .seat, .ov-section");
+    const el = [...rows].find((r) => r.offsetTop + r.offsetHeight > box.scrollTop);
+    anchor.current = el ? { el, top: el.offsetTop - box.scrollTop } : null;
+  };
+  useLayoutEffect(() => {
+    const box = ref.current;
+    const a = anchor.current;
+    if (box && a && a.el.isConnected) {
+      const drift = a.el.offsetTop - box.scrollTop - a.top;
+      if (drift !== 0) box.scrollTop += drift;
+    }
+    remember();
+  });
+  return { ref, onScroll: remember };
+}
+
 export function RightPanel({ status, limits, tab, onTab, counts = {}, bodies }: RightPanelProps) {
+  const anchor = useScrollAnchor();
   return (
     <>
       <header className="rtop" data-tauri-drag-region="deep">
@@ -59,7 +87,7 @@ export function RightPanel({ status, limits, tab, onTab, counts = {}, bodies }: 
           );
         })}
       </div>
-      <div className="pbody" role="tabpanel" data-tab={tab}>
+      <div className="pbody" role="tabpanel" data-tab={tab} ref={anchor.ref} onScroll={anchor.onScroll}>
         {bodies[tab]}
       </div>
     </>

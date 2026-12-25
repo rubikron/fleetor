@@ -1,6 +1,7 @@
 // The overview's two pictures (D-382): activity lanes answer "is it moving",
 // block tiles answer "how close is the goal". Ink only; coral means needs-you.
 
+import { Tip } from "./Tip";
 import { useEffect, useState } from "react";
 import { fetchActivity, type Activity } from "../fleet/api";
 import { stageSteps, type StageGit } from "../fleet/stages";
@@ -90,13 +91,21 @@ export function ActivityLanes({ activity, seats, now }: { activity: Activity; se
   );
 }
 
+const BAND_WORD: Record<string, string> = { work: "working", idle: "idle", quiet: "quiet", hot: "needs you" };
+const clock = (ms: number) => {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
 function LaneRow({ seat, segments, x }: { seat: PaneId; segments: Segment[]; x: (t: number) => number }) {
   return (
     <>
       <span className="lanes__label">{seat}</span>
       <div className="lanes__lane" data-seat={seat}>
         {segments.map((s, i) => (
-          <i key={i} className={`lanes__band lanes__band--${s.band}`} style={{ left: pct(x(s.from)), width: pct(x(s.to) - x(s.from)) }} />
+          <Tip key={i} text={`${seat} · ${BAND_WORD[s.band] ?? s.band} · ${clock(s.from)}–${clock(s.to)}`} always>
+            <i className={`lanes__band lanes__band--${s.band}`} style={{ left: pct(x(s.from)), width: pct(x(s.to) - x(s.from)) }} />
+          </Tip>
         ))}
       </div>
     </>

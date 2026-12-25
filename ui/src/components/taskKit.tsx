@@ -1,5 +1,6 @@
 // Pieces shared by the Tasks list, the task page and the task forms.
 
+import { Tip } from "../shell/Tip";
 import { useEffect, useState, type ReactNode } from "react";
 import type { TaskRecord } from "../fleet/board";
 import { stageSteps, type StageGit } from "../fleet/stages";
@@ -98,7 +99,9 @@ export function Status({ status }: { status: TaskStatus }) {
   return <span className={`task__status task__status--${status}`}>{status}</span>;
 }
 
-/// The stage strip under a task's title (D-201).
+const STEP_WORD: Record<string, string> = { done: "done", on: "done", cur: "now", bad: "failed", failed: "failed", off: "not yet" };
+
+/// The stage strip under a task's title (D-201); each step names its state on hover (D-461).
 export function StageStrip({ record, git }: { record: TaskRecord; git: StageGit }) {
   const steps = stageSteps(record, git);
   return (
@@ -106,7 +109,9 @@ export function StageStrip({ record, git }: { record: TaskRecord; git: StageGit 
       {steps.map(({ key, label, state, cur }, i) => (
         <span key={key} className="stage-strip__item">
           {i > 0 && <span className="stage-strip__sep">›</span>}
-          <span className={`stage-strip__step is-${state}${cur ? " is-cur" : ""}`} title={label}>{label}</span>
+          <Tip text={`${label}: ${cur ? "now" : (STEP_WORD[state] ?? state)}`} always>
+            <span className={`stage-strip__step is-${state}${cur ? " is-cur" : ""}`}>{label}</span>
+          </Tip>
         </span>
       ))}
     </span>

@@ -16,6 +16,11 @@ document.addEventListener("DOMContentLoaded", () => {
   xhr.open("GET", "/__fixtures.json", false);
   xhr.send();
   const fx = JSON.parse(xhr.responseText);
+  // `calm=1`: no locally built Needs-you rows (questions, rate limits, plan caps), so only the hub's list decides.
+  if (new URLSearchParams(location.search).get("calm")) {
+    fx.feed = fx.feed.filter((e) => !(e.type === "message" && e.to === "operator"));
+    fx.attention = fx.attention.map((a) => (a.state === "rate-limited" ? { pane: a.pane, state: "working" } : a));
+  }
 
   const RealDate = Date;
   class FixedDate extends RealDate {
@@ -157,7 +162,11 @@ document.addEventListener("DOMContentLoaded", () => {
     pty_write: () => null,
     pty_resize: () => null,
     pty_kill: () => null,
-    fleet_stop: () => null,
+    // `stopfail=1`: Stop fails with the backend's reason (D-461).
+    fleet_stop: () => {
+      if (q.get("stopfail")) throw new Error("the hub did not answer the stop");
+      return null;
+    },
     fleet_order: () => {
       const blocks = [
         { outcome: "GET /invoices/:id/pdf returns a valid PDF" },
@@ -181,8 +190,17 @@ document.addEventListener("DOMContentLoaded", () => {
     fleet_gate_hosts: () => (nf === "hosts" ? ["docs.rs", "localhost"] : []),
     fleet_worker_hosts: () => 11,
     fleet_seat_picks: () => ({}),
-    needs_you_open: () => (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: 1 }] : []),
-    needs_you_resolve: () => null,
+    // `needs=hang`: the first fetch never answers, so the panel shows loading (D-461).
+    // `needs=fail`: the fetch is refused, so the panel shows the error row (D-461).
+    needs_you_open: () => q.get("needs") === "fail" ? Promise.reject(new Error("the hub socket is closed")) : q.get("needs") === "hang" ? new Promise(() => {}) : (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: 1 }] : []),
+    // `resolve=fail|hang`: a row's action fails with the hub's reason, or stays busy (D-461).
+    needs_you_resolve: () => {
+      if (q.get("resolve") === "fail") throw new Error("the cap was already raised");
+      if (q.get("resolve") === "hang") return new Promise(() => {});
+      // As the hub does: the resolved item leaves the open list.
+      setTimeout(() => emit("fleet://needs-you", []), 10);
+      return null;
+    },
     pane_chat: (a) => {
       // codex (worker-2) and opencode (worker-3) seats sit on a quiet open turn, so the hint shows.
       const quiet = a.pane === "worker-2" || a.pane === "worker-3";
@@ -237,7 +255,7 @@ document.addEventListener("DOMContentLoaded", () => {
     },
     fleet_plan_usage: () => [
       { harness: "claude-code", plan: "Claude Max", windows: [{ label: "5 h", used_percent: 82, resets_at_ms: null }], reached: false },
-      { harness: "codex", plan: "ChatGPT Pro", windows: [{ label: "5 h", used_percent: 100, resets_at_ms: Date.now() + 3600000 }], reached: true },
+      { harness: "codex", plan: "ChatGPT Pro", windows: [{ label: "5 h", used_percent: q.get("calm") ? 40 : 100, resets_at_ms: Date.now() + 3600000 }], reached: !q.get("calm") },
     ],
     fleet_activity: () => {
       const now = Date.now(), m = (n) => now - n * 60000;
@@ -545,6 +563,12 @@ document.addEventListener("DOMContentLoaded", () => {
     // `fold`, `sboff` and `rpoff` fold the strip and hide the side columns.
     // `suspendask=1` opens the shown worker's Suspend ask from the top bar (D-458).
     if (q.get("suspendask")) (await until(() => byText(".ctop .btn", "Suspend"), "the Suspend button")).click();
+    // D-461: `act=1` takes the first row's main action; `focusbtn=1` gives a row button keyboard focus;
+    // `tipfocus=1` focuses a seat's task so its tooltip shows; `stopgo=1` confirms Stop.
+    if (q.get("act")) (await until(() => document.querySelector(".need .btn--primary"), "a row's main action")).click();
+    if (q.get("focusbtn")) (await until(() => document.querySelector(".need .btn"), "a row button")).focus();
+    if (q.get("tipfocus")) (await until(() => document.querySelector(".seat__task:not(.seat__task--none)"), "a seat's task")).focus();
+    if (q.get("stopgo")) (await until(() => byText(".btn", "Stop and review"), "Stop and review")).click();
     if (q.get("ptab")) (await until(() => byText(".ptab", q.get("ptab")) || [...document.querySelectorAll(".ptab")].find((e) => e.textContent.startsWith(q.get("ptab"))), "the panel tab " + q.get("ptab"))).click();
     if (q.get("btab")) (await until(() => byText(".btab", q.get("btab")), "the strip tab " + q.get("btab"))).click();
     if (q.get("fold")) (await until(() => document.querySelector(".btabs .ghost"), "the fold chevron")).click();

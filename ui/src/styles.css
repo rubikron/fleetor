@@ -2498,11 +2498,9 @@ button.homepage__run:disabled { cursor: default; }
   white-space: nowrap;
   cursor: pointer;
 }
-.btn:hover:not(:disabled) { background: var(--hover); }
 .btn:disabled { opacity: 0.45; cursor: default; }
 .btn--quiet { background: transparent; }
 .btn--primary { background: var(--fg); border-color: var(--fg); color: var(--canvas); }
-.btn--primary:hover:not(:disabled) { background: var(--fg-dim); }
 
 /* full-view drill-ins (D-384) */
 .sheet { position: absolute; inset: 0; z-index: var(--z-sheet); display: flex; flex-direction: column; min-height: 0; background: var(--canvas); }
@@ -2689,7 +2687,7 @@ button.homepage__run:disabled { cursor: default; }
 .seat__harness { font: 0.71rem var(--mono); color: var(--fg-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seat__word { font-size: 0.81rem; color: var(--fg-dim); }
 .seat__word--hot { color: var(--needs-you); font-weight: 600; }
-.seat__task { all: unset; min-width: 0; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.seat__task { all: unset; border-radius: var(--radius-sm); min-width: 0; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .seat__task:hover { text-decoration: underline; }
 .seat__task--none { color: var(--fg-mute); cursor: default; }
 .seat__task--none:hover { text-decoration: none; }
@@ -2809,7 +2807,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 
 /* icon buttons: the spec's .ghost */
 .ghost { width: 1.444rem; height: 1.444rem; flex: none; display: inline-grid; place-items: center; padding: 0; border: 0; background: none; color: var(--fg-mute); border-radius: var(--radius-sm); cursor: pointer; }
-.ghost:hover { background: var(--raised); color: var(--fg); }
+.ghost:hover { color: var(--fg); }
 .ghost svg { width: 0.889rem; height: 0.889rem; }
 
 
@@ -2898,7 +2896,6 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .rail__wordmark em { font-style: normal; color: inherit; }
 .side__body { flex: 1; min-height: 0; overflow-y: auto; padding: 0.44rem; display: flex; flex-direction: column; gap: 1px; }
 .side__row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 0.56rem; height: 1.778rem; padding: 0 0.44rem; border-radius: var(--radius-sm); color: var(--fg); font-size: var(--t-small); white-space: nowrap; cursor: pointer; }
-.side__row:hover:not(:disabled) { background: var(--hover); }
 .side__row--on { background: var(--raised); }
 .side__row--mute { color: var(--fg-mute); }
 .side__row:disabled { cursor: default; }
@@ -2934,7 +2931,6 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .ctop__doc > .ctop__title { flex: 0 1 auto; min-width: 5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ctop__doc > .ctop__id { flex: 0 20 auto; min-width: 0; }
 .ctop .btn { height: var(--control-h); background: transparent; border: 1px solid var(--border-control); color: var(--fg); }
-.ctop .btn:hover:not(:disabled) { background: var(--raised); }
 
 
 /* the status row's limits, right-aligned in mono */
@@ -3080,9 +3076,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .need__why { font-size: 0.667rem; color: var(--fg-mute); }
 .need__acts { gap: 0.333rem; }
 .frame__panel .btn, .suspend-ask .btn { height: var(--control-h); padding: 0 0.556rem; background: transparent; border: 1px solid var(--border-control); color: var(--fg); font-size: var(--t-small); border-radius: var(--radius-sm); }
-.frame__panel .btn:hover:not(:disabled), .suspend-ask .btn:hover:not(:disabled) { background: var(--raised); }
 .frame__panel .btn--primary, .suspend-ask .btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 500; }
-.frame__panel .btn--primary:hover:not(:disabled) { background: var(--accent); opacity: 0.9; }
 .work-line { margin: 0; font-size: var(--t-small); color: var(--fg-dim); }
 .seat { grid-template-columns: minmax(0, 1fr) 7.4rem minmax(0, 1.2fr); gap: 0.556rem; align-items: start; padding: 0.5rem 0; border-radius: 0; border-top: 1px solid var(--border); font-size: var(--t-small); }
 .seat:hover { background: none; }
@@ -3138,7 +3132,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 
 /* ---- D-312: the accent fills the main action; destructive actions are error text ---- */
 .btn--primary, .task-btn--primary, .start__primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.btn--primary:hover:not(:disabled), .task-btn--primary:hover:not(:disabled), .start__primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--fg)); }
+.task-btn--primary:hover:not(:disabled), .start__primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--fg)); }
 .btn.btn--danger { color: var(--error); }
 
 /* ---- D-312: the overview is lists of identical rows on the 8px grid ---- */
@@ -3176,6 +3170,37 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 /* Mono is for numbers and ids only. */
 .side__totals-text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
 
+/* ---- interaction states, one rule set for every control on the running screen (D-461) ----
+   Hover fills with --hover (a filled button mixes toward ink), pressed is --active,
+   keyboard focus is a 1px accent outline 2px out, disabled is 0.45 and inert.
+   Only colour and opacity move, over --dur-base; reduced motion zeroes it. */
+:where(.btn, .seat__task, .ghost, .ctab, .ctab__open, .ctab__close, .ptab, .btab, .side__row, .seat, .ov-link, .btn-link, .chat-input__send, .chat__work-sum) {
+  transition: background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out);
+}
+:where(.btn, .ghost, .ctab, .ptab, .btab, .side__row, .seat, .ctab__close):hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { background-color: var(--hover); }
+:where(.btn--primary, .chat-input__send):hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { background-color: color-mix(in srgb, var(--accent) 86%, var(--fg)); }
+:where(.btn, .ghost, .ctab, .ptab, .btab, .side__row, .seat, .ctab__close):active:not(:disabled, [aria-disabled="true"]) { background-color: var(--active); }
+:where(.btn--primary, .chat-input__send):active:not(:disabled, [aria-disabled="true"]) { background-color: color-mix(in srgb, var(--accent) 74%, var(--fg)); }
+:where(.ov-link, .btn-link, .ctab__open, .chat__work-sum):hover { color: var(--fg); }
+:where(.btn, .seat__task, .ghost, .ctab, .ctab__open, .ctab__close, .ptab, .btab, .side__row, .seat, .ov-link, .btn-link, .chat-input__send, .chat__work-sum):focus-visible {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+:where(.btn, .ghost, .chat-input__send, .side__row):is(:disabled, [aria-disabled="true"]) { opacity: 0.45; cursor: default; }
+[aria-busy="true"] { cursor: progress; }
+/* an action's result, as text in its row: success green, failure red with the reason */
+.act-result { display: block; font-size: var(--t-meta, 0.667rem); line-height: 1.4; margin-top: 0.111rem; }
+.act-result--ok { color: var(--success); }
+.act-result--bad { color: var(--error); }
+/* tooltips (D-461) */
+.tip { display: contents; }
+.tip__box { position: fixed; z-index: 100; max-width: 22rem; padding: 0.222rem 0.444rem; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--fg); font-size: var(--t-meta, 0.667rem); line-height: 1.4; pointer-events: none; overflow-wrap: anywhere; }
+.need__hold { display: contents; border: 0; margin: 0; padding: 0; min-width: 0; }
+.need__busy { color: var(--fg-mute); }
+.need--done .need__what { color: var(--fg-mute); }
+.stop-confirm__error { grid-column: 1; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pbody { position: relative; } /* offsetTop of rows is measured from the panel body (D-461) */
 /* ---- The command palette (D-460): New fleet's dialog surface, rows of label and muted hint ---- */
 .cp-scrim {
   position: fixed;

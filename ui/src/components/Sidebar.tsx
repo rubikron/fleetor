@@ -8,6 +8,7 @@ import type { AttentionMap, RunRecord } from "../fleet/types";
 import { needYou, needYouTitle } from "../lib/attention";
 import { goalTitle } from "../lib/names";
 import { PanelIcon } from "../shell/Frame";
+import { Tip } from "../shell/Tip";
 import { latestPerGoal } from "../lib/goals";
 
 // Where the operator can be. `home` and `fleet` are the centre's own tabs; the
@@ -113,12 +114,19 @@ function Row({ icon, text, meta, on, muted, title, disabled, onClick, className 
       type="button"
       className={`side__row ${on ? "side__row--on" : ""} ${muted ? "side__row--mute" : ""} ${className}`.replace(/\s+/g, " ").trim()}
       aria-current={on || undefined}
-      title={title}
       disabled={disabled}
       onClick={onClick}
     >
       <span className="side__icon">{icon && <Icon name={icon} />}</span>
-      <span className="side__text">{text}</span>
+      {typeof text === "string" ? (
+        <Tip text={title ?? text} always={!!title && title !== text}>
+          <span className="side__text">{text}</span>
+        </Tip>
+      ) : (
+        <span className="side__text">{text}</span>
+      )}
+      {/* The hover text, for a screen reader too, when it says more than the row (D-461). */}
+      {title && title !== text && <span className="vh">{title}</span>}
       {meta}
     </button>
   );

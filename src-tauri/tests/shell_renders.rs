@@ -74,11 +74,12 @@ fn a_run_that_cannot_reopen_stays_one_line_with_its_reason_on_hover() {
     let row = rail.split("side__run--closed").nth(1).expect("the closed run renders closed");
     let row = &row[..row.find("</button>").expect("the row closes")];
     assert!(row.contains("disabled"), "a run that cannot reopen is clickable:\n{row}");
+    // The reason shows in the tooltip on hover, and is in the row for a screen reader (D-461).
     assert!(
-        row.contains("title=\"Can’t reopen: worker-2&#x27;s codex session was not archived\""),
-        "the reason is not on hover:\n{row}"
+        row.contains("class=\"vh\">Can’t reopen: worker-2&#x27;s codex session was not archived<"),
+        "the reason is gone:\n{row}"
     );
-    assert!(!row.contains(">worker-2&#x27;s"), "the reason wraps under the row:\n{row}");
+    assert!(!row.contains("title="), "a native title doubles the tooltip:\n{row}");
 }
 
 #[test]
@@ -439,4 +440,23 @@ fn a_suspended_seat_offers_no_composer() {
             || seat.contains("worker-3 is suspended. Resume it to send it a message."),
         "{seat}"
     );
+}
+
+#[test]
+fn every_control_shares_one_set_of_states_and_stop_says_why_it_failed() {
+    let Some(all) = rendered() else { return };
+    let failed = markup(&all, "stop_failed");
+    assert!(failed.contains("act-result act-result--bad stop-confirm__error\" role=\"alert\">the hub did not answer the stop<"), "{failed}");
+    let css = std::fs::read_to_string(render::root().join("ui/src/styles.css")).expect("css reads");
+    for rule in [
+        ":hover:not(:disabled, [aria-disabled=\"true\"], [aria-busy=\"true\"]) { background-color: var(--hover); }",
+        ":focus-visible {\n  outline: 1px solid var(--focus-ring);\n  outline-offset: 2px;\n}",
+        ":is(:disabled, [aria-disabled=\"true\"]) { opacity: 0.45; cursor: default; }",
+        "transition: background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out);",
+    ] {
+        assert!(css.contains(rule), "the shared states lost `{rule}`");
+    }
+    let tokens =
+        std::fs::read_to_string(render::root().join("ui/src/tokens.css")).expect("tokens read");
+    assert!(tokens.contains("--dur-base: 150ms;"), "transitions are not 150ms");
 }
