@@ -108,6 +108,8 @@ console.log(
         />,
       ),
       strip: renderToStaticMarkup(<NeedsYouStrip items={items} act={act} actions={<i>stop</i>} />),
+      // Each item alone, so it is the open one and shows its own actions (D-483).
+      each: items.map((it) => renderToStaticMarkup(<NeedsYouStrip items={[it]} act={act} />)).join("\n"),
       seats: renderToStaticMarkup(
         <SeatRows
           seats={seats}

@@ -41,8 +41,10 @@
 .cbody > .home-composer { flex: none; }
 .home-composer__ph { flex: 1; margin: 0; color: var(--fg-mute); font-size: calc(14rem / 18); }
 .home-composer .chat-input__send:disabled { background: var(--raised); color: var(--fg-mute); opacity: 1; }
-.history-row__quiet { display: inline-flex; gap: calc(6rem / 18); opacity: 0; }
-.history-row:hover .history-row__quiet, .history-row:focus-within .history-row__quiet { opacity: 1; }
+.history-row__quiet { display: none; gap: calc(6rem / 18); }
+.history-row:hover .history-row__quiet, .history-row:focus-within .history-row__quiet { display: inline-flex; }
 .history-row__quiet button { all: unset; cursor: pointer; font-size: calc(13rem / 18); color: var(--fg-dim); text-decoration: underline; text-underline-offset: 3px; }
 .history-row__quiet button:hover { color: var(--fg); }
 .history-row--confirm { display: block; }
+.last-run__meta, .sitting__meta, .history-row__meta { font-family: var(--mono); }
+.returning-home__history h3 { font-weight: 400; color: var(--fg-mute); }

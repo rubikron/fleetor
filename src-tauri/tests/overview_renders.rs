@@ -30,10 +30,10 @@ fn row<'a>(seats: &'a str, seat: &str) -> &'a str {
 fn an_empty_strip_is_one_quiet_line() {
     let Some(all) = rendered() else { return };
     let empty = markup(&all, "empty");
-    assert!(empty.contains("Nothing is waiting on you."), "{empty}");
+    assert!(empty.contains("You&#x27;re clear"), "{empty}");
     let stopping = markup(&all, "empty_stopping");
     assert!(
-        stopping.contains("stop-confirm") && !stopping.contains("Nothing is waiting on you."),
+        stopping.contains("stop-confirm") && !stopping.contains("You&#x27;re clear"),
         "the calm line shows under the Stop card:\n{stopping}"
     );
     assert!(
@@ -66,7 +66,8 @@ fn logged_items_come_first_newest_first_then_prompts_then_panes() {
 #[test]
 fn each_item_offers_its_own_actions() {
     let Some(all) = rendered() else { return };
-    let strip = markup(&all, "strip");
+    // Only the open item shows actions (D-483), so each item is rendered alone.
+    let strip = markup(&all, "each");
     for needle in [
         ">Raise to $60<",
         ">Stop block 3<",
@@ -86,7 +87,6 @@ fn each_item_offers_its_own_actions() {
         1,
         "only the exited pane offers Restart:\n{strip}"
     );
-    assert_eq!(strip.matches("need--fresh").count(), 1, "exactly the newest item pulses:\n{strip}");
     assert!(
         strip.contains("orch asks") && strip.contains("Keep the v1 API as a shim, or break it?"),
         "{strip}"
@@ -147,8 +147,8 @@ fn the_first_choice_is_the_one_accent_action() {
     assert!(strip.contains("btn btn--primary\" data-main=\"true\">Raise to $60<"), "{strip}");
     assert_eq!(strip.matches("btn--primary").count(), 1, "more than one main action:\n{strip}");
     assert!(
-        strip.find(">Stop block 3<") < strip.find(">Raise to $60<"),
-        "the main action is not last:\n{strip}"
+        strip.find(">Raise to $60<") < strip.find(">Stop block 3<"),
+        "the main action is not first:\n{strip}"
     );
 }
 

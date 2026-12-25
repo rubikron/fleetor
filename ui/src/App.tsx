@@ -149,7 +149,7 @@ export function App() {
   };
   const [docSlot, setDocSlot] = useState<HTMLElement | null>(null);
   const [panelTab, setPanelTab] = useState<PanelTabId>("overview");
-  const [stripTab, setStripTab] = useState<StripTabId>("activity");
+  const [stripTab, setStripTab] = useState<StripTabId>("terminal");
   const panelTabRef = useRef(panelTab);
   panelTabRef.current = panelTab;
   const stripTabRef = useRef(stripTab);
@@ -477,6 +477,10 @@ export function App() {
       beforeReview.current = null;
     }
   }, [pastRun]);
+  // No fleet: the strip rests on Terminal's empty state; a started fleet brings Activity forward (D-483).
+  useEffect(() => {
+    if (started) setStripTab("activity");
+  }, [started]);
   const running = runs.runs.find((r) => r.state === "running");
   const runTitle = (running && goalTitle(running.label, running.target)) || order?.intent.purpose || "Running fleet";
   // The Order tab comes forward until the order is approved, then the overview; a pending amendment brings it back (D-350).
@@ -502,7 +506,7 @@ export function App() {
       )}
     </Panel>
   ) : !started ? (
-    runs.runs.some((r) => r.state === "archived") ? <p className="pbody__note">The last run&apos;s review is under Goals.</p> : noFleet("What needs you shows here")
+    null
   ) : (
     <div className="panel overview">
       <NeedsYouStrip
@@ -581,7 +585,7 @@ export function App() {
     ),
   };
   const stripBodies: Record<StripTabId, ReactNode> = {
-    terminal: pastRun ? ended : !started ? noFleet("A seat's terminal shows here") : !off.has(selectedPane) ? <PaneSlot pane={selectedPane} /> : null,
+    terminal: pastRun ? ended : !started ? null : !off.has(selectedPane) ? <PaneSlot pane={selectedPane} /> : null,
     activity: pastRun ? ended : started ? <ActivityLanes activity={activity} seats={seats} now={now} /> : noFleet("Each seat's activity shows here"),
     feed: pastRun ? (
       <MessageFeed messages={pastFeed.messages} commands={pastFeed.commands} roster={roster} readOnly />
