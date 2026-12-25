@@ -13,12 +13,12 @@ import type { ITheme } from "@xterm/xterm";
 // blocks) specifically so it can track whichever of warmTheme/warmThemeLight
 // TerminalPane.tsx currently hands to xterm.
 export const warmTheme: ITheme = {
-  background: "#111111",
-  foreground: "#eeeeee",
-  cursor: "#b4b4b4",
-  cursorAccent: "#111111",
+  background: "#161616",
+  foreground: "#ededed",
+  cursor: "#c2c2c2",
+  cursorAccent: "#161616",
   selectionBackground: "#3a3a3a",
-  selectionForeground: "#eeeeee",
+  selectionForeground: "#ededed",
 
   black: "#2a2a2a",
   red: "#d66f66",
@@ -36,7 +36,7 @@ export const warmTheme: ITheme = {
   brightBlue: "#d6ab5e", // remapped
   brightMagenta: "#c99a7a",
   brightCyan: "#b99f6f", // remapped
-  brightWhite: "#eeeeee",
+  brightWhite: "#ededed",
 };
 
 // Light counterpart. Not a straight inversion of warmTheme's hex values —
@@ -50,12 +50,12 @@ export const warmTheme: ITheme = {
 // brightWhite = foreground (darkest, most prominent), mirroring warmTheme's
 // own brightWhite = foreground pattern.
 export const warmThemeLight: ITheme = {
-  background: "#fcfcfc",
-  foreground: "#202020",
+  background: "#f7f7f7",
+  foreground: "#1a1a1a",
   cursor: "#646464",
-  cursorAccent: "#fcfcfc",
+  cursorAccent: "#f7f7f7",
   selectionBackground: "#d9d9d9",
-  selectionForeground: "#202020",
+  selectionForeground: "#1a1a1a",
 
   black: "#3a3a3a",
   red: "#b23f39",
@@ -73,7 +73,7 @@ export const warmThemeLight: ITheme = {
   brightBlue: "#a67b2e", // remapped
   brightMagenta: "#a8683f",
   brightCyan: "#8f7638", // remapped
-  brightWhite: "#202020",
+  brightWhite: "#1a1a1a",
 };
 
 // The theme switch's morph (styles.css, THEME MORPH). xterm paints its canvas

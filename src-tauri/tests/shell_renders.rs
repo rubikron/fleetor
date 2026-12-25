@@ -100,7 +100,7 @@ fn no_runs_means_no_all_runs_link() {
 }
 
 #[test]
-fn the_wordmark_carries_the_accent_on_its_l() {
+fn the_wordmark_marks_its_l_in_ink() {
     let Some(all) = rendered() else { return };
     for key in ["rail_empty", "rail_fleet"] {
         let rail = markup(&all, key);
@@ -111,8 +111,8 @@ fn the_wordmark_carries_the_accent_on_its_l() {
     }
     let css = std::fs::read_to_string(render::root().join("ui/src/styles.css")).expect("css reads");
     assert!(
-        css.contains(".rail__wordmark em { font-style: normal; color: var(--accent); }"),
-        "the L is not accented"
+        css.contains(".rail__wordmark em { font-style: normal; color: inherit; }"),
+        "the L takes a colour: the accent is for actions, selection and focus (D-312)"
     );
     assert!(
         css.contains("calc(var(--traffic-lights) + 0.9rem)"),
@@ -252,7 +252,7 @@ fn seats_and_documents_share_one_tab_strip() {
         tabs.contains("ctab ctab--hot\">worker-2<"),
         "a seat that needs you is not coral:\n{tabs}"
     );
-    assert!(tabs.contains("ctab__hint mono\">codex<"), "{tabs}");
+    assert!(tabs.contains("ctab__hint\">codex<"), "{tabs}");
     assert!(
         tabs.contains(">Tasks<") && tabs.contains(">Review<"),
         "the document tabs are gone:\n{tabs}"
@@ -407,7 +407,7 @@ fn a_suspended_seat_is_muted_and_suspend_asks_with_a_reason() {
     let Some(all) = rendered() else { return };
     let tabs = markup(&all, "tabs_suspended");
     assert!(
-        tabs.contains("ctab ctab--off\">worker-3<span class=\"ctab__hint mono\">suspended<"),
+        tabs.contains("ctab ctab--off\">worker-3<span class=\"ctab__hint\">suspended<"),
         "{tabs}"
     );
     assert!(tabs.contains(">resumed · acts on its next message<"), "{tabs}");

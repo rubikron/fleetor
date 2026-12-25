@@ -475,13 +475,6 @@ export function App() {
         }
       />
       {needsError && <p className="needs__error">{needsError}</p>}
-      <WorkLine
-        accepted={acceptedCount}
-        total={taskRecords.length}
-        passed={taskRecords.filter((r) => r.chain.some((e) => e.entry.entry === "receipt" && e.entry.accepted === true)).length}
-        merged={taskRecords.filter((r) => stageSteps(r, git).some((s) => s.key === "integration" && s.state !== "off")).length}
-        onOpen={() => setPanelTab("work")}
-      />
       <SeatRows
         seats={seats}
         panes={fleet.panes}
@@ -493,6 +486,13 @@ export function App() {
         suspensions={fleet.suspensions}
         onOpenSeat={openSeat}
         onOpenTask={openTask}
+      />
+      <WorkLine
+        accepted={acceptedCount}
+        total={taskRecords.length}
+        passed={taskRecords.filter((r) => r.chain.some((e) => e.entry.entry === "receipt" && e.entry.accepted === true)).length}
+        merged={taskRecords.filter((r) => stageSteps(r, git).some((s) => s.key === "integration" && s.state !== "off")).length}
+        onOpen={() => setPanelTab("work")}
       />
     </div>
   );
@@ -661,7 +661,7 @@ export function App() {
             {zoomPercent !== 100 && <span className="ctop__id mono">{zoomPercent}%</span>}
             {seatControl}
             {started && !stopAsk && !homeShown && (
-              <button type="button" className="btn" onClick={askStop}>
+              <button type="button" className="btn btn--danger" onClick={askStop}>
                 Stop fleet
               </button>
             )}

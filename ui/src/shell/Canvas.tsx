@@ -76,11 +76,11 @@ export function StopConfirm({ stopping, openBlocks, onConfirm, onCancel }: StopC
         {open}
       </p>
       <span className="stop-confirm__acts">
-        <button type="button" className="btn btn--primary" onClick={onConfirm} disabled={stopping}>
-          {stopping ? "Stopping…" : "Stop and review"}
-        </button>
         <button type="button" className="btn" onClick={onCancel} disabled={stopping}>
           Keep running
+        </button>
+        <button type="button" className="btn btn--danger" onClick={onConfirm} disabled={stopping}>
+          {stopping ? "Stopping…" : "Stop and review"}
         </button>
       </span>
     </div>

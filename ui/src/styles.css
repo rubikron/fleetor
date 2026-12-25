@@ -1,24 +1,6 @@
-/* FLEETOR shell — warm visual language (handoff §11 / BUILDING §7).
-   Flat surfaces, no gradients or shadows; depth via a three-step warm ramp +
-   hairlines; NO blue anywhere; coral = attention (the one eye-catch), gold =
-   awareness, warm neutral grays for everything else.
-
-   UI-polish pass: cut decorative chips/pills, uppercase eyebrows, and dead
-   placeholder nav in favor of a denser, plain-spoken operator surface; folded
-   the dashboard band into the pane heads it duplicated; moved the whole type
-   scale onto rem so it tracks a single root font-size.
-
-   DECISION — all-mono (SF Mono), operator's call 2026-10-15 (D-119): the
-   whole app is `--mono`. `--sans` is kept only for agent-authored prose
-   paragraphs (`.msg__body`, `.msg__why`, `.inbox__body`).
-
-   WARMTH + CONTRAST PASS: the bg/fg/border ramps were re-tuned in place —
-   same roles, more real chroma (hue pulled toward gold's ~38°, saturation
-   roughly doubled) and, for `--fg-mute` and `--fg-dim` specifically, more
-   lightness so measured contrast rose on every surface step, not just the
-   ones that were failing. This is how "gold in the background" happens
-   without spending `--aware` itself. Colour tokens are role names in
-   tokens.css (D-300). */
+/* FLEETOR shell. Flat surfaces, no gradients or shadows; depth by tone and
+   hairlines. Colour tokens are role names in tokens.css (D-300); values and
+   the colour rules are D-310 and D-312. */
 
 @import "./tokens.css";
 
@@ -29,12 +11,12 @@
      hairlines are intentionally left in px — they are structural, not type. */
   font-size: 18px; /* must equal ROOT_FONT_SIZE_PX in ui/zoomConstants.ts */
 
-  --fg: #eeeeee;
-  --fg-dim: #b4b4b4;
-  --fg-mute: #8f8f8f; /* meta text: 4.5:1+ on canvas, panel and hover (AA) */
+  --fg: #ededed;
+  --fg-dim: #c2c2c2;
+  --fg-mute: #a0a0a0; /* meta text: 4.5:1+ on background, row and hover (AA) */
 
-  --border: rgb(255 255 255 / 0.07);
-  --border-soft: rgb(255 255 255 / 0.05);
+  --border: #333333;
+  --border-soft: #2a2a2a;
 
   /* The terminal pane's own background — kept apart from --canvas because
      xterm paints its canvas from a hardcoded hex in theme.ts
@@ -44,7 +26,7 @@
      two ever drift, light mode gets a mismatched ring around the canvas.
      This value must always equal whichever of warmTheme/warmThemeLight
      TerminalPane.tsx currently hands to xterm for the active theme. */
-  --term-bg: #111111;
+  --term-bg: #161616;
 
   /* the mockup's main padding (16px 18px 20px at its 13px base) */
   --main-pad: 1.125rem 1.3125rem 1.4375rem;
@@ -60,6 +42,8 @@
   --t-body: 0.7778rem; /* 14px — default UI text (D-307) */
   --t-small: 0.7222rem; /* 13px — secondary/meta text, feed rows (D-307) */
   --t-label: 0.6389rem; /* 11.5px — mono meta, short tags and keys (D-307) */
+  --t-head: 0.8333rem; /* 15px — section titles (D-312) */
+  --t-meta: 0.6667rem; /* 12px — muted metadata (D-312) */
 
   --radius: 0.375rem; /* 7px — panels and cards */
   --radius-sm: 0.25rem; /* 5px — controls, tags, buttons */
@@ -136,14 +120,14 @@
    Text and lines here; depths and signals in tokens.css. --term-bg must match
    warmThemeLight.background in theme.ts (see its comment above). */
 :root[data-theme="light"] {
-  --term-bg: #fcfcfc;
+  --term-bg: #f7f7f7;
 
-  --fg: #202020;
-  --fg-dim: #646464;
-  --fg-mute: #6a6a6a; /* meta text: 4.5:1+ on canvas, panel and hover (AA) */
+  --fg: #1a1a1a;
+  --fg-dim: #4a4a4a;
+  --fg-mute: #5f5f5f; /* meta text: 4.5:1+ on background, row and hover (AA) */
 
-  --border: rgb(0 0 0 / 0.08);
-  --border-soft: rgb(0 0 0 / 0.05);
+  --border: #dcdcdc;
+  --border-soft: #e6e6e6;
 }
 
 /* THEME MORPH — the light/dark switch moves every colour together instead of
@@ -164,12 +148,12 @@
    operator makes. xterm paints its canvas outside CSS, so TerminalPane tweens
    it itself: THEME_MORPH_MS and easeThemeMorph in theme.ts must move with the
    duration and curve below. */
-@property --term-bg { syntax: "<color>"; inherits: true; initial-value: #111111; }
-@property --fg { syntax: "<color>"; inherits: true; initial-value: #eeeeee; }
-@property --fg-dim { syntax: "<color>"; inherits: true; initial-value: #b4b4b4; }
-@property --fg-mute { syntax: "<color>"; inherits: true; initial-value: #8f8f8f; }
-@property --border { syntax: "<color>"; inherits: true; initial-value: rgb(255 255 255 / 0.07); }
-@property --border-soft { syntax: "<color>"; inherits: true; initial-value: rgb(255 255 255 / 0.05); }
+@property --term-bg { syntax: "<color>"; inherits: true; initial-value: #161616; }
+@property --fg { syntax: "<color>"; inherits: true; initial-value: #ededed; }
+@property --fg-dim { syntax: "<color>"; inherits: true; initial-value: #c2c2c2; }
+@property --fg-mute { syntax: "<color>"; inherits: true; initial-value: #a0a0a0; }
+@property --border { syntax: "<color>"; inherits: true; initial-value: #333333; }
+@property --border-soft { syntax: "<color>"; inherits: true; initial-value: #2a2a2a; }
 
 :root[data-theme-morph] {
   transition-property:
@@ -2642,10 +2626,6 @@ button.homepage__run:disabled { cursor: default; }
   border-top: 1px solid var(--border);
 }
 .need:first-child { border-top: 0; }
-/* An urgent item (it blocks the operator) carries a thin outline, no fill (D-310). */
-.need--urgent { border: 1px solid var(--needs-you-edge); border-radius: var(--radius); padding: 0.34rem 0.56rem; margin: 0.22rem 0; }
-.need--urgent:first-child { border-top: 1px solid var(--needs-you-edge); margin-top: 0; }
-.need--urgent + .need:not(.need--urgent) { border-top: 0; }
 .need__what { color: var(--fg); min-width: 0; }
 .need__kind { font: 0.71rem var(--mono); color: var(--needs-you); margin-right: 0.4rem; }
 .need__why { grid-column: 1; font-size: 0.77rem; color: var(--fg-dim); }
@@ -2915,7 +2895,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .sidebar { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--panel); user-select: none; }
 .side__top { height: 2.222rem; flex: none; display: flex; align-items: center; gap: 0.5rem; padding: 0 0.44rem 0 calc(var(--traffic-lights) + 0.9rem); border-bottom: 1px solid var(--border); }
 .rail__wordmark { flex: 1; font-size: 0.833rem; font-weight: 600; letter-spacing: -0.01em; color: var(--fg); white-space: nowrap; }
-.rail__wordmark em { font-style: normal; color: var(--accent); }
+.rail__wordmark em { font-style: normal; color: inherit; }
 .side__body { flex: 1; min-height: 0; overflow-y: auto; padding: 0.44rem; display: flex; flex-direction: column; gap: 1px; }
 .side__row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 0.56rem; height: 1.778rem; padding: 0 0.44rem; border-radius: var(--radius-sm); color: var(--fg); font-size: var(--t-small); white-space: nowrap; cursor: pointer; }
 .side__row:hover:not(:disabled) { background: var(--hover); }
@@ -3155,3 +3135,43 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 
 /* D-310: the attention colour is text on "Blocked" and the need count only, so seat tab names are neutral */
 .ctab--hot { color: var(--fg-dim); }
+
+/* ---- D-312: the accent fills the main action; destructive actions are error text ---- */
+.btn--primary, .task-btn--primary, .start__primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn--primary:hover:not(:disabled), .task-btn--primary:hover:not(:disabled), .start__primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--fg)); }
+.btn.btn--danger { color: var(--error); }
+
+/* ---- D-312: the overview is lists of identical rows on the 8px grid ---- */
+/* Everything in the panel starts 16px in: titles, labels, names; buttons end 16px from the right. */
+.overview { --row-pad: 0.6667rem var(--grid-2); padding-bottom: var(--grid-3); } /* rows: 12px above and below, 16px at the sides */
+.lanes-section.ov-section { padding: var(--grid-2); }
+.ov-section { padding: var(--grid-3) 0 0; }
+.ov-section:first-child { padding-top: var(--grid-2); }
+.ov-head { margin: 0 0 var(--grid-1); padding: 0 var(--grid-2); gap: var(--grid-1); align-items: baseline; }
+.ov-title { font-size: var(--t-head); font-weight: 500; color: var(--fg); }
+.ov-count, .ov-link { font: var(--t-meta) var(--sans); font-variant-numeric: tabular-nums; }
+.needs, .seats { background: var(--row); }
+.need, .seat { position: relative; padding: var(--row-pad); border: 0; border-radius: 0; margin: 0; font-size: var(--t-body); line-height: 1.4286; }
+.need + .need::before, .seat + .seat::before { content: ""; position: absolute; top: 0; left: var(--grid-2); right: var(--grid-2); height: 1px; background: var(--border); }
+.need { grid-template-columns: 3.5556rem minmax(0, 1fr) auto; gap: 0 var(--grid-1); align-items: baseline; }
+.need__kind { margin: 0; font: var(--t-meta) var(--sans); color: var(--fg-mute); }
+.need__body, .seat__col { display: flex; flex-direction: column; gap: 0.1111rem; min-width: 0; }
+.need__what { overflow-wrap: anywhere; }
+.need__why, .seat__sub { font: var(--t-meta) / 1.3333 var(--sans); font-variant-numeric: tabular-nums; color: var(--fg-mute); }
+.need__why { overflow-wrap: anywhere; }
+.need__acts { grid-row: auto; grid-column: auto; align-self: center; gap: var(--grid-1); margin-left: var(--grid-1); }
+/* Urgent rows share one thin outline (D-311), 8px outside their content. */
+.need--urgent .need__kind { color: var(--needs-you); }
+.need--urgent::after { content: ""; position: absolute; inset: 0.2222rem var(--grid-1); border: 1px solid var(--needs-you-edge); border-radius: var(--radius); pointer-events: none; }
+.need--urgent + .need--urgent::after { top: 0; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.need--urgent:has(+ .need--urgent)::after { bottom: 0; border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.needs__calm, .work-line, .stop-confirm { margin: 0; padding: var(--row-pad); background: var(--row); border: 0; border-radius: 0; font-size: var(--t-body); }
+.needs__calm { color: var(--fg-mute); }
+.stop-confirm { margin-bottom: var(--grid-1); gap: var(--grid-1) var(--grid-2); }
+.needs__error { margin: var(--grid-1) var(--grid-2) 0; }
+.seat { grid-template-columns: minmax(0, 1fr) 6.2222rem minmax(0, 1.2fr); gap: var(--grid-1); transition: background-color var(--dur-base) var(--ease-out); }
+.seat:hover { background: var(--hover); }
+.seat__word, .seat__task { font-size: var(--t-body); line-height: inherit; }
+.seats__note { margin: var(--grid-1) var(--grid-2) 0; font-size: var(--t-meta); }
+/* Mono is for numbers and ids only. */
+.side__totals-text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
