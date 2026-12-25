@@ -444,6 +444,8 @@ document.addEventListener("DOMContentLoaded", () => {
       if (["advanced", "models", "hosts"].includes(nf)) (await until(() => document.querySelector(".nf__adv"), "Advanced")).click();
       if (nf === "models") (await until(() => byText(".nf__link", "Type a model name"), "Type a model name")).click();
       if (nf === "hosts") await until(() => document.querySelector(".nf__hosts li"), "an added host");
+      // `nfmenu=orch|all workers|worker-1`: that menu, open (D-315).
+      if (q.get("nfmenu")) (await until(() => document.querySelector(`.menu[aria-label="${q.get("nfmenu")}"]`), "the menu " + q.get("nfmenu"))).click();
       if (nf === "model") await until(() => document.querySelector('[aria-label="orch"]'), "orch's menu");
       if (nf === "launcherr") {
         (await until(() => document.querySelector(".nf__start:not([disabled])"), "Start")).click();

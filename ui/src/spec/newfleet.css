@@ -39,3 +39,15 @@
 .nf__start:disabled, .nf__start[aria-busy="true"]:disabled { opacity: 0.45; }
 .nf__on { flex: none; }
 .nf__dd--all { flex: 1; min-width: 0; }
+/* the app's own menus (D-315) */
+.menu { font: inherit; color: var(--fg); text-align: left; cursor: pointer; }
+button.nf__dd { width: 100%; }
+.menu__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nf__seats .seat-row__pick { display: inline-flex; align-items: center; border: 1px solid var(--border-control); border-radius: var(--radius); background-color: transparent; }
+.menu__list { position: fixed; z-index: 200; margin: 0; padding: calc(4rem / 18); list-style: none; overflow-y: auto; background: var(--field); border: 1px solid var(--border-control); border-radius: calc(8rem / 18); font-size: calc(13rem / 18); line-height: 1.5; color: var(--fg); }
+.menu__group { padding: calc(8rem / 18) calc(10rem / 18) calc(2rem / 18); font-size: calc(11.5rem / 18); color: var(--fg-mute); }
+.menu__opt { display: flex; align-items: center; gap: calc(12rem / 18); height: calc(30rem / 18); padding: 0 calc(10rem / 18); border-radius: var(--radius); white-space: nowrap; cursor: pointer; }
+.menu__opt--active { background: var(--raised); }
+.menu__opt[aria-disabled="true"] { opacity: var(--disabled); cursor: default; }
+.menu__label { flex: 1; }
+.menu__opt svg { width: calc(14rem / 18); height: calc(14rem / 18); flex: none; color: var(--fg-dim); }

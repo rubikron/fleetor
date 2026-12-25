@@ -20,7 +20,8 @@ import { useSeatPickers, type SeatPickers } from "../ui/useSeatPickers";
 import { harnessName } from "../lib/names";
 import { useGateSetups } from "../fleet/useScoreboard";
 import { setupHint, type SetupKey } from "../fleet/setupHint";
-import { SeatOptions, SeatRow, parseSeatValue, seatValue } from "./StartGate";
+import { SeatRow, parseSeatValue, seatMenuOptions, seatValue } from "./StartGate";
+import { Menu } from "../ui/Menu";
 import { SetupHintLine } from "./SetupHintLine";
 
 const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"];
@@ -365,21 +366,19 @@ export function NewFleetDialog({
           </div>
           {gate ? (
             <>
-              <label className="nf__dd">
-                {I.agent}
-                <select
-                  aria-label="orch"
-                  value={seatValue(gate.seats.orch)}
-                  onChange={(e) => {
-                    const [harness, model] = parseSeatValue(e.target.value);
-                    pickers.chooseHarness(ORCH, harness);
-                    pickers.chooseModel(ORCH, model);
-                  }}
-                >
-                  <SeatOptions gate={gate} seat={gate.seats.orch} orchestrator />
-                </select>
-                {I.chev}
-              </label>
+              <Menu
+                className="nf__dd"
+                label="orch"
+                value={seatValue(gate.seats.orch)}
+                options={seatMenuOptions(gate, gate.seats.orch, true)}
+                onPick={(v) => {
+                  const [harness, model] = parseSeatValue(v);
+                  pickers.chooseHarness(ORCH, harness);
+                  pickers.chooseModel(ORCH, model);
+                }}
+                before={I.agent}
+                after={I.chev}
+              />
             </>
           ) : (
             <div className="nf__dd nf__dd--ph">
@@ -443,36 +442,32 @@ export function NewFleetDialog({
               </button>
             </span>
             <span className="nf__small nf__on">{`worker${workers === 1 ? "" : "s"} on`}</span>
-            <label className="nf__dd nf__dd--all">
-              {I.agent}
-              <select
-                aria-label="all workers"
-                value={allValue}
-                onChange={(e) => {
-                  if (e.target.value === "auto") {
-                    gate.seats.workers.forEach((seat, at) => {
-                      const pick = pickers.picks[workerPane(at + 1)];
-                      if (!seat || !pick) return;
-                      pickers.chooseHarness(workerPane(at + 1), pick.harness);
-                      pickers.chooseModel(workerPane(at + 1), pick.model ?? "");
-                    });
-                    return;
-                  }
-                  const [harness, model] = parseSeatValue(e.target.value);
-                  pickers.chooseWorkersHarness(harness);
-                  pickers.chooseWorkersModel(model);
-                }}
-              >
-                {hasPicks && <option value="auto">{`orch picks · ${pickNames}`}</option>}
-                {allValue === "mixed" && (
-                  <option value="mixed" disabled>
-                    {`mixed · ${mixedNames}`}
-                  </option>
-                )}
-                <SeatOptions gate={gate} seat={liveWorkers[0]} />
-              </select>
-              {I.chev}
-            </label>
+            <Menu
+              className="nf__dd nf__dd--all"
+              label="all workers"
+              value={allValue}
+              options={[
+                ...(hasPicks ? [{ value: "auto", label: `orch picks · ${pickNames}` }] : []),
+                ...(allValue === "mixed" ? [{ value: "mixed", label: `mixed · ${mixedNames}`, disabled: true }] : []),
+                ...seatMenuOptions(gate, liveWorkers[0]),
+              ]}
+              onPick={(v) => {
+                if (v === "auto") {
+                  gate.seats.workers.forEach((seat, at) => {
+                    const pick = pickers.picks[workerPane(at + 1)];
+                    if (!seat || !pick) return;
+                    pickers.chooseHarness(workerPane(at + 1), pick.harness);
+                    pickers.chooseModel(workerPane(at + 1), pick.model ?? "");
+                  });
+                  return;
+                }
+                const [harness, model] = parseSeatValue(v);
+                pickers.chooseWorkersHarness(harness);
+                pickers.chooseWorkersModel(model);
+              }}
+              before={I.agent}
+              after={I.chev}
+            />
           </div>
         </div>
       )}

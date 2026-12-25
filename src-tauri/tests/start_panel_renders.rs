@@ -145,6 +145,6 @@ fn the_worker_stepper_runs_to_the_seat_ceiling() {
 fn new_fleet_names_harnesses_by_their_display_names() {
     let Some(all) = rendered() else { return };
     let m = markup(&all, "claude");
-    assert!(m.contains(">worker on</span>") && m.contains(">Claude Code</option>"), "{m}");
+    assert!(m.contains(">worker on</span>") && m.contains(">Claude Code<"), "{m}");
     assert!(!m.contains(">claude-code<"), "a harness id leaks:\n{m}");
 }

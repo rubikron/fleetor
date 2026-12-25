@@ -45,6 +45,7 @@ import { setupHint, type SeatRole, type SetupKey } from "../fleet/setupHint";
 import type { SetupsView } from "../fleet/types";
 import { SetupHintLine } from "./SetupHintLine";
 import { harnessName } from "../lib/names";
+import { Menu, type MenuOption } from "../ui/Menu";
 
 /// **What FLEETOR is and is not deciding about a model** (M16).
 ///
@@ -99,37 +100,22 @@ export function parseSeatValue(value: string): [string, string] {
 }
 
 /// One menu for a seat: each harness, then each of its models, so a pick is two clicks (D-315).
-export function SeatOptions({ gate, seat, orchestrator = false }: { gate: GateState; seat?: SeatChoice; orchestrator?: boolean }) {
-  return (
-    <>
-      {gate.harnesses.map((harness) => {
-        const name = harnessName(harness.name);
-        const typed =
-          seat && seat.harness === harness.name && seat.model !== null && !harness.models.some((m) => m.slug === seat.model) ? seat.model : null;
-        return (
-          <optgroup key={harness.name} label={optionLabel(harness)}>
-            <option
-              value={`${harness.name}${PICK_SEP}`}
-              disabled={!canTakeASeat(harness) || (orchestrator && !harness.orchestrator)}
-              title={harness.reason ?? undefined}
-            >
-              {name}
-            </option>
-            {typed && <option value={`${harness.name}${PICK_SEP}${typed}`}>{`${name} · ${typed}`}</option>}
-            {harness.models.map((m) => (
-              <option
-                key={m.slug}
-                value={`${harness.name}${PICK_SEP}${m.slug}`}
-                disabled={!canTakeASeat(harness) || (orchestrator && !harness.orchestrator)}
-              >
-                {`${name} · ${m.display_name}`}
-              </option>
-            ))}
-          </optgroup>
-        );
-      })}
-    </>
-  );
+/// A harness this machine cannot run stays listed, disabled, with the vendor's reason.
+export function seatMenuOptions(gate: GateState, seat?: SeatChoice, orchestrator = false): MenuOption[] {
+  const out: MenuOption[] = [];
+  const { harnesses } = gate;
+  for (const harness of harnesses) {
+    const name = harnessName(harness.name);
+    const group = optionLabel(harness);
+    const disabled = !canTakeASeat(harness) || (orchestrator && !harness.orchestrator);
+    const title = harness.reason ?? undefined;
+    out.push({ value: `${harness.name}${PICK_SEP}`, label: harness.models.length > 0 ? DEFAULT_YOUR_LOGIN : name, picked: name, group, disabled, title });
+    if (seat && seat.harness === harness.name && seat.model !== null && !harness.models.some((m) => m.slug === seat.model))
+      out.push({ value: `${harness.name}${PICK_SEP}${seat.model}`, label: seat.model, picked: `${name} · ${seat.model}`, group, title });
+    for (const m of harness.models)
+      out.push({ value: `${harness.name}${PICK_SEP}${m.slug}`, label: m.display_name, picked: `${name} · ${m.display_name}`, group, disabled, title });
+  }
+  return out;
 }
 
 function modelsFor(gate: GateState, seat: SeatChoice): ModelOffer[] {
@@ -197,18 +183,17 @@ export function SeatRow({
       <span className="k">{label}</span>
       <div className="seat-row__controls">
         {combined ? (
-          <select
-            className="seat-row__harness"
-            aria-label={label}
+          <Menu
+            className="seat-row__harness seat-row__pick"
+            label={label}
             value={seatValue(seat)}
-            onChange={(e) => {
-              const [harness, model] = parseSeatValue(e.target.value);
+            options={seatMenuOptions(gate, seat, orchestrator)}
+            onPick={(v) => {
+              const [harness, model] = parseSeatValue(v);
               onHarness(harness);
               onModel(model);
             }}
-          >
-            <SeatOptions gate={gate} seat={seat} orchestrator={orchestrator} />
-          </select>
+          />
         ) : (
         <select
           className="seat-row__harness"
