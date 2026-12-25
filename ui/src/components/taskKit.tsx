@@ -106,7 +106,7 @@ export function StageStrip({ record, git }: { record: TaskRecord; git: StageGit 
       {steps.map(({ key, label, state, cur }, i) => (
         <span key={key} className="stage-strip__item">
           {i > 0 && <span className="stage-strip__sep">›</span>}
-          <span className={`stage-strip__step is-${state}${cur ? " is-cur" : ""}`}>{label}</span>
+          <span className={`stage-strip__step is-${state}${cur ? " is-cur" : ""}`} title={label}>{label}</span>
         </span>
       ))}
     </span>

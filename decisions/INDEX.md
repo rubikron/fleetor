@@ -76,7 +76,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-066](D-066.md) | WP-15 | reversed | WP-15: the evaluator is a `PaneId` in no enumeration, its wake is a bus subscriber, and it reads the live run in place |
 | [D-067](D-067.md) | meta | alive | worktrees namespaced by target repo |
 | [D-068](D-068.md) | meta | alive | orch answers with `fleet reply`, including to names it does not know |
-| [D-069](D-069.md) | meta | alive | the Fence learns about rustup: both toolchain homes are the fleet's own |
+| [D-069](D-069.md) | meta | amended by D-480 | the Fence learns about rustup: both toolchain homes are the fleet's own |
 | [D-070](D-070.md) | meta | alive | an improve run targets a clone, never the live checkout |
 | [D-071](D-071.md) | meta | amended by D-099 | the target is fixed once a pane exists, and the backend is what says so |
 | [D-072](D-072.md) | meta | alive | the layout and the host: a pane's bring-up is a function of values, not of the operator's machine |
@@ -330,3 +330,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-456](D-456.md) | WP-45 | alive | a Land writes landed.json in the run's folder, and History reads it into the run's row |
 | [D-457](D-457.md) | WP-44 | alive | an opencode seat's provider refusal is read from its session events and raised as a rate-limited or errored pane item until a later step moves |
 | [D-458](D-458.md) | WP-44 | alive | the operator suspends a worker from its tab's top bar, asked in place with an optional reason, and resumes it in one click; nothing is typed into the pane |
+| [D-480](D-480.md) | launch | alive | each fleet toolchain shim links to the operator's same-named proxy beside rustup, else rustup; Homebrew's rustup wrapper loses argv[0] (amends D-069) |

@@ -1674,16 +1674,15 @@ fn the_opencode_profile_still_builds_rust_with_the_real_home_fenced() {
             .output()
             .unwrap()
     };
-    // The fence is measured against the same build without it: a mirror that
-    // does not build here at all is the toolchain's problem, not D-336's.
+    // The same build without the fence must work first (D-480), so a failure
+    // below is the fence's.
     let bare = build(false);
-    if !bare.status.success() {
-        eprintln!(
-            "skipped: the fleet's toolchain mirror does not build even unsandboxed here: {}",
-            String::from_utf8_lossy(&bare.stdout)
-        );
-        return;
-    }
+    assert!(
+        bare.status.success(),
+        "the fleet's toolchain mirror does not build even unsandboxed: {}{}",
+        String::from_utf8_lossy(&bare.stdout),
+        String::from_utf8_lossy(&bare.stderr)
+    );
     let out = build(true);
     assert!(
         out.status.success(),
