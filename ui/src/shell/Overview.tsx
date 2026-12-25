@@ -29,10 +29,16 @@ export interface NeedsYouActions {
   onResolve: (item: NeedsYouItem, choice: string) => void;
 }
 
+/// The row's type label (D-312): one word, in a fixed-width column.
 function kindLabel(item: NeedsYouItem): string {
-  if (item.kind === "prompt") return `${item.seat ?? "a seat"} asks`;
-  return item.kind;
+  if (item.kind === "limit") return "Limit";
+  if (item.kind === "prompt") return "Question";
+  if (item.kind === "pane") return "Seat";
+  return "Notice";
 }
+
+/// A choice that stops or discards work reads as destructive.
+const destructive = (id: string) => /^(stop|kill|shelve|discard|delete)/.test(id);
 
 function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
   const seat = item.seat;
@@ -74,7 +80,12 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
       ) : (
         // The first choice is the main action: filled, at the right edge (D-307).
         [...item.choices.slice(1), item.choices[0]].map((c) => (
-          <button key={c.id} type="button" className={c === item.choices[0] ? "btn btn--primary" : "btn"} onClick={() => act.onResolve(item, c.id)}>
+          <button
+            key={c.id}
+            type="button"
+            className={c === item.choices[0] ? "btn btn--primary" : destructive(c.id) ? "btn btn--danger" : "btn"}
+            onClick={() => act.onResolve(item, c.id)}
+          >
             {c.label}
           </button>
         ))
@@ -94,8 +105,8 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
 }
 
 function itemWhy(item: NeedsYouItem): string | undefined {
+  if (item.kind === "prompt") return item.seat ? `${item.seat} asks` : undefined;
   if (item.kind === "pane" || item.source === "derived") return item.detail;
-  if (item.kind === "prompt") return item.seat ?? undefined;
   return item.ask ?? (item.seat ? item.seat : undefined);
 }
 
@@ -114,17 +125,11 @@ export function NeedsYouStrip({ items, actions, notice, act }: { items: NeedsYou
         <ul className="needs">
           {items.map((item, i) => (
             <li key={item.key} className={`need${i === 0 ? " need--fresh" : ""}${item.kind === "limit" ? " need--urgent" : ""}`}>
-              <span className="need__what">
-                <span className="need__kind mono">{kindLabel(item)}</span>
-                {item.kind === "pane" ? (
-                  <>
-                    {item.seat} is {item.text}
-                  </>
-                ) : (
-                  item.text
-                )}
+              <span className="need__kind">{kindLabel(item)}</span>
+              <span className="need__body">
+                <span className="need__what">{item.kind === "pane" ? `${item.seat} is ${item.text}` : item.text}</span>
+                {itemWhy(item) && <span className="need__why">{itemWhy(item)}</span>}
               </span>
-              {itemWhy(item) && <span className="need__why">{itemWhy(item)}</span>}
               <span className="need__acts">{itemActions(item, act)}</span>
             </li>
           ))}
@@ -203,7 +208,7 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, ga
     <section className="ov-section" aria-label="Seats">
       <header className="ov-head">
         <h2 className="ov-title">Seats</h2>
-        <span className="ov-count mono">orch + {seats.length}</span>
+        <span className="ov-count">orch + {seats.length}</span>
       </header>
       <ul className="seats">
         {seats.map((seat) => {
@@ -217,12 +222,12 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, ga
             <li key={seat} className={`seat${off ? " seat--off" : ""}`} onClick={() => onOpenSeat(seat)}>
               <span className="seat__col">
                 <span className="seat__name">{seat}</span>
-                {identity && <span className="seat__sub mono">{seatLabel(identity.harness, identity.model)}</span>}
+                {identity && <span className="seat__sub">{seatLabel(identity.harness, identity.model)}</span>}
               </span>
               {off ? (
                 <span className="seat__col" title={off.reason}>
                   <span className="seat__word">suspended</span>
-                  <span className="seat__sub mono">
+                  <span className="seat__sub">
                     by {off.by}
                     {off.at ? ` ${clock(off.at)}` : ""}
                   </span>
@@ -230,7 +235,7 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, ga
               ) : (
                 <span className="seat__col">
                   <Word status={statuses[seat] ?? "idle"} attention={attention[seat]} />
-                  {context && <span className="seat__sub mono">{context}</span>}
+                  {context && <span className="seat__sub">{context}</span>}
                 </span>
               )}
               <span className="seat__col">
@@ -249,7 +254,7 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, ga
                   <span className="seat__task seat__task--none">no task held</span>
                 )}
                 {meets.length > 0 ? (
-                  <span className="seat__sub mono">
+                  <span className="seat__sub">
                     {meets.map((tag, i) => (
                       <span key={tag} className="seat__overlap">
                         {i > 0 ? " · " : ""}overlaps {tag}
@@ -257,7 +262,7 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, ga
                     ))}
                   </span>
                 ) : (
-                  file && <span className="seat__sub mono">{file}</span>
+                  file && <span className="seat__sub">{file}</span>
                 )}
               </span>
             </li>
@@ -284,7 +289,7 @@ export function WorkLine({ accepted, total, passed, merged, onOpen }: WorkLinePr
     <section className="ov-section" aria-label="Work">
       <header className="ov-head">
         <h2 className="ov-title">Work</h2>
-        <span className="ov-count mono">
+        <span className="ov-count">
           {accepted} of {total} blocks accepted
         </span>
         <span className="ov-grow" />
