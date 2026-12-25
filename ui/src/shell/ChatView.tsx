@@ -136,7 +136,7 @@ function Item({ item }: { item: ShownItem }) {
 }
 
 /// Typed into the chat, sent through the hub as the operator: logged, and only ever `accepted` (D-381).
-export function ChatInput({ pane, label }: { pane: PaneId; label?: string }) {
+export function ChatInput({ pane, label, onSent }: { pane: PaneId; label?: string; onSent?: (text: string) => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -172,7 +172,8 @@ export function ChatInput({ pane, label }: { pane: PaneId; label?: string }) {
       if (result.outcome === "accepted") {
         setText("");
         setOrigin(null);
-        setNote({ ok: true, text: "accepted · reached the terminal" });
+        setNote(null);
+        onSent?.(body);
       } else {
         setNote({ ok: false, text: `${result.outcome} · ${result.detail ?? "the pane refused"}` });
       }

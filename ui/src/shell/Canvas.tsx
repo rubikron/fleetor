@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { ChatInput, ChatView } from "./ChatView";
 import { useChat } from "../fleet/chat";
-import type { PaneId } from "../fleet/types";
+import { OPERATOR, type PaneId } from "../fleet/types";
 import type { ReactNode } from "react";
 
 export interface PaneModes {
@@ -23,6 +23,11 @@ export function SeatView({ pane, off, modes, label, suspended = false }: { pane:
 
 function LiveSeat({ pane, modes, label, suspended }: { pane: PaneId; modes: PaneModes; label?: string; suspended: boolean }) {
   const chat = useChat(pane, true);
+  // A sent message shows at once and gives way when the transcript carries it (D-483).
+  const [sent, setSent] = useState<{ id: string; text: string; seen: number }[]>([]);
+  const mine = chat.items.filter((i) => i.kind === "typed" || (i.kind === "fleet" && i.from === OPERATOR)).length;
+  const pending = sent.filter((m) => mine <= m.seen);
+  const items = pending.length ? [...chat.items, ...pending.map((m) => ({ id: m.id, kind: "typed" as const, text: m.text }))] : chat.items;
   return (
     <section className="seat-view" aria-label={pane}>
       {chat.supported === false ? (
@@ -34,7 +39,7 @@ function LiveSeat({ pane, modes, label, suspended }: { pane: PaneId; modes: Pane
         </div>
       ) : (
         <ChatView
-          items={chat.items}
+          items={items}
           empty={chat.empty}
           modifiedMs={chat.modifiedMs}
           permission={modes.permission(pane)}
@@ -45,7 +50,7 @@ function LiveSeat({ pane, modes, label, suspended }: { pane: PaneId; modes: Pane
       {suspended ? (
         <p className="seat-view__suspended">{pane} is suspended. Resume it to send it a message.</p>
       ) : (
-        <ChatInput pane={pane} label={label} />
+        <ChatInput pane={pane} label={label} onSent={(text) => setSent((l) => [...l.filter((m) => mine <= m.seen), { id: `sent-${Date.now()}`, text, seen: mine + l.filter((m) => mine <= m.seen).length }])} />
       )}
     </section>
   );
