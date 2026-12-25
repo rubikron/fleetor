@@ -493,3 +493,20 @@ fn a_counted_tab_holds_its_width_and_the_seat_strip_fades_where_tabs_continue() 
         "the right fade follows the overflow"
     );
 }
+
+#[test]
+fn every_registered_colour_token_fades_on_a_theme_switch() {
+    let read = |f: &str| std::fs::read_to_string(render::root().join(f)).expect("css reads");
+    let css = read("ui/src/styles.css");
+    let start = css.find(":root[data-theme-morph] {").expect("the morph rule");
+    let morph = &css[start..start + css[start..].find('}').expect("the rule closes")];
+    for line in (read("ui/src/tokens.css") + &css).lines() {
+        let Some(name) = line.strip_prefix("@property ").and_then(|l| l.split(' ').next()) else {
+            continue;
+        };
+        assert!(
+            morph.contains(&format!("    {name},")) || morph.contains(&format!("    {name};")),
+            "{name} snaps while the rest fades"
+        );
+    }
+}
