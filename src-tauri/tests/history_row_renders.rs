@@ -116,10 +116,20 @@ fn a_goal_row_says_its_counts_in_one_sentence() {
     let list = markup(&all, "meta");
     assert!(list.contains("1 goal · newest first"), "{list}");
     assert!(!list.contains("History") && !list.contains("session"), "{list}");
-    assert!(list.contains("2 sittings · 9 done · 2 open"), "{list}");
+    assert!(list.contains("2 sittings · 9 done · 2 open · landed"), "{list}");
     assert!(!list.contains("run__chip"), "no count tags: {list}");
     assert!(list.contains("counts span every sitting · 12 messages · 5 transcripts"), "{list}");
     assert!(!list.contains("/work/logstat</"), "the open project's folder is not repeated: {list}");
     assert!(list.contains(">Review<"), "Review is always shown: {list}");
     assert!(markup(&all, "elsewhere").contains("· /work/logstat"), "another folder is named");
+}
+
+/// A goal is a lineage: its sittings are one row, its newest, and the heading counts goals.
+#[test]
+fn a_reopened_goal_is_one_row() {
+    let Some(all) = rendered() else { return };
+    let list = markup(&all, "one_goal");
+    assert_eq!(rows(&list).len(), 1, "{list}");
+    assert!(list.contains("1 goal · newest first") && list.contains("parser rewrite"), "{list}");
+    assert!(!list.contains("first sitting"), "the older sitting is not its own row: {list}");
 }

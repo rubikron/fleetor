@@ -11,6 +11,7 @@ const LIVE = "2026-12-01T09-40-00Z";
 const A1 = "2026-11-28T14-02-11Z";
 const A2 = "2026-11-29T09-15-40Z";
 const B1 = "2026-11-25T16-30-05Z";
+const C1 = "2026-11-28T10-20-00Z";
 const SESSION = "s-9f3a1c";
 const PANES = ["orch", "worker-1", "worker-2", "worker-3", "worker-4"];
 
@@ -242,24 +243,28 @@ const run = (id: string, label: string, started: number, ended: number | undefin
   ...extra,
 });
 
+// One project, three goals: the invoice PDFs (two sittings and a running third),
+// webhook retries, and a ledger migration that can't reopen.
+const GOAL_A = "Invoices download as PDF from the invoice header";
 const runs = [
-  run(LIVE, "pdf export, third pass", ago(50), undefined, { events: 22, messages: 6, tasks: 7, transcripts: 0, sessions: LIVE, parent: A2, state: "running" }),
-  run(A2, "pdf export, second pass", ago(2 * 24 * 60 + 300), ago(2 * 24 * 60 + 40), { parent: A1, messages: 52, events: 210, tasks: 12 }),
-  run(A1, "pdf export and webhooks", ago(3 * 24 * 60 + 500), ago(3 * 24 * 60 + 120), {
-    reopened: 1,
+  run(LIVE, GOAL_A, ago(50), undefined, { events: 22, messages: 6, tasks: 7, transcripts: 0, parent: A2, reopened: 2, state: "running" }),
+  run(A2, GOAL_A, ago(2 * 24 * 60 + 300), ago(2 * 24 * 60 + 40), { parent: A1, reopened: 1, messages: 52, events: 210, tasks: 12 }),
+  run(C1, "Webhook retries back off and land in a dead-letter table", ago(3 * 24 * 60 + 200), ago(3 * 24 * 60 + 60), {
+    sessions: C1,
     messages: 21,
     events: 96,
     tasks: 8,
-    landed: { into: "main", before: "4d1e07a", after: "b81c3e9", commits: 4, at_ms: ago(3 * 24 * 60 + 100) },
+    landed: { into: "main", before: "4d1e07a", after: "b81c3e9", commits: 4, at_ms: ago(3 * 24 * 60 + 50) },
   }),
-  run(B1, "ledger migration", ago(6 * 24 * 60), ago(6 * 24 * 60 - 190), { sessions: B1, cannot_reopen: "worker-4 ran a harness that is no longer installed", tasks: 8 }),
+  run(A1, GOAL_A, ago(3 * 24 * 60 + 500), ago(3 * 24 * 60 + 120), { messages: 21, events: 96, tasks: 8 }),
+  run(B1, "Ledger entries migrate to the new schema", ago(6 * 24 * 60), ago(6 * 24 * 60 - 190), { sessions: B1, cannot_reopen: "worker-4 ran a harness that is no longer installed", tasks: 8 }),
 ];
 
 // Home's card for the newest lineage and History's counts (WP-46).
 const runCard = {
   id: A2,
-  label: "pdf export, second pass",
-  goal: "Invoices download as PDF from the invoice header",
+  label: GOAL_A,
+  goal: GOAL_A,
   target: TARGET,
   started_ms: ago(2 * 24 * 60 + 300),
   ended_ms: ago(2 * 24 * 60 + 40),
@@ -297,7 +302,7 @@ const runCard = {
 };
 const runCounts = {
   [A2]: { done: 9, open: 2, dropped: 1, receipts_passed: 8 },
-  [A1]: { done: 6, open: 2, dropped: 0, receipts_passed: 5 },
+  [C1]: { done: 6, open: 0, dropped: 0, receipts_passed: 6 },
   [B1]: { done: 4, open: 0, dropped: 1, receipts_passed: 4 },
 };
 

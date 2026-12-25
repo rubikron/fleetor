@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { deletePlan, landPreview, runCounts } from "../fleet/api";
 import type { LandState } from "../fleet/review";
 import type { DeletePlan, RunCard, RunCounts, RunRecord } from "../fleet/types";
+import { goalKey, latestPerGoal } from "../lib/goals";
 import { goalTitle } from "../lib/names";
 import type { RunsView } from "../fleet/useRuns";
 import { DeleteConfirm } from "./DeleteConfirm";
@@ -34,13 +35,18 @@ function rowDate(run: RunRecord): string {
   return ms == null ? "" : new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-const rowTitle = (run: RunRecord) =>
-  (goalTitle(run.label, run.target) || run.id) + (run.cannot_reopen ? ` · can’t reopen: ${run.cannot_reopen}` : "");
+const rowTitle = (run: RunRecord) => goalTitle(run.label, run.target) || run.id;
 
+/// Counts that are zero say nothing, so they are left out.
 function rowCounts(run: RunRecord, c?: RunCounts): string {
-  if (!c) return "";
-  const counts = run.cannot_reopen ? `${c.done} done` : `${c.done} done · ${c.open} open`;
-  return run.landed ? `${counts} · landed` : counts;
+  return [
+    c?.done ? `${c.done} done` : null,
+    c?.open && !run.cannot_reopen ? `${c.open} open` : null,
+    run.landed ? "landed" : null,
+    run.cannot_reopen ? "can’t reopen" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export function ReturningHome({
@@ -64,7 +70,9 @@ export function ReturningHome({
   const [busy, setBusy] = useState(false);
   const live = runs.runs.find((r) => r.state === "running");
   const running = live !== undefined;
-  const history = runs.runs.filter((r) => r.id !== card?.id && r.state !== "running");
+  const cardRun = runs.runs.find((r) => r.id === card?.id);
+  const cardGoal = cardRun ? goalKey(cardRun) : card?.id;
+  const history = latestPerGoal(runs.runs.filter((r) => r.state !== "running")).filter((r) => goalKey(r) !== cardGoal);
   const [counts, setCounts] = useState<Record<string, RunCounts>>(initialCounts);
   const historyIds = history.map((r) => r.id).join(",");
   useEffect(() => {
@@ -133,25 +141,21 @@ export function ReturningHome({
           <h3>Other goals</h3>
           <ul>
             {history.map((run) => (
-              deleting?.id === run.id ? (
-                <li key={run.id} className="history-row history-row--confirm">
-                  {confirmFor(run)}
-                </li>
-              ) : (
               <li key={run.id} className={`history-row${run.cannot_reopen ? " history-row--closed" : ""}`}>
                 <span
                   className="history-row__title"
-                  title={rowTitle(run) + (run.cannot_reopen ? ". Its log and transcripts are intact." : "")}
+                  title={rowTitle(run)}
                 >
                   {rowTitle(run)}
                 </span>
                 <span className="history-row__meta mono">{rowDate(run)}</span>
-                <span className="history-row__meta mono">{rowCounts(run, counts[run.id])}</span>
+                <span
+                  className="history-row__meta mono"
+                  title={run.cannot_reopen ? `Can’t reopen: ${run.cannot_reopen}. Its log and transcripts are intact.` : undefined}
+                >
+                  {rowCounts(run, counts[run.id])}
+                </span>
                 <span className="history-row__actions">
-                  <span className="history-row__quiet">
-                    <button onClick={() => void runs.save(run.id)}>Export</button>
-                    <button onClick={() => askDelete(run)}>Delete</button>
-                  </span>
                   {!run.cannot_reopen && run.state === "archived" && (
                     <button className="btn" onClick={() => onContinue(run.id)} disabled={launching}>
                       Open
@@ -159,7 +163,6 @@ export function ReturningHome({
                   )}
                 </span>
               </li>
-              )
             ))}
           </ul>
         </section>
@@ -168,7 +171,7 @@ export function ReturningHome({
       {card && !running && deleting?.id !== card.id && (
         <p className="returning-home__delete-last">
           <button onClick={() => askDelete(runs.runs.find((r) => r.id === card.id) ?? ({ id: card.id, label: card.label } as RunRecord))}>
-            Delete the last run
+            Delete this goal
           </button>
         </p>
       )}

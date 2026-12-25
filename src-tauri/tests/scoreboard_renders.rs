@@ -201,8 +201,12 @@ fn the_new_columns_render_each_cost_wording_and_the_time() {
 fn the_sorted_header_has_a_caret_and_the_others_have_none() {
     let Some(all) = rendered() else { return };
     let plain = markup(&all, "unsorted");
-    assert!(!plain.contains('▴') && !plain.contains('▾'), "default order has no caret:\n{plain}");
-    assert!(!plain.contains("is-sorted"), "{plain}");
+    assert!(
+        plain.contains("sb-default is-sorted\">setup<span class=\"sb-caret\"> ▴</span>"),
+        "the default order marks the column it follows (D-206):\n{plain}"
+    );
+    assert_eq!(plain.matches("is-sorted").count(), 1, "{plain}");
+    assert!(!plain.contains('▾'), "{plain}");
     let asc = sorted(&all, "cost:asc");
     assert!(asc.contains("cost per accepted<span class=\"sb-caret\"> ▴</span>"), "{asc}");
     assert_eq!((asc.matches('▴').count(), asc.matches("is-sorted").count()), (1, 1), "{asc}");
@@ -327,7 +331,7 @@ fn drill(all: &serde_json::Value, key: &str) -> String {
 }
 
 /// **An open row shows its five blocks, the tasks linked only where the app can open them,
-/// four at a time with the rest counted, each outcome in its own pill** (D-204, D-205).
+/// four at a time with the rest counted, each outcome in words** (D-204, D-205, D-307).
 #[test]
 fn an_open_row_renders_the_drill_in_blocks() {
     let Some(all) = rendered() else { return };
@@ -351,10 +355,16 @@ fn an_open_row_renders_the_drill_in_blocks() {
     let page = all["drills"]["full"].as_str().expect("markup");
     assert!(page.contains("aria-expanded=\"true\"") && page.contains("▾"), "{page}");
     assert_eq!(html.matches("<li>").count(), 4, "four tasks show before the rest:\n{html}");
-    assert!(html.contains("pill pill--quiet\">accepted after rework<"), "{html}");
-    assert!(html.contains("pill pill--quiet\">accepted<"), "{html}");
-    assert!(html.contains("pill pill--quiet\">needed rework<"), "{html}");
-    assert!(html.contains("pill pill--quiet\">dropped<"), "{html}");
+    for (outcome, words) in [
+        ("confirmed-after-rework", "accepted after rework"),
+        ("confirmed", "accepted"),
+        ("needed-rework", "needed rework"),
+        ("dropped", "dropped"),
+    ] {
+        let span = format!("<span class=\"sb-dr__out sb-dr__out--{outcome}\">{words}</span>");
+        assert!(html.contains(&span), "an outcome is words, not a pill: {span}\n{html}");
+    }
+    assert!(!html.contains("class=\"pill"), "{html}");
     assert!(!html.contains("an old open task"), "the fifth task waits behind `… 2 more`");
     assert_eq!(html.matches("sb-dr__link\"").count(), 1, "only #14 is a live task:\n{html}");
     assert!(
@@ -449,7 +459,8 @@ fn teams(all: &serde_json::Value, key: &str) -> String {
     all["teams"][key].as_str().unwrap_or_else(|| panic!("no teams rendering {key}")).to_string()
 }
 
-const NO_DIFFERENCE: &str = "≈ no clear difference on accepted — the two intervals overlap";
+const NO_DIFFERENCE: &str =
+    "no clear difference on accepted between these two teams: their intervals overlap";
 
 /// **A Teams row is one fleet composition: its name, runs, tasks, both measures, the
 /// interventions and the cost, each cost in the Setups wording** (D-204, D-205).
@@ -486,18 +497,29 @@ fn teams_render_one_row_per_composition_with_its_name_and_measures() {
     assert!(!html.contains("sb-dr") && !html.contains("aria-expanded"), "no drill-in on Teams");
 }
 
-/// **The overlap line sits between two adjacent rows with enough tasks whose confirmed
-/// intervals overlap, and nowhere else** (D-205).
+/// **Adjacent rows with enough tasks whose confirmed intervals overlap share a band, and
+/// one line above the header says so; nothing else does** (D-205).
 #[test]
-fn the_overlap_line_appears_exactly_between_adjacent_rows_whose_intervals_overlap() {
+fn the_overlap_line_names_adjacent_rows_whose_intervals_overlap_once_above_the_header() {
     let Some(all) = rendered() else { return };
-    let line = format!("<div class=\"sb-nodiff\">{NO_DIFFERENCE}</div>");
+    let line = format!("<div class=\"sb-verdict\">{NO_DIFFERENCE}</div>");
     let html = teams(&all, "populated");
     assert_eq!(html.matches(&line).count(), 1, "{html}");
     let (before, after) = html.split_once(&line).unwrap();
-    assert!(before.contains("4× sonnet") && !before.contains("beam-free"), "{html}");
-    assert!(after.contains("beam-free"), "{html}");
-    assert_eq!(html.matches("class=\"band\"").count(), 2, "both rows draw the shared band");
+    assert!(
+        !before.contains("sb-row") && after.contains("sb-row--head"),
+        "above the header: {html}"
+    );
+    let banded = |page: &str| -> Vec<String> {
+        page.split("sb-row sb-row--team")
+            .skip(1)
+            .filter(|row| row.contains("class=\"band\""))
+            .map(|row| row.split("</b>").next().unwrap_or("").to_string())
+            .collect()
+    };
+    let shared = banded(&html);
+    assert_eq!(shared.len(), 2, "both rows draw the shared band: {html}");
+    assert!(shared[0].contains("4× sonnet") && shared[1].contains("beam-free"), "{shared:?}");
 
     let apart = teams(&all, "apart");
     assert!(!apart.contains("no clear difference") && !apart.contains("class=\"band\""), "{apart}");
@@ -510,9 +532,9 @@ fn the_overlap_line_appears_exactly_between_adjacent_rows_whose_intervals_overla
     );
     let reordered = all["teams"]["sorts"]["confirmed:desc"].as_str().unwrap();
     assert_eq!(reordered.matches(&line).count(), 1, "{reordered}");
-    let (before, after) = reordered.split_once(&line).unwrap();
-    assert!(before.contains("high-a") && after.contains("high-c"), "{reordered}");
-    assert!(!after.contains("low-b") || after.find("high-c") < after.find("low-b"), "{reordered}");
+    let shared = banded(reordered);
+    assert_eq!(shared.len(), 2, "{reordered}");
+    assert!(shared[0].contains("high-a") && shared[1].contains("high-c"), "{shared:?}");
 }
 
 /// **A row under n = 5 never joins the overlap line and sits under the divider; with
