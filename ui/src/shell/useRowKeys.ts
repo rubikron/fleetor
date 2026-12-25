@@ -14,10 +14,10 @@ export function keyIsElsewhere(e: KeyboardEvent): boolean {
   return !!document.querySelector("[role='dialog'], .sheet");
 }
 
-/// The row's main action: its filled button, else its first.
+/// The row's main action: the hub's first choice, else the row's first button.
 function mainAction(row: Element): HTMLElement | null {
   if (row.classList.contains("seat")) return row as HTMLElement;
-  return row.querySelector<HTMLElement>(".need__acts .btn--primary") ?? row.querySelector<HTMLElement>(".need__acts .btn");
+  return row.querySelector<HTMLElement>(".need__acts [data-main]") ?? row.querySelector<HTMLElement>(".need__acts .btn");
 }
 
 export function useRowKeys(onReply: (pane: PaneId) => void): void {
