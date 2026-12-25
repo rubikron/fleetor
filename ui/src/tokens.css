@@ -124,6 +124,7 @@
 @property --accent { syntax: "<color>"; inherits: true; initial-value: #6e9bff; }
 @property --row { syntax: "<color>"; inherits: true; initial-value: #1e1e1e; }
 @property --success { syntax: "<color>"; inherits: true; initial-value: #5cc98b; }
+@property --on-accent { syntax: "<color>"; inherits: true; initial-value: #111111; }
 @property --error { syntax: "<color>"; inherits: true; initial-value: #f06c6c; }
 
 @media (prefers-reduced-motion: reduce) {
