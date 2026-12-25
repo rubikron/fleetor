@@ -525,6 +525,26 @@ fn hook_command(
     }
     parts.push("--deny".into());
     parts.push(quote(&at.policy.to_string_lossy()));
+    // A worker's file reads: its HOME is fenced as its commands' is (D-336, D-481).
+    if let Some(home) =
+        at.sandbox.filter(|_| !spec.read_tools.is_empty()).and_then(|s| s.home_fence.as_ref())
+    {
+        let sandbox = at.sandbox.expect("just matched");
+        for tool in spec.read_tools {
+            parts.push("--read-tool".into());
+            parts.push(quote(tool));
+        }
+        parts.push("--read-fence".into());
+        parts.push(quote(&home.to_string_lossy()));
+        for root in &sandbox.read_allow {
+            parts.push("--read-root".into());
+            parts.push(quote(&root.to_string_lossy()));
+        }
+        for closed in sandbox.deny_dirs.iter().chain(&sandbox.deny_files) {
+            parts.push("--read-deny".into());
+            parts.push(quote(&closed.to_string_lossy()));
+        }
+    }
     parts.push("--journal".into());
     parts.push(quote(&at.journal.to_string_lossy()));
     if let Some(shell) = at.journal.parent() {
@@ -604,6 +624,17 @@ fn notice_for(line: &str) -> Option<(NoticeLevel, String)> {
             format!(
                 "{pane}: the write guardrail failed and refused a tool call rather than letting \
                  it through unchecked ({detail}). That pane is stuck until this is fixed."
+            ),
+        ));
+    }
+    if record.get("detail").and_then(|d| d.as_str()) == Some("read") {
+        return Some((
+            NoticeLevel::Warn,
+            format!(
+                "{pane}: the read fence refused a {tool} read of {} — outside what that pane may \
+                 read in your home folder (D-481). Add the folder to `[fence] allow` if workers \
+                 need it.",
+                paths.join(", "),
             ),
         ));
     }
