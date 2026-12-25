@@ -57,7 +57,7 @@ The Blackboard vision, split into nine session-sized work packages. The vision i
 | 39 | `39-test-mode.md` | Test mode: an isolated state root, a headless launch, and `off` worker seats | — | M | **landed** (2026-12-01, `feat/wp-39-test-mode`) — requested by fleetor-tester (its PRD, "What fleetor must provide first"). `FLEETOR_TEST_ROOT` relocates everything plus webview storage and orch's integration path, and is hidden from panes; `--launch spec.json` runs the Start button's own launch at boot; `off` worker seats. Decisions D-220–D-223 |
 | 40 | `40-growing-fleet.md` | A growing fleet: three workers by default, orch adds seats up to a ceiling, workers request teammates | 39 | L | landed — D-247, D-248 (amend D-099, D-126); gate UI and pick S4's, any-count layout S5's |
 | 41 | `41-open-fleet-protocol.md` | Open fleet protocol: mentor orch, self-claim, receipts only, peer review removed | — | L | landed — D-320..D-328 (amend D-184; follow D-252, D-253, D-259) |
-| 42 | `42-the-order.md` | The order and the ideation screen | 41 | L | landed (#132, #135, #144; S5 mounts the panel and viewer) — launch session S3; D-251, D-259, D-340–D-348 |
+| 42 | `42-the-order.md` | The order and the ideation screen | 41 | L | landed (#132, #135, #144, #150, #179, #180, #193, #201) — launch session S3; D-251, D-259, D-340–D-350 |
 | 43 | `43-goal-first-start.md` | Goal-first start, scouts, seats and limits | 41, 42 | L | **landed** — #123, #155, #156, #157; D-360–D-368 |
 | 44 | `44-running-screen.md` | The running screen and the chat view | — | L | landed 2026-12-24 — S5; D-380 to D-385 |
 | 45 | `45-review-and-return.md` | After-run review and landing to trunk | 42, 44 | L | landed — review sheet, standing orders, Land to trunk; D-256, D-266, D-400–D-405 |

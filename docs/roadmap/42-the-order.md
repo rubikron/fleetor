@@ -13,20 +13,20 @@ Ideation ends in a one-page order the operator approves. The operator writes the
 
 ### Technical
 
-- [ ] **First checkpoint:** `docs/notes/order-schema.md` with 2–3 schema options presented to the operator; build only after the pick. Fields per [launch-sessions.md](launch-sessions.md) contract 1, including predicted result (D-259) and numbered amendments.
-- [ ] A verb (working name `fleet order`) lets orch write and amend the order; amendments are numbered and name the seats they affect. Verb rules per TEMPLATE checklist.
-- [ ] The order file lives with the run and is archived with it (D-086 path conventions; verify).
-- [ ] Order panel: live document, intent editable by the operator only, the rest rendered from the file as orch writes it; typeset look (D-258). Built as a component on a dev route until S5's shell lands, then mounted in the right-panel slot.
-- [ ] Approve: one action that records the approval in the log and emits the event S4 uses to move workers from scout to build. Approve is the operator's message (D-110).
-- [ ] Shelve: the operator can close a goal at the order without building (Amazon's normal outcome).
-- [ ] Tests for the verb, the file round-trip, amendment numbering and the approval event.
+- [x] **First checkpoint:** `docs/notes/order-schema.md` with 2–3 schema options presented to the operator; build only after the pick. Fields per [launch-sessions.md](launch-sessions.md) contract 1, including predicted result (D-259) and numbered amendments.
+- [x] A verb (working name `fleet order`) lets orch write and amend the order; amendments are numbered and name the seats they affect. Verb rules per TEMPLATE checklist.
+- [x] The order file lives with the run and is archived with it (D-086 path conventions; verify).
+- [x] Order panel: live document, intent editable by the operator only, the rest rendered from the file as orch writes it; typeset look (D-258). Built as a component on a dev route until S5's shell lands, then mounted in the right-panel slot. *The typeset look was replaced by the restyle (D-307); the panel is the right panel's Order tab.*
+- [x] Approve: one action that records the approval in the log and emits the event S4 uses to move workers from scout to build. Approve is the operator's message (D-110). *No scout switch: D-361 removed scout mode, so Approve broadcasts once to every seat (D-343).*
+- [x] Shelve: the operator can close a goal at the order without building (Amazon's normal outcome).
+- [x] Tests for the verb, the file round-trip, amendment numbering and the approval event.
 
-- [ ] Side-by-side worktree viewer (D-264), reusing the order panel's renderer: in a pane's Chat view (WP-44's side-panel slot), list and render that worker's HTML diagrams and markdown files beside the chat. HTML only for diagrams, no Mermaid. HTML renders in a sandboxed frame: no network, no same-origin, no access to the app. Newest first.
+- [x] Side-by-side worktree viewer (D-264), reusing the order panel's renderer: in a pane's Chat view (WP-44's side-panel slot), list and render that worker's HTML diagrams and markdown files beside the chat. HTML only for diagrams, no Mermaid. HTML renders in a sandboxed frame: no network, no same-origin, no access to the app. Newest first. *Mounted as the right panel's Files tab for the selected seat (D-307), not a Chat side slot; links are dropped as well as scripts (D-349).*
 
 ### Semantic
 
-- [ ] A small fix produces a three-line order (mission, end state, check); a large goal adds assumptions and options. Depth follows risk.
-- [ ] Orch proposes and the operator corrects; the operator never faces a blank form.
+- [ ] A small fix produces a three-line order (mission, end state, check); a large goal adds assumptions and options. Depth follows risk. *Not verified: orch's prompt says so and the panel renders both depths from fixtures, but no real orch run has drafted an order yet.*
+- [x] Orch proposes and the operator corrects; the operator never faces a blank form. *By construction: the panel shows no form until orch's first draft, and orch's suggested end state is offered as "Use this".*
 
 ## Invariant guardrails
 
@@ -59,9 +59,9 @@ First checkpoint: publish docs/notes/order-schema.md with 2-3 options and STOP f
 
 ## Session exit checklist
 
-- [ ] Decision file for the schema pick and every default that moved.
-- [ ] Verb: both prompts + `VERBS` + clap enum + pinned tests in one commit.
-- [ ] This doc: status → landed, "How it landed"; `00-index.md` row updated last.
+- [x] Decision file for the schema pick and every default that moved.
+- [x] Verb: both prompts + `VERBS` + clap enum + pinned tests in one commit.
+- [x] This doc: status → landed, "How it landed"; `00-index.md` row updated last.
 
 ## How it landed
 
@@ -74,9 +74,15 @@ Landed in #132 (the order, verb, panel, viewer), #135 (gate-2 restyle) and #144 
 - **Viewer sandbox.** The spike showed a sandboxed `srcdoc` frame still reaches the network, and a script can navigate the frame past the CSP. The viewer prepends a no-network CSP and runs no scripts (D-347, `docs/notes/viewer-sandbox-notes.md`); S2's diagram rule says so.
 - **Brief cost.** About 250 words added across both briefs, mostly orch's order section; not measured with `count.py`.
 
-Open, by owner:
+Since then:
 
-- **S5:** mount `OrderPanel` (via `useOrder`) in the right-panel slot and `WorktreeViewer` in the Chat side slot; until then both live on `?dev=order` and `?dev=viewer`. Shelve calls S5's `fleet_stop`. Pending amendments are `amend:<n>` needs-you items (D-348).
-- **S8:** a reopen keeps the approved order (D-441); `order.md` is rewritten when the reopened fleet starts.
-- **Unverified:** the panel and viewer against a live fleet in the app's own webview (fixtures and the hub tests only), and the CSP block inside WKWebView rather than Safari.
+- **Reopen.** A reopened fleet rewrites `order.md` at start as the approved order with its accepted amendments (#150). Standing orders come from `fleetor_core::standing_orders` (#161).
+- **Live check in the app's own webview** (debug build, scripted panes, no paid runs). It found two bugs, both fixed:
+  - A user-activated link click navigated the viewer frame past the CSP, so links are now dropped (#179, D-349).
+  - Accept reached only orch, the strip hid an amendment's choices, and Shelve skipped the app's Stop path (#180, D-350). #180 also capped the panel at a reading width.
+- **Restyle.** The order follows the approved spec: sans throughout, muted labels over hairlines, blocks as a table and needs-you only on the amendment label (#193, then S1's review fixes in #201; D-307 ends D-258's typeset look).
+- **Mounted** in S5's frame: the panel is the Order tab and the viewer the Files tab (#196).
 
+Still open:
+
+- **Unverified:** the ⌘↵ Approve shortcut and real mouse clicks in the app (the live check pressed buttons through accessibility), and the semantic depth criterion above.
