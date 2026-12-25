@@ -547,7 +547,7 @@ body { background: #0a0a0a; }
 .list { background: var(--row); border-radius: 8px; overflow: hidden; }
 .list > div { padding: 12px 16px; }
 .list > div + div { border-top: 1px solid var(--border); }
-.nrow { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; }
+.nrow { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; }
 .nrow .k { font-size: 12px; color: var(--fg-mute); }
 .nrow .b { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .nrow .b small { font-size: 12px; color: var(--fg-mute); }
@@ -607,7 +607,7 @@ body { background: #0a0a0a; }
 <li><b>Names:</b> a row in the sidebar, on Home and in the list of all of them is a goal; one working session on it is a sitting. The sidebar section is "Goals" and the full list is "All goals".</li>
 <li><b>Buttons and tabs:</b> one filled main action per region (a bar, a card, a dialog); a destructive action is bordered with error-coloured text. The right panel's pills are fill-only; the accent underline belongs to the centre strip and the bottom strip.</li>
 <li><b>Colour (D-310, D-312):</b> one background, with rows and cards a step above it. A blue accent marks the main action, the selected tab and keyboard focus; at most one filled button sits in a row. The attention colour, gold and red are text colours: attention marks what blocks you, red marks errors and destructive actions such as Stop fleet, and green is kept for the line that says an action worked. Thin progress bars may carry colour. Urgent rows share one thin outline in the attention colour (D-311). No tinted box sits behind a row, no coloured bar runs down an element's left edge, and no dot sits before a label.</li>
-<li><b>Overview rows (D-312):</b> Needs you comes first, then Seats, then Work. Every Needs-you item is the same row: a type label in a fixed-width column (Limit, Permission, Question, Seat, Notice), a title with one muted line under it, and its actions at the right edge with the main one last. Rows sit in one list with 1px dividers. Spacing is on an 8px grid: 8 inside a row, 16 at a row's sides, 24 between sections. Section titles are 15px medium, row titles 14px, metadata 12px muted; mono is for numbers and ids only. With nothing waiting, one row says "Nothing is waiting on you."</li>
+<li><b>Overview rows (D-312):</b> Needs you comes first, then Seats, then Work. Every Needs-you item is the same row: a type label in a fixed-width column (Limit, Approval, Question, Seat, Notice), a title with one muted line under it, and its actions at the right edge with the main one last. Rows sit in one list with 1px dividers. Spacing is on an 8px grid: 8 inside a row, 16 at a row's sides, 24 between sections. Section titles are 15px medium, row titles 14px, metadata 12px muted; mono is for numbers and ids only. With nothing waiting, one row says "Nothing is waiting on you."</li>
 <li><b>Type and chat:</b> system sans at 14px, with mono for ids, timers, checks and code (amends D-119); the order drops its serif look (S3 amends D-258). Your messages are right-hand bubbles; replies are plain markdown; tool runs fold into one row; Thinking shows a summary when the harness writes one. The composer shows the seat read-only.</li>
 <li><b>Tokens (D-312):</b> dark: background #161616, row #1e1e1e, hover #272727, selected #303030, border #333333, text #ededed, quiet text #c2c2c2, muted #a0a0a0, accent #6e9bff, attention #f5a05a, error #f06c6c, success #5cc98b. Light: background #f7f7f7, row #ffffff, hover #ececec, selected #e2e2e2, border #dcdcdc, text #1a1a1a, quiet text #4a4a4a, muted #5f5f5f, accent #2f5fd0, attention #b84700, error #ce2c31, success #1f7a47. Controls in one row share a height.</li>
 <li><b>This page is the spec</b>, in place of the gate-2 prototype (amends D-305). The sample goal is a CSV export, so "rate-limited" only ever means a seat's plan limit.</li>
@@ -836,7 +836,7 @@ const TABS = (ny) => [['Overview', ny, 'ny'], ['Work'], ['Order'], ['Files'], ['
 const kbd = (k) => `<kbd>${k}</kbd>`;
 const NY = {
   spend: { k: 'Limit', urgent: 1, t: 'Spend reached $11.40 of $11.40', p: 'Large exports stopped at its limit.', a: [['Stop the block', 'danger'], ['Raise to $20', 'light']] },
-  push: { k: 'Permission', urgent: 1, t: 'worker-2 wants to run git push', p: 'Your answer is typed into worker-2\'s terminal.', a: [['Deny'], ['Allow once', 'light']] },
+  push: { k: 'Approval', urgent: 1, t: 'worker-2 wants to run git push', p: 'Your answer is typed into worker-2\'s terminal.', a: [['Deny'], ['Allow once', 'light']] },
   csv: { k: 'Question', t: 'The CSV library isn\'t in the bundle. May I add papaparse?', p: 'worker-1 asks', a: [['Reply']] },
   rate: { k: 'Seat', t: 'worker-2 is rate-limited', p: 'usage limit, resets 22:30', a: [['Open terminal']] },
   quiet: { k: 'Seat', t: 'worker-4 has been quiet for 20 m', p: 'last output 14:02', a: [['Open terminal']] },
