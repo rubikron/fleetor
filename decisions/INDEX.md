@@ -333,6 +333,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-456](D-456.md) | WP-45 | alive | a Land writes landed.json in the run's folder, and History reads it into the run's row |
 | [D-457](D-457.md) | WP-44 | alive | an opencode seat's provider refusal is read from its session events and raised as a rate-limited or errored pane item until a later step moves |
 | [D-458](D-458.md) | WP-44 | alive | the operator suspends a worker from its tab's top bar, asked in place with an optional reason, and resumes it in one click; nothing is typed into the pane |
+| [D-460](D-460.md) | launch | alive | ⌘K (Ctrl+K off macOS) opens a command palette of what the UI already does; a goal goes to its review or running fleet, Stop only asks, nothing messages or starts an agent |
 | [D-480](D-480.md) | launch | alive | each fleet toolchain shim links to the operator's same-named proxy beside rustup, else rustup; Homebrew's rustup wrapper loses argv[0] (amends D-069) |
 | [D-481](D-481.md) | launch | amended by D-482 | a worker's own file tools meet its commands' HOME fence: a Claude Code read hook, opencode's plugin, symlinks resolved; codex needs none |
 | [D-482](D-482.md) | launch | alive | the read fence compares the path the kernel opens (symlinks before `..`, F_GETPATH for case and firmlinks); a search holding HOME or a glob climbing after a wildcard is refused |
