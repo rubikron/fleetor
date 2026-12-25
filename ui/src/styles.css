@@ -2873,7 +2873,11 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .lp__v { font-family: var(--mono); font-size: var(--t-label); color: var(--fg-dim); }
 .lp__none { color: var(--fg-mute); }
 .lp__down { text-align: center; color: var(--fg-mute); padding: 0.2222rem 0; }
-.lp__v.rv-aware { color: var(--aware); }
+.lp__k { color: var(--fg); }
+.lp__k.rv-mono { font-size: var(--t-label); }
+.lp__v--aware { color: var(--aware); }
+.lp__v--needs-you { color: var(--needs-you); }
+.lp__paths { list-style: none; margin: 0; padding: 0; font-family: var(--mono); font-size: var(--t-label); color: var(--fg-dim); overflow-wrap: anywhere; }
 
 /* Scoreboard below the width its columns need (Setups 57.5rem, Teams 61.1rem, measured):
    setup, n, accepted and rework keep columns; the other measures take a second line

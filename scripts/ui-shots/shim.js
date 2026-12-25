@@ -99,6 +99,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return fx.landStates[st === "busy" ? "ready" : st];
     },
     land_run: () => new Promise(() => {}),
+    landing_trace: () => fx.trace,
     standing_orders_list: () => fx.standing,
     standing_order_add: (a) => ({ id: "so-2", text: a.text, check: a.check, from_run: "r", at: 0 }),
     runs_list: () => {
