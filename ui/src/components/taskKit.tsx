@@ -166,40 +166,56 @@ export function summary(event: ChainEvent): string {
   }
 }
 
-/// A row of pill-shaped choices; `dashed` marks the "nobody" choice.
-export function Chips<T extends string>({
+/// A segmented control, the status tabs' shape (D-465).
+export function Segmented<T extends string>({
   label,
   options,
   value,
   onChange,
-  dashed,
-  disabled,
-  title,
 }: {
   label: string;
   options: [T, string][];
   value: T;
   onChange: (value: T) => void;
-  dashed?: T;
-  disabled?: boolean;
-  title?: string;
 }) {
   return (
-    <span className="task-chips" role="group" aria-label={label}>
+    <span className="task-tabs" role="group" aria-label={label}>
       {options.map(([option, text]) => (
-        <button
-          key={option}
-          type="button"
-          className={`task-chip ${option === dashed ? "task-chip--dash" : ""} ${value === option ? "is-on" : ""}`}
-          aria-pressed={value === option}
-          disabled={disabled}
-          title={title}
-          onClick={() => onChange(option)}
-        >
+        <button key={option} type="button" className={`task-tab ${value === option ? "is-on" : ""}`} aria-pressed={value === option} onClick={() => onChange(option)}>
           {text}
         </button>
       ))}
     </span>
+  );
+}
+
+/// A labelled dropdown at the control height, for a choice with many options (D-465).
+export function Pick<T extends string>({
+  label,
+  name,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  name: string;
+  options: [T, string][];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <label className="tasks__pick">
+      <span className="tasks__filter-label">{name}</span>
+      <span className="tasks__select">
+        <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
+          {options.map(([option, text]) => (
+            <option key={option} value={option}>
+              {text}
+            </option>
+          ))}
+        </select>
+      </span>
+    </label>
   );
 }
 

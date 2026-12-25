@@ -1591,19 +1591,8 @@ button.homepage__run:disabled { cursor: default; }
 }
 .task-tab:hover { color: var(--fg); }
 .task-tab.is-on { background: var(--hover); color: var(--fg); }
-.task-chips { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
-.task-chip {
-  font-size: var(--tk-label); line-height: 1.4; color: var(--fg-dim); white-space: nowrap;
-  background: transparent; border: 1px solid var(--border); border-radius: 999px; padding: 0.125rem 0.55rem; cursor: pointer;
-}
-.task-chip:hover:not(:disabled) { color: var(--fg); }
-.task-chip--dash { border-style: dashed; color: var(--fg-mute); }
-.task-chip.is-on { border-color: var(--fg); color: var(--fg); }
 .tasks__filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.35rem; color: var(--fg-mute); }
-.tasks__filter { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-right: 0.55rem; }
 .tasks__filter-label { margin-right: 0.15rem; white-space: nowrap; font-size: var(--t-small); color: var(--fg-mute); }
-.tasks__filter { flex-wrap: nowrap; align-items: baseline; }
-.tasks__filter > .task-chips { min-width: 0; }
 .tasks__carried {
   display: flex; flex-wrap: wrap; gap: 0.1rem 0.55rem; align-items: baseline;
   border: 1px solid var(--border-control); border-radius: var(--radius); padding: 0.45rem 0.8rem; color: var(--fg-dim); font-size: var(--tk-body);
@@ -1683,7 +1672,6 @@ button.homepage__run:disabled { cursor: default; }
 .tasks-view--list .task-tab { display: inline-flex; align-items: center; height: 100%; font-size: var(--t-small); color: var(--fg-dim); padding: 0 0.6rem; border-radius: 0; }
 .tasks-view--list .task-tab.is-on { background: var(--raised); color: var(--fg); font-weight: 500; box-shadow: none; }
 .tasks-view--list .tasks__acts .task-btn { display: inline-flex; align-items: center; height: var(--control-h); padding: 0 0.6rem; font-size: var(--t-small); background: none; border-color: var(--border-control); }
-.tasks-view--list .task-chip { font-size: 0.84em; padding: 0.1rem 0.6rem; }
 .tasks-view--list .tasks { gap: 1.1rem; }
 .tasks-view--list .tasks__group { border-top: 0; padding-top: 0; }
 .tasks-view--list .task-row--goal,
@@ -3018,6 +3006,45 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
   .score-setups .sb-row--head.sb-row--team > :nth-child(n + 6) small { display: none; }
   .score-setups .sb-row--head.sb-row--team .sb-sort:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
+/* D-465: row text shares the controls' edges (the hover fill bleeds past them),
+   the goal header and no-goal line follow the task grid's 2.4rem number column and 1.2rem gap; one hairline under a goal, goal and task titles on one edge, first lines on one baseline */
+.tasks-view--list .task-row:not(.task-row--goal),
+.tasks-view--list .task-row--goal,
+.tasks-view--list .tasks__no-goal { padding-inline: 0; }
+.tasks-view--list .task-row:not(.task-row--goal):hover { box-shadow: calc(-1 * var(--space-3)) 0 0 var(--panel), var(--space-3) 0 0 var(--panel); }
+.tasks-view--list .task-row--goal { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) auto; column-gap: 1.2rem; border-bottom: 0; }
+.tasks-view--list .tasks__no-goal { border-bottom: 0; padding-left: 3.6rem; }
+.tasks-view--list .task-row__number { padding-top: 0; font-size: var(--t-body); }
+.tasks-view--list .task-row:not(.task-row--goal) > .task-row__number,
+.tasks-view--list .task-row:not(.task-row--goal) > .task-row__main,
+.tasks-view--list .task-row:not(.task-row--goal) > .task-row__owner,
+.tasks-view--list .task-row:not(.task-row--goal) > .task-row__signals { align-self: baseline; }
+.task-row__goalref { display: block; margin-top: var(--grid-1); font-size: var(--t-meta); color: var(--fg-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tasks-view--list .task-row__goalref + .task-row__latest { margin-top: var(--space-1); }
+.task-row__when { white-space: nowrap; }
+.tasks-view--list .tasks__filters { gap: var(--grid-1) var(--space-5); }
+.tasks__pick { display: inline-flex; align-items: center; gap: var(--space-3); }
+.tasks__select { position: relative; display: inline-flex; }
+.tasks__select select {
+  appearance: none; -webkit-appearance: none; height: var(--control-h); padding: 0 var(--space-6) 0 var(--space-3);
+  font-size: var(--t-small); color: var(--fg); background: none; border: 1px solid var(--border-control); border-radius: var(--radius-sm); cursor: pointer;
+}
+.tasks__select select:hover { background: var(--hover); }
+.tasks__select select:focus-visible { outline: none; border-color: var(--focus-ring); }
+.tasks__select::after {
+  content: ""; position: absolute; right: var(--space-4); top: 50%; width: var(--space-2); height: var(--space-2); margin-top: calc(-1 * var(--space-2));
+  border-right: 1.5px solid var(--fg-mute); border-bottom: 1.5px solid var(--fg-mute); transform: rotate(45deg); pointer-events: none;
+}
+/* D-465: the Scoreboard's rows share the toolbar's edge, cells meet on a first baseline,
+   the low-data label is one break, and words are sans: mono stays on measured values */
+.sb-row { padding-inline: 0; }
+.sb-row--click:hover { box-shadow: calc(-1 * var(--space-3)) 0 0 color-mix(in srgb, var(--panel) 55%, transparent), var(--space-3) 0 0 color-mix(in srgb, var(--panel) 55%, transparent); }
+.sb-row:not(.sb-row--head) { align-items: baseline; }
+.sb-divider { display: block; margin: var(--space-6) 0 var(--space-3); }
+.sb-divider::before, .sb-divider::after { content: none; }
+.sb-txt .sb-mute, .sb-txt.sb-mute, .sb-pips .v, .sb-wh .v u { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+.sb-row--head > span:has(> small) { flex-direction: row; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.sb-row--head small { font-family: var(--sans); font-variant-numeric: tabular-nums; }
 /* the drill-in's outcomes are coloured text (D-307); the default order's column reads as sorted */
 .sb-dr__out { justify-self: end; white-space: nowrap; font-size: var(--t-small); color: var(--fg-dim); }
 .sb-dr__out--confirmed-after-rework, .sb-dr__out--needed-rework { color: var(--aware); }
