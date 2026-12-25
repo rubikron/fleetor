@@ -52,6 +52,13 @@ const CHEVRON = (
   </svg>
 );
 
+const CLOCK = (
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="chat__think-icon">
+    <circle cx="8" cy="8" r="5.5" />
+    <path d="M8 5v3l2 1.5" />
+  </svg>
+);
+
 /// One plain line with a chevron; a failure count reads in the error colour (D-307).
 function Work({ tools }: { tools: Tool[] }) {
   const summary = workSummary(tools);
@@ -242,7 +249,7 @@ export function ChatView({ items, empty, modifiedMs, permission, now, onTerminal
   useLayoutEffect(() => {
     const list = listRef.current;
     if (list && pinned.current) list.scrollTop = list.scrollHeight;
-  }, [items]);
+  }, [items, permission]);
   const asking = [...items].reverse().find((i) => i.kind === "ask" && !i.done);
   const quietFor = modifiedMs === null ? 0 : now - modifiedMs;
   const open = turnOpen(items);
@@ -251,56 +258,63 @@ export function ChatView({ items, empty, modifiedMs, permission, now, onTerminal
   const thinking = open && !asking && permission === undefined && !(last?.kind === "tool" && !last.done);
   return (
     <div className={`chat${side ? " chat--with-side" : ""}`}>
-      <div
-        className="chat__list"
-        ref={listRef}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-        }}
-      >
-        <div className="chat__column">
-          {items.length === 0 && (
-            <p className="chat__empty">{empty ? "No transcript yet. It starts with this pane's first message." : "Nothing in the transcript yet."}</p>
-          )}
-          {chatRows(items).map((row) =>
-            row.kind === "work" ? <Work key={row.id} tools={row.tools} /> : <Item key={row.item.id} item={row.item} />,
-          )}
-          {thinking && (
-            <div className="chat__think" role="status">
-              <span className="chat__think-word">Thinking</span>
-              <span className="chat__think-timer mono">{(quietFor / 1000).toFixed(1)}s</span>
-            </div>
-          )}
-          {asking && asking.kind === "ask" && (
-            <div className="chat__banner chat__banner--ask" role="status">
-              <span>
-                <b className="chat__banner-label">Needs you</b> A question is waiting in the terminal: {asking.question}
-              </span>
-              <button type="button" className="btn" onClick={onTerminal}>
-                Open terminal
-              </button>
-            </div>
-          )}
-          {permission !== undefined && (
-            <div className="chat__banner chat__banner--ask" role="status">
+      <div className="chat__main">
+        <div
+          className="chat__list"
+          ref={listRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+          }}
+        >
+          <div className="chat__column">
+            {items.length === 0 && (
+              <p className="chat__empty">{empty ? "No transcript yet. It starts with this pane's first message." : "Nothing in the transcript yet."}</p>
+            )}
+            {chatRows(items).map((row) =>
+              row.kind === "work" ? <Work key={row.id} tools={row.tools} /> : <Item key={row.item.id} item={row.item} />,
+            )}
+            {thinking && (
+              <div className="chat__think" role="status">
+                {CLOCK}
+                <span className="chat__think-word">Thinking</span>
+                <span className="chat__think-timer mono">{(quietFor / 1000).toFixed(1)}s</span>
+              </div>
+            )}
+            {asking && asking.kind === "ask" && (
+              <div className="chat__banner chat__banner--ask" role="status">
+                <span>
+                  <b className="chat__banner-label">Needs you</b> A question is waiting in the terminal: {asking.question}
+                </span>
+                <button type="button" className="btn" onClick={onTerminal}>
+                  Open terminal
+                </button>
+              </div>
+            )}
+            {quiet && (
+              <div className="chat__banner" role="status">
+                <span>No update for {Math.floor(quietFor / 1000)} s. The terminal may show something chat can't.</span>
+                <button type="button" className="btn" onClick={onTerminal}>
+                  Open terminal
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+        {permission !== undefined && (
+          <div className="chat__pinned">
+            <div className="chat__banner chat__banner--ask chat__ask" role="status">
               <span>
                 <b className="chat__banner-label">Needs you</b> Waiting for your permission in the terminal{permission ? `: ${permission}` : "."}
               </span>
-              <button type="button" className="btn" onClick={onTerminal}>
-                Open terminal
-              </button>
+              <div className="chat__ask-acts">
+                <button type="button" className="btn chat__ask-link" onClick={onTerminal}>
+                  Open terminal
+                </button>
+              </div>
             </div>
-          )}
-          {quiet && (
-            <div className="chat__banner" role="status">
-              <span>No update for {Math.floor(quietFor / 1000)} s. The terminal may show something chat can't.</span>
-              <button type="button" className="btn" onClick={onTerminal}>
-                Open terminal
-              </button>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
       {side && <aside className="chat__side">{side}</aside>}
     </div>
