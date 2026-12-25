@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { deletePlan, runCounts } from "../fleet/api";
 import type { RunsView } from "../fleet/useRuns";
 import type { DeletePlan, RunCounts, RunRecord } from "../fleet/types";
+import { latestPerGoal } from "../lib/goals";
 import { goalTitle } from "../lib/names";
 import { DeleteConfirm } from "./DeleteConfirm";
 
@@ -43,8 +44,9 @@ function meta(run: RunRecord, counts: RunCounts | undefined, project?: string | 
           when(run.started_ms),
           span(run),
           run.reopened > 0 ? plural(run.reopened + 1, "sitting") : null,
-          counts ? `${counts.done} done` : null,
-          counts && !run.cannot_reopen ? `${counts.open} open` : null,
+          counts?.done ? `${counts.done} done` : null,
+          counts?.open && !run.cannot_reopen ? `${counts.open} open` : null,
+          run.landed ? "landed" : null,
         ];
   if (run.target && project && run.target !== project) parts.push(run.target);
   return parts.filter(Boolean).join(" · ");
@@ -122,16 +124,16 @@ function GoalRow({
         </span>
       ) : (
         <>
+          {archived && draft === null && (
+            <span className="run__quiet">
+              <button onClick={onSave} title="Save this goal's log as JSON">
+                Export
+              </button>
+              <button onClick={() => setDraft(run.label)}>Rename</button>
+              <button onClick={onAskDelete}>Delete</button>
+            </span>
+          )}
           <span className="run__links">
-            {archived && (
-              <span className="run__quiet">
-                <button onClick={onSave} title="Save this goal's log as JSON">
-                  Export
-                </button>
-                <button onClick={() => setDraft(run.label)}>Rename</button>
-                <button onClick={onAskDelete}>Delete</button>
-              </span>
-            )}
             {archived && (
               <button className="btn-link" onClick={onReview}>
                 Review
@@ -182,9 +184,10 @@ export function RunHistory({
   loadCounts?: (ids: string[]) => Promise<Record<string, RunCounts>>;
   initialCounts?: Record<string, RunCounts>;
 }) {
-  const nothingOpens = runs.runs.length > 0 && runs.runs.every((r) => r.cannot_reopen);
+  const goals = latestPerGoal(runs.runs);
+  const nothingOpens = goals.length > 0 && goals.every((r) => r.cannot_reopen);
   const [counts, setCounts] = useState<Record<string, RunCounts>>(initialCounts);
-  const ids = runs.runs.filter((r) => r.state === "archived").map((r) => r.id).join(",");
+  const ids = goals.filter((r) => r.state === "archived").map((r) => r.id).join(",");
   useEffect(() => {
     if (ids) loadCounts(ids.split(",")).then(setCounts, () => {});
   }, [ids, loadCounts]);
@@ -214,7 +217,7 @@ export function RunHistory({
 
   return (
     <div className="goals">
-      <p className="goals__head">{plural(runs.runs.length, "goal")} · newest first</p>
+      <p className="goals__head">{plural(goals.length, "goal")} · newest first</p>
       {runs.error && <div className="run-note run-note--warn">{runs.error}</div>}
       {runs.saved && <div className="run-note run-note--ok">Exported to {runs.saved}</div>}
       {nothingOpens && (
@@ -222,14 +225,14 @@ export function RunHistory({
           None of these can be reopened; each says why. Their logs and transcripts are intact and still export.
         </div>
       )}
-      {runs.runs.length === 0 && !runs.error ? (
+      {goals.length === 0 && !runs.error ? (
         <div className="run-note">
           No past goals yet. The one you are in now appears here the next time you open the app — it is archived
           before anything new is written, so a crash never loses one.
         </div>
       ) : (
         <ul className="run-list">
-          {runs.runs.map((run) =>
+          {goals.map((run) =>
             deleting?.id === run.id ? (
               <li key={run.id} className="run run--confirm">
                 <DeleteConfirm

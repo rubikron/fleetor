@@ -76,7 +76,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-066](D-066.md) | WP-15 | reversed | WP-15: the evaluator is a `PaneId` in no enumeration, its wake is a bus subscriber, and it reads the live run in place |
 | [D-067](D-067.md) | meta | alive | worktrees namespaced by target repo |
 | [D-068](D-068.md) | meta | alive | orch answers with `fleet reply`, including to names it does not know |
-| [D-069](D-069.md) | meta | alive | the Fence learns about rustup: both toolchain homes are the fleet's own |
+| [D-069](D-069.md) | meta | amended by D-480 | the Fence learns about rustup: both toolchain homes are the fleet's own |
 | [D-070](D-070.md) | meta | alive | an improve run targets a clone, never the live checkout |
 | [D-071](D-071.md) | meta | amended by D-099 | the target is fixed once a pane exists, and the backend is what says so |
 | [D-072](D-072.md) | meta | alive | the layout and the host: a pane's bring-up is a function of values, not of the operator's machine |
@@ -253,9 +253,10 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-304](D-304.md) | launch | alive | plan usage per harness is shown while a fleet runs: grey normally, gold near the limit, coral at the limit, where it also becomes a needs-you item |
 | [D-305](D-305.md) | launch | amended by D-307 | the launch screens' look follows docs/notes/design/prototype.html; each screen's owner keeps its behaviour |
 | [D-306](D-306.md) | launch | alive | the receipt card is drawn on a canvas in the webview and saved through the native dialog; it shows only recorded facts and ticks only accepted work |
-| [D-307](D-307.md) | launch | amended by D-309 | the UI follows the approved restyle: three resizable columns, seats as tabs, a right panel over a bottom strip, New fleet as a dialog, a warm-tinted dark palette with a muted orange accent |
+| [D-307](D-307.md) | launch | amended by D-309, D-310 | the UI follows the approved restyle: three resizable columns, seats as tabs, a right panel over a bottom strip, New fleet as a dialog, a warm-tinted dark palette with a muted orange accent |
 | [D-308](D-308.md) | launch | alive | a UI change is verified against the spec state by state in both themes, through three layers (code, headless shots, the real app), and the PR names the layer for each state |
-| [D-309](D-309.md) | launch | alive | the UI's neutrals are plain dark shades with no orange tint; orange stays only in the muted accent and needs-you |
+| [D-309](D-309.md) | launch | amended by D-310 | the UI's neutrals are plain dark shades with no orange tint; orange stays only in the muted accent and needs-you |
+| [D-310](D-310.md) | launch | alive | the UI is neutral grey with a neutral main action; one attention colour is used as text only; no tinted fills, coloured edges or dots; Needs you opens the blocking item first |
 | [D-320](D-320.md) | WP-41 | alive | a task needs only an outcome; its owner comes only from a claim (`--to` is gone); a task may carry a kill criterion, and a release says when it tripped |
 | [D-321](D-321.md) | WP-41 | alive | `fleet done` sends orch one line; the full receipt (check, exit, branch, commit, output tail) lives only on the task |
 | [D-322](D-322.md) | WP-41 | alive | a claim is `fleet task take <n> --files … --approach … [--out …]`: it records the owner and the declared files, then broadcasts one backbrief; `fleet task overlap` reads who else holds those files |
@@ -330,3 +331,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-456](D-456.md) | WP-45 | alive | a Land writes landed.json in the run's folder, and History reads it into the run's row |
 | [D-457](D-457.md) | WP-44 | alive | an opencode seat's provider refusal is read from its session events and raised as a rate-limited or errored pane item until a later step moves |
 | [D-458](D-458.md) | WP-44 | alive | the operator suspends a worker from its tab's top bar, asked in place with an optional reason, and resumes it in one click; nothing is typed into the pane |
+| [D-480](D-480.md) | launch | alive | each fleet toolchain shim links to the operator's same-named proxy beside rustup, else rustup; Homebrew's rustup wrapper loses argv[0] (amends D-069) |
