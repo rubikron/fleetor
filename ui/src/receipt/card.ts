@@ -110,8 +110,21 @@ function frame(ctx: CanvasRenderingContext2D, theme: CardTheme, label: string, t
   ctx.textAlign = "right";
   text(ctx, label, RIGHT, 44, `11px ${MONO}`, c.mute);
   ctx.textAlign = "left";
-  text(ctx, title, LEFT, 83, `600 23px ${SERIF}`, c.fg);
-  text(ctx, sub, LEFT, 106, `12.5px ${SANS}`, c.dim);
+  // The title wraps to a second line before it is cut (D-468); the line under it moves down.
+  ctx.font = `600 23px ${SERIF}`;
+  const [first, rest] = wrap(ctx, title, INNER);
+  text(ctx, first, LEFT, 83, ctx.font, c.fg);
+  if (rest) text(ctx, rest, LEFT, 111, ctx.font, c.fg);
+  text(ctx, sub, LEFT, rest ? 134 : 106, `12.5px ${SANS}`, c.dim);
+}
+
+/// The words that fit on one line, and the rest.
+function wrap(ctx: CanvasRenderingContext2D, value: string, max: number): [string, string] {
+  if (ctx.measureText(value).width <= max) return [value, ""];
+  const words = value.split(" ");
+  let n = 1;
+  while (n < words.length && ctx.measureText(words.slice(0, n + 1).join(" ")).width <= max) n += 1;
+  return [words.slice(0, n).join(" "), words.slice(n).join(" ")];
 }
 
 function footer(ctx: CanvasRenderingContext2D, theme: CardTheme, left: string, right: string) {

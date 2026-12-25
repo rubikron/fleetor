@@ -140,7 +140,7 @@ export function Sheet({ title, meta, actions, footer, children }: SheetProps) {
         createPortal(
           <>
             <span className="ctop__title">{title}</span>
-            {meta && <span className="ctop__id mono">{meta}</span>}
+            {meta && <span className="ctop__id ctop__meta">{meta}</span>}
             <span className="ctop__grow" />
             {actions}
           </>,
