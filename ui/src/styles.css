@@ -2932,7 +2932,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .frame__panel .btn--primary, .suspend-ask .btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 500; }
 .frame__panel .btn--primary:hover:not(:disabled) { background: var(--accent); opacity: 0.9; }
 .work-line { margin: 0; font-size: var(--t-small); color: var(--fg-dim); }
-.seat { grid-template-columns: minmax(0, 1fr) 6.4rem minmax(0, 1.2fr); gap: 0.556rem; align-items: start; padding: 0.5rem 0; border-radius: 0; border-top: 1px solid var(--border); font-size: var(--t-small); }
+.seat { grid-template-columns: minmax(0, 1fr) 7.4rem minmax(0, 1.2fr); gap: 0.556rem; align-items: start; padding: 0.5rem 0; border-radius: 0; border-top: 1px solid var(--border); font-size: var(--t-small); }
 .seat:hover { background: none; }
 .seat__col { display: flex; flex-direction: column; min-width: 0; }
 .seat__name { color: var(--fg); }
