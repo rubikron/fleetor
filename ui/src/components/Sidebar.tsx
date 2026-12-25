@@ -38,6 +38,8 @@ interface SidebarProps {
   needs?: { count: number; title: string };
   onHide: () => void;
   onNewFleet?: () => void;
+  /// The New fleet dialog is open: its row is the selected one.
+  newFleetOpen?: boolean;
   /// The target folder's name.
   project?: string;
   runs: RunRecord[];
@@ -165,6 +167,7 @@ export function Sidebar({
   needs,
   onHide,
   onNewFleet,
+  newFleetOpen,
   project,
   runs,
   liveTitle,
@@ -205,8 +208,8 @@ export function Sidebar({
           onClick={() => onSelect("home")}
           title={project}
         />
-        <Row icon="home" text="Home" on={view === "home" && !shownRun} onClick={() => onSelect("home")} />
-        {onNewFleet && <Row icon="plus" text="New fleet" onClick={onNewFleet} />}
+        <Row icon="home" text="Home" on={view === "home" && !shownRun && !newFleetOpen} onClick={() => onSelect("home")} />
+        {onNewFleet && <Row icon="plus" text="New fleet" on={newFleetOpen} onClick={onNewFleet} />}
         <div className="side__hair" />
 
         <div className="side__label">Goals</div>

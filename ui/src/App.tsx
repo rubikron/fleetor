@@ -219,6 +219,9 @@ export function App() {
       setView("fleet");
       selectPane(pane);
       showTab(null);
+      // A worker's tab brings its files and terminal forward; orch's brings the overview back (D-483).
+      setPanelTab(pane === ORCH ? "overview" : "files");
+      setStripTab(pane === ORCH ? "activity" : "terminal");
     },
     [selectPane, showTab],
   );
@@ -863,6 +866,7 @@ export function App() {
               }}
               onHide={() => frame.toggle("sbOff")}
               onNewFleet={() => setNewFleet(true)}
+              newFleetOpen={newFleet}
               project={fleet.config?.target}
               runs={runs.runs}
               liveTitle={runTitle}
