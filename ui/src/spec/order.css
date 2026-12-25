@@ -1,1 +1,45 @@
 /* The D-310 prototype, to the pixel (D-483): order. */
+.pbody:has(> .order) { mask-image: none; }
+.order { border-left: 0; font-size: calc(14rem / 18); }
+.order__head { align-items: baseline; gap: calc(8rem / 18); padding: calc(12rem / 18) calc(16rem / 18); }
+.order__meta { font-size: calc(11.5rem / 18); line-height: normal; margin-left: auto; }
+.order__title > span:not(.order__editing) { display: flex; flex-wrap: wrap; align-items: baseline; gap: calc(8rem / 18); }
+
+.order__scroll { padding-right: 0; }
+.order__sec, .order__note-line { padding: calc(12rem / 18) calc(16rem / 18); max-width: calc(736rem / 18); }
+.order__note-line { font-size: calc(14rem / 18); }
+.order__label { align-items: stretch; gap: 0; font-size: calc(12rem / 18); }
+.order .order__label .mark { font-size: calc(11rem / 18); margin-left: calc(6rem / 18); }
+
+.order__intent { border-radius: var(--radius); padding: calc(8rem / 18) calc(10rem / 18); }
+.order__intent--read { padding: 0; }
+.order__link { margin: 0; font-size: calc(12.5rem / 18); line-height: normal; }
+.order__suggest { align-items: center; gap: calc(10rem / 18); margin-top: calc(8rem / 18); font-size: calc(13rem / 18); }
+.order__suggest > span { margin-right: calc(10rem / 18); }
+.order__check { margin-top: calc(8rem / 18); }
+.order code { font-size: calc(12.5rem / 18); line-height: normal; border-radius: calc(4rem / 18); padding: calc(1rem / 18) calc(5rem / 18); }
+
+.order__blocks { margin: calc(4rem / 18) 0 calc(8rem / 18); font-size: calc(13rem / 18); }
+.order__blocks th, .order__blocks td { padding: calc(7rem / 18) calc(10rem / 18); vertical-align: middle; }
+.order__blocks th { font-size: calc(12rem / 18); }
+.order__kill { margin-top: calc(2rem / 18); font: calc(11.5rem / 18) var(--mono); }
+.order .mark { font-size: calc(11rem / 18); line-height: normal; margin-left: calc(3.5rem / 18); }
+.order__limits { margin-top: calc(4rem / 18); font-size: calc(12rem / 18); }
+
+.order__empty { padding: calc(20rem / 18); }
+.order__empty svg { width: calc(40rem / 18); height: calc(40rem / 18); margin-bottom: calc(5rem / 18); }
+.order__empty p { margin: calc(8rem / 18) 0 calc(12rem / 18); font-size: calc(13rem / 18); }
+
+.order__amend { margin: calc(12rem / 18) calc(16rem / 18); padding: calc(10rem / 18) calc(12rem / 18); gap: 0; }
+.order__amend-top { display: block; font-size: calc(12.5rem / 18); }
+.order__amend h3 { display: inline; }
+.order__seats { float: right; }
+.order .order__amend p { margin: calc(4rem / 18) 0 calc(8rem / 18); }
+.order__actions { margin: 0; gap: calc(8rem / 18); }
+
+.order .btn { padding: 0 calc(10rem / 18); border-radius: var(--radius); font-size: calc(13rem / 18); }
+.order .btn:disabled { opacity: 0.45; }
+.order__kbd { font-size: calc(11rem / 18); font-weight: 400; line-height: normal; }
+.order__foot { gap: calc(8rem / 18); padding: calc(10rem / 18) calc(16rem / 18); font-size: calc(14rem / 18); color: var(--fg); }
+.order__note { font-size: calc(12.5rem / 18); }
+.order__confirm { min-width: 0; margin-right: calc(8rem / 18); font-size: calc(13rem / 18); }
