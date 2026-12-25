@@ -74,7 +74,7 @@ fn a_run_that_cannot_reopen_stays_one_line_with_its_reason_on_hover() {
     let row = rail.split("side__run--closed").nth(1).expect("the closed run renders closed");
     let row = &row[..row.find("</button>").expect("the row closes")];
     assert!(row.contains("disabled"), "a run that cannot reopen is clickable:\n{row}");
-    // The reason shows in the tooltip on hover, and is in the row for a screen reader (D-460).
+    // The reason shows in the tooltip on hover, and is in the row for a screen reader (D-461).
     assert!(
         row.contains("class=\"vh\">Can’t reopen: worker-2&#x27;s codex session was not archived<"),
         "the reason is gone:\n{row}"

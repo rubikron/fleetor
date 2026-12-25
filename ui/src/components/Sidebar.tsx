@@ -125,7 +125,7 @@ function Row({ icon, text, meta, on, muted, title, disabled, onClick, className 
       ) : (
         <span className="side__text">{text}</span>
       )}
-      {/* The hover text, for a screen reader too, when it says more than the row (D-460). */}
+      {/* The hover text, for a screen reader too, when it says more than the row (D-461). */}
       {title && title !== text && <span className="vh">{title}</span>}
       {meta}
     </button>

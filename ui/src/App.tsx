@@ -132,7 +132,7 @@ export function App() {
     seatOp(action)
       .then((pane) => {
         setSuspendAsk(null);
-        // seatOp answers with the pane id: the line names it (D-460).
+        // seatOp answers with the pane id: the line names it (D-461).
         const done = `${pane} ${action.action === "suspend" ? "suspended" : "resumed"}`;
         setSeatDone(done);
         window.setTimeout(() => setSeatDone((d) => (d === done ? null : d)), RESULT_MS);
@@ -350,7 +350,7 @@ export function App() {
       refreshRuns();
       setStopAsk(false);
     } catch (e) {
-      // The card stays with the reason, so the operator can try again (D-460).
+      // The card stays with the reason, so the operator can try again (D-461).
       setStopError(reason(e));
     } finally {
       setStopping(false);
@@ -370,7 +370,7 @@ export function App() {
   const usage = usePlanUsage(started);
   const plans = useMemo(() => planItems(usage, fleet.panes, seats), [usage, fleet.panes, seats]);
   const { items: needs, loaded: needsLoaded, error: needsError } = useNeedsYou(fleet.ready && started, attention.map, fleet.messages, plans);
-  // Each row's action state, and rows just resolved with their result (D-460).
+  // Each row's action state, and rows just resolved with their result (D-461).
   const [rowFeedback, setRowFeedback] = useState<Record<string, RowFeedback>>({});
   const [resolvedRows, setResolvedRows] = useState<{ item: NeedsYouItem; text: string }[]>([]);
   const feedRow = (key: string, f: RowFeedback | undefined) =>

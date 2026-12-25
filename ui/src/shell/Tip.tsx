@@ -1,8 +1,8 @@
-// A tooltip (D-460): shown after a 400ms hover or on keyboard focus, kept inside the
+// A tooltip (D-461): shown after a 400ms hover or on keyboard focus, kept inside the
 // window, on the raised surface with a hairline and no arrow. By default it shows
 // only when its child's text is cut off; `always` shows it regardless (bars, lanes).
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 const DELAY_MS = 400;
@@ -52,11 +52,12 @@ export function Tip({ text, always = false, children }: TipProps) {
   );
 }
 
-/// Placed below its anchor, then nudged back inside the window on every side.
+/// Measured at the window's left edge, where nothing squeezes it, then placed below
+/// its anchor and nudged inside the window on every side.
 function TipBox({ id, text, at }: { id: string; text: string; at: { left: number; top: number } }) {
   const box = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState(at);
-  useEffect(() => {
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     const w = el.offsetWidth;
@@ -66,7 +67,13 @@ function TipBox({ id, text, at }: { id: string; text: string; at: { left: number
     setPos({ left, top });
   }, [at]);
   return (
-    <div ref={box} id={id} role="tooltip" className="tip__box" style={{ left: pos.left, top: pos.top }}>
+    <div
+      ref={box}
+      id={id}
+      role="tooltip"
+      className="tip__box"
+      style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: "hidden" }}
+    >
       {text}
     </div>
   );

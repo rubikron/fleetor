@@ -33,7 +33,7 @@ interface RightPanelProps {
   bodies: Record<PanelTabId, ReactNode>;
 }
 
-/// Rows that change above the view must not move it (D-460): WebKit has no CSS
+/// Rows that change above the view must not move it (D-461): WebKit has no CSS
 /// scroll anchoring, so the first visible row is kept at the same offset by hand.
 function useScrollAnchor() {
   const ref = useRef<HTMLDivElement>(null);

@@ -101,7 +101,7 @@ export function Status({ status }: { status: TaskStatus }) {
 
 const STEP_WORD: Record<string, string> = { done: "done", on: "done", cur: "now", bad: "failed", failed: "failed", off: "not yet" };
 
-/// The stage strip under a task's title (D-201); each step names its state on hover (D-460).
+/// The stage strip under a task's title (D-201); each step names its state on hover (D-461).
 export function StageStrip({ record, git }: { record: TaskRecord; git: StageGit }) {
   const steps = stageSteps(record, git);
   return (

@@ -2687,7 +2687,7 @@ button.homepage__run:disabled { cursor: default; }
 .seat__harness { font: 0.71rem var(--mono); color: var(--fg-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seat__word { font-size: 0.81rem; color: var(--fg-dim); }
 .seat__word--hot { color: var(--needs-you); font-weight: 600; }
-.seat__task { all: unset; min-width: 0; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.seat__task { all: unset; border-radius: var(--radius-sm); min-width: 0; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .seat__task:hover { text-decoration: underline; }
 .seat__task--none { color: var(--fg-mute); cursor: default; }
 .seat__task--none:hover { text-decoration: none; }
@@ -3170,7 +3170,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 /* Mono is for numbers and ids only. */
 .side__totals-text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
 
-/* ---- interaction states, one rule set for every control on the running screen (D-460) ----
+/* ---- interaction states, one rule set for every control on the running screen (D-461) ----
    Hover fills with --hover (a filled button mixes toward ink), pressed is --active,
    keyboard focus is a 1px accent outline 2px out, disabled is 0.45 and inert.
    Only colour and opacity move, over --dur-base; reduced motion zeroes it. */
@@ -3192,7 +3192,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .act-result { display: block; font-size: var(--t-meta, 0.667rem); line-height: 1.4; margin-top: 0.111rem; }
 .act-result--ok { color: var(--success); }
 .act-result--bad { color: var(--error); }
-/* tooltips (D-460) */
+/* tooltips (D-461) */
 .tip { display: contents; }
 .tip__box { position: fixed; z-index: 100; max-width: 22rem; padding: 0.222rem 0.444rem; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--fg); font-size: var(--t-meta, 0.667rem); line-height: 1.4; pointer-events: none; overflow-wrap: anywhere; }
 .need__hold { display: contents; border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -3200,4 +3200,4 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .need--done .need__what { color: var(--fg-mute); }
 .stop-confirm__error { grid-column: 1; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.pbody { position: relative; } /* offsetTop of rows is measured from the panel body (D-460) */
+.pbody { position: relative; } /* offsetTop of rows is measured from the panel body (D-461) */

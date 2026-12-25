@@ -22,7 +22,7 @@ import {
 
 const NEEDS_YOU_STATES = new Set(["rate-limited", "permission", "errored", "exited"]);
 
-/// An action's state on its row (D-460): busy while it runs, then what it returned.
+/// An action's state on its row (D-461): busy while it runs, then what it returned.
 export interface RowFeedback {
   busy?: string;
   ok?: string;
