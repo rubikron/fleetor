@@ -2995,6 +2995,9 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .bbody .feed--empty { padding: 0; }
 .chat__work[open] .chat__work-sum::before { content: none; }
 
+/* D-310: the attention colour is text on "Blocked" and the need count only, so seat tab names are neutral */
+.ctab--hot { color: var(--fg-dim); }
+
 /* ---- D-312: the accent fills the main action; destructive actions are error text ---- */
 .btn--primary, .task-btn--primary, .start__primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn--primary:hover:not(:disabled), .task-btn--primary:hover:not(:disabled), .start__primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--fg)); }
