@@ -2605,7 +2605,7 @@ button.homepage__run:disabled { cursor: default; }
 .rv-btn--accent { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 500; }
 .rv-btn--accent:hover { background: var(--accent); opacity: 0.9; }
 .rv-note { padding: var(--space-5) var(--space-7); color: var(--fg-dim); margin: 0; }
-.rv-body { overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.rv-body { overflow-y: auto; flex: 1 1 auto; min-height: 0; mask-image: linear-gradient(to bottom, black calc(100% - 0.8889rem), transparent); }
 .rv-col { max-width: 48.8889rem; margin: 0 auto; padding: 1.5556rem var(--space-7) var(--space-6); display: flex; flex-direction: column; gap: 0.3333rem; }
 .rv-label { margin: 1rem 0 0.1111rem; font-size: var(--t-label); font-weight: 400; color: var(--fg-mute); }
 .rv-label:first-child { margin-top: 0; }
