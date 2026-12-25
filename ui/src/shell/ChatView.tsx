@@ -1,7 +1,7 @@
 // A pane read as a chat (D-255, D-383), rendered from its transcript. The TUI
 // stays the real agent: anything chat cannot show is one click away in Terminal.
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Prose } from "../order/Prose";
 import { sendAsOperator } from "../fleet/api";
 import { useDraft } from "../fleet/composerDraft";
@@ -244,6 +244,18 @@ interface ChatViewProps {
   side?: ReactNode;
 }
 
+/// Counts up live from the transcript's last change; never below zero.
+function ThinkTimer({ since }: { since: number | null }) {
+  const [start] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 100);
+    return () => window.clearInterval(id);
+  }, []);
+  const elapsed = Math.max(0, now - (since ?? start));
+  return <span className="chat__think-timer mono">{(elapsed / 1000).toFixed(1)}s</span>;
+}
+
 export function ChatView({ items, empty, modifiedMs, permission, now, onTerminal, side }: ChatViewProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -279,7 +291,7 @@ export function ChatView({ items, empty, modifiedMs, permission, now, onTerminal
               <div className="chat__think" role="status">
                 {CLOCK}
                 <span className="chat__think-word">Thinking</span>
-                <span className="chat__think-timer mono">{(quietFor / 1000).toFixed(1)}s</span>
+                <ThinkTimer since={modifiedMs} />
               </div>
             )}
             {asking && asking.kind === "ask" && (
