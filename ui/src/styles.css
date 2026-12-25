@@ -3234,7 +3234,8 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 }
 .cp__input::placeholder { color: var(--fg-mute); }
 .cp__input:focus { border-color: var(--focus-ring); outline: none; }
-.cp__list { list-style: none; margin: 0; padding: 0 var(--grid-1) var(--grid-1); max-height: calc(10 * var(--grid-4)); overflow-y: auto; }
+/* ten and a half rows, so a cut row shows the list goes on; the 8px under it stays clear */
+.cp__list { list-style: none; margin: 0 0 var(--grid-1); padding: 0 var(--grid-1); max-height: calc(10.5 * var(--grid-4)); overflow-y: auto; }
 .cp__row {
   height: var(--grid-4);
   display: flex;
@@ -3250,7 +3251,29 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .cp__row[aria-selected="true"] { background: var(--hover); }
 .cp__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp__hint { flex: none; color: var(--fg-mute); font-size: var(--t-small); }
-.cp__none { margin: 0; padding: 0 var(--grid-2) var(--grid-2); color: var(--fg-mute); font-size: var(--t-body); }
+.cp__none { height: var(--grid-4); margin: 0 0 var(--grid-1); padding: 0 var(--grid-2); display: flex; align-items: center; color: var(--fg-mute); font-size: var(--t-body); }
 /* the overview's rows take focus from j and k (D-462): the ring sits inside the row */
-:where(.need, .seat):focus-visible { outline: 1px solid var(--focus-ring); outline-offset: calc(-1 * var(--grid-1)); border-radius: calc(var(--radius) + var(--grid-1)); }
-.need--urgent:focus-visible { outline-offset: calc(-1 * var(--grid-1) - 0.1667rem); } /* inside the urgent outline (D-462) */
+/* the ring takes the urgent outline's shape, 8px outside the content; on an urgent row its part of the outline turns to the accent (D-313) */
+:where(.need, .seat):focus-visible { outline: none; }
+.need:not(.need--urgent):focus-visible::after, .seat:focus-visible::after { content: ""; position: absolute; inset: 0.2222rem var(--grid-1); border: 1px solid var(--focus-ring); border-radius: var(--radius); pointer-events: none; }
+.need--urgent:focus-visible::after { border-color: var(--focus-ring); }
+
+/* ---- D-313: S1's review of the merged states ---- */
+/* a result line has the subtitle's metrics, so a row keeps its height when it takes one */
+.need__body .act-result { font: var(--t-meta) / 1.3333 var(--sans); margin-top: 0; }
+/* a working button draws its ellipsis in its own right padding, so it keeps its width */
+.btn[data-busy] { position: relative; padding-left: 0.3333rem; padding-right: 0.7778rem; }
+.btn[data-busy]::after { content: "…"; position: absolute; right: 0.2222rem; }
+/* a focused urgent row closes its ring on the edge it shares with the next urgent row */
+.need--urgent:focus-visible:has(+ .need--urgent)::after { border-bottom: 1px solid var(--focus-ring); }
+.need--urgent + .need--urgent:focus-visible::after { border-top: 1px solid var(--focus-ring); }
+.need--urgent:focus-visible + .need--urgent::before { content: none; }
+/* the outline is its own boundary: no divider beside it */
+.need--urgent + .need:not(.need--urgent)::before, .need:not(.need--urgent) + .need--urgent::before { content: none; }
+/* a failed check is a row, like the calm line */
+.needs__error { margin: 0; padding: var(--row-pad); background: var(--row); font-size: var(--t-small); line-height: 1.4286; }
+/* the Stop card reads top to bottom: title, what happens, the error, then the actions at the right edge */
+.stop-confirm { display: flex; flex-direction: column; align-items: stretch; gap: var(--grid-1); padding: var(--grid-2); }
+.stop-confirm__title { font-size: var(--t-body); font-weight: 500; }
+.stop-confirm__body { font-size: var(--t-small); line-height: 1.4286; color: var(--fg-dim); }
+.stop-confirm__acts { align-self: flex-end; gap: var(--grid-1); }

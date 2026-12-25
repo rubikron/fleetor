@@ -258,7 +258,7 @@ fn every_row_takes_focus_from_j_and_k_and_a_seat_row_names_its_seat() {
     )
     .expect("css reads");
     assert!(
-        css.contains(":where(.need, .seat):focus-visible { outline: 1px solid var(--focus-ring); outline-offset: calc(-1 * var(--grid-1));"),
+        css.contains(".need:not(.need--urgent):focus-visible::after, .seat:focus-visible::after { content: \"\"; position: absolute; inset: 0.2222rem var(--grid-1); border: 1px solid var(--focus-ring);"),
         "the row ring sits inside the row"
     );
 }
@@ -294,9 +294,7 @@ fn a_destructive_main_action_is_marked_so_enter_skips_it() {
     )
     .expect("css reads");
     assert!(
-        css.contains(
-            ".need--urgent:focus-visible { outline-offset: calc(-1 * var(--grid-1) - 0.1667rem); }"
-        ),
-        "an urgent row's ring sits inside its outline"
+        css.contains(".need--urgent:focus-visible::after { border-color: var(--focus-ring); }"),
+        "an urgent row's part of the outline turns to the accent"
     );
 }

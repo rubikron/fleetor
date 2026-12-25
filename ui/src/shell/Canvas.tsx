@@ -79,7 +79,7 @@ export function StopConfirm({ stopping, error, openBlocks, onConfirm, onCancel }
       </p>
       {error && (
         <span className="act-result act-result--bad stop-confirm__error" role="alert">
-          {error}
+          Stop failed: {error}
         </span>
       )}
       <span className="stop-confirm__acts" aria-busy={stopping || undefined}>

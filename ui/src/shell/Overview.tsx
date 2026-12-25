@@ -48,8 +48,10 @@ function kindLabel(item: NeedsYouItem): string {
 /// A choice that stops or discards work reads as destructive.
 const destructive = (id: string) => /^(stop|kill|shelve|discard|delete)/.test(id);
 
-function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
+function itemActions(item: NeedsYouItem, act: NeedsYouActions, busy?: string): ReactNode {
   const seat = item.seat;
+  // The pressed button says it is working; CSS draws its ellipsis inside the button's own width.
+  const working = (label: string) => busy === label || undefined;
   if (item.kind === "pane" && seat) {
     return (
       <>
@@ -58,7 +60,7 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
         </button>
         {item.text === "exited" && (
           <button type="button" className="btn" onClick={() => act.onRestart(seat)}>
-            Restart
+            {busy === "Restarting" ? "Restarting…" : "Restart"}
           </button>
         )}
       </>
@@ -82,7 +84,7 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
   return (
     <>
       {item.choices.length === 0 ? (
-        <button type="button" className="btn" onClick={() => act.onResolve(item, "ack")}>
+        <button type="button" className="btn" data-busy={working("Got it")} onClick={() => act.onResolve(item, "ack")}>
           Got it
         </button>
       ) : (
@@ -95,6 +97,7 @@ function itemActions(item: NeedsYouItem, act: NeedsYouActions): ReactNode {
             className={destructive(c.id) ? "btn btn--danger" : c === item.choices[0] ? "btn btn--primary" : "btn"}
             data-main={c === item.choices[0] || undefined}
             data-destructive={destructive(c.id) || undefined}
+            data-busy={working(c.label)}
             onClick={() => act.onResolve(item, c.id)}
           >
             {c.label}
@@ -123,7 +126,7 @@ function itemWhy(item: NeedsYouItem): string | undefined {
 
 function Result({ f }: { f?: RowFeedback }) {
   if (!f) return null;
-  if (f.busy) return <span className="act-result need__busy" role="status">{f.busy}…</span>;
+  if (f.busy) return <span className="vh need__busy" role="status">{f.busy}…</span>;
   if (f.bad) return <span className="act-result act-result--bad" role="alert">{f.bad}</span>;
   if (f.ok) return <span className="act-result act-result--ok" role="status">{f.ok}</span>;
   return null;
@@ -197,7 +200,7 @@ export function NeedsYouStrip({ items, actions, notice, act, feedback = {}, reso
                   <Result f={f} />
                 </span>
                 <span className="need__acts" aria-busy={f?.busy ? true : undefined}>
-                  {f?.busy ? <fieldset className="need__hold" disabled>{itemActions(item, act)}</fieldset> : itemActions(item, act)}
+                  {f?.busy ? <fieldset className="need__hold" disabled>{itemActions(item, act, f.busy)}</fieldset> : itemActions(item, act)}
                 </span>
               </li>
             );

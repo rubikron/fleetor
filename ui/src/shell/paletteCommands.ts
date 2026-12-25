@@ -53,7 +53,7 @@ export function paletteCommands(c: PaletteContext): Command[] {
   }
   for (const pane of c.roster) cmds.push({ id: `seat:${pane}`, label: pane, hint: "Seat", run: () => c.openSeat(pane) });
   for (const t of PANEL_TABS) cmds.push({ id: `panel:${t.id}`, label: t.label, hint: "Panel", run: () => c.panelTab(t.id) });
-  for (const t of STRIP_TABS) cmds.push({ id: `strip:${t.id}`, label: t.label, hint: "Panel", run: () => c.stripTab(t.id) });
+  for (const t of STRIP_TABS) cmds.push({ id: `strip:${t.id}`, label: t.label, hint: "Bottom strip", run: () => c.stripTab(t.id) });
   cmds.push({ id: "new-fleet", label: "New fleet", hint: "Fleet", run: c.newFleet });
   if (c.askStop) cmds.push({ id: "stop", label: "Stop fleet", hint: "Fleet · asks first", run: c.askStop });
   cmds.push(
