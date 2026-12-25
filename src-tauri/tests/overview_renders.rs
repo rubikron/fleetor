@@ -191,4 +191,8 @@ fn a_suspended_seat_says_by_whom_and_when_with_the_reason_on_hover() {
     assert!(w3.contains("title=\"its block closed\"") && w3.contains(">suspended<"), "{w3}");
     assert!(w3.contains("by orch 14:02"), "{w3}");
     assert!(!row(&seats, "worker-1").contains("suspended"), "{seats}");
+    assert!(
+        seats.contains(">orch + 1 live · 1 suspended<"),
+        "the heading differs from the foot:\n{seats}"
+    );
 }

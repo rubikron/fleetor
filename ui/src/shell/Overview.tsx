@@ -197,13 +197,17 @@ const clock = (ms: number) => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
+/// The seats' count as the sidebar's foot words it (D-458).
+export const seatCount = (workers: number, suspended: number) =>
+  `orch + ${workers - suspended} live${suspended ? ` · ${suspended} suspended` : ""}`;
+
 export function SeatRows({ seats, panes, statuses, attention, board, lineage, gauges, suspensions = {}, onOpenSeat, onOpenTask }: SeatRowsProps) {
   const overlapsOf = overlapTags(board, lineage);
   return (
     <section className="ov-section" aria-label="Seats">
       <header className="ov-head">
         <h2 className="ov-title">Seats</h2>
-        <span className="ov-count mono">orch + {seats.length}</span>
+        <span className="ov-count mono">{seatCount(seats.length, seats.filter((s) => suspensions[s]).length)}</span>
       </header>
       <ul className="seats">
         {seats.map((seat) => {
