@@ -1609,6 +1609,48 @@ fn the_codex_profile_fences_a_workers_reads_and_writes() {
     let _ = std::fs::remove_dir_all(&scratch.root);
 }
 
+/// #244: codex re-execs its own binary under the fleet profile, through the
+/// operator's link chain. Skipped where codex is not installed.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_codex_worker_can_exec_its_own_binary_under_the_fleet_profile() {
+    let codex = fleetor_shell::placement::codex::codex();
+    let discovered = Host::discover();
+    let (Some(bin), Some(home)) =
+        (discovered.harness_bin(codex).map(Path::to_path_buf), discovered.operator_home.clone())
+    else {
+        return;
+    };
+    let scratch = Scratch::outside_temp("codex-exec");
+    init_repo(&scratch.target);
+    let host = Host {
+        fleet_bin: Some(scratch.root.join("bin").join("fleet")),
+        operator_logins: vec![(codex.spec().name, placement::OperatorLogin::new())],
+        operator_home: Some(home),
+        ..discovered
+    };
+    placement::place(
+        PaneSpec::worker(1, codex),
+        &scratch.layout,
+        &host,
+        &scratch.target,
+        &PaneContext::baked(),
+    )
+    .expect("worker");
+    let out = std::process::Command::new(&bin)
+        .args(["sandbox", "-P", "fleet", "-C"])
+        .arg(scratch.layout.worktree(&scratch.target, &sessions(), 1))
+        .arg("--")
+        .arg(&bin)
+        .arg("--version")
+        .env("HOME", scratch.layout.worker_home(1))
+        .env("CODEX_HOME", scratch.layout.pane_config(&sessions(), PaneId::Worker(1)))
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let _ = std::fs::remove_dir_all(&scratch.root);
+}
+
 fn which(name: &str) -> Option<PathBuf> {
     std::env::var_os("PATH")?
         .to_str()?

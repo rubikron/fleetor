@@ -1079,7 +1079,7 @@ fn place_worker(
         None => None,
     };
 
-    let sandbox = worker_sandbox(layout, host, target, &cwd, &home, isolation, context);
+    let sandbox = worker_sandbox(layout, host, harness, target, &cwd, &home, isolation, context);
     notices.extend(guardrail_notices(
         harness,
         layout,
@@ -1802,12 +1802,80 @@ fn a_path_dir_under_home_opens_itself_and_a_deep_bin_its_toolchain() {
     );
 }
 
+/// What the seat's harness binary needs readable under the operator's HOME
+/// (D-472): the real directory holding each link on its way to the binary, and
+/// the binary's install root. codex re-execs itself under its own seatbelt, which
+/// fails at the first unreadable link. Nothing shallower than two levels opens,
+/// so a link in `~` or `~/.codex` opens neither.
+fn binary_reads(operator: &Path, bin: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let mut path = bin.to_path_buf();
+    for _ in 0..40 {
+        let link = path
+            .ancestors()
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .find(|p| std::fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_symlink()))
+            .map(Path::to_path_buf);
+        let Some(link) = link else { break };
+        let (Some(parent), Ok(to)) = (link.parent(), std::fs::read_link(&link)) else { break };
+        out.push(std::fs::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf()));
+        let rest = path.strip_prefix(&link).unwrap_or(Path::new("")).to_path_buf();
+        path = parent.join(to);
+        if !rest.as_os_str().is_empty() {
+            path.push(rest);
+        }
+    }
+    if let Ok(real) = std::fs::canonicalize(&path) {
+        out.extend(path_reads(operator, &real.parent().unwrap_or(&real).to_string_lossy()));
+    }
+    let deep = |d: &PathBuf| d.strip_prefix(operator).is_ok_and(|r| r.components().count() >= 2);
+    let mut kept = Vec::new();
+    for dir in out.into_iter().filter(deep) {
+        if !kept.contains(&dir) {
+            kept.push(dir);
+        }
+    }
+    kept
+}
+
+#[cfg(test)]
+#[test]
+fn a_linked_harness_binary_opens_each_link_dir_and_its_install_root() {
+    use std::os::unix::fs::symlink;
+    let home = std::fs::canonicalize(std::env::temp_dir())
+        .unwrap()
+        .join(format!("fleetor-bin-{}", std::process::id()));
+    let standalone = home.join(".codex/packages/standalone");
+    let release = standalone.join("releases/0.167.0");
+    std::fs::create_dir_all(release.join("bin")).unwrap();
+    std::fs::create_dir_all(home.join(".local/bin")).unwrap();
+    std::fs::write(release.join("bin/codex"), "").unwrap();
+    symlink(&release, standalone.join("current")).unwrap();
+    symlink(standalone.join("current/bin/codex"), home.join(".local/bin/codex")).unwrap();
+    symlink(home.join(".local/bin/codex"), home.join("codex")).unwrap();
+
+    assert_eq!(
+        binary_reads(&home, &home.join("codex")),
+        vec![home.join(".local/bin"), standalone.clone(), release.clone()]
+    );
+    let plain = home.join(".opencode/bin");
+    std::fs::create_dir_all(&plain).unwrap();
+    std::fs::write(plain.join("opencode"), "").unwrap();
+    assert_eq!(binary_reads(&home, &plain.join("opencode")), vec![plain.clone()]);
+    assert!(binary_reads(&home, Path::new("/usr/bin/true")).is_empty());
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// A worker's command sandbox (D-232, D-233, D-336): reads under the operator's
 /// HOME closed but for what the seat needs, the credential paths closed even
 /// there, plus the private HOME's keychain link where there is one (D-226).
+#[allow(clippy::too_many_arguments)]
 fn worker_sandbox(
     layout: &Layout,
     host: &Host,
+    harness: &'static dyn Harness,
     target: &Path,
     cwd: &Path,
     home: &Path,
@@ -1844,6 +1912,9 @@ fn worker_sandbox(
     if let Some(operator) = host.operator_home.as_deref() {
         let path = host.worker_path(cargo_bin.as_deref());
         read_allow.extend(path_reads(operator, &path));
+        if let Some(bin) = host.harness_bin(harness) {
+            read_allow.extend(binary_reads(operator, bin));
+        }
     }
     read_allow.extend(context.launch.fence_allow.iter().map(PathBuf::from));
     guardrail::WorkerSandbox {
