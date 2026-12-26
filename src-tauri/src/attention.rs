@@ -28,13 +28,18 @@ pub enum AttentionState {
     RateLimited,
     /// A permission dialog is open in the pane (D-452).
     Permission,
+    /// Another harness dialog is on screen and waits for the operator (D-485).
+    Dialog,
     Errored,
     Exited,
 }
 
 impl AttentionState {
     pub fn needs_operator(self) -> bool {
-        matches!(self, Self::RateLimited | Self::Permission | Self::Errored | Self::Exited)
+        matches!(
+            self,
+            Self::RateLimited | Self::Permission | Self::Dialog | Self::Errored | Self::Exited
+        )
     }
 }
 
@@ -57,6 +62,8 @@ pub struct TranscriptVerdict {
 pub struct Observed {
     pub last_paint_ms: Option<u64>,
     pub exited: bool,
+    /// The harness dialog on screen now (D-485).
+    pub dialog: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -101,6 +108,12 @@ pub fn fold(signals: &PaneSignals) -> Option<Attention> {
         return Some(Attention {
             text: Some(what.clone()),
             ..Attention::of(AttentionState::Permission)
+        });
+    }
+    if let Some(name) = signals.observed.dialog {
+        return Some(Attention {
+            text: Some(name.to_string()),
+            ..Attention::of(AttentionState::Dialog)
         });
     }
     if let Some(TranscriptTurn::Ended) = signals.transcript {
@@ -195,7 +208,7 @@ mod tests {
     fn signals(last_paint_ms: Option<u64>, exited: bool) -> PaneSignals {
         PaneSignals {
             now_ms: NOW,
-            observed: Observed { last_paint_ms, exited },
+            observed: Observed { last_paint_ms, exited, dialog: None },
             transcript: None,
             permission: None,
         }

@@ -9,6 +9,7 @@ const TONE: Record<AttentionState, Tone> = {
   quiet: "muted",
   "rate-limited": "coral",
   permission: "coral",
+  dialog: "coral",
   errored: "red",
   exited: "red",
 };
@@ -32,7 +33,7 @@ export function quietFor(ms: number): string {
 /// Panes whose state needs the operator. Working and quiet never count.
 export function needYou(map: AttentionMap): Attention[] {
   return Object.values(map)
-    .filter((a): a is Attention => !!a && (a.state === "rate-limited" || a.state === "permission" || a.state === "errored" || a.state === "exited"))
+    .filter((a): a is Attention => !!a && (a.state === "rate-limited" || a.state === "permission" || a.state === "dialog" || a.state === "errored" || a.state === "exited"))
     .sort((a, b) => a.pane.localeCompare(b.pane));
 }
 

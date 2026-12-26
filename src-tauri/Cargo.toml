@@ -55,6 +55,7 @@ fleetor-core = { path = "../crates/fleetor-core" }
 fleetor-db = { path = "../crates/fleetor-db" }
 fleetor-server = { path = "../crates/fleetor-server" }
 fleetor-ipc = { path = "../crates/fleetor-ipc" }
+vt100 = "0.18.1"
 
 # `kill_all` signals the child's *process group*, not just its pid: openpty gives
 # each pane its own session, so a leaked orchestrator keeps spending after the
