@@ -39,7 +39,7 @@ export interface NeedsYouActions {
 
 /// The row's kind, in the prototype's words (D-483).
 const kindLabel = (item: NeedsYouItem): string =>
-  item.kind === "prompt" || (item.kind === "pane" && (item.text === "waiting for permission" || item.text === "dialog open")) ? "ask" : item.kind;
+  item.kind === "prompt" || (item.kind === "pane" && (item.text === "waiting for permission" || item.text === "showing a dialog")) ? "ask" : item.kind;
 
 const titleOf = (item: NeedsYouItem) => (item.kind === "pane" ? `${item.seat} is ${item.text}` : item.text);
 

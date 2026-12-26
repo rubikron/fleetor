@@ -86,10 +86,12 @@ document.addEventListener("DOMContentLoaded", () => {
     },
     fleet_set_target: (a) => a.path,
     fleet_roster: () => fx.roster,
+    // `permission=<seat>` / `dialog=<seat>`: that seat waits on a permission (D-453) or a harness dialog (D-485).
     fleet_attention: () =>
-      q.get("permission")
-        ? fx.attention.map((a) => (a.pane === q.get("permission") ? { pane: a.pane, state: "permission", text: "Bash · git push origin pdf-export" } : a))
-        : fx.attention,
+      fx.attention.map((a) =>
+        a.pane === q.get("permission") ? { pane: a.pane, state: "permission", text: "Bash · git push origin pdf-export" }
+        : a.pane === q.get("dialog") ? { pane: a.pane, state: "dialog", text: "permission" }
+        : a),
     fleet_tasks: () => (launched ? taskSet() : fx.idleTasks),
     fleet_integration: () => fx.integrationVariants[q.get("integration")] || fx.integration,
     fleet_stage_git: (a) => fx.stageGit.filter((f) => (a.commits || []).includes(f.commit)),
