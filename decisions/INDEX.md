@@ -280,7 +280,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-332](D-332.md) | WP-40 | alive | the Tasks owner chips are anyone, unowned, orch, each worker that owns a task here, and operator |
 | [D-333](D-333.md) | WP-41 | alive | every seat has its harness's in-pane question dialog off (CC `--disallowedTools AskUserQuestion`, opencode `permission.question` deny, codex `default_mode_request_user_input` false); questions go through `fleet send operator` |
 | [D-334](D-334.md) | L1 | alive | `package.yml` builds the ad-hoc DMG on `macos-26` arm64 and uploads it with its sha256; a stuck runner falls back to `npm run package` locally; `signed` is a stub that names missing Apple secrets |
-| [D-336](D-336.md) | launch | amended by D-481 | a worker's commands read nothing under the operator's HOME but its worktree, the clone, its own `_shell` paths, the `fleet` binary and its measured toolchains; credential paths stay closed even there |
+| [D-336](D-336.md) | launch | amended by D-481, D-472 | a worker's commands read nothing under the operator's HOME but its worktree, the clone, its own `_shell` paths, the `fleet` binary and its measured toolchains; credential paths stay closed even there |
 | [D-337](D-337.md) | launch | alive | the orphan sweep reaps only a pid whose recorded start time matches and which leads its own session; a bare pid is never acted on |
 | [D-338](D-338.md) | launch | alive | a worker writes under `_shell` only the fleet's cargo and rustup homes and its own HOME, by command or file tool |
 | [D-339](D-339.md) | launch | alive | a worker's git writes are its worktree's git dir, the objects, and its own branch's ref, lock and reflog; the clone never packs refs |
@@ -354,3 +354,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-483](D-483.md) | launch | alive | the app matches the D-309 prototype to the pixel: docs/notes/design/prototype.html at e2fedc4 is the standard for layout, spacing, type and colour |
 | [D-467](D-467.md) | WP-44 | alive | an empty send is grey and a ready one the accent, as the prototype draws it, in the Feed and the chat alike; seat names in the Feed and its inbox are sans like the prototype's Feed rows |
 | [D-468](D-468.md) | launch | alive | a share card's title wraps to a second line before it is cut; the fleet's title beside "Share card" is sans |
+| [D-472](D-472.md) | launch | alive | a worker's sandbox opens its harness binary's link chain under the operator's HOME: the real folder of each link and the binary's install root |
