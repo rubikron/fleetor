@@ -135,10 +135,8 @@ export function TerminalPane({
       theme: themeRef.current === "light" ? warmThemeLight : warmTheme,
       fontFamily: 'ui-monospace, "SF Mono", Menlo, monospace',
       fontSize: fontSizeRef.current,
-      // A multiple of the font's own cell height, not of fontSize: 1.38 gives
-      // the prototype's 12px/1.6 row. Box drawing fills the taller cell only
-      // under WebGL; the DOM fallback leaves gaps.
-      lineHeight: 1.38,
+      // The font's own cell height, as a normal terminal draws it (D-484).
+      lineHeight: 1,
       // Glyphs that overflow their cell (box drawing, powerline, the odd emoji)
       // are scaled to fit instead of being clipped by the next cell's paint.
       rescaleOverlappingGlyphs: true,

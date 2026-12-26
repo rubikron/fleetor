@@ -1,5 +1,5 @@
 // The right panel (D-307): a status row, pill tabs over their body, and under
-// them the bottom strip with Terminal, Activity and Feed. Each owner mounts its
+// them the bottom strip with Activity and Feed. Each owner mounts its
 // tab's body by id in App (`panelBodies`); the strip's bodies mount the same way.
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
@@ -15,7 +15,6 @@ export const PANEL_TABS = [
 export type PanelTabId = (typeof PANEL_TABS)[number]["id"];
 
 export const STRIP_TABS = [
-  { id: "terminal", label: "Terminal" },
   { id: "activity", label: "Activity" },
   { id: "feed", label: "Feed" },
 ] as const;
@@ -35,7 +34,6 @@ function Empty({ icon, children }: { icon: string; children: ReactNode }) {
   );
 }
 const PULSE = "M2 8h3l1.5-4 3 8L11 8h3";
-const TERMINAL = "M3.5 3h9A1.5 1.5 0 0 1 14 4.5v7a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7A1.5 1.5 0 0 1 3.5 3zM5 7l2 1.5L5 10M8.5 10.5H11";
 
 interface RightPanelProps {
   /// The status row's left: "N need you", or the run's state.
@@ -135,12 +133,10 @@ interface BottomStripProps {
   onTab: (tab: StripTabId) => void;
   folded: boolean;
   onFold: () => void;
-  /// Right of the tabs: whose terminal shows.
-  who?: string;
   bodies: Record<StripTabId, ReactNode>;
 }
 
-export function BottomStrip({ tab, onTab, folded, onFold, who, bodies }: BottomStripProps) {
+export function BottomStrip({ tab, onTab, folded, onFold, bodies }: BottomStripProps) {
   return (
     <>
       <div className="btabs" role="tablist" aria-label="Strip">
@@ -160,19 +156,10 @@ export function BottomStrip({ tab, onTab, folded, onFold, who, bodies }: BottomS
           </button>
         ))}
         <span className="btabs__grow" />
-        {tab === "terminal" && who && <span className="btabs__who mono">{who}</span>}
       </div>
-      {/* Folded keeps the body mounted but hidden, so a terminal's slot stays put. */}
+      {/* Folded keeps the body mounted but hidden. */}
       <div className="bbody" role="tabpanel" data-tab={tab} hidden={folded}>
-        {tab === "terminal" && !who && bodies.terminal === null ? (
-          <Empty icon={TERMINAL}>
-            No terminals yet.
-            <br />
-            Each seat&apos;s terminal opens here once the fleet starts.
-          </Empty>
-        ) : (
-          bodies[tab]
-        )}
+        {bodies[tab]}
       </div>
     </>
   );

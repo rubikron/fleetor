@@ -58,7 +58,6 @@ const USAGE = [
 ];
 
 const noop = () => {};
-const modes = { permission: () => undefined, now: 0, onTerminal: noop };
 
 const frame = (patch: Partial<FrameState> = {}): FrameControls => ({
   state: { ...FRAME_DEFAULTS, ...patch },
@@ -151,9 +150,9 @@ console.log(
           <p>board</p>
         </Sheet>,
       ),
-      seat_view: renderToStaticMarkup(<SeatView pane="worker-2" off={false} modes={modes} />),
-      seat_view_off: renderToStaticMarkup(<SeatView pane="worker-4" off modes={modes} />),
-      seat_view_suspended: renderToStaticMarkup(<SeatView pane="worker-3" off={false} suspended modes={modes} />),
+      seat_view: renderToStaticMarkup(<SeatView pane="worker-2" off={false} />),
+      seat_view_off: renderToStaticMarkup(<SeatView pane="worker-4" off />),
+      seat_view_suspended: renderToStaticMarkup(<SeatView pane="worker-3" off={false} suspended />),
       frame: framed(),
       frame_hidden: framed({ sbOff: true, rpOff: true, rbFolded: true }),
       frame_clamped: [clampSize("sb", 40), clampSize("rp", 5000), clampSize("rb", 300.4)],
@@ -201,7 +200,7 @@ console.log(
         />,
       ),
       strip_folded: renderToStaticMarkup(
-        <BottomStrip tab="terminal" onTab={noop} folded onFold={noop} who="worker-2" bodies={{ terminal: <i>term</i>, activity: <i>lanes</i>, feed: <i>feed</i> }} />,
+        <BottomStrip tab="activity" onTab={noop} folded onFold={noop} bodies={{ activity: <i>lanes</i>, feed: <i>feed</i> }} />,
       ),
       suspend_ask: renderToStaticMarkup(<SuspendAsk pane="worker-3" busy={false} error="worker-3 is already suspended" onSuspend={noop} onCancel={noop} />),
       tabs_suspended: renderToStaticMarkup(

@@ -2111,7 +2111,6 @@ button.homepage__run:disabled { cursor: default; }
 
 .run-note--ok { color: var(--passed); font-size: var(--t-label); }
 
-
 /* the Integration view (WP-36): counts and facts on hairlines; coral only for a
    predicted conflict and the two "merged" gaps */
 .ig-view { gap: 0.75rem; }
@@ -2468,7 +2467,8 @@ button.homepage__run:disabled { cursor: default; }
 .pane-parking { display: none; }
 .pane-slot { min-width: 0; min-height: 0; display: flex; margin: 0.67rem; border: 1px solid var(--border-soft); border-radius: 0.34rem; overflow: hidden; }
 .orch-column .pane__head,
-.sheet .pane__head { display: none; }
+.sheet .pane__head,
+.seat-view .pane__head { display: none; }
 
 /* pane head: the prototype's .ph */
 .pane-bar,
@@ -2520,102 +2520,6 @@ button.homepage__run:disabled { cursor: default; }
 .sheet__kbd { font: 0.67rem var(--mono); color: var(--fg-mute); border: 1px solid var(--border); border-radius: 0.2rem; padding: 0 0.27rem; }
 .sheet__body { flex: 1; min-height: 0; display: flex; overflow: auto; }
 .sheet__body > * { flex: 1; min-width: 0; }
-
-/* chat (D-383): the prototype's .chat, .msg, .tool and .comp */
-.chat { flex: 1; min-height: 0; display: flex; }
-.chat__list { flex: 1; min-width: 0; overflow-y: auto; }
-.chat__column { display: flex; flex-direction: column; gap: 0.67rem; padding: 0.81rem 0.94rem; }
-.chat { container-type: inline-size; }
-.chat__side { flex: none; display: flex; min-height: 0; --viewer-width: 44cqw; background: var(--panel); }
-.chat__empty { margin: auto; padding-top: 3rem; max-width: 20rem; text-align: center; color: var(--fg-mute); font-size: var(--t-small); }
-.chat__who { display: block; font-size: 0.71rem; color: var(--fg-mute); margin-bottom: 1px; }
-.chat__bubble {
-  align-self: flex-end;
-  max-width: 86%;
-  background: var(--raised);
-  border: 1px solid var(--border-soft);
-  border-radius: 0.47rem;
-  padding: 0.4rem 0.67rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.chat__fleet { max-width: 100%; }
-.chat__prose { color: var(--fg); line-height: 1.55; overflow-wrap: anywhere; }
-.chat__prose > :first-child { margin-top: 0; }
-.chat__prose > :last-child { margin-bottom: 0; }
-.chat__prose p, .chat__prose ul, .chat__prose ol { margin: 0 0 0.54rem; }
-.chat__prose ul, .chat__prose ol { padding-left: 1.2rem; }
-.chat__prose li { margin: 0.13rem 0; }
-.chat__prose h1, .chat__prose h2, .chat__prose h3 { font-size: 0.94rem; margin: 0.81rem 0 0.27rem; }
-.chat__prose code { font: 0.77rem var(--mono); background: var(--raised); border: 1px solid var(--border-soft); border-radius: 0.2rem; padding: 0 0.27rem; }
-.chat__prose pre { white-space: pre-wrap; word-break: break-all; font: 0.74rem/1.5 var(--mono); background: var(--canvas); border: 1px solid var(--border-soft); border-radius: 0.34rem; padding: 0.54rem 0.67rem; margin: 0 0 0.54rem; }
-.chat__prose pre code { background: none; border: 0; padding: 0; }
-.chat__prose table { border-collapse: collapse; margin: 0 0 0.54rem; font-size: var(--t-small); }
-.chat__prose th, .chat__prose td { border: 1px solid var(--border-soft); padding: 0.2rem 0.47rem; text-align: left; }
-.chat__work { font: 0.74rem var(--mono); color: var(--fg-dim); border: 1px solid var(--border-soft); border-radius: 0.34rem; background: var(--panel); }
-.chat__work-sum { padding: 0.34rem 0.54rem; cursor: pointer; list-style: none; }
-.chat__work-sum::-webkit-details-marker { display: none; }
-.chat__work-sum::before { content: "› "; color: var(--fg-mute); }
-.chat__work[open] .chat__work-sum::before { content: "⌄ "; }
-.chat__tools { list-style: none; margin: 0; padding: 0 0.54rem 0.4rem; display: flex; flex-direction: column; gap: 0.2rem; }
-.chat__tool { display: grid; grid-template-columns: 3.8rem minmax(0, 1fr) auto; gap: 0.54rem; border-top: 1px solid var(--border-soft); padding-top: 0.2rem; }
-.chat__tool-name { color: var(--fg-mute); }
-.chat__tool-what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chat__tool-state { color: var(--fg-mute); }
-.chat__tool--failed .chat__tool-state { color: var(--fg); font-weight: 600; }
-.chat__out { grid-column: 1 / -1; margin: 0; padding: 0.34rem 0.47rem; background: var(--canvas); border-radius: 0.2rem; white-space: pre-wrap; max-height: 14rem; overflow: auto; color: var(--fg-dim); }
-.chat__divider { align-self: center; font-size: 0.71rem; color: var(--fg-mute); }
-.chat__error { font-size: var(--t-small); color: var(--needs-you); }
-.chat__banner { display: flex; align-items: center; gap: 0.6rem; font-size: 0.81rem; border: 1px solid var(--border); background: none; border-radius: 0.4rem; padding: 0.4rem 0.6rem; color: var(--fg); }
-.chat__banner span { flex: 1; }
-.chat__banner--ask { }
-.chat-input { padding: 0 0.67rem 0.67rem; display: flex; flex-direction: column; gap: 0.2rem; }
-.chat-input__frame {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.54rem;
-  border: 1px solid var(--border);
-  border-radius: 0.47rem;
-  background: var(--panel);
-  padding: 0.47rem 0.54rem 0.47rem 0.67rem;
-  cursor: text;
-}
-.chat-input__frame:focus-within { border-color: var(--fg-mute); }
-.chat-input__box {
-  flex: 1;
-  min-width: 0;
-  resize: none;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--fg);
-  font: var(--t-body) / 1.45 var(--sans);
-  padding: 0.13rem 0;
-  max-height: 220px;
-  overflow-y: auto;
-  min-height: 1.45em;
-}
-.chat-input__box::placeholder { color: var(--fg-mute); }
-.chat-input__box::-webkit-scrollbar { width: 6px; }
-.chat-input__box::-webkit-scrollbar-thumb { background: var(--border-control); border-radius: 3px; }
-.chat-input__send {
-  all: unset;
-  flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 50%;
-  background: var(--fg);
-  color: var(--canvas);
-  display: grid;
-  place-items: center;
-  font-size: 0.74rem;
-  cursor: pointer;
-}
-.chat-input__send:disabled { cursor: default; }
-.chat-input__draftnote { flex-basis: 100%; font-size: 0.71rem; color: var(--aware); }
-.chat-input__note { font-size: 0.71rem; color: var(--fg-mute); padding-left: 0.2rem; }
-.chat-input__note--bad { color: var(--fg); }
 
 /* the overview: the prototype's .panel sections */
 .overview { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-y: auto; }
@@ -2821,7 +2725,6 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .ghost:hover { color: var(--fg); }
 .ghost svg { width: 0.889rem; height: 0.889rem; }
 
-
 /* centre: top bar, tab strip, body */
 .ctop { height: 2.222rem; flex: none; display: flex; align-items: center; gap: 0.56rem; padding: 0 0.67rem; border-bottom: 1px solid var(--border); background: var(--panel); white-space: nowrap; }
 .ctop__title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -2841,7 +2744,6 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .cbody > * { flex: 1; min-height: 0; }
 .cbody > .stage-view, .cbody > section { display: flex; flex-direction: column; }
 .seat-view { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
-.seat-view__nochat { margin: auto; max-width: 22rem; text-align: center; color: var(--fg-mute); font-size: var(--t-small); display: grid; justify-items: center; gap: 0.5rem; }
 
 /* a document tab's body fills the centre (D-307), no longer an overlay */
 .sheet { position: static; inset: auto; z-index: auto; }
@@ -2869,7 +2771,6 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .btabs__who { align-self: center; font-size: var(--t-label); color: var(--fg-mute); }
 .bbody { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .bbody[hidden] { display: none; }
-.bbody > .pane-slot { flex: 1; margin: 0; border: 0; border-radius: 0; }
 .bbody .pane__head { display: none; }
 
 /* Tasks list rows: files and the stage strip are cells of their own, under the
@@ -2943,7 +2844,6 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .ctop__doc > .ctop__id { flex: 0 20 auto; min-width: 0; }
 .ctop .btn { height: var(--control-h); background: transparent; border: 1px solid var(--border-control); color: var(--fg); }
 
-
 /* the status row's limits, right-aligned in mono */
 .limitline { font-size: var(--t-label); color: var(--fg-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .limitline b { color: var(--fg); font-weight: 500; }
@@ -2971,7 +2871,6 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .side__foot .usage { margin-right: 0.22rem; } /* values end on the nav counts' edge (16px); the totals line keeps its width */
 .side__totals { align-items: flex-start; }
 .side__totals-text { white-space: normal; overflow: visible; line-height: 1.45; }
-
 
 /* The feed's composer sits flush at the column's bottom. */
 /* --main-pad is a three-value shorthand, so its sides are spelled out here. */
@@ -3074,49 +2973,6 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .frame-dragging, .frame-dragging * { user-select: none !important; -webkit-user-select: none !important; }
 .frame__handle { user-select: none; -webkit-user-select: none; }
 
-/* ---- the chat and composer (D-307): the spec's px over the 18px root ---- */
-.chat__column { max-width: 48.9rem; width: 100%; margin: 0 auto; box-sizing: border-box; gap: 1rem; padding: 1.556rem 1.778rem 1.333rem; }
-.chat__bubble,
-.chat__fleet-body { align-self: flex-end; max-width: 72%; background: var(--bubble); color: var(--fg); padding: 0.5rem 0.778rem; border-radius: var(--radius); border: 0; font-size: var(--t-body); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.chat__fleet { align-self: flex-end; max-width: 72%; display: flex; flex-direction: column; align-items: flex-end; }
-.chat__fleet .chat__fleet-body { max-width: none; white-space: normal; }
-.chat__from { display: block; font-size: var(--t-label); color: var(--fg-mute); margin-bottom: 0.167rem; }
-.chat__said .chat__from { margin-bottom: 0.278rem; }
-.chat__prose { font-size: var(--t-body); line-height: 1.55; }
-.chat__prose code { font: 0.694rem var(--mono); background: var(--chip); border: 0; border-radius: 0.222rem; padding: 0.056rem 0.278rem; }
-.chat__prose h1, .chat__prose h2, .chat__prose h3 { font-size: 0.833rem; font-weight: 600; margin: 0.778rem 0 0.444rem; }
-.chat__prose table { width: 100%; font-size: var(--t-small); margin: 0.222rem 0 0.444rem; }
-.chat__prose th, .chat__prose td { border: 1px solid var(--border); padding: 0.389rem 0.556rem; }
-.chat__prose th { background: var(--panel); color: var(--fg-dim); font-weight: 600; font-size: var(--t-label); }
-.chat__work { align-self: stretch; border: 0; background: none; font: var(--t-small) var(--sans); color: var(--fg-dim); }
-.chat__work-sum { display: flex; align-items: center; gap: 0.444rem; padding: 0; }
-.chat__work-sum::before { content: none; }
-.chat__chev { width: 0.778rem; height: 0.778rem; flex: none; color: var(--fg-mute); transition: transform var(--dur-fast) var(--ease-out); }
-.chat__work[open] .chat__chev { transform: rotate(90deg); }
-.chat__failed { color: var(--error); }
-.chat__tools { padding: 0.333rem 0 0; gap: 0; }
-.chat__tool { grid-template-columns: 3.9rem minmax(0, 1fr) auto; gap: 0.556rem; font: 0.667rem var(--mono); padding: 0.278rem 0 0.278rem 1.222rem; border-top: 1px solid var(--border); }
-.chat__tool--failed .chat__tool-state { color: var(--error); font-weight: 400; }
-.chat__divider { align-self: stretch; display: flex; align-items: center; gap: 0.556rem; font: var(--t-label) var(--sans); color: var(--fg-mute); }
-.chat__divider::before,
-.chat__divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
-.chat__think { display: flex; align-items: baseline; gap: 0.444rem; color: var(--fg); }
-.chat__think-timer { font-size: var(--t-label); color: var(--fg-mute); }
-/* banners: neutral-bordered, no wash; a needs-you one carries a coral label */
-.chat__banner,
-.chat__banner--ask { border: 1px solid var(--border-control); background: none; border-radius: var(--radius); padding: 0.556rem 0.667rem; font-size: var(--t-small); }
-.chat__banner-label { color: var(--needs-you); font-weight: 500; margin-right: 0.222rem; }
-
-.chat-input { padding: 0 1.778rem 1rem; }
-.chat-input__frame { max-width: 48.9rem; width: 100%; margin: 0 auto; box-sizing: border-box; min-height: 7.33rem; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; background: var(--field); border: 1px solid var(--border-field); border-radius: var(--radius-lg); padding: 0.667rem 0.778rem 0.556rem; }
-.chat-input__frame:focus-within { border-color: var(--fg-mute); }
-.chat-input__box { flex: 1; font-size: var(--t-body); }
-.chat-input__row { display: flex; align-items: center; gap: 0.333rem; margin-top: 0.556rem; }
-.chat-input__seat { flex: 1; min-width: 0; font-size: 0.694rem; color: var(--fg-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chat-input__send { width: 1.444rem; height: 1.444rem; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 0.333rem; background: var(--accent); color: var(--on-accent); cursor: pointer; }
-.chat-input__send svg { width: 0.778rem; height: 0.778rem; }
-.chat-input__send:disabled { background: var(--raised); color: var(--fg-mute); }
-.chat-input__note { max-width: 48.9rem; width: 100%; margin: 0 auto; }
 .lanes-section { padding: 0.778rem 0.889rem; }
 
 /* ---- the overview (D-307): flat needs-you rows, a Work line, three-column seats ---- */
@@ -3168,8 +3024,6 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .seat-view__suspended { margin: 0 auto 1rem; padding: 0 1.778rem; max-width: 48.9rem; width: 100%; box-sizing: border-box; font-size: var(--t-small); color: var(--fg-mute); }
 
 /* ---- S1's review of #215 ---- */
-/* an empty or sending send is grey, as the prototype's .send.off (D-467) */
-.chat-input__send:disabled { background: var(--raised); color: var(--fg-mute); opacity: 1; cursor: default; }
 /* 1: the operator's own feed message has no coral outline or heavier edge */
 .msg--operator { border-color: var(--border-soft); border-left-width: 1px; }
 /* 5: the panel's scroll fades its last 16px, so no line is cut in half */
@@ -3178,11 +3032,9 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .lanes__lane { height: 0.333rem; border-radius: 0.167rem; overflow: hidden; }
 .lanes__band { border-radius: 0; }
 .lanes__band--quiet { background: repeating-linear-gradient(135deg, var(--fg-mute) 0 2px, transparent 2px 5px); }
-/* 8: the summary is one text run beside the chevron, so separators are even */
-.chat__work-text { min-width: 0; }
+
 /* 10: the strip's feed starts on the panel's inset */
 .bbody .feed--empty { padding: 0; }
-.chat__work[open] .chat__work-sum::before { content: none; }
 
 /* D-310: the attention colour is text on "Blocked" and the need count only, so seat tab names are neutral */
 .ctab--hot { color: var(--fg-dim); }
@@ -3231,19 +3083,19 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
    Hover fills with --hover (a filled button mixes toward ink), pressed is --active,
    keyboard focus is a 1px accent outline 2px out, disabled is 0.45 and inert.
    Only colour and opacity move, over --dur-base; reduced motion zeroes it. */
-:where(.btn, .seat__task, .ghost, .ctab, .ctab__open, .ctab__close, .ptab, .btab, .side__row, .seat, .ov-link, .btn-link, .chat-input__send, .chat__work-sum) {
+:where(.btn, .seat__task, .ghost, .ctab, .ctab__open, .ctab__close, .ptab, .btab, .side__row, .seat, .ov-link, .btn-link) {
   transition: background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out);
 }
 :where(.btn, .ghost, .ctab, .ptab, .btab, .side__row, .seat, .ctab__close):hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { background-color: var(--hover); }
-:where(.btn--primary, .chat-input__send):hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { background-color: color-mix(in srgb, var(--accent) 86%, var(--fg)); }
+:where(.btn--primary):hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) { background-color: color-mix(in srgb, var(--accent) 86%, var(--fg)); }
 :where(.btn, .ghost, .ctab, .ptab, .btab, .side__row, .seat, .ctab__close):active:not(:disabled, [aria-disabled="true"]) { background-color: var(--active); }
-:where(.btn--primary, .chat-input__send):active:not(:disabled, [aria-disabled="true"]) { background-color: color-mix(in srgb, var(--accent) 74%, var(--fg)); }
-:where(.ov-link, .btn-link, .ctab__open, .chat__work-sum):hover { color: var(--fg); }
-:where(.btn, .seat__task, .ghost, .ctab, .ctab__open, .ctab__close, .ptab, .btab, .side__row, .seat, .ov-link, .btn-link, .chat-input__send, .chat__work-sum):focus-visible {
+:where(.btn--primary):active:not(:disabled, [aria-disabled="true"]) { background-color: color-mix(in srgb, var(--accent) 74%, var(--fg)); }
+:where(.ov-link, .btn-link, .ctab__open):hover { color: var(--fg); }
+:where(.btn, .seat__task, .ghost, .ctab, .ctab__open, .ctab__close, .ptab, .btab, .side__row, .seat, .ov-link, .btn-link):focus-visible {
   outline: 1px solid var(--focus-ring);
   outline-offset: 2px;
 }
-:where(.btn, .ghost, .chat-input__send, .side__row):is(:disabled, [aria-disabled="true"]) { opacity: var(--disabled); cursor: default; }
+:where(.btn, .ghost, .side__row):is(:disabled, [aria-disabled="true"]) { opacity: var(--disabled); cursor: default; }
 [aria-busy="true"] { cursor: progress; }
 /* an action's result, as text in its row: success green, failure red with the reason */
 .act-result { display: block; font-size: var(--t-meta, 0.667rem); line-height: 1.4; margin-top: 0.111rem; }
@@ -3390,7 +3242,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 /* A card sits on the row surface; the composer's boxes are fields. */
 .msg { background: var(--row); }
 .composer__target, .composer__input { background: var(--field); border-color: var(--border-field); }
-/* Send is the accent when ready and grey while it can't send, like the chat's (D-467). */
+/* Send is the accent when ready and grey while it can't send (D-467). */
 .composer__send { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .composer__send:disabled { background: var(--raised); color: var(--fg-mute); border-color: transparent; opacity: 1; }
 /* the route keeps the head's gap inside its wrapper; the strip lays it out itself */

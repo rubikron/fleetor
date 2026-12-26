@@ -1,6 +1,6 @@
 // The shell (D-307): the frame's three columns. The centre is Home before a
-// fleet and the seats as tabs while one runs; drill-ins and the rail's views
-// open as document tabs after them. The right panel's tabs and its bottom strip
+// fleet and the seats as tabs while one runs, each its terminal (D-484); drill-ins and
+// the rail's views open as document tabs after them. The right panel's tabs and its bottom strip
 // hold everything else. Terminals live in the PaneHost and are never torn down (L7).
 //
 // The spend gate is an overlay on the whole workspace, not a card inside the
@@ -35,17 +35,16 @@ import { usePaneJump } from "./ui/usePaneJump";
 import { useWindowState } from "./ui/useWindowState";
 import { useTheme } from "./ui/useTheme";
 import { FleetPanes } from "./shell/FleetPanes";
-import { Panel, SeatView, StopConfirm, SuspendAsk, type PaneModes } from "./shell/Canvas";
+import { Panel, SeatView, StopConfirm, SuspendAsk } from "./shell/Canvas";
 import { Frame, PanelIcon, useFrame } from "./shell/Frame";
 import { CentreTabs, CentreTop, homeMeta } from "./shell/Centre";
 import { BottomStrip, RightPanel, type PanelTabId, type StripTabId } from "./shell/RightPanel";
-import { PaneSlot } from "./shell/PaneHost";
 import { ShareIcon } from "./shell/Frame";
 import { CommandPalette, usePaletteKey } from "./shell/CommandPalette";
 import { paletteCommands } from "./shell/paletteCommands";
 import { DeclaredFiles } from "./viewer/DeclaredFiles";
 import { WorktreeViewer } from "./viewer/WorktreeViewer";
-import { goalTitle, harnessName, seatLabel } from "./lib/names";
+import { goalTitle, harnessName } from "./lib/names";
 import { NeedsYouStrip, type RowFeedback, SeatRows, WorkLine, type NeedsYouActions } from "./shell/Overview";
 import { ActivityLanes, GoalTiles, goalTiles, tileState, useActivity } from "./shell/Pictures";
 import { UsageRow, totalsLine, usePlanUsage } from "./shell/usage";
@@ -150,7 +149,7 @@ export function App() {
   };
   const [docSlot, setDocSlot] = useState<HTMLElement | null>(null);
   const [panelTab, setPanelTab] = useState<PanelTabId>("overview");
-  const [stripTab, setStripTab] = useState<StripTabId>("terminal");
+  const [stripTab, setStripTab] = useState<StripTabId>("activity");
   const panelTabRef = useRef(panelTab);
   panelTabRef.current = panelTab;
   const stripTabRef = useRef(stripTab);
@@ -220,30 +219,31 @@ export function App() {
       setView("fleet");
       selectPane(pane);
       showTab(null);
-      // A worker's tab brings its files and terminal forward; orch's brings the overview back (D-483).
+      // A worker's tab brings its files forward; orch's brings the overview back (D-483).
       setPanelTab(pane === ORCH ? "overview" : "files");
-      setStripTab(pane === ORCH ? "activity" : "terminal");
     },
     [selectPane, showTab],
   );
   const setFrame = frame.set;
-  // The seat's terminal is the strip's Terminal tab (D-307).
-  const openTerminal = useCallback(
-    (pane: PaneId) => {
-      openSeat(pane);
-      setStripTab("terminal");
+  // A draft for orch waits in the strip's Feed composer, unsent (D-380, D-484).
+  const draftForOrch = useCallback(
+    (text: string, _pane?: PaneId, note?: string) => {
+      setDraft(text, ORCH, note);
+      setStripTab("feed");
+      // Continue leaves a past run's view, which would restore the strip's last tab over this one.
+      if (beforeReview.current) beforeReview.current = { ...beforeReview.current, strip: "feed" };
       setFrame({ rpOff: false, rbFolded: false });
+      window.setTimeout(() => document.querySelector<HTMLInputElement>(".bbody .composer__input")?.focus(), 0);
     },
-    [openSeat, setFrame],
+    [setFrame],
   );
-
   // Cmd+1..5: that seat's tab, with keyboard focus in its terminal.
   const jumpToPane = useCallback(
     (pane: PaneId) => {
-      openTerminal(pane);
+      openSeat(pane);
       window.setTimeout(() => paneFocusRegistry.current[pane]?.(), 0);
     },
-    [openTerminal],
+    [openSeat],
   );
   usePaneJump(jumpToPane, roster);
 
@@ -305,8 +305,8 @@ export function App() {
 
   // Every way back into a past run is Continue: reopen, then an unsent draft for orch (D-440, D-445).
   const continueLineage = useCallback(
-    (id: string) => void continueRun(id, { open: (i) => launch({ kind: "reopen", id: i }), setDraft }),
-    [launch],
+    (id: string) => void continueRun(id, { open: (i) => launch({ kind: "reopen", id: i }), setDraft: draftForOrch }),
+    [launch, draftForOrch],
   );
   const lastCard = useLastRunCard(runs.runs);
   const returning = lastCard !== null;
@@ -391,24 +391,12 @@ export function App() {
   const showResolved = (item: NeedsYouItem, text: string) => setResolvedRows([{ item, text }]);
   const activity = useActivity(started && view === "fleet");
   const now = useNow();
-  const modes: PaneModes = {
-    permission: (pane) => (attention.map[pane]?.state === "permission" ? (attention.map[pane]?.text ?? "") : undefined),
-    now,
-    onTerminal: openTerminal,
-    runStart: runs.runs.find((r) => r.state === "running")?.started_ms ?? undefined,
-    settled: (pane) => ["idle", "quiet"].includes(attention.map[pane]?.state ?? ""),
-    hint: (pane) => (fleet.panes[pane]?.harness ? harnessName(fleet.panes[pane]?.harness ?? "") : undefined),
-  };
   const taskRecords = useMemo(
     () => board.filter((r) => r.block.kind === "task" && r.status !== "dropped" && r.status !== "removed"),
     [board],
   );
   const acceptedCount = taskRecords.filter((r) => tileState(r, git) === "accepted").length;
   const hotSeats = useMemo(() => new Set(needs.flatMap((i) => (i.seat ? [i.seat] : []))), [needs]);
-  const focusComposer = (pane: PaneId) =>
-    window.setTimeout(() => {
-      document.querySelector<HTMLInputElement>(`.seat-view[aria-label="${pane}"] .composer__input`)?.focus();
-    }, 0);
   useRowKeys((pane) => act.onReply(pane));
   const act: NeedsYouActions = {
     onOpenSeat: openSeat,
@@ -419,10 +407,7 @@ export function App() {
         .then(() => feedRow(key, { ok: `${pane} is restarting; it comes back on its own.` }))
         .catch((e) => feedRow(key, { bad: `Restart failed: ${reason(e)}` }));
     },
-    onReply: (pane) => {
-      openSeat(pane);
-      focusComposer(pane);
-    },
+    onReply: jumpToPane,
     onOpenTask: openTask,
     onResolve: (item: NeedsYouItem, choice: string) => {
       const label = item.choices.find((c) => c.id === choice)?.label ?? "Got it";
@@ -434,10 +419,7 @@ export function App() {
           feedRow(item.key, undefined);
           showResolved(item, `${label} · recorded`);
           const draft = item.choices.find((c) => c.id === choice)?.draft;
-          if (draft) {
-            setDraft(draft, ORCH);
-            focusComposer(ORCH);
-          }
+          if (draft) draftForOrch(draft);
         })
         .catch((e) => feedRow(item.key, { bad: `${label} failed: ${reason(e)}` }));
     },
@@ -484,10 +466,6 @@ export function App() {
       beforeReview.current = null;
     }
   }, [pastRun]);
-  // No fleet: the strip rests on Terminal's empty state; a started fleet brings Activity forward (D-483).
-  useEffect(() => {
-    if (started) setStripTab("activity");
-  }, [started]);
   const running = runs.runs.find((r) => r.state === "running");
   const runTitle = (running && goalTitle(running.label, running.target)) || order?.intent.purpose || "Running fleet";
   // The Order tab comes forward until the order is approved, then the overview; a pending amendment brings it back (D-350).
@@ -592,7 +570,6 @@ export function App() {
     ),
   };
   const stripBodies: Record<StripTabId, ReactNode> = {
-    terminal: pastRun ? ended : !started ? null : !off.has(selectedPane) ? <PaneSlot pane={selectedPane} /> : null,
     activity: pastRun ? ended : started ? <ActivityLanes activity={activity} seats={seats} now={now} /> : noFleet("Each seat's activity shows here"),
     feed: pastRun ? (
       <MessageFeed messages={pastFeed.messages} commands={pastFeed.commands} roster={roster} readOnly />
@@ -794,8 +771,6 @@ export function App() {
             pane={selectedPane}
             off={off.has(selectedPane)}
             suspended={fleet.suspended.includes(selectedPane)}
-            modes={modes}
-            label={[selectedPane, seatLabel(fleet.panes[selectedPane]?.harness, fleet.panes[selectedPane]?.model)].filter(Boolean).join(" · ")}
           />
           </>
         ) : (
@@ -909,7 +884,6 @@ export function App() {
               }}
               folded={frame.state.rbFolded}
               onFold={() => frame.toggle("rbFolded")}
-              who={started && !pastRun ? selectedPane : undefined}
               bodies={stripBodies}
             />
           }

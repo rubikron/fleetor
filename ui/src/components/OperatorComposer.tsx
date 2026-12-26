@@ -47,9 +47,15 @@ export function OperatorComposer({ replyTo, fixedTarget, roster = ROSTER }: Oper
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
-  useDraft(fixedTarget ?? null, (draft) => {
-    setText(draft);
+  // Unfixed, it is the Feed's composer and takes orch's drafts (D-484).
+  useDraft(fixedTarget ?? ORCH, (draft) => {
+    // The box is one line, which would drop a draft's line breaks and run its words together.
+    setText(draft.replace(/\s*\n\s*/g, " "));
     setSent(null);
+    if (!fixedTarget) {
+      setTarget(ORCH);
+      setTouched(true);
+    }
   });
 
   // A question arriving picks the answer's target — but only until the operator
