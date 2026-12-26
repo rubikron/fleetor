@@ -155,6 +155,10 @@ const TRUST_GATE: &[&str] = &["Do you trust the contents of this directory", "Tr
 /// (D-452). A waking pane cannot answer it, so bring-up refuses rather than hang.
 const HOOKS_GATE: &[&str] = &["Hooks need review"];
 
+/// codex 0.167.0's model switch screen, drawn when the configured model is being
+/// retired (D-473). Choosing is the operator's: the bring-up refuses rather than hang.
+const MODEL_GATE: &[&str] = &["Use existing model"];
+
 /// One pane's writer, shared by every path that types into it. Named because
 /// three signatures here hand it around and the shape is noise at each of them.
 type PaneWriter = Arc<Mutex<Box<dyn Write + Send>>>;
@@ -174,6 +178,8 @@ struct Waking {
     gate: Arc<AtomicBool>,
     /// Set once [`HOOKS_GATE`] reaches the pty (D-452).
     hooks: Arc<AtomicBool>,
+    /// Set once [`MODEL_GATE`] reaches the pty (D-473).
+    model: Arc<AtomicBool>,
     /// Set by the pump once the pane has emitted [`BringUp::AfterWaking`]'s
     /// `ready` sequence (#108). [`wake`] announces nothing until it is.
     ready: Arc<AtomicBool>,
@@ -614,12 +620,14 @@ impl PaneRegistry {
         // asked by the wake and by nothing else (#47).
         let gate = Arc::new(AtomicBool::new(false));
         let hooks = Arc::new(AtomicBool::new(false));
+        let model = Arc::new(AtomicBool::new(false));
         let ready = Arc::new(AtomicBool::new(false));
         let (watch, ready_scan) = match harness.bring_up {
             BringUp::AfterWaking { ready: signal } => (
                 vec![
                     GateScanner::watching(TRUST_GATE, gate.clone()),
                     GateScanner::watching(HOOKS_GATE, hooks.clone()),
+                    GateScanner::watching(MODEL_GATE, model.clone()),
                 ],
                 Some(ReadyScanner::watching(signal, ready.clone())),
             ),
@@ -656,6 +664,7 @@ impl PaneRegistry {
                     state: entry.state.clone(),
                     gate,
                     hooks,
+                    model,
                     ready,
                     context,
                 };
@@ -1147,7 +1156,7 @@ fn watch_for_the_gate(waking: &Waking, window: Duration) -> bool {
 }
 
 fn on_a_dialog(waking: &Waking) -> bool {
-    waking.gate.load(Ordering::Relaxed) || waking.hooks.load(Ordering::Relaxed)
+    [&waking.gate, &waking.hooks, &waking.model].iter().any(|f| f.load(Ordering::Relaxed))
 }
 
 /// The refusal for whichever dialog the pane is parked on, if any.
@@ -1155,7 +1164,38 @@ fn parked(pane: PaneId, waking: &Waking) -> Option<String> {
     if waking.gate.load(Ordering::Relaxed) {
         return Some(gate_refusal(pane, &waking.context));
     }
-    waking.hooks.load(Ordering::Relaxed).then(|| hooks_refusal(pane, &waking.context))
+    if waking.hooks.load(Ordering::Relaxed) {
+        return Some(hooks_refusal(pane, &waking.context));
+    }
+    waking.model.load(Ordering::Relaxed).then(|| model_refusal(pane, &waking.context))
+}
+
+/// What the operator is told when a pane stops at codex's model switch screen
+/// (D-473). The model comes from their own codex config, copied into the seat's.
+fn model_refusal(pane: PaneId, context: &BringUpContext) -> String {
+    let file = context.config_dir.as_ref().map(|dir| dir.join(context.trust_file));
+    let model = file.as_deref().and_then(model_in).map_or_else(
+        || "the model in your codex config".to_string(),
+        |m| format!("`model = \"{m}\"`"),
+    );
+    let file = file.map_or_else(|| "the pane's config".to_string(), |f| f.display().to_string());
+    format!(
+        "{pane} stopped at codex's model switch screen and the bring-up refused to answer \
+         it.\n\n  config: {file}\n\n\
+         codex is retiring {model}, which this seat took from your own codex config. \
+         FLEETOR did not pick a model for you. The pane is still running on that screen and \
+         was not announced. Run `codex` in your own terminal, choose a model there, then \
+         restart this seat."
+    )
+}
+
+/// The top-level `model` a config file names, by line scan: failure path only.
+fn model_in(file: &std::path::Path) -> Option<String> {
+    let text = std::fs::read_to_string(file).ok()?;
+    text.lines().take_while(|line| !line.trim_start().starts_with('[')).find_map(|line| {
+        let (key, value) = line.split_once('=')?;
+        (key.trim() == "model").then(|| value.trim().trim_matches('"').to_string())
+    })
 }
 
 /// What the operator is told when a pane stops at codex's `Hooks need review`
@@ -1491,6 +1531,7 @@ mod tests {
             state: Arc::new(AtomicU8::new(LIVE)),
             gate: Arc::new(AtomicBool::new(false)),
             hooks: Arc::new(AtomicBool::new(true)),
+            model: Arc::new(AtomicBool::new(false)),
             ready: Arc::new(AtomicBool::new(false)),
             context: BringUpContext {
                 cwd: None,
@@ -1502,6 +1543,57 @@ mod tests {
         let refusal = wake(PaneId::Orch, &waking).expect_err("a parked pane is not announced");
         assert!(refusal.contains("Hooks need review"), "{refusal}");
         assert!(refusal.contains("/tmp/pane-config/orch/config.toml"), "{refusal}");
+    }
+
+    /// A pane on codex's model switch screen is refused by name, naming the model
+    /// its config carries, and nothing is pressed (D-473).
+    #[test]
+    fn a_wake_parked_on_the_model_switch_refuses_by_name() {
+        let painted =
+            "\x1b[2;3H\u{203a} 1. Try new model\x1b[3;3H  2. Use\x1b[3;9Hexisting\x1b[3;18Hmodel";
+        let seen = Arc::new(AtomicBool::new(false));
+        GateScanner::watching(MODEL_GATE, seen.clone()).feed(painted.as_bytes());
+        assert!(seen.load(Ordering::Relaxed));
+
+        let dir = std::env::temp_dir().join(format!("fleetor-model-gate-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("config.toml"),
+            "model = \"gpt-5.6-sol\"\n[profiles.x]\nmodel = \"other\"\n",
+        )
+        .unwrap();
+        let written = Arc::new(Mutex::new(Vec::new()));
+        struct Tap(Arc<Mutex<Vec<u8>>>);
+        impl Write for Tap {
+            fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(b);
+                Ok(b.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let waking = Waking {
+            writer: Arc::new(Mutex::new(Box::new(Tap(written.clone())))),
+            painted: Arc::new(AtomicU64::new(0)),
+            state: Arc::new(AtomicU8::new(LIVE)),
+            gate: Arc::new(AtomicBool::new(false)),
+            hooks: Arc::new(AtomicBool::new(false)),
+            model: Arc::new(AtomicBool::new(true)),
+            ready: Arc::new(AtomicBool::new(false)),
+            context: BringUpContext {
+                cwd: None,
+                config_dir: Some(dir.clone()),
+                config_env_var: "CODEX_HOME",
+                trust_file: "config.toml",
+            },
+        };
+        let refusal = wake(PaneId::Worker(1), &waking).expect_err("a parked pane is not announced");
+        assert!(refusal.contains("model switch screen"), "{refusal}");
+        assert!(refusal.contains("`model = \"gpt-5.6-sol\"`"), "{refusal}");
+        assert!(refusal.contains(&dir.join("config.toml").display().to_string()), "{refusal}");
+        assert!(written.lock().unwrap().is_empty(), "nothing is pressed (D-110)");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The ready sequence is found whole, split across reads, and not mistaken for the
