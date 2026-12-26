@@ -36,7 +36,7 @@ fn every_command_runs_an_existing_handler_and_none_messages_an_agent() {
         "seat:orch",
         "seat:worker-1",
         "panel:landing",
-        "strip:terminal",
+        "strip:activity",
         "new-fleet",
         "ask-stop",
         "sidebar",

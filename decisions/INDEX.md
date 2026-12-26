@@ -232,7 +232,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-252](D-252.md) | launch | alive | orch is a mentor, not a controller: it captures the operator's ideas and gives workers a starting point; workers claim blocks, broadcast a backbrief and split the work themselves |
 | [D-253](D-253.md) | launch | alive | peer review is removed; the task board is a tool for coordination and visibility; `fleet done` receipts are the one proof; accepted means the receipt passed and the commit merged |
 | [D-254](D-254.md) | launch | alive | while a fleet runs, orch stays on the left and an overview fills the right: needs-you, goal progress, one row per seat; four actions |
-| [D-255](D-255.md) | launch | alive | each pane gets a Chat | Terminal toggle; chat is rendered from the session's transcript and input still goes to the real TUI; agents never run headless |
+| [D-255](D-255.md) | launch | superseded by D-484 | each pane gets a Chat | Terminal toggle; chat is rendered from the session's transcript and input still goes to the real TUI; agents never run headless |
 | [D-256](D-256.md) | launch | alive | after a run, fLeetor assembles a review the operator reads; accepted findings become standing orders carried into the next order |
 | [D-257](D-257.md) | launch | amended by D-440, D-441 | a returning user lands on the last run; Continue reopens the same fleet, so codex and opencode reopen and per-session worktrees become launch blockers |
 | [D-258](D-258.md) | launch | amended by D-384, D-307 | the visual direction keeps D-208's warm identity and adds layers: canvas, panels and sheets; colour and motion only mean needs-you; screens start as mockups |
@@ -253,7 +253,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-304](D-304.md) | launch | alive | plan usage per harness is shown while a fleet runs: grey normally, gold near the limit, coral at the limit, where it also becomes a needs-you item |
 | [D-305](D-305.md) | launch | amended by D-307 | the launch screens' look follows docs/notes/design/prototype.html; each screen's owner keeps its behaviour |
 | [D-306](D-306.md) | launch | alive | the receipt card is drawn on a canvas in the webview and saved through the native dialog; it shows only recorded facts and ticks only accepted work |
-| [D-307](D-307.md) | launch | amended by D-309, D-310, D-312 | the UI follows the approved restyle: three resizable columns, seats as tabs, a right panel over a bottom strip, New fleet as a dialog, a warm-tinted dark palette with a muted orange accent |
+| [D-307](D-307.md) | launch | amended by D-309, D-310, D-312, D-484 | the UI follows the approved restyle: three resizable columns, seats as tabs, a right panel over a bottom strip, New fleet as a dialog, a warm-tinted dark palette with a muted orange accent |
 | [D-308](D-308.md) | launch | alive | a UI change is verified against the spec state by state in both themes, through three layers (code, headless shots, the real app), and the PR names the layer for each state |
 | [D-309](D-309.md) | launch | amended by D-310 | the UI's neutrals are plain dark shades with no orange tint; orange stays only in the muted accent and needs-you |
 | [D-310](D-310.md) | launch | amended by D-311, D-312; look superseded by D-483 | the UI is neutral grey with a neutral main action; one attention colour is used as text only; no tinted fills, coloured edges or dots; Needs you opens the blocking item first |
@@ -262,8 +262,8 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-313](D-313.md) | launch | amended by D-314, D-483 | a focused overview row's ring takes the urgent outline's shape and is always closed; a busy action shows on its button; busy and success never change a row's height; the Stop card reads top to bottom |
 | [D-314](D-314.md) | launch | amended by D-483 | the seat strip's left edge lands on a whole tab with no fade; the urgent outline and row ring sit 4px in on every side; Integration and Landing rows follow the overview's row pattern; the palette's cut row fades |
 | [D-315](D-315.md) | launch | alive | New fleet picks a seat's harness and model in one menu; one menu sets every worker; the prototype is changed with it |
-| [D-316](D-316.md) | launch | alive | a slash command typed in a seat's chat runs in that seat's terminal; the operator is not bound by the panes' allowlist; the composer has a / menu |
-| [D-317](D-317.md) | launch | alive | in a chat, a seat's message is an outlined card on the left led by the seat and its harness; a claim or receipt is one fact row; three or more in a row fold |
+| [D-316](D-316.md) | launch | superseded by D-484 | a slash command typed in a seat's chat runs in that seat's terminal; the operator is not bound by the panes' allowlist; the composer has a / menu |
+| [D-317](D-317.md) | launch | superseded by D-484 | in a chat, a seat's message is an outlined card on the left led by the seat and its harness; a claim or receipt is one fact row; three or more in a row fold |
 | [D-318](D-318.md) | launch | alive | the sidebar, Home and the history call a lineage of sittings a fleet, not a goal; Home's summary shows two lines |
 | [D-320](D-320.md) | WP-41 | alive | a task needs only an outcome; its owner comes only from a claim (`--to` is gone); a task may carry a kill criterion, and a release says when it tripped |
 | [D-321](D-321.md) | WP-41 | alive | `fleet done` sends orch one line; the full receipt (check, exit, branch, commit, output tail) lives only on the task |
@@ -296,7 +296,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-348](D-348.md) | WP-42 | alive | a pending amendment is an `amend:<n>` needs-you item; picking Accept or Reject there decides it through the hub and pre-fills the message to orch, which the operator sends |
 | [D-349](D-349.md) | WP-42 | alive | the viewer drops every link out of agent HTML except in-page anchors, because a clicked link navigates the sandboxed frame past its CSP (amends D-347) |
 | [D-350](D-350.md) | WP-42 | alive | while an amendment from orch is pending, the right panel is the order again, with its diff and Accept or Reject; the needs-you strip shows a prompt item's choices when it carries them |
-| [D-360](D-360.md) | WP-43 | alive | the first screen is a folder and Start; the goal is the operator's first message in orch's chat (amends D-250) |
+| [D-360](D-360.md) | WP-43 | amended by D-484 | the first screen is a folder and Start; the goal is the operator's first message in orch's chat (amends D-250) |
 | [D-361](D-361.md) | WP-43 | alive | no scout mode: workers start with write access in their own worktrees; approval changes no permissions (amends D-250) |
 | [D-362](D-362.md) | WP-43 | alive | every fleet lives in a fleetor-owned clone under ~/.fleetor/projects; the operator's folder is untouched until landing |
 | [D-363](D-363.md) | WP-43 | alive | run limits default to $25, 4 h, 3 failed attempts per task; a breach halts panes at their next tool call (every tool but `fleet`) and asks the operator |
@@ -309,7 +309,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-380](D-380.md) | WP-44 | alive | a needs-you item has one shape: derived for pane states and prompts, logged in needs-you.jsonl for triggers and limits; producers declare choices and a draft for orch is never sent by the app |
 | [D-381](D-381.md) | WP-44 | amended by D-384, D-307 | the running shell: a rail of project, runs and views; orch's column with a hub composer; drill-ins and rail views open as sheets, one at a time with a back stack; the terminal grid stops being a view |
 | [D-382](D-382.md) | WP-44 | alive | the overview reads top to bottom: needs-you, activity lanes, block tiles, seat rows; the stage strip, receipt chips and Integration states are ink everywhere |
-| [D-383](D-383.md) | WP-44 | amended by D-453 | the chat view tails each harness's live transcript in Rust and polls it while open; Chat is a pane's default view; a quiet turn offers Terminal and never claims a wait |
+| [D-383](D-383.md) | WP-44 | amended by D-453; superseded by D-484 | the chat view tails each harness's live transcript in Rust and polls it while open; Chat is a pane's default view; a quiet turn offers Terminal and never claims a wait |
 | [D-384](D-384.md) | WP-44 | amended by D-307 | drill-ins and rail views open full view over the whole workspace, with ← and Esc to go back; no overlay, slide or sliver of orch; confirmations are inline |
 | [D-385](D-385.md) | WP-44 | alive | a reached plan limit is a derived needs-you item, plan:<harness>, naming the seats it stops and when it resets; it clears itself when the reading does |
 | [D-400](D-400.md) | launch | alive | Tier 1.1 amended: only the operator's Land action writes trunk |
@@ -356,3 +356,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-468](D-468.md) | launch | alive | a share card's title wraps to a second line before it is cut; the fleet's title beside "Share card" is sans |
 | [D-472](D-472.md) | launch | alive | a worker's sandbox opens its harness binary's link chain under the operator's HOME: the real folder of each link and the binary's install root |
 | [D-473](D-473.md) | launch | alive | a codex seat that opens on the model switch screen is refused by name, never answered: the refusal names the model from the seat config and the fix |
+| [D-484](D-484.md) | launch | alive | the chat is removed for now: a seat's centre is its live terminal over a composer fixed to that seat; the strip drops Terminal |

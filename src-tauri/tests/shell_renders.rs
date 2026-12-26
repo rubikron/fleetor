@@ -213,16 +213,17 @@ fn a_document_tab_has_one_header_the_tab_and_the_top_bar() {
 }
 
 #[test]
-fn a_seat_shows_its_chat_and_composer_and_its_terminal_lives_in_the_strip() {
+fn a_seat_shows_its_terminal_over_a_composer_that_sends_to_it() {
     let Some(all) = rendered() else { return };
     let seat = markup(&all, "seat_view");
     assert!(seat.contains("seat-view"), "{seat}");
-    assert!(seat.contains("Message worker-2…"), "the chat input does not target the seat:\n{seat}");
-    assert!(!seat.contains("composer__target"), "a seat's composer offers a picker:\n{seat}");
     assert!(
-        !seat.contains("pane-slot") && !seat.contains(">Terminal<"),
-        "the terminal or the toggle is back in the centre (D-307):\n{seat}"
+        seat.find("pane-slot") < seat.find("class=\"composer\""),
+        "the seat's terminal is not over its composer (D-484):\n{seat}"
     );
+    assert!(seat.contains("→ worker-2"), "the composer does not target the seat:\n{seat}");
+    assert!(!seat.contains("composer__target"), "a seat's composer offers a picker:\n{seat}");
+    assert!(!seat.contains("chat"), "the chat is back (D-484):\n{seat}");
     let off = markup(&all, "seat_view_off");
     assert!(off.contains("worker-4 is off in this fleet"), "{off}");
     assert!(!off.contains("composer"), "an off seat has a composer:\n{off}");
@@ -312,14 +313,17 @@ fn the_right_panel_mounts_each_tab_by_id_over_the_strip() {
     assert!(panel.contains("ptab__n mono ptab__n--hot\">2<"), "{panel}");
     assert!(panel.contains("rtop__need\">2 need you<"), "{panel}");
     let strip = markup(&all, "strip_folded");
-    for tab in ["Terminal", "Activity", "Feed"] {
+    for tab in ["Activity", "Feed"] {
         assert!(strip.contains(&format!(">{tab}<")), "no {tab} tab:\n{strip}");
     }
+    assert!(
+        !strip.contains(">Terminal<"),
+        "the terminal is the seat's centre, not a strip tab (D-484):\n{strip}"
+    );
     assert!(
         strip.contains("aria-label=\"Open the strip\"") && strip.contains("hidden=\"\""),
         "{strip}"
     );
-    assert!(strip.contains("btabs__who mono\">worker-2<"), "{strip}");
 }
 
 #[test]
@@ -434,7 +438,7 @@ fn a_suspended_seat_is_muted_and_suspend_asks_with_a_reason() {
 fn a_suspended_seat_offers_no_composer() {
     let Some(all) = rendered() else { return };
     let seat = markup(&all, "seat_view_suspended");
-    assert!(!seat.contains("chat-input"), "{seat}");
+    assert!(!seat.contains("composer"), "{seat}");
     assert!(
         seat.contains("worker-3<!-- --> is suspended. Resume it to send it a message.")
             || seat.contains("worker-3 is suspended. Resume it to send it a message."),
@@ -520,7 +524,6 @@ fn the_feed_keeps_one_edge_and_a_narrow_panel_wraps_a_rows_buttons() {
         ".events-view > .composer { padding-inline: 1.3125rem; background: none; }",
         ".msg { background: var(--row); }",
         ".composer__send:disabled { background: var(--raised); color: var(--fg-mute); border-color: transparent; opacity: 1; }",
-        ".chat-input__send:disabled { background: var(--raised); color: var(--fg-mute); opacity: 1;",
         ".limitline { font-family: var(--sans); font-variant-numeric: tabular-nums; }",
         "@container (max-width: 36rem) { .ctop__seat { display: none; } }",
         ".overview { container-type: inline-size; }",

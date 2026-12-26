@@ -5,7 +5,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { NeedsYouItem } from "./needsYou";
-import type { ChatAnswer, ChatCursor } from "./chat";
 import type { LandingTrace, LandSeen, LandState, Review, StandingOrderEntry, StandingOrdersView } from "./review";
 import {
   paneKey,
@@ -186,16 +185,6 @@ export function sendAsOperator(target: PaneId | "all" | "reply", text: string): 
   return invoke<OperatorSend>("fleet_send", { target, text });
 }
 
-/// The folder's own skills and commands, for the chat's `/` menu (D-316).
-export interface SlashItem {
-  name: string;
-  kind: "skill" | "command";
-  about: string | null;
-}
-export function fetchSlashItems(): Promise<SlashItem[]> {
-  return invoke<SlashItem[]>("fleet_slash_items");
-}
-
 // --- panes --------------------------------------------------------------------
 
 /// Spawn one pane's `claude` under a pty. Spends tokens — every caller is behind
@@ -232,11 +221,6 @@ export interface Activity {
 /// The live run's attention changes and message times, for the activity lanes (D-382).
 export function fetchActivity(): Promise<Activity> {
   return invoke<Activity>("fleet_activity");
-}
-
-/// New chat items from a pane's live transcript since `cursor`, or why there are none (D-383).
-export function fetchChat(pane: PaneId, cursor: ChatCursor | null): Promise<ChatAnswer> {
-  return invoke<ChatAnswer>("pane_chat", { pane, cursor });
 }
 
 export interface PlanUsage {

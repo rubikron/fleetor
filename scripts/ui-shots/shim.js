@@ -61,46 +61,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const nf = view === "first" ? q.get("nf") || "ready" : null;
   const gate = () =>
     nf === "nocli" ? { ...fx.gate, harnesses: fx.gate.harnesses.map((h) => ({ ...h, status: "not-installed", models: [] })) } : fx.gate;
-  const specChat = (pane, kind) => {
-    const tool = (id, name, what, failed) => [{ id, kind: "tool", name, what }, { id, kind: "tool_done", failed: !!failed, output: "" }];
-    const me = { id: "me", kind: "typed", text: "Let analysts export any report table to CSV, exactly the rows on screen." };
-    const work = [...tool("t1", "read", "src/reports/stream.ts"), ...tool("t2", "read", "src/reports/useReportRows.ts"), ...tool("t3", "ran", "npm test -- useReportRows"), ...tool("t4", "ran", "npm test -- stream", true)];
-    const items =
-      kind === "think"
-        ? [me, ...work]
-        : kind === "seat"
-          ? [
-              { id: "f", kind: "fleet", from: "orch", to_all: false, text: `${pane}, #14 is yours. Keep the writer separate so worker-4 isn't blocked.` },
-              { id: "a1", kind: "assistant", text: "Claimed #14. I'll touch `src/reports/stream.ts` and `tests/stream.test.ts`; worker-4 also declared `stream.ts`, so I'll keep to the writer and leave the reader to them." },
-              ...tool("s1", "read", "a"), ...tool("s2", "read", "b"), ...tool("s3", "read", "c"), ...tool("s4", "edited", "d"), ...tool("s5", "ran", "e", true),
-              { id: "a2", kind: "assistant", text: "Tables over 50k rows freeze the tab. I wrote up two options in `notes/large-exports.md` and asked orch which to take." },
-              { id: "d", kind: "divider", text: "Context compacted" },
-              { id: "q", kind: "ask", question: "codex hit its usage limit, which resets at 22:30." },
-            ]
-          : kind === "busy"
-            ? [
-                me,
-                { id: "a0", kind: "assistant", text: "Order approved. The workers are claiming their blocks." },
-                { id: "b1", kind: "fleet", from: "worker-1", to_all: true, text: "[backbrief] 12 Visible rows export\napproach: read rows from ReportTable\nfiles: src/reports/ReportTable.tsx" },
-                { id: "b2", kind: "fleet", from: "worker-3", to_all: true, text: "[backbrief] 13 Export button\napproach: a button in the table header\nfiles: src/reports/ExportButton.tsx" },
-                { id: "b3", kind: "fleet", from: "worker-4", to_all: true, text: "[backbrief] 15 Large exports\napproach: stream rows\nfiles: src/reports/stream.ts" },
-                { id: "b4", kind: "fleet", from: "worker-2", to_all: false, text: "Tables over 50k rows freeze the tab. I wrote up two options in `notes/large-exports.md`: stream to the file, or cap at 50k. Which do you want?" },
-                { id: "a1", kind: "assistant", text: "Stream it. I've told worker-2, and the cap stays as a fallback." },
-                { id: "r1", kind: "fleet", from: "worker-3", to_all: false, text: "[receipt] 13 · fleet/worker-3 @ 4c1e9a2 · exit 0 · `npm test -- ExportButton` — output: fleet task show 13" },
-                { id: "r2", kind: "fleet", from: "worker-4", to_all: false, text: "[receipt] 15 · fleet/worker-4 @ 71d2e05 · exit 1 · `npm test -- stream` — output: fleet task show 15" },
-                { id: "b5", kind: "fleet", from: "worker-4", to_all: true, text: "[backbrief] 15 Large exports\napproach: stream rows, smaller batches\nfiles: src/reports/stream.ts" },
-                { id: "c1", kind: "fleet", from: "worker-1", to_all: true, text: "I'm changing useReportRows' signature; rebase after 14:20." },
-                { id: "me2", kind: "typed", text: "How long until large exports land?" },
-              ]
-            : [
-              me,
-              { id: "a1", kind: "assistant", text: "Order approved. The workers claimed their blocks:\n\n| Block | Seat | Check |\n|---|---|---|\n| Visible rows | worker-1 | `npm test -- ReportTable` |\n| Large exports | worker-2 | `npm test -- stream` |\n| Export button | worker-3 | `npm test -- ExportButton` |\n| Filters respected | worker-1 | `npm test -- useReportRows` |\n\nI'm watching `src/reports/stream.ts`, which worker-2 and worker-4 both touch." },
-              ...work,
-              { id: "a2", kind: "assistant", text: "**worker-3's export button passed**, and its block is closed, so I suspended worker-3. worker-2 hit the codex limit; it resets at 22:30. I suggest:\n\n1. Hand **Large exports** to worker-4, which I added for it.\n2. Bring worker-2 back on review of `stream.ts` after the reset." },
-            ];
-    return { state: "page", reset: true, cursor: { file: pane + ".jsonl", offset: 1 }, modified_ms: Date.now() - 4100, items };
-  };
-
   // `needs=spec`: the prototype's own Needs-you items, so its Running states can be compared.
   const specNeeds = () => [
     { key: "spec:rate", kind: "pane", seat: "worker-2", text: "rate-limited", detail: "codex usage limit · resets 22:30", choices: [], link: { to: "terminal", seat: "worker-2" }, raised_ms: Date.now() - 180000 },
@@ -280,60 +240,6 @@ document.addEventListener("DOMContentLoaded", () => {
       setTimeout(() => emit("fleet://needs-you", q.get("needs") === "spec" ? specNeeds().slice(0, 1) : []), 10);
       return null;
     },
-    pane_chat: (a) => {
-      // `chat=run|think|seat`: the D-310 prototype's own chat words, to measure against it.
-      if (q.get("chat") && !a.cursor) return specChat(a.pane, q.get("chat"));
-      // codex (worker-2) and opencode (worker-3) seats sit on a quiet open turn, so the hint shows.
-      const quiet = a.pane === "worker-2" || a.pane === "worker-3";
-      const modified = Date.now() - (quiet ? 62000 : 5000);
-      if (a.cursor) return { state: "page", cursor: a.cursor, reset: false, items: [], modified_ms: modified };
-      if (a.pane === "worker-4") return { state: "no_reader" };
-      if (a.pane === "worker-2") {
-        return { state: "page", reset: true, modified_ms: modified, cursor: { file: "rollout.jsonl", offset: 1 }, items: [
-          { id: "u1:f0", kind: "fleet", from: "orch", to_all: false, text: "Take #3: the invoice page needs an Export PDF button that downloads the file." },
-          { id: "a1", kind: "assistant", text: "Claimed #3. I'll touch `src/invoices/page.tsx` and `src/invoices/pdf.rs`." },
-          { id: "c1", kind: "tool", name: "ran", what: "cargo test -p invoices pdf" },
-          { id: "c1", kind: "tool_done", failed: true, output: "test pdf::streams_the_file ... FAILED\n1 failed" },
-          { id: "f1", kind: "tool", name: "edited", what: "src/invoices/pdf.rs +1" },
-          { id: "f1", kind: "tool_done", failed: false, output: "" },
-          { id: "c2", kind: "tool", name: "ran", what: "cargo test -p invoices pdf" },
-          { id: "c2", kind: "tool_done", failed: false, output: "4 passed" },
-          { id: "a2", kind: "assistant", text: "Tests pass. Asking orch whether to keep the CSV export." },
-          { id: "u2:f0", kind: "fleet", from: "orch", to_all: false, text: "Keep CSV; add PDF beside it." },
-        ] };
-      }
-      if (a.pane === "worker-3") {
-        return { state: "page", reset: true, modified_ms: modified, cursor: { file: "ses_1.jsonl", offset: 1 }, items: [
-          { id: "9:f0", kind: "fleet", from: "orch", to_all: false, text: "Take #5: retries follow an exponential backoff capped at 6 hours." },
-          { id: "m1.0", kind: "assistant", text: "On it. The schedule table lives in `src/webhooks/retry.rs`." },
-          { id: "t1", kind: "tool", name: "read", what: "src/webhooks/retry.rs" },
-          { id: "t1", kind: "tool_done", failed: false, output: "88 lines" },
-          { id: "t2", kind: "tool", name: "edited", what: "src/webhooks/retry.rs" },
-          { id: "t2", kind: "tool_done", failed: false, output: "" },
-          { id: "t3", kind: "tool", name: "ran", what: "cargo test -p webhooks retry" },
-        ] };
-      }
-      return {
-        state: "page",
-        cursor: { file: a.pane + ".jsonl", offset: 1 },
-        reset: true,
-        modified_ms: Date.now() - 5000,
-        items: [
-          { id: "1:f0", kind: "fleet", from: "orch", to_all: false, text: "Take #3: invoice page needs an Export PDF button that downloads the file." },
-          { id: "2.0", kind: "assistant", text: "On it. I'll add the button to the **invoice header** and wire it to `GET /invoices/:id/pdf`:\n\n- disable it while the request runs\n- show the file name on success" },
-          { id: "tu1", kind: "tool", name: "read", what: "src/invoices/InvoicePage.tsx" },
-          { id: "tu1", kind: "tool_done", failed: false, output: "212 lines" },
-          { id: "tu2", kind: "tool", name: "edited", what: "src/invoices/InvoicePage.tsx" },
-          { id: "tu2", kind: "tool_done", failed: false, output: "" },
-          { id: "tu3", kind: "tool", name: "ran", what: "npm test -- invoices" },
-          { id: "tu3", kind: "tool_done", failed: true, output: "1 failing: button stays enabled during the request" },
-          { id: "5:t", kind: "typed", text: "disable it while the request is in flight" },
-          { id: "6.0", kind: "assistant", text: "Disabling the button while the download runs, then re-running the tests." },
-          { id: "tu4", kind: "tool", name: "ran", what: "npm test -- invoices" },
-          ...(q.get("table") ? [{ id: "7.0", kind: "assistant", text: "Where the blocks stand:\n\n| Block | Seat | Check |\n|---|---|---|\n| Export button | worker-1 | `npm test -- ExportButton` |\n| PDF endpoint | worker-2 | `cargo test -p invoices pdf` |\n| Retries | worker-3 | `cargo test -p webhooks retry` |" }] : []),
-        ],
-      };
-    },
     fleet_plan_usage: () => [
       { harness: "claude-code", plan: "Claude Max", windows: [{ label: "5 h", used_percent: 82, resets_at_ms: null }], reached: false },
       { harness: "codex", plan: "ChatGPT Pro", windows: [{ label: "5 h", used_percent: q.get("calm") ? 40 : 100, resets_at_ms: Date.now() + 3600000 }], reached: !q.get("calm") },
@@ -496,7 +402,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (view === "continue-draft") {
       byText(".last-run .btn", "Continue this fleet").click();
-      await until(() => document.querySelector(".chat-input__draftnote"), "the draft note");
+      await until(() => document.querySelector(".seat-view .composer__input")?.value, "the draft in orch's composer");
       await wait(1500);
       console.log("SHOT-READY");
       return;
@@ -550,11 +456,6 @@ document.addEventListener("DOMContentLoaded", () => {
       else if (rail === "seat") {
         const want = q.get("seatpane") || "worker-1";
         (await until(() => [...document.querySelectorAll(".ctab")].find((e) => e.textContent.trim().startsWith(want)), "the seat tab " + want)).click();
-        if (q.get("expand")) {
-          await until(() => document.querySelector(".seat-view .chat__work-sum"), "a tool row");
-          await wait(800);
-          for (const d of document.querySelectorAll(".seat-view details.chat__work")) d.open = true;
-        }
       }
       else if (rail !== "terminals") {
         const tab = await until(() => byText(".side__text", RAIL[rail])?.closest(".side__row"), "sidebar " + rail);
@@ -670,10 +571,10 @@ document.addEventListener("DOMContentLoaded", () => {
       await wait(500);
       document.querySelector(".rv-body").scrollTop = 1e6;
     }
-    // `typed=<text>`: that text in the chat's composer, unsent (D-316's `/` menu with `typed=/`).
+    // `typed=<text>`: that text in the seat's composer, unsent.
     if (q.get("typed")) {
-      const box = await until(() => document.querySelector(".seat-view:not(.is-hidden) .chat-input__box, .chat-input__box"), "the composer");
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(box, q.get("typed"));
+      const box = await until(() => document.querySelector(".seat-view .composer__input"), "the composer");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(box, q.get("typed"));
       box.dispatchEvent(new Event("input", { bubbles: true }));
       await wait(300);
     }
