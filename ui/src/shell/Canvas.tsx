@@ -1,7 +1,6 @@
-// A seat's body in the centre (D-381, D-484): its live terminal over a composer that sends to it.
+// A seat's body in the centre (D-484): its live terminal.
 
 import { useState } from "react";
-import { OperatorComposer } from "../components/OperatorComposer";
 import { PaneSlot } from "./PaneHost";
 import type { PaneId } from "../fleet/types";
 import type { ReactNode } from "react";
@@ -11,11 +10,7 @@ export function SeatView({ pane, off, suspended = false }: { pane: PaneId; off: 
   return (
     <section className="seat-view" aria-label={pane}>
       <PaneSlot pane={pane} />
-      {suspended ? (
-        <p className="seat-view__suspended">{pane} is suspended. Resume it to send it a message.</p>
-      ) : (
-        <OperatorComposer replyTo={null} fixedTarget={pane} />
-      )}
+      {suspended && <p className="seat-view__suspended">{pane} is suspended. Resume it to send it a message.</p>}
     </section>
   );
 }

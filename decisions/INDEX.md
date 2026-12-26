@@ -356,4 +356,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-468](D-468.md) | launch | alive | a share card's title wraps to a second line before it is cut; the fleet's title beside "Share card" is sans |
 | [D-472](D-472.md) | launch | alive | a worker's sandbox opens its harness binary's link chain under the operator's HOME: the real folder of each link and the binary's install root |
 | [D-473](D-473.md) | launch | alive | a codex seat that opens on the model switch screen is refused by name, never answered: the refusal names the model from the seat config and the fix |
-| [D-484](D-484.md) | launch | alive | the chat is removed for now: a seat's centre is its live terminal over a composer fixed to that seat; the strip drops Terminal |
+| [D-484](D-484.md) | launch | alive | the chat is removed for now: a seat's centre is its live terminal alone; drafts for orch wait in the Feed's composer; the strip drops Terminal |

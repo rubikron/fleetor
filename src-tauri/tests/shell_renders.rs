@@ -213,16 +213,11 @@ fn a_document_tab_has_one_header_the_tab_and_the_top_bar() {
 }
 
 #[test]
-fn a_seat_shows_its_terminal_over_a_composer_that_sends_to_it() {
+fn a_seat_shows_only_its_terminal() {
     let Some(all) = rendered() else { return };
     let seat = markup(&all, "seat_view");
-    assert!(seat.contains("seat-view"), "{seat}");
-    assert!(
-        seat.find("pane-slot") < seat.find("class=\"composer\""),
-        "the seat's terminal is not over its composer (D-484):\n{seat}"
-    );
-    assert!(seat.contains("→ worker-2"), "the composer does not target the seat:\n{seat}");
-    assert!(!seat.contains("composer__target"), "a seat's composer offers a picker:\n{seat}");
+    assert!(seat.contains("seat-view") && seat.contains("pane-slot"), "{seat}");
+    assert!(!seat.contains("composer"), "a composer is back under the terminal (D-484):\n{seat}");
     assert!(!seat.contains("chat"), "the chat is back (D-484):\n{seat}");
     let off = markup(&all, "seat_view_off");
     assert!(off.contains("worker-4 is off in this fleet"), "{off}");

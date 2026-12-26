@@ -402,7 +402,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (view === "continue-draft") {
       byText(".last-run .btn", "Continue this fleet").click();
-      await until(() => document.querySelector(".seat-view .composer__input")?.value, "the draft in orch's composer");
+      await until(() => document.querySelector(".bbody .composer__input")?.value, "the draft in the Feed composer");
       await wait(1500);
       console.log("SHOT-READY");
       return;
@@ -546,7 +546,7 @@ document.addEventListener("DOMContentLoaded", () => {
       await until(() => document.querySelector(".nf__start:not([disabled])"), "New fleet over the fleet");
     }
     if (q.get("compose")) {
-      (await until(() => document.querySelector(".seat-view .composer__input"), "the composer")).focus();
+      (await until(() => document.querySelector(".bbody .composer__input"), "the composer")).focus();
     }
     // The frame (D-307): `ptab` and `btab` pick the panel's and the strip's tab;
     // `fold`, `sboff` and `rpoff` fold the strip and hide the side columns.
@@ -571,9 +571,9 @@ document.addEventListener("DOMContentLoaded", () => {
       await wait(500);
       document.querySelector(".rv-body").scrollTop = 1e6;
     }
-    // `typed=<text>`: that text in the seat's composer, unsent.
+    // `typed=<text>`: that text in the Feed composer, unsent.
     if (q.get("typed")) {
-      const box = await until(() => document.querySelector(".seat-view .composer__input"), "the composer");
+      const box = await until(() => document.querySelector(".bbody .composer__input"), "the composer");
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(box, q.get("typed"));
       box.dispatchEvent(new Event("input", { bubbles: true }));
       await wait(300);

@@ -225,6 +225,18 @@ export function App() {
     [selectPane, showTab],
   );
   const setFrame = frame.set;
+  // A draft for orch waits in the strip's Feed composer, unsent (D-380, D-484).
+  const draftForOrch = useCallback(
+    (text: string, _pane?: PaneId, note?: string) => {
+      setDraft(text, ORCH, note);
+      setStripTab("feed");
+      // Continue leaves a past run's view, which would restore the strip's last tab over this one.
+      if (beforeReview.current) beforeReview.current = { ...beforeReview.current, strip: "feed" };
+      setFrame({ rpOff: false, rbFolded: false });
+      window.setTimeout(() => document.querySelector<HTMLInputElement>(".bbody .composer__input")?.focus(), 0);
+    },
+    [setFrame],
+  );
   // Cmd+1..5: that seat's tab, with keyboard focus in its terminal.
   const jumpToPane = useCallback(
     (pane: PaneId) => {
@@ -293,8 +305,8 @@ export function App() {
 
   // Every way back into a past run is Continue: reopen, then an unsent draft for orch (D-440, D-445).
   const continueLineage = useCallback(
-    (id: string) => void continueRun(id, { open: (i) => launch({ kind: "reopen", id: i }), setDraft }),
-    [launch],
+    (id: string) => void continueRun(id, { open: (i) => launch({ kind: "reopen", id: i }), setDraft: draftForOrch }),
+    [launch, draftForOrch],
   );
   const lastCard = useLastRunCard(runs.runs);
   const returning = lastCard !== null;
@@ -385,10 +397,6 @@ export function App() {
   );
   const acceptedCount = taskRecords.filter((r) => tileState(r, git) === "accepted").length;
   const hotSeats = useMemo(() => new Set(needs.flatMap((i) => (i.seat ? [i.seat] : []))), [needs]);
-  const focusComposer = (pane: PaneId) =>
-    window.setTimeout(() => {
-      document.querySelector<HTMLInputElement>(`.seat-view[aria-label="${pane}"] .composer__input`)?.focus();
-    }, 0);
   useRowKeys((pane) => act.onReply(pane));
   const act: NeedsYouActions = {
     onOpenSeat: openSeat,
@@ -399,10 +407,7 @@ export function App() {
         .then(() => feedRow(key, { ok: `${pane} is restarting; it comes back on its own.` }))
         .catch((e) => feedRow(key, { bad: `Restart failed: ${reason(e)}` }));
     },
-    onReply: (pane) => {
-      openSeat(pane);
-      focusComposer(pane);
-    },
+    onReply: jumpToPane,
     onOpenTask: openTask,
     onResolve: (item: NeedsYouItem, choice: string) => {
       const label = item.choices.find((c) => c.id === choice)?.label ?? "Got it";
@@ -414,10 +419,7 @@ export function App() {
           feedRow(item.key, undefined);
           showResolved(item, `${label} · recorded`);
           const draft = item.choices.find((c) => c.id === choice)?.draft;
-          if (draft) {
-            setDraft(draft, ORCH);
-            focusComposer(ORCH);
-          }
+          if (draft) draftForOrch(draft);
         })
         .catch((e) => feedRow(item.key, { bad: `${label} failed: ${reason(e)}` }));
     },
