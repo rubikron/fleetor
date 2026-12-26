@@ -20,7 +20,7 @@ import {
   type PaneStatus,
 } from "../fleet/types";
 
-const NEEDS_YOU_STATES = new Set(["rate-limited", "permission", "errored", "exited"]);
+const NEEDS_YOU_STATES = new Set(["rate-limited", "permission", "dialog", "errored", "exited"]);
 
 /// An action's state on its row (D-461): busy while it runs, then what it returned.
 export interface RowFeedback {
@@ -39,7 +39,7 @@ export interface NeedsYouActions {
 
 /// The row's kind, in the prototype's words (D-483).
 const kindLabel = (item: NeedsYouItem): string =>
-  item.kind === "prompt" || (item.kind === "pane" && item.text === "waiting for permission") ? "ask" : item.kind;
+  item.kind === "prompt" || (item.kind === "pane" && (item.text === "waiting for permission" || item.text === "dialog open")) ? "ask" : item.kind;
 
 const titleOf = (item: NeedsYouItem) => (item.kind === "pane" ? `${item.seat} is ${item.text}` : item.text);
 

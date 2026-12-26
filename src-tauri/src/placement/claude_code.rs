@@ -140,7 +140,8 @@ pub const CLAUDE_CODE_SPEC: HarnessSpec = HarnessSpec {
         // `HOME` wrote 2.1.267 (200 MB) into it within 90 seconds and printed
         // "Update installed · Restart to update"; with this set, nothing. The
         // vendor's own sandbox runner sets the same variable for the same reason.
-        fenced_env: &[("DISABLE_AUTOUPDATER", "1")],
+        // The session survey takes a lone digit typed into the pane (D-485).
+        fenced_env: &[("DISABLE_AUTOUPDATER", "1"), ("CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY", "1")],
         seeds_from_operator: false,
     },
 

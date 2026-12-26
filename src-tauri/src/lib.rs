@@ -20,6 +20,7 @@ pub mod context_gauge;
 pub mod continuing;
 pub mod credential_source;
 pub mod deliver;
+pub mod dialogs;
 pub mod fleet;
 /// The write guardrail (WP-17) — a `PreToolUse` hook per pane, never anything
 /// the delivery path can read (Tier 1.4; `tests/write_guardrail.rs` is the

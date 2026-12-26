@@ -438,6 +438,8 @@ struct Pane {
     painted: Arc<AtomicU64>,
     /// Wall-clock ms of the last frame this pane painted, 0 for never (WP-35).
     last_paint: Arc<AtomicU64>,
+    /// What the pane shows now, fed by the pump, for the open dialog (D-485).
+    screen: crate::dialogs::Screen,
 }
 
 const SPAWNING: u8 = 0;
@@ -614,6 +616,7 @@ impl PaneRegistry {
         let state = Arc::new(AtomicU8::new(SPAWNING));
         let painted = Arc::new(AtomicU64::new(0));
         let last_paint = Arc::new(AtomicU64::new(0));
+        let screen = crate::dialogs::screen(rows, cols);
         let writer: PaneWriter = Arc::new(Mutex::new(writer));
         // Only a pane that is going to be woken is watched for the gate: the
         // question "is this pane parked on a dialog my keypress would answer" is
@@ -643,13 +646,22 @@ impl PaneRegistry {
             state.clone(),
             painted.clone(),
             last_paint.clone(),
+            screen.clone(),
             watch,
             ready_scan,
             ColorQueries::answering(self.colors.clone(), writer.clone()),
         );
 
-        let entry =
-            Pane { master: pair.master, harness, writer, child, state, painted, last_paint };
+        let entry = Pane {
+            master: pair.master,
+            harness,
+            writer,
+            child,
+            state,
+            painted,
+            last_paint,
+            screen,
+        };
 
         match harness.bring_up {
             BringUp::AtOnce => {
@@ -714,6 +726,7 @@ impl PaneRegistry {
     /// off a constant here (WP-25 #21). Nothing else about the write changed: the
     /// profile says what bytes to send, never whether or when to send them.
     pub fn write_paste(&self, pane: PaneId, text: &str) -> Result<(), String> {
+        self.refuse_on_dialog(pane)?;
         let (writer, harness) = self.writable(pane)?;
         self.type_framed(pane, &writer, &harness.typing, text)
     }
@@ -735,6 +748,7 @@ impl PaneRegistry {
     /// The missing row is a conformance failure, caught by checkpoint 10 before a
     /// harness can be registered.
     pub fn write_command(&self, pane: PaneId, command: &str) -> Result<(), String> {
+        self.refuse_on_dialog(pane)?;
         let (writer, harness) = self.writable(pane)?;
         let spelled = spell(&harness.commands, command);
         self.type_framed(pane, &writer, &harness.typing, &spelled)
@@ -774,6 +788,7 @@ impl PaneRegistry {
     pub fn resize(&self, pane: PaneId, rows: u16, cols: u16) -> Result<(), String> {
         let panes = self.lock()?;
         let entry = panes.get(&pane).ok_or_else(|| format!("{pane} is not running"))?;
+        crate::dialogs::resize(&entry.screen, rows, cols);
         entry
             .master
             .resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 })
@@ -875,6 +890,7 @@ impl PaneRegistry {
                 let observed = crate::attention::Observed {
                     last_paint_ms: (painted > 0).then_some(painted),
                     exited: decode_state(p.state.load(Ordering::Relaxed)) == PaneState::Dead,
+                    dialog: crate::dialogs::open(&p.screen, p.harness.name),
                 };
                 (*pane, observed)
             })
@@ -900,6 +916,26 @@ impl PaneRegistry {
             return Err(format!("{pane} has exited"));
         }
         Ok((entry.writer.clone(), entry.harness))
+    }
+
+    /// The dialog `pane` shows right now, if any (D-485).
+    pub fn dialog(&self, pane: PaneId) -> Option<&'static str> {
+        let panes = self.panes.lock().ok()?;
+        let entry = panes.get(&pane)?;
+        crate::dialogs::open(&entry.screen, entry.harness.name)
+    }
+
+    /// A message or command typed into an open dialog could answer it, so it is
+    /// refused, loudly, and the sender resends once the operator has answered
+    /// (D-485, amending Tier 1.4 for this case). Keystrokes are never refused:
+    /// they are how the operator answers.
+    fn refuse_on_dialog(&self, pane: PaneId) -> Result<(), String> {
+        match self.dialog(pane) {
+            Some(name) => Err(format!(
+                "{pane} has a dialog open ({name}); the operator answers it in {pane}'s terminal, then send again"
+            )),
+            None => Ok(()),
+        }
     }
 
     fn lock(&self) -> Result<std::sync::MutexGuard<'_, HashMap<PaneId, Pane>>, String> {
@@ -979,6 +1015,7 @@ fn spawn_pump(
     state: Arc<AtomicU8>,
     painted: Arc<AtomicU64>,
     last_paint: Arc<AtomicU64>,
+    screen: crate::dialogs::Screen,
     mut watch: Vec<GateScanner>,
     mut ready_scan: Option<ReadyScanner>,
     mut colors: ColorQueries,
@@ -1035,6 +1072,7 @@ fn spawn_pump(
                 scanner.feed(&batch);
             }
             colors.feed(&batch);
+            crate::dialogs::feed(&screen, &batch);
             emit(&out_channel, STANDARD.encode(&batch));
             last_paint.store(crate::attention::now_ms(), Ordering::Relaxed);
             if disconnected {

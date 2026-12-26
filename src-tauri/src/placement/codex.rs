@@ -354,6 +354,13 @@ const WORKER_FEATURE_OVERRIDES: &[(&str, &str)] = &[
 /// included, so an operator's config cannot reach default mode with it (D-333).
 const DIALOG_FEATURE: &str = "features.default_mode_request_user_input";
 
+/// codex's startup update prompt runs an installer on Enter, and a fleet message
+/// ends in Enter; pinned on every seat (D-485).
+const UPDATE_CHECK: &str = "check_for_update_on_startup";
+
+const UPDATE_WHY: &str =
+    "the update prompt runs an installer on Enter, and the fleet types into this pane (D-485)";
+
 const DIALOG_WHY: &str =
     "a question dialog in a pane holds its turn where the fleet cannot see it; questions \
      to you go through `fleet send operator` (D-333)";
@@ -1277,6 +1284,7 @@ fn seed_into(
     }
     let path: Vec<&str> = DIALOG_FEATURE.split('.').collect();
     set_owned(&mut doc, &path, Value::from(false), &seat, DIALOG_WHY, &mut notices);
+    set_owned(&mut doc, &[UPDATE_CHECK], Value::from(false), &seat, UPDATE_WHY, &mut notices);
     if !seed.operators_own_seat {
         set_owned(
             &mut doc,
@@ -4196,6 +4204,17 @@ writable_roots = [{:?}, {:?}]
                 .any(|(level, text)| *level == NoticeLevel::Warn && text.contains(DIALOG_FEATURE)),
             "{notices:?}",
         );
+    }
+
+    #[test]
+    fn every_seat_turns_the_startup_update_prompt_off() {
+        let machine = Machine::new("update-check");
+        machine.operator_file(CONFIG_FILE, "check_for_update_on_startup = true\n");
+        machine.seed("worker-1").expect("seed");
+        machine.seed_for_the_operator("orch").expect("seed");
+        for seat in ["worker-1", "orch"] {
+            assert_eq!(machine.seeded(seat)[UPDATE_CHECK].as_bool(), Some(false), "{seat}");
+        }
     }
 
     #[test]
