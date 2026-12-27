@@ -39,6 +39,8 @@ const firstLine = (body: string) => {
   return line.length > 140 ? `${line.slice(0, 139)}…` : line;
 };
 
+const refused = (pane: PaneId) => `messages to ${pane} are refused until you answer it`;
+
 /// One item per pane that is rate-limited, waiting for permission (D-452), showing a dialog (D-485), errored or exited.
 export function paneItems(attention: AttentionMap): NeedsYouItem[] {
   return needYou(attention).map((a) => ({
@@ -46,7 +48,10 @@ export function paneItems(attention: AttentionMap): NeedsYouItem[] {
     kind: "pane",
     seat: a.pane,
     text: a.state === "permission" ? "waiting for permission" : a.state === "dialog" ? "showing a dialog" : a.state,
-    detail: a.state === "dialog" ? `${a.text} dialog · messages to ${a.pane} are refused until you answer it` : (a.text ?? a.error),
+    detail:
+      a.state === "dialog" ? `${a.text} dialog · ${refused(a.pane)}`
+      : a.state === "permission" ? (a.text ? `${a.text} · ${refused(a.pane)}` : refused(a.pane))
+      : (a.text ?? a.error),
     choices: [],
     link: { to: "terminal", seat: a.pane },
     raised_ms: 0,
