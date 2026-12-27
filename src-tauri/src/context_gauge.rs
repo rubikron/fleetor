@@ -517,6 +517,13 @@ mod tests {
                     ) -> crate::placement::harness::HarnessReadiness {
                         claude_code().diagnose(facts)
                     }
+                    fn ask_models(
+                        &self,
+                        bin: &Path,
+                        at: &crate::placement::harness::Installation<'_>,
+                    ) -> Result<Vec<crate::placement::harness::ModelChoice>, String> {
+                        claude_code().ask_models(bin, at)
+                    }
                     fn read_usage(
                         &self,
                         source: &super::TranscriptSource,

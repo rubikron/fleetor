@@ -69,20 +69,17 @@ pub const CLAUDE_CODE_SPEC: HarnessSpec = HarnessSpec {
     posture: Posture {
         model_env: Some("ANTHROPIC_MODEL"),
         model_flag: None,
-        // **The vendor's own aliases, from its own `--help`** (C78): "an alias
-        // for the latest model (e.g. 'fable', 'opus', or 'sonnet') or a model's
-        // full name". An alias is deliberately preferred
-        // to a dated id here — it tracks the latest of each family, so this list
-        // does not go stale every release.
+        // The fallback when the CLI can't be asked (D-488). The vendor's aliases,
+        // which track the latest of each family.
         //
         // **Offered on a seat running the operator's own login and nowhere else.**
         // A worker on the fleet's key talks to FLEETOR's provider, where none of
         // these names resolves; the gate picks the list per credential.
         declared_models: &[
-            ("fable", "Claude Fable 5.1"),
-            ("opus", "Claude Opus 5.5"),
-            ("sonnet", "Claude Sonnet 5.5"),
-            ("haiku", "Claude Haiku 5.5"),
+            ("fable", "Fable 5.2"),
+            ("opus", "Opus 5.6"),
+            ("sonnet", "Sonnet 5.6"),
+            ("haiku", "Haiku 5.5"),
         ],
         permission_flag: Some("--permission-mode"),
         sandbox_keys: &[],
@@ -314,6 +311,32 @@ impl Harness for ClaudeCode {
 
     fn diagnose(&self, facts: &MachineFacts<'_>) -> HarnessReadiness {
         claude_code_diagnose(facts.home, facts.path)
+    }
+
+    fn ask_models(&self, bin: &Path, at: &Installation<'_>) -> Result<Vec<ModelChoice>, String> {
+        let spec = self.spec();
+        let mut cmd = std::process::Command::new(bin);
+        cmd.args(LIST_ARGS).current_dir(at.home.unwrap_or(Path::new("/")));
+        if let Some(path) = at.path {
+            cmd.env("PATH", path);
+        }
+        if let Some(home) = at.home {
+            cmd.env("HOME", home);
+        }
+        if let Some(dir) = at.config_dir {
+            cmd.env(spec.config_dir.env_var, dir);
+        }
+        for name in spec.credentials.scrubbed_env {
+            cmd.env_remove(name);
+        }
+        cmd.envs(spec.isolation.fenced_env.iter().copied());
+        let out = output_within(&mut cmd, LIST_REQUEST, ASK_LIMIT).map_err(|e| e.to_string())?;
+        String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+            .find(|report| report["type"] == "control_response")
+            .map(|report| listed_models(&report))
+            .ok_or_else(|| "no control_response".to_string())
     }
 
     fn read_usage(
@@ -829,10 +852,7 @@ fn mentions_our_hook(entry: &serde_json::Value, spec: &GuardrailInstall) -> bool
 /// is [`HarnessReadiness::readings_agree`]. Zero tokens: `--version` asks for no
 /// completion.
 ///
-/// **No model list, and that is an answer rather than a gap.** Claude Code publishes
-/// no catalog command, so [`HarnessReadiness::models`] is empty and the gate offers
-/// the operator a name to type — exactly what that field's own documentation says an
-/// empty list means.
+/// The model list comes from [`Harness::ask_models`], which sends no prompt either.
 pub fn claude_code_diagnose(home: Option<&Path>, path: &str) -> HarnessReadiness {
     let spec = &CLAUDE_CODE_SPEC;
     let invoked = spec.program.bin;
@@ -846,6 +866,13 @@ pub fn claude_code_diagnose(home: Option<&Path>, path: &str) -> HarnessReadiness
     HarnessReadiness {
         harness: spec,
         invoked: invoked.to_string(),
+        models: offered_models(
+            spec,
+            ClaudeCode.ask_models(
+                &resolved,
+                &Installation { home, path: Some(path), ..Default::default() },
+            ),
+        ),
         resolved: Some(resolved),
         readings_agree: through_the_name == through_the_binary,
         version: through_the_binary,
@@ -855,26 +882,44 @@ pub fn claude_code_diagnose(home: Option<&Path>, path: &str) -> HarnessReadiness
         // pointing `ANTHROPIC_BASE_URL` somewhere is doing it in their shell, which
         // is the process this module may not read.
         provider: None,
-        // **The vendor publishes no catalog, so the spec's is what the gate
-        // offers** (C78). This is still not an invented reading: the aliases are
-        // the vendor's own, quoted from its `--help`, and the field they land in
-        // is the same one codex fills from a live `models.json`. What a caller
-        // cannot do is tell the two apart — which is correct, because the gate's
-        // job is to offer models and not to explain where the list came from.
-        models: CLAUDE_CODE_SPEC
-            .posture
-            .declared_models
-            .iter()
-            .map(|(slug, display_name)| ModelChoice {
-                slug: (*slug).to_string(),
-                display_name: (*display_name).to_string(),
-            })
-            .collect(),
         // #37's, not this ticket's: comparing what the vendor resolved against what
         // FLEETOR wrote is a gate check of its own, and Claude Code publishes no
         // diagnostic that reports one.
         posture: ResolvedPosture::default(),
     }
+}
+
+/// Stream-json mode with nothing to say: no session, no MCP servers, no settings.
+const LIST_ARGS: [&str; 10] = [
+    "-p",
+    "--input-format",
+    "stream-json",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--no-session-persistence",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+];
+
+/// The handshake, whose answer carries the model list. No user message ever follows.
+const LIST_REQUEST: &str =
+    "{\"type\":\"control_request\",\"request_id\":\"r1\",\"request\":{\"subtype\":\"initialize\"}}\n";
+
+/// The CLI's list in its own order, without `default`: the menu has its own row for that.
+fn listed_models(report: &serde_json::Value) -> Vec<ModelChoice> {
+    let Some(models) = report["response"]["response"]["models"].as_array() else {
+        return Vec::new();
+    };
+    models
+        .iter()
+        .filter_map(|m| {
+            let slug = m["value"].as_str().filter(|slug| *slug != "default")?.to_string();
+            let display_name = m["displayName"].as_str().unwrap_or(&slug).to_string();
+            Some(ModelChoice { slug, display_name })
+        })
+        .collect()
 }
 
 /// Whether this machine has completed a `claude` login, by the one file M17 named.
@@ -1339,6 +1384,23 @@ fn iso_ms(text: &str) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_listed_models_drop_default_and_keep_the_vendors_order() {
+        let report = serde_json::json!({ "response": { "response": { "models": [
+            { "value": "default", "displayName": "Default (recommended)" },
+            { "value": "opus", "displayName": "Opus 5.6" },
+            { "value": "claude-opus-5-5", "displayName": "Opus 5.5", "overflow": true },
+            { "value": "haiku" },
+        ] } } });
+        let listed: Vec<(String, String)> =
+            listed_models(&report).into_iter().map(|m| (m.slug, m.display_name)).collect();
+        let want = [("opus", "Opus 5.6"), ("claude-opus-5-5", "Opus 5.5"), ("haiku", "haiku")];
+        assert_eq!(listed, want.map(|(s, n)| (s.to_string(), n.to_string())));
+        for malformed in [serde_json::json!({}), serde_json::json!({ "response": "no" })] {
+            assert!(listed_models(&malformed).is_empty());
+        }
+    }
 
     #[test]
     fn plan_usage_reads_the_status_line_rate_limits() {

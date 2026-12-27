@@ -41,6 +41,7 @@ import {
   type ModelOffer,
 } from "../fleet/types";
 import { offerFor, useSeatPickers } from "../ui/useSeatPickers";
+import { HarnessMark } from "../ui/HarnessMark";
 import { setupHint, type SeatRole, type SetupKey } from "../fleet/setupHint";
 import type { SetupsView } from "../fleet/types";
 import { SetupHintLine } from "./SetupHintLine";
@@ -109,11 +110,12 @@ export function seatMenuOptions(gate: GateState, seat?: SeatChoice, orchestrator
     const group = optionLabel(harness);
     const disabled = !canTakeASeat(harness) || (orchestrator && !harness.orchestrator);
     const title = harness.reason ?? undefined;
-    out.push({ value: `${harness.name}${PICK_SEP}`, label: harness.models.length > 0 ? DEFAULT_YOUR_LOGIN : name, picked: name, group, disabled, title });
+    const mark = <HarnessMark id={harness.name} />;
+    out.push({ value: `${harness.name}${PICK_SEP}`, label: harness.models.length > 0 ? DEFAULT_YOUR_LOGIN : name, picked: name, group, mark, disabled, title });
     if (seat && seat.harness === harness.name && seat.model !== null && !harness.models.some((m) => m.slug === seat.model))
-      out.push({ value: `${harness.name}${PICK_SEP}${seat.model}`, label: seat.model, picked: `${name} · ${seat.model}`, group, title });
+      out.push({ value: `${harness.name}${PICK_SEP}${seat.model}`, label: seat.model, picked: `${name} · ${seat.model}`, group, mark, title });
     for (const m of harness.models)
-      out.push({ value: `${harness.name}${PICK_SEP}${m.slug}`, label: m.display_name, picked: `${name} · ${m.display_name}`, group, disabled, title });
+      out.push({ value: `${harness.name}${PICK_SEP}${m.slug}`, label: m.display_name, picked: `${name} · ${m.display_name}`, group, mark, disabled, title });
   }
   return out;
 }

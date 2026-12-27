@@ -172,13 +172,14 @@ use std::path::{Path, PathBuf};
 use fleetor_core::event::NoticeLevel;
 use toml_edit::{DocumentMut, Item, Table, Value};
 
+pub use super::harness::Installation;
 use super::harness::{
-    AccountShape, BriefCarrier, CommandChannel, ConfigAndCredentialIsolation, ConfigDir,
-    Credentials, GaugeSource, GuardrailInstall, Harness, HarnessReadiness, HarnessSpec,
-    LoginInstruction, LoginState, MachineFacts, ModelChoice, Needle, OperatorLogin, OrphanNames,
-    Outbound, Posture, PostureExpectation, Program, ProjectIdentityAndTrust, ProviderKey,
-    ResolvedPosture, Seat, Seed, SessionSpend, SpendGap, SpendLedger, Tokens, Transcript,
-    Transport, TypingProfile, WorktreeGit,
+    offered_models, output_within, AccountShape, BriefCarrier, CommandChannel,
+    ConfigAndCredentialIsolation, ConfigDir, Credentials, GaugeSource, GuardrailInstall, Harness,
+    HarnessReadiness, HarnessSpec, LoginInstruction, LoginState, MachineFacts, ModelChoice, Needle,
+    OperatorLogin, OrphanNames, Outbound, Posture, PostureExpectation, Program,
+    ProjectIdentityAndTrust, ProviderKey, ResolvedPosture, Seat, Seed, SessionSpend, SpendGap,
+    SpendLedger, Tokens, Transcript, Transport, TypingProfile, WorktreeGit, ASK_LIMIT,
 };
 
 // --- the vendor's own shape ----------------------------------------------------
@@ -902,6 +903,13 @@ impl Harness for CodexCli {
             |_| Ok(()),
         )
         .is_ok()
+    }
+
+    fn ask_models(&self, bin: &Path, at: &Installation<'_>) -> Result<Vec<ModelChoice>, String> {
+        match run_json(bin, &CATALOG, at, Some(ASK_LIMIT)) {
+            Some(report) => report.map(|report| listed_models(&report)),
+            None => Err(format!("no `{}` to ask", bin.display())),
+        }
     }
 
     /// **Codex's login is a file inside the directory this module replaces**
@@ -2469,36 +2477,6 @@ fn doctor_resolving_what_fleetor_writes() -> Vec<String> {
 /// Measured at **18 ms**, so it is free beside `doctor`.
 const CATALOG: [&str; 2] = ["debug", "models"];
 
-/// **Which installation a diagnosis is taken from** (WP-25 #34).
-///
-/// Defaults to this machine — a bare [`Installation`] is "whatever `codex` means on
-/// the PATH the app was launched with, reading whatever configuration it resolves".
-/// Every field exists so a **test can point the identical production code at a
-/// fabricated installation** instead of at the operator's own: the vendor tier
-/// already seeds a scratch `CODEX_HOME` through
-/// [`Harness::seed_config_dir`](super::harness::Harness::seed_config_dir) and runs
-/// `doctor` against it by hand, and this is that arrangement as a value.
-///
-/// It is the same move [`Layout::under`](super::Layout::under) is: the operator's
-/// real `~/.codex` becomes unreachable from a test by construction rather than by
-/// everyone remembering not to name it.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Installation<'a> {
-    /// The binary to run. `None` runs checkpoint 1's [`Program::bin`] and lets the
-    /// operating system resolve it on `PATH`.
-    pub binary: Option<&'a Path>,
-    /// The `CODEX_HOME` to read — checkpoint 4's variable. `None` lets the vendor
-    /// resolve the operator's own.
-    pub config_dir: Option<&'a Path>,
-    /// The `HOME` to run under. `None` inherits the application's.
-    pub home: Option<&'a Path>,
-    /// The directory to run in, which decides the trust and project readings.
-    /// `None` inherits the application's.
-    pub cwd: Option<&'a Path>,
-    /// The `PATH` to run under. `None` inherits the application's.
-    pub path: Option<&'a str>,
-}
-
 /// **Read what codex reports about this machine** (WP-25 #34; C8, C14, C47).
 ///
 /// **The gate's probe, and never the spawn path's.** `doctor` makes a live provider
@@ -2528,7 +2506,7 @@ pub fn diagnose(at: &Installation<'_>) -> HarnessReadiness {
         at.binary.map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from(CODEX_SPEC.program.bin));
 
     let doctor = doctor_resolving_what_fleetor_writes();
-    let Some(through_path) = run_json(&invoked, &doctor, at) else {
+    let Some(through_path) = run_json(&invoked, &doctor, at, None) else {
         return HarnessReadiness::not_installed(&CODEX_SPEC);
     };
     let through_path = match through_path {
@@ -2547,7 +2525,7 @@ pub fn diagnose(at: &Installation<'_>) -> HarnessReadiness {
     // that is what a pane's process becomes. The wrapper's reading is kept only to
     // compare.
     let (reading, from) = match &resolved {
-        Some(vendor) => match run_json(vendor, &doctor, at) {
+        Some(vendor) => match run_json(vendor, &doctor, at, None) {
             Some(Ok(report)) => (report, vendor.clone()),
             // A resolved binary that will not answer is not a reason to refuse the
             // machine: the name on PATH already answered, and that is what the
@@ -2596,7 +2574,7 @@ pub fn diagnose(at: &Installation<'_>) -> HarnessReadiness {
         version,
         login,
         provider,
-        models: catalog(&from, at),
+        models: offered_models(&CODEX_SPEC, CodexCli.ask_models(&from, at)),
         posture,
     }
 }
@@ -2677,20 +2655,6 @@ fn login_state(report: &serde_json::Value, provider: Option<&str>) -> LoginState
     LoginState::NoCredential { summary: summary.to_string(), provider_key }
 }
 
-/// What the vendor's catalog resolution offers, filtered to what it would show a
-/// person and ordered the way it orders them.
-///
-/// `visibility` and `priority` are the vendor's own fields: a catalog entry marked
-/// `hide` is one codex does not offer in its own picker, and putting it in FLEETOR's
-/// would be offering an option the operator cannot see the vendor offer. A catalog
-/// that cannot be read is an empty list, never a guessed one (M2).
-fn catalog(binary: &Path, at: &Installation<'_>) -> Vec<ModelChoice> {
-    match run_json(binary, &CATALOG, at) {
-        Some(Ok(report)) => listed_models(&report),
-        _ => Vec::new(),
-    }
-}
-
 /// The filter and the order, apart from the subprocess that fetches the document —
 /// so the rule can be asserted on a machine with no codex on it.
 fn listed_models(report: &serde_json::Value) -> Vec<ModelChoice> {
@@ -2725,6 +2689,7 @@ fn run_json(
     binary: &Path,
     args: &[impl AsRef<std::ffi::OsStr> + std::fmt::Display],
     at: &Installation<'_>,
+    limit: Option<std::time::Duration>,
 ) -> Option<Result<serde_json::Value, String>> {
     let mut command = std::process::Command::new(binary);
     command.args(args);
@@ -2740,7 +2705,11 @@ fn run_json(
     if let Some(path) = at.path {
         command.env("PATH", path);
     }
-    let out = match command.output() {
+    let ran = match limit {
+        Some(limit) => output_within(&mut command, "", limit),
+        None => command.output(),
+    };
+    let out = match ran {
         Ok(out) => out,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
         Err(e) => return Some(Err(format!("could not run `{}`: {e}", binary.display()))),

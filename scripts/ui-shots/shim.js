@@ -57,10 +57,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const taskSet = () => (view === "tasks-empty" ? fx.tasksEmpty : fx.tasks);
 
+  // Headless capture resizes the window, which closes an open menu.
+  if (q.get("nfmenu")) window.addEventListener("resize", (e) => e.stopImmediatePropagation(), true);
   // `view=first&nf=<state>`: a first launch, New fleet in one of the spec's states (D-307).
   const nf = view === "first" ? q.get("nf") || "ready" : null;
   const gate = () =>
-    nf === "nocli" ? { ...fx.gate, harnesses: fx.gate.harnesses.map((h) => ({ ...h, status: "not-installed", models: [] })) } : fx.gate;
+    nf === "nocli" ? { ...fx.gate, harnesses: fx.gate.harnesses.map((h) => ({ ...h, status: "not-installed", models: [] })) }
+      // `nf=loggedout`: codex has no login and opencode is not installed.
+      : nf === "loggedout" ? { ...fx.gate, harnesses: fx.gate.harnesses.map((h) => (h.name === "claude" ? h : { ...h, status: h.name === "codex" ? "no-credential" : "not-installed", models: [] })) }
+      : fx.gate;
   // `needs=spec`: the prototype's own Needs-you items, so its Running states can be compared.
   const specNeeds = () => [
     { key: "spec:rate", kind: "pane", seat: "worker-2", text: "rate-limited", detail: "codex usage limit · resets 22:30", choices: [], link: { to: "terminal", seat: "worker-2" }, raised_ms: Date.now() - 180000 },
