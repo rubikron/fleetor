@@ -14,11 +14,11 @@ import type { ITheme } from "@xterm/xterm";
 // TerminalPane.tsx currently hands to xterm.
 export const warmTheme: ITheme = {
   background: "#1b1917",
-  foreground: "#a5a09c",
-  cursor: "#a5a09c",
+  foreground: "#ffffff",
+  cursor: "#ffffff",
   cursorAccent: "#1b1917",
   selectionBackground: "#3a3a3a",
-  selectionForeground: "#eae8e6",
+  selectionForeground: "#ffffff",
 
   black: "#2a2a2a",
   red: "#d66f66",
@@ -27,7 +27,7 @@ export const warmTheme: ITheme = {
   blue: "#c69a4e", // remapped from blue -> gold
   magenta: "#b98a6a",
   cyan: "#a98f5f", // remapped from cyan -> tan
-  white: "#a5a09c",
+  white: "#eae8e6",
 
   brightBlack: "#8a8a8a",
   brightRed: "#d97a70",
@@ -36,7 +36,7 @@ export const warmTheme: ITheme = {
   brightBlue: "#d6ab5e", // remapped
   brightMagenta: "#c99a7a",
   brightCyan: "#b99f6f", // remapped
-  brightWhite: "#eae8e6",
+  brightWhite: "#ffffff",
 };
 
 // Light counterpart. Not a straight inversion of warmTheme's hex values —
@@ -51,8 +51,8 @@ export const warmTheme: ITheme = {
 // own brightWhite = foreground pattern.
 export const warmThemeLight: ITheme = {
   background: "#f4f1ec",
-  foreground: "#5c554e",
-  cursor: "#5c554e",
+  foreground: "#221d19",
+  cursor: "#221d19",
   cursorAccent: "#f4f1ec",
   selectionBackground: "#d9d9d9",
   selectionForeground: "#221d19",
@@ -64,7 +64,7 @@ export const warmThemeLight: ITheme = {
   blue: "#93691f", // remapped from blue -> gold
   magenta: "#8f5833",
   cyan: "#7d6226", // remapped from cyan -> tan
-  white: "#5c554e",
+  white: "#221d19",
 
   brightBlack: "#737373",
   brightRed: "#c65950",
