@@ -363,3 +363,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-488](D-488.md) | launch | alive | every harness is asked for its models, and the harness menus carry the vendors' logos |
 | [D-489](D-489.md) | launch | alive | a terminal's text is white in the dark theme and full ink in the light one, not the dim grey |
 | [D-490](D-490.md) | launch | alive | clicking anywhere on an old fleet's row reopens it, on Home and All fleets |
+| [D-491](D-491.md) | launch | alive | a launch leaves the window's thread and shows its steps; the harness check runs at app open, all harnesses at once |

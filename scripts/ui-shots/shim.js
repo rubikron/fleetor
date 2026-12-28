@@ -112,6 +112,11 @@ document.addEventListener("DOMContentLoaded", () => {
     },
     fleet_launch: () => {
       if (nf === "starting") return new Promise(() => {});
+      // `launchstep=<step>`: the launch stops on that step (D-491).
+      if (q.get("launchstep")) {
+        setTimeout(() => emit("fleet://launch-step", q.get("launchstep")), 50);
+        return new Promise(() => {});
+      }
       if (nf === "launcherr") throw { reason: "worker-2: codex is not logged in on this machine", torn_down: false };
       setTimeout(() => {
         for (const e of fx.feed) emit("fleet://event", e);
@@ -406,6 +411,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (view === "returning-delete-last") {
       byText(".returning-home__delete-last button", "Delete the last run").click();
       await until(() => document.querySelector(".returning-home > .delete-confirm .delete-confirm__kept"), "the delete ask");
+    }
+    if (view === "reopening") {
+      document.querySelector(".history-row.row--go .row__title").click();
+      await until(() => document.querySelector(".launch-steps"), "the launch steps");
+      await wait(1000);
+      console.log("SHOT-READY");
+      return;
     }
     if (view === "continue-draft") {
       byText(".last-run .btn", "Continue this fleet").click();

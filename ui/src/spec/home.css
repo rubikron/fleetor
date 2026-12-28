@@ -56,3 +56,8 @@
 :where(.row__title) { all: unset; box-sizing: border-box; }
 .row--go, .row__title { cursor: pointer; }
 .row--go:hover .row__title, .last-run__title .row__title:hover { text-decoration: underline; text-decoration-color: var(--fg-mute); text-underline-offset: calc(3rem / 18); }
+
+/* A launch's steps, before its panes exist (D-491) */
+.launch-steps { flex: 1; min-height: 0; overflow-y: auto; padding: calc(28rem / 18) calc(32rem / 18); }
+.launch-steps h2 { margin: 0; font-size: calc(18rem / 18); font-weight: 600; line-height: 1.5; }
+.launch-steps .boot-sequence { padding: calc(12rem / 18) 0; }

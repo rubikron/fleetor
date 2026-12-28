@@ -36,6 +36,7 @@ import {
 
 const FLEET_EVENT = "fleet://event";
 const FLEET_LAUNCHING = "fleet://launching";
+const FLEET_LAUNCH_STEP = "fleet://launch-step";
 const FLEET_ARCHIVED = "fleet://archived";
 const FLEET_TASK = "fleet://task";
 
@@ -361,6 +362,13 @@ export function scoreboardTeams(repo: string | null, days: number | null): Promi
 /// fleet event after this belongs to the new run. A refused launch never fires it.
 export function onFleetLaunching(handler: () => void): Promise<UnlistenFn> {
   return listen(FLEET_LAUNCHING, () => handler());
+}
+
+/// What a launch is doing right now, in order; `closing` only when a fleet was running (D-491).
+export type LaunchStep = "checking" | "closing" | "opening";
+
+export function onLaunchStep(handler: (step: LaunchStep) => void): Promise<UnlistenFn> {
+  return listen<LaunchStep>(FLEET_LAUNCH_STEP, (e) => handler(e.payload));
 }
 
 /// Subscribe to the fleet target's task store: one chain entry per event.

@@ -11,6 +11,7 @@ import { ErrorBanner } from "./components/TopBar";
 import { Sidebar, type View } from "./components/Sidebar";
 import { IntegrationView } from "./components/IntegrationView";
 import { LandingPanel } from "./components/LandingPanel";
+import { LaunchStepList, useLaunchStep } from "./components/LaunchSteps";
 import { useRunReview } from "./fleet/useRunReview";
 import { TaskBoard } from "./components/TaskBoard";
 import { SettingsPanel } from "./components/SettingsPanel";
@@ -119,6 +120,10 @@ export function App() {
   // from a mount effect and the old buffers belong to the run being left.
   const [generation, setGeneration] = useState(0);
   const [launching, setLaunching] = useState(false);
+  const [launchOf, setLaunchOf] = useState<{ reopen: string | null; closes: boolean }>({ reopen: null, closes: false });
+  const [launchStep, resetLaunchStep] = useLaunchStep();
+  const startedRef = useRef(false);
+  startedRef.current = started;
   const [launchError, setLaunchError] = useState<string | null>(null);
   const inFlight = useRef(false);
   const [statuses, setStatuses] = useState<Record<PaneId, PaneStatus>>({});
@@ -274,6 +279,8 @@ export function App() {
       if (inFlight.current) return false;
       inFlight.current = true;
       setLaunching(true);
+      setLaunchOf({ reopen: source.kind === "reopen" ? source.id : null, closes: startedRef.current });
+      resetLaunchStep();
       setLaunchError(null);
       setView("fleet");
       closeSheets();
@@ -639,7 +646,8 @@ export function App() {
       </Sheet>
     );
 
-  const fleetShown = view === "fleet" && started;
+  const launchShown = launching && view === "fleet";
+  const fleetShown = view === "fleet" && started && !launching;
   // Suspend and resume a worker from its tab's top bar, the seat named (D-458, D-466); nothing is typed into a pane (D-110).
   const shownWorker = fleetShown && !shownDoc && selectedPane !== ORCH && !off.has(selectedPane) ? selectedPane : null;
   const justResumed = fleet.resumed.filter((p) => attention.map[p]?.state !== "working");
@@ -693,6 +701,8 @@ export function App() {
       fleet={started ? { ...cards, onOpen: jumpToPane } : null}
     />
   );
+  const reopened = runs.runs.find((r) => r.id === launchOf.reopen);
+  const launchTitle = (reopened && goalTitle(reopened.label, reopened.target)) || "the fleet";
   const zoomPercent = Math.round(zoom.zoom * 100);
   const centre = (
     <>
@@ -773,6 +783,13 @@ export function App() {
             suspended={fleet.suspended.includes(selectedPane)}
           />
           </>
+        ) : launchShown ? (
+          <LaunchStepList
+            title={launchOf.reopen ? `Reopening ${launchTitle}` : "Starting a new fleet"}
+            reopen={launchOf.reopen !== null}
+            closes={launchOf.closes}
+            at={launchStep}
+          />
         ) : (
           home
         )}
