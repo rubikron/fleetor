@@ -51,3 +51,8 @@
 .last-run__handoff { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 /* the row's delete ask is a box, as the prototype's .hist > div.del (D-483) */
 .history-row--confirm > .delete-confirm { background: var(--panel); border: 1px solid var(--border); padding: calc(10rem / 18) calc(12rem / 18); border-radius: var(--radius); font-size: calc(13.5rem / 18); line-height: 1.5; }
+
+/* A fleet's row opens it; its title is the button (D-490) */
+:where(.row__title) { all: unset; box-sizing: border-box; }
+.row--go, .row__title { cursor: pointer; }
+.row--go:hover .row__title, .last-run__title .row__title:hover { text-decoration: underline; text-decoration-color: var(--fg-mute); text-underline-offset: calc(3rem / 18); }

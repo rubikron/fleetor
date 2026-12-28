@@ -7,6 +7,7 @@ import type { LandState } from "../fleet/review";
 import type { DeletePlan, RunCard, RunCounts, RunRecord } from "../fleet/types";
 import { goalKey, latestPerGoal } from "../lib/goals";
 import { goalTitle } from "../lib/names";
+import { rowClick } from "../lib/rowClick";
 import type { RunsView } from "../fleet/useRuns";
 import { DeleteConfirm } from "./DeleteConfirm";
 import { LastRunCard } from "./LastRunCard";
@@ -141,19 +142,23 @@ export function ReturningHome({
         <section className="returning-home__history" aria-label="History">
           <h3>Other fleets</h3>
           <ul>
-            {history.map((run) =>
-              deleting?.id === run.id ? (
+            {history.map((run) => {
+              const open = !run.cannot_reopen && run.state === "archived" && !launching ? () => onContinue(run.id) : undefined;
+              return deleting?.id === run.id ? (
                 <li key={run.id} className="history-row history-row--confirm">
                   {confirmFor(run)}
                 </li>
               ) : (
-              <li key={run.id} className={`history-row${run.cannot_reopen ? " history-row--closed" : ""}`}>
-                <span
-                  className="history-row__title"
-                  title={rowTitle(run)}
-                >
-                  {rowTitle(run)}
-                </span>
+              <li key={run.id} className={`history-row${run.cannot_reopen ? " history-row--closed" : ""}${open ? " row--go" : ""}`} onClick={rowClick(open)}>
+                {open ? (
+                  <button type="button" className="history-row__title row__title" title={rowTitle(run)} onClick={open}>
+                    {rowTitle(run)}
+                  </button>
+                ) : (
+                  <span className="history-row__title" title={rowTitle(run)}>
+                    {rowTitle(run)}
+                  </span>
+                )}
                 <span className="history-row__meta">{rowDate(run)}</span>
                 <span
                   className="history-row__meta"
@@ -173,8 +178,8 @@ export function ReturningHome({
                   )}
                 </span>
               </li>
-              ),
-            )}
+              );
+            })}
           </ul>
         </section>
       )}
