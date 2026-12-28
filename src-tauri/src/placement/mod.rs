@@ -606,7 +606,12 @@ impl Host {
         // In the order the gate offers them (C23): `registered()` order.
         let path = machine.orch_path();
         let facts = harness::MachineFacts { home: machine.operator_home.as_deref(), path: &path };
-        let harnesses = harness::registered().iter().map(|h| h.diagnose(&facts)).collect();
+        // At once: each asks its own vendor's program and waits on it (D-491).
+        let harnesses = std::thread::scope(|s| {
+            let asked: Vec<_> =
+                harness::registered().iter().map(|h| s.spawn(|| h.diagnose(&facts))).collect();
+            asked.into_iter().map(|a| a.join().expect("a harness probe panicked")).collect()
+        });
         Self { harnesses, ..machine }
     }
 

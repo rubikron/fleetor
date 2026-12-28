@@ -21,7 +21,8 @@ const ALLOWED: &[(&str, &[(&str, usize)])] = &[
     ("write_command(", &[("src-tauri/src/deliver.rs", 1), ("src-tauri/src/pty.rs", 1)]),
     ("type_framed(", &[("src-tauri/src/pty.rs", 3)]),
     ("take_writer(", &[("src-tauri/src/pty.rs", 1)]),
-    ("write_all(", &[("src-tauri/src/pty.rs", 5)]),
+    // harness.rs: the model-list handshake to a probe process, never a pane (D-488).
+    ("write_all(", &[("src-tauri/src/placement/harness.rs", 1), ("src-tauri/src/pty.rs", 5)]),
     (".write(", &[("src-tauri/src/pty.rs", 1)]),
     (
         "AppCommand::Deliver",

@@ -42,7 +42,7 @@ use fleetor_ipc::UnixTransport;
 use fleetor_server::order::OrderPaths;
 use fleetor_server::{AddedSeat, AppCommand, BroadcastStore, Hub, TaskContext};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::runtime::Runtime;
 use tokio::sync::{mpsc, oneshot, Notify};
 
@@ -59,6 +59,7 @@ const EVENT_FLEET: &str = "fleet://event";
 /// A launch's verdict passed: the UI drops the old run's state on this, so a
 /// refused launch changes nothing on screen.
 const EVENT_LAUNCHING: &str = "fleet://launching";
+const EVENT_LAUNCH_STEP: &str = "fleet://launch-step";
 /// The run a launch left behind is in History: its row is no longer archiving.
 const EVENT_ARCHIVED: &str = "fleet://archived";
 /// Chain entries from the fleet target's task store (D-100).
@@ -833,6 +834,17 @@ impl GateHold {
         seats
     }
 
+    /// Probe the harnesses if nobody has, keeping the sentences for the next feed.
+    /// Slow, so it runs off the main thread and before the fleet lock (D-491).
+    pub(crate) fn warm(&self) {
+        let mut held = self.harnesses.held();
+        if held.is_none() {
+            let (fresh, notices) = probe_the_harnesses();
+            self.remember(notices);
+            *held = Some(fresh);
+        }
+    }
+
     /// The harnesses this machine can seat, from the probe the gate already ran.
     fn available(&self) -> Vec<crate::seat_pick::Available> {
         let (readings, _) = self.harnesses.read();
@@ -1227,8 +1239,21 @@ pub struct LaunchFailure {
     pub torn_down: bool,
 }
 
+/// What a launch is doing, for the steps on screen (D-491).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+enum LaunchStep {
+    /// Reading each harness's login and models.
+    Checking,
+    /// Stopping and saving the fleet that is running.
+    Closing,
+    /// Setting up the project's copy and the seats.
+    Opening,
+}
+
 /// What a launch tells the webview.
 enum Signal {
+    Step(LaunchStep),
     /// The verdict passed and the old fleet is down; the new log is not open
     /// yet, so everything after this belongs to the new run.
     Launching,
@@ -1254,21 +1279,29 @@ struct LaunchPlan {
 
 /// **The one way a fleet comes up** (D-099): verdict, teardown, archive, build.
 /// Replaces `fleet_bootstrap` and `run_reopen`.
+///
+/// On a blocking thread: a synchronous command holds the window's own thread, and a
+/// `Runtime` may not be dropped on an async one (D-096, D-491).
 #[tauri::command]
-pub fn fleet_launch(
+pub async fn fleet_launch(
     app: AppHandle,
-    state: State<'_, FleetState>,
-    registry: State<'_, Arc<PaneRegistry>>,
-    gate: State<'_, Arc<GateHold>>,
     source: LaunchSource,
 ) -> Result<BootSnapshot, LaunchFailure> {
-    let emit: FeedEmit = Arc::new(move |signal| match signal {
-        Signal::Launching => app.emit(EVENT_LAUNCHING, ()).is_ok(),
-        Signal::Archived => app.emit(EVENT_ARCHIVED, ()).is_ok(),
-        Signal::Event(event) => app.emit(EVENT_FLEET, event).is_ok(),
-        Signal::Task(event) => app.emit(EVENT_TASK, event).is_ok(),
-    });
-    launch(&state, &registry, &gate, Layout::for_operator(), &plan_offer(), source, emit)
+    tauri::async_runtime::spawn_blocking(move || {
+        let feed = app.clone();
+        let emit: FeedEmit = Arc::new(move |signal| match signal {
+            Signal::Step(step) => feed.emit(EVENT_LAUNCH_STEP, step).is_ok(),
+            Signal::Launching => feed.emit(EVENT_LAUNCHING, ()).is_ok(),
+            Signal::Archived => feed.emit(EVENT_ARCHIVED, ()).is_ok(),
+            Signal::Event(event) => feed.emit(EVENT_FLEET, event).is_ok(),
+            Signal::Task(event) => feed.emit(EVENT_TASK, event).is_ok(),
+        });
+        let (state, registry) = (app.state::<FleetState>(), app.state::<Arc<PaneRegistry>>());
+        let gate = app.state::<Arc<GateHold>>();
+        launch(&state, &registry, &gate, Layout::for_operator(), &plan_offer(), source, emit)
+    })
+    .await
+    .unwrap_or_else(|e| Err(LaunchFailure { reason: format!("launch: {e}"), torn_down: true }))
 }
 
 /// [`fleet_launch`] with no Tauri state, so a test drives it over a scratch layout.
@@ -1287,16 +1320,22 @@ fn launch(
 ) -> Result<BootSnapshot, LaunchFailure> {
     let refused = |reason: String| LaunchFailure { reason, torn_down: false };
     let failed = |reason: String| LaunchFailure { reason, torn_down: true };
+    emit(Signal::Step(LaunchStep::Checking));
+    gate.warm();
     // A pane mid-placement writes the live `run.json`; it finishes before the slot
     // is archived. Same order as `spawn_pane`: placing, then the fleet.
     let _placing = PLACING.lock().map_err(|e| refused(e.to_string()))?;
     let mut slot = state.0.lock().map_err(|e| refused(e.to_string()))?;
 
     let plan = verdict(&layout, gate, offer, &source).map_err(refused)?;
+    if slot.is_some() {
+        emit(Signal::Step(LaunchStep::Closing));
+    }
     teardown(&mut slot, registry);
     // On every launch, and after the teardown so no event of the old fleet can
     // follow it.
     emit(Signal::Launching);
+    emit(Signal::Step(LaunchStep::Opening));
     let started_ms = fleetor_core::time::now_ms();
     let (shell, runs_dir) = (layout.shell(), runs::runs_dir(layout.root()));
     let (staged, staging) = runs::stage(&shell, &runs_dir, started_ms);
@@ -2274,7 +2313,7 @@ fn spawn_hub(
 /// The fleet configuration for the top bar and the spend gate. Works before
 /// bootstrap (reads config.json directly) so the start gate can show what a
 /// click will launch without actually launching it.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fleet_config(state: State<'_, FleetState>) -> Result<FleetConfig, String> {
     let guard = state.0.lock().map_err(|e| e.to_string())?;
     if let Some(fleet) = guard.as_ref() {
@@ -2414,7 +2453,7 @@ pub struct TaskSnapshot {
 }
 
 /// The live fleet's task store; with no fleet, no tasks at all (D-117).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fleet_tasks(state: State<'_, FleetState>) -> Result<TaskSnapshot, String> {
     task_snapshot(&state, &layout())
 }
@@ -2723,7 +2762,7 @@ pub struct ReceiptArg {
 }
 
 /// The full path of the repo the running fleet is working in.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fleet_target(state: State<'_, FleetState>) -> Result<String, String> {
     let guard = state.0.lock().map_err(|e| e.to_string())?;
     let fleet = guard.as_ref().ok_or("fleet not bootstrapped")?;
@@ -2771,7 +2810,7 @@ pub fn attention_snapshot(
     crate::attention::snapshot(registry, &gauges)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fleet_attention(
     state: State<'_, FleetState>,
     registry: State<'_, Arc<PaneRegistry>>,
@@ -3013,7 +3052,7 @@ pub fn fleet_new_target(
 /// a real directory before anything is written. Returning the canonical form
 /// matters: the operator should see what was actually recorded, not the
 /// shorthand they typed, or they cannot tell a typo from a working path.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fleet_set_target(path: String, gate: State<'_, Arc<GateHold>>) -> Result<String, String> {
     set_target(&gate, &path).map(|canonical| canonical.to_string_lossy().into_owned())
 }
@@ -3071,7 +3110,7 @@ pub(crate) fn set_target(gate: &GateHold, path: &str) -> Result<PathBuf, String>
 /// (#36). Everything it reads lives on [`GateHold`]; the running fleet is consulted
 /// only for the feed to put a probe's sentences on. Requiring a bootstrap here made the
 /// pickers unreachable in the one state they exist for.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fleet_gate(
     refresh: bool,
     state: State<'_, FleetState>,
@@ -3220,7 +3259,7 @@ fn plan_offer() -> PlanOffer {
 // start gate, deciding what to do next.
 
 /// History: the live run, every run still archiving, and the archived ones.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn runs_list(state: State<'_, FleetState>) -> Result<Vec<runs::RunRecord>, String> {
     Ok(history(&state, &layout()))
 }
@@ -3605,7 +3644,7 @@ pub struct Reattach {
 
 /// The live fleet, or `None` before a launch and after a stop: orch's pane is
 /// up exactly while one runs. Reads only; nothing reaches a pane (D-110).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fleet_current(
     state: State<'_, FleetState>,
     registry: State<'_, Arc<crate::pty::PaneRegistry>>,
@@ -3628,18 +3667,21 @@ pub fn fleet_current(
 /// **Stop fleet** on the running screen (D-381): quitting's teardown and archive,
 /// with the app left open. Nothing is sent to a pane first (D-110).
 #[tauri::command]
-pub fn fleet_stop(
-    app: AppHandle,
-    state: State<'_, FleetState>,
-    registry: State<'_, Arc<PaneRegistry>>,
-    gate: State<'_, Arc<GateHold>>,
-) {
-    quit(&state, &registry, &gate);
-    let _ = app.emit(EVENT_ARCHIVED, ());
+pub async fn fleet_stop(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        quit(
+            &app.state::<FleetState>(),
+            &app.state::<Arc<PaneRegistry>>(),
+            &app.state::<Arc<GateHold>>(),
+        );
+        let _ = app.emit(EVENT_ARCHIVED, ());
+    })
+    .await
+    .map_err(|e| format!("stop the fleet: {e}"))
 }
 
 /// The overview's activity lanes: attention changes and message times (D-382).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fleet_activity(state: State<'_, FleetState>) -> Result<crate::activity::Activity, String> {
     let shell = {
         let guard = state.0.lock().map_err(|e| e.to_string())?;
@@ -4448,6 +4490,7 @@ mod tests {
         archiveds: Arc<std::sync::atomic::AtomicUsize>,
         /// Every chain entry the `fleet://task` pipe carried.
         task_events: Arc<Mutex<Vec<FleetEvent>>>,
+        steps: Arc<Mutex<Vec<LaunchStep>>>,
     }
 
     impl Bench {
@@ -4463,6 +4506,7 @@ mod tests {
                 launchings: Arc::default(),
                 archiveds: Arc::default(),
                 task_events: Arc::default(),
+                steps: Arc::default(),
                 root,
             };
             *bench.gate.harnesses.held() =
@@ -4503,6 +4547,7 @@ mod tests {
             let archiveds = self.archiveds.clone();
             let launchings = self.launchings.clone();
             let task_events = self.task_events.clone();
+            let steps = self.steps.clone();
             let emit: FeedEmit = Arc::new(move |signal| {
                 match signal {
                     Signal::Launching => {
@@ -4512,6 +4557,7 @@ mod tests {
                     Signal::Archived => {
                         archiveds.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                     }
+                    Signal::Step(step) => steps.lock().unwrap().push(step),
                     Signal::Event(_) => {}
                 }
                 true
@@ -4637,6 +4683,23 @@ mod tests {
             std::fs::read_to_string(kept[0].join(crate::attention_record::FILE)).expect("archived");
         assert!(record.contains("\"pane\":\"orch\""), "{record}");
         assert!(!live.exists(), "the new fleet starts with no record of the old one");
+    }
+
+    /// The steps on screen are the launch's own, and saving a fleet is one only when
+    /// a fleet was running; a refusal stops at the check (D-491).
+    #[test]
+    fn a_launch_says_each_step_it_takes() {
+        use LaunchStep::{Checking, Closing, Opening};
+        let bench = Bench::new("steps");
+        let steps = || std::mem::take(&mut *bench.steps.lock().unwrap());
+        let fresh = || LaunchSource::Fresh { label: None };
+        bench.launch(fresh()).expect("launches");
+        assert_eq!(steps(), [Checking, Opening]);
+        bench.launch(fresh()).expect("launches over the first");
+        assert_eq!(steps(), [Checking, Closing, Opening]);
+        let gone = LaunchSource::Reopen { id: "no-such-run".into() };
+        assert!(bench.launch(gone).is_err());
+        assert_eq!(steps(), [Checking]);
     }
 
     /// **The reported bug** (D-099): New fleet while a reopened run is live starts

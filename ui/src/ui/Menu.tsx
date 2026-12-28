@@ -11,6 +11,8 @@ export interface MenuOption {
   picked?: string;
   /// A heading drawn above the first option that carries it.
   group?: string;
+  /// A logo before the group heading, and on the closed button when picked (in place of `before`).
+  mark?: ReactNode;
   disabled?: boolean;
   title?: string;
 }
@@ -128,7 +130,7 @@ export function Menu({
         onClick={() => setOpen(!open)}
         onKeyDown={onKey}
       >
-        {before}
+        {current?.mark ?? before}
         <span className="menu__value">{current ? (current.picked ?? current.label) : ""}</span>
         {after}
       </button>
@@ -142,7 +144,7 @@ export function Menu({
           >
             {options.map((o, at) => (
               <li key={o.value} role="presentation">
-                {o.group && (at === 0 || options[at - 1].group !== o.group) && <div className="menu__group">{o.group}</div>}
+                {o.group && (at === 0 || options[at - 1].group !== o.group) && <div className="menu__group">{o.mark}{o.group}</div>}
                 <div
                   role="option"
                   data-at={at}

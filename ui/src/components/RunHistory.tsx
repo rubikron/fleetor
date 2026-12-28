@@ -8,6 +8,7 @@ import type { RunsView } from "../fleet/useRuns";
 import type { DeletePlan, RunCounts, RunRecord } from "../fleet/types";
 import { latestPerGoal } from "../lib/goals";
 import { goalTitle } from "../lib/names";
+import { rowClick } from "../lib/rowClick";
 import { DeleteConfirm } from "./DeleteConfirm";
 
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -90,6 +91,9 @@ function GoalRow({
   const archived = run.state === "archived";
   const title = goalTitle(run.label, run.target) || (run.state === "running" ? "The running fleet" : run.id);
 
+  // The row itself opens the fleet, or goes to it while it runs (D-490).
+  const go = run.state === "running" ? onShowFleet : archived && !blocked && !busy && draft === null ? onOpen : undefined;
+
   const commit = () => {
     const next = (draft ?? "").trim();
     if (next && next !== run.label) onRename(next);
@@ -97,11 +101,17 @@ function GoalRow({
   };
 
   return (
-    <li className={`run${blocked || run.state === "archiving" ? " run--closed" : ""}`}>
+    <li className={`run${blocked || run.state === "archiving" ? " run--closed" : ""}${go ? " row--go" : ""}`} onClick={rowClick(go)}>
       {draft === null ? (
-        <span className="run__label" title={title}>
-          {title}
-        </span>
+        go ? (
+          <button type="button" className="run__label row__title" title={title} onClick={go}>
+            {title}
+          </button>
+        ) : (
+          <span className="run__label" title={title}>
+            {title}
+          </span>
+        )
       ) : (
         <input
           className="run__rename"

@@ -134,6 +134,10 @@ pub fn run() {
             // next fleet starts (D-085).
             fleet::archive_previous_run(&app.state::<Arc<GateHold>>());
 
+            // Asked now, so the first launch does not wait on it (D-491).
+            let gate = app.state::<Arc<GateHold>>().inner().clone();
+            std::thread::spawn(move || gate.warm());
+
             // The registry emits through a callback rather than holding an
             // `AppHandle`, which is what lets the tests drive five real ptys with
             // no window. This is the one place the two are joined.

@@ -68,7 +68,11 @@
 //! at a call site inside `placement` takes the value that is already in scope; it
 //! does not re-derive it.
 
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use fleetor_core::event::NoticeLevel;
 
@@ -330,27 +334,11 @@ pub struct Posture {
     /// The environment variable that names the model, when the harness takes it
     /// that way. Claude Code: `ANTHROPIC_MODEL`.
     pub model_env: Option<&'static str>,
-    /// **Models this harness offers when its vendor publishes no catalog** (C78)
-    /// — `(slug, display name)`, in the order an operator should see them.
+    /// **The models offered when the harness can't be asked** (D-488) — `(slug,
+    /// display name)`, in the order an operator should see them. The live answer is
+    /// [`Harness::ask_models`]; empty means a failed ask offers no list.
     ///
-    /// **Data on the spec rather than a literal in the interface**, and
-    /// `tests/gate_pickers.rs` is what forces that: every harness's name, label,
-    /// model list and reason reaches the gate over the wire from
-    /// [`HarnessReadiness`], because a vendor name written into a component is a
-    /// third harness offered and then handled by a branch written for the first
-    /// two. This is the same argument C72 made for [`LoginInstruction`], and the
-    /// same shape: `'static` strings, because what a vendor calls its own models
-    /// is a fact it knows before any machine is probed.
-    ///
-    /// **Empty for a harness that publishes a real catalog**, which is codex —
-    /// its `models.json` is read live and sorted by the vendor's own priority, and
-    /// a hand-written list beside that would be a second answer going stale.
-    /// Claude Code publishes none (measured: `models: Vec::new()` in its
-    /// diagnostic), so its aliases live here.
-    ///
-    /// **A floor, never a ceiling.** The gate's model field stays free text with
-    /// these as suggestions, so a full id the vendor accepts is always reachable
-    /// and this list going stale costs an operator one typed word.
+    /// Data on the spec, never a literal in the interface: `tests/gate_pickers.rs`.
     pub declared_models: &'static [(&'static str, &'static str)],
     /// The argv flag that names the model, for a harness that takes it that way
     /// instead. `None` here.
@@ -1208,6 +1196,90 @@ pub struct MachineFacts<'a> {
     pub path: &'a str,
 }
 
+/// Which installed harness to ask: every field a test can point at a fabricated one.
+/// `None` inherits the application's own.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Installation<'a> {
+    /// The binary to run; `None` is checkpoint 1's [`Program::bin`] on `PATH`.
+    pub binary: Option<&'a Path>,
+    /// The configuration directory to read, under checkpoint 4's variable.
+    pub config_dir: Option<&'a Path>,
+    pub home: Option<&'a Path>,
+    /// The directory to run in, which decides the trust and project readings.
+    pub cwd: Option<&'a Path>,
+    pub path: Option<&'a str>,
+}
+
+/// How long a harness gets to list its models.
+pub(super) const ASK_LIMIT: Duration = Duration::from_secs(5);
+
+/// `Command::output`, bounded: `input` on stdin, the child killed at `limit` and always reaped.
+pub(super) fn output_within(
+    cmd: &mut Command,
+    input: &str,
+    limit: Duration,
+) -> std::io::Result<Output> {
+    fn drain(pipe: Option<impl Read + Send + 'static>) -> mpsc::Receiver<Vec<u8>> {
+        let (send, done) = mpsc::channel();
+        std::thread::spawn(move || {
+            let mut read = Vec::new();
+            if let Some(mut pipe) = pipe {
+                let _ = pipe.read_to_end(&mut read);
+            }
+            let _ = send.send(read);
+        });
+        done
+    }
+
+    let deadline = Instant::now() + limit;
+    let mut child =
+        cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(input.as_bytes());
+    }
+    let out = drain(child.stdout.take());
+    let err = drain(child.stderr.take());
+    let left = || deadline.saturating_duration_since(Instant::now());
+    let read = out.recv_timeout(left()).and_then(|o| Ok((o, err.recv_timeout(left())?)));
+    let status = loop {
+        match child.try_wait() {
+            Ok(None) if read.is_ok() && !left().is_zero() => {
+                std::thread::sleep(Duration::from_millis(5))
+            }
+            Ok(Some(status)) => break Some(status),
+            _ => break None,
+        }
+    };
+    match (read, status) {
+        (Ok((stdout, stderr)), Some(status)) => Ok(Output { status, stdout, stderr }),
+        _ => {
+            let _ = child.kill();
+            let _ = child.wait();
+            Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "no answer in time"))
+        }
+    }
+}
+
+/// The models to offer: what the harness answered, or the spec's list when it
+/// couldn't be asked (D-488).
+pub fn offered_models(
+    spec: &HarnessSpec,
+    asked: Result<Vec<ModelChoice>, String>,
+) -> Vec<ModelChoice> {
+    match asked {
+        Ok(models) if !models.is_empty() => models,
+        _ => spec
+            .posture
+            .declared_models
+            .iter()
+            .map(|(slug, name)| ModelChoice {
+                slug: (*slug).to_string(),
+                display_name: (*name).to_string(),
+            })
+            .collect(),
+    }
+}
+
 /// A string this harness's spec owns, which no shared file may spell: the spec
 /// field it came from, the literal, and the live read of that field.
 pub type Needle = (&'static str, &'static str, fn(&HarnessSpec) -> Vec<&'static str>);
@@ -1276,6 +1348,11 @@ pub trait Harness: std::fmt::Debug + Send + Sync + 'static {
     /// **Read what this harness reports about the machine** (D-090): the gate's
     /// probe, handed its facts and reading nothing from the process.
     fn diagnose(&self, facts: &MachineFacts<'_>) -> HarnessReadiness;
+
+    /// **Ask the installed `bin` which models it takes** (D-488). No default: a
+    /// harness answers this to exist. Bounded by [`ASK_LIMIT`]; [`Harness::diagnose`]
+    /// passes the answer through [`offered_models`].
+    fn ask_models(&self, bin: &Path, at: &Installation<'_>) -> Result<Vec<ModelChoice>, String>;
 
     /// **Checkpoint 7's behavioural half:** register the fleet's write guardrail
     /// in this harness's own settings document, keeping everything the operator
@@ -2341,6 +2418,28 @@ impl HarnessReadiness {
 mod tests {
     use super::*;
     use crate::placement::claude_code::CLAUDE_CODE_SPEC;
+
+    #[test]
+    fn a_harness_that_cannot_be_asked_offers_the_specs_list() {
+        let declared = CLAUDE_CODE_SPEC.posture.declared_models.len();
+        assert!(declared > 0);
+        for unanswered in [Err("timed out".to_string()), Ok(Vec::new())] {
+            assert_eq!(offered_models(&CLAUDE_CODE_SPEC, unanswered).len(), declared);
+        }
+        let live = vec![ModelChoice { slug: "a".into(), display_name: "A".into() }];
+        assert_eq!(offered_models(&CLAUDE_CODE_SPEC, Ok(live.clone())), live);
+    }
+
+    #[test]
+    fn an_ask_is_cut_off_at_its_limit() {
+        let ran = Instant::now();
+        let mut slow = Command::new("sleep");
+        let cut = output_within(slow.arg("30"), "", Duration::from_millis(200));
+        assert_eq!(cut.expect_err("killed").kind(), std::io::ErrorKind::TimedOut);
+        assert!(ran.elapsed() < Duration::from_secs(5));
+        let echoed = output_within(&mut Command::new("cat"), "hi", ASK_LIMIT).expect("answers");
+        assert_eq!(echoed.stdout, b"hi");
+    }
 
     /// **The registry pin, now holding two** (C20, C25, C53, C54, C57).
     ///

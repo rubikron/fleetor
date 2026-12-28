@@ -57,10 +57,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const taskSet = () => (view === "tasks-empty" ? fx.tasksEmpty : fx.tasks);
 
+  // Headless capture resizes the window, which closes an open menu.
+  if (q.get("nfmenu")) window.addEventListener("resize", (e) => e.stopImmediatePropagation(), true);
   // `view=first&nf=<state>`: a first launch, New fleet in one of the spec's states (D-307).
   const nf = view === "first" ? q.get("nf") || "ready" : null;
   const gate = () =>
-    nf === "nocli" ? { ...fx.gate, harnesses: fx.gate.harnesses.map((h) => ({ ...h, status: "not-installed", models: [] })) } : fx.gate;
+    nf === "nocli" ? { ...fx.gate, harnesses: fx.gate.harnesses.map((h) => ({ ...h, status: "not-installed", models: [] })) }
+      // `nf=loggedout`: codex has no login and opencode is not installed.
+      : nf === "loggedout" ? { ...fx.gate, harnesses: fx.gate.harnesses.map((h) => (h.name === "claude" ? h : { ...h, status: h.name === "codex" ? "no-credential" : "not-installed", models: [] })) }
+      : fx.gate;
   // `needs=spec`: the prototype's own Needs-you items, so its Running states can be compared.
   const specNeeds = () => [
     { key: "spec:rate", kind: "pane", seat: "worker-2", text: "rate-limited", detail: "codex usage limit · resets 22:30", choices: [], link: { to: "terminal", seat: "worker-2" }, raised_ms: Date.now() - 180000 },
@@ -107,6 +112,11 @@ document.addEventListener("DOMContentLoaded", () => {
     },
     fleet_launch: () => {
       if (nf === "starting") return new Promise(() => {});
+      // `launchstep=<step>`: the launch stops on that step (D-491).
+      if (q.get("launchstep")) {
+        setTimeout(() => emit("fleet://launch-step", q.get("launchstep")), 50);
+        return new Promise(() => {});
+      }
       if (nf === "launcherr") throw { reason: "worker-2: codex is not logged in on this machine", torn_down: false };
       setTimeout(() => {
         for (const e of fx.feed) emit("fleet://event", e);
@@ -401,6 +411,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (view === "returning-delete-last") {
       byText(".returning-home__delete-last button", "Delete the last run").click();
       await until(() => document.querySelector(".returning-home > .delete-confirm .delete-confirm__kept"), "the delete ask");
+    }
+    if (view === "reopening") {
+      document.querySelector(".history-row.row--go .row__title").click();
+      await until(() => document.querySelector(".launch-steps"), "the launch steps");
+      await wait(1000);
+      console.log("SHOT-READY");
+      return;
     }
     if (view === "continue-draft") {
       byText(".last-run .btn", "Continue this fleet").click();

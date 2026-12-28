@@ -102,13 +102,18 @@ fn a_history_row_that_cannot_reopen_offers_no_open() {
     assert_eq!(rows.len(), 2, "the card's own lineage is not repeated below it: {home}");
     let closed =
         rows.iter().find(|r| r.contains("own copy of the repo")).expect("the pre-clone row");
-    assert!(!closed.contains(">Open<"), "{closed}");
+    assert!(!closed.contains(">Open<") && !closed.contains("row--go"), "{closed}");
     assert!(closed.contains("Its log and transcripts are intact"));
     assert!(
         closed.contains(">2 done · can’t reopen<"),
         "zero counts drop; the row says why: {closed}"
     );
     let open = rows.iter().find(|r| r.contains("Fuzz target")).unwrap();
+    assert!(
+        open.contains("row--go")
+            && open.contains("<button type=\"button\" class=\"history-row__title"),
+        "the row opens from its title too (D-490): {open}"
+    );
     assert!(open.contains(">Open<") && open.contains("3 done · 1 open · landed"), "{open}");
     assert!(
         open.contains(">Export<") && open.contains(">Delete<"),

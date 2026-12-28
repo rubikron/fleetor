@@ -132,7 +132,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-123](D-123.md) | meta | alive | orch's brief names each worker's harness and model for assigning by difficulty and intent; workers still aren't told (M25) |
 | [D-124](D-124.md) | meta | alive | CI on macOS: fmt, clippy -D warnings, both suites, frontend build; guards G1–G4 follow |
 | [D-125](D-125.md) | meta | alive | the gauge divides by the window Claude Code runs: 1M with no model, 200k for an unrecognised slug |
-| [D-126](D-126.md) | meta | alive | every seat's model is settled at launch, and Claude Code drops a slug it does not recognise |
+| [D-126](D-126.md) | meta | amended by D-488 | every seat's model is settled at launch, and Claude Code drops a slug it does not recognise |
 | [D-127](D-127.md) | WP-30 | alive | the probe's facts are `MachineFacts { home, path }`; codex's probe still inherits `CODEX_HOME` |
 | [D-128](D-128.md) | WP-24 | superseded by D-238 | a cursor worker runs on the operator's own HOME and central login; it gets no private HOME |
 | [D-129](D-129.md) | WP-24 | superseded by D-238 | a cursor worker is contained by the write guardrail as Claude Code's PreToolUse hook in the worktree; every shell command is allowlisted |
@@ -360,3 +360,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-485](D-485.md) | launch | amended by D-486 | a harness dialog open in a pane refuses messages and commands, raises a needs-you row, and is answered only by the operator; fLeetor never presses keys into one |
 | [D-486](D-486.md) | launch | amended by D-487 | a seat's dialog row reads "<seat> is showing a dialog", and its detail names the dialog and says messages to it are refused until the operator answers |
 | [D-487](D-487.md) | launch | alive | the permission row's detail also says messages to the seat are refused until the operator answers |
+| [D-488](D-488.md) | launch | alive | every harness is asked for its models, and the harness menus carry the vendors' logos |
+| [D-489](D-489.md) | launch | alive | a terminal's text is white in the dark theme and full ink in the light one, not the dim grey |
+| [D-490](D-490.md) | launch | alive | clicking anywhere on an old fleet's row reopens it, on Home and All fleets |
+| [D-491](D-491.md) | launch | alive | a launch leaves the window's thread and shows its steps; the harness check runs at app open, all harnesses at once |

@@ -2183,3 +2183,22 @@ fn the_gates_probe_reads_all_three_auth_shapes_the_vendor_reports() {
 
     fs::remove_dir_all(&root).ok();
 }
+
+#[test]
+fn claude_lists_its_models_and_spends_nothing() {
+    use fleetor_shell::placement::harness::claude_code;
+    use fleetor_shell::placement::harness::Installation;
+
+    let bin = claude_code().spec().program.bin;
+    let Some(vendor) = on_path(bin) else {
+        announce(&[format!("SKIPPED: the model-list arm — `{bin}` is not on PATH (D-488).")]);
+        return;
+    };
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let path = std::env::var("PATH").unwrap_or_default();
+    let at = Installation { home: home.as_deref(), path: Some(&path), ..Default::default() };
+    let models = claude_code().ask_models(&vendor, &at).expect("the CLI answers the handshake");
+    println!("{:?}", models.iter().map(|m| (&m.slug, &m.display_name)).collect::<Vec<_>>());
+    assert!(models.iter().any(|m| m.slug == "opus"), "{models:?}");
+    assert!(models.iter().all(|m| m.slug != "default"));
+}

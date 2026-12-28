@@ -364,6 +364,21 @@ impl Harness for OpenCode {
         Some(OperatorLogin::new())
     }
 
+    fn ask_models(&self, bin: &Path, at: &Installation<'_>) -> Result<Vec<ModelChoice>, String> {
+        let mut cmd = probe_command(bin, &["models"], at.path, at.home);
+        if let Some(dir) = at.config_dir {
+            cmd.env(OPENCODE_SPEC.config_dir.env_var, dir);
+        }
+        let out = output_within(&mut cmd, "", ASK_LIMIT).map_err(|e| e.to_string())?;
+        let listed = stdout_of(out).ok_or_else(|| "`models` failed".to_string())?;
+        Ok(listed
+            .lines()
+            .map(str::trim)
+            .filter(|line| line.contains('/') && !line.contains(' '))
+            .map(|slug| ModelChoice { slug: slug.to_string(), display_name: slug.to_string() })
+            .collect())
+    }
+
     fn diagnose(&self, facts: &MachineFacts<'_>) -> HarnessReadiness {
         let spec = &OPENCODE_SPEC;
         let invoked = spec.program.bin;
@@ -382,7 +397,17 @@ impl Harness for OpenCode {
                 env_var: None,
             }),
             provider: None,
-            models: catalog(&resolved, facts),
+            models: offered_models(
+                spec,
+                self.ask_models(
+                    &resolved,
+                    &Installation {
+                        home: facts.home,
+                        path: Some(facts.path),
+                        ..Default::default()
+                    },
+                ),
+            ),
             posture: resolved_posture(&resolved, facts),
             resolved: Some(resolved),
         }
@@ -583,32 +608,35 @@ fn current(seat_dir: &Path) -> Option<Value> {
 
 /// One probe command, shaped like a seat: the seat's config applied, the
 /// scrubbed names removed.
-fn probe(bin: &Path, args: &[&str], facts: &MachineFacts<'_>) -> Option<String> {
+fn probe_command(
+    bin: &Path,
+    args: &[&str],
+    path: Option<&str>,
+    home: Option<&Path>,
+) -> std::process::Command {
     let mut cmd = std::process::Command::new(bin);
     cmd.args(args)
-        .env("PATH", facts.path)
         .env(CONTENT_ENV, seat_config("probe", None).to_string())
-        .current_dir(facts.home.unwrap_or(Path::new("/")));
+        .current_dir(home.unwrap_or(Path::new("/")));
+    if let Some(path) = path {
+        cmd.env("PATH", path);
+    }
     for name in OPENCODE_SPEC.credentials.scrubbed_env {
         cmd.env_remove(name);
     }
-    let out = cmd.output().ok()?;
-    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    cmd
 }
 
-fn catalog(bin: &Path, facts: &MachineFacts<'_>) -> Vec<ModelChoice> {
-    probe(bin, &["models"], facts)
-        .unwrap_or_default()
-        .lines()
-        .map(str::trim)
-        .filter(|line| line.contains('/') && !line.contains(' '))
-        .map(|slug| ModelChoice { slug: slug.to_string(), display_name: slug.to_string() })
-        .collect()
+fn stdout_of(out: std::process::Output) -> Option<String> {
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 /// `debug agents` with the seat's config, read back for the `fleetor` agent (D-149).
 fn resolved_posture(bin: &Path, facts: &MachineFacts<'_>) -> ResolvedPosture {
-    probe(bin, &["debug", "agents", "--standalone"], facts)
+    probe_command(bin, &["debug", "agents", "--standalone"], Some(facts.path), facts.home)
+        .output()
+        .ok()
+        .and_then(stdout_of)
         .map(|text| posture_of(&text))
         .unwrap_or_default()
 }

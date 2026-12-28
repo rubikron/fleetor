@@ -71,6 +71,7 @@ export function LastRunCard({ card, running, since, launching, unlanded = 0, onC
     card.findings.length ? plural(card.findings.length, "standing order") : null,
     unlanded ? `the ${plural(unlanded, "commit")} waiting to land` : null,
   ].filter((x): x is string => x !== null);
+  const go = running ? onShowFleet : blocked || launching ? undefined : onContinue;
   const withCarries = carries.length ? `, ${list(carries)}` : "";
   const next = running
     ? n > 0
@@ -82,7 +83,15 @@ export function LastRunCard({ card, running, since, launching, unlanded = 0, onC
   return (
     <section className="last-run" aria-label={running ? "Running now" : "Last goal"}>
       <div className="last-run__head">
-        <h2 className="last-run__title">{title}</h2>
+        <h2 className="last-run__title">
+          {go ? (
+            <button type="button" className="row__title" onClick={go}>
+              {title}
+            </button>
+          ) : (
+            title
+          )}
+        </h2>
         <span className="last-run__meta">{meta}</span>
       </div>
       {card.handoff && (
