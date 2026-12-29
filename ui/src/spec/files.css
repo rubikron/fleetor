@@ -26,9 +26,10 @@
 .viewer--full { position: fixed; inset: 0; z-index: var(--z-sheet); width: auto; }
 .frame__panel .viewer--full { width: auto; }
 .viewer--full .viewer__bar { height: calc(44rem / 18); padding-left: calc(var(--traffic-lights) + calc(18rem / 18)); }
-.docs-window { height: 100%; }
-.docs-window .viewer { width: 100%; border-left: 0; }
-.viewer--full .viewer__md .prose, .docs-window .viewer__md .prose { max-width: 46rem; margin: 0 auto; }
+.doc-window { height: 100%; display: flex; flex-direction: column; background: var(--panel); }
+.doc-window .viewer__html { padding: 0; }
+.doc-window .viewer__frame { border: 0; border-radius: 0; }
+.viewer--full .viewer__md .prose, .doc-window .viewer__md .prose { max-width: 46rem; margin: 0 auto; }
 .frame-dragging .viewer__frame { pointer-events: none; }
 
 .viewer__md { padding: calc(16rem / 18) calc(20rem / 18); font-size: calc(13.5rem / 18); line-height: 1.5; color: var(--fg); }

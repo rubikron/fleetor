@@ -236,8 +236,7 @@ document.addEventListener("DOMContentLoaded", () => {
         standing_orders: [], amendments: [],
       };
     },
-    docs_windows: () => [],
-    docs_window_open: () => null,
+    doc_window_open: () => null,
     // `newdoc=html|md`: the seat in view writes one after its first listing (D-493).
     worktree_docs: () => {
       const doc = (path, ago) => ({ path, kind: path.endsWith(".html") ? "html" : "md", modified_ms: Date.now() - ago, size: 800, ignored: false });

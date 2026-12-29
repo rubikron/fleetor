@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Prose } from "../order/Prose";
-import { MAX_PREVIEW_BYTES, tauriSource, type ViewerSource } from "./api";
 import { ICON } from "../shell/Frame";
-import { frameDoc } from "./frame";
+import { tauriSource, type ViewerSource } from "./api";
+import { DocView, message } from "./DocView";
 import { useDocs, type Docs, type OpenDoc } from "./useDocs";
 import "./viewer.css";
 
@@ -14,15 +13,11 @@ type Props = {
   docs?: Docs;
   /// The document to show, as an agent has just written it (D-493).
   open?: OpenDoc | null;
-  /// The viewer is the whole window (D-494): nothing to collapse, fill or move out.
-  standalone?: boolean;
-  onPopOut?: (path: string | null) => Promise<void>;
+  /// Opens a document in its own window (D-494).
+  onPopOut?: (path: string) => Promise<void>;
 };
-type Loaded = { path: string; text?: string; error?: string };
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-export function WorktreeViewer({ pane, source = tauriSource, head, docs, open, standalone, onPopOut }: Props) {
+export function WorktreeViewer({ pane, source = tauriSource, head, docs, open, onPopOut }: Props) {
   const [collapsed, setCollapsed] = useState(false);
   const [full, setFull] = useState(false);
   useEffect(() => {
@@ -42,7 +37,7 @@ export function WorktreeViewer({ pane, source = tauriSource, head, docs, open, s
     if (shown) setCollapsed(false);
   }, [shown]);
   // keyed by pane so one worker's list and selection never show for another
-  return <Panel key={pane} pane={pane} source={source} head={head} docs={docs ?? own} open={shown} collapsed={collapsed} onCollapse={setCollapsed} full={full} onFull={setFull} standalone={standalone} onPopOut={onPopOut} />;
+  return <Panel key={pane} pane={pane} source={source} head={head} docs={docs ?? own} open={shown} collapsed={collapsed} onCollapse={setCollapsed} full={full} onFull={setFull} onPopOut={onPopOut} />;
 }
 
 function Panel({
@@ -55,16 +50,14 @@ function Panel({
   onCollapse,
   full,
   onFull,
-  standalone,
   onPopOut,
-}: Required<Pick<Props, "pane" | "source" | "docs" | "open">> & Pick<Props, "head" | "standalone" | "onPopOut"> & {
+}: Required<Pick<Props, "pane" | "source" | "docs" | "open">> & Pick<Props, "head" | "onPopOut"> & {
   collapsed: boolean;
   onCollapse: (collapsed: boolean) => void;
   full: boolean;
   onFull: (full: boolean) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [popError, setPopError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -93,22 +86,6 @@ function Panel({
     setSelected(files[next].path);
     tabs.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
   };
-  const path = file?.path;
-  const modified = file?.modified_ms;
-  const tooLarge = !!file && file.size > MAX_PREVIEW_BYTES;
-
-  useEffect(() => {
-    if (path === undefined || tooLarge) return;
-    let live = true;
-    source.read(pane, path).then(
-      (text) => live && setLoaded({ path, text }),
-      (e) => live && setLoaded({ path, error: message(e) }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [pane, source, path, modified, tooLarge]);
-
   if (collapsed) {
     return (
       <aside className="viewer viewer--collapsed">
@@ -119,8 +96,6 @@ function Panel({
       </aside>
     );
   }
-
-  const doc = loaded?.path === path ? loaded : null;
 
   return (
     <aside className={full ? "viewer viewer--full" : "viewer"}>
@@ -148,7 +123,7 @@ function Panel({
             sandboxed: no scripts, no network
           </span>
         )}
-        {!standalone && file && (
+        {file && (
           <>
             <button type="button" className="ghost" title={full ? "Exit full screen (Esc)" : "Full screen"} aria-label={full ? "Exit full screen" : "Full screen"} onClick={() => onFull(!full)}>
               <svg {...ICON}>
@@ -164,7 +139,7 @@ function Panel({
                 onClick={() => {
                   onFull(false);
                   setPopError(null);
-                  onPopOut(selected).catch((e) => setPopError(message(e)));
+                  onPopOut(file.path).catch((e) => setPopError(message(e)));
                 }}
               >
                 <svg {...ICON}>
@@ -174,7 +149,7 @@ function Panel({
             )}
           </>
         )}
-        {!standalone && !full && (
+        {!full && (
           <button type="button" className="viewer__toggle" aria-label="Collapse worktree files" onClick={() => onCollapse(true)}>
             ›
           </button>
@@ -190,26 +165,7 @@ function Panel({
 
       {file && (
         <div className="viewer__preview" role="tabpanel" aria-label={file.path}>
-          {tooLarge ? (
-            <p className="viewer__note">too large to preview</p>
-          ) : doc?.error !== undefined ? (
-            <p className="viewer__note">{doc.error}</p>
-          ) : doc?.text === undefined ? null : file.kind === "html" ? (
-            <div className="viewer__html">
-              {/* no scripts (D-347): a script can navigate the frame to any URL */}
-              <iframe
-                key={file.path}
-                className="viewer__frame"
-                sandbox=""
-                srcDoc={frameDoc(doc.text)}
-                title={file.path}
-              />
-            </div>
-          ) : (
-            <div className="viewer__md" key={file.path}>
-              <Prose markdown={doc.text} />
-            </div>
-          )}
+          <DocView pane={pane} file={file} source={source} />
         </div>
       )}
     </aside>

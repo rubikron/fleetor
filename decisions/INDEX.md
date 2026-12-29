@@ -366,4 +366,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-491](D-491.md) | launch | alive | a launch leaves the window's thread and shows its steps; the harness check runs at app open, all harnesses at once |
 | [D-492](D-492.md) | launch | alive | a run has no time limit by default; one applies only when the operator or an approved order sets it |
 | [D-493](D-493.md) | launch | alive | a new HTML or Markdown file opens beside the chat of the seat that wrote it, without a click |
-| [D-494](D-494.md) | launch | alive | a document can fill the app or move to a window of its own, and the side panel drags as wide as the window allows |
+| [D-494](D-494.md) | launch | alive | a document can fill the app or open in a window of its own, any number at once, and the side panel drags as wide as the window allows |

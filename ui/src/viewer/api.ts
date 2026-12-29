@@ -9,9 +9,8 @@ export type ViewerSource = {
 
 export const MAX_PREVIEW_BYTES = 1_048_576;
 
-/// The seat's documents in a window of their own (D-494).
-export const openDocsWindow = (pane: string, path: string | null, dark: boolean) => invoke<void>("docs_window_open", { pane, path, dark });
-export const docsWindows = () => invoke<string[]>("docs_windows");
+/// A document in a window of its own (D-494).
+export const openDocWindow = (pane: string, path: string, dark: boolean) => invoke<void>("doc_window_open", { pane, path, dark });
 
 export const tauriSource: ViewerSource = {
   list: (pane) => invoke<DocEntry[]>("worktree_docs", { pane }),

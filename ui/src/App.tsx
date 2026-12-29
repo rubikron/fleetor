@@ -45,8 +45,8 @@ import { CommandPalette, usePaletteKey } from "./shell/CommandPalette";
 import { paletteCommands } from "./shell/paletteCommands";
 import { DeclaredFiles } from "./viewer/DeclaredFiles";
 import { WorktreeViewer } from "./viewer/WorktreeViewer";
-import { openDocsWindow } from "./viewer/api";
-import { useDocs, useDocsWindows, useNewDoc, type OpenDoc } from "./viewer/useDocs";
+import { openDocWindow } from "./viewer/api";
+import { useDocs, useNewDoc, type OpenDoc } from "./viewer/useDocs";
 import { goalTitle, harnessName } from "./lib/names";
 import { NeedsYouStrip, type RowFeedback, SeatRows, WorkLine, type NeedsYouActions } from "./shell/Overview";
 import { ActivityLanes, GoalTiles, goalTiles, tileState, useActivity } from "./shell/Pictures";
@@ -480,17 +480,12 @@ export function App() {
   const [openDoc, setOpenDoc] = useState<OpenDoc | null>(null);
   const docsPane = started && !launching && view === "fleet" && !shownDoc && !stopAsk && !off.has(selectedPane) ? selectedPane : null;
   const docs = useDocs(docsPane);
-  const docsWindows = useDocsWindows();
   useNewDoc(running?.id, docsPane, docs.files, (doc) => {
-    if (docsWindows.has(doc.pane)) return; // its own window shows it (D-494)
     setOpenDoc(doc);
     setPanelTab("files");
     setFrame({ rpOff: false });
   });
-  const popOutDocs = async (path: string | null) => {
-    await openDocsWindow(selectedPane, path, themeControls.theme === "dark");
-    setPanelTab("overview");
-  };
+  const popOutDoc = (path: string) => openDocWindow(selectedPane, path, themeControls.theme === "dark");
   const runTitle = (running && goalTitle(running.label, running.target)) || order?.intent.purpose || "Running fleet";
   // The Order tab comes forward until the order is approved, then the overview; a pending amendment brings it back (D-350).
   useEffect(() => {
@@ -582,7 +577,7 @@ export function App() {
     files: pastRun ? (
       ended
     ) : started && !off.has(selectedPane) ? (
-        <WorktreeViewer pane={selectedPane} docs={docsPane === selectedPane ? docs : undefined} open={openDoc} onPopOut={popOutDocs} head={<DeclaredFiles board={board} lineage={fleet.taskStore?.lineage} seats={seats.filter((s) => !fleet.suspended.includes(s))} />} />
+        <WorktreeViewer pane={selectedPane} docs={docsPane === selectedPane ? docs : undefined} open={openDoc} onPopOut={popOutDoc} head={<DeclaredFiles board={board} lineage={fleet.taskStore?.lineage} seats={seats.filter((s) => !fleet.suspended.includes(s))} />} />
       ) : (
         <p className="pbody__note">A seat&apos;s documents show here.</p>
       ),
