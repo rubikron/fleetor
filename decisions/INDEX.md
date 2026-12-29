@@ -80,7 +80,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-070](D-070.md) | meta | alive | an improve run targets a clone, never the live checkout |
 | [D-071](D-071.md) | meta | amended by D-099 | the target is fixed once a pane exists, and the backend is what says so |
 | [D-072](D-072.md) | meta | alive | the layout and the host: a pane's bring-up is a function of values, not of the operator's machine |
-| [D-073](D-073.md) | meta | alive | the evaluator is a view in the rail, not a second window (supersedes the window half of D-066) |
+| [D-073](D-073.md) | meta | amended by D-494 | the evaluator is a view in the rail, not a second window (supersedes the window half of D-066) |
 | [D-074](D-074.md) | meta | alive | the evaluator is placed, dev mode is read through the layout, and the target is one cell |
 | [D-075](D-075.md) | meta | amended by D-118 | the process-shaping module becomes an internal of placement, and the layout goes on the fleet |
 | [D-076](D-076.md) | meta | reversed | the Critic: a fourth pane identity, a fifth brief, and a sixth finding category the spike earned |
@@ -299,7 +299,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-360](D-360.md) | WP-43 | amended by D-484 | the first screen is a folder and Start; the goal is the operator's first message in orch's chat (amends D-250) |
 | [D-361](D-361.md) | WP-43 | alive | no scout mode: workers start with write access in their own worktrees; approval changes no permissions (amends D-250) |
 | [D-362](D-362.md) | WP-43 | alive | every fleet lives in a fleetor-owned clone under ~/.fleetor/projects; the operator's folder is untouched until landing |
-| [D-363](D-363.md) | WP-43 | alive | run limits default to $25, 4 h, 3 failed attempts per task; a breach halts panes at their next tool call (every tool but `fleet`) and asks the operator |
+| [D-363](D-363.md) | WP-43 | amended by D-492 | run limits default to $25, 4 h, 3 failed attempts per task; a breach halts panes at their next tool call (every tool but `fleet`) and asks the operator |
 | [D-364](D-364.md) | WP-43 | alive | every Claude Code pane saves its status-line input so plan usage can be read; an operator's own status line is never replaced |
 | [D-365](D-365.md) | WP-43 | alive | no browser tool for workers at launch: headless Chrome does not start inside any harness sandbox, so only the host allow-list ships (amends D-263) |
 | [D-366](D-366.md) | WP-43 | alive | a limit breach is a needs-you item: raise the limit or keep the pause; halts follow the breaches at every check |
@@ -364,3 +364,6 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-489](D-489.md) | launch | alive | a terminal's text is white in the dark theme and full ink in the light one, not the dim grey |
 | [D-490](D-490.md) | launch | alive | clicking anywhere on an old fleet's row reopens it, on Home and All fleets |
 | [D-491](D-491.md) | launch | alive | a launch leaves the window's thread and shows its steps; the harness check runs at app open, all harnesses at once |
+| [D-492](D-492.md) | launch | alive | a run has no time limit by default; one applies only when the operator or an approved order sets it |
+| [D-493](D-493.md) | launch | alive | a new HTML or Markdown file opens beside the chat of the seat that wrote it, without a click |
+| [D-494](D-494.md) | launch | alive | a document can fill the app or move to a window of its own, and the side panel drags as wide as the window allows |

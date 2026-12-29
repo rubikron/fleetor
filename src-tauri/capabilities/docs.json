@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "docs",
+  "description": "A seat's documents window (D-494): it hears which file to show, and nothing else of the core.",
+  "windows": [
+    "docs-*"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

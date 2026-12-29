@@ -71,6 +71,7 @@ document.addEventListener("DOMContentLoaded", () => {
     { key: "spec:rate", kind: "pane", seat: "worker-2", text: "rate-limited", detail: "codex usage limit · resets 22:30", choices: [], link: { to: "terminal", seat: "worker-2" }, raised_ms: Date.now() - 180000 },
     { key: "spec:csv", kind: "trigger", seat: "worker-1", text: "Assumption broke: the CSV library isn't in the bundle", ask: "from worker-1 · allow adding papaparse?", choices: [{ id: "allow", label: "Allow" }, { id: "reply", label: "Reply" }], link: null, raised_ms: Date.now() - 360000 },
   ];
+  let docListings = 0;
   // `docs=spec`, `claims=spec`: the prototype's Files tab, its two documents and its declared files.
   if (q.get("claims") === "spec") {
     const files = { 8: ["src/reports/ReportTable.tsx"], 3: ["src/reports/stream.ts", "tests/stream.test.ts"], 6: ["src/reports/stream.ts"] };
@@ -83,7 +84,7 @@ document.addEventListener("DOMContentLoaded", () => {
     fleet_next_config: () =>
       nf === "nofolder" ? { ...fx.config, target: "", target_path: "", branch: "", head: null } : nf ? { ...fx.config, dirty: 2, head: "a1b2c3d" } : fx.config,
     fleet_gate: () => gate(),
-    fleet_gate_limits: () => ({ spend_usd: 25, time_min: 240, attempts: 3 }),
+    fleet_gate_limits: () => ({ spend_usd: 25, time_min: null, attempts: 3 }),
     fleet_set_seats: (a) => (a && a.seats ? { ...gate(), seats: a.seats } : gate()),
     fleet_pick_target: () => {
       if (nf === "folderr") throw "That folder isn’t a git repository.";
@@ -235,8 +236,22 @@ document.addEventListener("DOMContentLoaded", () => {
         standing_orders: [], amendments: [],
       };
     },
-    worktree_docs: () => specDocs ? ["notes/large-exports.md", "design/export-flow.html"].map((path, i) => ({ path, kind: i ? "html" : "md", modified_ms: Date.now() - 600000, size: 800 })) : [{ path: "notes/pdf-export.md", kind: "md", modified_ms: Date.now() - 600000, size: 800 }],
-    worktree_doc: () => specDocs ? "# Large exports: plan\n\nTables over 50k rows freeze the tab when built in memory. Two options:\n\n1. Stream rows to the file in chunks.\n2. Cap exports at 50k rows and say so.\n\n## Proposed check\n\n`npm test -- stream`" : "# PDF export\n\nThe button calls `GET /invoices/:id/pdf` and disables itself while the request runs.\n\n- streams the file\n- names it `invoice-<id>.pdf`",
+    docs_windows: () => [],
+    docs_window_open: () => null,
+    // `newdoc=html|md`: the seat in view writes one after its first listing (D-493).
+    worktree_docs: () => {
+      const doc = (path, ago) => ({ path, kind: path.endsWith(".html") ? "html" : "md", modified_ms: Date.now() - ago, size: 800, ignored: false });
+      const had = specDocs ? ["notes/large-exports.md", "design/export-flow.html"].map((p) => doc(p, 600000)) : [doc("notes/pdf-export.md", 600000)];
+      if (!q.get("newdoc")) return had;
+      const written = q.get("newdoc") === "html" ? "docs/launch-map.html" : "docs/launch-plan.md";
+      return docListings++ === 0 ? had : [doc(written, 0), ...had];
+    },
+    worktree_doc: ({ path }) =>
+      path === "docs/launch-map.html"
+        ? "<html><style>body{font:14px system-ui;background:#faf9f5;color:#222;margin:24px}h1{font-size:20px}.r{display:flex;gap:10px}.c{border:1px solid #ddd;border-radius:8px;padding:12px;flex:1;background:#fff}</style><h1>Launch map</h1><div class=r><div class=c><b>Install</b><p>download, open</p></div><div class=c><b>First launch</b><p>folder, Start</p></div><div class=c><b>The run</b><p>orch and overview</p></div></div></html>"
+        : path === "docs/launch-plan.md"
+          ? "# Launch plan\n\nThree stages, in order.\n\n| Stage | Owner |\n| --- | --- |\n| Install | worker-1 |\n| First launch | worker-2 |\n\n- [x] Draft the map\n- [ ] Check it on a new Mac"
+          : specDocs ? "# Large exports: plan\n\nTables over 50k rows freeze the tab when built in memory. Two options:\n\n1. Stream rows to the file in chunks.\n2. Cap exports at 50k rows and say so.\n\n## Proposed check\n\n`npm test -- stream`" : "# PDF export\n\nThe button calls `GET /invoices/:id/pdf` and disables itself while the request runs.\n\n- streams the file\n- names it `invoice-<id>.pdf`",
     fleet_gate_hosts: () => (nf === "hosts" ? ["docs.rs", "localhost"] : []),
     fleet_worker_hosts: () => 11,
     fleet_seat_picks: () => ({}),
@@ -463,6 +478,13 @@ document.addEventListener("DOMContentLoaded", () => {
           input.dispatchEvent(new Event("input", { bubbles: true }));
           await until(() => document.querySelector(view === "palette-none" ? ".cp__none" : ".cp__row"), "the filtered list");
         }
+        await wait(800);
+        console.log("SHOT-READY");
+        return;
+      }
+      if (q.get("newdoc")) {
+        await until(() => document.querySelector('.viewer__tab[aria-selected="true"]')?.title.startsWith("docs/launch-"), "the document opening by itself");
+        if (q.get("full")) document.querySelector('[aria-label="Full screen"]').click();
         await wait(800);
         console.log("SHOT-READY");
         return;

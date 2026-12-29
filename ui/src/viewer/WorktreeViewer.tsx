@@ -1,57 +1,79 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Prose } from "../order/Prose";
-import { MAX_PREVIEW_BYTES, tauriSource, type DocEntry, type ViewerSource } from "./api";
+import { MAX_PREVIEW_BYTES, tauriSource, type ViewerSource } from "./api";
+import { ICON } from "../shell/Frame";
 import { frameDoc } from "./frame";
+import { useDocs, type Docs, type OpenDoc } from "./useDocs";
 import "./viewer.css";
 
-const POLL_MS = 5000;
-
-type Props = { pane: string; source?: ViewerSource; head?: ReactNode };
+type Props = {
+  pane: string;
+  source?: ViewerSource;
+  head?: ReactNode;
+  /// The pane's documents, when the app already reads them.
+  docs?: Docs;
+  /// The document to show, as an agent has just written it (D-493).
+  open?: OpenDoc | null;
+  /// The viewer is the whole window (D-494): nothing to collapse, fill or move out.
+  standalone?: boolean;
+  onPopOut?: (path: string | null) => Promise<void>;
+};
 type Loaded = { path: string; text?: string; error?: string };
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function WorktreeViewer({ pane, source = tauriSource, head }: Props) {
+export function WorktreeViewer({ pane, source = tauriSource, head, docs, open, standalone, onPopOut }: Props) {
   const [collapsed, setCollapsed] = useState(false);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setFull(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [full]);
+  const own = useDocs(docs ? null : pane, source);
+  const shown = open?.pane === pane ? open : null;
+  useEffect(() => {
+    if (shown) setCollapsed(false);
+  }, [shown]);
   // keyed by pane so one worker's list and selection never show for another
-  return <Panel key={pane} pane={pane} source={source} head={head} collapsed={collapsed} onCollapse={setCollapsed} />;
+  return <Panel key={pane} pane={pane} source={source} head={head} docs={docs ?? own} open={shown} collapsed={collapsed} onCollapse={setCollapsed} full={full} onFull={setFull} standalone={standalone} onPopOut={onPopOut} />;
 }
 
 function Panel({
   pane,
   source,
   head,
+  docs: { files, error: listError },
+  open,
   collapsed,
   onCollapse,
-}: Required<Pick<Props, "pane" | "source">> & Pick<Props, "head"> & { collapsed: boolean; onCollapse: (collapsed: boolean) => void }) {
-  const [files, setFiles] = useState<DocEntry[] | null>(null);
-  const [listError, setListError] = useState<string | null>(null);
+  full,
+  onFull,
+  standalone,
+  onPopOut,
+}: Required<Pick<Props, "pane" | "source" | "docs" | "open">> & Pick<Props, "head" | "standalone" | "onPopOut"> & {
+  collapsed: boolean;
+  onCollapse: (collapsed: boolean) => void;
+  full: boolean;
+  onFull: (full: boolean) => void;
+}) {
   const [selected, setSelected] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [popError, setPopError] = useState<string | null>(null);
 
   useEffect(() => {
-    let live = true;
-    let timer: number | undefined;
-    const poll = async () => {
-      try {
-        const next = await source.list(pane);
-        if (!live) return;
-        setFiles(next);
-        setListError(null);
-        setSelected((prev) => (next.some((f) => f.path === prev) ? prev : (next[0]?.path ?? null)));
-      } catch (e) {
-        if (!live) return;
-        setFiles(null);
-        setListError(message(e));
-      }
-      timer = window.setTimeout(poll, POLL_MS);
-    };
-    void poll();
-    return () => {
-      live = false;
-      window.clearTimeout(timer);
-    };
-  }, [pane, source]);
+    if (files) setSelected((prev) => (files.some((f) => f.path === prev) ? prev : (files[0]?.path ?? null)));
+  }, [files]);
+
+  useEffect(() => {
+    if (open) setSelected(open.path);
+  }, [open]);
 
   const file = files?.find((f) => f.path === selected);
   const index = files?.findIndex((f) => f.path === selected) ?? -1;
@@ -101,9 +123,9 @@ function Panel({
   const doc = loaded?.path === path ? loaded : null;
 
   return (
-    <aside className="viewer">
-      {head}
-      <div className="viewer__bar">
+    <aside className={full ? "viewer viewer--full" : "viewer"}>
+      {!full && head}
+      <div className="viewer__bar" data-tauri-drag-region={full ? "" : undefined}>
         <div className="viewer__tabs" role="tablist" aria-label="Worktree files" ref={tabs} onKeyDown={onTabKey}>
           {files?.map((f) => (
             <button
@@ -126,11 +148,40 @@ function Panel({
             sandboxed: no scripts, no network
           </span>
         )}
-        <button type="button" className="viewer__toggle" aria-label="Collapse worktree files" onClick={() => onCollapse(true)}>
-          ›
-        </button>
+        {!standalone && file && (
+          <>
+            <button type="button" className="ghost" title={full ? "Exit full screen (Esc)" : "Full screen"} aria-label={full ? "Exit full screen" : "Full screen"} onClick={() => onFull(!full)}>
+              <svg {...ICON}>
+                <path d={full ? "M9.5 2.5v4h4M13.5 2.5l-4 4M6.5 13.5v-4h-4M2.5 13.5l4-4" : "M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5l-4 4M2.5 13.5l4-4"} />
+              </svg>
+            </button>
+            {onPopOut && (
+              <button
+                type="button"
+                className="ghost"
+                title="Open in a new window"
+                aria-label="Open in a new window"
+                onClick={() => {
+                  onFull(false);
+                  setPopError(null);
+                  onPopOut(selected).catch((e) => setPopError(message(e)));
+                }}
+              >
+                <svg {...ICON}>
+                  <path d="M7 3H3v10h10V9M9.5 2.5h4v4M13.5 2.5 8 8" />
+                </svg>
+              </button>
+            )}
+          </>
+        )}
+        {!standalone && !full && (
+          <button type="button" className="viewer__toggle" aria-label="Collapse worktree files" onClick={() => onCollapse(true)}>
+            ›
+          </button>
+        )}
       </div>
 
+      {popError !== null && <p className="viewer__note">Couldn’t open a new window: {popError}</p>}
       {listError !== null ? (
         <p className="viewer__note">{listError}</p>
       ) : files?.length === 0 ? (

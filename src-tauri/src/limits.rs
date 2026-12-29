@@ -21,7 +21,7 @@ pub struct Limits {
 
 impl Default for Limits {
     fn default() -> Self {
-        Self { spend_usd: Some(25.0), time_min: Some(240), attempts: Some(3) }
+        Self { spend_usd: Some(25.0), time_min: None, attempts: Some(3) }
     }
 }
 
@@ -327,7 +327,7 @@ mod tests {
 
     #[test]
     fn each_limit_breaches_at_its_cap_and_not_before() {
-        let l = Limits::default();
+        let l = Limits { time_min: Some(240), ..Limits::default() };
         let under = Reading {
             spent_usd: 24.99,
             elapsed_min: 239,
@@ -353,6 +353,12 @@ mod tests {
     }
 
     #[test]
+    fn a_run_has_no_time_limit_unless_one_is_set() {
+        let days = Reading { elapsed_min: 7 * 24 * 60, ..Default::default() };
+        assert!(breaches(&Limits::default(), &days).is_empty());
+    }
+
+    #[test]
     fn an_absent_limit_never_breaches() {
         let none = Limits { spend_usd: None, time_min: None, attempts: None };
         let r = Reading {
@@ -370,7 +376,7 @@ mod tests {
 
     #[test]
     fn a_breach_asks_to_raise_or_keep_and_links_its_task() {
-        let l = Limits::default();
+        let l = Limits { time_min: Some(240), ..Limits::default() };
         let it = item(&spend_breach(), &l);
         assert_eq!(it.kind, Kind::Limit);
         assert_eq!(it.seat, None);

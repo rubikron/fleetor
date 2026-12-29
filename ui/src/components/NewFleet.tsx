@@ -220,7 +220,7 @@ function LimitFields({ limits, onSave }: { limits: Limits | null; onSave: (l: Li
   const field = (label: string, value: number | null, mode: "decimal" | "numeric", save: (v: number | null) => void) => (
     <label>
       {label}
-      <input className="nf__field nf__num mono" inputMode={mode} defaultValue={value ?? ""} onBlur={(e) => save(num(e.target.value))} />
+      <input className="nf__field nf__num mono" inputMode={mode} placeholder="none" defaultValue={value ?? ""} onBlur={(e) => save(num(e.target.value))} />
     </label>
   );
   return (

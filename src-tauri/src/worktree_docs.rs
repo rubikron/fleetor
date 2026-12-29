@@ -3,6 +3,7 @@
 
 use serde::Serialize;
 use std::path::{Component, Path, PathBuf};
+use std::process::Command;
 use std::time::UNIX_EPOCH;
 
 const SKIP: [&str; 3] = [".git", "node_modules", "target"];
@@ -16,6 +17,8 @@ pub struct DocEntry {
     pub kind: &'static str,
     pub modified_ms: i64,
     pub size: u64,
+    /// Git ignores it: build output or a dependency, so it never opens by itself (D-493).
+    pub ignored: bool,
 }
 
 fn kind(path: &Path) -> Option<&'static str> {
@@ -55,16 +58,35 @@ pub fn list(root: &Path) -> Vec<DocEntry> {
                         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
                         .map_or(0, |d| d.as_millis() as i64),
                     size: meta.len(),
+                    ignored: false,
                 });
-                if found.len() >= MAX_FILES {
-                    stack.clear();
-                    break;
-                }
             }
         }
     }
     found.sort_by(|a, b| b.modified_ms.cmp(&a.modified_ms).then_with(|| a.path.cmp(&b.path)));
+    found.truncate(MAX_FILES);
+    mark_ignored(root, &mut found);
     found
+}
+
+/// Outside a repository nothing is ignored.
+fn mark_ignored(root: &Path, docs: &mut [DocEntry]) {
+    let Ok(out) = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"])
+        .output()
+    else {
+        return;
+    };
+    // An ignored folder is one name ending in `/`.
+    let listed = String::from_utf8_lossy(&out.stdout);
+    let ignored: Vec<&str> = listed.split('\0').filter(|name| !name.is_empty()).collect();
+    for doc in docs {
+        doc.ignored = ignored
+            .iter()
+            .any(|name| doc.path == *name || (name.ends_with('/') && doc.path.starts_with(name)));
+    }
 }
 
 /// One listed file's text. Refuses paths that leave the worktree, links anywhere
@@ -122,6 +144,47 @@ mod tests {
             paths,
             [("docs/flow.html".to_string(), "html"), ("README.md".to_string(), "md")]
         );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_file_git_ignores_is_listed_and_marked() {
+        let root = scratch("ignored");
+        assert!(Command::new("git")
+            .arg("-C")
+            .arg(&root)
+            .args(["init", "-q"])
+            .status()
+            .unwrap()
+            .success());
+        std::fs::write(root.join(".gitignore"), "coverage/\nscratch.md\n").unwrap();
+        std::fs::create_dir_all(root.join("coverage")).unwrap();
+        std::fs::write(root.join("coverage/index.html"), "<p>").unwrap();
+        std::fs::write(root.join("docs/plan.md"), "# p").unwrap();
+        std::fs::write(root.join("docs/scratch.md"), "# s").unwrap();
+        let mut docs: Vec<_> = list(&root).into_iter().map(|e| (e.path, e.ignored)).collect();
+        docs.sort();
+        assert_eq!(
+            docs,
+            [
+                ("coverage/index.html".into(), true),
+                ("docs/plan.md".to_string(), false),
+                ("docs/scratch.md".to_string(), true)
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_full_listing_keeps_the_newest_file() {
+        let root = scratch("full");
+        for n in 0..MAX_FILES {
+            std::fs::write(root.join(format!("{n}.md")), "").unwrap();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(root.join("docs/new.html"), "<p>").unwrap();
+        let docs = list(&root);
+        assert_eq!((docs.len(), docs[0].path.as_str()), (MAX_FILES, "docs/new.html"));
         let _ = std::fs::remove_dir_all(&root);
     }
 

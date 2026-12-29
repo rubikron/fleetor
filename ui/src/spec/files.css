@@ -15,12 +15,21 @@
 
 .viewer__bar { position: relative; flex: none; height: calc(34rem / 18); min-height: 0; gap: calc(4rem / 18); padding: 0 calc(10rem / 18); border-bottom: 1px solid var(--border); }
 .declared + .viewer__bar { border-top: 1px solid var(--border); }
-.viewer__tabs { flex: 0 0 auto; max-width: calc(100% - calc(150rem / 18)); gap: calc(4rem / 18); padding: 0; }
+.viewer__tabs { flex: 0 1 auto; gap: calc(4rem / 18); padding: 0; }
 .viewer__grow { flex: 1; }
 .viewer__tab { height: calc(22rem / 18); padding: 0 calc(10rem / 18); border-radius: var(--radius); font: calc(12rem / 18) var(--mono); color: var(--fg-dim); }
-.viewer__sandbox { font-size: calc(12.5rem / 18); color: var(--fg-mute); }
+/* the caption gives way first, then the tabs scroll; the buttons always show */
+.viewer__sandbox { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(12.5rem / 18); color: var(--fg-mute); }
 .viewer__bar .viewer__toggle { position: absolute; right: 0; width: calc(10rem / 18); padding: 0; opacity: 0; }
 .viewer__bar:hover .viewer__toggle, .viewer__bar .viewer__toggle:focus-visible { opacity: 1; }
+.viewer__bar .ghost { flex: none; }
+.viewer--full { position: fixed; inset: 0; z-index: var(--z-sheet); width: auto; }
+.frame__panel .viewer--full { width: auto; }
+.viewer--full .viewer__bar { height: calc(44rem / 18); padding-left: calc(var(--traffic-lights) + calc(18rem / 18)); }
+.docs-window { height: 100%; }
+.docs-window .viewer { width: 100%; border-left: 0; }
+.viewer--full .viewer__md .prose, .docs-window .viewer__md .prose { max-width: 46rem; margin: 0 auto; }
+.frame-dragging .viewer__frame { pointer-events: none; }
 
 .viewer__md { padding: calc(16rem / 18) calc(20rem / 18); font-size: calc(13.5rem / 18); line-height: 1.5; color: var(--fg); }
 .viewer__md .prose > * { margin: 0 0 calc(10rem / 18); }

@@ -21,6 +21,7 @@ pub mod continuing;
 pub mod credential_source;
 pub mod deliver;
 pub mod dialogs;
+pub mod docs_window;
 pub mod fleet;
 /// The write guardrail (WP-17) — a `PreToolUse` hook per pane, never anything
 /// the delivery path can read (Tier 1.4; `tests/write_guardrail.rs` is the
@@ -227,6 +228,8 @@ pub fn run() {
             fleet::fleet_order,
             fleet::worktree_docs,
             fleet::worktree_doc,
+            docs_window::docs_window_open,
+            docs_window::docs_windows,
             fleet::startup_tasks_get,
             fleet::startup_tasks_set,
             fleet::runs_list,
@@ -250,10 +253,17 @@ pub fn run() {
             launch_spec::fleet_take_pending_launch,
         ])
         .on_window_event(|window, event| {
-            let WindowEvent::CloseRequested { .. } = event else { return };
-            // There is exactly one window, so a close is the close of the whole
-            // application and tearing the fleet down is the only thing it can mean.
-            teardown_fleet(window);
+            // Only the main window's close is the close of the application (D-494).
+            match event {
+                WindowEvent::CloseRequested { .. } if window.label() == "main" => {
+                    docs_window::close_all(window.app_handle());
+                    teardown_fleet(window);
+                }
+                WindowEvent::Destroyed => {
+                    docs_window::on_destroyed(window.app_handle(), window.label());
+                }
+                _ => {}
+            }
         })
         .build(tauri::generate_context!())
         .expect("error while building the fleetor shell")

@@ -69,6 +69,15 @@ export function useTheme(): ThemeControls {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  // The other window switched (D-494).
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) setThemeState(readStoredTheme());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   const setTheme = useCallback((next: Theme) => {
     beginMorph();
     setThemeState(next);

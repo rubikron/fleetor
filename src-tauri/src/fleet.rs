@@ -2374,7 +2374,7 @@ pub fn fleet_order(state: State<'_, FleetState>, action: OrderAction) -> Result<
 }
 
 /// A pane's HTML and Markdown files for the worktree viewer (D-264).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn worktree_docs(
     state: State<'_, FleetState>,
     pane: String,
@@ -2383,7 +2383,7 @@ pub fn worktree_docs(
 }
 
 /// One of those files' text; refused outside the worktree or through a link.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn worktree_doc(
     state: State<'_, FleetState>,
     pane: String,

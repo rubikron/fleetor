@@ -98,6 +98,10 @@ fn advanced_holds_seats_network_limits_and_relogin() {
     assert!(m.contains("docs.rs"), "{m}");
     assert!(!m.contains("chip"), "network is a sentence, no chips:\n{m}");
     assert!(m.contains("failed attempts per task"), "{m}");
+    assert!(
+        m.contains("time h<input class=\"nf__field nf__num mono\" inputMode=\"decimal\" placeholder=\"none\" value=\"\"/>"),
+        "no time limit by default (D-492):\n{m}"
+    );
     assert!(m.contains("Re-check logins"), "{m}");
 }
 
