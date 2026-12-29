@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fleetor: the Fleet view</title>
+<link rel="stylesheet" href="style.css">
+<script src="run.js" defer></script>
+<script src="drafts.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="controls">
+  <div role="group" aria-label="View"><span>View</span><button class="ctl" data-set="draft" data-v="a">Map</button><button class="ctl" data-set="draft" data-v="b">Timeline</button></div>
+  <div role="group" aria-label="Theme"><span>Theme</span><button class="ctl" data-set="theme" data-v="dark">Dark</button><button class="ctl" data-set="theme" data-v="light">Light</button></div>
+</div>
+<div id="root"></div>
+</body>
+</html>

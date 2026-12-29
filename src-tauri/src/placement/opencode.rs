@@ -148,7 +148,7 @@ const NEEDLES: &[Needle] = &[
 fn seat_config(prompt: &str, model: Option<&str>) -> Value {
     let mut root = json!({
         "default_agent": AGENT,
-        "agent": { AGENT: { "description": "FLEETOR seat", "mode": "primary", "prompt": prompt } },
+        "agent": { AGENT: { "description": "fleetor seat", "mode": "primary", "prompt": prompt } },
     });
     if let Some(model) = model {
         root["model"] = json!(model);
@@ -275,14 +275,14 @@ export default {
       try {
         answer = JSON.parse(run.stdout)
       } catch {
-        throw new Error('FLEETOR write guardrail: the guardrail itself failed and refused this call (' +
+        throw new Error('fleetor write guardrail: the guardrail itself failed and refused this call (' +
           (run.error?.message || run.stderr || 'no answer') + '). Tell the operator with `fleet send operator`.')
       }
       const out = answer?.hookSpecificOutput
       if (out?.permissionDecision === 'deny') throw new Error(out.permissionDecisionReason)
       if (PROFILE && tool === 'shell') {
         const command = event.input?.command
-        if (typeof command !== 'string') throw new Error('FLEETOR sandbox: a shell call without a command string is refused.')
+        if (typeof command !== 'string') throw new Error('fleetor sandbox: a shell call without a command string is refused.')
         event.input = { ...event.input, command: [SANDBOX_EXEC, '-f', quote(PROFILE), WRAPPED_SHELL, '-c', quote(command)].join(' ') }
       }
     })
@@ -562,7 +562,7 @@ impl Harness for OpenCode {
         true
     }
 
-    /// The current session's event file, as fLeetor's plugin writes it (D-151).
+    /// The current session's event file, as fleetor's plugin writes it (D-151).
     fn chat_file(&self, source: &crate::context_gauge::TranscriptSource) -> Option<PathBuf> {
         let session = self.session_id(&source.config_dir)?;
         let file = source

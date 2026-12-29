@@ -10,11 +10,11 @@ All three harnesses can be read live enough to render chat, so D-255's reversal 
 |---|---|---|---|---|---|
 | Claude Code 2.1.263–2.1.358 | `<config>/projects/<slug>/<session>.jsonl` | one content block per line | one block (median ~2 s) | at call | no (looks like a slow tool) |
 | codex 0.153.4–0.167.0 | rollout named by `state_5.sqlite` | one completed item per line | one item (median ~1–2 s) | at finish (a "running" card from `custom_tool_call`) | approvals never occur (`approval_policy = "never"`) |
-| opencode 2.2.5 | `<config>/sessions/ses_<id>.jsonl` (fLeetor's plugin) | one event per line | one block (median 0.2–0.9 s) | at announce, live status | none expected (`permission "*": allow`) |
+| opencode 2.2.5 | `<config>/sessions/ses_<id>.jsonl` (fleetor's plugin) | one event per line | one block (median 0.2–0.9 s) | at announce, live status | none expected (`permission "*": allow`) |
 
 **Shared reader shape.** Tail one file per pane by byte offset, consume only up to the last newline, ignore unknown record types, and normalise each harness's records into one chat item list (user, fleet message, assistant text, tool card, divider, error). Poll about every 500 ms while a chat view is open. Each harness needs its own parser; pin fixtures per vendor version, since all three formats are vendor-internal.
 
-**Fleet messages vs typed input.** In all three, fLeetor's messages are recognisable only by the `[fleet · <from>] ` / `[fleet · <from> → all] ` prefix (`fleetor-core/src/message.rs`). Several can arrive joined by a blank line in one record (`deliver.rs` `SEPARATOR`), so split on each header. `[fleet · operator]` is the operator through the composer; unframed text is the operator typing in the TUI. Typed text that imitates the prefix cannot be told apart. The brief is never a user record in any harness.
+**Fleet messages vs typed input.** In all three, fleetor's messages are recognisable only by the `[fleet · <from>] ` / `[fleet · <from> → all] ` prefix (`fleetor-core/src/message.rs`). Several can arrive joined by a blank line in one record (`deliver.rs` `SEPARATOR`), so split on each header. `[fleet · operator]` is the operator through the composer; unframed text is the operator typing in the TUI. Typed text that imitates the prefix cannot be told apart. The brief is never a user record in any harness.
 
 **Waiting states.** No harness records "waiting on the operator". What chat can show: errors that are recorded (Claude Code `authentication_failed` / 401, opencode `session.step.failed` with `provider.*-limit`), Claude Code's `AskUserQuestion` call and its input, and a tool or turn with no update for a while. That last case should read "no update for N s, see Terminal", not "waiting for you", because a long tool looks the same. An explicit signal for Claude Code permission prompts would need a seeded hook (below).
 
@@ -61,7 +61,7 @@ One JSON object per line; one assistant line holds one content block; lines of o
 | Usage limit | `error:"rate_limit"` / 429 expected by the code; none in the sample (unverified) |
 | Trust dialog | pre-empted by `json_seed.rs` |
 
-- fLeetor seeds only a `PreToolUse` hook. A `PermissionRequest` or `Notification` (`permission_prompt`) hook could write a marker file, cleared on the next tool result; its behaviour under `--permission-mode auto` is unverified.
+- fleetor seeds only a `PreToolUse` hook. A `PermissionRequest` or `Notification` (`permission_prompt`) hook could write a marker file, cleared on the next tool result; its behaviour under `--permission-mode auto` is unverified.
 - `<config>/sessions/<pid>.json` has a `status` (`busy`, `idle`, `shell` seen outside the fleet); whether it reports a prompt is unverified and might remove the need for a hook.
 
 ### Reader
@@ -96,7 +96,7 @@ Each line is `{timestamp, ordinal, type, payload, metadata?}`; `ordinal` was gap
 ### Liveness
 - One line per completed item; no streaming, no `item_started`. Line time equals the item's completion time.
 - Call → output: median 0.17 s, p90 2.0 s, max 30 s. Before a call nothing is written while the model generates: median 1.9 s, p90 5.5 s, max 67 s. Before an agent message: median 1.1 s.
-- fLeetor send → `UserMessage` record (486 matched): median 0.29 s, p90 11 s; the tail is presumably messages queued during a turn (unverified).
+- fleetor send → `UserMessage` record (486 matched): median 0.29 s, p90 11 s; the tail is presumably messages queued during a turn (unverified).
 - No partial last line in 31 files; flush timing itself is unverified, so consume complete lines only.
 
 ### Waiting states
@@ -114,7 +114,7 @@ Each line is `{timestamp, ordinal, type, payload, metadata?}`; `ordinal` was gap
 Measured on 18 event files and the vendor db (read-only), opencode 2.2.5.
 
 ### Where
-- Live source: `<pane config dir>/sessions/ses_<id>.jsonl`, appended by fLeetor's `fleetor-sessions.js` plugin (`SESSIONS_PLUGIN`, `placement/opencode.rs`, D-151), durable events only. `<pane config dir>/current.json` names the current session.
+- Live source: `<pane config dir>/sessions/ses_<id>.jsonl`, appended by fleetor's `fleetor-sessions.js` plugin (`SESSIONS_PLUGIN`, `placement/opencode.rs`, D-151), durable events only. `<pane config dir>/current.json` names the current session.
 - The archive's `transcripts/<seat>/ses_*.jsonl` is a plain copy (`walk_transcripts`, `runs.rs`), so one reader serves both.
 - The vendor db (`~/.local/share/opencode/opencode.db`) also holds fleet sessions but is shared with the operator's own sessions and login tables: do not read it.
 - Reuse: `Harness::session_id` (reads `current.json`), `spec().transcript`, `runs::transcript_files_for`; `read_actions` parses the same events but re-reads whole files.
@@ -134,7 +134,7 @@ Envelope: `id`, `type`, `created` (ms), `data`, `durable.{seq,…}`. `seq` can s
 | Tool done / error | `session.tool.success` / `.failed` | `data.content[].text`; `data.error.{type,message}` |
 
 - State comes from the last event per `data.id`; there is no status field. Hide `session.instructions.updated`.
-- Unframed text is the operator typing, except fLeetor's `Your context was just compacted. Carry forward: …` (`command.rs`).
+- Unframed text is the operator typing, except fleetor's `Your context was just compacted. Carry forward: …` (`command.rs`).
 - Compaction events: none in the sample (unverified).
 
 ### Liveness
@@ -155,4 +155,4 @@ Envelope: `id`, `type`, `created` (ms), `data`, `durable.{seq,…}`. `seq` can s
 Live runs, one tiny turn each, record shapes only.
 
 - **codex 0.167.0** (`gpt-6-luna`). `/clear` opens a new rollout, which the state db names. `chat_file` follows it, and the chat page resets. `/compact` writes a top-level `compacted` record (`replacement_history` and other fields), then `event_msg` `item_completed` with `item.type = "ContextCompaction"` and only an `id`. The reader turns that item into a "Context compacted" divider.
-- **opencode 2.2.5**. `/new` creates a new session file starting with `session.created`, and `current.json` switches to it, so the chat page resets. `/compact` writes `session.inbox.enqueued` with `item.type = "compaction"` and an empty payload, then `session.compaction.started` (`reason: manual`). The run ended in `session.compaction.failed` with the `provider.quota` error. Both the Go and the free models were out of quota, so a successful run was not observed. Its event, `session.compaction.ended`, is named in the binary next to `started`, `delta` and `failed`. The reader shows `ended` as the divider and `failed` as an error. It skips the empty item and fLeetor's carry-forward text, so a divider is not drawn twice.
+- **opencode 2.2.5**. `/new` creates a new session file starting with `session.created`, and `current.json` switches to it, so the chat page resets. `/compact` writes `session.inbox.enqueued` with `item.type = "compaction"` and an empty payload, then `session.compaction.started` (`reason: manual`). The run ended in `session.compaction.failed` with the `provider.quota` error. Both the Go and the free models were out of quota, so a successful run was not observed. Its event, `session.compaction.ended`, is named in the binary next to `started`, `delta` and `failed`. The reader shows `ended` as the divider and `failed` as an error. It skips the empty item and fleetor's carry-forward text, so a divider is not drawn twice.

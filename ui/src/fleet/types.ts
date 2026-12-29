@@ -20,10 +20,6 @@ export const OPERATOR: PaneId = "operator";
 
 export const WORKER_SLOTS = [1, 2, 3, 4] as const;
 
-/// The most worker seats a fleet may hold (D-247); `SEAT_CEILING` in `pane.rs`.
-export const SEAT_CEILING = 8;
-export const CEILING_SLOTS: readonly number[] = Array.from({ length: SEAT_CEILING }, (_, i) => i + 1);
-
 export function workerPane(slot: number): PaneId {
   return `worker-${slot}`;
 }
@@ -98,10 +94,10 @@ export function canTakeASeat(harness: HarnessOffer): boolean {
 /// **There is no field for a credential, and there is no control that would fill
 /// one.** Each vendor's login writes where that vendor reads — a keychain entry for
 /// one, a file inside its own configuration directory for another — so a token
-/// pasted into FLEETOR would land somewhere nobody reads. The operator runs the
+/// pasted into fleetor would land somewhere nobody reads. The operator runs the
 /// command; the vendor writes its own credential; Re-check logins picks it up.
 export interface LoginHelp {
-  /// Why the operator rather than FLEETOR is the one who has to act.
+  /// Why the operator rather than fleetor is the one who has to act.
   sentence: string;
   /// What to type. Null when no command would help — the shape whose fix is a
   /// variable, and the one that is already working.
@@ -225,7 +221,7 @@ export interface StartVerdict {
   cost: CostLine[];
   fallbacks: ModelFallback[];
   /// **How many seats are about to spend the operator's plan** (C75), as one
-  /// sentence, or `null` when none are. A count rather than a flag: FLEETOR
+  /// sentence, or `null` when none are. A count rather than a flag: fleetor
   /// applies no per-pane budget, so the number is the thing to weigh.
   plan_seats: string | null;
 }
@@ -612,6 +608,8 @@ export interface StageFact {
   known: boolean;
   in_integration: boolean | null;
   in_trunk: boolean | null;
+  integration_at?: number | null;
+  trunk_at?: number | null;
 }
 
 export function isMessage(event: FleetEvent): event is MessageEvent {
@@ -652,7 +650,7 @@ export interface Reattach extends BootSnapshot {
 /// `null` as an epoch date would date every empty run to 1970.
 export interface RunRecord {
   id: string;
-  /// fLeetor's clone the run's fleet lived in (D-362); absent before it (D-447).
+  /// fleetor's clone the run's fleet lived in (D-362); absent before it (D-447).
   clone?: string;
   label: string;
   target?: string;
@@ -702,6 +700,10 @@ export interface FleetConfig {
   /// Uncommitted changes the fleet's clone will not carry (D-362).
   dirty: number;
   head: string | null;
+  /// Whether Start must first make a repository or a commit there (D-504).
+  repo: "ready" | "none" | "empty";
+  /// The folder picked, when the fleet works on the whole repository around it (D-504).
+  part: string | null;
 }
 
 /// A read-only estimate of how much of a pane's context window is in use,

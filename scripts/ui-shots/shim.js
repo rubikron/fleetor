@@ -22,6 +22,23 @@ document.addEventListener("DOMContentLoaded", () => {
     fx.attention = fx.attention.map((a) => (a.state === "rate-limited" ? { pane: a.pane, state: "working" } : a));
   }
 
+  // `view=fleet`: the Fleet view's sample runs (D-499). `fleet=w3|w20|early` picks one;
+  // `cut=<s>` ends the run there, so the view is live at that second.
+  const run = view === "fleet" ? fx.fleet[q.get("fleet") || "sample"] : null;
+  if (run) {
+    const when = new Map([...run.activity.messages, ...run.activity.stamps].map((r) => [r.seq, r.at]));
+    const end = q.get("cut") ? run.start + Number(q.get("cut")) * 1000 : Infinity;
+    run.feed = run.feed.filter((e) => when.get(e.seq) <= end);
+    run.chain = run.chain.filter((e) => e.at <= end);
+    run.activity.attention = run.activity.attention.filter((c) => c.ts <= end);
+    if (end < Infinity) fx.now = end;
+    // `ask=long`: the open question in long words.
+    if (q.get("ask") === "long")
+      for (const e of run.feed)
+        if (e.type === "message" && e.to === "operator")
+          e.body = "If a guest makes an account later, should their older guest orders show up in it? This is a privacy choice: anyone who can read the inbox of a shared family address could then see every order placed with it, including gifts, and the support team has no way to split them again. ".repeat(2);
+  }
+
   const RealDate = Date;
   class FixedDate extends RealDate {
     constructor(...a) {
@@ -37,6 +54,8 @@ document.addEventListener("DOMContentLoaded", () => {
   try {
     localStorage.setItem("fleetor:theme", JSON.stringify(theme));
     localStorage.removeItem("fleetor:window-state");
+    // `sb=200`: the sidebar at that width
+    if (q.get("sb")) localStorage.setItem("fleetor:frame", JSON.stringify({ sb: Number(q.get("sb")) }));
   } catch (e) {}
 
   const unstubbed = new Set();
@@ -82,7 +101,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const answers = {
     fleet_config: () => fx.config,
     fleet_next_config: () =>
-      nf === "nofolder" ? { ...fx.config, target: "", target_path: "", branch: "", head: null } : nf ? { ...fx.config, dirty: 2, head: "a1b2c3d" } : fx.config,
+      nf === "nofolder" ? { ...fx.config, target: "", target_path: "", branch: "", head: null } : nf === "part" ? { ...fx.config, part: "apps/web", dirty: 0, head: "a1b2c3d" } : nf === "norepo" || nf === "nocommit" ? { ...fx.config, head: null, dirty: 0, repo: nf === "norepo" ? "none" : "empty" } : nf ? { ...fx.config, dirty: 2, head: "a1b2c3d" } : fx.config,
     fleet_gate: () => gate(),
     fleet_gate_limits: () => ({ spend_usd: 25, time_min: null, attempts: 3 }),
     fleet_set_seats: (a) => (a && a.seats ? { ...gate(), seats: a.seats } : gate()),
@@ -317,6 +336,106 @@ document.addEventListener("DOMContentLoaded", () => {
     },
   };
 
+  // The order's page (D-503). The format is `crates/fleetor-core/src/order_page.rs`; this
+  // writes it for the sample orders only.
+  const pageOf = ({ intent, body }) => {
+    const l = body.limits || {};
+    const check = (c, pad) => (c ? "\n" + pad + "- Check: `" + c + "`" : "");
+    const part = (name, text) => "\n\n## " + name + "\n\n" + text;
+    return "# " + (intent.purpose || "") + part("Done when", intent.end_state || "") + part("Check", body.check ? "`" + body.check + "`" : "") + part("Situation", body.situation || "")
+      + part("Assumptions", (body.assumptions || []).map((a) => "- " + a.text + check(a.check, "  ")).join("\n") || "- ")
+      + part("Approach", body.approach || "")
+      + part("Blocks", (body.blocks || []).map((b, i) => i + 1 + ". " + b.outcome + check(b.check, "   ") + (b.kill ? "\n   - Kill: " + b.kill : "")).join("\n") || "1. ")
+      + part("Predicted result", body.predicted || "")
+      + part("Limits", "- Spend: " + (l.spend_usd ? "$" + l.spend_usd : "") + "\n- Time: " + (l.time_min ? l.time_min + " min" : "") + "\n- Attempts: " + (l.attempts ? l.attempts + " per block" : ""))
+      + part("What needs you", (body.triggers || []).map((t) => "- " + t).join("\n") || "- ") + "\n";
+  };
+  // `editfail=<why>`: the hub refuses the operator's page. `orchdraft=1`: orch drafts
+  // again once the operator has typed.
+  const ordered = { rev: 1, page: null, orch: false };
+  const paged = (serve) => (a) => {
+    if (a?.action.action === "edit") {
+      window.__calls.push(["order", "edit", a.action.text]);
+      if (q.get("editfail")) throw q.get("editfail");
+      if (a.action.revision !== ordered.rev) throw "the order changed since this page was read";
+      ordered.rev++;
+      ordered.page = a.action.text;
+    }
+    let o = serve(a);
+    if (ordered.orch) o = { ...o, draft: o.draft + 1, body: { ...o.body, situation: o.body.situation + " Two of them page on the server." } };
+    return { ...o, revision: ordered.rev, page: ordered.page ?? pageOf(o) };
+  };
+
+  // `savedoc=changed|fail`: a Markdown file changed under the typing, or can't be written (D-502).
+  const typed = {};
+  const readDoc = answers.worktree_doc;
+  Object.assign(answers, {
+    window_unsaved: () => null,
+    worktree_doc: (a) => typed[a.path] ?? readDoc(a),
+    worktree_doc_save: (a) => {
+      window.__calls.push(["save", a.path, a.text]);
+      if (q.get("savedoc") === "fail") throw a.path + ": Permission denied (os error 13)";
+      typed[a.path] = q.get("savedoc") === "changed" ? a.base + "\nThe agent added this.\n" : a.text;
+      return q.get("savedoc") === "changed" ? "changed" : "saved";
+    },
+  });
+
+  // What the app sent, for the interaction checks to read.
+  window.__calls = [];
+  if (run) {
+    let seq = 100000;
+    const path = `/Users/demo/projects/${run.project}`;
+    const last = {};
+    for (const c of run.activity.attention) last[c.pane] = c.word;
+    let order = q.get("order") === "draft"
+      ? { status: "drafting", draft: 1, drafted_at: fx.now, approved: null, intent: { purpose: "Guest checkout", end_state: "A shopper buys without an account." }, body: { check: "npm run test:checkout", blocks: [] }, standing_orders: [], amendments: [] }
+      : { status: "approved", draft: 1, drafted_at: run.start, approved: { draft: 1, at: run.start }, intent: { purpose: run.title, end_state: run.title }, body: { blocks: [] }, standing_orders: [], amendments: [] };
+    Object.assign(answers, {
+      fleet_config: () => ({ ...fx.config, target: run.project, target_path: path }),
+      runs_list: () => (launched ? [{ ...fx.runs.find((r) => r.state === "running"), label: run.title, target: path, started_ms: run.start }] : fx.runs.filter((r) => r.state !== "running")),
+      fleet_launch: () => {
+        setTimeout(() => {
+          for (const e of run.feed) emit("fleet://event", e);
+          for (const e of run.chain) emit("fleet://task", e);
+        }, 50);
+        launched = true;
+        return { latest_seq: 0, off: [], seats: run.seats };
+      },
+      fleet_tasks: () => ({ live: launched, target: path, run: "fleet-sample", lineage: "fleet-sample", events: launched ? run.chain : [] }),
+      fleet_activity: () => run.activity,
+      fleet_stage_git: (a) => run.stageGit.filter((f) => (a.commits || []).includes(f.commit) && f.integration_at <= fx.now),
+      fleet_attention: () => Object.entries(last).map(([pane, state]) => ({ pane, state: q.get("permission") === pane ? "permission" : state })),
+      fleet_plan_usage: () => [],
+      needs_you_open: () => (q.get("limit") ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: null, choices: [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: fx.now }]
+        : q.get("choices") ? [{ key: "assumption:1", kind: "trigger", seat: "worker-2", text: "Assumption broke: the CSV library isn't in the bundle", ask: "from worker-2 · allow adding papaparse?", choices: [{ id: "allow", label: "Allow" }, { id: "reply", label: "Reply" }], link: null, raised_ms: fx.now }]
+        : []),
+      needs_you_resolve: (a) => {
+        window.__calls.push(["resolve", a.key, a.choice, a.note]);
+        setTimeout(() => emit("fleet://needs-you", []), 10);
+        return null;
+      },
+      fleet_order: (a) => {
+        if (a.action.action !== "show") window.__calls.push(["order", a.action.action, a.action.draft]);
+        if (a.action.action === "approve") order = { ...order, status: "approved", approved: { draft: 1, at: fx.now } };
+        return order;
+      },
+      // As the hub does: an accepted or refused message is logged either way.
+      fleet_send: ({ target, text }) => {
+        window.__calls.push(["send", target, text]);
+        const accepted = !window.__sendFails && !q.get("sendfail");
+        const id = ++seq;
+        run.activity.messages.push({ seq: id, at: fx.now, from: "operator", to: target });
+        setTimeout(() => emit("fleet://event", { seq: id, type: "message", id: `op${id}`, from: "operator", to: target, body: text, accepted }), 20);
+        return { outcome: accepted ? "accepted" : "undelivered", id: "x", detail: accepted ? undefined : `${target} is not running` };
+      },
+    });
+    try {
+      localStorage.setItem("fleetor:fleet-view", q.get("draft") === "b" ? "timeline" : "map");
+      localStorage.removeItem("fleetor:frame");
+      localStorage.removeItem("fleetor:zoom");
+    } catch (e) {}
+  }
+
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
   window.__TAURI_INTERNALS__ = {
     metadata: {
@@ -346,6 +465,8 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     },
   };
+
+  answers.fleet_order = paged(answers.fleet_order);
 
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const until = async (find, what) => {
@@ -503,7 +624,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const want = q.get("seatpane") || "worker-1";
         (await until(() => [...document.querySelectorAll(".ctab")].find((e) => e.textContent.trim().startsWith(want)), "the seat tab " + want)).click();
       }
-      else if (rail !== "terminals") {
+      else if (rail !== "terminals" && rail !== "fleet") {
         const tab = await until(() => byText(".side__text", RAIL[rail])?.closest(".side__row"), "sidebar " + rail);
         tab.click();
       }
@@ -563,6 +684,24 @@ document.addEventListener("DOMContentLoaded", () => {
         await until(() => document.querySelector(".task-row--goal"), "the By goal rows");
         (await until(() => document.querySelector(".task-row:not(.task-row--goal)"), "a task row")).click();
         await until(() => document.querySelector(".tasks-view:not(.tasks-view--list)"), "the task page");
+      }
+    }
+    if (run) {
+      // `tab=orch` stays on the seat tabs, for the sidebar miniature alone.
+      await wait(800);
+      if (q.get("tab") !== "orch") (await until(() => byText(".ctab", "Fleet"), "the Fleet tab")).click();
+      if (q.get("t")) {
+        const range = await until(() => document.querySelector(".fl-transport input[type=range]"), "the scrubber");
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(range, q.get("t"));
+        range.dispatchEvent(new Event("input", { bubbles: true }));
+        range.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      if (q.get("whole")) (await until(() => byText(".fl-tlbar .fl-ctl", "Whole run"), "Whole run")).click();
+      // `pick=worker-3`: that seat selected.
+      if (q.get("pick")) (await until(() => document.querySelector(`.fl-seat[data-seat="${q.get("pick")}"]`) || byText(".fl-lname b", q.get("pick")), "the seat")).click();
+      for (let i = 0; i < Number(q.get("zoomin") || 0); i++) {
+        await wait(100);
+        document.querySelector('[aria-label="Zoom in"]').click();
       }
     }
     if (q.get("focus")) {
@@ -625,6 +764,15 @@ document.addEventListener("DOMContentLoaded", () => {
       await wait(300);
     }
     if (q.get("ptab")) (await until(() => byText(".ptab", q.get("ptab")) || [...document.querySelectorAll(".ptab")].find((e) => e.textContent.startsWith(q.get("ptab"))), "the panel tab " + q.get("ptab"))).click();
+    // `after=<text>&write=<text>`: the operator types in the shown document (D-502, D-503).
+    if (q.get("write") !== null) {
+      await typeAfter(q.get("after"), q.get("write"));
+      if (q.get("orchdraft")) {
+        Object.assign(ordered, { rev: ordered.rev + 1, orch: true });
+        emit("fleet://event", { type: "order-drafted" });
+      }
+      await wait(1200);
+    }
     if (q.get("shelveask")) (await until(() => byText(".order__foot button", "Shelve"), "Shelve")).click();
     if (q.get("btab")) (await until(() => byText(".btab", q.get("btab")), "the strip tab " + q.get("btab"))).click();
     if (q.get("fold")) (await until(() => document.querySelector(".btabs .ghost"), "the fold chevron")).click();
@@ -634,8 +782,26 @@ document.addEventListener("DOMContentLoaded", () => {
     if (unstubbed.size) console.error("SHOT-FAILED unstubbed " + [...unstubbed].join(","));
     else console.log("SHOT-READY");
   }
+  // Puts the cursor after `after` in the Markdown editor and types `text` there.
+  async function typeAfter(after, text) {
+    const box = await until(() => document.querySelector(".md-editor .cm-content"), "the Markdown editor");
+    box.focus();
+    const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode()); ) {
+      const at = n.data.indexOf(after);
+      if (at < 0) continue;
+      getSelection().collapse(n, at + after.length);
+      await wait(100);
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", text);
+      box.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+      return wait(100);
+    }
+    throw new Error("no text " + after + " in the editor");
+  }
   window.addEventListener("DOMContentLoaded", () => {
-    document.head.insertAdjacentHTML("beforeend", "<style>html, html * { pointer-events: none !important; }</style>");
+    // `interact=1`: a script drives the page, so the pointer reaches it.
+    if (!q.get("interact")) document.head.insertAdjacentHTML("beforeend", "<style>html, html * { pointer-events: none !important; }</style>");
     return drive().catch((e) => console.error("SHOT-FAILED " + e.message));
   });
 })();

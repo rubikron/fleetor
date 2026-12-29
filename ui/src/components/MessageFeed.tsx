@@ -233,7 +233,7 @@ export function MessageFeed({
           surfaces are a footer to it, not a second column competing with it.
           Both stay mounted — an inbox that appeared only when it had something
           would be attention machinery wearing a layout's clothes. */}
-      {!readOnly && <OperatorInbox messages={mine} />}
+      {!readOnly && <OperatorInbox messages={mine} all={messages} />}
       {!readOnly && <OperatorComposer replyTo={replyTo} roster={roster} />}
     </div>
   );

@@ -6,7 +6,6 @@ import { fetchNextConfig, gateHosts, gateLimits, newTarget, pickTarget, workerHo
 import {
   DEFAULT_YOUR_LOGIN,
   ORCH,
-  SEAT_CEILING,
   canTakeASeat,
   workerPane,
   type FleetConfig,
@@ -29,7 +28,7 @@ const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eig
 /// What Start does, in the operator's words (D-361, D-362, D-110).
 export function startLine(workers: number): string {
   const n = COUNT[workers] ?? String(workers);
-  return `Orch and ${n} worker${workers === 1 ? "" : "s"} start in their own clone of this folder. orch adds or suspends seats as the work needs, up to ${SEAT_CEILING}. Nobody acts until you message orch.`;
+  return `Orch and ${n} worker${workers === 1 ? "" : "s"} start in their own clone of this folder. orch adds or suspends seats as the work needs. Nobody acts until you message orch.`;
 }
 
 /// "a", "a and b", "a, b and c".
@@ -392,7 +391,7 @@ export function NewFleetDialog({
         ) : folder ? (
           <p className="nf__under mono">
             <span className="nf__path">{`${shortPath(folder)} `}</span>
-            {[config?.branch, config?.head]
+            {(config?.repo === "ready" ? [config.branch, config.head] : [])
               .filter(Boolean)
               .map((part, i) => (
                 <span key={part} className="nf__fixed">
@@ -437,7 +436,7 @@ export function NewFleetDialog({
                 −
               </button>
               <b>{workers}</b>
-              <button aria-label="one more worker" disabled={workers >= SEAT_CEILING} onClick={() => pickers.setWorkerCount(workers + 1)}>
+              <button aria-label="one more worker" onClick={() => pickers.setWorkerCount(workers + 1)}>
                 +
               </button>
             </span>
@@ -523,7 +522,22 @@ export function NewFleetDialog({
         </div>
       )}
 
-      {config && folder && !folderError && !launching && config.dirty > 0 && (
+      {config && folder && !folderError && !launching && config.part && (
+        <p className="nf__dirty">
+          <code>{config.part}</code> is part of the {config.target} repository, so the fleet works on all of it.
+        </p>
+      )}
+
+      {config && folder && !folderError && !launching && config.repo !== "ready" && (
+        <p className="nf__dirty">
+          {config.repo === "none"
+            ? "This folder isn't a git repository yet. Starting creates one here and commits its files, so the fleet has a commit to start from."
+            : "This repository has no commits yet. Starting commits its files, so the fleet has a commit to start from."}{" "}
+          Files that look like secrets, such as <code>.env</code>, are left out.
+        </p>
+      )}
+
+      {config && folder && !folderError && !launching && config.repo === "ready" && config.dirty > 0 && (
         <p className="nf__dirty">
           This folder has {config.dirty} uncommitted change{config.dirty === 1 ? "" : "s"}. The fleet starts from your last commit
           {config.head ? (

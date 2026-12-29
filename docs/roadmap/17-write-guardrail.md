@@ -7,7 +7,7 @@ settings, not words a pane is told
 
 ## Outcome
 
-A fleet pointed at FLEETOR's own source can no longer wander out of its own
+A fleet pointed at fleetor's own source can no longer wander out of its own
 worktree by accident. Each pane runs with a `PreToolUse` hook that refuses a tool
 call which would write outside its own roots, tells the pane which path and which
 rule so it can correct itself, and puts every attempt on the operator's Activity

@@ -155,6 +155,25 @@ pub struct OrderView {
     /// Not filled by [`fold`]; the caller sets it.
     pub standing_orders: Vec<StandingOrder>,
     pub amendments: Vec<Amendment>,
+    /// The log's number for the newest order event. The hub sets it.
+    #[serde(default)]
+    pub revision: i64,
+    /// The order as the operator's page (D-503). The hub sets it, for the operator only.
+    #[serde(default)]
+    pub page: String,
+}
+
+/// Is this one of the events [`fold`] reads?
+pub fn is_order_event(event: &FleetEvent) -> bool {
+    matches!(
+        event,
+        FleetEvent::OrderDrafted { .. }
+            | FleetEvent::OrderIntent { .. }
+            | FleetEvent::OrderApproved { .. }
+            | FleetEvent::OrderShelved { .. }
+            | FleetEvent::OrderAmended { .. }
+            | FleetEvent::OrderAmendmentDecided { .. }
+    )
 }
 
 #[derive(Deserialize)]

@@ -297,7 +297,7 @@ impl Hub {
             Op::Broadcast { text } => self.broadcast(from, text).await,
             Op::Reply { text } => self.reply(from, text).await,
             Op::Cmd { to, command, why } => self.cmd(from, to, command, why).await,
-            Op::Task { action } => self.task(from, action),
+            Op::Task { action } => self.task_and_tell(from, action).await,
             Op::Handoff { built, evidence, open, goal } => {
                 self.handoff(from, built, evidence, open, goal)
             }
@@ -513,6 +513,24 @@ impl Hub {
     /// Not `async`: task operations wait on the app for nothing. The one thing
     /// they tell it is a needs-you change, after the append (D-330). A failed
     /// append fails the op, because the store is the deliverable.
+    /// A board change, then one line to orch when a worker made it (D-501). Workers
+    /// are told nothing: they read the board. The line is no reply target, or it
+    /// would redirect orch's next `fleet reply` away from whoever asked it something.
+    async fn task_and_tell(&self, from: PaneId, action: TaskAction) -> OpResult {
+        let told = matches!(from, PaneId::Worker(_)).then(|| action.clone());
+        let result = self.task(from, action);
+        let (Some(action), OpResult::Recorded { record_id }) = (told, &result) else {
+            return result;
+        };
+        let record = record_id.parse().ok().and_then(|n| self.tasks.as_ref()?.record(n));
+        if let Some(text) = record.and_then(|record| board_update(&action, &record)) {
+            let msg = Message::direct(from, PaneId::Orch, text);
+            let outcome = self.ask_app(PaneId::Orch, msg.framed()).await;
+            self.emit(msg.into_event(outcome.accepted, outcome.detail));
+        }
+        result
+    }
+
     fn task(&self, from: PaneId, action: TaskAction) -> OpResult {
         let Some(side) = &self.tasks else {
             return OpResult::Error { message: NO_TASK_STORE.to_string() };
@@ -986,6 +1004,10 @@ impl TaskSide {
         }
     }
 
+    fn record(&self, number: u64) -> Option<TaskRecord> {
+        find(&self.board().ok()?, number).ok().cloned()
+    }
+
     fn reply(&self, tasks: Vec<TaskRecord>) -> OpResult {
         OpResult::Board { tasks, lineage: Some(self.ctx.lineage.clone()) }
     }
@@ -1028,6 +1050,56 @@ impl TaskSide {
                 format!("the task store could not be written to, so nothing was recorded: {e}")
             })
     }
+}
+
+/// What orch is told when a worker changes the board. Comments change neither
+/// status nor owner, and `fleet done` sends its own line.
+fn board_update(action: &TaskAction, record: &TaskRecord) -> Option<String> {
+    let task = format!("{} {}", record.number, record.block.outcome.trim());
+    let with = |what: String, why: Option<&str>| match why.map(str::trim) {
+        Some(why) if !why.is_empty() => format!("{what} — {why}"),
+        _ => what,
+    };
+    let text = match action {
+        TaskAction::Take { files, approach, out, .. } => {
+            let mut text = format!("claimed {task}");
+            if let Some(approach) = approach {
+                text.push_str(&format!("\napproach: {}", approach.trim()));
+            }
+            if !files.is_empty() {
+                text.push_str(&format!("\nfiles: {}", files.join(", ")));
+            }
+            if let Some(out) = out {
+                text.push_str(&format!(" · not touching: {}", out.trim()));
+            }
+            text
+        }
+        TaskAction::Post { .. } => match record.block.parent {
+            Some(goal) => format!("posted {task} (under {goal})"),
+            None => format!("posted {task}"),
+        },
+        TaskAction::Update { status: TaskStatus::InProgress, note, .. } => {
+            with(format!("claimed {task}"), note.as_deref())
+        }
+        TaskAction::Update { status, note, .. } => {
+            with(format!("marked {status}: {task}"), note.as_deref())
+        }
+        TaskAction::Edit { .. } => format!("edited {task}"),
+        TaskAction::Flag { reason, .. } => {
+            with(format!("flagged as not worth doing: {task}"), Some(reason))
+        }
+        TaskAction::Remove { reason, .. } => with(format!("removed {task}"), Some(reason)),
+        TaskAction::Restore { reason, .. } => with(format!("restored {task}"), reason.as_deref()),
+        TaskAction::Release { why, left, killed, .. } => {
+            let kill = if *killed { " (its kill criterion tripped)" } else { "" };
+            format!("released {task}{kill} — {} · left: {}", why.trim(), left.trim())
+        }
+        TaskAction::Comment { .. }
+        | TaskAction::Receipt { .. }
+        | TaskAction::Show { .. }
+        | TaskAction::List => return None,
+    };
+    Some(format!("[board] {text}"))
 }
 
 fn kill_item(from: PaneId, task: u64, why: &str) -> Item {

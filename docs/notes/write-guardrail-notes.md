@@ -233,7 +233,7 @@ panes reaching for `/tmp` constantly, it is one `allow = /tmp` line in
 ## The refusal a pane actually sees
 
 ```
-FLEETOR write guardrail: this would write outside worker-1's own workspace.
+fleetor write guardrail: this would write outside worker-1's own workspace.
 
   /Users/me/harness/fleetor/NOTES.md -> /Users/me/harness/fleetor/NOTES.md
       refused: outside every root worker-1 may write to.

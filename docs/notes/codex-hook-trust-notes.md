@@ -210,7 +210,7 @@ enumerates `system | project | mdm | session_flags | plugin | cloud_requirements
 cloud_managed_config | legacy_managed_config_file | legacy_managed_config_mdm`, and the
 requirements layers this build reads are `/etc/codex/requirements.toml` (absent on this
 machine, root-owned), macOS MDM managed preferences, and cloud. All three are **machine-global
-and not writable by FLEETOR**, which places panes as the operator with no `sudo`.
+and not writable by fleetor**, which places panes as the operator with no `sudo`.
 
 That disqualifies it before the measurement even matters: the guardrail's command line carries
 the **pane id and that pane's own roots**, so one machine-global managed hooks directory cannot
@@ -256,7 +256,7 @@ have been a broken instrument.
 
 ## What ships
 
-`--dangerously-bypass-hook-trust`, in argv, **on a seat FLEETOR drives only**, and only because
+`--dangerously-bypass-hook-trust`, in argv, **on a seat fleetor drives only**, and only because
 `install_guardrail` replaces a fenced pane's **whole `hooks` table** first — every event, since
 the flag does not distinguish between them, plus the inherited `hooks.state` record. The
 vendor's own help for the flag reads *"Intended only for automation that already vets hook
@@ -265,7 +265,7 @@ sources."* Owning the table is what vetting means here.
 ## The instrument grew one mode
 
 `hook_probe.py --fleet-seeded --home H --cwd W --outside O --binary B [--arg A]...` drives a
-`CODEX_HOME` that **FLEETOR seeded**, with the argv `Harness::command_args` composed, and prints
+`CODEX_HOME` that **fleetor seeded**, with the argv `Harness::command_args` composed, and prints
 one JSON reading. The seeded `config.toml` is used **byte for byte**: the loopback provider and
 the sandbox relaxation are `-c` session flags, a higher layer than the document under test.
 `src-tauri/tests/vendor_binary_tier.rs::a_fleet_seeded_codex_worker_is_refused_a_write_outside_its_worktree`

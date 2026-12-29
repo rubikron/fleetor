@@ -1,8 +1,8 @@
-# FLEETOR
+# fleetor
 
 *(working name)*
 
-A local desktop app that runs a fleet of agent terminals on a git repository you already have, and lets them talk to each other. One terminal is the orchestrator, `orch`; the rest are workers, three to start and up to eight. Every seat is the vendor's own interactive CLI (`claude`, `codex` or `opencode`) running on the plan you are already logged into, so chat, plan mode, skills and slash commands all work.
+A local desktop app that runs a fleet of agent terminals on a git repository you already have, and lets them talk to each other. One terminal is the orchestrator, `orch`; the rest are workers, three to start and as many as the work needs. Every seat is the vendor's own interactive CLI (`claude`, `codex` or `opencode`) running on the plan you are already logged into, so chat, plan mode, skills and slash commands all work.
 
 The agents coordinate through one command:
 
@@ -24,9 +24,9 @@ Those are all eleven verbs. A message is typed straight into the target terminal
 
 ## A run, start to finish
 
-1. **Start.** Choose a folder. The first screen shows the fleet in one line: orch, three workers, and the harness and model each one runs. Click "change" to set the seats, the number of workers (1 to 8), extra network hosts and the run's limits (by default $25 and 3 failed attempts per task, with no time limit). Start clones the folder into `~/.fleetor/projects/<repo>/`. Every branch and worktree the fleet makes lives in that clone, and your folder is not touched until you land (D-362). Nothing is sent at Start: no agent acts until you message orch (D-110, D-360).
+1. **Start.** Choose a folder. The first screen shows the fleet in one line: orch, three workers, and the harness and model each one runs. Click "change" to set the seats, the number of workers, extra network hosts and the run's limits (by default $25 and 3 failed attempts per task, with no time limit). Start clones the folder into `~/.fleetor/projects/<repo>/`. Every branch and worktree the fleet makes lives in that clone, and your folder is not touched until you land (D-362). Nothing is sent at Start: no agent acts until you message orch (D-110, D-360).
 2. **The order.** Tell orch the goal in its chat. Orch drafts a one-page order beside the conversation, with your intent (purpose and end state), a check, and, for larger work, assumptions, blocks and limits. You approve it once, and every seat is told. Later changes come as numbered amendments that you accept or reject (D-340–D-348).
-3. **The work.** Orch posts goals and tasks on a shared board and assigns nobody. A worker claims a task with `fleet task take`, which sends everyone a backbrief: the files it will touch and its approach. The board shows who is doing what and decides nothing (D-320–D-328). Orch can add workers mid-run with `fleet seat add`, up to eight (D-247).
+3. **The work.** Orch posts goals and tasks on a shared board and assigns nobody. A worker claims a task with `fleet task take`, which puts a backbrief on the board: the files it will touch and its approach. Orch gets a line for every change a worker makes to the board; the other workers read it when they need to (D-501). The board shows who is doing what and decides nothing (D-320–D-328). Orch can add workers mid-run with `fleet seat add`, with no cap (D-247, D-498).
 4. **Receipts, not review.** No worker reviews another's work. `fleet done` runs the task's check in the worker's own worktree and records the exit code, the branch and commit, and the end of the output. A failing check still makes a receipt. When a worker has code to land, it asks orch, who merges it into the fleet's integration branch, never your trunk (D-253, D-326).
 5. **The running screen.** Needs-you lists what only you can settle: a limit reached, a kill criterion tripped, an amendment waiting, a seat added, a prompt in a pane. Next to it are activity lanes, goal tiles and one row per seat. Open any seat as Chat, read live from the harness's own transcript, or as Terminal, the real TUI (D-380–D-385). A limit breach pauses the panes at their next tool call until you raise the limit or keep the pause.
 6. **Review and land.** When the run stops, the review sets the order against the outcome and lists findings. Accept a finding as a standing order and it carries into this project's next orders. Land to trunk merges the fleet's integration branch into your folder's trunk. It refuses when a conflict is predicted, and only you can press it (D-266, D-400–D-405).
@@ -40,7 +40,7 @@ Tauri 2 · Rust · React · macOS-first. `rm -rf ~/.fleetor` removes everything 
 
 ```
   ┌──────────────┬──────────────┐
-  │              │ [1][2]…[8]   │      fleet send 2 "…"
+  │              │ [1][2][3]…   │      fleet send 2 "…"
   │     orch     │              │             │
   │              │  worker-2    │             ▼
   │              │              │      unix socket ──▶ Hub
@@ -83,8 +83,8 @@ npm install
 npm run package
 ```
 
-It prints the paths of `fLeetor.app` and `release/fLeetor-<git sha>-arm64.dmg`, and the
-DMG's sha256. Open the DMG, drag FLEETOR to Applications, and launch it from Finder. The
+It prints the paths of `fleetor.app` and `release/fleetor-<git sha>-arm64.dmg`, and the
+DMG's sha256. Open the DMG, drag fleetor to Applications, and launch it from Finder. The
 `fleet` CLI ships inside the app, so it runs from anywhere, and it finds your agent CLIs
 through your login shell's PATH.
 
@@ -96,14 +96,14 @@ Choose a folder and press Start (⌘↩). A seat on a harness this machine has n
 
 ### 4. What it touches, and removing it
 
-Everything FLEETOR owns lives in `~/.fleetor/`: `projects/` (each fleet's clone, its
+Everything fleetor owns lives in `~/.fleetor/`: `projects/` (each fleet's clone, its
 branches and worktrees), `runs/` (past runs) and `_shell/` (the socket, the event database
 and per-seat config). [`docs/runtime-layout.md`](docs/runtime-layout.md) maps it.
 
 `rm -rf ~/.fleetor` leaves your folder as it was. The fleet writes only in its clone, and
 your folder's trunk changes only when you press Land to trunk.
 
-**FLEETOR stores no login token anywhere** (D-225). Each worker reaches the login you
+**fleetor stores no login token anywhere** (D-225). Each worker reaches the login you
 already have by a link: a Claude Code worker's private HOME links your Keychains, a codex
 pane links your `auth.json` (D-226). If a login expires, log in again from any terminal;
 the panes pick it up.
@@ -123,7 +123,7 @@ worktree. Network differs by harness:
 Orch is not sandboxed: it is your own session. No seat can open a question dialog in its
 pane; questions to you arrive as messages (D-333).
 
-**What leaves your machine.** FLEETOR has no telemetry and uploads nothing itself. Each pane
+**What leaves your machine.** fleetor has no telemetry and uploads nothing itself. Each pane
 is the vendor's own CLI, which sends your code and prompts to that vendor and spends your
 plan. The first screen says how many seats will spend it before you click, and the run's
 limits pause the fleet when it reaches them.
@@ -134,7 +134,7 @@ Send these:
 
 - `~/.fleetor/_shell/logs/fleetor.log`: the app's own log (D-243). When you start it from a
   terminal, the log goes to the terminal instead.
-- For a crash, the newest `fLeetor-*.ips` in `~/Library/Logs/DiagnosticReports/`.
+- For a crash, the newest `fleetor-*.ips` in `~/Library/Logs/DiagnosticReports/`.
 - What you did, the harness for each seat, and `claude --version`, `codex --version` or
   `opencode --version`.
 
@@ -193,4 +193,4 @@ Documents under `docs/archive/` describe superseded systems or moments that have
 
 ## Non-negotiables
 
-Real, unmodified vendor CLIs only: fLeetor lives around each one, never inside it. The orchestrator is the operator's own interactive session. Your folder is never written to until you land. Nothing may sit between `fleet send` and the target pty that can delay, refuse, reorder, drop or silently alter a message.
+Real, unmodified vendor CLIs only: fleetor lives around each one, never inside it. The orchestrator is the operator's own interactive session. Your folder is never written to until you land. Nothing may sit between `fleet send` and the target pty that can delay, refuse, reorder, drop or silently alter a message.

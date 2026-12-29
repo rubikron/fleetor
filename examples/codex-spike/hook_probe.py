@@ -397,7 +397,7 @@ def real_arm():
               f"pane={rec.get('pane')!r} tool={rec.get('tool')!r} paths={rec.get('paths')!r}")
 
 
-# --- the same instrument, pointed at a CODEX_HOME FLEETOR seeded (#46, C49) ------
+# --- the same instrument, pointed at a CODEX_HOME fleetor seeded (#46, C49) ------
 
 
 def fleet_seeded(argv):
@@ -415,7 +415,7 @@ def fleet_seeded(argv):
 
     **The seeded `config.toml` is never edited.** The provider redirect and the sandbox
     relaxation are `-c` session flags, which are a *higher* layer, so the document under
-    test is used byte for byte as FLEETOR wrote it. `sandbox_mode` is relaxed for
+    test is used byte for byte as fleetor wrote it. `sandbox_mode` is relaxed for
     `build_scratch`'s reason — C7's seatbelt would refuse the write on its own, and a
     skipped hook would then look exactly like a firing one. The fence itself is measured
     by its own arm; this one measures the guardrail alone.

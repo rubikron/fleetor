@@ -6,7 +6,7 @@ Measured against **Claude Code 2.1.223** on macOS 24.6.0, via
 same rule applies — **everything below is verified by running it**, and where
 this disagrees with a plan, this wins (`building.md` §4).
 
-The question WP-02 had to answer before switching a flag: FLEETOR's panes were
+The question WP-02 had to answer before switching a flag: fleetor's panes were
 briefed with `--append-system-prompt`, so our brief sat *after* Claude Code's
 own system prompt and could not override it. `--system-prompt` **replaces** that
 prompt. What exactly goes away, and does an interactive pane still work?

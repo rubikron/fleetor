@@ -3,7 +3,7 @@
 A tiny log-analysis CLI. Reads newline-delimited access-log records, aggregates them, and
 prints a summary.
 
-This is FLEETOR's **testbed project** — a small but real codebase for the fleet to work on.
+This is fleetor's **testbed project** — a small but real codebase for the fleet to work on.
 It is deliberately shaped so that four workers can hold different files and still have to
 talk to each other: `parser` produces the record shape that `stats` and `render` both consume,
 so a change to it ripples.

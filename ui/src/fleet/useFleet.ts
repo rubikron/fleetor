@@ -74,6 +74,8 @@ export interface FleetView {
   commands: CommandEvent[];
   /// Legacy run-log task events; only a reopened pre-D-100 run has any.
   tasks: TaskEvent[];
+  /// Seat, order and handoff events, unbounded: the Fleet view replays them (D-499).
+  marks: FleetEvent[];
   /// Every chain entry in the task store being shown, oldest first.
   chain: ChainEvent[];
   /// Whose store that is and whether it can be written; `null` until read.
@@ -119,6 +121,7 @@ function asFailure(e: unknown): LaunchFailure {
 }
 
 const MAX_FEED = 300;
+const isMark = (e: FleetEvent) => e.type.startsWith("seat-") || e.type === "handoff" || (e.type as string).startsWith("order-");
 
 export function useFleet(): FleetView {
   const [ready, setReady] = useState(false);
@@ -127,6 +130,7 @@ export function useFleet(): FleetView {
   const [messages, setMessages] = useState<MessageEvent[]>([]);
   const [commands, setCommands] = useState<CommandEvent[]>([]);
   const [tasks, setTasks] = useState<TaskEvent[]>([]);
+  const [marks, setMarks] = useState<FleetEvent[]>([]);
   const [config, setConfig] = useState<FleetConfig | null>(null);
   const [panes, setPanes] = useState<PaneIdentityMap>({});
   const [added, setAdded] = useState<PaneId[]>([]);
@@ -189,6 +193,7 @@ export function useFleet(): FleetView {
     setFeed([]);
     setMessages([]);
     setCommands([]);
+    setMarks([]);
     setPanes({});
     setAdded([]);
     setSuspended([]);
@@ -229,6 +234,7 @@ export function useFleet(): FleetView {
     lastRunSeq.current = Math.max(lastRunSeq.current, event.seq);
     setFeed((f) => [event, ...f].slice(0, MAX_FEED));
     if (isMessage(event)) setMessages((m) => [event, ...m]);
+    if (isMark(event)) setMarks((m) => [...m, event]);
     if (isCommand(event)) setCommands((c) => [event, ...c]);
     if (isTask(event)) setTasks((t) => [event, ...t]);
     // Only a spawn carries a harness; every other transition leaves the
@@ -356,6 +362,7 @@ export function useFleet(): FleetView {
     messages,
     commands,
     tasks,
+    marks,
     chain,
     taskStore,
     taskFeed,

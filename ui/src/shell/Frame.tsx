@@ -165,10 +165,13 @@ interface FrameProps {
   panel: ReactNode;
   /// The bottom strip under the panel's body.
   strip: ReactNode;
+  /// The centre's view takes the panel's width; the saved layout is untouched (D-499).
+  noPanel?: boolean;
 }
 
-export function Frame({ frame, sidebar, centre, panel, strip }: FrameProps) {
-  const { state: s, resize, reset } = frame;
+export function Frame({ frame, sidebar, centre, panel, strip, noPanel = false }: FrameProps) {
+  const { resize, reset } = frame;
+  const s = noPanel ? { ...frame.state, rpOff: true } : frame.state;
   const style = {
     "--sb": s.sbOff ? "0px" : `${s.sb}px`,
     "--rp": s.rpOff ? "0px" : `${s.rp}px`,

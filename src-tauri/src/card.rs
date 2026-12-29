@@ -69,7 +69,7 @@ mod tests {
     #[test]
     fn a_file_name_cannot_leave_the_chosen_folder() {
         assert_eq!(card_file_name("fleetor-task-12"), "fleetor-task-12.png");
-        assert_eq!(card_file_name("../Fleetor Task.PNG"), "fleetortask.png");
+        assert_eq!(card_file_name("../fleetor Task.PNG"), "fleetortask.png");
         assert_eq!(card_file_name("/.."), "fleetor-card.png");
         assert_eq!(card_file_name(""), "fleetor-card.png");
     }

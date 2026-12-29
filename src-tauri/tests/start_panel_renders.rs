@@ -45,7 +45,7 @@ fn ready_names_the_folder_and_says_what_start_does() {
     assert!(m.contains("Orch and three workers start in their own clone"), "{m}");
     assert!(
         m.contains(">workers on</span>")
-            && m.contains("orch adds or suspends seats as the work needs, up to 8."),
+            && m.contains("orch adds or suspends seats as the work needs."),
         "{m}"
     );
     assert!(!start_tag(&m).contains("disabled"), "{m}");
@@ -62,6 +62,31 @@ fn a_dirty_folder_gets_the_plain_note_and_still_starts() {
         "{m}"
     );
     assert!(!start_tag(&m).contains("disabled"), "not a blocker:\n{m}");
+}
+
+#[test]
+fn a_folder_inside_a_repository_says_the_fleet_works_on_all_of_it() {
+    let Some(all) = rendered() else { return };
+    let m = markup(&all, "part");
+    let says =
+        "<code>apps/web</code> is part of the my-repo repository, so the fleet works on all of it.";
+    assert!(m.contains(says), "{m}");
+    assert!(!start_tag(&m).contains("disabled"), "not a blocker:\n{m}");
+}
+
+#[test]
+fn a_folder_without_a_commit_says_what_start_makes_and_still_starts() {
+    let Some(all) = rendered() else { return };
+    for (state, says) in [
+        ("norepo", "Starting creates one here and commits its files"),
+        ("nocommit", "This repository has no commits yet. Starting commits its files"),
+    ] {
+        let m = markup(&all, state);
+        assert!(m.contains(says) && m.contains("<code>.env</code>, are left out"), "{m}");
+        assert!(!m.contains("uncommitted"), "there is no last commit to name:\n{m}");
+        assert!(!m.contains("· main"), "nor a branch:\n{m}");
+        assert!(!start_tag(&m).contains("disabled"), "not a blocker:\n{m}");
+    }
 }
 
 #[test]
@@ -131,7 +156,7 @@ fn a_seat_shows_the_prefills_reason_until_the_operator_changes_it() {
 }
 
 #[test]
-fn the_worker_stepper_runs_to_the_seat_ceiling() {
+fn the_worker_stepper_has_no_cap() {
     let Some(all) = rendered() else { return };
     let more = |m: &str| {
         let at = m.find(r#"aria-label="one more worker""#).expect("a + button");
@@ -141,8 +166,11 @@ fn the_worker_stepper_runs_to_the_seat_ceiling() {
     let four = markup(&all, "four");
     assert!(!more(&four), "four workers can grow:\n{four}");
     let eight = markup(&all, "eight");
-    assert!(more(&eight), "eight is the ceiling (D-247):\n{eight}");
+    assert!(!more(&eight), "no cap at eight (D-498):\n{eight}");
     assert!(eight.contains("Orch and eight workers"), "{eight}");
+    let twenty = markup(&all, "twenty");
+    assert!(!more(&twenty) && twenty.contains("Orch and 20 workers"), "{twenty}");
+    assert!(!twenty.contains("up to"), "{twenty}");
 }
 
 #[test]

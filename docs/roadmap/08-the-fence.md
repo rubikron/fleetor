@@ -25,7 +25,7 @@ Each worker gets a private `HOME` at `~/.fleetor/_shell/home/worker-N`, and the 
 
 - **Tier 1.7 adjacent:** this narrows ambient reach; it must never *widen* anything.
 - **No OS-level sandboxing, no Posture Ladder** (rejected upstream), **no per-seat model changes** (that is the Seats design, not this).
-- **Tier 1.1:** the private homes live under `~/.fleetor/` — `rm -rf ~/.fleetor` still removes everything FLEETOR made.
+- **Tier 1.1:** the private homes live under `~/.fleetor/` — `rm -rf ~/.fleetor` still removes everything fleetor made.
 
 ## Current state (verified 2026-08-06 — do not re-explore)
 

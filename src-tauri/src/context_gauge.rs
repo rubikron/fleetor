@@ -121,6 +121,14 @@ impl GaugeSources {
         }
     }
 
+    /// Every recorded pane, orch first, then workers by number.
+    pub fn panes(&self) -> Vec<PaneId> {
+        let mut panes: Vec<PaneId> =
+            self.0.lock().map(|map| map.keys().copied().collect()).unwrap_or_default();
+        panes.sort();
+        panes
+    }
+
     pub fn source(&self, pane: PaneId) -> Option<TranscriptSource> {
         Some(self.0.lock().ok()?.get(&pane)?.0.clone())
     }
@@ -182,7 +190,7 @@ impl GaugeSources {
 /// the window the vendor said it was measured against.
 ///
 /// **Everything on it was written to disk by the vendor.** Nothing here is
-/// derived from the prompt FLEETOR assembled; a harness with no such record
+/// derived from the prompt fleetor assembled; a harness with no such record
 /// returns `None` rather than constructing one of these (D-054, M22, C24).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UsageReading {
@@ -815,7 +823,7 @@ mod tests {
     }
 
     /// The catalog is the fallback and reachable, so the acceptance criterion
-    /// "the window comes from the harness's own published catalog, not a FLEETOR
+    /// "the window comes from the harness's own published catalog, not a fleetor
     /// constant" is satisfied by a path that runs rather than by an argument.
     #[test]
     fn with_no_reported_window_the_harnesss_own_catalog_divides_and_no_fleet_constant_does() {
@@ -882,7 +890,7 @@ mod tests {
 
     /// A thread the vendor never wrote a usage record for reads **unavailable**,
     /// with a plausible running total sitting right there in the row the join went
-    /// through. That figure is not synthesized from what FLEETOR sent — it is the
+    /// through. That figure is not synthesized from what fleetor sent — it is the
     /// vendor's — and it is still refused, because it does not answer the question
     /// the gauge asks.
     #[test]

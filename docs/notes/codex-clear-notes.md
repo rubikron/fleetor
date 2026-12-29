@@ -35,7 +35,7 @@ at boot, which is why it is expected to. Expected is not measured."*
 
 The failure it guards against is this arc's signature one — a pane silently loses its
 identity mid-run while looking perfectly healthy. A worker that has forgotten it is a
-FLEETOR worker still renders a prompt, still accepts a paste, still answers.
+fleetor worker still renders a prompt, still accepts a paste, still answers.
 
 ## The answer
 
@@ -53,7 +53,7 @@ request body codex would have sent — `instructions`, `input`, `tools` — and 
 an assistant turn, so the whole measurement costs nothing.
 
 Driving `/clear` needs a real pty, so the probe forks one, runs the interactive TUI in it
-with FLEETOR's own `TERM`/`COLORTERM`, and drives: one turn, `/clear`, another turn. Each
+with fleetor's own `TERM`/`COLORTERM`, and drives: one turn, `/clear`, another turn. Each
 message is delivered as a bracketed paste followed by CR (M26's path); `/clear` is delivered
 as one unframed write so its `/` reaches column 0 (D-045).
 
@@ -61,7 +61,7 @@ Two carriers are measured rather than one being reasoned from the other:
 
 | carrier | spelling | who uses it |
 |---|---|---|
-| `config` | `model_instructions_file` in the seeded `CODEX_HOME/config.toml` | a FLEETOR pane (C6's `seed_config_dir`) |
+| `config` | `model_instructions_file` in the seeded `CODEX_HOME/config.toml` | a fleetor pane (C6's `seed_config_dir`) |
 | `flag` | `-c model_instructions_file=…` on the command line | `probe.py`'s arm 1 |
 
 ## The evidence
@@ -71,7 +71,7 @@ title-generation request per turn. `instructions` is quoted literally:
 
 | request | `instructions` | `You are Codex` in body | pre-clear turn in `input` |
 |---|---|---|---|
-| 1 — the pre-clear turn | `'SENTINEL-MODELINSTR\nYou are a FLEETOR worker pane.'` (50 chars) | absent | present |
+| 1 — the pre-clear turn | `'SENTINEL-MODELINSTR\nYou are a fleetor worker pane.'` (50 chars) | absent | present |
 | 2 — its title request | same 50 chars | absent | present |
 | 3 — **the post-clear turn** | **same 50 chars** | **absent** | **absent** |
 | 4 — its title request | same 50 chars | absent | absent |
@@ -168,7 +168,7 @@ once per pane.
 
 **Whether the brief file is re-read per turn or snapshotted at pane start.** Nothing here
 distinguishes them: the file was not mutated mid-session, so both hypotheses predict the
-byte-identical `instructions` that was observed. It matters only if FLEETOR ever wants to
+byte-identical `instructions` that was observed. It matters only if fleetor ever wants to
 change a running pane's brief without respawning it, which nothing currently does.
 
 **Whether `/compact` behaves like `/clear`.** C10 lists both on the command channel. Only

@@ -59,6 +59,8 @@ interface CentreTabsProps {
   seats: SeatTab[];
   /// The seat tab on screen when no document is; null when Home is.
   selected: string | null;
+  /// The Fleet tab, directly after orch, while a fleet runs (D-499).
+  fleet?: { on: boolean; open: () => void };
   /// Home's own tab: always before a fleet, and while a fleet runs once Home is opened.
   home: boolean;
   onHome: () => void;
@@ -78,6 +80,7 @@ const FADE_PX = 46; // --tab-fade (2.5rem) plus a pixel
 export function CentreTabs({
   seats,
   selected,
+  fleet,
   home,
   onHome,
   docs,
@@ -142,7 +145,16 @@ export function CentreTabs({
   const [pinned, ...rest] = seats;
   return (
     <div className="ctabs" role="tablist" aria-label="Seats and documents">
-      {pinned && <div className="ctabs__pin">{seatTab(pinned)}</div>}
+      {pinned && (
+        <div className="ctabs__pin">
+          {seatTab(pinned)}
+          {fleet && (
+            <button type="button" role="tab" aria-selected={fleet.on} className={`ctab ${fleet.on ? "ctab--on" : ""}`} onClick={fleet.open}>
+              Fleet
+            </button>
+          )}
+        </div>
+      )}
       <div
         className="ctabs__scroll"
         ref={strip}

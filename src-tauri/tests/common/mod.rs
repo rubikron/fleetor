@@ -1,4 +1,4 @@
-//! One whole FLEETOR installation in a scratch directory, against which **every**
+//! One whole fleetor installation in a scratch directory, against which **every**
 //! pane kind can really be placed (WP-21, ticket 04).
 //!
 //! **Not a grab-bag of test helpers — a module for exactly one thing**, shared

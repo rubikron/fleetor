@@ -34,20 +34,73 @@ LIMIT_BACKEND=memory cargo test limit::store
 The Redis path stays covered by the nightly job.
 `;
 
+const everyMark = `# Every mark
+
+A paragraph with **bold**, *italic*, ~~struck~~ and \`code\`, a [link](https://example.com/a) and
+<https://example.com/b>. This line was wrapped by hand, so it
+reads as one paragraph.
+
+## Lists
+
+- first
+- second, which is long enough to wrap onto another line in a narrow panel and shows the hanging indent
+  - nested
+    - deeper
+- [ ] to do
+- [x] done
+
+1. one
+2. two
+   - Check: \`npm test\`
+
+> A quoted line,
+> and the next.
+
+### A table
+
+| Stage | Owner | Took |
+| :--- | --- | ---: |
+| Install | **worker-1** | 4 min |
+| First launch | \`worker-2\` | |
+
+\`\`\`sh
+npm run build
+
+cargo test
+\`\`\`
+
+---
+
+![an image is its text](https://example.com/x.png) and <b>HTML stays text</b> &amp; so on.
+`;
+
 const ago = (minutes: number) => Date.now() - minutes * 60_000;
 
 type Files = Record<string, { entry: DocEntry; text: string }>;
 
-const worktree = (docs: [path: string, minutes: number, text: string][]): ViewerSource => {
+/// A worktree in memory. `write` is what an agent in it would do.
+export type SampleWorktree = ViewerSource & { write(path: string, text: string): void };
+
+const worktree = (docs: [path: string, minutes: number, text: string][]): SampleWorktree => {
   const files: Files = Object.fromEntries(
     docs.map(([path, minutes, text]) => {
       const kind = path.endsWith(".html") ? "html" : "md";
       return [path, { entry: { path, kind, modified_ms: ago(minutes), size: text.length }, text }];
     }),
   );
+  const write = (path: string, text: string) => {
+    const kind = path.endsWith(".html") ? "html" : "md";
+    files[path] = { entry: { path, kind, modified_ms: Date.now(), size: text.length }, text };
+  };
   return {
-    list: async () => Object.values(files).map((f) => f.entry),
+    list: async () => Object.values(files).map((f) => f.entry).sort((a, b) => b.modified_ms - a.modified_ms),
     read: async (_pane, path) => files[path].text,
+    save: async (_pane, path, base, text) => {
+      if (files[path].text !== base) return "changed";
+      if (text !== base) write(path, text);
+      return "saved";
+    },
+    write,
   };
 };
 
@@ -56,7 +109,7 @@ const two: [string, number, string][] = [
   ["design/limiter.html", 9, diagram],
 ];
 
-export const viewerFixtures: Record<"two files" | "many files" | "empty", ViewerSource> = {
+export const viewerFixtures: Record<"two files" | "many files" | "every mark" | "empty", SampleWorktree> = {
   "two files": worktree(two),
   "many files": worktree([
     ...two,
@@ -64,5 +117,6 @@ export const viewerFixtures: Record<"two files" | "many files" | "empty", Viewer
     ["design/quota-headers.html", 90, diagram],
     ["README.md", 3 * 1440, "# gateway\n\nSee [the docs](https://example.com) for setup."],
   ]),
+  "every mark": worktree([["docs/every-mark.md", 1, everyMark]]),
   empty: worktree([]),
 };

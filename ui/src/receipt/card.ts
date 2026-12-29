@@ -105,7 +105,7 @@ function frame(ctx: CanvasRenderingContext2D, theme: CardTheme, label: string, t
   ctx.stroke();
 
   ctx.letterSpacing = "-0.32px";
-  text(ctx, "fLeetor", LEFT, 44, `650 16px ${SANS}`, c.mute);
+  text(ctx, "fleetor", LEFT, 44, `650 16px ${SANS}`, c.mute);
   ctx.letterSpacing = "0px";
   ctx.textAlign = "right";
   text(ctx, label, RIGHT, 44, `11px ${MONO}`, c.mute);

@@ -28,7 +28,7 @@ The execution phase closes its loop. A worker finishing a task block runs `fleet
 
 ## Invariant guardrails
 
-- **Tier 1.1:** trunk is the operator's. Merges land on `fleet/integration` only. FLEETOR writes only application code, only on feature branches.
+- **Tier 1.1:** trunk is the operator's. Merges land on `fleet/integration` only. fleetor writes only application code, only on feature branches.
 - **Tier 1.7:** review access is read-only via the shared object DB from the reviewer's own worktree. Widening auto-approve or cd-ing workers into each other's checkouts is a security escalation (`building.md` §9.2) — above the builder.
 - **Tier 1.8:** "shared knowledge merges only after review" — this package is that invariant finally getting its feature. Any culture/lessons files a session is tempted to add follow the same rule.
 - **No hub-side verification of receipts, no review gates in code, no auto-merge.** The receipt is evidence; judgment stays with agents.

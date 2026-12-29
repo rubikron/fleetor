@@ -395,7 +395,7 @@ fn a_harness_this_build_never_registered_gets_its_own_guidance() {
 /// **There is no credential field on this card** (#51's fourth criterion), asserted
 /// on what actually renders rather than on what the source says.
 ///
-/// FLEETOR names the command and writes no credential: each vendor's login writes
+/// fleetor names the command and writes no credential: each vendor's login writes
 /// where that vendor reads, so a token pasted here would land nowhere. The one text
 /// input a seat row has is the model, and it says so.
 #[test]

@@ -214,8 +214,8 @@ impl Layout {
     /// what `HOME` resolves to instead. A natural sibling of `pane-config` and
     /// `worktrees` — same `_shell` root, same per-slot layout — and, like both of
     /// those, still under `~/.fleetor`, so `rm -rf ~/.fleetor` still removes
-    /// everything FLEETOR made (Tier 1.1).
-    pub fn worker_home(&self, slot: u8) -> PathBuf {
+    /// everything fleetor made (Tier 1.1).
+    pub fn worker_home(&self, slot: fleetor_core::pane::Slot) -> PathBuf {
         self.shell().join("home").join(format!("worker-{slot}"))
     }
 
@@ -240,7 +240,7 @@ impl Layout {
         }
     }
 
-    /// fLeetor's own copy of one target and every fleet's worktrees (D-362).
+    /// fleetor's own copy of one target and every fleet's worktrees (D-362).
     pub fn project_dir(&self, target: &Path) -> PathBuf {
         self.root.join("projects").join(target_slug(target))
     }
@@ -255,7 +255,12 @@ impl Layout {
     }
 
     /// A worker's own checkout, per target and session (R23, D-362).
-    pub fn worktree(&self, target: &Path, sessions: &SessionsId, slot: u8) -> PathBuf {
+    pub fn worktree(
+        &self,
+        target: &Path,
+        sessions: &SessionsId,
+        slot: fleetor_core::pane::Slot,
+    ) -> PathBuf {
         self.fleet_worktrees(target, sessions).join(format!("worker-{slot}"))
     }
 
@@ -375,7 +380,11 @@ pub(crate) fn worker_branch_prefix(target: &Path, sessions: &SessionsId) -> Stri
 }
 
 /// The branch one worker's worktree is checked out on.
-pub(crate) fn worker_branch(target: &Path, sessions: &SessionsId, slot: u8) -> String {
+pub(crate) fn worker_branch(
+    target: &Path,
+    sessions: &SessionsId,
+    slot: fleetor_core::pane::Slot,
+) -> String {
     format!("{}/worker-{slot}", worker_branch_prefix(target, sessions))
 }
 
@@ -478,7 +487,7 @@ pub struct Host {
     /// installation, changing when they log in, requiring a read that
     /// [`crate::placement`]'s one rule forbids everywhere else.
     ///
-    /// **This is the moment the credential is reachable at all.** FLEETOR is
+    /// **This is the moment the credential is reachable at all.** fleetor is
     /// unsandboxed here; a fenced pane is not, and cannot do this for itself
     /// (`plan-worker-notes.md` §2).
     pub operator_logins: Vec<(&'static str, harness::OperatorLogin)>,
@@ -694,14 +703,14 @@ pub enum PaneSpec {
         ///
         /// **What it remembers is what was last launched**, not what the pane is
         /// running — changing a model mid-run is the harness's own command, and
-        /// FLEETOR has no opinion after spawn (M16).
+        /// fleetor has no opinion after spawn (M16).
         model: Option<String>,
     },
     /// One fenced worker, by slot: its own worktree of the target, its own
     /// private `HOME`, and the fleet's toolchain rather than the operator's.
     Worker {
         /// Which slot.
-        slot: u8,
+        slot: fleetor_core::pane::Slot,
         /// Which harness this seat runs — the row C23 says expands into four, so
         /// two workers of one fleet may differ.
         harness: &'static dyn Harness,
@@ -719,7 +728,7 @@ impl PaneSpec {
     }
 
     /// One fenced worker, on the harness the caller names, on the operator's login.
-    pub fn worker(slot: u8, harness: &'static dyn Harness) -> Self {
+    pub fn worker(slot: fleetor_core::pane::Slot, harness: &'static dyn Harness) -> Self {
         PaneSpec::Worker { slot, harness, model: None }
     }
 
@@ -1009,7 +1018,7 @@ fn place_orch(
 /// settings **absent** rather than pointing at a directory that does not exist.
 fn place_worker(
     harness: &'static dyn Harness,
-    slot: u8,
+    slot: fleetor_core::pane::Slot,
     model: Option<&str>,
     layout: &Layout,
     host: &Host,
@@ -1161,7 +1170,68 @@ fn place_worker(
     })
 }
 
-/// Make the target a git repository if it is not inside one yet (D-084).
+/// What a fleet finds at its target: whether it can branch from a commit there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RepoState {
+    /// Has a commit to start from, or needs the operator's own hand.
+    Ready,
+    /// Not a git repository.
+    None,
+    /// A repository with no commit on any branch.
+    Empty,
+}
+
+/// A folder inside a bigger repository is `None` here: [`whole_repository`] has already
+/// moved the ones that belong to it to its root.
+pub fn repo_state(target: &Path) -> RepoState {
+    if git_out(target, &["rev-parse", "--show-prefix"]).is_none_or(|inside| !inside.is_empty()) {
+        return RepoState::None;
+    }
+    // An unborn HEAD beside a branch with commits is not an empty repository.
+    match git_out(target, &["rev-list", "-n", "1", "--all"]) {
+        Some(commit) if commit.is_empty() => RepoState::Empty,
+        _ => RepoState::Ready,
+    }
+}
+
+/// The root of the repository `folder` is a part of, when it is not the root itself
+/// (D-504). A fleet clones a whole repository, and a second one inside the first would
+/// keep its work out of it. `None` when the bigger one ignores the folder or is one
+/// [`never_commit`] names, such as dotfiles kept in HOME.
+pub fn whole_repository(folder: &Path, operator_home: Option<&Path>) -> Option<PathBuf> {
+    let inside = git_out(folder, &["rev-parse", "--show-prefix"])?;
+    if inside.is_empty() || git(folder, &["check-ignore", "-q", "."]) {
+        return None;
+    }
+    let root = PathBuf::from(git_out(folder, &["rev-parse", "--show-toplevel"])?);
+    never_commit(&root, operator_home).is_none().then_some(root)
+}
+
+/// Why `git add -A` must never run at `target`, or `None` where it may (D-230).
+fn never_commit(target: &Path, operator_home: Option<&Path>) -> Option<&'static str> {
+    let canonical = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let target = canonical(target);
+    let home = operator_home.map(canonical);
+    if home.as_ref() == Some(&target) {
+        return Some("your home directory");
+    }
+    if target.parent().is_none() {
+        return Some("the filesystem root");
+    }
+    let home = home?;
+    if home.starts_with(&target) {
+        return Some("a parent of your home directory");
+    }
+    let first = target.strip_prefix(&home).ok()?.components().next()?;
+    first
+        .as_os_str()
+        .to_string_lossy()
+        .starts_with('.')
+        .then_some("inside a dot-directory of your home directory")
+}
+
+/// Make the target a git repository with a commit if it is not one yet (D-084, D-504).
 ///
 /// **Before this, a target without `.git` sent every worker into one shared
 /// checkout** — no worktrees, no per-worker branches, peer review meaning nothing —
@@ -1170,11 +1240,13 @@ fn place_worker(
 ///
 /// Everything in the directory is committed, not an empty commit: a worktree is a
 /// checkout of a commit, so an empty one would hand each worker none of the
-/// project's files. Authored FLEETOR, with signing and hooks off, because this is
-/// FLEETOR's act and the operator's global git config is not asked to approve it.
+/// project's files. Authored fleetor, with signing and hooks off, because this is
+/// fleetor's act and the operator's global git config is not asked to approve it.
 ///
-/// `Ok(None)` when the target is already inside a repository — including one with
-/// no commits, which is the operator's and is left alone. Refused for the
+/// A repository with no commits gets its first one the same way (D-504). A file git
+/// cannot add is left out and named, never a reason not to start.
+///
+/// `Ok(None)` when there is already a commit to start from. Refused for the
 /// operator's home directory, `/`, any ancestor of home and home's dot-directories,
 /// where `git add -A` would commit a machine or its credentials (D-230). Secret-like
 /// files are kept out of the commit through `.git/info/exclude`.
@@ -1182,37 +1254,23 @@ fn ensure_repository(
     target: &Path,
     operator_home: Option<&Path>,
 ) -> Result<Option<String>, String> {
-    if git(target, &["rev-parse", "--git-dir"]) {
+    let state = repo_state(target);
+    if state == RepoState::Ready {
         return Ok(None);
     }
-    let canonical = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
-    let target_c = canonical(target);
-    let home_c = operator_home.map(canonical);
-    let refuse = if home_c.as_ref().is_some_and(|h| *h == target_c) {
-        Some("your home directory")
-    } else if target_c.parent().is_none() {
-        Some("the filesystem root")
-    } else if home_c.as_ref().is_some_and(|h| h.starts_with(&target_c)) {
-        Some("a parent of your home directory")
-    } else if home_c.as_ref().is_some_and(|h| {
-        target_c
-            .strip_prefix(h)
-            .ok()
-            .and_then(|rest| rest.components().next())
-            .is_some_and(|c| c.as_os_str().to_string_lossy().starts_with('.'))
-    }) {
-        Some("inside a dot-directory of your home directory")
-    } else {
-        None
-    };
-    if let Some(what) = refuse {
+    if let Some(what) = never_commit(target, operator_home) {
         return Err(format!(
-            "{} is not a git repository, and it is {what}, so FLEETOR will not `git init` it",
-            target.display()
+            "{} is {}, and it is {what}, so fleetor will not commit its files",
+            target.display(),
+            if state == RepoState::None {
+                "not a git repository"
+            } else {
+                "a git repository with no commits"
+            },
         ));
     }
 
-    if !git(target, &["init", "-q"]) {
+    if state == RepoState::None && !git(target, &["init", "-q"]) {
         return Err(format!(
             "{} is not a git repository and `git init` failed there",
             target.display()
@@ -1220,51 +1278,66 @@ fn ensure_repository(
     }
     if let Err(e) = exclude_secrets(target) {
         return Err(format!(
-            "FLEETOR ran `git init` in {} but could not exclude secret files from it: {e}",
+            "fleetor could not keep secret files out of git in {}: {e}",
             target.display()
         ));
     }
-    let committed = git(target, &["add", "-A"])
-        && git(
-            target,
-            &[
-                "-c",
-                "user.name=FLEETOR",
-                "-c",
-                "user.email=fleetor@localhost",
-                "-c",
-                "commit.gpgsign=false",
-                "commit",
-                "-q",
-                "--no-verify",
-                "--allow-empty",
-                "-m",
-                "fleet: initial commit",
-            ],
-        );
-    if !committed {
-        return Err(format!(
-            "FLEETOR ran `git init` in {} but could not make its initial commit",
-            target.display()
-        ));
+    let names = |args: &[&str]| -> Vec<String> {
+        git_out(target, args)
+            .map(|out| out.split('\0').filter(|n| !n.is_empty()).map(str::to_string).collect())
+            .unwrap_or_default()
+    };
+    // One unreadable file or half-made nested repository fails `add`; the rest still go in.
+    let added = run_git(target, &["add", "-A", "--ignore-errors"]);
+    let files = names(&["ls-files", "-z"]).len();
+    if let (Err(why), 0) = (&added, files) {
+        return Err(format!("fleetor could not add the files in {}: {why}", target.display()));
     }
+    run_git(
+        target,
+        &[
+            "-c",
+            "user.name=fleetor",
+            "-c",
+            "user.email=fleetor@localhost",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-q",
+            "--no-verify",
+            "--allow-empty",
+            "-m",
+            "fleet: initial commit",
+        ],
+    )
+    .map_err(|why| {
+        format!("fleetor could not make the initial commit in {}: {why}", target.display())
+    })?;
 
-    let files = std::process::Command::new("git")
-        .arg("-C")
-        .arg(target)
-        .args(["ls-files", "-z"])
-        .output()
-        .map(|o| o.stdout.split(|b| *b == 0).filter(|name| !name.is_empty()).count())
-        .unwrap_or(0);
     let what = match files {
         0 => "an empty initial commit".to_string(),
         1 => "an initial commit of the 1 file in it".to_string(),
         n => format!("an initial commit of the {n} files in it"),
     };
-    Ok(Some(format!(
-        "{} was not a git repository, so FLEETOR ran `git init` there and made {what} \u{2014} each worker branches from that.",
-        target.display()
-    )))
+    let found = match state {
+        RepoState::None => "was not a git repository, so fleetor ran `git init` there and made",
+        _ => "had no commits, so fleetor made",
+    };
+    let mut said =
+        format!("{} {found} {what} \u{2014} each worker branches from that.", target.display());
+    if added.is_err() {
+        let left = names(&["ls-files", "-z", "--others", "--exclude-standard", "--directory"]);
+        if !left.is_empty() {
+            let more = left.len().saturating_sub(5);
+            said.push_str(&format!(
+                " Git could not add {}{}, so the fleet does not see {}.",
+                left[..left.len().min(5)].join(", "),
+                if more > 0 { format!(" and {more} more") } else { String::new() },
+                if left.len() == 1 { "it" } else { "them" },
+            ));
+        }
+    }
+    Ok(Some(said))
 }
 
 const SECRET_PATTERNS: &[&str] = &[
@@ -1298,7 +1371,7 @@ fn exclude_secrets(target: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Make `target` ready to clone and return fLeetor's clone of it (D-362).
+/// Make `target` ready to clone and return fleetor's clone of it (D-362).
 ///
 /// The folder is made a repository first if it is not one (D-084), and must have a
 /// commit. `refresh` fetches the folder's branches into the clone; a reopen passes
@@ -1315,7 +1388,7 @@ pub fn ensure_project(
     }
     if !git(target, &["rev-parse", "--verify", "-q", "HEAD"]) {
         return Err(format!(
-            "{} has no commits yet; commit something first, because each fleet starts from your last commit",
+            "the branch checked out in {} has no commits; switch to one that does, because each fleet starts from your last commit",
             target.display()
         ));
     }
@@ -1427,7 +1500,7 @@ pub fn lineage_footprint(layout: &Layout, target: &Path, sessions: &SessionsId) 
 fn ensure_worktree(
     layout: &Layout,
     target: &Path,
-    slot: u8,
+    slot: fleetor_core::pane::Slot,
     sessions: &SessionsId,
 ) -> Result<PathBuf, String> {
     let dir = layout.worktree(target, sessions, slot);
@@ -1517,7 +1590,7 @@ pub(crate) fn git(repo: &Path, args: &[&str]) -> bool {
 /// fails silently when it is guessed.
 ///
 /// **The parent of `--git-common-dir`, never `--show-toplevel`.** Inside a linked
-/// worktree — which is what every FLEETOR worker gets — `--show-toplevel` returns
+/// worktree — which is what every fleetor worker gets — `--show-toplevel` returns
 /// the *worktree*, and a key for the worktree trusts the worktree root and **not
 /// one directory below it** (C34, row 11). The common dir is the main repository's
 /// `.git` on every worktree of a repository, so its parent is the one path that
@@ -1970,7 +2043,7 @@ fn refuse_linked_config(layout: &Layout, config_dir: &Path) -> Result<(), String
     for dir in config_dir.ancestors().take_while(|d| d.starts_with(&shell)) {
         if std::fs::symlink_metadata(dir).is_ok_and(|m| m.file_type().is_symlink()) {
             return Err(format!(
-                "{} is a link; a pane config dir must be FLEETOR's own",
+                "{} is a link; a pane config dir must be fleetor's own",
                 dir.display()
             ));
         }
@@ -2328,6 +2401,86 @@ mod tests {
             .output()
             .expect("git reports the branch");
         String::from_utf8_lossy(&out.stdout).trim().to_string()
+    }
+
+    #[test]
+    fn a_folder_inside_a_repository_means_the_whole_repository() {
+        let dir = loose_dir("inside");
+        std::fs::create_dir_all(dir.join("apps/web")).unwrap();
+        std::fs::create_dir_all(dir.join("build/out")).unwrap();
+        std::fs::write(dir.join("apps/web/a.txt"), "a").unwrap();
+        std::fs::write(dir.join(".gitignore"), "build/\n").unwrap();
+        ensure_repository(&dir, None).unwrap();
+        let root = dir.canonicalize().unwrap();
+        assert_eq!(whole_repository(&dir.join("apps/web"), None), Some(root));
+        assert_eq!(whole_repository(&dir, None), None, "already the whole of it");
+
+        // A folder the bigger repository ignores is not a part of it, and gets its own.
+        let ignored = dir.join("build/out");
+        assert_eq!(whole_repository(&ignored, None), None);
+        assert_eq!(repo_state(&ignored), RepoState::None);
+        assert!(ensure_repository(&ignored, None).unwrap().unwrap().contains("ran `git init`"));
+        assert!(ignored.join(".git").exists());
+
+        // Dotfiles kept in HOME do not make a project there part of them.
+        let project = dir.join("apps/web");
+        assert_eq!(whole_repository(&project, Some(&dir)), None);
+        assert_eq!(repo_state(&project), RepoState::None);
+        let loose = loose_dir("not-inside");
+        assert_eq!(whole_repository(&loose, None), None);
+        let _ = std::fs::remove_dir_all(&loose);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_repository_with_no_commits_gets_its_first_one() {
+        let dir = loose_dir("unborn");
+        assert!(git(&dir, &["init", "-q", "-b", "trunk"]));
+        std::fs::write(dir.join("a.txt"), "a").unwrap();
+        std::fs::write(dir.join(".env"), "TOKEN=1").unwrap();
+        assert_eq!(repo_state(&dir), RepoState::Empty);
+        let said = ensure_repository(&dir, None).unwrap().expect("it is announced");
+        assert!(said.contains("had no commits") && said.contains("the 1 file in it"), "{said}");
+        assert_eq!(git_out(&dir, &["ls-files"]).unwrap(), "a.txt", "secrets stay out");
+        assert_eq!(git_out(&dir, &["symbolic-ref", "--short", "HEAD"]).unwrap(), "trunk");
+        assert_eq!((repo_state(&dir), ensure_repository(&dir, None)), (RepoState::Ready, Ok(None)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_home_with_an_empty_repository_is_still_never_committed() {
+        let dir = loose_dir("unborn-home");
+        assert!(git(&dir, &["init", "-q"]));
+        let why = ensure_repository(&dir, Some(&dir)).expect_err("a home is refused either way");
+        assert!(why.contains("your home directory"), "{why}");
+        assert_eq!(repo_state(&dir), RepoState::Empty, "nothing was committed");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_unborn_branch_beside_real_commits_is_left_to_the_operator() {
+        let dir = loose_dir("orphan");
+        ensure_repository(&dir, None).unwrap();
+        let commit = git_out(&dir, &["rev-parse", "HEAD"]).unwrap();
+        assert!(git(&dir, &["symbolic-ref", "HEAD", "refs/heads/elsewhere"]));
+        assert_eq!(ensure_repository(&dir, None), Ok(None));
+        let layout = Layout::under(dir.with_extension("fleet"));
+        let why = ensure_project(&layout, &dir, None, true).expect_err("no commit to start from");
+        assert!(why.contains("has no commits; switch"), "{why}");
+        assert_eq!(git_out(&dir, &["rev-list", "--all"]).unwrap(), commit, "no new commit");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_file_git_cannot_add_is_named_and_the_fleet_still_starts() {
+        let dir = loose_dir("unaddable");
+        std::fs::write(dir.join("a.txt"), "a").unwrap();
+        std::fs::create_dir_all(dir.join("inner")).unwrap();
+        assert!(git(&dir.join("inner"), &["init", "-q"]));
+        let said = ensure_repository(&dir, None).unwrap().unwrap();
+        assert!(said.contains("Git could not add inner/, so the fleet does not see it."), "{said}");
+        assert_eq!(git_out(&dir, &["ls-files"]).unwrap(), "a.txt");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

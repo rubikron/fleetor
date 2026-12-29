@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>fLeetor checkpoint, December 2026</title>
+<title>fleetor checkpoint, December 2026</title>
 <style>
 /* VOICE work: a status document for the team, conclusion first
    IDEA the working-loop mockups' look (D-119, D-208): warm ground, coral for attention, gold for awareness, green for done
@@ -91,14 +91,14 @@ ol.dec b{color:var(--ink)}
 <section>
 <p class="small">Internal checkpoint · 5 December 2026 · master @ 40ccd1c</p>
 <h1>The product works in code. It isn't yet safe or proven enough for strangers.</h1>
-<p class="lede">fLeetor turns one AI coding agent into a coordinated team of five, running on plans you already pay for, in a repo you already have. Every step of the core loop is built. The loop has never run end to end, and a hijacked worker can still read your credentials. Those two gaps stand between today and an invite-only beta.</p>
+<p class="lede">fleetor turns one AI coding agent into a coordinated team of five, running on plans you already pay for, in a repo you already have. Every step of the core loop is built. The loop has never run end to end, and a hijacked worker can still read your credentials. Those two gaps stand between today and an invite-only beta.</p>
 <div class="figs" id="figs"></div>
 </section>
 
 <section class="loop" aria-label="The core loop">
 <h2>The core loop: one goal, through five agents, to reviewed code</h2>
 <div class="route" id="route"></div>
-<p class="gap-note"><b>Gap</b><span>Each station works on its own and has been run by hand. The full route, from goal to handoff, has never been run in one sitting. That is the remaining half of WP-09's shakedown, and the operator runs it next, on fLeetor's own repo.</span></p>
+<p class="gap-note"><b>Gap</b><span>Each station works on its own and has been run by hand. The full route, from goal to handoff, has never been run in one sitting. That is the remaining half of WP-09's shakedown, and the operator runs it next, on fleetor's own repo.</span></p>
 </section>
 
 <nav class="nav scroll" aria-label="Sections">
@@ -106,8 +106,8 @@ ol.dec b{color:var(--ink)}
 </nav>
 
 <section id="problems">
-<h2>Thirteen problems fLeetor solves, and how far each one has got</h2>
-<p class="prose">Each card starts with the pain a developer feels, then what fLeetor does about it, and ends with the features that carry it. Status comes from a read of the code on master. Green means built and in use, gold means built with gaps, coral means not solved yet.</p>
+<h2>Thirteen problems fleetor solves, and how far each one has got</h2>
+<p class="prose">Each card starts with the pain a developer feels, then what fleetor does about it, and ends with the features that carry it. Status comes from a read of the code on master. Green means built and in use, gold means built with gaps, coral means not solved yet.</p>
 <div class="probs" id="probs"></div>
 </section>
 
@@ -153,7 +153,7 @@ ol.dec b{color:var(--ink)}
 <li><b>Security scope.</b> #92, #94, #95 and #96 block the beta. #93, #97 and #98 block only the public download.</li>
 <li><b>Signing.</b> No Developer ID for the beta. The ad-hoc DMG ships with its sha256 (D-227).</li>
 <li><b>Headline claim.</b> Value per dollar: a cheaper team beats a pricier solo model on the same past tasks, scored by hidden tests. Design deferred (D-229).</li>
-<li><b>Core loop proof.</b> The operator runs it end to end on fLeetor's own repo before the first tester.</li>
+<li><b>Core loop proof.</b> The operator runs it end to end on fleetor's own repo before the first tester.</li>
 </ol>
 </section>
 
@@ -194,7 +194,7 @@ const probs=[
 ["ok","You steer without becoming the bottleneck","Directing five agents means typing into five places.","You are a participant: message any pane, read what's addressed to you, and post or edit tasks from the app.","Operator composer, operator inbox, task controls"],
 ["part","A fleet's work evaporates when you close it","Close the window and the context of who did what is gone.","Every session is archived on quit, browsable in History, and can be reopened with each agent's own session.","History, reopen. codex is partial (WP-29); worktrees are shared per repo (WP-31)"],
 ["ok","You don't know which model is worth its cost","Picking a model per seat is guesswork.","The Scoreboard counts what each setup and team actually did, and the start gate shows a one-line hint beside each model picker.","Scoreboard, drill-in, setup hint (D-204)"],
-["no","Agents loose on your machine are risky","An agent with a shell can read anything you can.","Workers get a private HOME, a write guardrail and a scrubbed environment, and fLeetor stores no login token. But a hijacked worker can still read your keychain (#92).","Fence, write guardrail, env scrub, login link. D-228 sandbox not built"],
+["no","Agents loose on your machine are risky","An agent with a shell can read anything you can.","Workers get a private HOME, a write guardrail and a scrubbed environment, and fleetor stores no login token. But a hijacked worker can still read your keychain (#92).","Fence, write guardrail, env scrub, login link. D-228 sandbox not built"],
 ["ok","Trying it shouldn't risk your project","A new tool that writes to your repo is a leap of faith.","With no folder chosen it runs in a built-in testbed. Everything it owns lives in ~/.fleetor, and it writes code only to feature branches.","Testbed, ~/.fleetor state root, test mode for scripted runs"]];
 document.getElementById("probs").innerHTML=probs.map(([k,h,pain,how,f])=>`<article class="prob"><div class="head"><h3>${esc(h)}</h3>${chip(k,L[k])}</div><p class="pain">${esc(pain)}</p><p class="how">${esc(how)}</p><p class="feat">${esc(f)}</p></article>`).join("");
 

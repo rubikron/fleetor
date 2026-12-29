@@ -626,7 +626,7 @@ mod tests {
     }
 
     /// The three attitudes, and the ME→WE line. These are the whole of what
-    /// distinguishes a FLEETOR worker from a `claude` in a worktree.
+    /// distinguishes a fleetor worker from a `claude` in a worktree.
     #[test]
     fn the_worker_brief_carries_the_three_attitudes() {
         let brief = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
@@ -1053,12 +1053,13 @@ mod tests {
             "If your session was resumed, run `fleet task show`",
             "fleet task post --outcome",
             "opens it unowned",
+            "fleet task post --parent 11 --outcome",
             "fleet task flag 14",
             "do not work on it",
         ] {
             assert!(worker.contains(taught), "a worker is never taught `{taught}`");
         }
-        for orchs in ["--goal", "fleet task edit", "--parent", "fleet task remove"] {
+        for orchs in ["--goal", "fleet task edit", "fleet task remove"] {
             assert!(!worker.contains(orchs), "a worker's brief spends context on `{orchs}`");
         }
         for brief in [&orch, &worker] {
@@ -1275,5 +1276,20 @@ mod tests {
         let worker = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
         assert!(worker.contains("`fleet seat add` is `orch`'s, never yours"));
         assert!(worker.contains("what you need help with and why"));
+    }
+
+    /// D-497: orch proposes a short split and holds the intent; workers reshape it.
+    #[test]
+    fn orch_holds_the_intent_and_workers_reshape_the_split() {
+        let orch = orch_brief(&roster(), CWD, BRANCH);
+        assert!(orch.contains("Propose the split in one pass and let the fleet iterate"));
+        assert!(orch.contains("Which part of the end state does this serve"));
+        assert!(orch.contains("run the order's check in your integration worktree"));
+        let worker = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
+        assert!(worker.contains("a first split, not a finished plan"));
+        assert!(worker.contains("which part of the end state it serves"));
+        for brief in [&orch, &worker] {
+            assert!(brief.contains("After you compact or clear yourself"));
+        }
     }
 }

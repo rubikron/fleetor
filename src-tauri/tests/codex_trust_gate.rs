@@ -20,7 +20,7 @@
 //! differ only in the seed's `projects` table. Measured on 0.167.0
 //! (`docs/notes/codex-trust-key-notes.md`):
 //!
-//!  - FLEETOR's seed (worktree and main repository): trusted;
+//!  - fleetor's seed (worktree and main repository): trusted;
 //!  - a key for the worktree root alone: trusted (on 0.153.4 this gated);
 //!  - no key: gated. **This is the control**: without it the other two would also
 //!    pass against a vendor that had stopped gating, or a gate reworded again.
@@ -105,7 +105,7 @@ const TO_A_VERDICT: Duration = Duration::from_secs(20);
 ///
 /// Read **after** a pane has run, because the question #47 asks is whether the pane
 /// added one: codex persists the answer to its trust dialog into this same file, so
-/// a key that was not seeded is a directory FLEETOR trusted on the operator's
+/// a key that was not seeded is a directory fleetor trusted on the operator's
 /// behalf. A line scan rather than a TOML parse — the file is the vendor's to
 /// shape, and a malformed one is a thing to see rather than to fail parsing.
 fn trust_keys_in(seeded: &Path) -> Vec<String> {
@@ -204,7 +204,7 @@ enum Verdict {
 // --- the fixture ---------------------------------------------------------------
 
 /// A repository, a **linked worktree** of it, and a subdirectory of that worktree
-/// — the exact shape a FLEETOR worker runs in.
+/// — the exact shape a fleetor worker runs in.
 ///
 /// **Rooted under `/tmp` rather than the platform temp dir, and deliberately.**
 /// Codex's header elides a path past roughly 44 characters, and the marker this
@@ -245,13 +245,13 @@ impl Fixture {
 
     /// A pane's `CODEX_HOME`, seeded by **codex's own seeder** — not a
     /// hand-written directory. The `CODEX_HOME` under test has to be the one a
-    /// pane actually gets (C6), or this measures something FLEETOR does not do.
+    /// pane actually gets (C6), or this measures something fleetor does not do.
     fn seed(&self, name: &str) -> PathBuf {
         let seeded = self.root.join(name);
         codex()
             .seed_config_dir(
                 &Seed::new(&seeded, &self.deep, Some(&self.operator_home))
-                    .with_brief("You are a FLEETOR worker pane."),
+                    .with_brief("You are a fleetor worker pane."),
             )
             .expect("seeding a pane's CODEX_HOME");
         seeded
@@ -528,7 +528,7 @@ fn a_codex_pane_booted_below_its_worktree_is_trusted_and_gates_without_a_key() {
         assert_eq!(
             fix.verdict,
             Verdict::Trusted,
-            "{name}: a pane seeded by FLEETOR and booted in {} did not reach its composer. \
+            "{name}: a pane seeded by fleetor and booted in {} did not reach its composer. \
              Either the main-repository key is missing — check it is the parent of \
              `--git-common-dir` and not `--show-toplevel` — or the vendor changed; re-measure \
              against {RECORDED_BUILD} with `python3 examples/codex-spike/trust_probe.py`.\n\
@@ -578,7 +578,7 @@ fn a_codex_pane_booted_below_its_worktree_is_trusted_and_gates_without_a_key() {
         // answer.
         let refusal = control.spawned.clone().expect_err(&format!(
             "{name}: a pane sitting on its trust dialog was brought up successfully, which \
-             means the wake answered it. That is FLEETOR trusting {} on the operator's \
+             means the wake answered it. That is fleetor trusting {} on the operator's \
              behalf — measured, and the vendor writes it to disk.",
             fixture.deep.display(),
         ));

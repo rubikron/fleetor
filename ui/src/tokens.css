@@ -1,7 +1,7 @@
 /* Design tokens: role names (D-300). Components read these, never raw values.
    Names are final; values follow the prototype (D-483): plain dark shades, canvas under the
    chat, panel under the sidebar and right panel, a muted orange accent for the
-   main action, send, the active tab and the wordmark. Kept by S1. */
+   main action, send and the active tab. Kept by S1. */
 
 :root {
   color-scheme: dark; /* native controls (checkboxes, scrollbars) follow the theme */

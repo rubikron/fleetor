@@ -1,4 +1,4 @@
-//! `fleetor-server` — the routing core of a FLEETOR fleet (BUILDING §3).
+//! `fleetor-server` — the routing core of a fleetor fleet (BUILDING §3).
 //!
 //! Two modules after Phase 5. [`hub`] is the server side of the fleet socket:
 //! it decides where a message goes, asks the app to type it, and writes down

@@ -4,13 +4,13 @@ Measured 2026-12-08 on macOS 27.0, opencode v2.2.5. Attacks are #92's command wi
 
 ## opencode has no command sandbox
 
-The v2.2.5 binary has no `sandbox-exec`, seatbelt or bubblewrap code for its own shell tool. Its `permission` config approves or refuses a whole call, and `external_directory: deny` refuses file tools but not `shell` (D-142). The shell is `$SHELL` if acceptable, else `/bin/zsh`. Two things make fLeetor's own wrapper possible:
+The v2.2.5 binary has no `sandbox-exec`, seatbelt or bubblewrap code for its own shell tool. Its `permission` config approves or refuses a whole call, and `external_directory: deny` refuses file tools but not `shell` (D-142). The shell is `$SHELL` if acceptable, else `/bin/zsh`. Two things make fleetor's own wrapper possible:
 
 1. An `execute.before` hook may replace `event.input`. opencode's built-in plugins do exactly this (`M.input = T`, the input-repair plugin).
 2. `opencode debug config` run in a worktree lists `opencode.json` and `.opencode/` from directories *above* it, inside `_shell/worktrees`, which commands may write. A plugin planted there would load unsandboxed on the next start, so the profile refuses writes to those names at any depth.
 3. The model may call the shell `bash`. The input-repair hook renames it to `shell`, possibly after a plugin hook has already run, so the fleet plugin treats `bash` as `shell`.
 
-## fLeetor's profile, around the command only
+## fleetor's profile, around the command only
 
 The opencode process stays outside the sandbox and keeps reading its own login (D-143). The plugin runs the write guardrail first, then rewrites a shell call to `/usr/bin/sandbox-exec -f <seat>/fleet-sandbox.sb /bin/zsh -c '<command>'`. `guardrail::WorkerSandbox::sbpl_profile` renders the profile from the same `WorkerSandbox` Claude Code and codex use.
 

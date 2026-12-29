@@ -85,7 +85,7 @@ pub const WORKER_MODEL: &str = "fleetor-conformance-worker-model";
 pub const WORKER_POSTURE: &str = "fleetor-conformance-posture";
 
 /// The slot the pass's worker is placed in.
-pub const WORKER_SLOT: u8 = 1;
+pub const WORKER_SLOT: fleetor_core::pane::Slot = 1;
 
 // --- one pass ------------------------------------------------------------------
 

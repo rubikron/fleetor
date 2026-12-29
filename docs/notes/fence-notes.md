@@ -20,7 +20,7 @@ operator's real files, because `HOME` itself now points there.
 `worker_command` sets `HOME` to `~/.fleetor/_shell/home/worker-N`
 (`fleet.rs::worker_home_dir`, a sibling of `pane-config` and `worktrees` — same
 `_shell` root, same per-slot layout, still under `~/.fleetor` so `rm -rf
-~/.fleetor` still removes everything FLEETOR made, Tier 1.1). The directory is
+~/.fleetor` still removes everything fleetor made, Tier 1.1). The directory is
 created on spawn (`spawn::seed_worker_home`, called from `fleet::spawn_pane`
 before the process exists — same reasoning as the config-dir L1 seed already
 documented there).
@@ -176,7 +176,7 @@ one shared function silently serving both.
 **What this does not do**, named for the same honesty reason as the `~/.ssh`
 caveat above: the *inherited* tail of PATH (`{existing}`, whatever the app's
 own process PATH already was) is untouched for both orch and workers. If
-FLEETOR is launched from a terminal whose exported PATH already contains the
+fleetor is launched from a terminal whose exported PATH already contains the
 operator's `~/.local/bin` (an ordinary shell-profile default), that directory
 is still reachable through the inherited tail for a worker — this fix removes
 only the two rungs `augmented_path()` itself computes and adds, not the PATH
@@ -198,7 +198,7 @@ above: absolute-path access to the operator's real files (nothing prevents a
 worker from typing `/Users/operator/.ssh/id_ed25519` if it somehow knew that
 path), non-`HOME`-keyed ambient credentials (`SSH_AUTH_SOCK` and similar),
 and — for PATH specifically — whatever directories were already on the
-inherited PATH before FLEETOR's own additions. `posture = open` in
+inherited PATH before fleetor's own additions. `posture = open` in
 `prompts/launch.conf` names this precisely: it reproduces today's behavior
 apart from the private HOME, and it is not a promise that anything beyond
 name resolution changed.
@@ -242,7 +242,7 @@ throughout:
 
 `/opt/homebrew/bin/cargo` and `/usr/local/bin/cargo` are both **absent** on this
 machine. Those are the only two rungs `worker_augmented_path()` contributes that
-are not the fleet's own, so **no PATH FLEETOR builds can find a cargo unless the
+are not the fleet's own, so **no PATH fleetor builds can find a cargo unless the
 inherited tail happens to carry one.** `~/.cargo/bin/cargo` is a symlink to the
 `rustup` binary (11 MB, real) — the shim mechanism is rustup dispatching on
 `argv[0]`, which matters for the fix.
@@ -370,7 +370,7 @@ halves measured:
 
 7b is accident-shaped, which is the threat model this repo committed to (D-065):
 a worker improving a Rust project deciding to `cargo install cargo-nextest` is
-entirely reasonable behaviour, and nothing in FLEETOR would refuse it or report
+entirely reasonable behaviour, and nothing in fleetor would refuse it or report
 it. *(The spike uninstalls its own binary; the run confirmed it was gone.)*
 
 ## Two workers, one cargo home (arm 8)

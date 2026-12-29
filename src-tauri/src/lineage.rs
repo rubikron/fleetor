@@ -21,7 +21,7 @@ pub struct DeletePlan {
     pub sittings: usize,
     pub worktrees: usize,
     pub branches: usize,
-    /// The repository the branches live in: fLeetor's clone, or the operator's
+    /// The repository the branches live in: fleetor's clone, or the operator's
     /// folder for a lineage from before D-362.
     pub repo: Option<String>,
     pub kept: Vec<Kept>,
@@ -36,7 +36,7 @@ struct Footprint {
 }
 
 enum Landed {
-    /// In fLeetor's clone: landed means reachable from the operator's folder.
+    /// In fleetor's clone: landed means reachable from the operator's folder.
     InOrigin,
     /// In the operator's own repository (pre-D-362): reachable from a branch
     /// that is not a fleet's.

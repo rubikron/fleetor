@@ -26,7 +26,7 @@
 //! C36 predicted when it left the reader for the ticket that would first have
 //! something to write. What those tickets added instead is a *seat*:
 //! [`Seed::operators_own_seat`], because four of codex's 47 default-on features
-//! reach past the fence and are turned off on every pane FLEETOR drives (C21), and
+//! reach past the fence and are turned off on every pane fleetor drives (C21), and
 //! because a worker runs on the fleet's provider while the orchestrator keeps its
 //! own (C9). The orchestrator inherits both, untouched, and that asymmetry is the
 //! product rather than an omission.
@@ -123,7 +123,7 @@
 //! that cwd resolves to — with **no ancestor walk**. C16's inference that a parent
 //! key trusts what is under it is falsified.
 //!
-//! For a **linked worktree**, which is what every FLEETOR worker gets, the
+//! For a **linked worktree**, which is what every fleetor worker gets, the
 //! resolved root is the **main repository**, and that is the whole trap:
 //! `--show-toplevel` inside a worktree returns the worktree, and a key for the
 //! worktree trusts the worktree root and *not one directory below it*. So
@@ -264,7 +264,7 @@ fn refuse_operators_dir(dir: &Path, operator_home: Option<&Path>) -> Result<(), 
             .is_some_and(|home| real(dir).is_some() && real(dir) == real(&home.join(OPERATOR_DIR)));
     if redirected {
         return Err(format!(
-            "{} is not FLEETOR's own config dir; refusing to touch it",
+            "{} is not fleetor's own config dir; refusing to touch it",
             dir.display()
         ));
     }
@@ -301,7 +301,7 @@ fn remove_login(dir: &Path) -> Result<(), String> {
 /// there and dangerous on a fenced pane.
 const PROVIDER_CREDENTIAL_KEYS: &[&str] = &["experimental_bearer_token", "env_key"];
 
-/// **The four default-on features FLEETOR turns off on every seat but the
+/// **The four default-on features fleetor turns off on every seat but the
 /// operator's own** (#28, C21) — five rows, because `browser_use` carries a
 /// companion.
 ///
@@ -398,7 +398,7 @@ const STATE_DB: &str = "state_5.sqlite";
 ///
 /// **Here rather than on the spec, for [`OPERATOR_DIR`]'s reason** (C31, C32).
 /// The spec says *which key names the brief*, which is the vendor's contract and
-/// the thing a conformance suite can assert; what FLEETOR calls the file it writes
+/// the thing a conformance suite can assert; what fleetor calls the file it writes
 /// into a directory it owns is not a checkpoint, and a `brief_file` field would be
 /// a spec entry every harness that carries its brief in argv answers with a name
 /// nothing reads.
@@ -439,7 +439,7 @@ pub const CODEX_SPEC: HarnessSpec = HarnessSpec {
     //
     // The credential is that file, inside the configuration directory `CODEX_HOME`
     // names, which is why a fenced pane holds none of the operator's and why a
-    // token pasted into FLEETOR would land nowhere the vendor reads.
+    // token pasted into fleetor would land nowhere the vendor reads.
     login: LoginInstruction {
         command: "codex login",
         then: None,
@@ -490,11 +490,11 @@ pub const CODEX_SPEC: HarnessSpec = HarnessSpec {
         // `on-request` lets the model decide when to ask a human, and **a worker
         // has no human**, so it parks looking perfectly healthy.
         //
-        // **Both rows are FLEETOR's on every codex pane, and that is deliberate.**
+        // **Both rows are fleetor's on every codex pane, and that is deliberate.**
         // `sandbox_mode` lives in the operator's own configuration, so an operator
         // who set it months ago for unrelated reasons would otherwise get a fleet
         // whose panes cannot write — or one that is not fenced at all. Every key
-        // FLEETOR writes over an operator's answer gets an Activity feed line;
+        // fleetor writes over an operator's answer gets an Activity feed line;
         // see `install`.
         sandbox_keys: &[("sandbox_mode", "workspace-write"), ("approval_policy", "never")],
         // **What those keys must be seen to become** (#37, C8). Measured on
@@ -566,7 +566,7 @@ pub const CODEX_SPEC: HarnessSpec = HarnessSpec {
         config_env: "CODEX_HOME",
         credential_env: None,
         // **`false` here too, and for a different reason than Claude Code's**
-        // (C73): codex's `auth.json` is found through `CODEX_HOME`, which FLEETOR
+        // (C73): codex's `auth.json` is found through `CODEX_HOME`, which fleetor
         // sets, so the operator's store is not behind a `HOME`-derived search list
         // the way a login keychain is. C6 measured it — a fabricated `HOME` with
         // the real `CODEX_HOME` stayed logged in.
@@ -622,7 +622,7 @@ pub const CODEX_SPEC: HarnessSpec = HarnessSpec {
     // alternatives (`network.unix_sockets`,
     // `network.dangerously_allow_all_unix_sockets`, `--enable network_proxy`) were
     // tried and do not: they configure the network-proxy layer, not the seatbelt.
-    // `socket_reachable` is `true` because it is reachable *as FLEETOR configures
+    // `socket_reachable` is `true` because it is reachable *as fleetor configures
     // it*; the key that makes it so is #28's, alongside the rest of the trio.
     outbound: Outbound {
         sandboxed: true,
@@ -631,7 +631,7 @@ pub const CODEX_SPEC: HarnessSpec = HarnessSpec {
         // rather than the word, by codex's own `-c key=value` rule (C39) — the
         // dotted path becomes a `[sandbox_workspace_write]` table on the way in.
         //
-        // This is the second key that is FLEETOR's rather than inherited, and it
+        // This is the second key that is fleetor's rather than inherited, and it
         // is load-bearing for messaging rather than for comfort: an operator who
         // narrowed their sandbox's network access would get a fleet of panes that
         // cannot reach the fleet socket, which is a pane that looks alive and
@@ -917,7 +917,7 @@ impl Harness for CodexCli {
     ///
     /// This is the read Claude Code's needed a spike for and codex did not: there
     /// is no keychain and no search list, so the credential is reachable by path
-    /// and the only question was whether FLEETOR may take it. `None` on a machine
+    /// and the only question was whether fleetor may take it. `None` on a machine
     /// with no operator `HOME`, and on an operator who has never logged in.
     ///
     /// **Read verbatim and not parsed.** Unlike Claude Code's keychain item, this
@@ -1015,11 +1015,11 @@ impl Harness for CodexCli {
     ///    one — that is what [`ConfigDir::seed_merges`] means here, and it is what
     ///    keeps the previous target's trust row alive across a target switch — and
     ///    otherwise the operator's own, transformed by [`seeded_document`].
-    /// 3. **FLEETOR's keys last, so they win.** The isolation keys, then
+    /// 3. **fleetor's keys last, so they win.** The isolation keys, then
     ///    checkpoint 2's brief file and the key naming it, then the three
     ///    checkpoint key lists in checkpoint order, then the trust record. M10's
     ///    "overlays are additive and deny wins" gains its inverse here (C21): the
-    ///    keys FLEETOR owns overwrite the operator's, because a snapshot that
+    ///    keys fleetor owns overwrite the operator's, because a snapshot that
     ///    could turn the sandbox off would be a snapshot that widens auto-approve.
     /// 4. **The refusal.** [`refuse_home_relative`] before anything is installed.
     /// 5. **Temp file and rename**, because a half-written `config.toml` is a pane
@@ -1040,7 +1040,7 @@ impl Harness for CodexCli {
     ///    seat including the operator's own, because checkpoint 7 is every pane's.
     /// 2. **The hook table**, and this is where the seat decides (#46, C49). On the
     ///    operator's own seat it is *merged*, exactly as it always was: their
-    ///    entries survive and one of ours is left. On a seat FLEETOR drives, the
+    ///    entries survive and one of ours is left. On a seat fleetor drives, the
     ///    whole `hooks` table is **replaced** by ours alone — see
     ///    [`fleet_owns_the_hook_table`].
     /// 3. **The trust record**, which is the whole reason this ticket had a spike
@@ -1078,7 +1078,7 @@ impl Harness for CodexCli {
     /// produces nothing, exactly as [`Seat::brief`] is.
     ///
     /// **The one argument this harness does add is the hook-trust bypass, and only
-    /// on a seat FLEETOR drives** — see [`BYPASS_HOOK_TRUST`] for what makes that
+    /// on a seat fleetor drives** — see [`BYPASS_HOOK_TRUST`] for what makes that
     /// narrow rather than wide, and why it is argv rather than a config key.
     fn pane_env(&self, _seat: &Seat<'_>) -> Vec<(String, String)> {
         Vec::new()
@@ -1162,7 +1162,7 @@ impl Staged {
             Err(e) => return Err(format!("stat {}: {e}", self.final_dir.display())),
             Ok(m) if m.file_type().is_symlink() || !m.is_dir() => {
                 return Err(format!(
-                    "{} is not FLEETOR's own config dir; refusing to touch it",
+                    "{} is not fleetor's own config dir; refusing to touch it",
                     self.final_dir.display()
                 ));
             }
@@ -1177,7 +1177,7 @@ impl Staged {
             let _ = std::fs::remove_file(&aside);
             self.aside = None;
             return Err(format!(
-                "{} is not FLEETOR's own config dir; refusing to touch it",
+                "{} is not fleetor's own config dir; refusing to touch it",
                 self.final_dir.display()
             ));
         }
@@ -1272,7 +1272,7 @@ fn seed_into(
         _ => seeded_document(source.as_deref(), dir, stage, seed.operators_own_seat)?,
     };
 
-    // 3. FLEETOR's keys, last so they win.
+    // 3. fleetor's keys, last so they win.
     for (key, value) in isolation_keys(spec, dir) {
         set_owned(&mut doc, &[key], Value::from(value), &seat, ISOLATION_WHY, &mut notices);
     }
@@ -1285,7 +1285,7 @@ fn seed_into(
     }
     // The rows that are the *seat's* rather than the harness's (C9, C21). The
     // orchestrator is the operator's own pane and inherits their provider and
-    // their flags untouched; every other seat is one FLEETOR drives, and
+    // their flags untouched; every other seat is one fleetor drives, and
     // `operators_own_seat` defaults to `false` so a seat nobody thought about is
     // fenced rather than trusted.
     if !seed.operators_own_seat {
@@ -1320,7 +1320,7 @@ fn seed_into(
     // with `set_owned` rather than `set_path` because an operator who marked a
     // directory untrusted and then watches a fleet deploy into it is owed the
     // sentence — C21's rule reaches the trust record too, and this is the override
-    // most likely to be read as FLEETOR ignoring them.
+    // most likely to be read as fleetor ignoring them.
     for project in trust_candidates(project_key, seed.main_repository.as_deref()) {
         for key in spec.project_identity.trust_keys {
             set_owned(
@@ -1353,7 +1353,7 @@ fn seed_into(
 /// machine; it is what stops **one operator's `hooks = false` from producing a
 /// fleet of five unguarded panes**, since checkpoint 6 seeds every codex pane from
 /// the operator's own configuration (C6, C39). Written unconditionally for the
-/// reason FLEETOR writes the sandbox trio unconditionally (C41(a)): a key that is
+/// reason fleetor writes the sandbox trio unconditionally (C41(a)): a key that is
 /// load-bearing for containment is not left to a default that an inherited
 /// document can overturn.
 ///
@@ -1364,7 +1364,7 @@ const HOOKS_FEATURE: &str = "features.hooks";
 /// Why the operator is told, when they had turned hooks off.
 const HOOKS_WHY: &str =
     "every pane gets the fleet's write guardrail, and codex loads no hook at all with this \
-     off — an unguarded pane is not a seat FLEETOR may place";
+     off — an unguarded pane is not a seat fleetor may place";
 
 /// The handler keys codex reads for a `type = "command"` hook, camelCase in TOML
 /// and measured against the binary's own schema rather than guessed.
@@ -1391,7 +1391,7 @@ fn install_guardrail(
         .map_err(|e| format!("parse {} for the guardrail: {e}", install.settings_file))?;
 
     // **The operator's own seat gets no hook of ours** (D-452). codex runs a hook
-    // only with a trust record FLEETOR cannot write, and 0.167.0 stops an untrusted
+    // only with a trust record fleetor cannot write, and 0.167.0 stops an untrusted
     // one at `Hooks need review`, which a waking pane cannot answer. A stale entry
     // from an earlier launch is removed; the operator's own hooks and their
     // `features.hooks` are left as they wrote them.
@@ -1513,7 +1513,7 @@ fn install_permission_profile(
     permissions.as_table_mut().expect("just made it a table").insert(PROFILE, Item::Table(profile));
 }
 
-// --- FLEETOR owns a worker's hook table (#46, C49) ------------------------------
+// --- fleetor owns a worker's hook table (#46, C49) ------------------------------
 
 /// The sub-table of `hooks` that is not an event: codex files its trust records
 /// under `hooks.state."<key>"` (`"<config.toml path>:pre_tool_use:<group>:0"`).
@@ -1523,7 +1523,7 @@ const HOOK_STATE_TABLE: &str = "state";
 /// has to be an argument.**
 ///
 /// C49's order of attack named `bypass_hook_trust` — the *config twin* — so that
-/// the bypass would land in the seeded document beside every other key FLEETOR
+/// the bypass would land in the seeded document beside every other key fleetor
 /// owns. **Measured against `codex-cli 0.153.4` and it does not exist there.**
 /// Four spellings were driven through `hook_probe.py`'s loopback provider, each
 /// with a real `exec_command` and the filesystem as witness, and all four left the
@@ -1542,16 +1542,16 @@ const HOOK_STATE_TABLE: &str = "state";
 ///
 /// **So it ships as argv, and what makes that narrow rather than wide is
 /// [`fleet_owns_the_hook_table`]**, which runs first. The flag trusts every hook in
-/// the document; on a seat FLEETOR drives, every hook in the document is
-/// FLEETOR's. The vendor's own help for it reads *"Intended only for automation
+/// the document; on a seat fleetor drives, every hook in the document is
+/// fleetor's. The vendor's own help for it reads *"Intended only for automation
 /// that already vets hook sources"* — vetting the sources is precisely what owning
 /// the table does, and it is why C46's surviving objection does not apply here.
 ///
 /// **Never on the operator's own seat.** Their hooks are inherited untouched
-/// there, so this would trust something FLEETOR did not write.
+/// there, so this would trust something fleetor did not write.
 const BYPASS_HOOK_TRUST: &str = "--dangerously-bypass-hook-trust";
 
-/// **On a seat FLEETOR drives, the `hooks` table is the fleet's outright** — the
+/// **On a seat fleetor drives, the `hooks` table is the fleet's outright** — the
 /// asymmetry C7 applies to the sandbox keys, C21 to the four features, C9 to the
 /// provider and C43 to the credential strike, applied to hooks (#46, C49).
 ///
@@ -1565,7 +1565,7 @@ const BYPASS_HOOK_TRUST: &str = "--dangerously-bypass-hook-trust";
 ///
 /// **This narrows the pane's executable surface and does not widen it**, which is
 /// the property C49 said to check rather than assume: before this, a fenced pane's
-/// document could name an operator hook FLEETOR never read; after it, every hook a
+/// document could name an operator hook fleetor never read; after it, every hook a
 /// fenced pane can run is one this file wrote. Tier 1.7 is untouched — no root
 /// moves, and the command line still comes from
 /// [`crate::guardrail::GuardrailPlacement::roots`].
@@ -1598,10 +1598,10 @@ fn fleet_owns_the_hook_table(
     let mut notices = vec![(
         NoticeLevel::Info,
         format!(
-            "{seat}: FLEETOR owns this pane's `hooks` table — it runs exactly one hook, the \
+            "{seat}: fleetor owns this pane's `hooks` table — it runs exactly one hook, the \
              fleet's write guardrail, and codex is told to run it without a persisted trust \
              record ({BYPASS_HOOK_TRUST}). That is not a wider pane: the bypass trusts every \
-             hook in the document, and every hook in this document is one FLEETOR wrote. Your \
+             hook in the document, and every hook in this document is one fleetor wrote. Your \
              own pane is the exception and keeps your hooks and your trust decisions.",
         ),
     )];
@@ -1741,16 +1741,16 @@ fn our_hook_entry(command: &str) -> Value {
 /// reads the process** — a per-pane hash is not a machine fact and cannot live on
 /// `Host` the way C8's gate probe does.
 ///
-/// **So FLEETOR writes no record, and refuses to pretend.** Three things were
+/// **So fleetor writes no record, and refuses to pretend.** Three things were
 /// deliberately not done:
 ///
 ///  - **`--dangerously-bypass-hook-trust` was not reached for.** It is Tier 1.7's
 ///    to decide, not a builder's (`building.md` §9.2), and it is also the wrong
 ///    shape: it would trust *every* hook in the document, including one an
 ///    operator's own snapshot carried in, where a record trusts exactly the line
-///    FLEETOR wrote. **Decided since, and the shape objection is answered rather
-///    than waived** (#46, C49): on a seat FLEETOR drives, every hook in the
-///    document is one FLEETOR wrote, because [`fleet_owns_the_hook_table`] made it
+///    fleetor wrote. **Decided since, and the shape objection is answered rather
+///    than waived** (#46, C49): on a seat fleetor drives, every hook in the
+///    document is one fleetor wrote, because [`fleet_owns_the_hook_table`] made it
 ///    so. See [`BYPASS_HOOK_TRUST`]. On the operator's own seat the objection still
 ///    stands in full and nothing below has changed there.
 ///  - **A guessed hash was not written.** A wrong one reads back as `modified`,
@@ -1758,7 +1758,7 @@ fn our_hook_entry(command: &str) -> Value {
 ///  - **The install was not skipped.** The entry, the script and the feature are
 ///    all correct and in place, so the day the hash is known this is one function.
 ///
-/// On the operator's own seat FLEETOR now installs no hook at all (D-452) and
+/// On the operator's own seat fleetor now installs no hook at all (D-452) and
 /// says so with [`unguarded_notice`]. Before that it shipped an
 /// `Error` on the Activity feed saying the guardrail will not fire. That is the
 /// module's own existing rule for the missing interpreter — *a guardrail that
@@ -1774,7 +1774,7 @@ const UNTRUSTED_WHY: &str = "codex will not run a hook it has no trust record fo
 /// (D-452), and the operator is told rather than left to assume one.
 fn unguarded_notice(seat: &str) -> String {
     format!(
-        "{seat}: no write guardrail on a codex orchestrator — {UNTRUSTED_WHY}, FLEETOR cannot \
+        "{seat}: no write guardrail on a codex orchestrator — {UNTRUSTED_WHY}, fleetor cannot \
          compute one, and codex stops at `Hooks need review` on an untrusted hook (D-452). \
          This pane can write anywhere you can, as it always could."
     )
@@ -1937,7 +1937,7 @@ fn copy_into(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
-// --- the keys FLEETOR writes ---------------------------------------------------
+// --- the keys fleetor writes ---------------------------------------------------
 
 /// **Checkpoint 4's `seed_keys`, resolved against this pane's own directory** —
 /// the second reader this ticket gives the spec, after the three key lists.
@@ -2072,23 +2072,23 @@ fn toml_value(raw: &str) -> Value {
 
 // --- what the operator is told (#28, C21, story 23) ----------------------------
 
-/// Why the two isolation keys are FLEETOR's, in the operator's own terms.
+/// Why the two isolation keys are fleetor's, in the operator's own terms.
 const ISOLATION_WHY: &str =
     "a pane's thread history and logs are its own — a shared store puts four panes' \
      history in one file, which is the arrangement the fenced config directory exists to \
      prevent";
 
-/// Why the sandbox trio is FLEETOR's on **every** codex pane.
+/// Why the sandbox trio is fleetor's on **every** codex pane.
 const CONTAINMENT_WHY: &str =
-    "a codex pane's containment is the fleet's on every seat: a pane FLEETOR did not fence \
+    "a codex pane's containment is the fleet's on every seat: a pane fleetor did not fence \
      is not a worker, and one whose sandbox cannot reach the fleet socket is a pane that \
      looks alive and cannot talk";
 
-/// Why FLEETOR's trust record wins over an operator's own, on the one key where
+/// Why fleetor's trust record wins over an operator's own, on the one key where
 /// they can disagree (#30, C21, C34).
 ///
 /// **A judgement, said out loud rather than squashed.** An operator who wrote
-/// `trust_level = "untrusted"` for a directory meant it, and FLEETOR overrules
+/// `trust_level = "untrusted"` for a directory meant it, and fleetor overrules
 /// them — because a codex pane with no trust record parks on a modal first-run
 /// dialog that nothing on this side of the pty can answer, while `fleet send`
 /// keeps reporting `accepted` (L1, D-034). Both of those are bad; only one of them
@@ -2103,7 +2103,7 @@ const CONTAINMENT_WHY: &str =
 const TRUST_WHY: &str =
     "a codex pane with no trust record parks on a first-run dialog nothing can answer from \
      this side of the pty, and every `fleet send` into it reports `accepted` while the pane \
-     reads nothing. FLEETOR records trust in this pane's own disposable CODEX_HOME only — \
+     reads nothing. fleetor records trust in this pane's own disposable CODEX_HOME only — \
      your `~/.codex` is untouched, and what the pane may write is still bounded by the \
      sandbox, not by this key";
 
@@ -2128,7 +2128,7 @@ fn seat_label(dir: &Path) -> String {
         .unwrap_or_else(|| dir.display().to_string())
 }
 
-/// Set one key FLEETOR owns, and say so **only if it replaced an answer the
+/// Set one key fleetor owns, and say so **only if it replaced an answer the
 /// operator actually gave**.
 ///
 /// This is [`crate::prompts`]'s rule in the seeder: an override that loads is
@@ -2157,7 +2157,7 @@ fn set_owned(
     notices.push((
         NoticeLevel::Warn,
         format!(
-            "{seat}: your codex `{}` = {before} did not apply — FLEETOR sets it to {after}, \
+            "{seat}: your codex `{}` = {before} did not apply — fleetor sets it to {after}, \
              because {why}.",
             segments.join("."),
         ),
@@ -2205,7 +2205,7 @@ fn narrowing_notice(
                 .join(", "),
         )
     };
-    (NoticeLevel::Info, format!("{seat}: codex containment is FLEETOR's — {containment}. {tail}"))
+    (NoticeLevel::Info, format!("{seat}: codex containment is fleetor's — {containment}. {tail}"))
 }
 
 /// One value as it will read in the seeded document, for a notice that quotes it.
@@ -2427,12 +2427,12 @@ fn rewrite_value(value: &mut Value, relocate: &impl Fn(&str) -> Option<String>) 
 /// state, the account shape, the provider and the resolved posture.
 const DOCTOR: [&str; 2] = ["doctor", "--json"];
 
-/// **The diagnostic, asked about the configuration FLEETOR writes rather than the
+/// **The diagnostic, asked about the configuration fleetor writes rather than the
 /// one the operator's shell happens to carry** (WP-25 #37; C8).
 ///
 /// **The gap this closes, and it is the whole of #37's design.** #34's probe ran
 /// bare, so what it read back was the posture the *operator's* `~/.codex` resolves.
-/// FLEETOR does not write there — it writes the trio into each pane's own
+/// fleetor does not write there — it writes the trio into each pane's own
 /// `CODEX_HOME` — so comparing that reading against [`Posture::sandbox_keys`] would
 /// have compared two different machines and refused every fleet on earth. Measured:
 /// a bare `doctor` on the machine this was written on reports `OnRequest` and a
@@ -2773,7 +2773,7 @@ fn unreadable(invoked: &Path, why: String) -> HarnessReadiness {
 /// vendor reported for that same turn.
 ///
 /// **This is not the estimate C24 and M22 refuse.** Those refuse a figure
-/// synthesized from the prompt FLEETOR assembled. Both numbers here were
+/// synthesized from the prompt fleetor assembled. Both numbers here were
 /// written to disk by codex about its own turn, which is the same class of act
 /// as reading `thread_items` for the transcript — and #38 spent the one
 /// authorised turn establishing exactly that.
@@ -3008,7 +3008,7 @@ fn reported_context_window(rollout: &str) -> Option<u32> {
 
 /// The fallback: the window the harness's **own published catalog** states, out
 /// of the `models.json` the pane's `model_catalog_json` points at — never a
-/// FLEETOR constant, which is the acceptance criterion this satisfies.
+/// fleetor constant, which is the acceptance criterion this satisfies.
 ///
 /// **Unanimity or nothing.** [`TranscriptSource`] does not carry which model the
 /// seat runs, so a catalog whose entries disagree cannot be resolved to this
@@ -3081,7 +3081,7 @@ mod tests {
     /// What a pane is briefed with when a test is not about the brief. Short and
     /// recognisable rather than a rendered `worker.md` — the tests that care that
     /// it is the *real* brief render one and say so.
-    const A_BRIEF: &str = "SENTINEL-BRIEF\nYou are a FLEETOR worker pane.";
+    const A_BRIEF: &str = "SENTINEL-BRIEF\nYou are a fleetor worker pane.";
 
     /// One fabricated machine: an operator installation, a pane's config dir, and
     /// a pane cwd, all under one scratch root that is removed on drop.
@@ -3768,7 +3768,7 @@ args = ["--root", "~/notes"]
     /// **The `--show-toplevel` trap, as an artifact assertion** (#30, C34).
     ///
     /// A real repository and a real linked worktree, with the pane's cwd a
-    /// *subdirectory* of the worktree — the shape every FLEETOR worker runs in.
+    /// *subdirectory* of the worktree — the shape every fleetor worker runs in.
     /// The key that has to be there is the **main repository**, which is the parent
     /// of `--git-common-dir`; `--show-toplevel` inside that worktree returns the
     /// worktree, and a seed carrying only that gates one directory down.
@@ -3971,7 +3971,7 @@ writable_roots = [{:?}, {:?}]
 
     /// **An operator's `untrusted` loses, and is told so** (#30, C21).
     ///
-    /// FLEETOR must seed trust or every pane parks unanswerable, so the override
+    /// fleetor must seed trust or every pane parks unanswerable, so the override
     /// stands. What this pins is that it is not *silent* — the same rule the
     /// sandbox keys already follow, applied to the one key an operator can have
     /// deliberately set the other way.
@@ -4050,7 +4050,7 @@ writable_roots = [{:?}, {:?}]
 
     // --- checkpoints 3 and 8, directly (#28; C5, C7, C21) -----------------------
 
-    /// Every `(key, value)` FLEETOR writes into a seat's own document, whichever
+    /// Every `(key, value)` fleetor writes into a seat's own document, whichever
     /// list it came from — the handle a containment test needs, so a row that
     /// stopped being written cannot pass by being asserted somewhere else.
     fn fleetor_owned(seat_is_the_operators: bool) -> Vec<(String, String)> {
@@ -4074,7 +4074,7 @@ writable_roots = [{:?}, {:?}]
         // `posture` and the third on `outbound`.
         //
         // What this test can and cannot prove is the whole reason
-        // `tests/vendor_binary_tier.rs` has an arm of its own: this says FLEETOR
+        // `tests/vendor_binary_tier.rs` has an arm of its own: this says fleetor
         // *wrote* the keys. Only the real seatbelt can say the vendor honoured
         // them, and a checkpoint that fails by looking healthy has to be measured
         // rather than inferred.
@@ -4106,7 +4106,7 @@ writable_roots = [{:?}, {:?}]
 
     #[test]
     fn the_operators_own_sandbox_answers_are_replaced_and_the_operator_is_told() {
-        // Two keys are FLEETOR's rather than inherited, and both are load-bearing
+        // Two keys are fleetor's rather than inherited, and both are load-bearing
         // for messaging: an operator who enabled the sandbox months ago for
         // unrelated reasons, or narrowed its network access, would otherwise get a
         // fleet whose panes cannot talk. So the snapshot's own answers lose — and
@@ -4145,7 +4145,7 @@ writable_roots = [{:?}, {:?}]
         // The other half of `prompts.rs`'s rule, and the one that keeps the feed
         // worth reading: "my setting did not apply" is a mystery only for an
         // operator who had a setting. A default installation gets the one Info
-        // line saying what FLEETOR narrowed, and no warnings at all.
+        // line saying what fleetor narrowed, and no warnings at all.
         let machine = Machine::new("quiet");
         machine.operator_file(CONFIG_FILE, "model = \"operator-model\"\n");
         let notices = machine.notices("worker-1");
@@ -4296,7 +4296,7 @@ writable_roots = [{:?}, {:?}]
         let line = orch
             .iter()
             .find(|(level, _)| *level == NoticeLevel::Info)
-            .expect("the orchestrator gets one too — the trio is still FLEETOR's");
+            .expect("the orchestrator gets one too — the trio is still fleetor's");
         assert!(
             line.1.contains("your own pane") && line.1.contains("your own credential"),
             "the orchestrator's line has to say the provider, the flags and the login on this \
@@ -4320,9 +4320,9 @@ writable_roots = [{:?}, {:?}]
 
     #[test]
     fn the_operators_other_answers_survive_including_the_ones_that_deny() {
-        // FLEETOR overwrites the keys it owns and nothing else, which is how an
+        // fleetor overwrites the keys it owns and nothing else, which is how an
         // operator's explicit deny rules stay honoured: they are not on any of
-        // FLEETOR's lists, so the snapshot carries them through untouched. M10's
+        // fleetor's lists, so the snapshot carries them through untouched. M10's
         // "overlays are additive and deny wins" holds, with C21's inverse applying
         // only to the rows above.
         let machine = Machine::new("denies");
@@ -4347,7 +4347,7 @@ writable_roots = [{:?}, {:?}]
             Some(true)
         );
         assert_eq!(seeded["mcp_servers"]["notes"]["enabled"].as_bool(), Some(false));
-        // And FLEETOR's own row is in the same table, beside them rather than
+        // And fleetor's own row is in the same table, beside them rather than
         // instead of them.
         assert_eq!(seeded["sandbox_workspace_write"]["network_access"].as_bool(), Some(true));
     }
@@ -4908,7 +4908,7 @@ writable_roots = [{:?}, {:?}]
 
     /// **The operator's own seat gets no hook of ours, and is told so** (D-452).
     /// An untrusted hook stops codex 0.167.0 at `Hooks need review`, and on this
-    /// seat FLEETOR can neither write the trust record nor pass the bypass.
+    /// seat fleetor can neither write the trust record nor pass the bypass.
     #[test]
     fn the_operators_own_seat_gets_no_hook_and_is_told_it_is_unguarded() {
         let machine = Machine::new("cp7-install");
@@ -4936,7 +4936,7 @@ writable_roots = [{:?}, {:?}]
     /// withdrawn.
     ///
     /// **On their seat, and only there** (#46, C49): a fenced pane's hooks are
-    /// FLEETOR's outright, which is what makes trusting the document narrow rather
+    /// fleetor's outright, which is what makes trusting the document narrow rather
     /// than wide. The two arms use the same fabricated operator installation on
     /// purpose, so the difference is the seat and nothing else.
     #[test]
@@ -4976,7 +4976,7 @@ writable_roots = [{:?}, {:?}]
     }
 
     /// **The assertion C49 turns on: a fenced pane's `hooks` table holds only
-    /// hooks FLEETOR wrote** (#46).
+    /// hooks fleetor wrote** (#46).
     ///
     /// The bypass this seat's argv carries trusts *every hook in the document*, so
     /// "the document is ours" is not a nicety — it is the entire reason trusting it
@@ -5085,7 +5085,7 @@ writable_roots = [{:?}, {:?}]
     /// **The orchestrator gets no bypass** (#46, C49). It keeps its own trust
     /// decisions because there is a human in it to answer codex's prompt, and
     /// because its hooks are the operator's rather than the fleet's — trusting the
-    /// document there would trust something FLEETOR did not write.
+    /// document there would trust something fleetor did not write.
     #[test]
     fn the_operators_own_seat_is_never_handed_the_bypass() {
         assert!(
@@ -5096,7 +5096,7 @@ writable_roots = [{:?}, {:?}]
             "the operator's own pane answers hook trust itself",
         );
         // And the asymmetry is the seat's, not the posture's: a seat that carries a
-        // permission mode and is not the operator's is one FLEETOR drives.
+        // permission mode and is not the operator's is one fleetor drives.
         assert!(codex()
             .command_args(&Seat::new("").with_permission_mode("acceptEdits"))
             .iter()

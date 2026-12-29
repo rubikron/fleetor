@@ -57,7 +57,7 @@ construction, so only a test or a directory listing finds it.
 ## Invariant guardrails
 
 **Tier 1.1 — everything under `~/.fleetor`.** The new level goes inside
-`_shell/worktrees/`; `rm -rf ~/.fleetor` must still remove every worktree FLEETOR
+`_shell/worktrees/`; `rm -rf ~/.fleetor` must still remove every worktree fleetor
 made. Branches, however, live in the **operator's target repository** — this
 package creates refs outside `~/.fleetor` for the first time at this scale, which
 is exactly why the delete cascade is a criterion and not a nicety.
@@ -193,7 +193,7 @@ prove something, say so and stop — a directory listing found every fact in thi
 
 In three steps.
 - **September** (`6ab8451`, `2312bd1`): per-session worktrees and branches, and the `pane-config/` cascade.
-- **D-362 (S4, #123):** moved every fleet into fLeetor's own clone at `projects/<slug>/`, with `worktrees/<sessions>/{orch,integration,worker-N}`, so the operator's folder gets no branch until landing. That also made the integration worktree per session (D-442).
+- **D-362 (S4, #123):** moved every fleet into fleetor's own clone at `projects/<slug>/`, with `worktrees/<sessions>/{orch,integration,worker-N}`, so the operator's folder gets no branch until landing. That also made the integration worktree per session (D-442).
 - **S8 (#129):** delete is lineage-scoped. `runs::delete` removes every sitting and `pane-config/<sessions>/`, and `lineage::delete` removes the lineage's worktrees (`git worktree remove`, `prune` as fallback) and branches from S4's `lineage_footprint`. Branches holding unlanded work, and dirty worktrees, are kept unless the operator ticks a box (D-446), because in the clone they are the only copy. A lineage from before the clone does not reopen, and its row says why (D-447, extending R27). Delete also cleans the old `_shell/worktrees` layout and its branches in the operator's repo. Tests: the R15 lineage test, keep-unless-taken, nothing-left-when-taken and the operator's folder untouched.
 
 The disk cost is visible: the delete confirmation names what goes and what stays. The clone is kept as a cache when a project's last lineage goes.

@@ -124,74 +124,50 @@
   color: var(--fg-mute);
 }
 
-.order__intent {
-  background: var(--field);
-  border: 1px solid var(--border-field);
-  border-radius: var(--radius-sm);
-  padding: 0.4444rem 0.5556rem;
-}
-.order__intent--read {
-  background: none;
-  border: 0;
-  padding: 0;
-}
-.order__value,
-.order__field {
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  width: 100%;
-}
-.order__value {
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: text;
-  overflow-wrap: anywhere;
-  border-radius: var(--radius-sm);
-}
-.order__value:hover {
-  background: var(--raised);
-}
-.order__editing {
-  display: block;
-}
-.order__field {
-  display: block;
-  background: var(--field);
-  border: 1px solid var(--border-field);
-  border-radius: var(--radius-sm);
-  padding: 0.2222rem 0.3333rem;
-  resize: vertical;
-  field-sizing: content;
+.order__about {
+  color: var(--fg-mute);
 }
 .order__suggest {
+  flex: none;
   display: flex;
   align-items: baseline;
-  gap: 0.5556rem;
-  margin-top: var(--space-3);
-  font-size: 0.7222rem;
+  border-bottom: 1px solid var(--border);
   color: var(--fg-dim);
 }
 .order__suggest > span {
   flex: 1;
   min-width: 0;
 }
-.order__check {
-  margin-top: var(--space-3);
+
+/* The page (D-503): one document in the panel's own scroll, its sections under hairlines. */
+.order .md-editor {
+  flex: 1 0 auto;
 }
-.order__link {
-  background: none;
-  border: 0;
-  padding: 0;
-  margin-left: var(--space-2);
-  font: inherit;
-  font-size: 0.6944rem;
+.order .md-editor .cm-editor .cm-scroller {
+  overflow: visible;
+}
+/* the page scrolls inside the panel, so the panel's scroll carries its focus */
+.order .md-editor .cm-editor.cm-focused {
+  outline: none;
+}
+.order__scroll:has(.cm-focused) {
+  outline: 1px solid var(--border-control);
+  outline-offset: -1px;
+}
+.order .md-editor .cm-editor .md-h1 {
+  font-weight: 600;
+}
+.order .md-editor .cm-editor .md-h2 {
+  border-top: 1px solid var(--border);
   font-weight: 400;
-  color: var(--fg-dim);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
+  color: var(--fg-mute);
+}
+.order .md-editor .cm-editor .order__hinted {
+  line-height: inherit;
+}
+.order__hint {
+  color: var(--fg-mute);
+  font-weight: 400;
 }
 
 .order code {
@@ -230,8 +206,7 @@
 }
 /* a check is one command: its chip never breaks inside */
 .order__blocks code,
-.order__lines code,
-.order__check code {
+.order__lines code {
   white-space: nowrap;
 }
 .order__blocks th {
@@ -354,12 +329,6 @@
   color: var(--needs-you);
   margin-left: var(--space-2);
 }
-.order__hint {
-  display: block;
-  margin-top: var(--space-2);
-  font-size: 0.6944rem;
-  color: var(--fg-mute);
-}
 
 .order__btn {
   display: inline-flex;
@@ -386,8 +355,7 @@
   color: var(--on-accent);
   font-weight: 500;
 }
-.order__btn:disabled,
-.order__link:disabled {
+.order__btn:disabled {
   opacity: 0.45;
   cursor: default;
 }

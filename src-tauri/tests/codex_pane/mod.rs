@@ -289,7 +289,7 @@ impl CodexPane {
         std::fs::create_dir_all(&pane_home).expect("the Fence's private HOME");
         std::fs::create_dir_all(&cwd).expect("a pane cwd");
 
-        let brief = "You are a FLEETOR worker pane.";
+        let brief = "You are a fleetor worker pane.";
         codex()
             .seed_config_dir(&Seed::new(&seeded, &cwd, Some(&operator_home)).with_brief(brief))
             .expect("seeding a pane's CODEX_HOME");

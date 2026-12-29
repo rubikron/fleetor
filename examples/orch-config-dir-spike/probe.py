@@ -239,7 +239,7 @@ def main():
     p.add_argument("--cheap-model", default="haiku", help="the transcript arm's model")
     # The `claude` on PATH may be a wrapper (cmux ships one). Point this at the real
     # binary — `augmented_path()` puts `$HOME/.local/bin` early, so that is what a
-    # FLEETOR pane resolves.
+    # fleetor pane resolves.
     p.add_argument("--bin", default="claude")
     p.add_argument("--seconds", type=float, default=10.0)
     p.add_argument("--rows", type=int, default=40)

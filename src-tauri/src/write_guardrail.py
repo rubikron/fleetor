@@ -340,7 +340,7 @@ def refusal(pane, hits, roots, denied):
     allowed = "\n".join(f"  {r}" for r in roots)
     off_limits = "".join(f"\n  {d}   (inside the roots above, and still off limits)" for d in denied)
     return (
-        f"FLEETOR write guardrail: this would write outside {pane}'s own workspace.\n\n"
+        f"fleetor write guardrail: this would write outside {pane}'s own workspace.\n\n"
         + "\n".join(lines)
         + "\n\nYou may write anywhere under:\n"
         + allowed
@@ -512,7 +512,7 @@ def refuse_extra_hosts(args, tool, hosts):
         },
     )
     sys.stderr.write(
-        f"FLEETOR guardrail: {args.pane} may not add hosts to its sandbox with "
+        f"fleetor guardrail: {args.pane} may not add hosts to its sandbox with "
         "`allowed_domains`. Run the command without it. If the work needs that host, ask "
         "the operator with `fleet send operator` to add it as `[fence] host` in launch.conf "
         "(D-233).\n"
@@ -545,7 +545,7 @@ def is_fleet_call(tool_input):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="FLEETOR write guardrail (WP-17)")
+    parser = argparse.ArgumentParser(description="fleetor write guardrail (WP-17)")
     parser.add_argument("--pane", required=True)
     parser.add_argument("--tool", action="append", default=[])
     parser.add_argument("--event", required=True)
@@ -575,7 +575,7 @@ def main():
             )
             return deny(
                 args.event,
-                f"FLEETOR limit: {stop}. Every tool except `fleet` is paused until the operator "
+                f"fleetor limit: {stop}. Every tool except `fleet` is paused until the operator "
                 "decides. Stop here, and tell orch or the operator what is done and what is left "
                 "with `fleet send`.",
             )
@@ -591,7 +591,7 @@ def main():
             listed = "\n".join(f"  {raw}" for raw, _ in hits)
             return deny(
                 args.event,
-                f"FLEETOR read fence: {args.pane} reads only its own worktree, the fleet's clone, "
+                f"fleetor read fence: {args.pane} reads only its own worktree, the fleet's clone, "
                 f"its toolchains and the folders the operator allowed inside your home folder, so "
                 f"this read is refused:\n{listed}\n\nIf you need it, ask the operator with "
                 "`fleet send operator` to add the folder to `[fence] allow`.",
@@ -636,7 +636,7 @@ def main():
         )
         return deny(
             args.event,
-            "FLEETOR write guardrail: the guardrail itself failed and refused this call rather "
+            "fleetor write guardrail: the guardrail itself failed and refused this call rather "
             f"than letting it through unchecked ({type(error).__name__}: {error}). Tell the "
             "operator with `fleet send operator` — this is a bug in the fleet, not in your work."
         )

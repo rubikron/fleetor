@@ -2,7 +2,7 @@
 
 **Version-stamped: Claude Code 2.1.358, codex-cli 0.167.0, opencode 2.2.5.** Measured 2026-12-23.
 
-fLeetor reads remaining plan usage from what each harness already writes for its own pane. It calls no usage API and reads no token. `crate::plan_usage::read` returns one reading per harness among the live seats; `fleet_plan_usage` serves it to the status bar.
+fleetor reads remaining plan usage from what each harness already writes for its own pane. It calls no usage API and reads no token. `crate::plan_usage::read` returns one reading per harness among the live seats; `fleet_plan_usage` serves it to the status bar.
 
 | Harness | Source | What it holds | Verified |
 |---|---|---|---|

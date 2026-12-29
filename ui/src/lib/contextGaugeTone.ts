@@ -76,7 +76,7 @@ export function gaugeView(reading: GaugeReading | undefined): GaugeView | null {
         text: `${QUALIFIER} unavailable`,
         title:
           "context unavailable — this pane's usage could not be read. " +
-          "FLEETOR shows no figure rather than an estimated one.",
+          "fleetor shows no figure rather than an estimated one.",
         tone: "absent",
       };
     case "pending":

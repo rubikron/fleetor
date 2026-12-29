@@ -32,7 +32,7 @@ fn open_onto_stderr(file: &Path) -> std::io::Result<()> {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    writeln!(log, "--- fLeetor {} started, unix time {secs}", env!("CARGO_PKG_VERSION"))?;
+    writeln!(log, "--- fleetor {} started, unix time {secs}", env!("CARGO_PKG_VERSION"))?;
     if unsafe { libc::dup2(log.as_raw_fd(), libc::STDERR_FILENO) } < 0 {
         return Err(std::io::Error::last_os_error());
     }

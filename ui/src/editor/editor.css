@@ -1,0 +1,189 @@
+/* The Markdown editor (D-502): the same type and colours as rendered Markdown. px values
+   in rem against the 18px root so they zoom. CodeMirror's own rules need the extra class. */
+.md-editor {
+  --md-step: calc(18rem / 18);
+  --md-gap: calc(10rem / 18);
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.md-editor .cm-editor {
+  flex: 1;
+  min-height: 0;
+  outline: none;
+}
+.md-editor .cm-editor.cm-focused {
+  outline: 1px solid var(--border-control);
+  outline-offset: -1px;
+}
+.md-editor .cm-editor .cm-scroller {
+  font: inherit;
+  line-height: inherit;
+}
+.md-editor .cm-editor .cm-content {
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0;
+  caret-color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.md-editor .cm-editor .cm-content:focus-visible {
+  outline: none;
+}
+.md-editor .cm-editor .cm-line {
+  padding: 0;
+}
+
+.md-editor .cm-editor .md-gap {
+  line-height: var(--md-gap);
+}
+.md-editor .cm-editor .md-close {
+  padding-bottom: var(--md-gap);
+}
+.md-h1,
+.md-h2,
+.md-h3,
+.md-h4,
+.md-h5,
+.md-h6 {
+  font-weight: 700;
+  color: var(--fg);
+}
+.md-strong {
+  font-weight: 700;
+}
+.md-em {
+  font-style: italic;
+}
+.md-del {
+  text-decoration: line-through;
+}
+.md-link {
+  text-decoration: underline;
+  text-decoration-color: var(--fg-mute);
+  text-underline-offset: 3px;
+}
+.md-mark,
+.md-quiet {
+  color: var(--fg-mute);
+  font-weight: 400;
+}
+.md-chip,
+.md-table code {
+  font: calc(12.5rem / 18) var(--mono);
+  background: var(--chip);
+  border-radius: calc(4rem / 18);
+  padding: calc(1rem / 18) calc(5rem / 18);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.md-editor .cm-editor .md-item {
+  padding-left: calc(var(--md-depth) * var(--md-step));
+}
+.md-editor .cm-editor .md-item--first {
+  text-indent: calc(-1 * var(--md-step));
+}
+.md-slot {
+  display: inline-block;
+  min-width: var(--md-step);
+  box-sizing: border-box;
+  text-indent: 0;
+}
+.md-slot--number {
+  font-variant-numeric: tabular-nums;
+}
+.md-editor .cm-editor .md-tick {
+  width: calc(13rem / 18);
+  height: calc(13rem / 18);
+  margin: 0;
+  vertical-align: calc(-2rem / 18);
+  accent-color: var(--fg-dim);
+  cursor: pointer;
+}
+.md-editor .cm-editor .md-tick:disabled {
+  cursor: default;
+}
+
+.md-editor .cm-editor .md-quote {
+  padding-left: calc((var(--md-depth, 0) + 1) * var(--md-step));
+}
+.md-editor .cm-editor .md-rule {
+  height: 1px;
+  line-height: 0;
+  background: var(--border);
+}
+
+.md-editor .cm-editor .md-code {
+  margin-left: calc(var(--md-depth, 0) * var(--md-step));
+  padding: 0 calc(10rem / 18);
+  text-indent: 0;
+  font: calc(11rem / 18) / 1.5 var(--mono);
+  color: var(--fg);
+  background: var(--canvas);
+  border: solid var(--border-soft);
+  border-width: 0 1px;
+  word-break: break-all;
+}
+.md-editor .cm-editor .md-code--first {
+  border-top-width: 1px;
+  border-radius: calc(5rem / 18) calc(5rem / 18) 0 0;
+}
+.md-editor .cm-editor .md-code--last {
+  border-bottom-width: 1px;
+  border-radius: 0 0 calc(5rem / 18) calc(5rem / 18);
+}
+.md-editor .cm-editor .md-code--first.md-code--last {
+  border-radius: calc(5rem / 18);
+}
+.md-editor .cm-editor .md-code--fence {
+  line-height: calc(8rem / 18);
+}
+
+.md-table {
+  overflow-x: auto;
+}
+.md-table table {
+  border-collapse: collapse;
+  color: var(--fg);
+  cursor: text;
+}
+.md-table th,
+.md-table td {
+  border: 1px solid var(--border);
+  padding: 0 var(--space-3);
+  text-align: left;
+  vertical-align: top;
+}
+.md-table th {
+  font-weight: 700;
+  text-align: center;
+}
+.md-editor .cm-editor .md-source {
+  font: calc(11rem / 18) / 1.6 var(--mono);
+  color: var(--fg);
+}
+
+/* what stands between the typed text and its save */
+.md-line {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(8rem / 18);
+  padding: calc(8rem / 18) calc(16rem / 18);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--sans);
+  font-size: calc(13rem / 18);
+  color: var(--fg);
+}
+.md-line__text {
+  flex: 1;
+  min-width: 12rem;
+  overflow-wrap: anywhere;
+}
+.md-line__text--error {
+  color: var(--error);
+}

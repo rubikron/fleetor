@@ -23,7 +23,7 @@ scratch installation wholesale (the catalog clone, the provider block, the
 sentinel brief) so the "missing field shell_type" lesson stays in one place.
 
 Five arms, printing PASS/FAIL. Arms 1-4 carry the brief in the seeded
-`config.toml`, the way a FLEETOR pane does; arm 5 repeats the question against
+`config.toml`, the way a fleetor pane does; arm 5 repeats the question against
 `-c model_instructions_file=…`, the spelling `probe.py` measures, so neither
 carrier is reasoned from the other:
 
@@ -140,7 +140,7 @@ def serve():
 def build_scratch(carrier):
     """`probe.build_scratch`, with the brief carried one of the two ways it can be.
 
-    `probe.py` passes `model_instructions_file` on the command line; a FLEETOR
+    `probe.py` passes `model_instructions_file` on the command line; a fleetor
     pane gets it from the `config.toml` its config dir was seeded with (C6).
     Both spellings are measured here rather than one being reasoned from the
     other — that reasoning is exactly what this spike exists to refuse.
@@ -177,7 +177,7 @@ def build_scratch(carrier):
 
 
 class Pane:
-    """A live codex TUI on a real pty, driven the way FLEETOR drives one."""
+    """A live codex TUI on a real pty, driven the way fleetor drives one."""
 
     def __init__(self, home, wt, argv=()):
         self.pid, self.fd = pty.fork()
@@ -277,7 +277,7 @@ class Pane:
         return self.ready()
 
     def say(self, text, timeout=60):
-        """Deliver a message the way FLEETOR does — bracketed paste, then CR.
+        """Deliver a message the way fleetor does — bracketed paste, then CR.
 
         The CR is not sent until the pasted text has actually painted in the
         composer. That is the readiness check C22 left open: a paste that never
@@ -295,7 +295,7 @@ class Pane:
         return arrived
 
     def command(self, text):
-        """Deliver a command the way FLEETOR does — one unframed write, so `/`
+        """Deliver a command the way fleetor does — one unframed write, so `/`
         reaches column 0 (D-045).
 
         Byte-at-a-time delivery was measured too and behaves identically. Both

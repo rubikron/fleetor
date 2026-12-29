@@ -479,6 +479,34 @@ mod tests {
     }
 
     #[test]
+    fn a_limit_the_operator_changes_after_approval_takes_effect() {
+        use fleetor_core::event::FleetEvent;
+        use fleetor_core::order::{fold, Limits as Order, OrderBody};
+        let from = PaneId::Operator;
+        let body = |spend: f64| OrderBody {
+            check: Some("t".into()),
+            limits: Some(Order { spend_usd: Some(spend), ..Order::default() }),
+            ..OrderBody::default()
+        };
+        let mut log = vec![
+            FleetEvent::OrderDrafted { draft: 1, from: PaneId::Orch, at: 1, body: body(15.0) },
+            FleetEvent::OrderApproved { draft: 1, from, at: 2 },
+        ];
+        let (mark, _) = order_update(&fold(&log), None).unwrap();
+        log.push(FleetEvent::OrderAmended {
+            n: 1,
+            from,
+            at: 3,
+            seats: vec![],
+            note: "The operator changed the limits.".into(),
+            body: Some(body(40.0)),
+            intent: None,
+        });
+        let (_, order) = order_update(&fold(&log), Some(&mark)).expect("the edit applies");
+        assert_eq!(with_order(Limits::default(), &order).spend_usd, Some(40.0));
+    }
+
+    #[test]
     fn an_empty_spend_prints_zero_and_an_allow_says_more_times() {
         let none = Reading { spent_usd: -0.0, ..Default::default() };
         let spend = breaches(&Limits { spend_usd: Some(0.0), ..Limits::default() }, &none);

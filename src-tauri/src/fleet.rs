@@ -34,7 +34,7 @@ use std::sync::{Arc, Mutex};
 use fleetor_core::brief::Startup;
 use fleetor_core::event::{FleetEvent, NoticeLevel};
 use fleetor_core::order::OrderView;
-use fleetor_core::pane::{PaneEntry, PaneId, PaneState, DEFAULT_WORKERS, SEAT_CEILING};
+use fleetor_core::pane::{PaneEntry, PaneId, PaneState, Slot, DEFAULT_WORKERS};
 use fleetor_core::wire::{Op, OpResult, OrderAction, SeatAction, TaskAction};
 use fleetor_core::Store;
 use fleetor_db::SqliteStore;
@@ -81,7 +81,7 @@ pub struct WireEvent {
 #[derive(Debug, Serialize)]
 pub struct BootSnapshot {
     latest_seq: i64,
-    /// Worker slots up to the ceiling with no live seat (D-222), which the grid never spawns.
+    /// Worker slots switched off (D-222), which the grid never spawns.
     off: Vec<String>,
     /// orch, then every live worker in slot order.
     seats: Vec<String>,
@@ -107,6 +107,11 @@ pub struct FleetConfig {
     dirty: usize,
     /// The folder's HEAD commit, short; `None` outside git or before a first commit.
     head: Option<String>,
+    /// Whether Start must first make a repository or a commit there (D-504).
+    repo: placement::RepoState,
+    /// The folder picked, inside `target_path`, when the fleet works on the whole
+    /// repository around it (D-504).
+    part: Option<String>,
 }
 
 // --- the start gate's seats (WP-25 #35; M1, M2, M3, M15, C23) -----------------
@@ -129,7 +134,7 @@ pub struct SeatChoice {
 
 /// **What the operator picked, for every seat that may carry a choice** (C23).
 ///
-/// The orchestrator and one to [`SEAT_CEILING`] worker seats (D-247).
+/// The orchestrator and one or more worker seats, with no cap (D-498).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct FleetSeats {
     /// The operator's own seat.
@@ -146,7 +151,7 @@ impl FleetSeats {
     fn unpicked() -> Self {
         let claude = harness::claude_code().spec().name.to_string();
         let worker = SeatChoice { harness: claude.clone(), model: None };
-        let workers = vec![Some(worker); usize::from(DEFAULT_WORKERS)];
+        let workers = vec![Some(worker); DEFAULT_WORKERS as usize];
         Self { orch: SeatChoice { harness: claude, model: None }, workers }
     }
 
@@ -158,11 +163,8 @@ impl FleetSeats {
     /// other kind of problem entirely — it is real, it is #36's, and refusing it
     /// here would refuse it silently at the wrong moment.
     fn validated(self) -> Result<Self, String> {
-        if !(1..=usize::from(SEAT_CEILING)).contains(&self.workers.len()) {
-            return Err(format!(
-                "a fleet has 1 to {SEAT_CEILING} worker seats, not {}",
-                self.workers.len()
-            ));
+        if self.workers.is_empty() {
+            return Err("a fleet has at least one worker seat".into());
         }
         for seat in std::iter::once(&self.orch).chain(self.workers.iter().flatten()) {
             if seat.harness == "cursor" {
@@ -203,12 +205,13 @@ impl FleetSeats {
             self.orch = orch;
         }
         // D-443: exactly the recorded workers, grown past the gate's count if orch added seats.
-        let last = (1..=SEAT_CEILING)
-            .rev()
-            .find(|&slot| recorded.contains_key(&PaneId::Worker(slot).to_string()))
-            .map_or(0, usize::from);
+        let last = recorded
+            .keys()
+            .filter_map(|pane| pane.parse::<PaneId>().ok()?.slot())
+            .max()
+            .map_or(0, |slot| slot as usize);
         self.workers.resize(last.max(1), None);
-        for (seat, slot) in self.workers.iter_mut().zip(1u8..) {
+        for (seat, slot) in self.workers.iter_mut().zip(1..) {
             let pane = PaneId::Worker(slot);
             *seat = match placeable(pane) {
                 Some(choice) => Some(choice),
@@ -222,16 +225,7 @@ impl FleetSeats {
     /// Append one worker seat (D-247). Slots are never reused. `pick` gets the live
     /// worker count and answers with D-248's pick; with none, the seat copies the
     /// last live worker.
-    fn add_seat(
-        &mut self,
-        pick: impl FnOnce(usize) -> Option<SeatChoice>,
-    ) -> Result<(u8, SeatChoice), String> {
-        if self.workers.len() >= usize::from(SEAT_CEILING) {
-            return Err(format!(
-                "this fleet is at its ceiling of {SEAT_CEILING} worker seats — reassign the work \
-                 to a worker you have, or ask the operator to raise the ceiling"
-            ));
-        }
+    fn add_seat(&mut self, pick: impl FnOnce(usize) -> Option<SeatChoice>) -> (Slot, SeatChoice) {
         let choice = pick(self.live().count()).unwrap_or_else(|| {
             self.live().last().map_or_else(
                 || SeatChoice { harness: self.orch.harness.clone(), model: None },
@@ -239,7 +233,7 @@ impl FleetSeats {
             )
         });
         self.workers.push(Some(choice.clone()));
-        Ok((self.workers.len() as u8, choice))
+        (self.workers.len() as Slot, choice)
     }
 
     /// The spec one seat places as, resolved against the registry.
@@ -258,10 +252,10 @@ impl FleetSeats {
     }
 
     /// Every worker seat that is not `off`, with its slot (D-222).
-    fn live(&self) -> impl Iterator<Item = (u8, &SeatChoice)> {
+    fn live(&self) -> impl Iterator<Item = (Slot, &SeatChoice)> {
         self.workers
             .iter()
-            .zip(1u8..)
+            .zip(1..)
             .filter_map(|(seat, slot)| seat.as_ref().map(|seat| (slot, seat)))
     }
 
@@ -278,7 +272,7 @@ impl FleetSeats {
         let seat = match pane {
             PaneId::Orch => &self.orch,
             PaneId::Worker(slot) => {
-                self.workers.get(usize::from(slot).checked_sub(1)?)?.as_ref()?
+                self.workers.get(usize::try_from(slot).ok()?.checked_sub(1)?)?.as_ref()?
             }
             PaneId::Operator => return None,
         };
@@ -387,7 +381,7 @@ pub struct StartVerdict {
     /// (#49, C75) — `None` when none are.
     ///
     /// **A count and not a flag**, because the number is the thing an operator
-    /// has to weigh: FLEETOR applies no per-pane budget anywhere, so four seats on
+    /// has to weigh: fleetor applies no per-pane budget anywhere, so four seats on
     /// one subscription is four uncapped consumers and one seat is one. It is
     /// separate from the [`cost`](Self::cost) lines rather than folded into them
     /// because those are per-harness and this is per-fleet — a mixed fleet has two
@@ -445,11 +439,11 @@ fn orchestrator_cost(harness: &str, reading: Option<&harness::HarnessReadiness>)
 /// **What the worker seats on one harness spend, as one sentence** (story 12).
 ///
 /// **No plan tier is promised** (C14 as narrowed by C58): "your own login" is
-/// what FLEETOR knows, and the tier is a thing only a vendor's diagnostic may say.
+/// what fleetor knows, and the tier is a thing only a vendor's diagnostic may say.
 fn worker_cost(harness: &str, seats: &str) -> String {
     format!(
         "{harness} in {seats} runs your own {harness} login, copied into each pane at \
-         spawn. Turns there spend your own subscription quota. FLEETOR applies \
+         spawn. Turns there spend your own subscription quota. fleetor applies \
          no per-pane budget, and a seat that exhausts your quota stops responding \
          rather than reporting an error."
     )
@@ -474,7 +468,7 @@ fn credential_gap(harness: &str, gap: Gap) -> String {
 }
 
 /// `worker seat 3`, `worker seats 1 and 2`, `all 4 worker seats`.
-fn worker_seat_phrase(slots: &[u8], all: usize) -> String {
+fn worker_seat_phrase(slots: &[Slot], all: usize) -> String {
     if slots.len() == all && all > 1 {
         return format!("all {all} worker seats");
     }
@@ -509,7 +503,7 @@ impl StartVerdict {
         let orch = &seats.orch;
         let orch_reading = reading_for(readings, &orch.harness);
         let mut refusals = Vec::new();
-        let mut plan_slots: Vec<u8> = Vec::new();
+        let mut plan_slots: Vec<Slot> = Vec::new();
         let mut cost = vec![CostLine {
             seats: seat_label(PaneId::Orch),
             harness: orch.harness.clone(),
@@ -524,7 +518,7 @@ impl StartVerdict {
         }
 
         // Grouped by harness, in first-seat order.
-        let mut grouped: Vec<(String, Vec<u8>)> = Vec::new();
+        let mut grouped: Vec<(String, Vec<Slot>)> = Vec::new();
         for (slot, seat) in seats.live() {
             match grouped.iter_mut().find(|(name, _)| name == &seat.harness) {
                 Some((_, slots)) => slots.push(slot),
@@ -562,7 +556,7 @@ impl StartVerdict {
         plan_slots.sort_unstable();
         let plan_seats = (!plan_slots.is_empty()).then(|| {
             format!(
-                "{} will spend your own plan. FLEETOR applies no per-pane budget, and an \
+                "{} will spend your own plan. fleetor applies no per-pane budget, and an \
                  exhausted plan looks like an idle pane rather than an error.",
                 match plan_slots.len() {
                     1 => format!("1 of the {} worker seats", seats.workers.len()),
@@ -649,7 +643,7 @@ fn posture_refusal(reading: Option<&harness::HarnessReadiness>) -> Option<String
     let each: Vec<String> =
         disagreements.iter().map(harness::PostureDisagreement::sentence).collect();
     Some(format!(
-        "the containment FLEETOR writes is not the containment `{}` resolved. {}",
+        "the containment fleetor writes is not the containment `{}` resolved. {}",
         reading.invoked,
         each.join(" "),
     ))
@@ -673,7 +667,7 @@ fn settle_models(
     readings: &[harness::HarnessReadiness],
 ) -> (FleetSeats, Vec<ModelFallback>) {
     let mut fallbacks = Vec::new();
-    let panes = std::iter::once(PaneId::Orch).chain((1..=SEAT_CEILING).map(PaneId::Worker));
+    let panes = std::iter::once(PaneId::Orch).chain((1..).map(PaneId::Worker));
     let all =
         std::iter::once(Some(&mut seats.orch)).chain(seats.workers.iter_mut().map(Option::as_mut));
     for (pane, seat) in panes.zip(all) {
@@ -955,7 +949,7 @@ pub struct ModelOffer {
 /// this machine is in, and it decided it once.
 #[derive(Serialize, Clone)]
 pub struct LoginHelp {
-    /// Why the operator rather than FLEETOR is the one who has to act.
+    /// Why the operator rather than fleetor is the one who has to act.
     sentence: String,
     /// What to type. Absent when no command would help.
     command: Option<&'static str>,
@@ -1183,8 +1177,18 @@ pub(crate) fn layout() -> Layout {
 /// The target named in `~/.fleetor/config.json`, if there is a usable one.
 /// `Ok(None)` means nothing is configured (the ordinary first-run case); `Err`
 /// means something *is* configured and can't be used, which the operator has to
-/// be told about rather than silently working somewhere else.
+/// be told about rather than silently working somewhere else. A folder inside a bigger
+/// repository answers as that repository (D-504).
 fn configured_target(layout: &Layout) -> Result<Option<PathBuf>, String> {
+    Ok(picked_target(layout)?.map(|picked| whole_repository(&picked).unwrap_or(picked)))
+}
+
+fn whole_repository(folder: &Path) -> Option<PathBuf> {
+    placement::whole_repository(folder, std::env::var_os("HOME").map(PathBuf::from).as_deref())
+}
+
+/// The folder the config names, as the operator picked it.
+fn picked_target(layout: &Layout) -> Result<Option<PathBuf>, String> {
     let path = layout.config_file();
     let text = match std::fs::read_to_string(&path) {
         Ok(t) => t,
@@ -1548,7 +1552,7 @@ fn build(
         None => placement::SessionsId::new(run_id.clone()),
     };
     let parent = reopened.as_ref().map(|r| r.parent.as_str());
-    // Every fleet works in fLeetor's clone of the target; a reopen does not refresh it (D-362).
+    // Every fleet works in fleetor's clone of the target; a reopen does not refresh it (D-362).
     let operator_home = std::env::var_os("HOME").map(PathBuf::from);
     let (_, made) =
         placement::ensure_project(&layout, &target, operator_home.as_deref(), reopened.is_none())?;
@@ -1728,7 +1732,7 @@ fn seat_adder(
             crate::seat_pick::pick_seat(role, &available, &rows, spread)
                 .map(|p| SeatChoice { harness: p.harness, model: p.model })
         };
-        let (slot, choice) = running(&seats).add_seat(pick)?;
+        let (slot, choice) = running(&seats).add_seat(pick);
         Ok(AddedSeat { pane: PaneId::Worker(slot), harness: choice.harness, model: choice.model })
     }
 }
@@ -1740,7 +1744,7 @@ struct RunningSeats<A> {
     suspended: Arc<Mutex<HashSet<PaneId>>>,
     registry: Arc<PaneRegistry>,
     /// Where a worker's work sits, `<branch> @ <commit>`.
-    place: Box<dyn Fn(u8) -> String + Send>,
+    place: Box<dyn Fn(Slot) -> String + Send>,
 }
 
 impl<A: Fn() -> Result<AddedSeat, String> + Send + 'static> deliver::SeatOps for RunningSeats<A> {
@@ -2080,7 +2084,9 @@ impl LimitCheck {
 
 fn limit_reading(w: &LimitWatch) -> crate::limits::Reading {
     let elapsed_min = ((fleetor_core::time::now_ms() - w.started_ms).max(0) / 60_000) as u64;
-    let spent_usd = PaneId::roster(&(1..=SEAT_CEILING).collect::<Vec<_>>())
+    let spent_usd = w
+        .gauges
+        .panes()
         .into_iter()
         .filter_map(|pane| w.gauges.source(pane))
         .filter_map(|s| {
@@ -2335,8 +2341,15 @@ pub fn fleet_next_config() -> Result<FleetConfig, String> {
     // when their config names a directory that is not there would be a lie the
     // click then makes true.
     let layout = layout();
-    let target = configured_target(&layout)?.unwrap_or_else(|| layout.testbed());
-    Ok(fleet_config_for(&target))
+    let Some(picked) = picked_target(&layout)? else {
+        return Ok(fleet_config_for(&layout.testbed()));
+    };
+    let Some(root) = whole_repository(&picked) else { return Ok(fleet_config_for(&picked)) };
+    let part = git_stdout(&picked, &["rev-parse", "--show-prefix"]);
+    Ok(FleetConfig {
+        part: part.map(|p| p.trim_end_matches('/').to_string()),
+        ..fleet_config_for(&root)
+    })
 }
 
 /// One task operation by the operator, through the hub as `operator` — the
@@ -2390,6 +2403,19 @@ pub fn worktree_doc(
     path: String,
 ) -> Result<String, String> {
     crate::worktree_docs::read(&pane_root(&state, &pane)?, &path)
+}
+
+/// Write the operator's edit of one Markdown file, if it still reads `base` (D-502).
+/// No agent is told.
+#[tauri::command(async)]
+pub fn worktree_doc_save(
+    state: State<'_, FleetState>,
+    pane: String,
+    path: String,
+    base: String,
+    text: String,
+) -> Result<crate::worktree_docs::Saved, String> {
+    crate::worktree_docs::save(&pane_root(&state, &pane)?, &path, &base, &text)
 }
 
 /// Where a pane works: each seat's own checkout in the fleet's clone (D-362).
@@ -2529,7 +2555,7 @@ pub fn fleet_task_timeline(
 }
 
 struct OwnerWindow {
-    slot: u8,
+    slot: Slot,
     from: i64,
     to: i64,
 }
@@ -2688,7 +2714,7 @@ pub async fn fleet_integration(
     let (target, sessions, slots) = {
         let guard = state.0.lock().map_err(|e| e.to_string())?;
         let Some(fleet) = guard.as_ref() else { return Ok(None) };
-        let slots: Vec<u8> = running(&fleet.seats).live().map(|(slot, _)| slot).collect();
+        let slots: Vec<Slot> = running(&fleet.seats).live().map(|(slot, _)| slot).collect();
         (fleet.target.get(), fleet.sessions.clone(), slots)
     };
     let layout = layout();
@@ -3149,6 +3175,9 @@ pub fn fleet_plan_usage(
     Ok(crate::plan_usage::read(&gauges))
 }
 
+/// How many worker seats the start screen has a pick for; later seats copy the last one.
+const PREFILLED_SEATS: Slot = 100;
+
 /// The D-248 pre-fill: orch then one pick per worker slot, each with its reason.
 #[tauri::command(async)]
 pub fn fleet_seat_picks(
@@ -3160,7 +3189,7 @@ pub fn fleet_seat_picks(
     let view = with_live_run(&state, |live, runs| {
         crate::scoreboard::setups_cached(crate::scoreboard::cache(), runs, live, &all)
     })?;
-    let slots: Vec<u8> = (1..=SEAT_CEILING).collect();
+    let slots: Vec<Slot> = (1..=PREFILLED_SEATS).collect();
     let mut picks = BTreeMap::new();
     if let Some((orch, workers)) =
         crate::seat_pick::auto_seats(&available, &view.setups.rows, slots.len())
@@ -3746,7 +3775,8 @@ fn archive_after_teardown(shell: &Path, runs_dir: &Path, gate: &GateHold, teardo
 
 fn snapshot(fleet: &Fleet) -> Result<BootSnapshot, String> {
     let fleet_seats = running(&fleet.seats);
-    let off = (1..=SEAT_CEILING)
+    let off = (1..)
+        .take(fleet_seats.workers.len())
         .map(PaneId::Worker)
         .filter(|&pane| fleet_seats.is_off(pane))
         .map(|pane| pane.to_string())
@@ -3799,6 +3829,8 @@ fn fleet_config_for(target: &Path) -> FleetConfig {
         gate: "shell gate + peer review".to_string(),
         dirty: git_stdout(target, &["status", "--porcelain"]).map_or(0, |s| s.lines().count()),
         head: git_stdout(target, &["rev-parse", "--short", "HEAD"]),
+        repo: placement::repo_state(target),
+        part: None,
     }
 }
 
@@ -4191,6 +4223,22 @@ mod tests {
     }
 
     #[test]
+    fn a_picked_folder_inside_a_repository_launches_on_the_whole_of_it() {
+        let root = std::env::temp_dir().join(format!("fl-part-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let repo = root.join("repo");
+        std::fs::create_dir_all(repo.join("apps/web")).unwrap();
+        assert!(placement::git(&repo, &["init", "-q"]));
+        let layout = Layout::under(root.join("fleet"));
+        std::fs::create_dir_all(layout.root()).unwrap();
+        let text = merge_target(None, &repo.join("apps/web")).unwrap();
+        std::fs::write(layout.config_file(), text).unwrap();
+        assert_eq!(configured_target(&layout).unwrap(), Some(repo.canonicalize().unwrap()));
+        assert_eq!(picked_target(&layout).unwrap(), Some(repo.join("apps/web")), "kept as picked");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn reads_the_configured_target_from_config_text() {
         assert_eq!(
             parse_target(r#"{"target": "/Users/me/code/thing"}"#).unwrap(),
@@ -4376,16 +4424,16 @@ mod tests {
     fn an_added_seat_takes_the_next_slot_and_copies_the_last_live_worker_without_a_pick() {
         let mut seats = FleetSeats::unpicked();
         seats.workers[2] = codex_on("m3");
-        let (slot, choice) = seats.add_seat(|_| None).expect("below the ceiling");
+        let (slot, choice) = seats.add_seat(|_| None);
         assert_eq!((slot, Some(choice)), (4, codex_on("m3")));
 
         seats.workers[1] = None;
         seats.workers[3] = None;
-        assert_eq!(seats.add_seat(|_| None).expect("below the ceiling").0, 5, "no slot is reused");
+        assert_eq!(seats.add_seat(|_| None).0, 5, "no slot is reused");
         assert!(seats.is_off(PaneId::Worker(2)));
 
         seats.workers.iter_mut().for_each(|seat| *seat = None);
-        let (_, choice) = seats.add_seat(|_| None).unwrap();
+        let (_, choice) = seats.add_seat(|_| None);
         assert_eq!(choice, SeatChoice { harness: "claude-code".into(), model: None });
     }
 
@@ -4397,9 +4445,9 @@ mod tests {
             crate::seat_pick::Available { name: "codex".into(), orchestrator: false },
         ];
         let adder = seat_adder(Arc::new(Mutex::new(seats.clone())), available, Vec::new());
-        let added = adder().expect("below the ceiling");
+        let added = adder().expect("a seat");
         assert_eq!((added.pane, added.harness.as_str()), (PaneId::Worker(4), "codex"));
-        let (_, choice) = seats.add_seat(|spread| codex_on(&format!("m{spread}"))).unwrap();
+        let (_, choice) = seats.add_seat(|spread| codex_on(&format!("m{spread}")));
         assert_eq!(Some(choice), codex_on("m3"), "the pick sees three live workers");
     }
 
@@ -4430,14 +4478,13 @@ mod tests {
     }
 
     #[test]
-    fn a_seat_is_refused_at_the_ceiling() {
+    fn seats_are_added_without_a_cap() {
         let mut seats = FleetSeats::unpicked();
-        for _ in DEFAULT_WORKERS..SEAT_CEILING {
-            seats.add_seat(|_| None).expect("below the ceiling");
+        for slot in DEFAULT_WORKERS + 1..=300 {
+            assert_eq!(seats.add_seat(|_| None).0, slot, "D-498");
         }
-        let why = seats.add_seat(|_| None).expect_err("the ceiling");
-        assert!(why.contains("ceiling of 8") && why.contains("reassign"), "{why}");
-        assert_eq!(seats.workers.len(), usize::from(SEAT_CEILING));
+        assert_eq!(seats.live().last().map(|(slot, _)| slot), Some(300));
+        assert!(seats.validated().is_ok());
     }
 
     #[test]
@@ -4456,14 +4503,14 @@ mod tests {
     }
 
     #[test]
-    fn a_fleet_has_one_to_eight_worker_seats() {
+    fn a_fleet_has_one_or_more_worker_seats() {
         let sized = |n: usize| {
             let mut seats = FleetSeats::unpicked();
             seats.workers = vec![seats.workers[0].clone(); n];
             seats.validated()
         };
-        assert!(sized(1).is_ok() && sized(8).is_ok());
-        assert!(sized(0).is_err() && sized(9).is_err());
+        assert!(sized(1).is_ok() && sized(9).is_ok() && sized(300).is_ok());
+        assert!(sized(0).is_err());
     }
 
     #[test]
@@ -4482,7 +4529,7 @@ mod tests {
         let fleet = slot.as_ref().expect("a live fleet");
         let (ack, rx) = oneshot::channel();
         fleet.app.send(AppCommand::AddSeat { reason: "more".into(), ack }).unwrap();
-        let added = rx.blocking_recv().expect("answered").expect("below the ceiling");
+        let added = rx.blocking_recv().expect("answered").expect("a seat");
         assert_eq!(added.pane, PaneId::Worker(4));
         assert_eq!(added.harness, "claude-code");
         assert_eq!(added.model, None, "D-248's pick with no evidence, not worker-3's model");
@@ -5461,7 +5508,7 @@ mod tests {
     }
 
     /// **Story 12.** Every seat spends the operator's own login, one sentence per
-    /// role, and none mentions a key FLEETOR holds.
+    /// role, and none mentions a key fleetor holds.
     #[test]
     fn the_cost_line_says_what_each_seat_spends() {
         let seats = seats_on("codex", "claude-code");
@@ -5498,7 +5545,7 @@ mod tests {
         assert_eq!(workers.harness, "claude-code");
         assert!(workers.sentence.contains("your own claude-code login"), "{}", workers.sentence);
         for line in &verdict.cost {
-            for gone in ["FLEETOR's own provider", "metered"] {
+            for gone in ["fleetor's own provider", "metered"] {
                 assert!(!line.sentence.contains(gone), "{}", line.sentence);
             }
         }
@@ -5689,7 +5736,7 @@ mod tests {
         posture
     }
 
-    /// A codex reading whose vendor resolved exactly what FLEETOR writes.
+    /// A codex reading whose vendor resolved exactly what fleetor writes.
     fn resolving_what_fleetor_writes() -> HarnessReadiness {
         HarnessReadiness {
             posture: as_the_spec_expects("codex"),
@@ -5698,7 +5745,7 @@ mod tests {
     }
 
     /// **#37, and the property #35 could not see.** A vendor that resolved a
-    /// containment other than the one FLEETOR wrote stops the fleet *at the gate*,
+    /// containment other than the one fleetor wrote stops the fleet *at the gate*,
     /// naming the key — rather than spawning five panes that come up looking healthy
     /// and cannot reach the socket.
     ///
@@ -5718,7 +5765,7 @@ mod tests {
         assert_eq!(
             StartVerdict::for_seats(&seats, &agrees, Vec::new(), &logins()).why_it_will_not_start(),
             None,
-            "a vendor that resolved what FLEETOR wrote must not be refused",
+            "a vendor that resolved what fleetor wrote must not be refused",
         );
 
         // **One flip per key, and each must name its own.** The words below are the

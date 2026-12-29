@@ -188,7 +188,7 @@ impl WorkerSandbox {
         vec![self.shell.join("cargo"), self.shell.join("rustup"), self.home.clone()]
     }
 
-    /// fLeetor's own seatbelt profile, for a harness whose command sandbox cannot
+    /// fleetor's own seatbelt profile, for a harness whose command sandbox cannot
     /// both deny the keychain and reach the fleet socket (D-239). Reads of
     /// the credential paths are denied; writes go only to the cwd, the commit
     /// roots, `_shell`, `[fence] allow` and temp; the policy dir, and anything named
@@ -285,7 +285,7 @@ pub fn install_profile(
     notices.push((
         NoticeLevel::Info,
         format!(
-            "{}: this worker's shell commands run under fLeetor's sandbox profile: they read \
+            "{}: this worker's shell commands run under fleetor's sandbox profile: they read \
              nothing in your home folder but its own worktree, the fleet's files and its \
              toolchains, and the only network is the fleet socket, so package registries are \
              unreachable from its commands ({decision}).",
@@ -364,7 +364,7 @@ pub struct GuardrailPlacement<'a> {
     /// same field rather than a second seat concept (#46, C49, C50).
     ///
     /// A harness whose hook trust cannot be established per-hook may answer it by
-    /// **owning the pane's whole hook table on a seat FLEETOR drives** and
+    /// **owning the pane's whole hook table on a seat fleetor drives** and
     /// trusting the result — which is only sound because what is then trusted is
     /// the fleet's own artifact. On the operator's own seat their hooks are
     /// inherited untouched and nothing is trusted on their behalf.
@@ -482,7 +482,7 @@ pub fn settings_path(spec: &GuardrailInstall, at: &GuardrailPlacement<'_>) -> Pa
 ///
 /// Recognized by the hook file's name, which is the fleet's for every harness, so
 /// a relaunch replaces our entry and leaves the operator's alone. Shared because
-/// "which entry is FLEETOR's" is the fleet's question in every document format.
+/// "which entry is fleetor's" is the fleet's question in every document format.
 pub fn is_our_command(command: &str, spec: &GuardrailInstall) -> bool {
     command.contains(spec.hook_file)
 }

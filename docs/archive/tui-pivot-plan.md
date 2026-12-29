@@ -1,4 +1,4 @@
-# FLEETOR — the 5-TUI messaging pivot
+# fleetor — the 5-TUI messaging pivot
 
 > ## ⚠ ARCHIVED — executed plan, closed (2026-08-06)
 >
@@ -18,7 +18,7 @@
 
 ## Context
 
-FLEETOR today runs one orchestrator as a real `claude` TUI in a pty, and four **headless**
+fleetor today runs one orchestrator as a real `claude` TUI in a pty, and four **headless**
 `claude -p --input-format stream-json` workers driven by a sync supervisor, which reach an async
 hub over a unix socket through an **MCP shim** (a stdio JSON-RPC server plus a Stop hook). Around
 that sits a large ticket/gate/review apparatus.

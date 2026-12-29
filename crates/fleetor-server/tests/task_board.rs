@@ -1,8 +1,8 @@
 //! Goals and tasks over a real socket, against a dummy task store (D-100).
 //!
-//! Two pins carried from WP-05: task operations ask the app for nothing (a
-//! needs-you change is a note, not an ask, D-330), and a `fleet send` is
-//! byte-identical whether the task store is empty or full.
+//! Two pins: a task operation types into nobody but orch, and only when a worker
+//! changed the board (D-501; a needs-you change is a note, D-330), and a `fleet
+//! send` is byte-identical whether the task store is empty or full.
 
 use fleetor_core::event::FleetEvent;
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState};
@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc;
 
-const SLOTS: [u8; 3] = [1, 2, 3];
+const SLOTS: [fleetor_core::pane::Slot; 3] = [1, 2, 3];
 
 type Writes = Arc<Mutex<Vec<(PaneId, String)>>>;
 /// How many `AppCommand`s of any kind the app was asked to serve. The board must
@@ -195,7 +195,7 @@ fn chain_len(fleet: &Fleet) -> usize {
 /// **The delivery-independence pin.** The same send, before and after ten
 /// tasks exist (one of them the recipient's own, marked done), is the same
 /// bytes at the pty and the same row in the run log, and the task operations
-/// in between ask the app for nothing.
+/// in between type only a worker's `[board]` lines, only into orch.
 #[tokio::test]
 async fn a_send_is_byte_identical_whether_the_task_store_is_empty_or_full() {
     let fleet = start_hub().await;
@@ -216,14 +216,15 @@ async fn a_send_is_byte_identical_whether_the_task_store_is_empty_or_full() {
     worker.call(set(numbers[3], TaskStatus::Done)).await.unwrap();
     worker.call(Op::Task { action: TaskAction::Show { task: numbers[3] } }).await.unwrap();
     assert_eq!(list(&mut orch).await.len(), 11);
-    assert_eq!(fleet.asks.load(Ordering::Relaxed), 1, "task operations asked the app for nothing");
+    assert_eq!(fleet.asks.load(Ordering::Relaxed), 3, "one ask for each of the worker's changes");
 
     let after = orch.call(send()).await.unwrap();
-    assert_eq!(fleet.asks.load(Ordering::Relaxed), 2, "still one ask per send");
+    assert_eq!(fleet.asks.load(Ordering::Relaxed), 4, "still one ask per send");
 
     let bytes = fleet.writes.lock().unwrap().clone();
-    assert_eq!(bytes.len(), 2, "task operations wrote nothing to any pty: {bytes:?}");
-    assert_eq!(bytes[0], bytes[1]);
+    let (board, sends): (Vec<_>, Vec<_>) = bytes.iter().partition(|(to, _)| *to == PaneId::Orch);
+    assert_eq!((board.len(), sends.len()), (2, 2), "{bytes:?}");
+    assert_eq!(sends[0], sends[1]);
 
     let (
         OpResult::Delivered { accepted: a, detail: da, .. },
@@ -244,9 +245,9 @@ async fn a_send_is_byte_identical_whether_the_task_store_is_empty_or_full() {
             _ => None,
         })
         .collect();
-    assert_eq!(messages.len(), 2);
-    assert_eq!(messages[0], messages[1]);
-    assert_eq!(log.len(), 2, "no task entry reached the run log: {log:?}");
+    assert_eq!(messages.len(), 4, "two sends and orch's two `[board]` lines");
+    assert_eq!(messages[0], messages[3]);
+    assert_eq!(log.len(), 4, "no task entry reached the run log: {log:?}");
 }
 
 /// The thin path: the operator opens a goal, orch opens a task under it, a
@@ -348,6 +349,68 @@ fn take(task: u64, files: &[&str]) -> Op {
             out: None,
         },
     }
+}
+
+/// D-501: a worker's change to the board reaches orch as one line and no other seat;
+/// orch's own changes, reads and comments send nothing; and an update never becomes
+/// who orch is replying to.
+#[tokio::test]
+async fn a_workers_board_change_tells_orch_and_nobody_else() {
+    let fleet = start_hub().await;
+    let mut orch = pane(&fleet, PaneId::Orch).await;
+    let mut two = pane(&fleet, PaneId::Worker(2)).await;
+    let mut three = pane(&fleet, PaneId::Worker(3)).await;
+    let goal = number(orch.call(open_goal("one grammar")).await.unwrap());
+    let task = number(orch.call(open_task("lexer", Some(goal))).await.unwrap());
+    assert!(fleet.writes.lock().unwrap().is_empty(), "orch's own changes send nothing");
+
+    let ask = Op::Send { to: PaneId::Orch, text: "which grammar?".into() };
+    three.call(ask).await.unwrap();
+    two.call(take(task, &["src/lexer/"])).await.unwrap();
+    two.call(comment(task, "halfway")).await.unwrap();
+    list(&mut two).await;
+    refusal(two.call(take(goal, &["src/"])).await.unwrap());
+    let done = TaskAction::Update { task, status: TaskStatus::Done, note: Some("38 pass".into()) };
+    two.call(Op::Task { action: done }).await.unwrap();
+    let posted = number(two.call(open_task("parser", Some(goal))).await.unwrap());
+
+    let sent = fleet.writes.lock().unwrap().clone();
+    assert!(sent.iter().all(|(to, _)| *to == PaneId::Orch), "{sent:?}");
+    let lines: Vec<&str> = sent.iter().skip(1).map(|(_, text)| text.as_str()).collect();
+    assert_eq!(
+        lines,
+        [
+            format!(
+                "[fleet · worker-2] [board] claimed {task} lexer\napproach: one rule\nfiles: src/lexer/"
+            ),
+            format!("[fleet · worker-2] [board] marked done: {task} lexer — 38 pass"),
+            format!("[fleet · worker-2] [board] posted {posted} parser (under {goal})"),
+        ]
+    );
+
+    orch.call(Op::Reply { text: "the old one".into() }).await.unwrap();
+    let last = fleet.writes.lock().unwrap().last().cloned().unwrap();
+    assert_eq!(last.0, PaneId::Worker(3), "the reply goes to who asked, not who last claimed");
+}
+
+/// The board is written first: a claim stands when orch cannot be told.
+#[tokio::test]
+async fn a_claim_stands_when_orch_cannot_be_reached() {
+    let store = Arc::new(SqliteStore::open_in_memory().unwrap());
+    let tasks = Arc::new(BroadcastStore::new(Arc::new(SqliteStore::open_in_memory().unwrap())));
+    let (app, gone) = mpsc::unbounded_channel();
+    drop(gone);
+    let context = TaskContext { run: "run-1".into(), lineage: "lin-1".into() };
+    let hub = Hub::with_tasks(store.clone(), app, tasks, context);
+    let task = number(hub.handle(PaneId::Orch, open_task("lexer", None)).await);
+    assert_eq!(number(hub.handle(PaneId::Worker(2), take(task, &["src/"])).await), task);
+    let board = records(hub.handle(PaneId::Orch, Op::Task { action: TaskAction::List }).await);
+    assert_eq!(board[0].owner.as_ref().unwrap().pane, PaneId::Worker(2));
+    let log = store.events_since(0).unwrap();
+    assert!(
+        matches!(&log[0].1, FleetEvent::Message { to: PaneId::Orch, accepted: false, .. }),
+        "the line that did not land is on the record: {log:?}"
+    );
 }
 
 /// A claim declares its files; overlap is read from the board, never sent.
@@ -603,7 +666,7 @@ async fn a_release_hands_the_task_on_with_all_four_fields() {
         (place.as_str(), *on_behalf_of),
         ("fleet/worker-2 @ a1b2c3d", Some(PaneId::Worker(2)))
     );
-    assert_eq!(fleet.asks.load(Ordering::Relaxed), 0, "a release asks the app for nothing");
+    assert_eq!(fleet.asks.load(Ordering::Relaxed), 3, "orch hears the worker's three, not its own");
 }
 
 /// A release that trips the kill criterion raises `kill:<task>` once written; a
@@ -633,8 +696,10 @@ async fn a_tripped_kill_criterion_needs_the_operator_until_the_task_is_taken_aga
     worker.call(set(task, TaskStatus::InProgress)).await.unwrap();
     let key = format!("kill:{task}");
     assert_eq!(*fleet.notes.lock().unwrap(), vec![key.clone(), format!("-{key}")]);
-    assert_eq!(fleet.asks.load(Ordering::Relaxed), 0, "the board still asks the app for nothing");
-    assert!(fleet.writes.lock().unwrap().is_empty(), "and types into nobody (D-110)");
+    assert!(
+        fleet.writes.lock().unwrap().iter().all(|(to, _)| *to == PaneId::Orch),
+        "a board change types into orch and nobody else (D-501)"
+    );
 }
 
 fn receipt(task: u64, commit: &str) -> Op {
@@ -687,7 +752,7 @@ async fn a_receipt_sits_on_the_chain_and_tells_a_later_release_where() {
         (place.as_str(), *on_behalf_of),
         ("fleet/worker-2 @ d4e5f6a", Some(PaneId::Worker(2)))
     );
-    assert_eq!(fleet.asks.load(Ordering::Relaxed), 0);
+    assert_eq!(fleet.asks.load(Ordering::Relaxed), 1, "the claim; a receipt sends its own line");
 }
 
 #[tokio::test]
@@ -885,11 +950,11 @@ async fn a_hub_without_a_task_store_refuses_task_operations() {
     assert_eq!(asks.load(Ordering::Relaxed), 0);
 }
 
-fn suspend(pane: u8, reason: &str) -> Op {
+fn suspend(pane: fleetor_core::pane::Slot, reason: &str) -> Op {
     Op::Seat { action: SeatAction::Suspend { pane: PaneId::Worker(pane), reason: reason.into() } }
 }
 
-fn resume(pane: u8) -> Op {
+fn resume(pane: fleetor_core::pane::Slot) -> Op {
     Op::Seat { action: SeatAction::Resume { pane: PaneId::Worker(pane) } }
 }
 

@@ -74,6 +74,7 @@ Each is stamped with the Claude Code version it measured; re-measure on a CC upd
 | [`live-baseline.md`](./notes/live-baseline.md) | The checks a new harness must pass in a running fleet — message, commit, guardrail refusals, clean repo, clear/compact/resume — with results per harness | checklist; cursor-agent 2026.10.22-27dcf5f |
 | [`test-mode-notes.md`](./notes/test-mode-notes.md) | Whether a Tauri window on macOS can get its own `localStorage` — `data_store_identifier` yes, `data_directory` no (D-220) | macOS 27.0.1, Tauri 2.11.5 |
 | [`fleetor-working-loop.html`](./notes/fleetor-working-loop.html) | The working-loop design and its UI mockups, which the Tasks screens and the cards follow (D-119–D-121) | mockup, 2026-10 |
+| [`design/live-fleet/`](./notes/design/live-fleet/) | The approved design of the Fleet view, its Map and Timeline on a sample run: `index.html`, `run.js`, `drafts.js`, `app.js`, `style.css`; open `index.html?draft=a\|b&theme=dark\|light&t=45&paused=1` (D-499) | mockup, 2026-12 |
 | [`wp-36-mockup.html`](./notes/wp-36-mockup.html) | The read-only Integration view: populated, empty, loading, unavailable, error and non-git states (WP-36, slices 1, 2, 4) | mockup, 2026-12 |
 | [`wp-46-mockup.html`](./notes/wp-46-mockup.html) | WP-46 Continue: Home's last-run card and its states, the unsent draft after Continue, and the lineage delete confirm (D-445, D-446) | mockup, 2026-12 |
 | [`wp-41-mockup.html`](./notes/wp-41-mockup.html) | WP-41 open fleet protocol: decisions, a worker's loop, verb surface, ink-only strip, task page, Integration and Scoreboard (D-320..D-328) | mockup, 2026-12 |
@@ -86,6 +87,7 @@ Each is stamped with the Claude Code version it measured; re-measure on a CC upd
 | [`wp-45-mockup.html`](./notes/wp-45-mockup.html) | The after-run review's behaviour: the order, order against outcome, outcome and process, findings and standing orders, every Land state (WP-45, D-403, D-404) | mockup, 2026-12 |
 | [`needs-you.md`](./notes/needs-you.md) | Launch contract 2: the needs-you item, its kinds and keys, the log and the producer API (WP-44, D-380) | contract, 2026-12 |
 | [`wp-34-mockup.html`](./notes/wp-34-mockup.html) | The WP-34 Scoreboard mockup: eight screens, every state, and the questions it raises | mockup, 2026-12 |
+| [`orchestration-flow.html`](./notes/orchestration-flow.html) | A run from launch to handoff: what each brief asks for at each step, what the code enforces, and the gaps between them (D-497) | current, 2026-12 |
 | [`order-schema.md`](./notes/order-schema.md) | The order's fields, syntax and verb: launch contract 1 for S4–S7 (WP-42, D-340–D-344) | contract, 2026-12 |
 | [`wp-42-mockup.html`](./notes/wp-42-mockup.html) | The order panel (drafting, small fix, pending amendment, Shelve) and the worktree viewer (WP-42, D-345) | mockup, 2026-12 |
 | [`viewer-sandbox-notes.md`](./notes/viewer-sandbox-notes.md) | A sandboxed `srcdoc` frame blocks app access but not the network; the prepended CSP tag blocks the network (WP-42, D-264) | WebKit, Safari 27.0.1 |
@@ -99,7 +101,7 @@ Each is stamped with the Claude Code version it measured; re-measure on a CC upd
 | [`checkpoint-2026-12-05.html`](./notes/checkpoint-2026-12-05.html) | Release checkpoint: problems solved, harness parity, beta and public blockers, security issues, roadmap state (D-227, D-228) | snapshot, 2026-12-05 |
 | [`beta-stress-test.md`](./notes/beta-stress-test.md) | What to break before the first beta tester: core loop, harness parity, safety, resilience, views | checklist, 2026-12-05 |
 | [`sandbox-spike-notes.md`](./notes/sandbox-spike-notes.md) | Whether a macOS profile around a worker can block its keychain read and limit hosts (D-228, #92) | macOS 27.0.1, CC 2.1.337 |
-| [`cursor-opencode-sandbox-notes.md`](./notes/cursor-opencode-sandbox-notes.md) | opencode has no command sandbox; fLeetor's seatbelt profile around each shell call blocks #92 and keeps the fleet socket; cursor's helper measured before cursor was dropped (D-239) | opencode v2.2.5 |
+| [`cursor-opencode-sandbox-notes.md`](./notes/cursor-opencode-sandbox-notes.md) | opencode has no command sandbox; fleetor's seatbelt profile around each shell call blocks #92 and keeps the fleet socket; cursor's helper measured before cursor was dropped (D-239) | opencode v2.2.5 |
 | [`scoreboard-notes.md`](./notes/scoreboard-notes.md) | What each vendor writes about spend, that Claude Code's cost-state is cumulative across reopens, and the measured cold-open time over every archive (WP-34, D-163–D-166) | 2026-12 |
 
 ## Roadmap (`docs/roadmap/`)

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isTyping } from "../editor/pending";
 import { tauriSource, type DocEntry, type ViewerSource } from "./api";
 
 const POLL_MS = 3000;
@@ -55,7 +56,8 @@ export function newDoc(seen: ReadonlySet<string>, files: DocEntry[]): DocEntry |
 }
 
 /// Calls `onNew` when a pane gains a document (D-493). What a pane held when it was
-/// first looked at is not new; `run` starts the count over.
+/// first looked at is not new; `run` starts the count over. While the operator is
+/// writing in a document the new one only joins the list (D-502).
 export function useNewDoc(run: string | undefined, pane: string | null, files: DocEntry[] | null, onNew: (doc: OpenDoc) => void) {
   const seen = useRef({ run, panes: new Map<string, Set<string>>() });
   const notify = useRef(onNew);
@@ -66,6 +68,6 @@ export function useNewDoc(run: string | undefined, pane: string | null, files: D
     const known = seen.current.panes.get(pane);
     const doc = known ? newDoc(known, files) : null;
     seen.current.panes.set(pane, new Set([...(known ?? []), ...files.map((f) => f.path)]));
-    if (doc) notify.current({ pane, path: doc.path, nonce: Date.now() });
+    if (doc && !isTyping()) notify.current({ pane, path: doc.path, nonce: Date.now() });
   }, [run, pane, files]);
 }

@@ -7,13 +7,13 @@ session: S6 in [launch-sessions.md](launch-sessions.md)
 
 ## Outcome
 
-The loop closes. After a run, fLeetor lays the order beside what happened so the operator can critique the fleet like a general after an operation, the findings they accept become standing orders for the next run, and the operator lands the work into trunk in one action.
+The loop closes. After a run, fleetor lays the order beside what happened so the operator can critique the fleet like a general after an operation, the findings they accept become standing orders for the next run, and the operator lands the work into trunk in one action.
 
 ## Performance criteria
 
 ### Technical
 
-- [x] Review sheet (D-256): order vs outcome per end-state line (receipt or named gap); rework; operator interventions; blocks never closed; s3 failure modes (duplicated work on the same files, seats that went silent, claims accepted without a receipt); process rated separately from outcome, with lucky passes flagged. Built only from data fLeetor keeps (archives, attention record D-207, task timelines, receipts, Scoreboard).
+- [x] Review sheet (D-256): order vs outcome per end-state line (receipt or named gap); rework; operator interventions; blocks never closed; s3 failure modes (duplicated work on the same files, seats that went silent, claims accepted without a receipt); process rated separately from outcome, with lucky passes flagged. Built only from data fleetor keeps (archives, attention record D-207, task timelines, receipts, Scoreboard).
 - [x] Accept a finding → it becomes a standing order (prose or, preferably, a check command) stored per project and included in the next order (WP-42 schema's standing-orders field).
 - [x] Tests: review assembly on an archived fixture run; standing-order round trip; land refused on a predicted conflict.
 

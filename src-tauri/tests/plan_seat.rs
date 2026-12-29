@@ -1,4 +1,4 @@
-//! **Every seat runs on the login the operator already has, and FLEETOR holds no
+//! **Every seat runs on the login the operator already has, and fleetor holds no
 //! copy of it** (D-118, D-225, D-226). Panes reach the operator's own store by
 //! link; nothing here touches a real credential.
 
@@ -192,10 +192,10 @@ fn the_orchestrator_gains_no_planted_credential() {
     assert!(!bench.config_dir(PaneId::Orch).join(".credentials.json").exists());
 }
 
-/// **A plan seat names no model, and FLEETOR asserts no context window on it**
+/// **A plan seat names no model, and fleetor asserts no context window on it**
 /// (C80) — the bug this test exists for, reported from a running fleet.
 ///
-/// FLEETOR asserts nothing about a provider it does not own, and on a worker seat
+/// fleetor asserts nothing about a provider it does not own, and on a worker seat
 /// the provider is the vendor's.
 #[test]
 fn a_plan_seat_is_told_no_model_and_no_window() {

@@ -1,7 +1,7 @@
 //! The chat view's reader (D-255, D-383; `docs/notes/chat-view-notes.md`).
 //!
 //! Each harness names its live transcript and turns one line into chat items;
-//! this module tails the file by byte offset and splits fLeetor's framed
+//! this module tails the file by byte offset and splits fleetor's framed
 //! messages. Read-only: nothing here writes to a pane or a transcript.
 
 use std::io::{Read as _, Seek as _, SeekFrom};
@@ -31,7 +31,7 @@ pub enum Body {
     Typed {
         text: String,
     },
-    /// A message fLeetor delivered (`[fleet · from] …`).
+    /// A message fleetor delivered (`[fleet · from] …`).
     Fleet {
         from: String,
         to_all: bool,
@@ -98,7 +98,7 @@ pub struct Page {
     pub modified_ms: Option<u64>,
 }
 
-/// Text from a user record: fLeetor's framed messages, and whatever surrounds them typed.
+/// Text from a user record: fleetor's framed messages, and whatever surrounds them typed.
 pub fn split_frames(text: &str, id: &str) -> Vec<ChatItem> {
     const HEAD: &str = "[fleet · ";
     let mut starts: Vec<usize> = Vec::new();

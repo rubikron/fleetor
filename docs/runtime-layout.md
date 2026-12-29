@@ -1,6 +1,6 @@
 # `~/.fleetor` — the runtime layout
 
-Everything FLEETOR writes at runtime lives here, and nowhere else — that is Tier 1.1: `rm -rf ~/.fleetor && git worktree prune` leaves the target repo untouched, minus kept feature branches. This map gathers what was previously spread across the README, `prompts/README.md`, `docs/notes/fence-notes.md` and half a dozen D-entries.
+Everything fleetor writes at runtime lives here, and nowhere else — that is Tier 1.1: `rm -rf ~/.fleetor && git worktree prune` leaves the target repo untouched, minus kept feature branches. This map gathers what was previously spread across the README, `prompts/README.md`, `docs/notes/fence-notes.md` and half a dozen D-entries.
 
 ```
 ~/.fleetor/

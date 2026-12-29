@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase-0 spike: spawn a real `claude` TUI in a pty the way FLEETOR will.
+"""Phase-0 spike: spawn a real `claude` TUI in a pty the way fleetor will.
 
 Answers the four Phase-0 unknowns without touching the app:
 

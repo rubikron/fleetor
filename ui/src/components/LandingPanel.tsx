@@ -1,4 +1,4 @@
-// The right panel's Landing tab (D-307): worker branches → integration in fLeetor's
+// The right panel's Landing tab (D-307): worker branches → integration in fleetor's
 // clone → the operator's branch. Read only; Land itself stays in the review's foot.
 
 import type { LandingTrace, LandState, Review } from "../fleet/review";
@@ -61,7 +61,7 @@ export function LandingPanel({
       </section>
       <div className="lp__down">↓ orch merges</div>
       <section className="lp__box">
-        <h4>Integration, in fLeetor's clone</h4>
+        <h4>Integration, in fleetor's clone</h4>
         {trace.integration === null ? (
           <span className="lp__none">This run predates per-fleet clones.</span>
         ) : (

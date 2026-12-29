@@ -1,6 +1,6 @@
 # Design brief: the launch screens
 
-fLeetor gets one visual system for the app and its website: calm by default, with colour and motion kept for the moments that need the operator. This page fixes who the screens are for, what each screen is for, the principles and the constraints. Wireframes, style tiles, tokens and mockups in this folder all answer to it (D-258).
+fleetor gets one visual system for the app and its website: calm by default, with colour and motion kept for the moments that need the operator. This page fixes who the screens are for, what each screen is for, the principles and the constraints. Wireframes, style tiles, tokens and mockups in this folder all answer to it (D-258).
 
 ## The user
 

@@ -109,7 +109,7 @@ Recorded against both binaries on this machine and identical on both — see *th
 
 ## The git-worktree finding, which is the one that matters
 
-FLEETOR puts panes into **linked git worktrees**, and that is where the rule bites:
+fleetor puts panes into **linked git worktrees**, and that is where the rule bites:
 
 - a key for the worktree trusts the worktree **root only** (row 10), and **not one directory
   below it** (row 11);
@@ -199,7 +199,7 @@ per-pane, disposable `CODEX_HOME`, and what a trusted project may *do* is still 
 the seatbelt `codex-spike-notes.md` arm 2 measured.
 
 The conformance assertion for checkpoint 14 is therefore two-part, and neither part is an
-artifact assertion alone: that FLEETOR wrote both keys canonically, and that a pane booted
+artifact assertion alone: that fleetor wrote both keys canonically, and that a pane booted
 in a subdirectory of its worktree renders no gate.
 
 ## Not measured
@@ -207,7 +207,7 @@ in a subdirectory of its worktree renders no gate.
 - **The mechanism, only the behaviour.** Codex's source was not read. That the resolved
   root is "the parent of the git common dir" is inferred from rows 10–12, which are also
   consistent with "the main worktree of the repository" by some other spelling. Any of
-  those spellings produce the same path for the worktrees FLEETOR creates.
+  those spellings produce the same path for the worktrees fleetor creates.
 - **Submodules, bare repositories, and a worktree whose main repository has itself moved.**
   Untried.
 - **`trust_level` values other than `"trusted"`.** Only that a bogus value fails config
@@ -300,7 +300,7 @@ An explicit `trust_level = "untrusted"` draws a different screen, `1. Open restr
 
 ### codex writes a main-repository row itself
 
-With a FLEETOR-style seeded `config.toml`, a key for `wt` alone and a cwd **below** `wt`,
+With a fleetor-style seeded `config.toml`, a key for `wt` alone and a cwd **below** `wt`,
 codex added `[projects."<repo>"] trust_level = "trusted"` with nobody answering anything
 (measured; scratch script, not a probe arm). It did not with the probe's minimal config, or
 with the cwd at `wt`. Which seeded key causes it is not measured.
@@ -312,7 +312,7 @@ A seeded config with an untrusted `PreToolUse` hook and no
 `resume`, even with both directory keys present. With the flag it does not (measured;
 synthetic hook, scratch script).
 
-The operator's own seat gets FLEETOR's hook untrusted and no bypass, and a waking pane
+The operator's own seat gets fleetor's hook untrusted and no bypass, and a waking pane
 takes no operator input (both read), so a codex orchestrator would likely stick in
 bring-up. **Not run end to end.**
 

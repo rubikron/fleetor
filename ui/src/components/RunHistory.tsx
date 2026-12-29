@@ -1,5 +1,5 @@
 // All fleets (WP-11, WP-27, D-307): every goal with its sittings, in Home's row
-// language. Opening a row is Continue: the vendor reopens its own sessions; fLeetor
+// language. Opening a row is Continue: the vendor reopens its own sessions; fleetor
 // reconstructs nothing (D-030). Delete is asked in place and says what it takes (R15).
 
 import { useEffect, useState } from "react";

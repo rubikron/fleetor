@@ -10,7 +10,7 @@
 > `decisions.md` refers back to it. For how the system works now, read
 > **`docs/fleet-comms-map.md`**.
 
-# FLEETOR — Architecture Handoff
+# fleetor — Architecture Handoff
 
 **For:** Fable, for detailed architectural mapping
 **Supersedes:** the earlier brainstorm (several decisions changed after discussion — Flash instead of Pro, desktop shell, out-of-repo state)
@@ -86,7 +86,7 @@ Two channels per worker, deliberately separated:
 
 **Correctness test for the layering:** `rm -rf ~/.fleetor/<repo-key> && git worktree prune` must leave the repo exactly as it was, minus any feature branches the user chose to keep. If anything else needs undoing, the boundary is wrong.
 
-The only thing FLEETOR ever writes into the repo is **application code on feature branches**. No `.gitignore` edit, no scaffolding commit, nothing in `git status`, no CLAUDE.md commits. The sole trace is `.git/worktrees/` entries, invisible to status and prunable.
+The only thing fleetor ever writes into the repo is **application code on feature branches**. No `.gitignore` edit, no scaffolding commit, nothing in `git status`, no CLAUDE.md commits. The sole trace is `.git/worktrees/` entries, invisible to status and prunable.
 
 **Knowledge is fleet-owned, not repo-owned.** CLAUDE.md is read for guidance like any Claude Code session would. What workers *learn* goes to `~/.fleetor/<key>/knowledge/`, mirroring the repo tree so path-scoped entries load automatically when a worker touches that area — the same ergonomic as nested CLAUDE.md, without writing to the user's project. Entries are proposed by workers and merged only after the lead or user accepts them (§9).
 
@@ -199,7 +199,7 @@ Per ticket: spawn `claude` with `--fork-session --resume <warm_base_session_id>`
 | Tier | Lifetime | Contents |
 |---|---|---|
 | Task context | Dies with the ticket | Conversation, tool calls, failed attempts |
-| FLEETOR knowledge | Persistent, curated, reviewed | Gotchas, invariants, "we tried X, it failed because Y" |
+| fleetor knowledge | Persistent, curated, reviewed | Gotchas, invariants, "we tried X, it failed because Y" |
 | Charter | Stable | Slot identity, worktree, report contract |
 
 **Never auto-compact mid-ticket.** Compaction silently drops the reasoning that got you here. Policy: at ~60% context, checkpoint → write handoff note → fresh session resumes from the note. If this fires often, tickets are too big.

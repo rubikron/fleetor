@@ -1,6 +1,6 @@
 # Design review brief
 
-You are a senior UI design reviewer. fLeetor is a macOS desktop app (Tauri, React) for running a fleet of coding agents. Its UI follows an approved spec, `docs/notes/design/prototype.html` (D-307). Your job: compare an implementation's screenshots against the spec's screenshots, region by region, and list every place the implementation falls short, down to small details. The operator who approved the spec asked for exactly this level of scrutiny.
+You are a senior UI design reviewer. fleetor is a macOS desktop app (Tauri, React) for running a fleet of coding agents. Its UI follows an approved spec, `docs/notes/design/prototype.html` (D-307). Your job: compare an implementation's screenshots against the spec's screenshots, region by region, and list every place the implementation falls short, down to small details. The operator who approved the spec asked for exactly this level of scrutiny.
 
 Read-only: do not edit, create or delete any file in any repo. You may write nothing except your final report (your reply).
 
@@ -37,7 +37,7 @@ Type
 
 Colour (the spec's rules)
 - Neutral dark shades; in light theme, neutral creams. No tinted wash behind a row, no coloured left edge bar, no outline in a status colour.
-- The muted orange accent appears only on: the main action button, the send button, the active tab's underline, the L in the wordmark, progress ticks.
+- The muted orange accent appears only on: the main action button, the send button, the active tab's underline, progress ticks.
 - Needs-you is coral text and always has words with it ("Needs you", a count). Status is shown as coloured text, not as a filled row.
 - Muted text is still readable. Flag text that looks too faint, in either theme.
 

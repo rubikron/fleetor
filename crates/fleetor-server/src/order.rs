@@ -5,8 +5,9 @@ use crate::hub::AppCommand;
 use fleetor_core::event::FleetEvent;
 use fleetor_core::needs_you::{Choice, Item, Kind, Link};
 use fleetor_core::order::{
-    self, AmendmentStatus, IntentFields, OrderStatus, OrderView, StandingOrder,
+    self, AmendmentStatus, IntentFields, OrderBody, OrderStatus, OrderView, StandingOrder,
 };
+use fleetor_core::order_page;
 use fleetor_core::pane::PaneId;
 use fleetor_core::standing_orders;
 use fleetor_core::time::now_ms;
@@ -28,7 +29,16 @@ pub struct OrderPaths {
 #[derive(Default)]
 pub(crate) struct OrderSide {
     pub(crate) paths: OnceLock<OrderPaths>,
-    write: Mutex<()>,
+    /// Guards every write; holds the newest revision orch has read (D-503). A reopened
+    /// run starts over, so orch reads the order once before it writes.
+    write: Mutex<i64>,
+}
+
+/// What the log says that the folded order does not.
+struct Log {
+    view: OrderView,
+    /// The newest draft or accepted amendment, when the operator wrote it.
+    operator_wrote: Option<i64>,
 }
 
 impl OrderSide {
@@ -39,8 +49,8 @@ impl OrderSide {
         from: PaneId,
         action: OrderAction,
     ) -> OpResult {
-        let _guard = self.write.lock().unwrap_or_else(|e| e.into_inner());
-        match self.act(store, app, from, action) {
+        let mut orch_read = self.write.lock().unwrap_or_else(|e| e.into_inner());
+        match self.act(store, app, from, action, &mut orch_read) {
             Ok(order) => OpResult::Order { order: Box::new(order) },
             Err(message) => OpResult::Error { message },
         }
@@ -52,10 +62,38 @@ impl OrderSide {
         app: &mpsc::UnboundedSender<AppCommand>,
         from: PaneId,
         action: OrderAction,
+        orch_read: &mut i64,
     ) -> Result<OrderView, String> {
-        let current = self.view(store)?;
+        let Log { view: current, operator_wrote } = self.log(store)?;
+        if from == PaneId::Orch
+            && matches!(action, OrderAction::Draft { .. } | OrderAction::Amend { .. })
+            && operator_wrote.is_some_and(|at| at > *orch_read)
+        {
+            return Err(UNREAD_EDIT.into());
+        }
         let event = match action {
-            OrderAction::Show => return Ok(current),
+            OrderAction::Show => {
+                if from == PaneId::Orch {
+                    *orch_read = current.revision;
+                }
+                return Ok(paged(current, from));
+            }
+            OrderAction::Edit { revision, text } => {
+                let events = edit(&current, from, revision, &text)?;
+                for (i, event) in events.iter().enumerate() {
+                    append(store, event).map_err(|e| match i {
+                        0 => e,
+                        _ => format!(
+                            "only the draft was recorded, not the purpose or end state: {e}"
+                        ),
+                    })?;
+                }
+                let view = if events.is_empty() { current } else { self.log(store)?.view };
+                if !events.is_empty() {
+                    self.write_file(&view);
+                }
+                return Ok(paged(view, from));
+            }
             OrderAction::Draft { text } => draft(&current, from, &text)?,
             OrderAction::Intent { purpose, end_state } => {
                 operator_only(from, "edits the intent")?;
@@ -99,22 +137,20 @@ impl OrderSide {
                 FleetEvent::OrderShelved { from, at: now_ms() }
             }
         };
-        store.append_event(&event).map_err(|e| {
-            format!("the log could not be written to, so nothing was recorded: {e}")
-        })?;
-        let view = self.view(store)?;
+        append(store, &event)?;
+        let view = self.log(store)?.view;
         for command in needs_you(&current, &event) {
             let _ = app.send(command);
         }
         self.write_file(&view);
-        Ok(view)
+        Ok(paged(view, from))
     }
 
     /// A reopened run's log already holds its order (D-441): write `order.md` at
     /// start rather than waiting for the next order act.
     pub(crate) fn write_existing(&self, store: &dyn Store) {
         let _guard = self.write.lock().unwrap_or_else(|e| e.into_inner());
-        match self.view(store) {
+        match self.log(store).map(|log| log.view) {
             Ok(view) if view.status != OrderStatus::None => self.write_file(&view),
             Ok(_) => {}
             Err(e) => eprintln!("hub: order.md not written: {e}"),
@@ -129,13 +165,132 @@ impl OrderSide {
         }
     }
 
-    fn view(&self, store: &dyn Store) -> Result<OrderView, String> {
+    fn log(&self, store: &dyn Store) -> Result<Log, String> {
         let log = store.events_since(0).map_err(|e| format!("the log could not be read: {e}"))?;
         let mut view = order::fold(log.iter().map(|(_, event)| event));
+        let newest = log.iter().rev().find(|(_, event)| order::is_order_event(event));
+        view.revision = newest.map_or(0, |(seq, _)| *seq);
         if let Some(standing) = self.paths.get().and_then(|p| p.standing.as_deref()) {
             view.standing_orders = standing_orders(standing);
         }
-        Ok(view)
+        Ok(Log { view, operator_wrote: operator_wrote(&log) })
+    }
+}
+
+const UNREAD_EDIT: &str = "the operator edited the order after you last read it. Run \
+     `fleet order show`, keep the operator's changes and send yours again";
+
+fn append(store: &dyn Store, event: &FleetEvent) -> Result<(), String> {
+    store
+        .append_event(event)
+        .map(|_| ())
+        .map_err(|e| format!("the log could not be written to: {e}"))
+}
+
+/// The page goes to the operator alone; agents read `order.md`'s syntax.
+fn paged(mut view: OrderView, from: PaneId) -> OrderView {
+    if from == PaneId::Operator {
+        view.page = order_page::to_page(&view.intent, &view.body);
+    }
+    view
+}
+
+/// Only an accepted amendment counts, and the operator's own is accepted as it is made.
+fn operator_wrote(log: &[(i64, FleetEvent)]) -> Option<i64> {
+    let newest = log.iter().rev().find_map(|(seq, event)| match event {
+        FleetEvent::OrderDrafted { from, .. } => Some((*seq, *from)),
+        FleetEvent::OrderAmended { from: PaneId::Operator, .. } => Some((*seq, PaneId::Operator)),
+        FleetEvent::OrderAmendmentDecided { accepted: true, .. } => Some((*seq, PaneId::Orch)),
+        _ => None,
+    });
+    newest.filter(|(_, from)| *from == PaneId::Operator).map(|(seq, _)| seq)
+}
+
+/// The operator's typed page (D-503): a draft before approval, their own amendment
+/// after it, nothing when it means what is already recorded.
+fn edit(
+    current: &OrderView,
+    from: PaneId,
+    revision: i64,
+    text: &str,
+) -> Result<Vec<FleetEvent>, String> {
+    operator_only(from, "edits the order's page")?;
+    if current.status == OrderStatus::Shelved {
+        return Err("the goal was shelved; its order is read-only".into());
+    }
+    if revision != current.revision {
+        return Err("the order changed since this page was read".into());
+    }
+    if let Some(a) = current.amendments.iter().find(|a| a.status == AmendmentStatus::Pending) {
+        return Err(format!("accept or reject amendment {} first", a.n));
+    }
+    let mut page = order_page::parse_page(text).map_err(|e| e.to_string())?;
+    order_page::fits_order_file(text, &page.body).map_err(|e| e.to_string())?;
+    page.body.suggested_end_state = current.body.suggested_end_state.clone();
+
+    let body = (page.body != current.body).then_some(page.body);
+    // A blank value clears the field, in the event as in the fold.
+    let changed = |now: &Option<String>, next: Option<String>| {
+        (*now != next).then(|| next.unwrap_or_default())
+    };
+    let purpose = changed(&current.intent.purpose, page.intent.purpose);
+    let end_state = changed(&current.intent.end_state, page.intent.end_state);
+    let intent = purpose.is_some() || end_state.is_some();
+    if body.is_none() && !intent {
+        return Ok(Vec::new());
+    }
+    let at = now_ms();
+    if current.status == OrderStatus::Approved {
+        let note =
+            change_note(&current.body, body.as_ref(), purpose.is_some(), end_state.is_some());
+        return Ok(vec![FleetEvent::OrderAmended {
+            n: next_amendment(current),
+            from,
+            at,
+            seats: Vec::new(),
+            note,
+            body,
+            intent: intent.then_some(IntentFields { purpose, end_state }),
+        }]);
+    }
+    let drafted = body.map(|body| FleetEvent::OrderDrafted {
+        draft: current.draft.unwrap_or(0) + 1,
+        from,
+        at,
+        body,
+    });
+    let intent = intent.then_some(FleetEvent::OrderIntent { from, at, purpose, end_state });
+    Ok(drafted.into_iter().chain(intent).collect())
+}
+
+/// "The operator changed the purpose, blocks and limits."
+fn change_note(
+    now: &OrderBody,
+    next: Option<&OrderBody>,
+    purpose: bool,
+    end_state: bool,
+) -> String {
+    let next = next.unwrap_or(now);
+    let parts: Vec<&str> = [
+        ("purpose", purpose),
+        ("end state", end_state),
+        ("check", now.check != next.check),
+        ("situation", now.situation != next.situation),
+        ("assumptions", now.assumptions != next.assumptions),
+        ("approach", now.approach != next.approach || now.options != next.options),
+        ("blocks", now.blocks != next.blocks),
+        ("predicted result", now.predicted != next.predicted),
+        ("limits", now.limits != next.limits),
+        ("list of what needs you", now.triggers != next.triggers),
+    ]
+    .into_iter()
+    .filter_map(|(name, changed)| changed.then_some(name))
+    .collect();
+    let (last, rest) = parts.split_last().expect("called with a change");
+    if rest.is_empty() {
+        format!("The operator changed the {last}.")
+    } else {
+        format!("The operator changed the {} and {last}.", rest.join(", "))
     }
 }
 

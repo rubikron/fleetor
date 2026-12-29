@@ -539,7 +539,7 @@ fn checkpoint_12_the_sweep_can_confirm_the_program_every_seat_is_actually_launch
 ///
 /// The location half is a containment claim: a pane's transcripts live under the
 /// configuration directory that pane was actually pointed at, hence inside the
-/// layout — which is what makes `rm -rf ~/.fleetor` remove everything FLEETOR
+/// layout — which is what makes `rm -rf ~/.fleetor` remove everything fleetor
 /// made, and what lets rotation archive a run without knowing anything about a
 /// vendor.
 ///

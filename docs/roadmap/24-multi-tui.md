@@ -65,7 +65,7 @@ carries its brief as a worktree rule and keeps cursor off the orchestrator seat.
 
 **In:** harness + model per seat including orch (M1, M2); per-harness brief carrier (M5);
 cursor auth on the operator's subscription (M8); layered preference snapshot (M9, M10);
-the two sandbox keys FLEETOR owns (M18, M28); the `Harness` seam and conformance suite
+the two sandbox keys fleetor owns (M18, M28); the `Harness` seam and conformance suite
 (M23); gate login/plan gating (M17); gauge, archive, orphan sweep, project-key split
 (M22, M24).
 

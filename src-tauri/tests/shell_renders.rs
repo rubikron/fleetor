@@ -101,19 +101,20 @@ fn no_runs_means_no_all_runs_link() {
 }
 
 #[test]
-fn the_wordmark_marks_its_l_in_ink() {
+fn the_wordmark_is_drawn_in_ink_blocks() {
     let Some(all) = rendered() else { return };
     for key in ["rail_empty", "rail_fleet"] {
         let rail = markup(&all, key);
         assert!(
-            rail.contains("rail__wordmark\" aria-label=\"fLeetor\">f<em>L</em>eetor<"),
+            rail.contains("class=\"rail__wordmark\"")
+                && rail.contains("role=\"img\" aria-label=\"fleetor\""),
             "{rail}"
         );
     }
     let css = std::fs::read_to_string(render::root().join("ui/src/styles.css")).expect("css reads");
     assert!(
-        css.contains(".rail__wordmark em { font-style: normal; color: inherit; }"),
-        "the L takes a colour: the accent is for actions, selection and focus (D-312)"
+        css.contains("height: calc(17.5rem / 18); fill: var(--fg); }"),
+        "the wordmark takes a colour: the accent is for actions, selection and focus (D-506)"
     );
     assert!(
         css.contains("calc(var(--traffic-lights) + 0.9rem)"),
@@ -378,7 +379,7 @@ fn seats_follow_the_launch_and_every_seat_orch_adds() {
         ["worker-1", "worker-2", "worker-4"],
         "no seats from the backend falls back to slots not off"
     );
-    assert_eq!(list("seats_eight").len(), 8, "a fleet grows to the ceiling (D-247)");
+    assert_eq!(list("seats_eight").len(), 8, "orch adds seats mid-run (D-247)");
 }
 
 #[test]

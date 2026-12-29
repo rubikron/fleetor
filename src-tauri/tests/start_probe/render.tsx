@@ -62,6 +62,8 @@ const config = (over: Partial<FleetConfig>): FleetConfig => ({
   gate: "",
   dirty: 0,
   head: "a3f9c21",
+  repo: "ready",
+  part: null,
   ...over,
 });
 
@@ -94,6 +96,9 @@ process.stdout.write(
     {
       ready: dialog({}),
       dirty: dialog({ config: config({ dirty: 2 }) }),
+      part: dialog({ config: config({ part: "apps/web" }) }),
+      norepo: dialog({ config: config({ head: null, repo: "none" }) }),
+      nocommit: dialog({ config: config({ head: null, repo: "empty", dirty: 3 }) }),
       advanced: dialog({ advanced: true, network: { hosts: ["docs.rs"], error: null, push: noop } }),
       nocli: dialog({ gate: GATE_NONE }),
       starting: dialog({ launching: true }),
@@ -103,6 +108,7 @@ process.stdout.write(
       four: dialog({ gate: workers(4) }),
       running: dialog({ running: 4 }),
       eight: dialog({ gate: workers(8) }),
+      twenty: dialog({ gate: workers(20) }),
       why_kept: whyFor({ harness: "alpha-cli", model: null, why: "spread across your plans" }, seat) ?? "",
       why_changed: whyFor({ harness: "beta-cli", model: null, why: "spread across your plans" }, seat) ?? "",
       why_none: whyFor(undefined, seat) ?? "(none)",

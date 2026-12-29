@@ -28,4 +28,4 @@ With `_halt/all` written, orch's `Read` call was refused by the catch-all hook e
 
 ## Re-running
 
-`FLEETOR_TEST_ROOT=<root> fLeetor --launch spec.json`, then `FLEETOR_PANE=operator FLEET_SOCKET=<root>/_shell/fleet.sock fleet send orch "<goal>"`, and read the files named above.
+`FLEETOR_TEST_ROOT=<root> fleetor --launch spec.json`, then `FLEETOR_PANE=operator FLEET_SOCKET=<root>/_shell/fleet.sock fleet send orch "<goal>"`, and read the files named above.

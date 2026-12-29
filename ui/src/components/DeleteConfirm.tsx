@@ -54,7 +54,7 @@ export function DeleteConfirm({ label, plan, error, busy, onCancel, onConfirm }:
               <code className="delete-confirm__branch">{k.name}</code> ({k.why})
             </span>
           ))}
-          , work that never landed and fLeetor holds the only copy of.{" "}
+          , work that never landed and fleetor holds the only copy of.{" "}
           <label>
             <input type="checkbox" checked={take} onChange={(e) => setTake(e.target.checked)} />
             Delete {plan.kept.length === 1 ? "it" : `these ${plan.kept.length}`} too

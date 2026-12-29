@@ -142,7 +142,7 @@ home; it is recorded here rather than resolved, because it is #41's call to make
 ## What this means for the gauge (#41)
 
 **The rail does not have to read `unavailable`.** C24's out-of-scope entry and M22's
-fallback both refuse *a number synthesized from what FLEETOR sent* — an estimate.
+fallback both refuse *a number synthesized from what fleetor sent* — an estimate.
 Neither refuses reading a number the vendor itself wrote to disk. `token_usage_record`
 is the vendor's own accounting of its own turn; reading it is the same class of act as
 reading `thread_items` for the transcript, which checkpoint 13 already does.
@@ -150,7 +150,7 @@ reading `thread_items` for the transcript, which checkpoint 13 already does.
 **No reconstruction is proposed here, and none should be.** If a thread has no
 `token_usage_record` — a turn that errored before the response, a rollout that has not
 been flushed, a build that stops writing them — the rail reads **unavailable** for that
-thread. It never derives a figure from the prompt FLEETOR assembled. That rule is
+thread. It never derives a figure from the prompt fleetor assembled. That rule is
 unchanged.
 
 **One thing #41 must not assume.** C54's harvest takes the *thread store* by
