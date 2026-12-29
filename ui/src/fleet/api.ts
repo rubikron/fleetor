@@ -9,6 +9,7 @@ import type { LandingTrace, LandSeen, LandState, Review, StandingOrderEntry, Sta
 import {
   paneKey,
   type Attention,
+  type SeatTokens,
   type BootSnapshot,
   type Reattach,
   type ChainEvent,
@@ -348,6 +349,11 @@ export function scoreboardSetupDetail(
   days: number | null,
 ): Promise<SetupDetail> {
   return invoke<SetupDetail>("scoreboard_setup_detail", { ...setup, repo, days });
+}
+
+/// The live run's tokens by seat (D-495); null with no fleet up.
+export function scoreboardRunTokens(): Promise<SeatTokens[] | null> {
+  return invoke<SeatTokens[] | null>("scoreboard_run_tokens");
 }
 
 /// The Scoreboard's Teams rows: worker tasks by the fleet composition their run launched

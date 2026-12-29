@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use fleetor_core::event::FleetEvent;
-use fleetor_core::pane::PaneId;
+use fleetor_core::pane::{PaneId, PaneState};
 use fleetor_core::scoreboard::{
     availability, guardrail_blocks, parse_attention_line, parse_guardrail_line, receipt_commits,
     setup_detail, setups_filtered, tally, teams_filtered, trunk_questions, AttendedRun,
@@ -20,7 +20,7 @@ use fleetor_core::scoreboard::{
 use fleetor_core::task::TaskRecord;
 use serde::Serialize;
 
-use crate::placement::harness::{by_name, SessionSpend, SpendGap, Tokens};
+use crate::placement::harness::{by_name, registered, SessionSpend, SpendGap, TokenCount, Tokens};
 use crate::runs;
 
 #[derive(Debug, Clone, Serialize)]
@@ -447,6 +447,56 @@ fn live_spend(
         }
     };
     SeatSpend { pane, harness: harness_name.to_string(), model, spend: state }
+}
+
+/// One seat's tokens in the live run, on one harness.
+#[derive(Debug, Clone, Serialize)]
+pub struct SeatTokens {
+    pub pane: PaneId,
+    pub harness: String,
+    pub model: Option<String>,
+    pub tokens: TokenCount,
+    /// Why the seat's files could not be read, when they could not.
+    pub unread: Option<String>,
+}
+
+/// Each seat's tokens since the live run started (D-495). Every harness is asked
+/// about every seat, so a seat that changed harness keeps what it used before; one
+/// that is up and has used nothing is a zero.
+pub fn run_tokens(seats_dir: &Path, log: &[(i64, FleetEvent)], since_ms: i64) -> Vec<SeatTokens> {
+    let mut seats = std::collections::BTreeMap::new();
+    for (_, event) in log {
+        let FleetEvent::PaneState { pane, to, harness, model, .. } = event else { continue };
+        let seat = seats.entry(*pane).or_insert((*to, None, None));
+        seat.0 = *to;
+        if harness.is_some() {
+            (seat.1, seat.2) = (harness.clone(), model.clone());
+        }
+    }
+    let mut rows = Vec::new();
+    for (pane, (state, on, model)) in seats {
+        for harness in registered() {
+            let spec = harness.spec();
+            let current = on.as_deref() == Some(spec.name);
+            let dir = seats_dir.join(pane.to_string()).join(spec.transcript.subdir);
+            let (tokens, unread) = match harness.tokens_since(&dir, since_ms) {
+                Ok(tokens) => (tokens, None),
+                Err(SpendGap::Unavailable(_)) => (TokenCount::default(), None),
+                Err(SpendGap::Unreadable(why)) => (TokenCount::default(), Some(why)),
+            };
+            let up = current && state != PaneState::Dead;
+            if up || unread.is_some() || tokens != TokenCount::default() {
+                rows.push(SeatTokens {
+                    pane,
+                    harness: spec.name.to_string(),
+                    model: model.clone().filter(|_| current),
+                    tokens,
+                    unread,
+                });
+            }
+        }
+    }
+    rows
 }
 
 /// The live fleet's counts from its two stores. A fleet reopened from an archive
@@ -1421,5 +1471,68 @@ mod tests {
         git(&repo, &["merge", "--no-ff", "-m", "land", "side"]);
         let row = setups_cached(&cache, &runs, None, &Filter::default()).setups.rows.remove(0);
         assert_eq!(row.confirmed.k, 3, "a later merge is seen past the cache");
+    }
+
+    /// A seat that changed harness keeps both counts, one that is up and idle is a
+    /// zero, and one that closed having used nothing is not listed.
+    #[test]
+    fn run_tokens_lists_each_seats_harnesses() {
+        let seats = std::env::temp_dir()
+            .join(format!("fleetor-run-tokens-{}", fleetor_core::ids::new_id("t")));
+        let write = |pane: &str, harness: &str, name: &str, line: String| {
+            let sub = by_name(harness).unwrap().spec().transcript.subdir;
+            let dir = seats.join(pane).join(sub);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join(name), line).unwrap();
+        };
+        write(
+            "worker-1",
+            "opencode",
+            "ses_a.jsonl",
+            serde_json::json!({ "created": 2_000, "type": "session.step.ended",
+                "data": { "tokens": { "input": 3, "output": 4 } } })
+            .to_string(),
+        );
+        write(
+            "worker-1",
+            "claude-code",
+            "s1.jsonl",
+            serde_json::json!({ "type": "assistant", "timestamp": "2026-10-18T02:07:11.123Z",
+                "message": { "id": "m1", "usage": { "input_tokens": 1, "output_tokens": 2 } } })
+            .to_string(),
+        );
+        let state = |pane, to, harness: Option<&str>| {
+            let event = FleetEvent::PaneState {
+                pane,
+                from: PaneState::Spawning,
+                to,
+                harness: harness.map(Into::into),
+                mark: None,
+                model: harness.map(|h| format!("{h}-model")),
+            };
+            (0, event)
+        };
+        let log = [
+            state(PaneId::Orch, PaneState::Spawning, Some("codex")),
+            state(PaneId::Worker(1), PaneState::Spawning, Some("opencode")),
+            state(PaneId::Worker(1), PaneState::Spawning, Some("claude-code")),
+            state(PaneId::Worker(1), PaneState::Live, None),
+            state(PaneId::Worker(2), PaneState::Spawning, Some("claude-code")),
+            state(PaneId::Worker(2), PaneState::Dead, None),
+        ];
+        let rows: Vec<_> = run_tokens(&seats, &log, 1_000)
+            .into_iter()
+            .map(|r| (r.pane, r.harness, r.model, r.tokens.input + r.tokens.output))
+            .collect();
+        let named = |h: &str| (h.to_string(), Some(format!("{h}-model")));
+        let (codex, claude) = (named("codex"), named("claude-code"));
+        assert_eq!(
+            rows,
+            [
+                (PaneId::Orch, codex.0, codex.1, 0),
+                (PaneId::Worker(1), claude.0, claude.1, 3),
+                (PaneId::Worker(1), "opencode".to_string(), None, 7),
+            ]
+        );
     }
 }

@@ -249,6 +249,7 @@ pub fn run() {
             fleet::scoreboard_setups,
             fleet::scoreboard_setup_detail,
             fleet::scoreboard_teams,
+            fleet::scoreboard_run_tokens,
             launch_spec::fleet_take_pending_launch,
         ])
         .on_window_event(|window, event| {

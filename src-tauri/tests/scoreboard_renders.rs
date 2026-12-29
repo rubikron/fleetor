@@ -632,3 +632,23 @@ fn teams_empty_filtered_and_loading_states_are_worded() {
     assert!(!empty.contains("no runs match"), "no filter, no such claim");
     assert!(teams(&all, "loading").contains("Reading archives"));
 }
+
+/// **The live run's tokens are summed over every harness, a seat that could not be
+/// read says so, and nothing shows with no fleet up** (D-495).
+#[test]
+fn the_live_runs_tokens_are_summed_over_every_harness() {
+    let Some(all) = rendered() else { return };
+    let html = markup(&all, "tokens");
+    for needle in [
+        "title=\"999,985\">1.0M</b>",
+        "Claude Code",
+        "codex · gpt-5.6-terra",
+        "title=\"45\">45</span>",
+        "title=\"998,000\">998.0k</span>",
+        "could not be read, so not in the total",
+        "title=\"ses_a: permission denied\"",
+    ] {
+        assert!(html.contains(needle), "the token counter no longer renders `{needle}`:\n{html}");
+    }
+    assert!(!markup(&all, "noFleet").contains("run-tokens"));
+}

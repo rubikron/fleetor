@@ -539,6 +539,16 @@ mod tests {
                     > {
                         claude_code().read_spend(dir)
                     }
+                    fn tokens_since(
+                        &self,
+                        dir: &Path,
+                        since_ms: i64,
+                    ) -> Result<
+                        crate::placement::harness::TokenCount,
+                        crate::placement::harness::SpendGap,
+                    > {
+                        claude_code().tokens_since(dir, since_ms)
+                    }
                 }
             };
         }

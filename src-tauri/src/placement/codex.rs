@@ -174,12 +174,12 @@ use toml_edit::{DocumentMut, Item, Table, Value};
 
 pub use super::harness::Installation;
 use super::harness::{
-    offered_models, output_within, AccountShape, BriefCarrier, CommandChannel,
+    offered_models, output_within, touched_since, AccountShape, BriefCarrier, CommandChannel,
     ConfigAndCredentialIsolation, ConfigDir, Credentials, GaugeSource, GuardrailInstall, Harness,
     HarnessReadiness, HarnessSpec, LoginInstruction, LoginState, MachineFacts, ModelChoice, Needle,
     OperatorLogin, OrphanNames, Outbound, Posture, PostureExpectation, Program,
     ProjectIdentityAndTrust, ProviderKey, ResolvedPosture, Seat, Seed, SessionSpend, SpendGap,
-    SpendLedger, Tokens, Transcript, Transport, TypingProfile, WorktreeGit, ASK_LIMIT,
+    SpendLedger, TokenCount, Tokens, Transcript, Transport, TypingProfile, WorktreeGit, ASK_LIMIT,
 };
 
 // --- the vendor's own shape ----------------------------------------------------
@@ -981,6 +981,10 @@ impl Harness for CodexCli {
 
     fn read_spend(&self, dir: &Path) -> Result<SpendLedger, SpendGap> {
         thread_spend(&dir.join(STATE_DB))
+    }
+
+    fn tokens_since(&self, dir: &Path, since_ms: i64) -> Result<TokenCount, SpendGap> {
+        responses_since(&dir.join(STATE_DB), since_ms)
     }
 
     /// The same canonicalization Claude Code uses, and for the same reason: on
@@ -2869,20 +2873,57 @@ fn thread_spend(state_db: &Path) -> Result<SpendLedger, SpendGap> {
 /// not among the ones C61 measured. Only `rollout_path` is — so only
 /// `rollout_path` is read.
 fn latest_rollout(state_db: &Path) -> Option<PathBuf> {
-    let conn = rusqlite::Connection::open_with_flags(
-        state_db,
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
-    )
-    .ok()?;
-    let paths: Vec<PathBuf> = {
-        let mut stmt = conn.prepare("SELECT rollout_path FROM threads").ok()?;
-        let rows = stmt.query_map([], |row| row.get::<_, String>(0)).ok()?;
-        rows.filter_map(Result::ok).map(PathBuf::from).collect()
-    };
-    paths
+    rollouts(state_db)
+        .ok()?
         .into_iter()
         .filter(|p| p.is_file())
         .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
+}
+
+/// Every thread's rollout, subagents' included.
+fn rollouts(state_db: &Path) -> rusqlite::Result<Vec<PathBuf>> {
+    let conn = rusqlite::Connection::open_with_flags(
+        state_db,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    let mut stmt = conn.prepare("SELECT rollout_path FROM threads")?;
+    let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+    Ok(rows.filter_map(Result::ok).map(PathBuf::from).collect())
+}
+
+/// Every response a rollout recorded since `since_ms`, once by its id. The running
+/// totals beside them restart when codex compacts, so they are not read.
+fn responses_since(state_db: &Path, since_ms: i64) -> Result<TokenCount, SpendGap> {
+    if !state_db.is_file() {
+        return Err(SpendGap::Unavailable("this seat wrote no thread store".into()));
+    }
+    let files = rollouts(state_db).map_err(|e| SpendGap::Unreadable(e.to_string()))?;
+    let mut count = TokenCount::default();
+    let mut seen = std::collections::HashSet::new();
+    for file in files.iter().filter(|f| f.is_file() && touched_since(f, since_ms)) {
+        let text = std::fs::read_to_string(file)
+            .map_err(|e| SpendGap::Unreadable(format!("{}: {e}", file.display())))?;
+        for line in text.lines().filter(|l| l.contains("\"token_usage_record\"")) {
+            let Ok(entry) = serde_json::from_str::<serde_json::Value>(line) else { continue };
+            let at = entry["timestamp"].as_str().and_then(super::claude_code::iso_ms);
+            if entry["type"] != "token_usage_record" || at.is_none_or(|at| at < since_ms) {
+                continue;
+            }
+            if let Some(id) = entry["payload"]["response_id"].as_str() {
+                if !seen.insert(id.to_string()) {
+                    continue;
+                }
+            }
+            let n = |k: &str| entry["payload"]["usage"][k].as_u64().unwrap_or(0);
+            let cached = n("cached_input_tokens");
+            count += TokenCount {
+                input: n("input_tokens").saturating_sub(cached),
+                cached,
+                output: n("output_tokens"),
+            };
+        }
+    }
+    Ok(count)
 }
 
 /// The plan windows codex last reported to this pane: the newest rollout's last
@@ -5555,6 +5596,38 @@ writable_roots = [{:?}, {:?}]
         assert_eq!(totals, [("t1".to_string(), 8_102_193), ("t2".to_string(), 40)]);
         assert!(ledger.sessions.iter().all(|s| s.usd.is_none()) && !ledger.priced);
         assert_eq!(ledger.unit, "tokens used (vendor)");
+    }
+
+    /// Cached input is inside codex's input, a response is one call however many
+    /// rollouts hold it, and the total that restarts at a compaction is not read.
+    #[test]
+    fn tokens_since_sums_each_response_once_across_threads() {
+        let dir = spend_dir("since");
+        let record = |id: &str, at: &str, input: u64, cached: u64, output: u64| {
+            serde_json::json!({ "timestamp": at, "type": "token_usage_record", "payload": {
+                "response_id": id, "usage": { "input_tokens": input,
+                "cached_input_tokens": cached, "output_tokens": output,
+                "reasoning_output_tokens": 1 } } })
+            .to_string()
+        };
+        let at = "2026-12-24T19:50:45.853Z";
+        let compacted = r#"{"timestamp":"2026-12-24T19:50:46.000Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":18560}}}}"#;
+        let one = [
+            record("r0", "2026-12-24T19:00:00.000Z", 999, 0, 999),
+            record("r1", at, 100, 80, 5),
+            compacted.to_string(),
+        ];
+        let two = [record("r1", at, 100, 80, 5), record("r2", at, 50, 0, 6)];
+        let conn = rusqlite::Connection::open(dir.join(STATE_DB)).unwrap();
+        conn.execute("CREATE TABLE threads (rollout_path TEXT)", []).unwrap();
+        for (name, lines) in [("a.jsonl", one.join("\n")), ("b.jsonl", two.join("\n"))] {
+            let path = dir.join(name);
+            std::fs::write(&path, lines).unwrap();
+            conn.execute("INSERT INTO threads VALUES (?1)", [path.to_str().unwrap()]).unwrap();
+        }
+        let since = crate::placement::claude_code::iso_ms(at).unwrap();
+        let count = CODEX.tokens_since(&dir, since).unwrap();
+        assert_eq!(count, TokenCount { input: 70, cached: 80, output: 11 });
     }
 
     #[test]

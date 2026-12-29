@@ -3453,6 +3453,22 @@ pub fn scoreboard_setup_detail(
     })
 }
 
+/// The live run's tokens by seat (D-495), or `None` with no fleet up.
+#[tauri::command(async)]
+pub fn scoreboard_run_tokens(
+    state: State<'_, FleetState>,
+) -> Result<Option<Vec<crate::scoreboard::SeatTokens>>, String> {
+    let (log, sessions) = {
+        let guard = state.0.lock().map_err(|e| e.to_string())?;
+        let Some(fleet) = guard.as_ref() else { return Ok(None) };
+        (fleet.store.events_since(0).map_err(|e| e.to_string())?, fleet.sessions.clone())
+    };
+    let shell = layout().shell();
+    let since_ms = runs::live_fact(&shell).0.ok_or("this run recorded no start time")?;
+    let seats_dir = crate::placement::pane_config_run(&shell, &sessions);
+    Ok(Some(crate::scoreboard::run_tokens(&seats_dir, &log, since_ms)))
+}
+
 fn scoreboard_read(
     state: &FleetState,
     layout: &Layout,

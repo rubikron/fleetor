@@ -1499,6 +1499,10 @@ pub trait Harness: std::fmt::Debug + Send + Sync + 'static {
     /// [`SpendGap::Unavailable`] with the reason, which the view prints.
     fn read_spend(&self, dir: &Path) -> Result<SpendLedger, SpendGap>;
 
+    /// The tokens a live seat used from `since_ms` on, subagents included, each model
+    /// call counted once (D-495). `dir` is [`read_spend`](Self::read_spend)'s.
+    fn tokens_since(&self, dir: &Path, since_ms: i64) -> Result<TokenCount, SpendGap>;
+
     /// **The tool calls one seat's transcripts record, oldest first** (WP-38, D-202).
     /// `dir` is as for [`read_spend`](Self::read_spend). `None` is "this harness's
     /// transcript yields no tool calls", never "no calls".
@@ -1601,6 +1605,34 @@ impl Tokens {
             reasoning: self.reasoning.checked_sub(earlier.reasoning)?,
         })
     }
+}
+
+/// Tokens under one meaning for every harness, so they may be summed (D-495).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
+pub struct TokenCount {
+    /// Input the model read afresh, cache writes included.
+    pub input: u64,
+    /// Input served from the vendor's cache.
+    pub cached: u64,
+    /// Output, reasoning included.
+    pub output: u64,
+}
+
+impl std::ops::AddAssign for TokenCount {
+    fn add_assign(&mut self, o: TokenCount) {
+        self.input += o.input;
+        self.cached += o.cached;
+        self.output += o.output;
+    }
+}
+
+/// `file` when something was written to it from `since_ms` on.
+pub(crate) fn touched_since(file: &Path, since_ms: i64) -> bool {
+    std::fs::metadata(file)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .is_none_or(|d| d.as_millis() as i64 >= since_ms)
 }
 
 /// One session's cumulative spend, as the vendor wrote it up to the end of the

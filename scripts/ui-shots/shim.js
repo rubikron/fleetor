@@ -172,6 +172,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }),
     scoreboard_setups: () => fx.setups[q.get("state") || "default"],
     scoreboard_teams: () => fx.teams[q.get("state") || "default"] || fx.teams.default,
+    scoreboard_run_tokens: () => q.get("tokens") === "none" ? null : [
+      { pane: "orch", harness: "claude-code", model: null, tokens: { input: 412380, cached: 8134200, output: 96410 }, unread: null },
+      { pane: "worker-1", harness: "claude-code", model: "claude-sonnet-5-6", tokens: { input: 288120, cached: 5210330, output: 71204 }, unread: null },
+      { pane: "worker-2", harness: "codex", model: "gpt-5.6-terra", tokens: { input: 145471, cached: 2636137, output: 38899 }, unread: null },
+      { pane: "worker-3", harness: "opencode", model: "beam-free", tokens: { input: 0, cached: 0, output: 0 }, unread: q.get("tokens") === "gap" ? "ses_a: permission denied" : null },
+    ],
     scoreboard_setup_detail: (a) => fx.setupDetails[a.model] || fx.setupDetails.default,
     fleet_take_pending_launch: () => false,
     startup_tasks_get: () => false,

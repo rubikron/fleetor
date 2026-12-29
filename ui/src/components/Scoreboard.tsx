@@ -10,6 +10,7 @@ import { adjacentBands, type Band } from "../fleet/teamOverlap";
 import { nextSort, sortRows, type Sort, type SortKey } from "../fleet/scoreboardSort";
 import { sameSetup } from "../fleet/setupHint";
 import type { SetupDetail } from "../fleet/types";
+import { RunTokens } from "./RunTokens";
 import { Drill } from "./ScoreboardDrill";
 import { duration, Pick, Segmented } from "./taskKit";
 
@@ -528,6 +529,7 @@ export function Scoreboard({
   const tab = state.tab ?? "setups";
   return (
     <div className="events-view tasks-view score-view score-setups">
+      <RunTokens seats={state.run ?? null} error={state.runError ?? null} />
       <div className="tasks__head">
         <span className="task-tabs" role="group" aria-label="scoreboard tabs">
           {TABS.map((t) => (

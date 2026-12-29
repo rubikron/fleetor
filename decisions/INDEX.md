@@ -154,9 +154,9 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-160](D-160.md) | WP-34 | amended by D-206 | the Scoreboard counts and shows ratios; it never grades, ranks or sums into a score |
 | [D-161](D-161.md) | WP-34 | amended by D-253 | accepted work is a task whose last review is met after its last receipt, credited to the seat that last took it up |
 | [D-162](D-162.md) | WP-34 | alive | a reopened run counts once per lineage, with per-run deltas on expand |
-| [D-163](D-163.md) | WP-34 | alive | the Scoreboard is derived on demand from existing files and persists nothing |
+| [D-163](D-163.md) | WP-34 | amended by D-495 | the Scoreboard is derived on demand from existing files and persists nothing |
 | [D-164](D-164.md) | WP-34 | alive | Harness::read_spend reads what the vendor wrote; Claude Code spend is cost-state, child minus parent per session, labelled list price at session end |
-| [D-165](D-165.md) | WP-34 | alive | spend columns stay separate per harness: codex shows tokens used, opencode its tokens, cursor unavailable |
+| [D-165](D-165.md) | WP-34 | amended by D-495 | spend columns stay separate per harness: codex shows tokens used, opencode its tokens, cursor unavailable |
 | [D-166](D-166.md) | WP-34 | superseded by D-204 | the comparison groups by fleet composition and by goal; the goal view spreads tokens over task windows and shows no per-task price |
 | [D-167](D-167.md) | WP-34 | alive | Tier 1.4 for the Scoreboard is pinned by a source tripwire and a byte-identical send test |
 | [D-170](D-170.md) | WP-35 | amended by D-207 | attention is observation only: a pure fold in the shell, read on demand, UI only |
@@ -367,3 +367,4 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-492](D-492.md) | launch | alive | a run has no time limit by default; one applies only when the operator or an approved order sets it |
 | [D-493](D-493.md) | launch | alive | a new HTML or Markdown file opens beside the chat of the seat that wrote it, without a click |
 | [D-494](D-494.md) | launch | alive | a document can fill the app or open in a window of its own, any number at once, and the side panel drags as wide as the window allows |
+| [D-495](D-495.md) | launch | alive | the Scoreboard opens with the current run's tokens, by seat and summed over every harness |
