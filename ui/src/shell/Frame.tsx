@@ -20,7 +20,7 @@ export interface FrameState extends FrameSizes {
 
 export const FRAME_DEFAULTS: FrameState = { sb: 260, rp: 560, rb: 300, sbOff: false, rpOff: false, rbFolded: false };
 
-const LIMITS: Record<keyof FrameSizes, [number, number]> = { sb: [200, 420], rp: [360, 900], rb: [120, 640] };
+const LIMITS: Record<keyof FrameSizes, [number, number]> = { sb: [200, 420], rp: [360, 4000], rb: [120, 640] };
 const STORAGE_KEY = "fleetor:frame";
 
 export const clampSize = (key: keyof FrameSizes, px: number) => Math.round(Math.min(LIMITS[key][1], Math.max(LIMITS[key][0], px)));
@@ -36,6 +36,13 @@ function readStored(): FrameState {
   } catch {
     return FRAME_DEFAULTS;
   }
+}
+
+/// The panel may take all the width the centre's minimum leaves (D-494; `.frame` in styles.css).
+const CENTRE_MIN_REM = 23;
+function widestPanel(s: FrameState): number {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 18;
+  return window.innerWidth - (s.sbOff ? 0 : s.sb) - CENTRE_MIN_REM * rem;
 }
 
 export interface FrameControls {
@@ -58,7 +65,7 @@ export function useFrame(): FrameControls {
     const id = window.setTimeout(() => window.dispatchEvent(new Event("resize")), 0);
     return () => window.clearTimeout(id);
   }, [state]);
-  const resize = useCallback((key: keyof FrameSizes, px: number) => setState((s) => ({ ...s, [key]: clampSize(key, px) })), []);
+  const resize = useCallback((key: keyof FrameSizes, px: number) => setState((s) => ({ ...s, [key]: clampSize(key, key === "rp" ? Math.min(px, widestPanel(s)) : px) })), []);
   const reset = useCallback((key: keyof FrameSizes) => setState((s) => ({ ...s, [key]: FRAME_DEFAULTS[key] })), []);
   const toggle = useCallback((key: "sbOff" | "rpOff" | "rbFolded") => setState((s) => ({ ...s, [key]: !s[key] })), []);
   const set = useCallback((patch: Partial<FrameState>) => setState((s) => ({ ...s, ...patch })), []);
@@ -120,7 +127,7 @@ function Handle({ axis, size, sign, onSize, onReset, label }: {
   );
 }
 
-const ICON = { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+export const ICON = { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
 
 /// The sidebar and panel icons from the spec.
 export function PanelIcon({ side, onClick, label }: { side: "left" | "right"; onClick: () => void; label: string }) {

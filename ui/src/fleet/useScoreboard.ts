@@ -1,15 +1,17 @@
-// The Scoreboard's data (WP-38): one read when the view opens. Nothing polls and
-// nothing is pushed, so a read never wakes an agent (D-110).
+// The Scoreboard's data (WP-38): one read when the view opens, and the live run's
+// tokens every few seconds while it stays open (D-495). A read never wakes an agent (D-110).
 
 import { useEffect, useState } from "react";
-import { scoreboardSetups, scoreboardTeams } from "./api";
-import type { SetupsView, TeamsView } from "./types";
+import { scoreboardRunTokens, scoreboardSetups, scoreboardTeams } from "./api";
+import type { SeatTokens, SetupsView, TeamsView } from "./types";
 import type { SetupKey } from "./setupHint";
 
 export interface ScoreboardFilter {
   repo: string | null;
   days: number | null;
 }
+
+const TOKENS_MS = 5000;
 
 export type ScoreboardTab = "setups" | "teams";
 
@@ -18,6 +20,9 @@ export interface ScoreboardState {
   teams?: TeamsView | null;
   tab?: ScoreboardTab;
   setTab?: (tab: ScoreboardTab) => void;
+  /// The live run's tokens by seat; null with no fleet up.
+  run?: SeatTokens[] | null;
+  runError?: string | null;
   error: string | null;
   loading: boolean;
   filter: ScoreboardFilter;
@@ -55,8 +60,32 @@ export function useScoreboard(active: boolean): ScoreboardState {
     };
   }, [active, filter, tab]);
 
+  const [run, setRun] = useState<SeatTokens[] | null>(null);
+  const [runError, setRunError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    let timer: number | undefined;
+    const read = async () => {
+      try {
+        const next = await scoreboardRunTokens();
+        if (!live) return;
+        setRun(next);
+        setRunError(null);
+      } catch (e) {
+        if (live) setRunError(String(e));
+      }
+      if (live) timer = window.setTimeout(read, TOKENS_MS);
+    };
+    void read();
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [active]);
+
   const setFilter = (next: Partial<ScoreboardFilter>) => setFilterState((f) => ({ ...f, ...next }));
-  return { setups, teams, tab, setTab, error, loading, filter, setFilter, focus, setFocus };
+  return { setups, teams, tab, setTab, run, runError, error, loading, filter, setFilter, focus, setFocus };
 }
 
 /// The setups the start gate hints from: read once when the gate mounts, never again,

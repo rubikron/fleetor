@@ -237,7 +237,11 @@ fn the_frame_has_three_columns_with_handles_that_hide_and_fold() {
     assert!(hidden.contains("frame--sb-off") && hidden.contains("frame--rp-off"), "{hidden}");
     assert!(hidden.contains("--rb:var(--strip-folded)"), "{hidden}");
     assert!(!hidden.contains("role=\"separator\""), "a hidden column keeps its handle:\n{hidden}");
-    assert_eq!(all["frame_clamped"], serde_json::json!([200, 900, 300]));
+    assert_eq!(
+        all["frame_clamped"],
+        serde_json::json!([200, 4000, 300]),
+        "the window caps the panel, not a number (D-494)"
+    );
 }
 
 #[test]

@@ -525,6 +525,8 @@ const I = {
   term: sv('<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m5 7 2 1.5L5 10M8.5 10.5H11"/>'),
   pulse: sv('<path d="M2 8h3l1.5-4 3 8L11 8h3"/>'),
   doc: sv('<path d="M4 2h5l3 3v9H4z"/><path d="M9 2v3h3"/>'),
+  full: sv('<path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5l-4 4M2.5 13.5l4-4"/>'),
+  popout: sv('<path d="M7 3H3v10h10V9M9.5 2.5h4v4M13.5 2.5 8 8"/>'),
   folder: sv('<path d="M2 4.5h4l1.5 1.5H14V12H2z"/>'),
   share: sv('<path d="M8 10V2.5M5 5.5l3-3 3 3M3 9v4h10V9"/>'),
   wrench: sv('<path d="M10.5 2.5a3 3 0 0 0-3.7 3.9L2.5 10.7l2.8 2.8 4.3-4.3a3 3 0 0 0 3.9-3.7l-1.8 1.8-1.9-.5-.5-1.9z"/>'),
@@ -792,7 +794,7 @@ function rightPane(s, st) {
           <tr><td>src/reports/ReportTable.tsx</td><td><span class="m"></span></td><td></td><td></td><td></td></tr>
           <tr class="clash"><td>src/reports/stream.ts</td><td></td><td><span class="m"></span></td><td><span class="m d"></span></td><td style="text-align:left">both</td></tr>
           <tr><td>tests/stream.test.ts</td><td></td><td><span class="m d"></span></td><td></td><td></td></tr></table></div>
-      <div class="ptabs" style="height:34px;border-top:1px solid var(--border)"><span class="ptab on" style="height:22px;font:12px var(--mono);box-shadow:none">notes/large-exports.md</span><span class="ptab" style="height:22px;font:12px var(--mono)">design/export-flow.html</span><span class="grow"></span><span class="small">sandboxed: no scripts, no network</span></div>
+      <div class="ptabs" style="height:34px;border-top:1px solid var(--border)"><span class="ptab on" style="height:22px;font:12px var(--mono);box-shadow:none">notes/large-exports.md</span><span class="ptab" style="height:22px;font:12px var(--mono)">design/export-flow.html</span><span class="grow"></span><span class="small">sandboxed: no scripts, no network</span><button class="ghost" title="Full screen">${I.full}</button><button class="ghost" title="Open in a new window">${I.popout}</button></div>
       <div class="doc"><h4>Large exports: plan</h4><p>Tables over 50k rows freeze the tab when built in memory. Two options:</p><ol style="color:var(--fg-dim);padding-left:18px;margin:0 0 10px"><li>Stream rows to the file in chunks.</li><li>Cap exports at 50k rows and say so.</li></ol><h4 style="font-size:13.5px">Proposed check</h4><p><code>npm test -- stream</code></p></div>
     </div>`;
   if (s === 'review') return ptabs('Landing', TABS()) + landingPanel(st === 'landed');
@@ -883,7 +885,7 @@ function modal(s, st) {
         <div class="seatpick"><span class="mono">worker-3</span><span class="sel">${I.hoc}opencode · deepseek-v3.2 ${I.chev}</span><span class="small">offline at launch</span></div></div>
       <div><div class="lbl">Network for workers</div><div class="small" style="color:var(--fg-dim)">Package registries and each harness's API (13 hosts), plus docs.rs.</div>
         <div style="display:flex;gap:8px;margin-top:8px"><span class="field mute" style="max-width:240px">host, e.g. localhost:5432</span><button class="btn">${I.plus}Add host</button></div></div>
-      <div><div class="lbl">Limits for this run</div><div class="lim"><span>spend $</span><span class="field">25</span><span>time h</span><span class="field">4</span><span>failed attempts per task</span><span class="field">3</span></div>
+      <div><div class="lbl">Limits for this run</div><div class="lim"><span>spend $</span><span class="field">25</span><span>time h</span><span class="field mute">none</span><span>failed attempts per task</span><span class="field">3</span></div>
         <div class="small" style="margin-top:6px">A breach pauses every pane at its next tool call and asks you.</div></div>
       <div><button class="btn">Re-check logins</button></div></div>` : ''}
     ${st === 'ready' || adv ? '<div class="awedge" style="margin-top:16px">This folder has 2 uncommitted changes. The fleet starts from your last commit <code>a1b2c3d</code>; your edits stay here.</div>' : ''}`;

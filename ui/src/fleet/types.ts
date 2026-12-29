@@ -779,6 +779,15 @@ export interface PaneEntry {
   context?: ContextGauge;
 }
 
+/// One seat's tokens in the live run, on one harness (D-495). Mirrors `SeatTokens`.
+export interface SeatTokens {
+  pane: PaneId;
+  harness: string;
+  model: string | null;
+  tokens: { input: number; cached: number; output: number };
+  unread: string | null;
+}
+
 // --- Scoreboard · Setups (WP-38, D-204, D-205) --------------------------------
 //
 // Mirrors `src-tauri::scoreboard::SetupsView`. Intervals are Wilson 95%, in percent,

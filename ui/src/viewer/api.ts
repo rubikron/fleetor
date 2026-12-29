@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
-export type DocEntry = { path: string; kind: "html" | "md"; modified_ms: number; size: number };
+export type DocEntry = { path: string; kind: "html" | "md"; modified_ms: number; size: number; ignored?: boolean };
 
 export type ViewerSource = {
   list(pane: string): Promise<DocEntry[]>;
@@ -8,6 +8,9 @@ export type ViewerSource = {
 };
 
 export const MAX_PREVIEW_BYTES = 1_048_576;
+
+/// A document in a window of its own (D-494).
+export const openDocWindow = (pane: string, path: string, dark: boolean) => invoke<void>("doc_window_open", { pane, path, dark });
 
 export const tauriSource: ViewerSource = {
   list: (pane) => invoke<DocEntry[]>("worktree_docs", { pane }),

@@ -139,6 +139,11 @@ const DETAIL: SetupDetail = {
     this_what: "accepted", other_what: "needed 1 rework",
   }],
 };
+const RUN: ScoreboardState["run"] = [
+  { pane: "orch", harness: "claude-code", model: null, tokens: { input: 1_000, cached: 998_000, output: 940 }, unread: null },
+  { pane: "worker-1", harness: "codex", model: "gpt-5.6-terra", tokens: { input: 40, cached: 0, output: 5 }, unread: null },
+  { pane: "worker-2", harness: "opencode", model: null, tokens: { input: 0, cached: 0, output: 0 }, unread: "ses_a: permission denied" },
+];
 const OPEN = "worker-claude-claude-sonnet-4-6";
 const drill = (detail: SetupDetail) =>
   renderToStaticMarkup(
@@ -192,6 +197,8 @@ process.stdout.write(
     populated: render(state(view(ROWS, OVERLAP))),
     sorts,
     drills,
+    tokens: render(state(view(ROWS, OVERLAP), { run: RUN })),
+    noFleet: render(state(view(ROWS, OVERLAP), { run: null })),
     unsorted: render(state(view(SORTY, null))),
     filtered: render(state(view(ROWS, OVERLAP), { filter: { repo: "harness-test", days: 7 } })),
     filteredEmpty: render(state(view([], null), { filter: { repo: "harness-test", days: 7 } })),

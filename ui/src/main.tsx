@@ -1,6 +1,7 @@
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { DocWindow } from "./viewer/DocWindow";
 import { ErrorBoundary } from "./dev/ErrorBoundary";
 import { installDevErrorReporting } from "./dev/devLog";
 import "./styles.css";
@@ -31,11 +32,16 @@ const ReviewDev =
     ? lazy(() => import("./dev/ReviewDev"))
     : null;
 
-// **One window, one root, no branch** in production (D-073).
+// One `App` in production (D-073); a document's own window mounts that document alone (D-494).
+const query = new URLSearchParams(location.search);
+const docOf = query.get("doc-of");
+const docPath = query.get("path");
 createRoot(root).render(
   <StrictMode>
     <ErrorBoundary>
-      {ContinueDev ? (
+      {docOf !== null && docPath !== null ? (
+        <DocWindow pane={docOf} path={docPath} />
+      ) : ContinueDev ? (
         <Suspense fallback={null}>
           <ContinueDev />
         </Suspense>

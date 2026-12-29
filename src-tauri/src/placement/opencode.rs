@@ -531,6 +531,33 @@ impl Harness for OpenCode {
         Ok(SpendLedger { unit: "tokens", priced: false, note: None, sessions })
     }
 
+    fn tokens_since(&self, dir: &Path, since_ms: i64) -> Result<TokenCount, SpendGap> {
+        let files = crate::runs::transcript_files_for(dir, self.spec().transcript.file_ext);
+        if files.is_empty() {
+            return Err(SpendGap::Unavailable("this seat wrote no session".into()));
+        }
+        let mut count = TokenCount::default();
+        for file in files.iter().filter(|f| touched_since(f, since_ms)) {
+            let text = std::fs::read_to_string(file)
+                .map_err(|e| SpendGap::Unreadable(format!("{}: {e}", file.display())))?;
+            for line in text.lines().filter(|l| l.contains("session.step.ended")) {
+                let Ok(event) = serde_json::from_str::<Value>(line) else { continue };
+                let at = event["created"].as_i64();
+                if event["type"] != "session.step.ended" || at.is_none_or(|at| at < since_ms) {
+                    continue;
+                }
+                let t = &event["data"]["tokens"];
+                let n = |v: &Value| v.as_u64().unwrap_or(0);
+                count += TokenCount {
+                    input: n(&t["input"]) + n(&t["cache"]["write"]),
+                    cached: n(&t["cache"]["read"]),
+                    output: n(&t["output"]) + n(&t["reasoning"]),
+                };
+            }
+        }
+        Ok(count)
+    }
+
     fn has_chat(&self) -> bool {
         true
     }
@@ -850,6 +877,20 @@ mod tests {
         let t = totals.sessions[0].tokens;
         assert_eq!((t.input, t.output, t.reasoning, t.cache_read), (13_342, 23, 756, 13_248));
         assert!(!totals.priced);
+    }
+
+    #[test]
+    fn tokens_since_skips_earlier_steps_and_counts_reasoning_as_output() {
+        let dir = std::env::temp_dir().join(format!(
+            "fleetor-opencode-since-{}-{}",
+            std::process::id(),
+            fleetor_core::ids::new_id("t")
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let lines = [step(1_000, 900, 900, 900, 900), step(2_000, 76, 1, 737, 13_248)];
+        std::fs::write(dir.join("ses_a.jsonl"), lines.join("\n")).unwrap();
+        let count = OPENCODE.tokens_since(&dir, 2_000).unwrap();
+        assert_eq!(count, TokenCount { input: 76, cached: 13_248, output: 738 });
     }
 
     #[test]

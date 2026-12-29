@@ -31,6 +31,11 @@ fn read_spend_says_unavailable_for_an_empty_seat_and_survives_a_junk_transcript(
             other => panic!("{name}: an empty seat directory answered {other:?}"),
         }
 
+        match pass.harness.tokens_since(&empty, 0) {
+            Err(SpendGap::Unavailable(why)) => assert!(!why.is_empty(), "{name}"),
+            other => panic!("{name}: an empty seat directory counted {other:?}"),
+        }
+
         let junk = pass.root.join("spend-junk");
         std::fs::create_dir_all(&junk).unwrap();
         std::fs::write(junk.join(format!("junk.{}", pass.spec.transcript.file_ext)), b"\x00 {not")
@@ -38,6 +43,9 @@ fn read_spend_says_unavailable_for_an_empty_seat_and_survives_a_junk_transcript(
         let before = listing(&junk);
         if let Ok(ledger) = pass.harness.read_spend(&junk) {
             assert!(!ledger.unit.is_empty(), "{name}: a ledger states its unit");
+        }
+        if let Ok(count) = pass.harness.tokens_since(&junk, 0) {
+            assert_eq!(count, Default::default(), "{name}: junk was counted");
         }
         assert_eq!(before, listing(&junk), "{name}: reading spend wrote into the seat directory");
     });

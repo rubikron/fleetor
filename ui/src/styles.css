@@ -3260,3 +3260,13 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
   .need { grid-template-columns: 3.5556rem minmax(0, 1fr); }
   .need__acts { grid-column: 2; margin: var(--grid-1) 0 0; justify-content: flex-start; }
 }
+/* D-495: the live run's tokens, above the Scoreboard's tabs */
+.run-tokens { max-width: 52rem; }
+.run-tokens h3 { margin: 0 0 var(--space-3); font-size: var(--t-body); font-weight: 500; color: var(--fg-dim); }
+.run-tokens h3 b { margin-left: var(--space-3); font-size: var(--t-title); font-weight: 600; color: var(--fg); font-variant-numeric: tabular-nums; }
+.run-tokens__row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 5.5rem); column-gap: var(--space-4); align-items: baseline; padding: var(--space-3) 0; border-top: 1px solid var(--border-soft); font-size: var(--t-small); font-variant-numeric: tabular-nums; }
+.run-tokens__row--head { border-top: 0; color: var(--fg-mute); }
+.run-tokens__row--sum { font-weight: 600; }
+.run-tokens__row .r { text-align: right; }
+.run-tokens__on { display: block; overflow-wrap: anywhere; color: var(--fg-mute); }
+.run-tokens__gap { grid-column: 2 / -1; text-align: right; color: var(--fg-mute); }

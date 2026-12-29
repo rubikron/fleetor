@@ -385,6 +385,10 @@ impl Harness for ClaudeCode {
         read_spend_under(dir, self.spec().transcript.file_ext)
     }
 
+    fn tokens_since(&self, dir: &Path, since_ms: i64) -> Result<TokenCount, SpendGap> {
+        calls_since(dir, self.spec().transcript.file_ext, since_ms)
+    }
+
     fn read_actions(&self, dir: &Path) -> Option<Vec<Action>> {
         actions_under(dir, self.spec().transcript.file_ext)
     }
@@ -1243,6 +1247,57 @@ fn read_spend_under(dir: &Path, ext: &str) -> Result<SpendLedger, SpendGap> {
     Ok(SpendLedger { unit, priced: true, note: None, sessions })
 }
 
+/// How deep a subagent's transcript sits: `<project>/<session>/subagents/…`.
+const SUBAGENT_DEPTH: u8 = 6;
+
+/// Every call written since `since_ms`, subagents' included, once by `message.id`.
+/// Claude Code's own background calls are in no transcript, so this reads a little low.
+fn calls_since(dir: &Path, ext: &str, since_ms: i64) -> Result<TokenCount, SpendGap> {
+    use std::io::BufRead;
+    let files = crate::runs::transcript_files_within(dir, ext, SUBAGENT_DEPTH);
+    if files.is_empty() {
+        return Err(SpendGap::Unavailable("this seat wrote no transcript".into()));
+    }
+    let mut count = TokenCount::default();
+    let mut seen = std::collections::HashSet::new();
+    for file in files.iter().filter(|f| touched_since(f, since_ms)) {
+        let unreadable =
+            |e: std::io::Error| SpendGap::Unreadable(format!("{}: {e}", file.display()));
+        let mut reader = std::io::BufReader::with_capacity(
+            1 << 20,
+            std::fs::File::open(file).map_err(unreadable)?,
+        );
+        let mut line = Vec::new();
+        loop {
+            line.clear();
+            if reader.read_until(b'\n', &mut line).map_err(unreadable)? == 0 {
+                break;
+            }
+            if !contains(&line, b"\"type\":\"assistant\"") {
+                continue;
+            }
+            let Ok(entry) = serde_json::from_slice::<serde_json::Value>(&line) else { continue };
+            let usage = &entry["message"]["usage"];
+            let at = entry["timestamp"].as_str().and_then(iso_ms);
+            if !usage.is_object() || at.is_none_or(|at| at < since_ms) {
+                continue;
+            }
+            if let Some(id) = entry["message"]["id"].as_str() {
+                if !seen.insert(id.to_string()) {
+                    continue;
+                }
+            }
+            let n = |k: &str| usage[k].as_u64().unwrap_or(0);
+            count += TokenCount {
+                input: n("input_tokens") + n("cache_creation_input_tokens"),
+                cached: n("cache_read_input_tokens"),
+                output: n("output_tokens"),
+            };
+        }
+    }
+    Ok(count)
+}
+
 struct CostState {
     usd: f64,
     unknown: bool,
@@ -1365,7 +1420,7 @@ fn contains(hay: &[u8], needle: &[u8]) -> bool {
 }
 
 /// `2026-10-18T02:07:11.123Z` as milliseconds since the epoch.
-fn iso_ms(text: &str) -> Option<i64> {
+pub(super) fn iso_ms(text: &str) -> Option<i64> {
     let (date, time) = text.trim_end_matches('Z').split_once('T')?;
     let mut d = date.split('-').map(|p| p.parse::<i64>().ok());
     let (y, m, day) = (d.next()??, d.next()??, d.next()??);
@@ -2012,6 +2067,29 @@ mod tests {
             }
         );
         assert_eq!(ledger.unit, "list price at session end");
+    }
+
+    /// The run's count takes calls from its start on, subagents' included, each once.
+    #[test]
+    fn tokens_since_counts_subagents_once_and_skips_earlier_calls() {
+        let at = "2026-10-18T02:07:11.123Z";
+        let dir = spend_dir(
+            "since",
+            &[(
+                "s1.jsonl",
+                vec![
+                    call("old", "2026-10-18T02:00:00.000Z", 900, 900),
+                    call("m1", at, 2, 5),
+                    call("m1", at, 2, 5),
+                    cost_line(4.43, false, 9_000),
+                ],
+            )],
+        );
+        let sub = dir.join("p/s1/subagents/workflows/w1");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(sub.join("agent-a.jsonl"), call("m2", at, 3, 7)).unwrap();
+        let count = ClaudeCode.tokens_since(&dir, iso_ms(at).unwrap()).unwrap();
+        assert_eq!(count, TokenCount { input: 25, cached: 200, output: 12 });
     }
 
     /// A price the vendor flagged unknown is withheld, with the tokens kept.
