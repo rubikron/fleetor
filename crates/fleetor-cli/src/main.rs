@@ -125,6 +125,12 @@ enum Command {
         #[arg(trailing_var_arg = true, required = true, value_name = "CHECK")]
         check: Vec<String>,
     },
+    /// Merge your committed work on a task into the fleet's integration branch (D-512).
+    /// orch merges the branch of whoever took the task up.
+    Merge {
+        #[arg(value_name = "TASK-ID")]
+        task: String,
+    },
     /// Say the whole goal is met, and hand the work back to the operator (WP-13).
     ///
     /// **`orch`'s verb, and a different altitude from `done`.** A receipt closes
@@ -486,6 +492,7 @@ fn run() -> Result<ExitCode> {
         Command::Seat { action: SeatCmd::Resume { .. } } => After::Resumed,
         Command::Seat { action: SeatCmd::Move { .. } } => After::Moved,
         Command::Order { action: OrderCmd::Amend { .. } } => After::Amended,
+        Command::Merge { .. } => After::Merged,
         _ => After::Report,
     };
     let op = match cli.command {
@@ -507,6 +514,7 @@ fn run() -> Result<ExitCode> {
             receipt = Some((task, place, check));
             op
         }
+        Command::Merge { task } => Op::Merge { task: number(&task, "merge")? },
         Command::Handoff { built, evidence, open, goal } => {
             let goal = goal.map(|raw| number(&raw, "--goal")).transpose()?;
             let Op::Handoff { built, evidence, open, .. } =
@@ -644,6 +652,12 @@ fn run() -> Result<ExitCode> {
                 )])),
                 other => Shown::Result(other),
             }),
+            After::Merged => Ok(match result {
+                OpResult::Recorded { record_id } => Shown::Lines(Ok(vec![format!(
+                    "merged as {record_id} into the fleet's integration branch"
+                )])),
+                other => Shown::Result(other),
+            }),
             _ => Ok(Shown::Result(result)),
         }
     })?;
@@ -676,6 +690,7 @@ enum After {
     Suspended,
     Resumed,
     Moved,
+    Merged,
 }
 
 fn limit_note(to: PaneId) -> String {

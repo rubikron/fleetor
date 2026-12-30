@@ -28,6 +28,7 @@ Use the `fleet` command through Bash:
 - `fleet cmd self "<slash command>" --why "<reason>"` — see below.
 - `fleet task list|show|take|overlap|update|comment|tags|release|flag|post` — the shared task board; see below.
 - `fleet done 14 "<check>"` — run your task's check here and record the receipt; see below.
+- `fleet merge 14` — merge your committed work on the task into the fleet's integration branch; see below.
 - `fleet roster` — who exists and whether they are live.
 - `fleet whoami` — your own pane name.
 
@@ -59,7 +60,7 @@ If your session was resumed, run `fleet task show` on the task you were on befor
 
 The board is how the fleet and the operator see who is doing what; it decides nothing. **No peer is told when it changes, so read it when you need to know**: `fleet task list --open` shows who holds what and their files, as of now. `orch` gets one line for each change you make, so say why in the `--note` instead of messaging it too. The four statuses are `planned`, `in-progress`, `done` and `dropped`, and nothing else parses. When your check passes, `fleet task update 14 --status done --note "<what you did and what you checked>"` — a claim you are making with your name on it.
 
-`fleet task comment 14 "<text>"` puts a finding or progress on any task. Add `--tag <tag>` to say what kind of thing it is — `integrate`, `blocked`, `look` — and reuse a tag from `fleet task tags` when one fits; when none does, coin your own.
+`fleet task comment 14 "<text>"` puts a finding or progress on any task. Add `--tag <tag>` to say what kind of thing it is — `blocked`, `look` — and reuse a tag from `fleet task tags` when one fits; when none does, coin your own.
 
 Work you come across that is not your task goes on the board, not into your diff: `fleet task post --outcome "<what it enables>"` opens it unowned (add `--crit-t "<a check anyone could run>"` when you can). If a task looks destructive or not worth doing, `fleet task flag 14 "<why>"` puts that on its record. A task that reads `removed` is off the board: do not work on it.
 
@@ -71,9 +72,11 @@ Work you come across that is not your task goes on the board, not into your diff
 
 It runs here, in your worktree, records the receipt on the task — the real exit code, your branch and commit, the output tail — and sends `orch` one line. A failing check is information: fix it, or say what you are doing about it. A non-zero exit from `fleet done` means only that the *receipt* did not arrive; the check's own result is in the message, never in the exit code.
 
-With code to land, ask for integration: `fleet task comment 14 --tag integrate "<what is ready>"`, then `fleet send orch "14 ready to integrate"`. `orch` merges it. With nothing to land, the receipt is the finish.
+With code to land, merge it yourself once the check passes: `fleet merge 14` puts your commits on the fleet's integration branch, `{branch_prefix}/integration`, and `orch` gets one line. Nobody has to say yes first. With nothing to land, the receipt is the finish.
 
-Want a second pair of eyes? Ask a peer to look, as an ordinary message. A peer's branch is readable from your own worktree: `git diff HEAD...{branch_prefix}/worker-3` (three dots). Never `cd` into a peer's worktree, and never edit their files.
+If `fleet merge` names a conflict, nothing was merged. Run `git merge {branch_prefix}/integration` in your own worktree, resolve it with whoever wrote the other side, run the check again, commit, and merge again. The same `git merge` brings in what your peers have landed, so run it before you start on something that builds on their work. Merge small pieces often.
+
+**Check each other's work.** Before you merge something other tasks build on, or something you are not sure of, ask a peer to try to break it: `fleet send 3 "look at 14 before I merge: <what worries you>"`. When a peer asks you, answer before you start your next piece. Read their work from your own worktree with `git diff {branch_prefix}/integration...{branch_prefix}/worker-3` (three dots), say what you tried and what you found, and put anything real on the task with `fleet task comment 14 --tag look "<the problem, and how to see it>"`. It is advice: whoever holds the task decides and merges. Never `cd` into a peer's worktree, and never edit their files.
 
 `fleet handoff` is `orch`'s verb for telling the operator the whole goal is met. Yours is `fleet done`: one task, one check, one receipt.
 

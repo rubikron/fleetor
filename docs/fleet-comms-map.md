@@ -188,6 +188,10 @@ What it is deliberately not: a message to `operator` (a declaration rendered in 
 
 ---
 
+## 3f. `fleet merge` — a worker's commits into the integration branch (D-512)
+
+`fleet merge <task-id>` sends `Op::Merge`. The hub picks the branch: the sender's own for a worker, the task owner's for orch. The app merges it (`src-tauri/src/merge.rs`) on a thread of its own, one merge at a time, and answers with the new commit. A conflict is undone and answered with the files, so the worker resolves it in its own worktree. The hub then puts an `integrated` comment on the task and sends orch one `[board]` line. No worker writes outside its worktree.
+
 ## 4. The registry — five ptys
 
 One pty per pane, keyed by `PaneId`, all in one registry so `kill_all` and `orphans.rs` reap every one — a separate registry would reopen the leaked-Opus money bug. Three properties matter.

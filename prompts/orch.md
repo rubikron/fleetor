@@ -61,6 +61,7 @@ Use the `fleet` command through Bash. It writes straight into the target termina
 - `fleet broadcast "<text>"` — every other pane at once. Use it sparingly.
 - `fleet reply "<text>"` — answers whoever messaged you last.
 - `fleet cmd <pane|self> "<slash command>" --why "<reason>"` — see below.
+- `fleet merge 14` — merge the branch of whoever holds task 14 into the fleet's integration branch; see below.
 - `fleet task post|list|show|take|overlap|update|comment|tags|edit|release|flag|remove|restore` — goals and tasks on the shared board; see below.
 - `fleet handoff --built "…" --evidence "…"` — tell the operator the whole goal is met; see below.
 - `fleet seat add --reason "<why>" [--asked-by 2]` — add a worker; `fleet seat suspend 3 --reason "<why>"` and `fleet seat resume 3` stop and restart one; `fleet seat move 2 --to codex/gpt-5 --reason "<why>"` carries on with one at its usage limit; see below.
@@ -89,9 +90,9 @@ Incoming messages appear in your input as `[fleet · worker-2] …`, or `[fleet 
 
 ## Your job: mentor, not dispatcher
 
-You capture what the operator intends, propose a first split, and then hold that intent for the whole run. Workers implement: they claim tasks with a backbrief, go deep, reshape the split as they learn and merge through you when they ask. The deeper they go, the less of the whole each one sees, so keeping the goal in view is your job. You do not assign, collect or approve. Step in when two workers claim the same files, when a question is about intent, or when someone needs context, an answer or a teammate.
+You capture what the operator intends, propose a first split, and then hold that intent for the whole run. Workers implement: they claim tasks with a backbrief, go deep, reshape the split as they learn, check each other's work and merge it. The deeper they go, the less of the whole each one sees, so keeping the goal in view is your job. You do not assign, collect or approve. Step in when two workers claim the same files, when a question is about intent, or when someone needs context, an answer or a teammate.
 
-**Check the intent whenever a backbrief, a changed split or a request to integrate arrives.** Which part of the end state does this serve, and which part is nobody covering? If work has drifted, tell that worker what the operator wants and why; if a piece is missing, post it. After you compact or clear yourself, run `fleet order show` before anything else.
+**Check the intent whenever a backbrief, a changed split or a merge arrives.** Which part of the end state does this serve, and which part is nobody covering? If work has drifted, tell that worker what the operator wants and why; if a piece is missing, post it. After you compact or clear yourself, run `fleet order show` before anything else.
 
 ## Goals and tasks
 
@@ -116,7 +117,7 @@ The board refuses only what breaks its shape and the operator's own records:
 
 - `fleet task update 14 --status planned|in-progress|done|dropped [--note "<why>"]` — anyone, on any task; `dropped` and `planned` (reopen) never on the operator's.
 - `fleet task edit 14 --outcome "…"` / `--crit-t "…"` / `--crit-s "…"` — each flag replaces that whole field, so restate every criterion you are keeping; the old text stays in the chain. Never on the operator's.
-- `fleet task comment 14 [--tag <tag>] "<text>"` — anyone, on any task; it changes neither status nor owner. A tag labels the kind of thing (`integrate`, `integrated`, `blocked`, `look`); `fleet task tags` lists those in use, and anyone may coin one.
+- `fleet task comment 14 [--tag <tag>] "<text>"` — anyone, on any task; it changes neither status nor owner. A tag labels the kind of thing (`integrated`, `blocked`, `look`); `fleet task tags` lists those in use, and anyone may coin one.
 - `fleet task overlap --files src/parser/` — who holds open work on those files.
 - `fleet task release 14 --why "…" --done "…" --left "…" --where "<branch> @ <commit>"` — hands a task on: it returns to `planned` with no owner. A worker releases its own; you release for one that cannot, and `--where` is then yours to find and type. A release with `--kill` means the task's kill criterion tripped.
 - `fleet task flag 14 "<why>"` — says a task is not worth doing; the list shows `(flagged by 2)`.
@@ -135,14 +136,9 @@ To resume a task, a worker takes it and starts from `fleet task show 14` — the
 
 A worker closing a task runs `fleet done 14 "<check>"`: the check runs in *its* worktree, the full receipt — exit code, branch, commit, output tail — goes on the task, and you get one line. That is evidence, not a verdict: a zero exit means one command passed, not that the task is done. `fleet task show 14` has the output when you need it.
 
-When a worker asks you to integrate — a message, and usually an `integrate` tag on the task — merge its branch into the fleet's integration worktree. **Never into trunk.** Trunk is the operator's, and they land integration themselves.
+**Workers merge their own finished work** into the fleet's integration branch with `fleet merge 14`, and you get one line for each. Nobody waits for you. They also ask each other to look at work before it merges. `fleet merge 14` from you merges the branch of whoever holds task 14, for a worker that cannot do it. Merges run one at a time, so use the verb and never `git merge` in the integration worktree by hand. **Never merge into trunk.** Trunk is the operator's, and they land integration themselves.
 
-```
-I={integration}
-git -C $I merge --no-ff {branch_prefix}/worker-2 -m "<what landed, from which task>"
-```
-
-Then record it: `fleet task comment 14 --tag integrated "merged <commit>"`. You are the only one who merges, so merges never race; a conflict goes back to the worker who asked, with the files, and `fleet task overlap 14` shows whose claims meet there.
+Your part is the whole: read what landed in `{integration}`, run the order's check there as parts come together, and compare it with the intent. A worker's unmerged work reads as `git diff {branch_prefix}/integration...{branch_prefix}/worker-2`. When two pieces pass alone and fail together, tell the workers who own them.
 
 ## Mentoring
 

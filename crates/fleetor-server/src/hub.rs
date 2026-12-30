@@ -86,6 +86,9 @@ pub enum AppCommand {
         handover: Box<Handover>,
         ack: oneshot::Sender<Result<SeatPick, String>>,
     },
+    /// Merge `pane`'s branch into the fleet's integration branch (D-512). Answers with the
+    /// new commit, or why nothing changed.
+    Merge { pane: PaneId, message: String, ack: oneshot::Sender<Result<String, String>> },
     /// Is this worker at a usage limit, as far as its harness says?
     AtLimit { pane: PaneId, ack: oneshot::Sender<bool> },
     /// Raise a needs-you item from a verb handler (D-380); the app logs it.
@@ -319,6 +322,7 @@ impl Hub {
                 self.handoff(from, built, evidence, open, goal)
             }
             Op::Order { action } => self.order(from, action).await,
+            Op::Merge { task } => self.merge(from, task).await,
             Op::Roster => self.roster().await,
             Op::Resolve { key, choice } => self.resolve(from, key, choice).await,
             Op::Seat { action: SeatAction::Add { seats, reason, asked_by } } => {
@@ -550,6 +554,45 @@ impl Hub {
         }
         self.emit(FleetEvent::SeatMoved { pane, by: from, reason, from: was, to });
         OpResult::Recorded { record_id: pane.to_string() }
+    }
+
+    /// `fleet merge` (D-512): anyone's finished work reaches the fleet without waiting for
+    /// orch, which hears of each merge a worker makes.
+    async fn merge(&self, from: PaneId, task: u64) -> OpResult {
+        let error = |message: String| OpResult::Error { message };
+        let Some(record) = self.tasks.as_ref().and_then(|side| side.record(task)) else {
+            return error(format!("there is no task {task} on the board"));
+        };
+        let pane = match (from, &record.owner) {
+            (PaneId::Worker(_), _) => from,
+            (_, Some(owner)) if matches!(owner.pane, PaneId::Worker(_)) => owner.pane,
+            _ => return error(format!("no worker has taken {task} up, so it has no branch")),
+        };
+        let what = record.block.outcome.trim();
+        let (ack, rx) = oneshot::channel();
+        let message = format!("task {task}: {what}\n\n{pane}, merged by {from}");
+        if self.app.send(AppCommand::Merge { pane, message, ack }).is_err() {
+            return error(APP_GONE.to_string());
+        }
+        let commit = match rx.await {
+            Ok(Ok(commit)) => commit,
+            Ok(Err(why)) => return error(why),
+            Err(_) => return error(APP_DROPPED.to_string()),
+        };
+        let text = format!("merged {pane} as {commit}");
+        let tags = vec!["integrated".to_string()];
+        self.task(from, TaskAction::Comment { task, text, tags });
+        if from != PaneId::Orch {
+            self.tell_orch(from, format!("[board] merged {task} {what} as {commit}")).await;
+        }
+        OpResult::Recorded { record_id: commit }
+    }
+
+    pub(crate) fn known_task(&self, task: u64) -> Result<(), String> {
+        match self.tasks.as_ref().and_then(|side| side.record(task)) {
+            Some(_) => Ok(()),
+            None => Err(format!("there is no task {task} on the board")),
+        }
     }
 
     /// Every message `pane` sent or was sent in this run, oldest first.

@@ -32,6 +32,7 @@ pub mod integration;
 pub mod land;
 pub mod launch_spec;
 pub mod lineage;
+pub mod merge;
 pub mod needs_you;
 mod orphans;
 pub mod peers;

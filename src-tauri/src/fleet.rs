@@ -1667,6 +1667,7 @@ fn build(
     let moved: Arc<Mutex<HashSet<PaneId>>> = Arc::default();
     let rows = gate.rows.lock().map(|r| r.clone()).unwrap_or_default();
     let (worktrees, branches) = (layout.clone(), (target.clone(), sessions.clone()));
+    let (checkouts, merging) = (worktrees.clone(), branches.clone());
     deliver::spawn_delivery(
         &rt,
         registry.clone(),
@@ -1687,6 +1688,15 @@ fn build(
                 match git_tip(&worktrees.worktree(target, sessions, slot)) {
                     Some(tip) => format!("{branch} @ {tip}"),
                     None => branch,
+                }
+            }),
+            work: Box::new(move |slot| {
+                let (target, sessions) = &merging;
+                crate::merge::Work {
+                    integration: checkouts.integration_worktree(target, sessions),
+                    into: placement::integration_branch(target, sessions),
+                    worktree: checkouts.worktree(target, sessions, slot),
+                    branch: placement::worker_branch(target, sessions, slot),
                 }
             }),
         },
@@ -1781,6 +1791,8 @@ struct RunningSeats<A> {
     registry: Arc<PaneRegistry>,
     /// Where a worker's work sits, `<branch> @ <commit>`.
     place: Box<dyn Fn(Slot) -> String + Send>,
+    /// Where a worker's commits merge from and to.
+    work: Box<dyn Fn(Slot) -> crate::merge::Work + Send>,
 }
 
 impl<A: Fn(Option<SeatPick>) -> AddedSeat + Send + 'static> deliver::SeatOps for RunningSeats<A> {
@@ -1791,6 +1803,13 @@ impl<A: Fn(Option<SeatPick>) -> AddedSeat + Send + 'static> deliver::SeatOps for
         let options = self.options();
         picks.iter().try_for_each(|pick| options.can_start(pick))?;
         Ok(picks.into_iter().map(|pick| (self.add)(Some(pick))).collect())
+    }
+
+    fn work(&self, pane: PaneId) -> Result<crate::merge::Work, String> {
+        match pane {
+            PaneId::Worker(slot) => Ok((self.work)(slot)),
+            _ => Err(format!("{pane} is not a worker, so it has no branch to merge")),
+        }
     }
 
     fn options(&self) -> SeatOptions {
@@ -4386,6 +4405,7 @@ mod tests {
             moved: Arc::default(),
             registry: Arc::new(PaneRegistry::new(Arc::new(|_, _| {}), path)),
             place: Box::new(|slot| format!("fleet/x/worker-{slot} @ c0ffee1")),
+            work: Box::new(|_| unreachable!("nothing merges")),
         };
         assert_eq!(ops.suspend(PaneId::Worker(2)).unwrap(), "fleet/x/worker-2 @ c0ffee1");
         assert!(ops.suspended.lock().unwrap().contains(&PaneId::Worker(2)));
@@ -4422,6 +4442,7 @@ mod tests {
             moved: Arc::default(),
             registry: Arc::new(PaneRegistry::new(Arc::new(|_, _| {}), root.join("pids"))),
             place: Box::new(|_| String::new()),
+            work: Box::new(|_| unreachable!("nothing merges")),
         };
         let two = PaneId::Worker(2);
         let handover = || fleetor_core::Handover {
@@ -4492,6 +4513,7 @@ mod tests {
             moved: Arc::default(),
             registry: Arc::new(PaneRegistry::new(Arc::new(|_, _| {}), path)),
             place: Box::new(|_| String::new()),
+            work: Box::new(|_| unreachable!("nothing merges")),
         };
         let picks = |names: &[&str]| names.iter().map(|n| n.parse().unwrap()).collect::<Vec<_>>();
         assert!(ops.add(picks(&["codex/gpt-5", "codex/gpt-9"])).unwrap_err().contains("gpt-9"));

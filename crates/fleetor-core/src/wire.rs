@@ -112,6 +112,10 @@ pub enum Op {
     /// `fleet order …` and the operator's order acts (WP-42). Reaches the run
     /// log and never a terminal. → [`OpResult::Order`].
     Order { action: OrderAction },
+    /// `fleet merge 14` (D-512): the app merges the sender's branch, or for orch the
+    /// task owner's, into the fleet's integration branch. → [`OpResult::Recorded`] naming
+    /// the commit.
+    Merge { task: u64 },
     /// `fleet roster` — every pane and its state. → [`OpResult::Roster`].
     Roster,
     /// `fleet seat add|suspend|resume|move` (D-247, D-335, D-508). → [`OpResult::Recorded`]

@@ -79,6 +79,13 @@ fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writ
                     });
                     noted.lock().unwrap().push(handover.render());
                 }
+                AppCommand::Merge { pane, message, ack } => {
+                    noted.lock().unwrap().push(format!("merge {pane}: {message}"));
+                    let _ = ack.send(match pane {
+                        PaneId::Worker(3) => Err("fleet/x/worker-3 conflicts in a.rs".into()),
+                        _ => Ok("c0ffee1".into()),
+                    });
+                }
                 AppCommand::AtLimit { pane, ack } => {
                     let _ = ack.send(pane == PaneId::Worker(2));
                 }
@@ -1100,4 +1107,41 @@ async fn a_moved_seat_keeps_its_claim_and_its_next_session_gets_the_record() {
         (from.to_string(), to.to_string(), reason.as_str()),
         ("codex/gpt-5".into(), "claude-code/sonnet".into(), "codex is used up")
     );
+}
+
+/// `fleet merge` (D-512): a worker merges its own branch, orch the holder's; the task's
+/// chain and orch hear of it, and a refusal changes nothing.
+#[tokio::test]
+async fn a_worker_merges_its_own_work_and_orch_the_holders() {
+    let fleet = start_hub().await;
+    let mut orch = pane(&fleet, PaneId::Orch).await;
+    let mut two = pane(&fleet, PaneId::Worker(2)).await;
+    let mut three = pane(&fleet, PaneId::Worker(3)).await;
+    let task = number(orch.call(open_task("nested groups parse", None)).await.unwrap());
+
+    let why = refusal(orch.call(Op::Merge { task }).await.unwrap());
+    assert!(why.contains("no worker has taken"), "{why}");
+    let why = refusal(two.call(Op::Merge { task: 99 }).await.unwrap());
+    assert!(why.contains("no task 99"), "{why}");
+
+    two.call(take(task, &["src/parse.rs"])).await.unwrap();
+    fleet.writes.lock().unwrap().clear();
+    let merged = OpResult::Recorded { record_id: "c0ffee1".into() };
+    assert_eq!(two.call(Op::Merge { task }).await.unwrap(), merged);
+    let told = fleet.writes.lock().unwrap().clone();
+    let [(PaneId::Orch, line)] = &told[..] else { panic!("one line, to orch: {told:?}") };
+    assert!(line.contains("worker-2") && line.contains("nested groups parse as c0ffee1"), "{line}");
+
+    assert_eq!(orch.call(Op::Merge { task }).await.unwrap(), merged);
+    assert_eq!(fleet.writes.lock().unwrap().len(), 1, "orch is not told of its own merge");
+    let merges = fleet.notes.lock().unwrap().clone();
+    assert!(merges.iter().all(|m| m.starts_with("merge worker-2: task ")), "{merges:?}");
+    let chain = list(&mut orch).await.remove(0).chain;
+    let tagged =
+        |l: &&fleetor_core::task::ChainLine| format!("{:?}", l.entry).contains("integrated");
+    assert_eq!(chain.iter().filter(tagged).count(), 2);
+
+    let why = refusal(three.call(Op::Merge { task }).await.unwrap());
+    assert!(why.contains("conflicts in a.rs"), "{why}");
+    assert_eq!(fleet.writes.lock().unwrap().len(), 1, "a refused merge tells nobody");
 }

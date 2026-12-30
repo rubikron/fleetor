@@ -135,6 +135,10 @@ pub trait SeatOps: Send + 'static {
     fn suspend(&self, pane: PaneId) -> Result<String, String> {
         Err(format!("{pane} cannot be suspended in this fleet"))
     }
+    /// Where `pane`'s commits are and where they merge (D-512).
+    fn work(&self, pane: PaneId) -> Result<crate::merge::Work, String> {
+        Err(format!("{pane} has no branch in this fleet"))
+    }
     fn resume(&self, pane: PaneId) -> Result<(), String> {
         Err(format!("{pane} cannot be resumed in this fleet"))
     }
@@ -207,6 +211,13 @@ pub fn spawn_delivery(
                 }
                 AppCommand::MoveSeat { pane, to, handover, ack } => {
                     let _ = ack.send(seat_ops.move_to(pane, to, *handover));
+                }
+                AppCommand::Merge { pane, message, ack } => {
+                    // Off this loop too: a merge takes as long as git does.
+                    let job = seat_ops.work(pane);
+                    std::thread::spawn(move || {
+                        let _ = ack.send(job.and_then(|w| crate::merge::merge(&w, &message)));
+                    });
                 }
                 AppCommand::AtLimit { pane, ack } => {
                     // Off this loop: it reads transcripts, and no delivery may wait on that.

@@ -46,6 +46,7 @@ pub const VERBS: [&str; 11] = [
     "cmd",
     "task",
     "done",
+    "merge",
     "handoff",
     "order",
     "seat",
@@ -392,6 +393,7 @@ mod tests {
             "cmd",
             "task",
             "done",
+            "merge",
             "handoff",
             "order",
             "seat",
@@ -1126,8 +1128,8 @@ mod tests {
         let brief = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
         // Built from `BRANCH`, so this cannot drift from the branch a worktree is on (R25).
         let peer = format!("{BRANCH}/worker-3");
-        assert!(brief.contains(&format!("git diff HEAD...{peer}")), "the three-dot form");
-        assert!(brief.contains("Ask a peer to look, as an ordinary message"), "D-253");
+        assert!(brief.contains(&format!("git diff {BRANCH}/integration...{peer}")), "three dots");
+        assert!(brief.contains("**Check each other's work.**") && brief.contains("It is advice"));
         assert!(brief.contains("Never `cd` into a peer's worktree"), "Tier 1.7");
     }
 
@@ -1139,22 +1141,24 @@ mod tests {
             assert!(!brief.contains(gone), "`{gone}` survived");
         }
         assert!(brief.contains("nobody hands it out"));
-        assert!(brief.contains("--tag integrate") && brief.contains("ready to integrate"));
+        assert!(
+            brief.contains("`fleet merge 14`") && brief.contains("Nobody has to say yes first")
+        );
+        assert!(brief.contains(&format!("git merge {BRANCH}/integration")), "conflicts, D-512");
     }
 
     /// Tier 1.1, in the one place the fleet now has a reason to reach for trunk.
     /// Pinned as a literal for the same reason the vision clause is: "merge the
     /// reviewed branch" softened by one word becomes a fleet that merges to main.
     #[test]
-    fn the_orch_brief_merges_to_integration_and_never_to_trunk() {
+    fn the_orch_brief_keeps_merges_on_integration_and_never_on_trunk() {
         let brief = orch_brief(&roster(), CWD, BRANCH);
-        assert!(brief.contains("**Never into trunk.**"));
+        assert!(brief.contains("**Never merge into trunk.**"));
         assert!(
             brief.contains("Trunk is the operator's, and they land integration themselves"),
             "the rule needs whose it is, or it reads as a temporary restriction",
         );
-        assert!(brief.contains("When a worker asks you to integrate"), "orch merges on request");
-        assert!(brief.contains("--tag integrated"));
+        assert!(brief.contains("**Workers merge their own finished work**"), "D-512");
         assert!(!brief.contains("git worktree add"), "launch creates the integration worktree");
     }
 
@@ -1164,7 +1168,7 @@ mod tests {
     fn the_integration_worktree_is_rendered_from_the_layout() {
         let brief =
             render_orch_at(DEFAULT_ORCH, &roster(), &[], CWD, INTEGRATION, BRANCH, Startup::Ask);
-        assert!(brief.contains(&format!("I={INTEGRATION}\n")), "{brief}");
+        assert!(brief.contains(&format!("`{INTEGRATION}`")), "{brief}");
         assert!(!brief.contains("~/.fleetor"));
         assert!(!brief.contains("{integration}"));
         let without = DEFAULT_ORCH.replace("{integration}", "/somewhere");
@@ -1289,7 +1293,7 @@ mod tests {
         let orch = orch_brief(&roster(), CWD, BRANCH);
         assert!(orch.contains("Propose the split in one pass and let the fleet iterate"));
         assert!(orch.contains("Which part of the end state does this serve"));
-        assert!(orch.contains("run the order's check in your integration worktree"));
+        assert!(orch.contains("run the order's check there as parts come together"));
         let worker = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
         assert!(worker.contains("a first split, not a finished plan"));
         assert!(worker.contains("which part of the end state it serves"));
