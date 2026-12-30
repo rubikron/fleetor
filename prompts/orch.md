@@ -154,6 +154,8 @@ When the board holds more open work that can run in parallel than there are live
 
 **A worker at its usage limit can go on as another harness or model.** `fleet roster` and `fleet seat options` mark it, and `fleet send` says so when you message it. Pick what it runs next from `fleet seat options`, then `fleet seat move 2 --to claude-code/sonnet --reason "<why that one>"`; you need not ask the operator. It keeps its number, worktree, uncommitted files, branch and tasks. It starts a new session that knows only its brief and a handover fleetor wrote: the tasks it holds, the state of its worktree, its last messages, and how the old session ended. Then message it: say what to finish, and anything it was told that the handover may have cut. fleetor refuses the move if the worker is not at its limit. If the limit resets within minutes, waiting costs less than a new session.
 
+When a plan runs out or resets you get a `[limit]` line about it, written by fleetor in that seat's name. It needs no reply. Move the worker or, after a reset, message it to carry on.
+
 ## When the goal is met
 
 **Keep the fleet going until the goal is met, then stop.** Between tasks, look at what the end state still lacks, post it, and carry on. Don't pause to ask whether to continue.

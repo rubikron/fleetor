@@ -106,7 +106,8 @@ only those files.
 These bind all future work. Read the decision before designing anything near them.
 
 - **D-110: nothing starts an agent at launch.** The app never prompts or wakes an
-  agent by itself; an agent acts only after a message someone sent it.
+  agent by itself; an agent acts only after a message someone sent it. One exception:
+  it tells orch when a plan limit is reached or resets (D-513).
 - **This repo is public.** Strategy, competitive analysis and business notes never
   go in it; ask where they belong.
 - **D-308: UI changes are verified against the spec.** Every state of a touched

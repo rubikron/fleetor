@@ -712,11 +712,19 @@ impl Hub {
         };
         let record = record_id.parse().ok().and_then(|n| self.tasks.as_ref()?.record(n));
         if let Some(text) = record.and_then(|record| board_update(&action, &record)) {
-            let msg = Message::direct(from, PaneId::Orch, text);
-            let outcome = self.ask_app(PaneId::Orch, msg.framed()).await;
-            self.emit(msg.into_event(outcome.accepted, outcome.detail));
+            self.tell_orch(from, text).await;
         }
         result
+    }
+
+    /// One line to orch that nobody typed: a worker's board change (D-501), or a plan limit
+    /// (D-513). Logged like a message, never a reply target. Answers whether it arrived.
+    pub async fn tell_orch(&self, from: PaneId, text: String) -> bool {
+        let msg = Message::direct(from, PaneId::Orch, text);
+        let outcome = self.ask_app(PaneId::Orch, msg.framed()).await;
+        let accepted = outcome.accepted;
+        self.emit(msg.into_event(accepted, outcome.detail));
+        accepted
     }
 
     fn task(&self, from: PaneId, action: TaskAction) -> OpResult {

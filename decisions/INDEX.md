@@ -116,7 +116,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-107](D-107.md) | S3 | amended by D-122 | a receipt is a chain entry recorded after `fleet done` sends its message; the latest one tells a release where the work sits |
 | [D-108](D-108.md) | S3 | amended by D-253 | the reviewer has its own rule, a verdict and a goal handoff are chain entries, and monitor flags are read off the chain in the UI |
 | [D-109](D-109.md) | S2 | alive | a reopen follows the startup setting: its owners are told to continue, or the operator is asked first |
-| [D-110](D-110.md) | meta | alive | STANDING RULE: nothing starts an agent at launch — an agent acts only after a message someone sent it |
+| [D-110](D-110.md) | meta | amended by D-513 | STANDING RULE: nothing starts an agent at launch — an agent acts only after a message someone sent it |
 | [D-111](D-111.md) | S2 | alive | a reopened pane is given this launch's brief again; WP-27's rule R13 is reversed for the brief |
 | [D-112](D-112.md) | meta | alive | the write guardrail does not treat a standard stream device as a write target |
 | [D-113](D-113.md) | S4 | amended by D-121 | flag, remove, restore and attach are chain entries; `removed` is a fifth status set only by a removal; brief tripwire restated to 20,000 / 10,300 |

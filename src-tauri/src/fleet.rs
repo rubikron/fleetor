@@ -1725,6 +1725,7 @@ fn build(
 
     // The write guardrail's own feed (WP-17), started with the run and emptied by it.
     spawn_guardrail_feed(&rt, store.clone(), &dir);
+    spawn_plan_notes(&rt, hub.clone(), store.clone(), gauges.clone(), suspended.clone());
 
     crate::needs_you::open(Some(dir.join(crate::needs_you::FILE)));
     if let Ok(mut slot) = ORDER_HUB.lock() {

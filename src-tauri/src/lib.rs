@@ -40,6 +40,7 @@ pub mod peers;
 /// is brought up in. `placement::spawn`, which shapes the process itself, is its
 /// child rather than its sibling since D-075.
 pub mod placement;
+pub mod plan_notes;
 pub mod plan_usage;
 pub mod prompts;
 pub mod pty;

@@ -47,6 +47,16 @@ pub fn at_limit(gauges: &crate::context_gauge::GaugeSources, pane: PaneId) -> Op
     read(gauges).into_iter().find(|u| u.harness == harness).map(|u| u.reached)
 }
 
+/// When the plan `pane` runs on is usable again: the last reset among its full windows.
+pub fn resets_at(gauges: &crate::context_gauge::GaugeSources, pane: PaneId) -> Option<i64> {
+    /// A refused turn can leave the last reading just short of full.
+    const FULL: f64 = 95.0;
+    let harness = gauges.source(pane)?.harness.spec().name;
+    let usage = read(gauges).into_iter().find(|u| u.harness == harness)?;
+    let full = usage.windows.iter().filter(|w| w.used_percent >= FULL);
+    full.filter_map(|w| w.resets_at_ms).max()
+}
+
 /// One reading per harness among the live seats, then what moved seats ran before.
 pub fn read(gauges: &crate::context_gauge::GaugeSources) -> Vec<PlanUsage> {
     let mut out: Vec<PlanUsage> = Vec::new();
