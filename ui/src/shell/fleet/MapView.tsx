@@ -1,24 +1,31 @@
 // The Map (D-499): the goal's parts as boxes, the workers in them, and the messages
 // between them.
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { along, pathOf, route, type Box, type End, type Point } from "../../fleet/view/routes";
-import { involves, lit, type Seat, type ViewMsg } from "../../fleet/view/model";
+import { useCallback, useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import { pathOf, route, type End } from "../../fleet/view/routes";
+import { lit, type Seat, type ViewMsg, type ViewState } from "../../fleet/view/model";
 import { MAP_FIT, clampPan, zoomAt, type MapZoom } from "../../fleet/view/zoom";
 import { ORCH, OPERATOR, type PaneId } from "../../fleet/types";
 import { Said, lastMsg, sel, talking, type ViewProps } from "./shared";
+import { restingBox, useMotion, type Motion } from "./useMotion";
 import { usePanZoom } from "./usePanZoom";
+
+/// The sender lights up at once, the receiver when the line reaches it.
+function lights(st: ViewState, unit: number, pane: PaneId): boolean {
+  const m = talking(st, unit);
+  return !!m && (m.from === pane || (m.to === pane && st.t - m.t >= (GROW / 1000) * unit));
+}
 
 function SeatCard({ seat, view }: { seat: Seat; view: ViewProps }) {
   const { st, select, unit } = view;
-  const t = talking(st, unit);
   const quiet = lit(st, select, { seat: seat.name }) ? "" : " fl-quiet";
   return (
     <button
       type="button"
-      className={`fl-seat${t && involves(t, seat.name) ? " talk" : ""}${sel(select, "seat", seat.name)}${quiet}${seat.suspended ? " off" : ""}`}
+      className={`fl-seat${lights(st, unit, seat.name) ? " talk" : ""}${sel(select, "seat", seat.name)}${quiet}${seat.suspended ? " off" : ""}`}
       data-seat={seat.name}
       data-flip={seat.name}
+      data-size="width"
       aria-pressed={select?.type === "seat" && select.id === seat.name}
       onClick={() => view.onPick("seat", seat.name)}
     >
@@ -34,133 +41,152 @@ function SeatCard({ seat, view }: { seat: Seat; view: ViewProps }) {
   );
 }
 
-/// Cards that changed part slide there.
-function useFlip(map: React.RefObject<HTMLDivElement>, k: number, reduced: boolean) {
-  const before = useRef(new Map<string, [number, number]>());
-  useLayoutEffect(() => {
-    const el = map.current;
-    if (!el) return;
-    const origin = el.getBoundingClientRect();
-    const next = new Map<string, [number, number]>();
-    for (const card of el.querySelectorAll<HTMLElement>("[data-flip]")) {
-      const r = card.getBoundingClientRect();
-      const now: [number, number] = [(r.left - origin.left) / k, (r.top - origin.top) / k];
-      next.set(card.dataset.flip!, now);
-      const was = before.current.get(card.dataset.flip!);
-      if (!was || reduced || !card.animate) continue;
-      const dx = was[0] - now[0];
-      const dy = was[1] - now[1];
-      if (Math.abs(dx) + Math.abs(dy) > 4)
-        card.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }], { duration: 350, easing: "ease-out" });
-    }
-    before.current = next;
-  });
+const NS = "http://www.w3.org/2000/svg";
+/// Milliseconds a line takes to reach its receiver, and to leave.
+const GROW = 1100;
+const SHRINK = 520;
+/// Seconds of the run a line stays.
+const HOLD = 3.2;
+
+const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - (2 - 2 * u) ** 3 / 2);
+const part = (from: number, now: number, length: number) => Math.min(1, Math.max(0, (now - from) / length));
+
+interface Line {
+  from: PaneId;
+  to: PaneId;
+  path: SVGPathElement;
+  dot: SVGCircleElement;
+  born: number;
+  gone: number | null;
+  d: string;
+  length: number;
 }
 
-interface Wire {
-  id: string;
-  t: number;
-  points: Point[];
+/// Where a line runs between two seats, wherever their cards are at this moment.
+function router(el: HTMLElement, motion: Motion): ((from: PaneId, to: PaneId) => string) | null {
+  const head = el.querySelector<HTMLElement>(".fl-hq");
+  const grid = el.querySelector<HTMLElement>(".fl-regions");
+  if (!head || !grid) return null;
+  const box = (node: HTMLElement) => {
+    const rest = restingBox(node, el);
+    const [x, y] = motion.shift(node);
+    return { ...rest, x: rest.x + x, y: rest.y + y };
+  };
+  const free = el.querySelector<HTMLElement>(".fl-free");
+  const headBox = box(head);
+  const said = head.querySelector<HTMLElement>(".fl-hsaid");
+  const card = head.querySelector<HTMLElement>(".fl-seat");
+  const layout = {
+    gap: parseFloat(getComputedStyle(grid).columnGap) / 2 || 7,
+    headBottom: headBox.y + headBox.h,
+    free: free ? box(free) : undefined,
+    width: el.offsetWidth,
+    stacked: !!said && !!card && box(said).y >= box(card).y + box(card).h,
+  };
+  const end = (pane: PaneId): End | null => {
+    const node = el.querySelector<HTMLElement>(`[data-seat="${pane}"]`);
+    if (!node) return null;
+    const region = node.closest<HTMLElement>(".fl-region");
+    return { card: box(node), region: region ? box(region) : undefined, kind: region ? "part" : node.closest(".fl-free") ? "free" : "head" };
+  };
+  return (from, to) => {
+    const a = end(from);
+    const b = end(to);
+    return a && b ? pathOf(route(a, b, layout)) : "";
+  };
 }
 
-/// The last few direct messages as lines, each with a dot travelling to whom it went.
-function Wires({ map, sent, now, unit, reduced, width }: {
+/// The last few direct messages: each a line that grows from its sender to its receiver
+/// and leaves the same way.
+function Wires({ map, motion, sent, reduced }: {
   map: React.RefObject<HTMLDivElement>;
+  motion: React.RefObject<Motion>;
   sent: ViewMsg[];
-  now: () => number;
-  unit: number;
   reduced: boolean;
-  width: number;
 }) {
-  const [wires, setWires] = useState<Wire[]>([]);
-  const dots = useRef(new Map<string, SVGCircleElement>());
-  const drawn = useRef("");
-  useLayoutEffect(() => {
-    const el = map.current;
-    if (!el) return;
-    const origin = el.getBoundingClientRect();
-    const k = el.offsetWidth ? origin.width / el.offsetWidth : 1;
-    const box = (node: Element): Box => {
-      const r = node.getBoundingClientRect();
-      return { x: (r.left - origin.left) / k, y: (r.top - origin.top) / k, w: r.width / k, h: r.height / k };
-    };
-    const head = el.querySelector(".fl-hq");
-    const grid = el.querySelector(".fl-regions");
-    const free = el.querySelector(".fl-free");
-    if (!head || !grid) return;
-    const headBox = box(head);
-    const said = head.querySelector(".fl-hsaid");
-    const card = head.querySelector(".fl-seat");
-    const layout = {
-      partsTop: box(grid).y,
-      headBottom: headBox.y + headBox.h,
-      free: free ? box(free) : undefined,
-      width: el.offsetWidth,
-      stacked: !!said && !!card && box(said).y >= box(card).y + box(card).h,
-    };
-    const end = (pane: PaneId): End | null => {
-      const node = el.querySelector(`[data-seat="${pane}"]`);
-      if (!node) return null;
-      const region = node.closest(".fl-region");
-      return { card: box(node), region: region ? box(region) : undefined, kind: region ? "part" : node.closest(".fl-free") ? "free" : "head" };
-    };
-    const next = sent.flatMap((m) => {
-      const a = end(m.from);
-      const b = end(m.to);
-      return a && b ? [{ id: m.id, t: m.t, points: route(a, b, layout) }] : [];
-    });
-    const key = JSON.stringify(next);
-    if (key !== drawn.current) {
-      drawn.current = key;
-      setWires(next);
+  const svg = useRef<SVGSVGElement>(null);
+  const lines = useRef(new Map<string, Line>());
+  const frame = useRef(0);
+
+  const follow = () => {
+    const path = map.current && motion.current && router(map.current, motion.current);
+    if (!path) return;
+    for (const line of lines.current.values()) {
+      const d = path(line.from, line.to) || line.d;
+      if (d === line.d) continue;
+      line.d = d;
+      line.path.setAttribute("d", d);
+      line.length = line.path.getTotalLength?.() ?? 0;
     }
-  });
-  useEffect(() => {
-    if (wires.length === 0) return;
-    let frame = 0;
-    const step = () => {
-      for (const wire of wires) {
-        const dot = dots.current.get(wire.id);
-        const u = reduced ? 1 : (now() - wire.t) / (1.4 * unit);
-        if (!dot) continue;
-        const [x, y] = along(wire.points, u);
-        dot.setAttribute("cx", String(x));
-        dot.setAttribute("cy", String(y));
-        dot.style.display = u < 1 ? "" : "none";
+  };
+
+  const draw = (now: number) => {
+    const sliding = lines.current.size > 0 && !!motion.current?.moving();
+    if (sliding) follow();
+    let busy = sliding;
+    for (const [id, line] of lines.current) {
+      const u = reduced ? 1 : part(line.born, now, GROW);
+      const left = line.gone === null ? 0 : reduced ? 1 : part(line.gone, now, SHRINK);
+      if (left >= 1) {
+        line.path.remove();
+        line.dot.remove();
+        lines.current.delete(id);
+        continue;
       }
-      frame = window.requestAnimationFrame(step);
-    };
-    step();
-    return () => window.cancelAnimationFrame(frame);
-  }, [wires, now, unit, reduced]);
-  return (
-    <svg className="fl-wires" aria-hidden="true" width={width}>
-      {wires.map((w) => (
-        <g key={w.id}>
-          <path d={pathOf(w.points)} />
-          <circle
-            r={5}
-            ref={(node) => {
-              if (node) dots.current.set(w.id, node);
-              else dots.current.delete(w.id);
-            }}
-          />
-        </g>
-      ))}
-    </svg>
-  );
+      if (u < 1 || line.gone !== null) busy = true;
+      const head = ease(u);
+      const tail = ease(left);
+      line.path.setAttribute("stroke-dasharray", `0 ${tail} ${Math.max(0, head - tail)} 2`);
+      line.dot.style.display = u < 1 && line.gone === null && line.d ? "" : "none";
+      if (u < 1 && line.d) {
+        const p = line.path.getPointAtLength(head * line.length);
+        line.dot.setAttribute("cx", String(p.x));
+        line.dot.setAttribute("cy", String(p.y));
+      }
+    }
+    frame.current = busy ? window.requestAnimationFrame(draw) : 0;
+  };
+
+  useLayoutEffect(() => {
+    if (!svg.current) return;
+    const now = performance.now();
+    const ids = new Set(sent.map((m) => m.id));
+    for (const [id, line] of lines.current) if (!ids.has(id)) line.gone ??= now;
+    for (const m of sent) {
+      const known = lines.current.get(m.id);
+      if (known) {
+        known.gone = null;
+        continue;
+      }
+      const path = document.createElementNS(NS, "path");
+      const dot = document.createElementNS(NS, "circle");
+      path.setAttribute("pathLength", "1");
+      path.setAttribute("stroke-dasharray", "0 2");
+      dot.setAttribute("r", "4");
+      dot.style.display = "none";
+      svg.current.append(path, dot);
+      lines.current.set(m.id, { from: m.from, to: m.to as PaneId, path, dot, born: now, gone: null, d: "", length: 0 });
+    }
+    // The cards take their new places after this effect, so the lines are drawn a frame later.
+    window.cancelAnimationFrame(frame.current);
+    frame.current = lines.current.size === 0 ? 0 : window.requestAnimationFrame((at) => {
+      follow();
+      draw(at);
+    });
+  });
+  useEffect(() => () => window.cancelAnimationFrame(frame.current), []);
+  return <svg className="fl-wires" aria-hidden="true" ref={svg} />;
 }
 
-export function MapView({ view, zoom, onZoom, now }: {
+export function MapView({ view, zoom, onZoom }: {
   view: ViewProps;
   zoom: MapZoom;
   onZoom: Dispatch<SetStateAction<MapZoom>>;
-  now: () => number;
 }) {
   const { st, select, unit, reduced, onPick } = view;
   const port = useRef<HTMLDivElement>(null);
   const map = useRef<HTMLDivElement>(null);
-  useFlip(map, zoom.k, reduced);
+  const motion = useMotion(map, reduced);
   const size = () => {
     const el = port.current!;
     return [el.clientWidth, el.clientHeight] as const;
@@ -169,11 +195,30 @@ export function MapView({ view, zoom, onZoom, now }: {
     const r = port.current!.getBoundingClientRect();
     return [x - r.left, y - r.top] as const;
   };
+  // A pinch or a drag moves the Map with the hand; a button or a double-click glides there.
+  const byHand = useRef(false);
   usePanZoom(port, {
     zoomed: zoom.k > 1,
-    zoom: (factor, x, y) => onZoom((z) => zoomAt(z, z.k * factor, ...local(x, y), ...size())),
-    drag: (dx, dy) => onZoom((z) => clampPan({ k: z.k, x: z.x + dx, y: z.y + dy }, ...size())),
+    zoom: (factor, x, y) => {
+      byHand.current = true;
+      onZoom((z) => zoomAt(z, z.k * factor, ...local(x, y), ...size()));
+    },
+    drag: (dx, dy) => {
+      byHand.current = true;
+      onZoom((z) => clampPan({ k: z.k, x: z.x + dx, y: z.y + dy }, ...size()));
+    },
   });
+  const drawn = useRef(zoom);
+  useLayoutEffect(() => {
+    const el = port.current;
+    if (!el || drawn.current === zoom) return;
+    drawn.current = zoom;
+    if (byHand.current || reduced) delete el.dataset.gliding;
+    else el.dataset.gliding = "";
+    byHand.current = false;
+    const timer = window.setTimeout(() => delete el.dataset.gliding, 500);
+    return () => window.clearTimeout(timer);
+  }, [zoom, reduced]);
   // Double-clicking a part fills the view with it; again returns.
   const focus = useCallback(
     (region: HTMLElement) => {
@@ -192,29 +237,30 @@ export function MapView({ view, zoom, onZoom, now }: {
     [onZoom],
   );
 
-  const t = talking(st, unit);
   const top = lastMsg(st.msgs, (m) => [m.to, m.from].some((p) => p === ORCH || p === OPERATOR));
   const free = st.workers.filter((n) => !st.seats[n].task);
   const sent = st.msgs
-    .filter((m) => m.to !== "all" && st.t - m.t < 3.5 * unit && lit(st, select, { msg: m }))
+    .filter((m) => m.to !== "all" && m.to !== m.from && st.t - m.t < HOLD * unit && lit(st, select, { msg: m }))
     .slice(-3);
   const q = (ok: boolean) => (ok ? "" : " fl-quiet");
 
   return (
     <div className={`fl-zoomport${zoom.k > 1 ? " zoomed" : ""}`} ref={port}>
       <div className="fl-map" ref={map} style={zoom.k > 1 ? { transform: `translate(${zoom.x}px,${zoom.y}px) scale(${zoom.k})` } : undefined}>
-        <Wires map={map} sent={sent} now={now} unit={unit} reduced={reduced} width={map.current?.offsetWidth ?? 0} />
+        <Wires map={map} motion={motion} sent={sent} reduced={reduced} />
         <div className="fl-hq">
-          <div className={`fl-you${t && involves(t, OPERATOR) ? " talk" : ""}`} data-seat={OPERATOR}>
+          <div className={`fl-you${lights(st, unit, OPERATOR) ? " talk" : ""}`} data-seat={OPERATOR}>
             <b>You</b>
             <span>{st.handoffAt !== null ? "land it when ready" : "set the goal"}</span>
           </div>
           <SeatCard seat={st.seats[ORCH]} view={view} />
-          <Said st={st} msg={top} cls="fl-hsaid" unit={unit} empty="Tell the fleet what you want." onPick={onPick} />
+          <Said key={top?.id ?? "none"} flip="said-head" st={st} msg={top} cls="fl-hsaid" unit={unit} empty="Tell the fleet what you want." onPick={onPick} />
         </div>
         {free.length > 0 && (
           <div className="fl-free">
-            <span className="fl-mute">No task</span>
+            <span className="fl-mute" data-flip="free">
+              No task
+            </span>
             {free.map((n) => (
               <SeatCard key={n} seat={st.seats[n]} view={view} />
             ))}
@@ -231,9 +277,11 @@ export function MapView({ view, zoom, onZoom, now }: {
             return (
               <div
                 key={p.id}
+                data-flip={`part-${p.id}`}
                 className={`fl-region${sel(select, "part", p.id)}${q(lit(st, select, { part: p.id }))}`}
                 onDoubleClick={(e) => focus(e.currentTarget)}
               >
+                <i className="fl-frame" data-flip={`frame-${p.id}`} data-size="both" data-from={ORCH} />
                 <button type="button" className="fl-rhead" onClick={() => onPick("part", p.id)} title={p.full} aria-pressed={select?.type === "part" && select.id === p.id}>
                   <b>{p.name}</b>
                   <span>
@@ -251,7 +299,7 @@ export function MapView({ view, zoom, onZoom, now }: {
                 <div className="fl-seats">
                   {here.length > 0 ? here.map((n) => <SeatCard key={n} seat={st.seats[n]} view={view} />) : <p className="fl-vacant">Nobody here now</p>}
                 </div>
-                <Said st={st} msg={said} cls="fl-rsaid" unit={unit} empty="No talk yet" onPick={onPick} />
+                <Said key={said?.id ?? "none"} flip={`said-${p.id}`} st={st} msg={said} cls="fl-rsaid" unit={unit} empty="No talk yet" onPick={onPick} />
               </div>
             );
           })}

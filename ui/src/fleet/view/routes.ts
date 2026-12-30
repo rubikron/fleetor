@@ -19,8 +19,9 @@ export interface End {
 }
 
 export interface Layout {
-  /// The top of the parts grid and the bottom of the head row.
-  partsTop: number;
+  /// Half the gap between boxes, so lines run down its middle at any app zoom.
+  gap: number;
+  /// The bottom of the head row.
   headBottom: number;
   /// Set while the row of seats with no task shows.
   free?: Box;
@@ -28,8 +29,6 @@ export interface Layout {
   /// The head row's message sits under its cards, so a line leaves them sideways.
   stacked?: boolean;
 }
-
-const GAP = 7;
 
 interface Exit {
   port: Point;
@@ -41,22 +40,23 @@ interface Exit {
 
 function exit(end: End, towards: End, layout: Layout): Exit[] {
   const { card } = end;
+  const { gap } = layout;
   const cy = card.y + card.h / 2;
   if (end.kind === "part" && end.region) {
     const r = end.region;
     const right = towards.card.x + towards.card.w / 2 >= card.x + card.w / 2;
-    const x = right ? r.x + r.w + GAP : r.x - GAP;
-    return [{ port: [right ? card.x + card.w : card.x, cy], x, channels: [r.y - GAP, r.y + r.h + GAP] }];
+    const x = right ? r.x + r.w + gap : r.x - gap;
+    return [{ port: [right ? card.x + card.w : card.x, cy], x, channels: [r.y - gap, r.y + r.h + gap] }];
   }
   if (end.kind === "free" && layout.free) {
     const x = card.x - 4;
-    return [{ port: [card.x, cy], x, channels: [layout.free.y - GAP, layout.free.y + layout.free.h + GAP] }];
+    return [{ port: [card.x, cy], x, channels: [layout.free.y - gap, layout.free.y + layout.free.h + gap] }];
   }
   if (layout.stacked) {
-    const left = card.x < GAP;
-    return [{ port: [left ? card.x : card.x + card.w, cy], x: left ? -GAP : layout.width + GAP, channels: [layout.headBottom + GAP] }];
+    const left = card.x < gap;
+    return [{ port: [left ? card.x : card.x + card.w, cy], x: left ? -gap : layout.width + gap, channels: [layout.headBottom + gap] }];
   }
-  return [{ port: [card.x + card.w / 2, card.y + card.h], x: card.x + card.w / 2, channels: [layout.headBottom + GAP] }];
+  return [{ port: [card.x + card.w / 2, card.y + card.h], x: card.x + card.w / 2, channels: [layout.headBottom + gap] }];
 }
 
 const near = (list: number[], to: number) => list.reduce((best, y) => (Math.abs(y - to) < Math.abs(best - to) ? y : best), list[0]);
@@ -84,7 +84,7 @@ export function route(a: End, b: End, layout: Layout): Point[] {
       // Past the row of seats with no task, the outer margin is the only clear way down.
       const through = layout.free && (first - layout.free.y) * (second - layout.free.y) < 0;
       // Only a part's gutter runs clear through the rows.
-      const mid = through ? -GAP : b.kind === "part" ? to.x : from.x;
+      const mid = through ? -layout.gap : b.kind === "part" ? to.x : from.x;
       points.push([mid, first], [mid, second]);
     }
     points.push([to.x, second]);
@@ -93,18 +93,21 @@ export function route(a: End, b: End, layout: Layout): Point[] {
   return points.filter((p, i) => i === 0 || p[0] !== points[i - 1][0] || p[1] !== points[i - 1][1]);
 }
 
-export const pathOf = (points: Point[]) => `M${points.map((p) => p.join(",")).join(" L")}`;
+const CORNER = 6;
 
-/// The point `u` (0 to 1) of the way along the line.
-export function along(points: Point[], u: number): Point {
-  const lengths = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
-  let left = Math.max(0, Math.min(1, u)) * lengths.reduce((s, l) => s + l, 0);
-  for (let i = 0; i < lengths.length; i++) {
-    if (left <= lengths[i] && lengths[i] > 0) {
-      const k = left / lengths[i];
-      return [points[i][0] + (points[i + 1][0] - points[i][0]) * k, points[i][1] + (points[i + 1][1] - points[i][1]) * k];
-    }
-    left -= lengths[i];
-  }
-  return points[points.length - 1];
+/// `from` moved up to `by` towards `to`, never past the middle.
+function towards(from: Point, to: Point, by: number): Point {
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  const k = length === 0 ? 0 : Math.min(by, length / 2) / length;
+  return [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k];
 }
+
+/// The line through `points` with rounded corners.
+export const pathOf = (points: Point[]) =>
+  points
+    .map((p, i) => {
+      if (i === 0) return `M${p}`;
+      if (i === points.length - 1) return `L${p}`;
+      return `L${towards(p, points[i - 1], CORNER)} Q${p} ${towards(p, points[i + 1], CORNER)}`;
+    })
+    .join(" ");

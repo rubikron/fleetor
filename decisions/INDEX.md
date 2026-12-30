@@ -351,7 +351,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-466](D-466.md) | WP-44 | amended by D-467 | the Feed's cards, inbox and composer share the column's edges, cards sit on the row surface and Send is filled like the chat's; the limits line is sans; Suspend names its seat |
 | [D-470](D-470.md) | launch | alive | the task page never breaks text per character: head buttons wrap under a 20rem title, a criterion's side column fits its text, a centre under 36rem stacks the facts under the main column |
 | [D-471](D-471.md) | launch | alive | Tasks and Scoreboard carry no glyphs, markers or dashed boxes: Scoreboard Time is segmented and Repo a dropdown, empty states and failed exits are plain, task status a coloured word, criteria prose sans |
-| [D-483](D-483.md) | launch | amended by D-506 | the app matches the D-309 prototype to the pixel: docs/notes/design/prototype.html at e2fedc4 is the standard for layout, spacing, type and colour |
+| [D-483](D-483.md) | launch | amended by D-506, D-514 | the app matches the D-309 prototype to the pixel: docs/notes/design/prototype.html at e2fedc4 is the standard for layout, spacing, type and colour |
 | [D-467](D-467.md) | WP-44 | alive | an empty send is grey and a ready one the accent, as the prototype draws it, in the Feed and the chat alike; seat names in the Feed and its inbox are sans like the prototype's Feed rows |
 | [D-468](D-468.md) | launch | alive | a share card's title wraps to a second line before it is cut; the fleet's title beside "Share card" is sans |
 | [D-472](D-472.md) | launch | alive | a worker's sandbox opens its harness binary's link chain under the operator's HOME: the real folder of each link and the binary's install root |
@@ -371,7 +371,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-496](D-496.md) | launch | alive | a worker that disagrees with orch or finds a better way says so at any point; the approach is its call within the order, and an unsettled disagreement goes to the operator |
 | [D-497](D-497.md) | launch | alive | orch proposes a short first split and then holds the operator's intent; workers go deep, reshape the split under the goal and say which part of the end state they serve |
 | [D-498](D-498.md) | launch | amended by D-507 | a fleet has no cap on worker seats; a worker's number is 16 bytes, so numbers never run out (amends D-247, D-329) |
-| [D-499](D-499.md) | launch | alive | a running fleet has a Fleet tab, a Map and a Timeline of who works on which part read from the record, and a worker's question takes a typed answer |
+| [D-499](D-499.md) | launch | amended by D-514 | a running fleet has a Fleet tab, a Map and a Timeline of who works on which part read from the record, and a worker's question takes a typed answer |
 | [D-500](D-500.md) | launch | amended by D-505 | the product is spelled "Fleetor"; the wordmark's capital carries the accent, and the app file, binary and disk image take the name (supersedes D-303's spelling) |
 | [D-501](D-501.md) | launch | alive | a claim is no longer broadcast: the board is the one place to see who is doing what, orch gets a line for each change a worker makes, and workers read it when they need to (amends D-047, D-252, D-322) |
 | [D-502](D-502.md) | launch | alive | every Markdown file the app shows is edited where it is read: a formatted page you click into and type in, saved by itself and only if the file is still what you started from |

@@ -58,7 +58,7 @@ const cardIn = (r: Box, n: number): Box => ({ x: r.x + 10, y: r.y + 40 + n * 50,
 const end = (i: number, row: number, n = 0): End => ({ kind: "part", region: region(i, row), card: cardIn(region(i, row), n) });
 const you: End = { kind: "head", card: { x: 0, y: 0, w: 100, h: 60 } };
 const orch: End = { kind: "head", card: { x: 140, y: 0, w: 180, h: 60 } };
-const layout = { partsTop: 100, headBottom: 80, width: 628 };
+const layout = { gap: 7, headBottom: 80, width: 628 };
 const cards: End[] = [end(0, 0), end(0, 0, 1), end(1, 0), end(2, 0), end(0, 1), end(2, 1), you, orch];
 const inside = (b: Box, [x1, y1]: Point, [x2, y2]: Point) =>
   Math.max(x1, x2) > b.x + 1 && Math.min(x1, x2) < b.x + b.w - 1 && Math.max(y1, y2) > b.y + 1 && Math.min(y1, y2) < b.y + b.h - 1;

@@ -1,20 +1,23 @@
 // The Fleet view's side column (D-499): the messages or what is selected, and the composer.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { sendAsOperator } from "../../fleet/api";
 import { involves, who, type Receipt, type Select, type ViewMsg, type ViewState } from "../../fleet/view/model";
 import { ORCH, type PaneId } from "../../fleet/types";
 import { clock, type ViewProps } from "./shared";
+import { useMotion } from "./useMotion";
 
 /// A thread this long is read in the Feed.
 const MAX_THREAD = 100;
 
-function Thread({ st, msgs, onPick }: { st: ViewState; msgs: ViewMsg[]; onPick: ViewProps["onPick"] }) {
+function Thread({ st, msgs, reduced, onPick }: { st: ViewState; msgs: ViewMsg[]; reduced: boolean; onPick: ViewProps["onPick"] }) {
+  const list = useRef<HTMLDivElement>(null);
+  useMotion(list, reduced);
   if (msgs.length === 0) return <p className="fl-mute">No messages yet.</p>;
   return (
-    <div className="fl-thread">
+    <div className="fl-thread" ref={list}>
       {msgs.map((m) => (
-        <button key={m.id} type="button" className="fl-mrow" onClick={() => onPick("thread", m.thread)}>
+        <button key={m.id} type="button" className="fl-mrow" data-flip={m.id} onClick={() => onPick("thread", m.thread)}>
           <span className="mh">
             {who(m.from)} to {who(m.to)}
             {m.refused && ", not delivered"}
@@ -58,9 +61,10 @@ export function useComposer() {
   };
 }
 
-export function SidePane({ st, select, onPick, onClose, draft }: {
+export function SidePane({ st, select, reduced, onPick, onClose, draft }: {
   st: ViewState;
   select: Select;
+  reduced: boolean;
   onPick: ViewProps["onPick"];
   onClose: () => void;
   draft: ReturnType<typeof useComposer>;
@@ -85,9 +89,9 @@ export function SidePane({ st, select, onPick, onClose, draft }: {
     }
   };
 
-  const threadOf = (test: (m: ViewMsg) => boolean) => <Thread st={st} msgs={st.msgs.filter(test).slice(-MAX_THREAD)} onPick={onPick} />;
+  const threadOf = (test: (m: ViewMsg) => boolean) => <Thread st={st} msgs={st.msgs.filter(test).slice(-MAX_THREAD)} reduced={reduced} onPick={onPick} />;
   let head = "Messages";
-  let body: React.ReactNode = <Thread st={st} msgs={st.msgs.slice(-12).reverse()} onPick={onPick} />;
+  let body: React.ReactNode = <Thread st={st} msgs={st.msgs.slice(-12).reverse()} reduced={reduced} onPick={onPick} />;
   let open = false;
   if (select?.type === "seat" && st.seats[select.id]) {
     const seat = st.seats[select.id];

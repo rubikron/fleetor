@@ -104,7 +104,6 @@ export function FleetView({ data, live, needs }: { data: Prepared; live: LiveRea
     [composer],
   );
   const view: ViewProps = { st, select, unit, reduced, onPick };
-  const clockNow = useCallback(() => (at === null ? Date.now() : at), [at]);
 
   const seek = (next: number) => setAt(next >= end - 500 ? null : next);
   const seconds = Math.ceil(length / 500) / 2;
@@ -202,7 +201,7 @@ export function FleetView({ data, live, needs }: { data: Prepared; live: LiveRea
             {!st.anyTask ? (
               <p className="fl-before">Once orch posts the first task, the goal’s parts and the workers on them appear here.</p>
             ) : draft === "map" ? (
-              <MapView view={view} zoom={mapZoom} onZoom={setMapZoom} now={clockNow} />
+              <MapView view={view} zoom={mapZoom} onZoom={setMapZoom} />
             ) : (
               <TimelineView view={view} zoom={timeZoom} onZoom={setTimeZoom} whole={whole} onWhole={(w) => {
                 setWhole(w);
@@ -210,7 +209,7 @@ export function FleetView({ data, live, needs }: { data: Prepared; live: LiveRea
               }} length={length} rate={rate} />
             )}
           </div>
-          <SidePane st={st} select={select} onPick={onPick} onClose={() => setSelect(null)} draft={composer} />
+          <SidePane st={st} select={select} reduced={reduced} onPick={onPick} onClose={() => setSelect(null)} draft={composer} />
         </div>
       </div>
     </section>
