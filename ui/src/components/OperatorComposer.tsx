@@ -12,6 +12,7 @@
 //  3. **It logs a message, not keystrokes.** Typing into a terminal stays what
 //     it was — raw, unlogged, and none of this file's business.
 
+import { MessageBox } from "../ui/MessageBox";
 import { useEffect, useMemo, useState } from "react";
 import { sendAsOperator } from "../fleet/api";
 import { useDraft } from "../fleet/composerDraft";
@@ -124,7 +125,7 @@ export function OperatorComposer({ replyTo, fixedTarget, roster = ROSTER }: Oper
         ))}
       </select>
       )}
-      <input
+      <MessageBox
         className="composer__input"
         value={text}
         placeholder={
@@ -132,16 +133,8 @@ export function OperatorComposer({ replyTo, fixedTarget, roster = ROSTER }: Oper
             ? `message ${fixedTarget} — it lands in the pane and in the log`
             : "Message the fleet"
         }
-        onChange={(e) => setText(e.target.value)}
-        // Enter is the gesture for a single-line box; ⌘/Ctrl+Enter is the one a
-        // model-shaped habit reaches for. Both do the same thing, so neither is
-        // a surprise.
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            void send();
-          }
-        }}
+        onText={setText}
+        onSend={() => void send()}
       />
       <button className="composer__send" type="submit" disabled={busy || !text.trim()}>
         {busy ? "Sending…" : "Send"}

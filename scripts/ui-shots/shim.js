@@ -215,7 +215,10 @@ document.addEventListener("DOMContentLoaded", () => {
       return null;
     },
     pty_colors: () => null,
-    pty_write: () => null,
+    pty_write: (a) => {
+      (window.__calls ||= []).push(["pty", a.pane, a.data]);
+      return null;
+    },
     pty_resize: () => null,
     pty_kill: () => null,
     // `stopfail=1`: Stop fails with the backend's reason (D-461).
@@ -403,6 +406,15 @@ document.addEventListener("DOMContentLoaded", () => {
     let order = q.get("order") === "draft"
       ? { status: "drafting", draft: 1, drafted_at: fx.now, approved: null, intent: { purpose: "Guest checkout", end_state: "A shopper buys without an account." }, body: { check: "npm run test:checkout", blocks: [] }, standing_orders: [], amendments: [] }
       : { status: "approved", draft: 1, drafted_at: run.start, approved: { draft: 1, at: run.start }, intent: { purpose: run.title, end_state: run.title }, body: { blocks: [] }, standing_orders: [], amendments: [] };
+    // `order=later`: no order until the page calls `window.__draftOrder()`, as orch's first draft does.
+    if (q.get("order") === "later") {
+      const later = { ...order, status: "drafting", approved: null };
+      order = { ...order, status: "none", draft: null, drafted_at: null, approved: null, intent: {} };
+      window.__draftOrder = () => {
+        order = { ...later, drafted_at: fx.now };
+        emit("fleet://event", { seq: ++seq, type: "order-drafted" });
+      };
+    }
     Object.assign(answers, {
       fleet_config: () => ({ ...fx.config, target: run.project, target_path: path }),
       runs_list: () => (launched ? [{ ...fx.runs.find((r) => r.state === "running"), label: run.title, target: path, started_ms: run.start }] : fx.runs.filter((r) => r.state !== "running")),

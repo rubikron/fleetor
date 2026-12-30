@@ -14,6 +14,7 @@
 // flusher — is gone with the headless fleet, and delivery now goes straight from
 // the hub to the pty with nothing in between (D-034).
 
+import { terminalKey } from "../ui/terminalKeys";
 import { useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -205,8 +206,19 @@ export function TerminalPane({
     // A rejected write must be visible. Both call sites used to be bare
     // `void invoke(...)`, so a failure vanished into an unhandled promise — no
     // event, no log, no console.
-    const onData = term.onData((data) => {
+    const type = (data: string) => {
       void writePane(pane, data).catch((e) => term.write(`\r\n${DIM}[input refused: ${e}]${RESET}\r\n`));
+    };
+    const onData = term.onData(type);
+    term.attachCustomKeyEventHandler((e) => {
+      const data = terminalKey(e);
+      if (data === null) return true;
+      e.preventDefault();
+      if (e.type === "keydown") {
+        term.scrollToBottom();
+        type(data);
+      }
+      return false;
     });
     const onResize = term.onResize(({ rows, cols }) => void resizePane(pane, rows, cols).catch(() => {}));
 

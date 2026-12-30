@@ -43,7 +43,7 @@
 .fl-view { min-width: 0; }
 .fl-before { color: var(--fg-dim); font-size: calc(14rem / 18); }
 
-.fl-insp { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: calc(8rem / 18); background: var(--panel); contain: size; min-height: calc(560rem / 18); position: sticky; top: 0; max-height: calc(100vh - calc(100rem / 18)); }
+.fl-insp { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: calc(8rem / 18); background: var(--panel); contain: size; min-height: calc(560rem / 18); position: sticky; top: 0; max-height: calc(100vh - calc(250rem / 18)); }
 .fl-insp .ihead { display: flex; align-items: center; justify-content: space-between; gap: calc(8rem / 18); min-height: calc(var(--h) + calc(16rem / 18)); padding: calc(8rem / 18) calc(12rem / 18); border-bottom: 1px solid var(--border); }
 .fl-insp .ihead h3 { font-size: calc(14rem / 18); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fl-insp .ihead > span { font-size: calc(12rem / 18); }
@@ -63,7 +63,7 @@
 .fl-mrow .mh { display: flex; justify-content: space-between; gap: calc(8rem / 18); color: var(--fg-dim); font-size: calc(12rem / 18); }
 .fl-compose { display: grid; grid-template-columns: auto 1fr; gap: calc(6rem / 18); align-items: center; padding: calc(10rem / 18) calc(12rem / 18); border-top: 1px solid var(--border); }
 .fl-compose label { color: var(--fg-dim); }
-.fl-compose input { grid-column: 1 / -1; min-width: 0; width: 100%; }
+.fl-compose textarea.fl-ctl { grid-column: 1 / -1; min-width: 0; width: 100%; height: auto; min-height: var(--h); padding: calc(4rem / 18) calc(10rem / 18); box-sizing: border-box; resize: none; white-space: pre-wrap; background: var(--field); cursor: text; font: inherit; color: inherit; }
 .fl-compose button, .fl-compose .act-result { grid-column: 1 / -1; }
 .fleetview .fl-said { display: block; width: 100%; font-size: calc(12rem / 18); line-height: 1.4; overflow-wrap: anywhere; }
 .fl-said b { display: block; font-weight: 600; font-size: calc(11rem / 18); color: var(--fg-dim); }

@@ -5,6 +5,7 @@ import { sendAsOperator } from "../../fleet/api";
 import { involves, who, type Receipt, type Select, type ViewMsg, type ViewState } from "../../fleet/view/model";
 import { ORCH, type PaneId } from "../../fleet/types";
 import { clock, type ViewProps } from "./shared";
+import { MessageBox } from "../../ui/MessageBox";
 import { useMotion } from "./useMotion";
 
 /// A thread this long is read in the Feed.
@@ -191,13 +192,13 @@ export function SidePane({ st, select, reduced, onPick, onClose, draft }: {
             </option>
           ))}
         </select>
-        <input
+        <MessageBox
           className="fl-ctl"
           aria-label="Your message"
           placeholder={`Message ${to}`}
-          autoComplete="off"
           value={draft.text}
-          onChange={(e) => draft.setText(e.target.value)}
+          onText={draft.setText}
+          onSend={() => void send()}
         />
         <button type="submit" className="fl-ctl" disabled={busy}>
           {busy ? "Sending…" : "Send"}

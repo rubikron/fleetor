@@ -295,7 +295,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-347](D-347.md) | WP-42 | amended by D-349 | the worktree viewer runs no scripts: agent HTML renders in `sandbox=""` with a no-network CSP, so diagrams are static HTML, CSS and inline SVG (amends D-264) |
 | [D-348](D-348.md) | WP-42 | alive | a pending amendment is an `amend:<n>` needs-you item; picking Accept or Reject there decides it through the hub and pre-fills the message to orch, which the operator sends |
 | [D-349](D-349.md) | WP-42 | alive | the viewer drops every link out of agent HTML except in-page anchors, because a clicked link navigates the sandboxed frame past its CSP (amends D-347) |
-| [D-350](D-350.md) | WP-42 | alive | while an amendment from orch is pending, the right panel is the order again, with its diff and Accept or Reject; the needs-you strip shows a prompt item's choices when it carries them |
+| [D-350](D-350.md) | WP-42 | amended by D-517 | while an amendment from orch is pending, the right panel is the order again, with its diff and Accept or Reject; the needs-you strip shows a prompt item's choices when it carries them |
 | [D-360](D-360.md) | WP-43 | amended by D-484 | the first screen is a folder and Start; the goal is the operator's first message in orch's chat (amends D-250) |
 | [D-361](D-361.md) | WP-43 | alive | no scout mode: workers start with write access in their own worktrees; approval changes no permissions (amends D-250) |
 | [D-362](D-362.md) | WP-43 | alive | every fleet lives in a fleetor-owned clone under ~/.fleetor/projects; the operator's folder is untouched until landing |
@@ -364,8 +364,8 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-489](D-489.md) | launch | alive | a terminal's text is white in the dark theme and full ink in the light one, not the dim grey |
 | [D-490](D-490.md) | launch | alive | clicking anywhere on an old fleet's row reopens it, on Home and All fleets |
 | [D-491](D-491.md) | launch | alive | a launch leaves the window's thread and shows its steps; the harness check runs at app open, all harnesses at once |
-| [D-492](D-492.md) | launch | alive | a run has no time limit by default; one applies only when the operator or an approved order sets it |
-| [D-493](D-493.md) | launch | amended by D-502 | a new HTML or Markdown file opens beside the chat of the seat that wrote it, without a click |
+| [D-492](D-492.md) | launch | superseded by D-510 | a run has no time limit by default; one applies only when the operator or an approved order sets it |
+| [D-493](D-493.md) | launch | amended by D-502, D-517 | a new HTML or Markdown file opens beside the chat of the seat that wrote it, without a click |
 | [D-494](D-494.md) | launch | alive | a document can fill the app or open in a window of its own, any number at once, and the side panel drags as wide as the window allows |
 | [D-495](D-495.md) | launch | alive | the Scoreboard opens with the current run's tokens, by seat and summed over every harness |
 | [D-496](D-496.md) | launch | alive | a worker that disagrees with orch or finds a better way says so at any point; the approach is its call within the order, and an unsettled disagreement goes to the operator |
@@ -381,4 +381,12 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-506](D-506.md) | launch | alive | the app's wordmark is drawn in square blocks, as on the website, with no accent |
 | [D-507](D-507.md) | launch | alive | orch picks each worker's harness and model: the first set is approved with the order, workers added mid-run (in batches) need no approval, and a new fleet starts with one worker |
 | [D-508](D-508.md) | launch | amended by D-509 | orch moves a worker at its usage limit to another harness or model in place, keeping its worktree, branch and tasks, with a handover fleetor writes |
-| [D-509](D-509.md) | launch | alive | the usage-limit move as built: the handover rides in the new brief, the `fleet` command tells orch of a limit, and a harness that reports none is moved on orch's word |
+| [D-509](D-509.md) | launch | amended by D-513 | the usage-limit move as built: the handover rides in the new brief, the `fleet` command tells orch of a limit, and a harness that reports none is moved on orch's word |
+| [D-510](D-510.md) | launch | alive | a run has no limits of its own; only a used-up plan stops a seat |
+| [D-511](D-511.md) | launch | alive | pop-ups that would cut a seat off are turned off at launch on every seat, orch included |
+| [D-512](D-512.md) | launch | alive | workers merge their own finished work with `fleet merge`, which the app runs one at a time; they check each other's work when it matters, and nobody has to approve it |
+| [D-513](D-513.md) | launch | alive | fleetor tells orch when a worker's plan runs out and when it resets; it is the one message fleetor sends by itself |
+| [D-514](D-514.md) | launch | alive | the Map moves on springs: cards, parts and frames slide from wherever they are, and message lines grow from sender to receiver in the accent |
+| [D-515](D-515.md) | launch | amended by D-516 | workers settle questions inside the fleet; only orch asks the operator, and only when the approved order is at stake |
+| [D-516](D-516.md) | launch | alive | asks and pop-ups share one number series per fleet, and the run's log keeps both, with refused asks, starting instructions and plan usage |
+| [D-517](D-517.md) | launch | alive | Option and Cmd with the arrows move by word and line, Shift+Enter adds a line, and the order opens when it waits on the operator |

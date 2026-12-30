@@ -1951,6 +1951,8 @@ button.homepage__run:disabled { cursor: default; }
 .composer__input {
   flex: 1 1 12rem;
   min-width: 0;
+  resize: none;
+  font-family: inherit;
 }
 .composer__input::placeholder { color: var(--fg-mute); }
 /* a composer shows focus as an ink border on its own box, never a ring */

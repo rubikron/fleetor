@@ -492,13 +492,14 @@ export function App() {
   };
 
   const running = runs.runs.find((r) => r.state === "running");
-  const orderState = useOrder(stop, running?.id, () => {
+  const revealOrder = () => {
     setView("fleet");
     showTab(null);
     setFleetTab(false);
     setPanelTab("order");
     setFrame({ rpOff: false });
-  });
+  };
+  const orderState = useOrder(stop, running?.id, revealOrder);
   const order = orderState.order;
   // The right panel is the order until it is approved, then the overview; a pending amendment brings it back (D-350).
   const showOrder =
@@ -532,9 +533,17 @@ export function App() {
   const onFleetTab = fleetTab && view === "fleet" && started && !launching && !shownDoc;
   const docsPane = started && !launching && view === "fleet" && !shownDoc && !stopAsk && !onFleetTab && !off.has(selectedPane) ? selectedPane : null;
   const docs = useDocs(docsPane);
+  // The order waits on the operator: its first draft, or a change orch proposes.
+  const orderWaits =
+    !started || order === null
+      ? null
+      : order.status === "drafting" && order.draft !== null
+        ? "draft"
+        : (order.amendments.find((a) => a.status === "pending")?.n ?? null);
   useNewDoc(running?.id, docsPane, docs.files, (doc) => {
     setOpenDoc(doc);
-    setPanelTab("files");
+    // orch writes its draft to a file first; that file must not cover the order.
+    if (orderWaits === null) setPanelTab("files");
     setFrame({ rpOff: false });
   });
   const runId = running?.id;
@@ -554,6 +563,18 @@ export function App() {
   useEffect(() => {
     setPanelTab((t) => (showOrder ? "order" : t === "order" ? "overview" : t));
   }, [showOrder]);
+  // Each time it starts waiting, the order opens wherever the operator is, once (D-517).
+  // Text half typed in another field keeps its place: only the panel turns to the order.
+  useEffect(() => {
+    if (orderWaits === null || pastRun) return;
+    const field = document.activeElement;
+    const typing = (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) && !field.closest(".xterm") && field.value !== "";
+    if (!typing) revealOrder();
+    else {
+      setPanelTab("order");
+      setFrame({ rpOff: false });
+    }
+  }, [orderWaits, pastRun]);
   const askStop = () => {
     setStopAsk(true);
     setFleetTab(false);
