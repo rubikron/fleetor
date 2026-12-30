@@ -494,6 +494,32 @@ export type FleetEvent =
   | { seq: number; type: "seat-resumed"; pane: PaneId; by: PaneId }
   /// A worker at its usage limit went on as something else, `harness/model` (D-508).
   | { seq: number; type: "seat-moved"; pane: PaneId; by: PaneId; reason: string; from: string; to: string }
+  /// Orch's numbered question to the operator, and what became of it (D-516).
+  | {
+      seq: number;
+      type: "ask-opened";
+      n: number;
+      at: number;
+      question: string;
+      order: string;
+      holds?: number[];
+      options?: string[];
+      recommend?: string;
+    }
+  | { seq: number; type: "ask-answered"; n: number; at: number; answer: string; accepted: boolean; detail?: string }
+  | { seq: number; type: "ask-done"; n: number; at: number; by: PaneId; settled?: string }
+  | { seq: number; type: "ask-dismissed"; n: number; at: number }
+  | { seq: number; type: "ask-refused"; from: PaneId; at: number; text: string }
+  | { seq: number; type: "pop-up-opened"; n: number; at: number; pane: PaneId; harness: string; dialog: string; subject?: string }
+  | { seq: number; type: "pop-up-closed"; n: number; at: number; pane: PaneId; subject?: string }
+  | {
+      seq: number;
+      type: "plan-usage";
+      harness: string;
+      plan: string | null;
+      windows: { label: string; used_percent: number; resets_at_ms: number | null }[];
+      reached: boolean;
+    }
   | { seq: number; type: "notice"; level: NoticeLevel; text: string };
 
 /// **What a pane was actually placed as**, folded out of its spawn event (#50,

@@ -61,13 +61,14 @@ import { useRunMessages } from "./fleet/runFeed";
 import { OrderPanel } from "./order/OrderPanel";
 import { useOrder } from "./order/useOrder";
 import { useNow } from "./components/TaskBoard";
-import { moveRequest, planItems, useNeedsYou, type NeedsYouItem } from "./fleet/needsYou";
+import { askNumber, moveRequest, planItems, useNeedsYou, type NeedsYouItem } from "./fleet/needsYou";
 import { setDraft } from "./fleet/composerDraft";
 import { replayBoard } from "./fleet/board";
 import { stageSteps, useStageGit } from "./fleet/stages";
 import { DocHeadSlot, Sheet, SheetsProvider, useEscapeToPop, useSheetStack, type DocTab, type SheetEntry, type SheetView } from "./shell/sheets";
 import {
   killPane,
+  answerAsk,
   resolveNeedsYou,
   seatOp,
   sendAsOperator,
@@ -405,7 +406,7 @@ export function App() {
   const git = useStageGit(board, undefined, started && view === "fleet");
   const usage = usePlanUsage(started);
   const plans = useMemo(() => planItems(usage, fleet.panes, seats), [usage, fleet.panes, seats]);
-  const { items: needs, loaded: needsLoaded, error: needsError } = useNeedsYou(fleet.ready && started, attention.map, fleet.messages, plans);
+  const { items: needs, loaded: needsLoaded, error: needsError } = useNeedsYou(fleet.ready && started, attention.map, fleet.messages, fleet.marks, plans);
   // Each row's action state, and rows just resolved with their result (D-461).
   const [rowFeedback, setRowFeedback] = useState<Record<string, RowFeedback>>({});
   const [resolvedRows, setResolvedRows] = useState<{ item: NeedsYouItem; text: string }[]>([]);
@@ -447,7 +448,8 @@ export function App() {
       setResolvedRows([]);
       feedRow(item.key, { busy: label });
       // The hub answers with nothing but success or its refusal: the line says so.
-      resolveNeedsYou(item.key, choice)
+      const ask = askNumber(item);
+      (ask === null ? resolveNeedsYou(item.key, choice) : answerAsk(ask, choice))
         .then(() => {
           feedRow(item.key, undefined);
           showResolved(item, `${label} · recorded`);

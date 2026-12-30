@@ -52,14 +52,15 @@ fn logged_items_come_first_newest_first_then_prompts_then_panes() {
         [
             "limit:spend",
             "kill:7",
+            "ask:13",
+            "ask:12",
             "prompt:7",
-            "prompt:6",
             "pane:worker-2",
             "pane:worker-4",
             "pane:worker-6",
             "pane:worker-7"
         ],
-        "worker-3's prompt was answered at seq 5 and must be gone"
+        "ask 14 and worker-3's prompt were answered and must be gone; orch's plain message is no ask"
     );
 }
 
@@ -91,7 +92,9 @@ fn each_item_offers_its_own_actions() {
         strip.contains("orch asks") && strip.contains("Keep the v1 API as a shim, or break it?"),
         "{strip}"
     );
-    assert!(!strip.contains("The order says"), "a prompt shows only its first line:\n{strip}");
+    assert!(strip.contains("#12: Keep the v1") && strip.contains(">Keep the shim<"), "{strip}");
+    assert_eq!(strip.matches(">Reply<").count(), 1, "an ask is answered by number:\n{strip}");
+    assert!(!strip.contains("A second line"), "a prompt shows only its first line:\n{strip}");
     assert!(
         strip.contains("usage limit, resets 22:30"),
         "a pane item lost the transcript's words:\n{strip}"

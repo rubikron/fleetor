@@ -74,7 +74,7 @@ export interface FleetView {
   commands: CommandEvent[];
   /// Legacy run-log task events; only a reopened pre-D-100 run has any.
   tasks: TaskEvent[];
-  /// Seat, order and handoff events, unbounded: the Fleet view replays them (D-499).
+  /// Seat, order, ask and handoff events, unbounded: the Fleet view replays them (D-499).
   marks: FleetEvent[];
   /// Every chain entry in the task store being shown, oldest first.
   chain: ChainEvent[];
@@ -130,7 +130,7 @@ function asFailure(e: unknown): LaunchFailure {
 }
 
 const MAX_FEED = 300;
-const isMark = (e: FleetEvent) => e.type.startsWith("seat-") || e.type === "handoff" || (e.type as string).startsWith("order-");
+const isMark = (e: FleetEvent) => e.type.startsWith("seat-") || e.type.startsWith("ask-") || e.type === "handoff" || (e.type as string).startsWith("order-");
 
 export function useFleet(): FleetView {
   const [ready, setReady] = useState(false);
@@ -243,7 +243,8 @@ export function useFleet(): FleetView {
 
   const take = useCallback((event: FleetEvent) => {
     lastRunSeq.current = Math.max(lastRunSeq.current, event.seq);
-    setFeed((f) => [event, ...f].slice(0, MAX_FEED));
+    // Plan usage changes with every turn and has its own readout.
+    if (event.type !== "plan-usage") setFeed((f) => [event, ...f].slice(0, MAX_FEED));
     if (isMessage(event)) setMessages((m) => [event, ...m]);
     if (isMark(event)) setMarks((m) => [...m, event]);
     if (isCommand(event)) setCommands((c) => [event, ...c]);

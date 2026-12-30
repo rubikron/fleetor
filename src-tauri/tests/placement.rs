@@ -1117,7 +1117,7 @@ fn orchs_brief_names_the_integration_worktree_under_its_layout() {
     let brief = &argv[argv.iter().position(|a| a == "--system-prompt").expect("briefed") + 1];
     let expected = bench.layout.integration_worktree(&bench.target, &bench.context.sessions);
     assert!(expected.starts_with(bench.layout.root()));
-    assert!(brief.contains(&format!("I={}\n", expected.display())), "{brief}");
+    assert!(brief.contains(&format!("`{}`", expected.display())), "{brief}");
     let _ = std::fs::remove_dir_all(&bench.root);
 }
 
@@ -1847,5 +1847,8 @@ fn a_moved_workers_handover_reaches_each_harness_after_its_brief() {
             .unwrap_or_else(|| panic!("{name} was not given the handover"));
         let (own, _) = brief.split_once("HANDOVER-MARK").unwrap();
         assert!(own.contains("You are `worker-2`"), "{name}: its own brief comes first");
+        // What the run keeps is what the seat was handed (D-516).
+        let kept = &placed.instructions;
+        assert!(kept.contains("You are `worker-2`") && kept.contains("HANDOVER-MARK"), "{name}");
     }
 }

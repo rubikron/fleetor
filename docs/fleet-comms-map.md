@@ -194,6 +194,12 @@ What it is deliberately not: a message to `operator` (a declaration rendered in 
 
 `fleet merge <task-id>` sends `Op::Merge`. The hub picks the branch: the sender's own for a worker, the task owner's for orch. The app merges it (`src-tauri/src/merge.rs`) on a thread of its own, one merge at a time, and answers with the new commit. A conflict is undone and answered with the files, so the worker resolves it in its own worktree. The hub then puts an `integrated` comment on the task and sends orch one `[board]` line. No worker writes outside its worktree.
 
+## 3g. `fleet ask` — orch's numbered questions (D-516)
+
+`fleet ask` sends `Op::Ask`. `crates/fleetor-server/src/ask.rs` takes the next number, one past the highest any ask or pop-up in the run's log has, and appends `ask-opened`. Nothing is typed. The operator's answer comes in as a command (`fleet_ask`), goes to orch on the path in §1 as `Responded to ask #12: …`, and is logged as `ask-answered` with whether orch's pane took it. `fleet ask done` appends `ask-done`. State is a fold of those rows (`crates/fleetor-core/src/ask.rs`); nothing else stores it.
+
+`src-tauri/src/pop_ups.rs` takes its numbers from the same series for the dialogs seats show. It only looks; `tests/attention_observes_only.rs` holds it to that.
+
 ## 4. The registry — five ptys
 
 One pty per pane, keyed by `PaneId`, all in one registry so `kill_all` and `orphans.rs` reap every one — a separate registry would reopen the leaked-Opus money bug. Three properties matter.

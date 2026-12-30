@@ -815,6 +815,8 @@ pub struct Placed {
     /// Owned, unlike [`Placed::harness`], because it comes off the launch config
     /// rather than out of a static — see `PaneContext`.
     pub model: Option<String>,
+    /// The starting instructions this pane was handed, for the run's record (D-516).
+    pub instructions: String,
     /// **Checkpoint 5's scrub, as data:** the credential names placement removed
     /// from the environment this pane's command inherited (WP-25, C27).
     ///
@@ -996,6 +998,7 @@ fn place_orch(
         gauge: Some(gauge),
         harness: harness.spec(),
         model,
+        instructions: rendered,
         scrubbed: &[],
     })
 }
@@ -1107,6 +1110,8 @@ fn place_worker(
         None,
     )?);
 
+    let instructions = rendered;
+
     // The WP-04 spawn-time "Loadout" counter, from text already in memory.
     let rendered = fleetor_core::brief::render_worker(
         &context.worker_template,
@@ -1167,6 +1172,7 @@ fn place_worker(
         harness: harness.spec(),
         // The gate's pick, or `None` for the vendor's default.
         model: model.map(str::to_string),
+        instructions,
         scrubbed: worker.scrubbed,
     })
 }

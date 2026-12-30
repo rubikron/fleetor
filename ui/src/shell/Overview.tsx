@@ -10,8 +10,8 @@ import type { ContextGaugeMap } from "../fleet/useContextGauge";
 import type { Move } from "../fleet/useFleet";
 import { seatLabel } from "../lib/names";
 import { Tip } from "./Tip";
-import type { NeedsYouItem } from "../fleet/needsYou";
-import { isWorkerQuestion } from "../fleet/answers";
+import { askNumber, type NeedsYouItem } from "../fleet/needsYou";
+import { isQuestion } from "../fleet/answers";
 import { QuestionAnswer } from "../components/QuestionAnswer";
 import {
   OPERATOR,
@@ -41,7 +41,7 @@ export interface NeedsYouActions {
   /// Sends orch the operator's request to move the item's workers (D-508).
   onAskMove: (item: NeedsYouItem) => void;
   onReadHandover: (pane: PaneId) => void;
-  /// A typed answer went to the worker who asked (D-499).
+  /// A typed answer went to the seat that asked (D-499, D-516).
   onAnswered?: (item: NeedsYouItem, answer: string) => void;
 }
 
@@ -78,6 +78,14 @@ export function itemActions(item: NeedsYouItem, act: NeedsYouActions, busy?: str
       </>
     );
   }
+  // An ask is answered by number, here or in its field; a plain reply would leave it open.
+  // Its options are equals, so none is the one Enter presses.
+  if (askNumber(item) !== null)
+    return item.choices.map((c) => (
+      <button key={c.id} type="button" className="btn" data-busy={working(c.label)} onClick={() => act.onResolve(item, c.id)}>
+        {c.label}
+      </button>
+    ));
   if (item.kind === "prompt" && seat && item.choices.length === 0) {
     return (
       <button type="button" className="btn" onClick={() => act.onReply(seat)}>
@@ -206,13 +214,15 @@ export function NeedsYouStrip({ items, actions, notice, act, feedback = {}, reso
             ))}
           {items.map((item, i) => {
             const f = feedback[item.key];
+            // R writes to the seat; an ask is answered in its own field.
+            const seat = askNumber(item) === null ? item.seat : null;
             return (
               <li
                 key={item.key}
                 className={`need${i === 0 ? " need--fresh" : ""}`}
                 tabIndex={-1}
-                data-seat={item.seat ?? undefined}
-                aria-keyshortcuts={item.seat ? "J K Enter R" : "J K Enter"}
+                data-seat={seat ?? undefined}
+                aria-keyshortcuts={seat ? "J K Enter R" : "J K Enter"}
               >
                 <span className="need__body">
                   <Tip text={titleOf(item)}>
@@ -227,7 +237,7 @@ export function NeedsYouStrip({ items, actions, notice, act, feedback = {}, reso
                 <span className="need__acts" aria-busy={f?.busy ? true : undefined}>
                   {f?.busy ? <fieldset className="need__hold" disabled>{itemActions(item, act, f.busy)}</fieldset> : itemActions(item, act)}
                 </span>
-                {isWorkerQuestion(item) && <QuestionAnswer item={item} onAnswered={(a) => act.onAnswered?.(item, a)} />}
+                {isQuestion(item) && <QuestionAnswer item={item} onAnswered={(a) => act.onAnswered?.(item, a)} />}
               </li>
             );
           })}

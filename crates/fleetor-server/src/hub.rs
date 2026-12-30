@@ -28,6 +28,7 @@
 //! anywhere* — which is the one word `accepted` must never be stretched to
 //! cover (Tier 1.5).
 
+use crate::ask::AskSide;
 use crate::order::{OrderPaths, OrderSide};
 use anyhow::{Context, Result};
 use fleetor_core::command::Command;
@@ -159,11 +160,12 @@ impl HubState {
 /// The routing hub. Cheap to clone (everything shared behind `Arc`).
 pub struct Hub {
     state: Arc<HubState>,
-    store: Arc<dyn Store>,
+    pub(crate) store: Arc<dyn Store>,
     app: mpsc::UnboundedSender<AppCommand>,
     tasks: Option<TaskSide>,
     peers: OnceLock<PeerCheck>,
     order: OrderSide,
+    pub(crate) asks: AskSide,
 }
 
 /// Which pane a connecting process belongs to, by what the kernel says about it.
@@ -206,6 +208,7 @@ impl Hub {
             tasks: None,
             peers: OnceLock::new(),
             order: OrderSide::default(),
+            asks: AskSide::default(),
         })
     }
 
@@ -223,6 +226,7 @@ impl Hub {
             tasks: Some(TaskSide { store: tasks, ctx, write: Mutex::new(()) }),
             peers: OnceLock::new(),
             order: OrderSide::default(),
+            asks: AskSide::default(),
         })
     }
 
@@ -328,6 +332,7 @@ impl Hub {
                 self.handoff(from, built, evidence, open, goal)
             }
             Op::Order { action } => self.order(from, action).await,
+            Op::Ask { action } => self.ask(from, action).await,
             Op::Merge { task } => self.merge(from, task).await,
             Op::Roster => self.roster().await,
             Op::Resolve { key, choice } => self.resolve(from, key, choice).await,
@@ -939,7 +944,7 @@ impl Hub {
     /// byte-for-byte what it was for pane↔pane traffic, and
     /// `crates/fleetor-server/tests/pane_messaging.rs` pins that a pane→pane
     /// send is unchanged in the presence of the new name.
-    async fn deliver(&self, msg: Message) -> OpResult {
+    pub(crate) async fn deliver(&self, msg: Message) -> OpResult {
         if !msg.to.has_pty() {
             return self.record(msg);
         }
@@ -1056,7 +1061,7 @@ impl Hub {
     /// the message itself has already been delivered or refused, and failing the
     /// caller's send over a logging problem would make it resend something that
     /// already arrived.
-    fn emit(&self, event: FleetEvent) {
+    pub(crate) fn emit(&self, event: FleetEvent) {
         if let Err(e) = self.store.append_event(&event) {
             eprintln!("hub: could not append {}: {e}", event.kind());
         }

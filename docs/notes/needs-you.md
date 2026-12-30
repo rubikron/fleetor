@@ -37,7 +37,8 @@ The Rust struct mirrors this with serde (`snake_case`, `kind` and `link.to` as t
 | kind | producer | key | source |
 |---|---|---|---|
 | `pane` | S5, from `fleet_attention` | `pane:<seat>` | derived: open while the seat is rate-limited, waiting for permission (D-453), errored or exited |
-| `prompt` | S5, from the message log | `prompt:<seq>` | derived: a seat wrote to the operator and the operator has not written to that seat since |
+| `prompt` | the run's log | `ask:<n>` | derived: orch's numbered ask (D-516), open until the operator answers or dismisses it or orch closes it |
+| `prompt` | S5, from the message log | `prompt:<seq>` | derived: a worker's follow-up question to the operator, with no answer since. Orch's messages raise nothing |
 | `trigger` | S3 | `amend:<n>`, `assumption:<id>` | logged |
 | `trigger` | S2 | `seat:<pane>` | logged |
 | `limit` | S5, from `fleet_plan_usage` | `plan:<harness>` | derived: open while the harness reports its plan limit reached (D-385) |
@@ -84,7 +85,7 @@ Hub side (`fleetor-server`), for producers inside a verb handler such as S3's `a
 
 ## Derived items
 
-Derived items are computed in the UI and never written: `pane` items come from the attention poll, `prompt` items from the message log. They clear when their condition does. Their actions are fixed: `pane` offers Open terminal (and Restart when exited); `prompt` offers Reply, which targets the composer at that seat.
+Derived items are computed in the UI and never written: `pane` items come from the attention poll, `prompt` items from the run's asks and messages. They clear when their condition does. Their actions are fixed: `pane` offers Open terminal (and Restart when exited); `prompt` offers Reply, which targets the composer at that seat; an ask offers its options and a field, which answer by number through `fleet_ask`.
 
 ## Rendering
 

@@ -29,6 +29,7 @@ Use the `fleet` command through Bash:
 - `fleet task list|show|take|overlap|update|comment|tags|release|flag|post` — the shared task board; see below.
 - `fleet done 14 "<check>"` — run your task's check here and record the receipt; see below.
 - `fleet merge 14` — merge your committed work on the task into the fleet's integration branch; see below.
+- `fleet ask` — `orch`'s alone, for asking the operator. Yours are `fleet send 3` and `fleet send orch`.
 - `fleet roster` — who exists and whether they are live.
 - `fleet whoami` — your own pane name.
 

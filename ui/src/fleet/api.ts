@@ -243,6 +243,11 @@ export function resolveNeedsYou(key: string, choice: string, note?: string): Pro
   return invoke("needs_you_resolve", { key, choice, note: note ?? null });
 }
 
+/// The operator's answer to orch's numbered ask (D-516). Rejects when orch's terminal refused it.
+export function answerAsk(n: number, text: string): Promise<void> {
+  return invoke("fleet_ask", { action: { action: "answer", n, text } });
+}
+
 /// The full open list after every change.
 export function onNeedsYou(handler: (open: NeedsYouItem[]) => void): Promise<UnlistenFn> {
   return listen<NeedsYouItem[]>("fleet://needs-you", (e) => handler(e.payload));

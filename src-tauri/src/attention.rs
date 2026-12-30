@@ -64,6 +64,7 @@ pub struct Observed {
     pub exited: bool,
     /// The harness dialog on screen now (D-485).
     pub dialog: Option<&'static str>,
+    pub harness: &'static str,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -208,7 +209,7 @@ mod tests {
     fn signals(last_paint_ms: Option<u64>, exited: bool) -> PaneSignals {
         PaneSignals {
             now_ms: NOW,
-            observed: Observed { last_paint_ms, exited, dialog: None },
+            observed: Observed { last_paint_ms, exited, dialog: None, harness: "claude-code" },
             transcript: None,
             permission: None,
         }

@@ -70,9 +70,9 @@ fn zoom_holds_the_point_it_zooms_around() {
 }
 
 #[test]
-fn only_a_workers_question_takes_a_typed_answer() {
+fn only_an_ask_or_a_workers_question_takes_a_typed_answer() {
     let Some(all) = rendered() else { return };
-    assert_eq!(all["questions"], json!([true, true, false, false]));
+    assert_eq!(all["questions"], json!([true, true, false, false, true]));
     let open = markup(&all, "open");
     assert!(open.contains("placeholder=\"Type your answer\""), "{open}");
     assert!(open.contains("disabled=\"\""), "Send is live on an empty field:\n{open}");
@@ -97,6 +97,9 @@ fn a_typed_answer_goes_word_for_word_and_survives_a_failure() {
     assert_eq!(logged[0][0], "fleet_send");
     assert_eq!(logged[1][0], "needs_you_resolve");
     assert_eq!(logged[1][1]["choice"], "answer");
+    assert_eq!(all["askSent"], "Leave them out");
+    let action = json!({ "action": "answer", "n": 12, "text": "Leave them out" });
+    assert_eq!(all["askCalls"], json!([["fleet_ask", { "action": action }]]));
 }
 
 #[test]

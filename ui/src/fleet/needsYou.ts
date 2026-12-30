@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchNeedsYou, onNeedsYou } from "./api";
 import { needYou } from "../lib/attention";
-import { OPERATOR, ORCH, type AttentionMap, type MessageEvent, type PaneId, type PaneIdentityMap } from "./types";
+import { OPERATOR, ORCH, type AttentionMap, type FleetEvent, type MessageEvent, type PaneId, type PaneIdentityMap } from "./types";
 import type { PlanUsage } from "./api";
 
 export interface Choice {
@@ -96,9 +96,35 @@ export function openAsks<M extends Note>(messages: M[], refused: (m: M) => boole
   return asked;
 }
 
+/// Orch's numbered asks with no answer yet (D-516), newest first.
+export function askItems(events: FleetEvent[]): NeedsYouItem[] {
+  const open = new Map<number, NeedsYouItem>();
+  for (const e of [...events].sort((a, b) => a.seq - b.seq)) {
+    if (e.type === "ask-opened")
+      open.set(e.n, {
+        key: `${ASK}${e.n}`,
+        kind: "prompt",
+        seat: ORCH,
+        text: `#${e.n}: ${e.question}`,
+        choices: (e.options ?? []).map((label) => ({ id: label, label })),
+        raised_ms: e.at,
+        source: "derived",
+      });
+    else if ((e.type === "ask-answered" && e.accepted) || e.type === "ask-done" || e.type === "ask-dismissed") open.delete(e.n);
+  }
+  return [...open.values()].reverse();
+}
+
+const ASK = "ask:";
+
+/// The number of the ask an item is, if it is one.
+export const askNumber = (item: NeedsYouItem): number | null => (item.key.startsWith(ASK) ? Number(item.key.slice(ASK.length)) : null);
+
+/// A worker's follow-up question. What orch sends you is a message; its questions are asks.
 export function promptItems(messages: MessageEvent[]): NeedsYouItem[] {
   const asked = openAsks(messages, (m) => !m.accepted);
   return [...asked.values()]
+    .filter((m) => m.from !== ORCH)
     .sort((a, b) => b.seq - a.seq)
     .map((m) => ({
       key: `prompt:${m.seq}`,
@@ -153,6 +179,7 @@ export function useNeedsYou(
   active: boolean,
   attention: AttentionMap,
   messages: MessageEvent[],
+  marks: FleetEvent[],
   plans: NeedsYouItem[] = [],
 ): { items: NeedsYouItem[]; loaded: boolean; error: string | null } {
   const [logged, setLogged] = useState<NeedsYouItem[]>([]);
@@ -181,8 +208,8 @@ export function useNeedsYou(
     };
   }, [active]);
   const items = useMemo(
-    () => mergeNeedsYou(logged, promptItems(messages), paneItems(attention), plans),
-    [logged, messages, attention, plans],
+    () => mergeNeedsYou(logged, [...askItems(marks), ...promptItems(messages)], paneItems(attention), plans),
+    [logged, messages, marks, attention, plans],
   );
   return { items, loaded, error };
 }

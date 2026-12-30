@@ -12,6 +12,8 @@ fleet broadcast "rebasing onto integration"
 fleet reply "on it"
 fleet cmd self "/compact keep the parser design" --why "task done; the rest is stale"
 fleet order draft order.md
+fleet ask "keep the old invoices?" --order "every invoice exports" --holds 9
+fleet ask done 12 "left out, with a link to support"
 fleet task take 3 --files src/parser/ --approach "extend the list rule"
 fleet done 3 "cargo test -p parser"
 fleet merge 3
@@ -21,7 +23,7 @@ fleet roster
 fleet whoami
 ```
 
-Those are all eleven verbs. A message is typed straight into the target terminal, and you can watch it land.
+Those are all thirteen verbs. A message is typed straight into the target terminal, and you can watch it land.
 
 ## A run, start to finish
 

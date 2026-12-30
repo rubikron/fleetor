@@ -18,6 +18,7 @@
 //! is that nothing reads it back to decide anything. Its module doc carries the
 //! tripwire list.
 
+pub mod ask;
 pub mod brief;
 pub mod command;
 pub mod event;
@@ -30,6 +31,7 @@ pub mod needs_you;
 pub mod order;
 pub mod order_page;
 pub mod pane;
+pub mod plan;
 pub mod review;
 pub mod scoreboard;
 pub mod seats;

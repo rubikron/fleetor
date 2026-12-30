@@ -1,11 +1,12 @@
 //! **Attention only looks** (WP-35, D-170; D-110, Tier 1.4).
 //!
-//! `attention.rs` and the recorder, `attention_record.rs`, may not spell any way to put bytes on a pty or to ask the hub
+//! `attention.rs`, the recorder `attention_record.rs` and the pop-up watcher `pop_ups.rs` may not spell any way to put bytes on a pty or to ask the hub
 //! to deliver, and nothing on the message path may name it.
 
 use std::path::{Path, PathBuf};
 
-const ATTENTION: [&str; 2] = ["src-tauri/src/attention.rs", "src-tauri/src/attention_record.rs"];
+const ATTENTION: [&str; 3] =
+    ["src-tauri/src/attention.rs", "src-tauri/src/attention_record.rs", "src-tauri/src/pop_ups.rs"];
 const MESSAGE_PATH: [&str; 2] = ["src-tauri/src/deliver.rs", "crates/fleetor-server/src/hub.rs"];
 const WRITE_NEEDLES: [&str; 9] = [
     "write_paste(",

@@ -57,7 +57,8 @@ Say what you verified and what you only believe; never present an unverified cla
 
 Use the `fleet` command through Bash. It writes straight into the target terminal, so a message lands while the other agent is mid-work:
 
-- `fleet send <pane> "<text>"` — one pane. Example: `fleet send 2 "the parser task needs the grammar note from 16 first"`. `fleet send operator "…"` reaches the human's inbox.
+- `fleet send <pane> "<text>"` — one pane. Example: `fleet send 2 "the parser task needs the grammar note from 16 first"`. `fleet send operator "…"` reaches the human's inbox: news, not questions.
+- `fleet ask "<question>" --order "<line of the order>"` — ask the operator something that touches the order; `fleet ask done 12 "<what was settled>"` closes it; see below.
 - `fleet broadcast "<text>"` — every other pane at once. Use it sparingly.
 - `fleet reply "<text>"` — answers whoever messaged you last.
 - `fleet cmd <pane|self> "<slash command>" --why "<reason>"` — see below.

@@ -1,6 +1,6 @@
 //! `fleet` — the whole agent-facing surface of a fleetor fleet (D-030).
 //!
-//! Nine verbs, one unix socket, no MCP server. A pane's `claude` runs this
+//! Thirteen verbs, one unix socket, no MCP server. A pane's `claude` runs this
 //! through its Bash tool; the hub writes the message straight into the target
 //! pane's terminal and answers with what actually happened.
 //!
@@ -23,7 +23,7 @@ use clap::{Parser, Subcommand};
 use fleetor_core::pane::{PaneEntry, PaneId};
 use fleetor_core::seats::SeatPick;
 use fleetor_core::task::{Kind, TaskRecord, TaskStatus, TASK_STATUSES};
-use fleetor_core::wire::{Hello, Op, OpResult, OrderAction, SeatAction, TaskAction};
+use fleetor_core::wire::{AskAction, Hello, Op, OpResult, OrderAction, SeatAction, TaskAction};
 use fleetor_ipc::{Client, UnixTransport};
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -97,6 +97,27 @@ enum Command {
         /// Why you decided to send it — a sentence, not the command restated.
         #[arg(long, required = true)]
         why: String,
+    },
+    /// orch asks the operator a numbered question that touches the order (D-516), and
+    /// closes it: `fleet ask done 12 "<what was settled>"`.
+    #[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
+    Ask {
+        #[command(subcommand)]
+        action: Option<AskCmd>,
+        #[arg(required = true, num_args = 1..)]
+        question: Vec<String>,
+        /// The line of the order it touches.
+        #[arg(long, required = true, value_name = "LINE")]
+        order: Option<String>,
+        /// A task that waits for the answer, by number. Repeatable.
+        #[arg(long, value_delimiter = ',', value_name = "NUMBER")]
+        holds: Vec<String>,
+        /// An answer the operator can pick. Repeatable.
+        #[arg(long = "option", value_name = "ANSWER")]
+        options: Vec<String>,
+        /// The answer you would pick, and why.
+        #[arg(long)]
+        recommend: Option<String>,
     },
     /// Goals and tasks: open, list, show and update them (D-100).
     ///
@@ -175,6 +196,18 @@ enum Command {
     Resolve { key: String, choice: String },
     /// Your own pane name.
     Whoami,
+}
+
+#[derive(Subcommand)]
+enum AskCmd {
+    /// Close an ask once its answer is acted on.
+    Done {
+        #[arg(value_name = "NUMBER")]
+        ask: String,
+        /// What was settled.
+        #[arg(required = true, trailing_var_arg = true)]
+        settled: Vec<String>,
+    },
 }
 
 /// What `fleet order` does.
@@ -505,6 +538,21 @@ fn run() -> Result<ExitCode> {
         Command::Cmd { pane, command, why } => {
             Op::Cmd { to: target(&pane)?, command: join(command), why }
         }
+        Command::Ask { action: Some(AskCmd::Done { ask, settled }), .. } => {
+            let n = ask.trim().trim_start_matches('#').parse().map_err(|_| {
+                anyhow::anyhow!("`fleet ask done` takes an ask's number like 12, not {ask:?}")
+            })?;
+            Op::Ask { action: AskAction::Done { n, settled: Some(join(settled)) } }
+        }
+        Command::Ask { action: None, question, order, holds, options, recommend } => Op::Ask {
+            action: AskAction::Open {
+                question: join(question),
+                order: order.unwrap_or_default(),
+                holds: holds.iter().map(|t| number(t, "--holds")).collect::<Result<_>>()?,
+                options,
+                recommend,
+            },
+        },
         Command::Task { action } => Op::Task { action: task_action(action)? },
         // The check runs *before* the connection is opened — a receipt describes
         // something that already happened, and a socket held open for the length
@@ -1274,6 +1322,39 @@ mod tests {
             .map(|c| c.get_name().to_string())
             .collect();
         assert_eq!(names, fleetor_core::brief::VERBS.to_vec());
+    }
+
+    #[test]
+    fn an_ask_names_its_line_of_the_order_and_done_names_its_number() {
+        let cli = Cli::try_parse_from([
+            "fleet",
+            "ask",
+            "keep the old invoices?",
+            "--order",
+            "every invoice exports",
+            "--holds",
+            "9",
+            "--option",
+            "leave them out",
+            "--option",
+            "keep them",
+            "--recommend",
+            "leave them out",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Ask { action: None, ref holds, ref options, .. }
+                if holds == &["9"] && options.len() == 2
+        ));
+        assert!(Cli::try_parse_from(["fleet", "ask", "keep them?"]).is_err(), "no --order");
+        let cli = Cli::try_parse_from(["fleet", "ask", "done", "12", "left", "out"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Ask { action: Some(AskCmd::Done { ref ask, ref settled }), .. }
+                if ask == "12" && settled.len() == 2
+        ));
+        assert!(Cli::try_parse_from(["fleet", "ask", "done", "12"]).is_err(), "no settlement");
     }
 
     /// The operator's order acts parse for the test runner but are never taught (D-346).

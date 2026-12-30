@@ -3,9 +3,9 @@
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { NeedsYouStrip, SeatRows, type NeedsYouActions } from "../../../ui/src/shell/Overview";
-import { mergeNeedsYou, moveRequest, paneItems, planItems, promptItems, type NeedsYouItem } from "../../../ui/src/fleet/needsYou";
+import { askItems, mergeNeedsYou, moveRequest, paneItems, planItems, promptItems, type NeedsYouItem } from "../../../ui/src/fleet/needsYou";
 import type { TaskRecord } from "../../../ui/src/fleet/board";
-import type { Attention, AttentionMap, MessageEvent } from "../../../ui/src/fleet/types";
+import type { Attention, AttentionMap, FleetEvent, MessageEvent } from "../../../ui/src/fleet/types";
 
 const noop = () => {};
 const act: NeedsYouActions = { onOpenSeat: noop, onRestart: noop, onReply: noop, onOpenTask: noop, onResolve: noop, onAskMove: noop, onReadHandover: noop };
@@ -36,8 +36,16 @@ const MESSAGES: MessageEvent[] = [
   msg(3, "worker-1", "worker-3", "config.rs is mine"),
   msg(4, "worker-3", "operator", "answered already?"),
   msg(5, "operator", "worker-3", "yes"),
-  msg(6, "orch", "operator", "Keep the v1 API as a shim, or break it?\nThe order says no breaking changes."),
-  msg(7, "worker-1", "operator", "not a partner"),
+  msg(6, "orch", "operator", "The parser is merged."),
+  msg(7, "worker-1", "operator", "not a partner\nA second line."),
+];
+const ask = (n: number, question: string, options: string[]) => ({ seq: n, type: "ask-opened", n, at: n, question, order: "no breaking changes", options }) as const;
+const ASKS: FleetEvent[] = [
+  ask(12, "Keep the v1 API as a shim, or break it?", ["Keep the shim"]),
+  ask(13, "Which licence?", []),
+  ask(14, "Ship Windows?", []),
+  { seq: 15, type: "ask-answered", n: 13, at: 15, answer: "MIT", accepted: false },
+  { seq: 16, type: "ask-answered", n: 14, at: 16, answer: "Yes", accepted: true },
 ];
 
 const LIMIT: NeedsYouItem = {
@@ -55,7 +63,7 @@ const LIMIT: NeedsYouItem = {
 };
 const KILL: NeedsYouItem = { key: "kill:7", kind: "trigger", seat: "worker-1", text: "#7 hit its kill criterion", choices: [], raised_ms: 1 };
 
-const items = mergeNeedsYou([KILL, LIMIT], promptItems(MESSAGES), paneItems(ATTENTION));
+const items = mergeNeedsYou([KILL, LIMIT], [...askItems(ASKS), ...promptItems(MESSAGES)], paneItems(ATTENTION));
 const seats = Object.keys(ATTENTION);
 
 const claim = (number: number, owner: string, files: string[]): TaskRecord => ({

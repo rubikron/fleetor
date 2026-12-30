@@ -450,6 +450,18 @@ pub fn record_pane(shell: &Path, pane: &str, harness: &'static HarnessSpec, mode
     }
 }
 
+/// Keep what a seat was handed at this launch, one file per launch (D-516).
+pub fn keep_instructions(shell: &Path, pane: &str, runs: &str, text: &str) -> std::io::Result<()> {
+    let dir = shell.join(INSTRUCTIONS_DIR);
+    private_dir_all(&dir)?;
+    let file = (1..).map(|n| dir.join(format!("{pane}-{n}.md"))).find(|f| !f.exists());
+    let at = fleetor_core::time::now_ms();
+    write_private(
+        &file.expect("a number is free"),
+        format!("<!-- {pane}, running {runs}, launched at {at} -->\n\n{text}"),
+    )
+}
+
 /// Write down the gate's pre-fill for this run (D-248).
 pub fn record_picked(shell: &Path, picked: BTreeMap<String, crate::seat_pick::Pick>) {
     let mut meta = read_live_meta(shell);
@@ -622,6 +634,9 @@ pub fn rotate(shell: &Path, runs: &Path, now_ms: i64) -> Vec<(NoticeLevel, Strin
 /// The order generated from the run log (WP-42), archived beside it.
 pub const ORDER_FILE: &str = "order.md";
 
+/// What each seat was handed at each launch, as `<seat>-<launch>.md` (D-516).
+pub const INSTRUCTIONS_DIR: &str = "starting-instructions";
+
 /// **Stage the live run: the fast, foreground half of archiving** (D-099).
 ///
 /// Moves the log and the run's identity into `_shell/archiving/<id>/`, with
@@ -698,6 +713,7 @@ pub fn stage(
             let _ = std::fs::rename(&from, dir.join(file));
         }
     }
+    let _ = std::fs::rename(shell.join(INSTRUCTIONS_DIR), dir.join(INSTRUCTIONS_DIR));
     let _ = std::fs::remove_file(live_meta(shell));
     (Some(id), notices)
 }
@@ -1098,10 +1114,14 @@ fn write_agent_view(
         "run": record,
         "panes": panes,
         "layout": {
-            "events.json": "the whole event log, one JSON array, oldest first; `seq` and `ts` are the row's own columns",
+            "events.json": "the whole event log, one JSON array, oldest first; `seq` and `ts` are the row's own columns. `ask-*` rows are orch's questions to the operator and `pop-up-*` rows the dialogs seats showed; `n` numbers both in one series, which a reopened run carries on",
             "state.db": "the same log as SQLite — the source of truth events.json is generated from",
             "tasks.json": "the goals and tasks this run touched, each with its whole chain; absent on runs archived before tasks had their own store",
             "transcripts/": TRANSCRIPTS_ARE,
+            "order.md": "the order as it last stood, generated from the log; absent when none was drafted",
+            "attention.jsonl": "each seat's state whenever it changed: working, idle, permission, dialog and so on",
+            "needs-you.jsonl": "what the app raised for the operator and what they picked",
+            "starting-instructions/": "what each seat was handed at each launch, as `<seat>-<launch>.md`; absent on runs archived before these were kept",
             "handovers/": "what a worker moved at its usage limit was told, one file per move; absent when none moved",
             "panes": PANES_ARE,
         },
@@ -2035,6 +2055,39 @@ mod tests {
             !shell.join(crate::needs_you::FILE).exists(),
             "the next run starts with no open items"
         );
+    }
+
+    /// D-516: one file per launch, private, and the manifest names the folder.
+    #[test]
+    fn starting_instructions_are_kept_per_launch_and_archived_with_the_run() {
+        let root = scratch("instructions");
+        let shell = root.join("_shell");
+        begin(
+            &shell,
+            1_800_000_000_000,
+            Path::new("/tmp/logstat"),
+            &SessionsId::new("run-1"),
+            None,
+        );
+        write_live(&shell, &["take the parser"]);
+        for text in ["first brief", "brief and handover"] {
+            keep_instructions(&shell, "worker-2", "codex/gpt-5", text).unwrap();
+        }
+        rotate(&shell, &runs_dir(&root), 0);
+
+        let id = list(&runs_dir(&root))[0].id.clone();
+        let dir = run_dir(&runs_dir(&root), &id).unwrap();
+        let read = |n: u8| {
+            std::fs::read_to_string(dir.join(INSTRUCTIONS_DIR).join(format!("worker-2-{n}.md")))
+                .unwrap()
+        };
+        assert!(read(1).starts_with("<!-- worker-2, running codex/gpt-5, launched at "));
+        assert!(read(1).ends_with("first brief") && read(2).ends_with("brief and handover"));
+        assert!(!shell.join(INSTRUCTIONS_DIR).exists(), "the next run starts its own");
+        let layout = manifest_of(&dir).unwrap()["layout"].clone();
+        for name in ["starting-instructions/", "order.md", "attention.jsonl", "needs-you.jsonl"] {
+            assert!(layout.get(name).is_some(), "the manifest does not say what {name} is");
+        }
     }
 
     #[test]

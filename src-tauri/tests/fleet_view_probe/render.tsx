@@ -6,8 +6,8 @@ import { partsOf } from "../../../ui/src/fleet/view/parts";
 import { prepare, stateAt, type RunInput } from "../../../ui/src/fleet/view/model";
 import { route, type Box, type End, type Point } from "../../../ui/src/fleet/view/routes";
 import { MAP_FIT, TIME_FIT, clampZoom, timeWindow, zoomAt, zoomTime } from "../../../ui/src/fleet/view/zoom";
-import { answerDraft, isWorkerQuestion, sendAnswer, setAnswerText } from "../../../ui/src/fleet/answers";
-import { promptItems, type NeedsYouItem } from "../../../ui/src/fleet/needsYou";
+import { answerDraft, isQuestion, sendAnswer, setAnswerText } from "../../../ui/src/fleet/answers";
+import { askItems, promptItems, type NeedsYouItem } from "../../../ui/src/fleet/needsYou";
 import { QuestionAnswer } from "../../../ui/src/components/QuestionAnswer";
 import { MiniMap, MiniTimeline } from "../../../ui/src/shell/fleet/Mini";
 import type { ChainEvent, ChainEntry, FleetEvent } from "../../../ui/src/fleet/types";
@@ -85,6 +85,8 @@ const question: NeedsYouItem = { key: "prompt:worker-2:2", kind: "prompt", seat:
 const logged: NeedsYouItem = { ...question, key: "assumption:1", kind: "trigger", choices: [{ id: "allow", label: "Allow" }] };
 const limit: NeedsYouItem = { ...question, key: "limit:spend", kind: "limit", seat: null };
 
+const asked: FleetEvent[] = [{ seq: 1, type: "ask-opened", n: 12, at: 1, question: "Keep them?", order: "every invoice exports" }];
+
 const calls: [string, unknown][] = [];
 let outcome = "undelivered";
 (globalThis as any).window = {
@@ -118,6 +120,9 @@ async function main() {
   const before = calls.length;
   setAnswerText("assumption:1", "Use the vendored one.");
   await sendAnswer(logged);
+  const beforeAsk = calls.length;
+  setAnswerText("ask:12", "Leave them out");
+  const askSent = await sendAnswer(askItems(asked)[0]);
 
   console.log(
     JSON.stringify({
@@ -137,7 +142,7 @@ async function main() {
       clamped: [clampZoom(9), clampZoom(0.2)],
       heldBefore: win.from + win.span * 0.5,
       heldAfter: after.from + after.span * 0.5,
-      questions: [question, logged, limit, { ...question, seat: "orch" }].map(isWorkerQuestion),
+      questions: [question, logged, limit, { ...question, seat: "orch" }, askItems(asked)[0]].map(isQuestion),
       failed,
       keptText: kept.text,
       keptError: kept.error,
@@ -145,7 +150,9 @@ async function main() {
       emptied,
       blank,
       calls: calls.slice(0, before),
-      loggedCalls: calls.slice(before),
+      loggedCalls: calls.slice(before, beforeAsk),
+      askSent,
+      askCalls: calls.slice(beforeAsk),
       refusedAnswers: [promptItems(prompt("no")).length, promptItems(prompt("yes")).length],
       replies: ["Done, adding that.", "Which address?"].map((body) => promptItems(reply(body)).length),
       open: renderToStaticMarkup(<QuestionAnswer item={{ ...question, seat: "worker-7", key: "prompt:worker-7:1" }} />),

@@ -36,7 +36,7 @@ use fleetor_core::event::{FleetEvent, NoticeLevel};
 use fleetor_core::order::OrderView;
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState, Slot, DEFAULT_WORKERS};
 use fleetor_core::seats::{SeatOptions, SeatPick};
-use fleetor_core::wire::{Op, OpResult, OrderAction, SeatAction, TaskAction};
+use fleetor_core::wire::{AskAction, Op, OpResult, OrderAction, SeatAction, TaskAction};
 use fleetor_core::Store;
 use fleetor_db::SqliteStore;
 use fleetor_ipc::UnixTransport;
@@ -1154,6 +1154,7 @@ struct Fleet {
     hub: Arc<Hub>,
     /// Records the panes' attention changes until the fleet's panes are torn down.
     recorder: Option<crate::attention_record::Recorder>,
+    pop_ups: Option<crate::pop_ups::Watcher>,
 }
 
 /// Managed Tauri state: at most one embedded fleet.
@@ -1497,6 +1498,7 @@ fn verdict(
 fn teardown(slot: &mut Option<Fleet>, registry: &Arc<PaneRegistry>) {
     if let Some(fleet) = slot.as_mut() {
         drop(fleet.recorder.take());
+        drop(fleet.pop_ups.take());
     }
     crate::needs_you::open(None);
     if let Ok(mut slot) = ORDER_HUB.lock() {
@@ -1750,6 +1752,11 @@ fn build(
             registry.clone(),
             gauges.clone(),
             std::time::Duration::from_millis(crate::attention_record::ATTENTION_SAMPLE_MS),
+        )),
+        pop_ups: Some(crate::pop_ups::Watcher::start(
+            hub.clone(),
+            registry.clone(),
+            gauges.clone(),
         )),
         gauges,
         app: app_tx,
@@ -2075,6 +2082,13 @@ pub(crate) fn spawn_pane(
     // the spawn path, several filesystem writes deep already, and a `fleet send`
     // reads none of it.
     runs::record_pane(&layout.shell(), &pane.to_string(), placed.harness, placed.model.as_deref());
+    let runs = [Some(placed.harness.name), placed.model.as_deref()];
+    let runs = runs.into_iter().flatten().collect::<Vec<_>>().join("/");
+    let shell = layout.shell();
+    if let Err(e) = runs::keep_instructions(&shell, &pane.to_string(), &runs, &placed.instructions)
+    {
+        note(&store, NoticeLevel::Warn, &format!("{pane}'s starting instructions: {e}"));
+    }
     if let Err(e) = store.append_event(&FleetEvent::PaneState {
         pane,
         // A pane with no pty is `Dead` to every reader in the fleet — the roster
@@ -2401,6 +2415,20 @@ pub fn fleet_order(state: State<'_, FleetState>, action: OrderAction) -> Result<
     }
 }
 
+/// The operator answers, dismisses or closes a numbered ask (D-516). Rejects with why
+/// orch's pane refused the words; the ask is then as it was.
+#[tauri::command]
+pub fn fleet_ask(state: State<'_, FleetState>, action: AskAction) -> Result<(), String> {
+    match as_operator(&state, Op::Ask { action }, "start a fleet to answer its asks")? {
+        OpResult::Recorded { .. } | OpResult::Delivered { accepted: true, .. } => Ok(()),
+        OpResult::Delivered { detail, .. } => {
+            Err(detail.unwrap_or_else(|| "orch's terminal refused it".into()))
+        }
+        OpResult::Error { message } => Err(message),
+        other => Err(format!("the hub answered an ask with something else: {other:?}")),
+    }
+}
+
 /// A pane's HTML and Markdown files for the worktree viewer (D-264).
 #[tauri::command(async)]
 pub fn worktree_docs(
@@ -2446,8 +2474,8 @@ fn pane_root(state: &State<'_, FleetState>, pane: &str) -> Result<PathBuf, Strin
     }
 }
 
-/// One store-only op as the operator: the one call site the D-110 guard counts
-/// for board and order acts, neither of which reaches a terminal.
+/// One op as the operator: the one call site the D-110 guard counts for board, order and
+/// ask acts. Only an answer or a dismissal reaches a terminal: the operator's words to orch.
 fn as_operator(state: &State<'_, FleetState>, op: Op, idle: &str) -> Result<OpResult, String> {
     let (hub, handle) = {
         let guard = state.0.lock().map_err(|e| e.to_string())?;
@@ -4892,6 +4920,69 @@ mod tests {
 
         std::fs::write(&config, r#"{"startup_tasks":"true"}"#).unwrap();
         assert!(!startup_tasks_at(&config), "only a JSON true is on");
+    }
+
+    /// D-516: an ask and a real pane's dialog count in one series, the archive reads
+    /// without the app, and a reopen carries the series on.
+    #[test]
+    fn asks_and_pop_ups_share_numbers_that_a_reopen_carries_on() {
+        let bench = Bench::new("ask-numbers");
+        let ask = || {
+            let slot = bench.state.0.lock().unwrap();
+            let fleet = slot.as_ref().expect("a live fleet");
+            let action = AskAction::Open {
+                question: "keep the old invoices?".into(),
+                order: "every invoice exports".into(),
+                holds: vec![],
+                options: vec![],
+                recommend: None,
+            };
+            match fleet.rt.block_on(fleet.hub.handle(PaneId::Orch, Op::Ask { action })) {
+                OpResult::Recorded { record_id } => record_id,
+                other => panic!("{other:?}"),
+            }
+        };
+        bench.fresh();
+        bench.bring_up_orch("sonnet");
+        let (first, _) = bench.ids();
+        assert_eq!(ask(), "ask #1");
+
+        let mut cmd = portable_pty::CommandBuilder::new("sh");
+        cmd.args(["-c", "echo SECRET Do you want to proceed?; echo No, and tell Claude; sleep 30"]);
+        let spec = harness::claude_code().spec();
+        bench.registry.spawn(PaneId::Worker(1), cmd, spec, 24, 80).expect("a pty");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let opened = || {
+            let slot = bench.state.0.lock().unwrap();
+            let log = slot.as_ref().unwrap().store.events_since(0).unwrap();
+            log.into_iter().find_map(|(_, e)| match e {
+                FleetEvent::PopUpOpened { n, pane, harness, dialog, .. } => {
+                    Some((n, pane, harness, dialog))
+                }
+                _ => None,
+            })
+        };
+        while opened().is_none() {
+            assert!(std::time::Instant::now() < deadline, "the dialog was never logged");
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let want = (2, PaneId::Worker(1), "claude-code".to_string(), "permission".to_string());
+        assert_eq!(opened(), Some(want));
+
+        bench.fresh();
+        let archived = run_dir_of(&bench, &first);
+        let events = std::fs::read_to_string(archived.join("events.json")).unwrap();
+        for kind in ["ask-opened", "pop-up-opened", "pop-up-closed"] {
+            assert!(events.contains(kind), "{kind} is not in the archive");
+        }
+        assert!(!events.contains("SECRET"), "the screen's text is never logged");
+
+        bench.reopen(&first).expect("the first run reopens");
+        assert_eq!(ask(), "ask #3");
+    }
+
+    fn run_dir_of(bench: &Bench, id: &str) -> PathBuf {
+        bench.archives().into_iter().find(|d| d.ends_with(id)).expect("the run is archived")
     }
 
     /// **Continue keeps the approved order** (D-441, R1): the reopened log carries

@@ -891,6 +891,7 @@ impl PaneRegistry {
                     last_paint_ms: (painted > 0).then_some(painted),
                     exited: decode_state(p.state.load(Ordering::Relaxed)) == PaneState::Dead,
                     dialog: crate::dialogs::open(&p.screen, p.harness.name),
+                    harness: p.harness.name,
                 };
                 (*pane, observed)
             })

@@ -16,6 +16,9 @@ Everything fleetor writes at runtime lives here, and nowhere else — that is Ti
       state.db       AGENT: a `cat`/`jq` job, no SQLite and no running app needed
       events.json      the whole log as one JSON array, oldest first; each row is
                        the event as it crossed the wire plus its `seq` and `ts`
+                       `ask-*` and `pop-up-*` rows share one number series (D-516)
+      starting-instructions/  what each seat was handed at each launch,
+                       <seat>-<launch>.md (D-516)
       manifest.json    what the run is, what each file here holds, and what the
                        data does NOT cover
       transcripts/     each pane's own Claude Code session .jsonl files, MOVED
@@ -44,6 +47,7 @@ Everything fleetor writes at runtime lives here, and nowhere else — that is Ti
                        quits (D-086), or at the next launch after a crash
                        (D-085)
     run.json           what the live run is: when it started, what it points at
+    starting-instructions/  moved to runs/ with the log (D-516)
     panes.pids         the orphan ledger: spawned pids, swept at next startup
                        (src-tauri/src/orphans.rs)
     guardrail.jsonl    the write guardrail's refusal journal (WP-17, D-065): one

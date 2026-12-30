@@ -42,6 +42,7 @@ pub mod peers;
 pub mod placement;
 pub mod plan_notes;
 pub mod plan_usage;
+pub mod pop_ups;
 pub mod prompts;
 pub mod pty;
 pub mod review;
@@ -228,6 +229,7 @@ pub fn run() {
             fleet::fleet_seat,
             fleet::fleet_handover,
             fleet::fleet_order,
+            fleet::fleet_ask,
             fleet::worktree_docs,
             fleet::worktree_doc,
             fleet::worktree_doc_save,
