@@ -357,7 +357,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-472](D-472.md) | launch | alive | a worker's sandbox opens its harness binary's link chain under the operator's HOME: the real folder of each link and the binary's install root |
 | [D-473](D-473.md) | launch | alive | a codex seat that opens on the model switch screen is refused by name, never answered: the refusal names the model from the seat config and the fix |
 | [D-484](D-484.md) | launch | alive | the chat is removed for now: a seat's centre is its live terminal alone; drafts for orch wait in the Feed's composer; the strip drops Terminal |
-| [D-485](D-485.md) | launch | amended by D-486 | a harness dialog open in a pane refuses messages and commands, raises a needs-you row, and is answered only by the operator; fleetor never presses keys into one |
+| [D-485](D-485.md) | launch | amended by D-486, D-511 | a harness dialog open in a pane refuses messages and commands, raises a needs-you row, and is answered only by the operator; fleetor never presses keys into one |
 | [D-486](D-486.md) | launch | amended by D-487 | a seat's dialog row reads "<seat> is showing a dialog", and its detail names the dialog and says messages to it are refused until the operator answers |
 | [D-487](D-487.md) | launch | alive | the permission row's detail also says messages to the seat are refused until the operator answers |
 | [D-488](D-488.md) | launch | alive | every harness is asked for its models, and the harness menus carry the vendors' logos |
