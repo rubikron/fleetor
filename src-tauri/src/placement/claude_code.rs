@@ -41,7 +41,7 @@ pub const CLAUDE_CODE_SPEC: HarnessSpec = HarnessSpec {
     // pane once"), stated here so the gate can say it before a pane exists.
     //
     // The credential lands in the operator's login keychain, which #49 measured
-    // and which is the reason FLEETOR does not offer to take it: a token pasted
+    // and which is the reason fleetor does not offer to take it: a token pasted
     // into this app would not be in the keychain, and the vendor reads the
     // keychain.
     login: LoginInstruction {
@@ -73,7 +73,7 @@ pub const CLAUDE_CODE_SPEC: HarnessSpec = HarnessSpec {
         // which track the latest of each family.
         //
         // **Offered on a seat running the operator's own login and nowhere else.**
-        // A worker on the fleet's key talks to FLEETOR's provider, where none of
+        // A worker on the fleet's key talks to fleetor's provider, where none of
         // these names resolves; the gate picks the list per credential.
         declared_models: &[
             ("fable", "Fable 5.2"),
@@ -225,7 +225,7 @@ pub const CLAUDE_CODE_SPEC: HarnessSpec = HarnessSpec {
 /// only [`ClaudeCode::read_operator_login`] ever opens.
 const KEYCHAIN_SERVICE: &str = "Claude Code-credentials";
 
-/// The copy FLEETOR used to plant in a pane's config dir. D-225 forbids it, so
+/// The copy fleetor used to plant in a pane's config dir. D-225 forbids it, so
 /// a reused config dir from an older run has it removed at seed.
 const STALE_CREDENTIALS_FILE: &str = ".credentials.json";
 
@@ -887,7 +887,7 @@ pub fn claude_code_diagnose(home: Option<&Path>, path: &str) -> HarnessReadiness
         // is the process this module may not read.
         provider: None,
         // #37's, not this ticket's: comparing what the vendor resolved against what
-        // FLEETOR wrote is a gate check of its own, and Claude Code publishes no
+        // fleetor wrote is a gate check of its own, and Claude Code publishes no
         // diagnostic that reports one.
         posture: ResolvedPosture::default(),
     }

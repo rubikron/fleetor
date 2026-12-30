@@ -107,7 +107,7 @@ impl Drop for Repo {
     }
 }
 
-fn row(s: &IntegrationSnapshot, slot: u8) -> &BranchRow {
+fn row(s: &IntegrationSnapshot, slot: fleetor_core::pane::Slot) -> &BranchRow {
     s.rows.iter().find(|r| r.slot == slot).unwrap_or_else(|| panic!("no row for worker-{slot}"))
 }
 
@@ -249,6 +249,8 @@ fn stage_facts_tell_where_each_receipt_commit_has_landed() {
     assert_eq!(at(2), (true, Some(false), Some(true)), "merged to trunk only");
     assert_eq!(at(3), (true, Some(false), Some(false)), "a squash merge reads as not landed");
     assert_eq!(at(4), (false, None, None), "a missing commit is unknown, not unlanded");
+    assert!(facts[1].integration_at.is_some() && facts[1].trunk_at.is_none(), "{:?}", facts[1]);
+    assert!(facts[2].trunk_at.is_some() && facts[2].integration_at.is_none(), "{:?}", facts[2]);
     assert_eq!(r.state(), before, "the reads changed the repo");
 }
 

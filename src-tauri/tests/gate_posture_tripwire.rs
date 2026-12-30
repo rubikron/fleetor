@@ -1,4 +1,4 @@
-//! **The posture tripwire: what FLEETOR writes, read back out of the vendor**
+//! **The posture tripwire: what fleetor writes, read back out of the vendor**
 //! (WP-25 #37; C8, C14, C36, C47).
 //!
 //! Writing `sandbox_mode`, `approval_policy` and
@@ -58,11 +58,11 @@ fn containment_keys(spec: &'static HarnessSpec) -> Vec<(&'static str, &'static s
     spec.posture.sandbox_keys.iter().chain(spec.outbound.reachability_keys).copied().collect()
 }
 
-/// **Every key FLEETOR writes is read back, and every read-back names a key it
+/// **Every key fleetor writes is read back, and every read-back names a key it
 /// writes** (#37, acceptance criterion 1).
 ///
 /// **Both directions, because each one rots differently.** A containment key with no
-/// expectation is a setting FLEETOR writes and never checks — the exact state this
+/// expectation is a setting fleetor writes and never checks — the exact state this
 /// ticket exists to end, and the state #28 left the trio in. An expectation naming a
 /// key nothing writes is worse: it reads as coverage while comparing the vendor
 /// against a value that reaches no pane, and it would go on passing after the key it
@@ -185,7 +185,7 @@ fn a_resolved_posture_that_disagrees_names_the_key_that_disagreed() {
         let agreeing = agreeing_reading(spec);
         assert!(
             agreeing.posture_disagreements().is_empty(),
-            "`{}`: the vendor resolving exactly what FLEETOR writes is not a \
+            "`{}`: the vendor resolving exactly what fleetor writes is not a \
              disagreement — a tripwire that fires on agreement is worse than none",
             spec.name,
         );

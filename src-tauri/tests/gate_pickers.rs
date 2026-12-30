@@ -203,7 +203,7 @@ fn picker_hides_a_harness(picker: &str) -> bool {
 ///
 /// User story 9's rule at the gate: a supported feature must never look
 /// unimplemented. A harness dropped from the list because this machine cannot run it
-/// is indistinguishable, to the operator, from a harness FLEETOR does not support.
+/// is indistinguishable, to the operator, from a harness fleetor does not support.
 #[test]
 fn no_harness_is_hidden_and_a_refused_one_carries_its_reason() {
     let gate = read(GATE);
@@ -247,7 +247,7 @@ fn the_instruction(gate: &str) -> String {
 /// Every credential surface a screen could grow, by the markup that would make one.
 ///
 /// **The screen this is pointed at already spends real money.** A field here would
-/// be FLEETOR holding an OAuth token it has no business holding — and, decisively, a
+/// be fleetor holding an OAuth token it has no business holding — and, decisively, a
 /// token pasted into it would not land where the vendor reads from (#49 measured
 /// both: a login-keychain entry for one harness, a file inside its own configuration
 /// directory for the other), so the control would look like it worked and change
@@ -300,7 +300,7 @@ fn a_harness_that_cannot_take_a_seat_is_told_what_to_run() {
 
 /// **There is nowhere to paste a credential, on the gate or behind it** (#51).
 ///
-/// FLEETOR names the command and the operator runs it; the vendor writes its own
+/// fleetor names the command and the operator runs it; the vendor writes its own
 /// credential and `Re-check logins` picks it up. A field that took a token would be
 /// storing one this app has no business holding, on the one screen that already
 /// spends real money — and it would not work, which is the decisive half.
@@ -485,7 +485,7 @@ fn the_pane_chrome_spells_no_vendors_name() {
 /// **No provider picker, anywhere** (C2 as amended by C9, C24).
 ///
 /// The orchestrator inherits its provider and the gate displays it; a worker gets
-/// FLEETOR's. Per-seat provider choice is on WP-25's out-of-scope list, and per-seat
+/// fleetor's. Per-seat provider choice is on WP-25's out-of-scope list, and per-seat
 /// providers mean per-seat credentials.
 #[test]
 fn the_gate_offers_no_provider_picker() {
@@ -507,7 +507,7 @@ fn the_gate_offers_no_provider_picker() {
     assert!(
         controls.is_empty(),
         "the provider is wired to a control. It is a fact beside the model and never a \
-         choice — the orchestrator inherits it and a worker gets FLEETOR's (C2, C9, \
+         choice — the orchestrator inherits it and a worker gets fleetor's (C2, C9, \
          C24):\n{controls:#?}",
     );
     for spelling in ["chooseProvider", "setProvider", "chooseWorkersProvider"] {
@@ -633,7 +633,7 @@ fn the_card_says_what_a_remembered_model_is_and_is_not() {
         assert!(
             said.contains(clause),
             "the note dropped `{clause}`. Both halves of M16 have to survive an edit: what \
-             FLEETOR decides, and what the remembered value is not.\n{said}",
+             fleetor decides, and what the remembered value is not.\n{said}",
         );
     }
     assert!(

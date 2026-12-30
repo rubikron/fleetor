@@ -6,13 +6,13 @@ brief-cost: 0 — R13 injects nothing into any pane, so no file under `prompts/`
 
 **Visual guide: https://claude.ai/code/artifact/5b6ff072-faeb-49cf-9372-73bd41f0776c**
 
-Four states drawn to FLEETOR's own tokens — the list, the confirm, landing in the pane view, and the refusal — each annotated with the decision it renders. Where this doc and the mockup disagree about *layout*, the mockup wins; where they disagree about *behaviour*, this doc wins. The five gaps the mockup exposed are in [Open questions](#open-questions), not in it.
+Four states drawn to fleetor's own tokens — the list, the confirm, landing in the pane view, and the refusal — each annotated with the decision it renders. Where this doc and the mockup disagree about *layout*, the mockup wins; where they disagree about *behaviour*, this doc wins. The five gaps the mockup exposed are in [Open questions](#open-questions), not in it.
 
 > **Numbering.** The parked branch `wp-26-view-resume-past-runs` carries its own `docs/roadmap/26-resume-past-runs.md`. That work is preserved but is explicitly **not** the basis for this design (operator's call, 2026-09-07 — see `decisions.md`, "History redesign"). This doc takes 27 so the two never collide at one number.
 
 ## Outcome
 
-A past run stops being something you read about and becomes somewhere you can go back to. Clicking a row in History tears down the fleet you have open, archives it, and brings that run's five panes back as their own real vendor sessions — landing you in the ordinary pane view with its messages, its tasks and its activity already there. The panes pick up mid-thought because the vendor resumed them, not because FLEETOR reconstructed anything.
+A past run stops being something you read about and becomes somewhere you can go back to. Clicking a row in History tears down the fleet you have open, archives it, and brings that run's five panes back as their own real vendor sessions — landing you in the ordinary pane view with its messages, its tasks and its activity already there. The panes pick up mid-thought because the vendor resumed them, not because fleetor reconstructed anything.
 
 The capability is a harness answer, not a Claude Code feature. A fifteenth checkpoint says how a harness reopens a session it recorded, and a harness that cannot do so says so explicitly and still registers — so a third TUI is a spec entry, and the runs that used it are honestly marked rather than silently broken.
 
@@ -45,7 +45,7 @@ The capability is a harness answer, not a Claude Code feature. A fifteenth check
 
 **D-059 — transcripts are moved so archives don't accumulate their predecessors.** R3 reverses the *mechanism* and keeps the *goal*: rotation copies instead of moving, and R4's per-run seat directory is what keeps an archive to one run's sessions. **Allowed shape:** selection by directory. **Forbidden:** copying a flat seat directory wholesale, which is the accumulation bug D-059 exists to prevent.
 
-**D-030 — worker transcript reconstruction is abandoned outright.** That refusal stands untouched. It forbids *FLEETOR* rebuilding a pane's context from redrawn ANSI. R6 has the vendor reopen a file the vendor wrote, addressed by an id the vendor minted. FLEETOR invents nothing and parses no transcript for this feature. **The comment in `ui/src/components/RunHistory.tsx:1-16` says resume is "not an omission to fill in later" — it is being rewritten deliberately, not deleted quietly, and the rewrite must state which distinction makes it wrong.**
+**D-030 — worker transcript reconstruction is abandoned outright.** That refusal stands untouched. It forbids *fleetor* rebuilding a pane's context from redrawn ANSI. R6 has the vendor reopen a file the vendor wrote, addressed by an id the vendor minted. fleetor invents nothing and parses no transcript for this feature. **The comment in `ui/src/components/RunHistory.tsx:1-16` says resume is "not an omission to fill in later" — it is being rewritten deliberately, not deleted quietly, and the rewrite must state which distinction makes it wrong.**
 
 **Tier 1.4 — nothing in `runs.rs` may reach the message path.** Its module doc says so and R6 keeps it: the session id is read at rotation, after the run is over, so nothing polls a live pane. **Forbidden:** capturing session ids from a running fleet.
 
@@ -205,7 +205,7 @@ scope for this session.
 
 The rewrite of RunHistory.tsx's header comment is deliberate, not incidental. It currently
 refuses this feature by name. Replace it with the distinction that makes the refusal
-inapplicable — D-030 rejected FLEETOR reconstructing a pane's context; this has the vendor
+inapplicable — D-030 rejected fleetor reconstructing a pane's context; this has the vendor
 reopen a file it wrote itself, addressed by an id it minted. Do not delete the paragraph
 silently.
 

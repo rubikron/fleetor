@@ -1,4 +1,4 @@
-<title>FLEETOR — Autonomy Designs</title>
+<title>fleetor — Autonomy Designs</title>
 <style>
 :root{
   --s0:#1a1917; --s1:#211f1c; --s2:#292723; --s3:#312e29;
@@ -322,7 +322,7 @@ td.num{font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:n
 <div class="shell">
 <nav class="rail" aria-label="Sections">
   <div class="brand">
-    <b>FLEETOR</b>
+    <b>fleetor</b>
     <span>Designs for making the agent fleet more autonomous</span>
   </div>
   <div class="railgroup">Orientation</div>
@@ -368,7 +368,7 @@ td.num{font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:n
 <div class="wrap">
   <p class="eyebrow">Design philosophy</p>
   <h1>Build the parts that record and approve. Not the parts that help.</h1>
-  <p class="lede">FLEETOR runs five Claude Code terminals against your repo. One is your own Claude ("orch"). Four are cheaper, weaker models ("workers"). This document proposes how the system should learn and improve over time.</p>
+  <p class="lede">fleetor runs five Claude Code terminals against your repo. One is your own Claude ("orch"). Four are cheaper, weaker models ("workers"). This document proposes how the system should learn and improve over time.</p>
   <p class="lede">The core argument: <strong>anything we build to compensate for a weak model becomes dead weight when a better model arrives.</strong> Anything we build to keep records, or to approve changes before they stick, gets <em>more</em> useful as models improve — because a stronger model can do more damage, faster.</p>
   <p class="lede">So the rule is: <strong>put the smart parts in the observer, never in the message path.</strong></p>
 
@@ -451,7 +451,7 @@ td.num{font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:n
   <p class="caption">To tell a running pane something, it goes through door 4. Everything else waits for the next launch. There is no fifth option.</p>
 
   <h2>Why the restriction helps</h2>
-  <p>Most agent memory systems change continuously, so there is never a clean point where you can say "these instructions produced this result." FLEETOR gets that for free. Within a single run the instructions are provably fixed, which is what a controlled comparison needs.</p>
+  <p>Most agent memory systems change continuously, so there is never a clean point where you can say "these instructions produced this result." fleetor gets that for free. Within a single run the instructions are provably fixed, which is what a controlled comparison needs.</p>
   <p>Three designs use this directly. <strong>Bake-Off</strong> turns it into an A/B test. <strong>Carryover</strong> turns it into the system's only way to forget things. <strong>Shift Notes</strong> uses door 2, which is currently unused for workers.</p>
 
   <h2>Existing rules every design had to satisfy</h2>
@@ -486,7 +486,7 @@ td.num{font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:n
   <p class="caption">23 rejected while generating, 4 more rejected during review.</p>
 
   <h2>Why the rejected ideas are included</h2>
-  <p>Several rejected ideas are the first thing most people would suggest: pulling relevant docs into a running pane, having agents vote, attaching confidence scores, auto-compacting context. Each fails for a reason specific to how FLEETOR is built. Those reasons are worth more than the surviving designs.</p>
+  <p>Several rejected ideas are the first thing most people would suggest: pulling relevant docs into a running pane, having agents vote, attaching confidence scores, auto-compacting context. Each fails for a reason specific to how fleetor is built. Those reasons are worth more than the surviving designs.</p>
   <p>Three reasons came up repeatedly:</p>
   <ul>
     <li><strong>It rebuilt the deleted supervisor.</strong> Any component that watches all five panes and makes decisions about them, no matter what it is called.</li>
@@ -661,7 +661,7 @@ re-run: git checkout a3f9c2 &amp;&amp; pytest -q</code></pre>
 <div class="wrap">
   <p class="eyebrow">05 · Checking claims</p>
   <h1>Cheap Twin</h1>
-  <div class="claim"><p>When an agent picks an unusual approach, it also builds the obvious alternative and measures both with the same command. FLEETOR has spare workers and separate checkouts, so it can afford to try both.</p></div>
+  <div class="claim"><p>When an agent picks an unusual approach, it also builds the obvious alternative and measures both with the same command. fleetor has spare workers and separate checkouts, so it can afford to try both.</p></div>
   <div class="chiprow"><span class="chip gold">doors 1 + 4</span><span class="chip">~150 lines on top of Receipts</span></div>
   <div class="verdict kill"><b>Rejected during review</b><p>The design concedes that a motivated agent will pick a weak alternative to beat, cannot fix it, and defers the fix to a design that does not exist. What ships is <strong>a mechanism that turns a preference into a number</strong>, which is worse than having no number. It also creates a temporary git checkout on every use, in a system that already has to clean up stale checkouts. <strong>The naming half survives as one sentence in the brief.</strong></p></div>
 
@@ -715,7 +715,7 @@ $ python -m bench.lookup
   <div class="ledger">
     <div class="for"><h4>Why it should work</h4>
       <p>An agent cannot quote an ID it never received. That is the only proof of reading that can exist here, because nothing else travels back across the terminal boundary.</p>
-      <p>The agreement analysis is the genuinely new part. Whether evidence is independent is a question about how information spread, and almost no multi-agent system can answer it because almost none has a complete ordered record of every message. FLEETOR does. <strong>"These three agree" and "these three came from one source" become different rows in the same view.</strong></p></div>
+      <p>The agreement analysis is the genuinely new part. Whether evidence is independent is a question about how information spread, and almost no multi-agent system can answer it because almost none has a complete ordered record of every message. fleetor does. <strong>"These three agree" and "these three came from one source" become different rows in the same view.</strong></p></div>
     <div class="against"><h4>Main objection</h4>
       <p><strong>Weak workers will forget to include the ID</strong>, and the analysis becomes mostly "unknown" — honest, but useless.</p>
       <p>The fix is in the design's own text: <code>fleet reply</code> can attach the ID automatically, since the system already tracks who last messaged each pane. That makes the most-used command work correctly <strong>with no cooperation from the model at all.</strong> That half should be built; the analysis graph should wait.</p>
@@ -784,8 +784,8 @@ $ python -m bench.lookup
   <p>A pane's life becomes a numbered run in a fixed slot. worker-2 run 4 is a new process in the same slot, same folder, same peers, carrying a note its predecessor wrote.</p>
   <ul>
     <li>A new command writes to a local file. It never touches a terminal or the message system, so <strong>the message rule does not apply to it at all.</strong></li>
-    <li>The file is plain text in the FLEETOR folder, so the operator can open and edit it in a text editor before clicking restart. <strong>That editing step is the review, and it costs nothing to build.</strong></li>
-    <li>Old runs drop off by age when the file exceeds a size limit, and a warning names what was dropped. This is the only place in FLEETOR that deliberately forgets something, and it forgets by age — the one rule that needs no judgment.</li>
+    <li>The file is plain text in the fleetor folder, so the operator can open and edit it in a text editor before clicking restart. <strong>That editing step is the review, and it costs nothing to build.</strong></li>
+    <li>Old runs drop off by age when the file exceeds a size limit, and a warning names what was dropped. This is the only place in fleetor that deliberately forgets something, and it forgets by age — the one rule that needs no judgment.</li>
     <li>Restart shows a summary first: "worker-2 → run 4. brief unchanged, house notes changed, carryover 412 bytes (new)."</li>
   </ul>
 
@@ -854,7 +854,7 @@ $ python -m bench.lookup
   <h2>The problem</h2>
   <p>worker-1 and worker-3 work in separate checkouts. Both rewrite the same file. Nobody finds out until the operator merges the two branches by hand, hours and thousands of tokens later.</p>
   <p>The only current protection is a line in the brief asking workers to mention when they are about to touch a file someone else might be working on. <strong>That asks a worker to know something it has no way of knowing</strong> — what is in another pane's checkout.</p>
-  <p>The isolation FLEETOR built is real. The point where those branches have to come back together is real. Nobody is looking at it.</p>
+  <p>The isolation fleetor built is real. The point where those branches have to come back together is real. Nobody is looking at it.</p>
 
   <h2>How it works</h2>
   <p>Read each worker's checkout to find which files it has changed. A file changed in two checkouts is a <em>possible</em> problem — but two workers can edit opposite ends of a file all day and merge fine.</p>
@@ -1074,7 +1074,7 @@ worker-3   3 received · median 61 words · with paths   · 0 sent · 0 commits<
     <div class="against"><h4>Main objection, and where it stands</h4>
       <p><em>The deny rules are enforced by the same process you are trying to limit.</em> Correct. A pane with shell access could plausibly work around them.</p>
       <p><strong>The deny rules protect against accidents and drift, not against a pane actively trying to get around them.</strong> Only two layers survive a determined attempt: the private home directory, because you cannot read a path you cannot name, and the external boundary check, because it is a separate process reading git.</p>
-      <p><strong>Neither is real containment. FLEETOR has no containment story for a deliberately adversarial pane.</strong> Building one means an OS-level sandbox — a separate user account per worker, or a system sandbox profile. That is real and implementable and considerably more work, and it should be named as the limit of this design rather than glossed over.</p>
+      <p><strong>Neither is real containment. fleetor has no containment story for a deliberately adversarial pane.</strong> Building one means an OS-level sandbox — a separate user account per worker, or a system sandbox profile. That is real and implementable and considerably more work, and it should be named as the limit of this design rather than glossed over.</p>
       <p>Second: a private home <em>will</em> break some tools — <code>gh</code>, <code>nvm</code>, global git config. Mitigation is that the <code>open</code> setting reproduces today exactly, and the private home gets seeded as breakage is found. The failures are loud, not silent, which is the right shape.</p></div>
   </div>
 
@@ -1226,7 +1226,7 @@ worker-3   3 received · median 61 words · with paths   · 0 sent · 0 commits<
 <div class="wrap">
   <p class="eyebrow coral">Rejected ideas</p>
   <h1>Twenty-three ideas that did not survive.</h1>
-  <p class="lede">Grouped by <strong>why they failed</strong> rather than by who proposed them, because the reasons carry over to future proposals. Several of these are the first idea most people have, and each fails for a reason specific to how FLEETOR is built.</p>
+  <p class="lede">Grouped by <strong>why they failed</strong> rather than by who proposed them, because the reasons carry over to future proposals. Several of these are the first idea most people have, and each fails for a reason specific to how fleetor is built.</p>
 
   <h2>Reason 1 — It rebuilt the supervisor the project deleted</h2>
   <p>Decision D-030 removed about 3,500 lines: the task queue, the ticket board, the approval gates, peer review. The test for whether something is rebuilding it: <strong>can it delay, redirect, or block work?</strong></p>
@@ -1286,7 +1286,7 @@ worker-3   3 received · median 61 words · with paths   · 0 sent · 0 commits<
 
   <div class="tomb"><h3><span class="x">✕</span>Storing knowledge in the user's repo</h3>
     <p>A file on a feature branch — review by pull request for free, and workers would pick it up automatically. Genuinely appealing.</p>
-    <p class="why">A project rule says FLEETOR only writes code. A knowledge file is not code, it would show up in <code>git status</code>, and a worker with auto-approval could edit or delete it. Most importantly it makes your repo carry FLEETOR's state, which breaks the clean-uninstall promise on the product's front page. <strong>What survived is the good half: use git, just not that git.</strong></p></div>
+    <p class="why">A project rule says fleetor only writes code. A knowledge file is not code, it would show up in <code>git status</code>, and a worker with auto-approval could edit or delete it. Most importantly it makes your repo carry fleetor's state, which breaks the clean-uninstall promise on the product's front page. <strong>What survived is the good half: use git, just not that git.</strong></p></div>
 
   <h2>Reason 5 — It is not possible</h2>
 

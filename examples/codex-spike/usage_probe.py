@@ -81,7 +81,7 @@ BANNER = """
 
 def arm_window():
     """codex publishes `context_window` per model, so checkpoint 11's constant is
-    a fact the harness reads out of the vendor, not one FLEETOR asserts (C12)."""
+    a fact the harness reads out of the vendor, not one fleetor asserts (C12)."""
     out = subprocess.run([VENDOR, "debug", "models"], capture_output=True, text=True,
                          env={**os.environ, "CODEX_HOME": OPERATOR_HOME}).stdout
     try:

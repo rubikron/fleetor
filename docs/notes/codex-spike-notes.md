@@ -116,7 +116,7 @@ spend an afternoon rediscovering it.
 
 ## Arm 4 — delivery, and the timing that is load-bearing (C22)
 
-A bracketed paste followed by CR into a live `codex` pty, with FLEETOR's own `TERM` and
+A bracketed paste followed by CR into a live `codex` pty, with fleetor's own `TERM` and
 `COLORTERM`, **submits the turn** — the request reached the capture server carrying a
 sentinel that appeared nowhere in the pasted bytes. That is M26's property.
 
@@ -187,7 +187,7 @@ same physics applies here.
 persisted in that store at all. The capture server never completes an assistant turn, so no
 usage row was ever written, and the token-free tier **cannot** answer this one — it needs a
 real turn against a real endpoint. If the answer is no, M22's fallback stands unchanged:
-the rail says `unavailable`, never a number synthesized from what FLEETOR sent.
+the rail says `unavailable`, never a number synthesized from what fleetor sent.
 
 **Trust is keyed differently (C16).** `seed_config_dir` writes `hasTrustDialogAccepted`
 under a `project_key` that canonicalizes and matches exactly. The operator's own codex
@@ -199,7 +199,7 @@ It is the concrete form of M23's "it can no longer be one function", and a phase
 `model_provider` points at a DeepSeek base URL with its own bearer token and a local
 `model_catalog_json`. So the credential is not a first-party key on a subscription plan —
 it is a third-party provider behind codex's provider mechanism, and it is a **different
-key** from `.env`'s `DEEPSEEK_API_KEY` that FLEETOR already gives its Claude Code workers
+key** from `.env`'s `DEEPSEEK_API_KEY` that fleetor already gives its Claude Code workers
 (`spawn.rs:331`). Two keys, same vendor. That distinction is what C9 turns on.
 
 ---
@@ -327,12 +327,12 @@ instrument closes it:
 posture it arrived at**, in 1.3 s, with no completion requested:
 
 - `checks["sandbox.helpers"].details` — `"filesystem sandbox"` (`restricted` under
-  FLEETOR's seed, `unrestricted` under an operator's `danger-full-access`) and
+  fleetor's seed, `unrestricted` under an operator's `danger-full-access`) and
   `"approval policy"` (`Never` vs `OnRequest`). A real discriminator in both fields.
 - `checks["config.load"].details["enabled feature flags"]` — the **resolved** feature
   list. This is C21's instrument: the four names are absent from a worker's seed and
   present in the orchestrator's, read off the vendor's own resolution rather than off
-  what FLEETOR wrote.
+  what fleetor wrote.
 
 **`workspace-write`'s default writable roots include `$TMPDIR` and `/tmp`.** Found the
 hard way: a scratch root under `std::env::temp_dir()` is *inside* the fence, so an
@@ -340,7 +340,7 @@ hard way: a scratch root under `std::env::temp_dir()` is *inside* the fence, so 
 arranged that way — the Fence's private `HOME` is `~/.fleetor/_shell/homes/worker-N` and
 the socket is under `~/.fleetor` — and the test hands the child a `TMPDIR` inside its own
 worktree to reproduce the real layout. The vendor exposes `exclude_tmpdir_env_var` and
-`exclude_slash_tmp` for this; FLEETOR sets neither, and an operator who does keeps it.
+`exclude_slash_tmp` for this; fleetor sets neither, and an operator who does keeps it.
 
 **The feature key spelling is the vendor's own**, quoted from `codex features --help`:
 `--disable <FEATURE>` is documented as "Equivalent to `-c features.<name>=false`".
@@ -393,7 +393,7 @@ Those two are `Credentials::scrubbed_env`.
 **An unselected provider table is inert.** A `CODEX_HOME` defining
 `[model_providers.fleetor]` with `env_key` naming an absent variable, while
 `model_provider` names something else, resolves clean — no failure attributable to
-the unused table. That is what lets the FLEETOR entry be a spec key list written on
+the unused table. That is what lets the fleetor entry be a spec key list written on
 **every** codex pane (C41(a)) while only a fenced seat's `model_provider` selects it.
 
 **Caveat, restated because it now matters twice:** `doctor` reports *reachability*,

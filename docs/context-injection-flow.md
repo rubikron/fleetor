@@ -14,7 +14,7 @@ Four moments. Only the last one repeats.
 sequenceDiagram
     autonumber
     participant OP as Operator
-    participant APP as FLEETOR app
+    participant APP as fleetor app
     participant FS as prompts/ + ~/.fleetor/prompts/
     participant PANE as the pane's claude
 

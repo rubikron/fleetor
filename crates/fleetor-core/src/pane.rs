@@ -14,15 +14,15 @@ use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
 use std::str::FromStr;
 
+/// A worker's number: 16 bytes, so a fleet never runs out of them (D-498).
+pub type Slot = u128;
+
 /// The worker slots fleets before D-247 ran. Archive readers only; a live
 /// fleet's slots are its seat list.
-pub const WORKER_SLOTS: [u8; 4] = [1, 2, 3, 4];
+pub const WORKER_SLOTS: [Slot; 4] = [1, 2, 3, 4];
 
 /// Workers a fresh fleet starts with (D-247).
-pub const DEFAULT_WORKERS: u8 = 3;
-
-/// The most worker seats a fleet may hold, gate and `fleet seat add` together (D-247).
-pub const SEAT_CEILING: u8 = 8;
+pub const DEFAULT_WORKERS: Slot = 3;
 
 /// One name the fleet's record can carry. `Orch` is the operator's own
 /// orchestrator TUI; `Worker(n)` is worker pane `n`; `Operator` is the human,
@@ -39,12 +39,12 @@ pub enum PaneId {
     /// The human at the keyboard. A name in the record, never a terminal.
     Operator,
     Orch,
-    Worker(u8),
+    Worker(Slot),
 }
 
 impl PaneId {
     /// The worker slot number, or `None` for every name that is not a worker.
-    pub fn slot(self) -> Option<u8> {
+    pub fn slot(self) -> Option<Slot> {
         match self {
             PaneId::Operator | PaneId::Orch => None,
             PaneId::Worker(n) => Some(n),
@@ -81,7 +81,7 @@ impl PaneId {
     /// out to, and whose names a brief's peer list is built from — three things the
     /// human is not. The one place the operator joins a roster is the `fleet
     /// roster` *listing*, which the hub assembles.
-    pub fn roster(workers: &[u8]) -> Vec<PaneId> {
+    pub fn roster(workers: &[Slot]) -> Vec<PaneId> {
         std::iter::once(PaneId::Orch).chain(workers.iter().copied().map(PaneId::Worker)).collect()
     }
 }
@@ -142,7 +142,7 @@ impl FromStr for PaneId {
             .or_else(|| t.strip_prefix("worker"))
             .or_else(|| t.strip_prefix('w'))
             .unwrap_or(&t);
-        digits.parse::<u8>().map(PaneId::Worker).map_err(|_| ParsePaneIdError(s.to_string()))
+        digits.parse::<Slot>().map(PaneId::Worker).map_err(|_| ParsePaneIdError(s.to_string()))
     }
 }
 

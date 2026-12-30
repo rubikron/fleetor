@@ -9,6 +9,7 @@ import { needYou, needYouTitle } from "../lib/attention";
 import { goalTitle } from "../lib/names";
 import { PanelIcon } from "../shell/Frame";
 import { Tip } from "../shell/Tip";
+import { Wordmark } from "./Wordmark";
 import { latestPerGoal } from "../lib/goals";
 
 // Where the operator can be. `home` and `fleet` are the centre's own tabs; the
@@ -48,6 +49,8 @@ interface SidebarProps {
   /// A past run shown in a document tab; its row is the selected one (D-307).
   shownRun?: string;
   onOpenRun: (id: string) => void;
+  /// The running fleet's miniature, under its row (D-499).
+  mini?: ReactNode;
   /// Plan usage rows, under the foot's hairline.
   usage?: ReactNode;
   /// The fleet's totals, beside the settings gear, e.g. "orch + 3 live · 2 of 5 accepted".
@@ -173,6 +176,7 @@ export function Sidebar({
   liveTitle,
   shownRun,
   onOpenRun,
+  mini,
   usage,
   totals,
 }: SidebarProps) {
@@ -190,9 +194,7 @@ export function Sidebar({
   return (
     <nav className="sidebar">
       <div className="side__top" data-tauri-drag-region="deep">
-        <div className="rail__wordmark" aria-label="fLeetor">
-          f<em>L</em>eetor
-        </div>
+        <Wordmark />
         <PanelIcon side="left" onClick={onHide} label="Hide sidebar (⌘B)" />
       </div>
       <div className="side__body">
@@ -214,15 +216,18 @@ export function Sidebar({
 
         <div className="side__label">Fleets</div>
         {live && (
-          <Row
-            icon="run"
-            className="side__run--live side__row--sub"
-            text={goalTitle(live.label, live.target) || liveTitle || "Running fleet"}
-            meta={needCount > 0 ? count(needCount, true) : meta(hhmm(live.started_ms))}
-            on={view === "fleet" && !shownRun}
-            title={needCount > 0 ? needTitle : undefined}
-            onClick={() => onSelect("fleet")}
-          />
+          <div className={mini && view === "fleet" && !shownRun ? "side__live side__live--on" : "side__live"}>
+            <Row
+              icon="run"
+              className="side__run--live side__row--sub"
+              text={goalTitle(live.label, live.target) || liveTitle || "Running fleet"}
+              meta={needCount > 0 ? count(needCount, true) : meta(hhmm(live.started_ms))}
+              on={view === "fleet" && !shownRun}
+              title={needCount > 0 ? needTitle : undefined}
+              onClick={() => onSelect("fleet")}
+            />
+            {mini}
+          </div>
         )}
         {past.map((run) => (
           <Row

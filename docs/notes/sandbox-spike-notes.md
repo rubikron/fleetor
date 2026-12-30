@@ -37,12 +37,12 @@ Same day and versions. The Claude runs used `claude -p --model haiku` with `--se
 ## Findings
 
 4. **Claude Code workers can be closed.** Bash needs `sandbox.*` with `failIfUnavailable` and `allowUnsandboxedCommands: false`. File tools need `permissions.deny` `Read(//…)` rules, with two slashes for an absolute path. Unmeasured: Grep, Glob and WebFetch, and the allowlist a real worker needs (github.com, package registries).
-5. **codex workers are fully exposed today.** fLeetor sets `network_access = true` so a codex pane can reach the fleet socket (`codex.rs`, reachability keys, C34). With it on, the seatbelt allows the keychain read and any outbound host. codex's sandbox has no host allowlist and does not restrict reads.
+5. **codex workers are fully exposed today.** fleetor sets `network_access = true` so a codex pane can reach the fleet socket (`codex.rs`, reachability keys, C34). With it on, the seatbelt allows the keychain read and any outbound host. codex's sandbox has no host allowlist and does not restrict reads.
 6. cursor and opencode run on the operator's real HOME (D-128, D-140) with no command sandbox configured. Not probed.
 
 ## Third spike: a codex permission profile (D-232)
 
-Same day, codex-cli 0.167.0. Probes used `codex sandbox` (zero tokens) and two `codex exec` sessions on the default model, with a scratch `CODEX_HOME` holding a linked `auth.json`, as fLeetor's panes do. The schema comes from codex's source on main (`codex-rs/config/src/permissions_toml.rs`), and the probes confirmed it on this binary. `deny_read`, `allowed_domains` and `allow_unix_sockets` are not TOML keys; the first try with them failed to parse.
+Same day, codex-cli 0.167.0. Probes used `codex sandbox` (zero tokens) and two `codex exec` sessions on the default model, with a scratch `CODEX_HOME` holding a linked `auth.json`, as fleetor's panes do. The schema comes from codex's source on main (`codex-rs/config/src/permissions_toml.rs`), and the probes confirmed it on this binary. `deny_read`, `allowed_domains` and `allow_unix_sockets` are not TOML keys; the first try with them failed to parse.
 
 ```toml
 default_permissions = "fleet"

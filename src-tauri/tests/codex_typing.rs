@@ -105,7 +105,7 @@ fn one_paste_becomes_one_submitted_turn() {
             "    a bracketed multi-line paste reaches the model as ONE turn".into(),
             "    the same paste with no submit byte sits in the composer forever".into(),
             "  The conformance suite still asserts checkpoint 9 against a stand-in pane,".into(),
-            "  which proves the bytes leave FLEETOR framed as the profile says. It cannot".into(),
+            "  which proves the bytes leave fleetor framed as the profile says. It cannot".into(),
             "  prove the vendor's own composer submits on them.".into(),
         ]);
         return;

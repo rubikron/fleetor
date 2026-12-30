@@ -24,7 +24,7 @@ first three arms spend **zero tokens** — reaching the input box is the whole a
 
 Run against `~/.local/bin/claude` directly, not the `claude` on `PATH`: this machine has
 a wrapper shim in front of it, and `augmented_path()` puts `$HOME/.local/bin` early, so
-the real binary is what a FLEETOR pane resolves.
+the real binary is what a fleetor pane resolves.
 
 | Arm | `CLAUDE_CONFIG_DIR` | Seed | Reached a prompt? | Banner said |
 |---|---|---|---|---|
@@ -79,7 +79,7 @@ Read it as three cases:
 
 So the escape hatch is an environment variable that is *defined and empty*. It changes
 nothing about where the credential lives or who owns it — `claude` performs the identical
-keychain read it performs today. FLEETOR reads nothing, copies nothing, and never opens
+keychain read it performs today. fleetor reads nothing, copies nothing, and never opens
 the operator's `CLAUDE_CONFIG_DIR`.
 
 The `securestorage` arm confirms it end to end: fleet-owned config dir, two-key seed,

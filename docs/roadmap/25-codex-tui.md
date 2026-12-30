@@ -96,7 +96,7 @@ Each finding is reproduced in the issue; the reversals are its **Design Trail** 
   canonicalization (`std::fs::canonicalize`), shared by the trust flag and the gauge.
 - `src-tauri/src/guardrail.rs` — the `PreToolUse` half, 18 references. Ports to codex (C4).
 - `src-tauri/src/orphans.rs:51` — `sweep_at_named(path, "claude")`; `:77` `reap_if_named`
-  confirms the comm suffix against pids **FLEETOR recorded**. One more name (C11).
+  confirms the comm suffix against pids **fleetor recorded**. One more name (C11).
 - `src-tauri/src/runs.rs:226` — `harvest_transcripts`, Claude-Code-only; `runs.rs:64`
   documents `0` as ordinary — a real gap wearing a normal run's clothes.
 - `src-tauri/src/context_gauge.rs:50` — `WORKER_WINDOW_TOKENS` (D-054). Codex publishes
@@ -109,7 +109,7 @@ Each finding is reproduced in the issue; the reversals are its **Design Trail** 
 
 **In:** the `Harness` trait + `HarnessSpec` inside `placement` with the conformance suite
 (M23); the fourteen checkpoints with 6 and 14 renamed (C17); the zero-token vendor test
-tier (C13); codex registered — `CODEX_HOME` snapshot, brief, sandbox trio, FLEETOR
+tier (C13); codex registered — `CODEX_HOME` snapshot, brief, sandbox trio, fleetor
 provider, worktree trust, feature overrides (C3, C6, C7, C9, C16, C21); the gate — probe,
 pickers, cost line, posture tripwire (C8, C14, C23); the integration tail — gauge, archive,
 orphan sweep, project-key split (C11, C12).
@@ -138,7 +138,7 @@ deferral stands, unconditional, because nothing here re-executes fleet commands 
 - **M25 — the roster stays harness-free.** Workers see each other as equals; the operator's
   rail carries the fact instead.
 - **M10 gains its first inverse (C21).** Overlays are additive and `deny` wins — except the
-  two sandbox keys FLEETOR owns, and the four features it turns off on worker seats.
+  two sandbox keys fleetor owns, and the four features it turns off on worker seats.
 
 ## Phases (C20)
 
@@ -147,7 +147,7 @@ deferral stands, unconditional, because nothing here re-executes fleet commands 
    and C13's zero-token vendor tier, built here because it belongs to the suite rather than
    to codex.
 2. Codex registered: `CODEX_HOME` snapshot seeding, the brief, the sandbox trio, the
-   FLEETOR provider, per-worktree trust, the feature overrides. **Two spikes belong here:**
+   fleetor provider, per-worktree trust, the feature overrides. **Two spikes belong here:**
    whether the brief survives `/clear`, and how codex resolves the trust key.
 3. The gate: the `doctor` probe, the pickers, the per-harness cost line, the posture
    tripwire.
@@ -253,7 +253,7 @@ quiet fix.
 
 ### Two costs stated rather than hidden
 
-**The write guardrail fires only under `--dangerously-bypass-hook-trust`, and only because FLEETOR
+**The write guardrail fires only under `--dangerously-bypass-hook-trust`, and only because fleetor
 owns a worker's `hooks` array outright** (C49, C50). A worker executes only hooks the fleet authored,
 so trusting them is trusting our own artifact and the pane's executable surface *narrows*. The price
 is real: an operator's own `PreToolUse` hook does not run on worker seats. The orchestrator inherits

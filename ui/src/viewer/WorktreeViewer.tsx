@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ICON } from "../shell/Frame";
-import { tauriSource, type ViewerSource } from "./api";
-import { DocView, message } from "./DocView";
+import { tauriSource, type DocEntry, type ViewerSource } from "./api";
+import { message } from "../editor/liveDoc";
+import { saveAll } from "../editor/pending";
+import { DocView } from "./DocView";
+import { useStuckPaths } from "./fileDocs";
 import { useDocs, type Docs, type OpenDoc } from "./useDocs";
 import "./viewer.css";
 
@@ -44,7 +47,7 @@ function Panel({
   pane,
   source,
   head,
-  docs: { files, error: listError },
+  docs: { files: listed, error: listError },
   open,
   collapsed,
   onCollapse,
@@ -59,10 +62,17 @@ function Panel({
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [popError, setPopError] = useState<string | null>(null);
+  // A deleted file keeps its tab while it holds text that is not saved.
+  const stuck = useStuckPaths(pane, source);
+  const known = useRef(new Map<string, DocEntry>());
+  listed?.forEach((f) => known.current.set(f.path, f));
+  const files = listed && [...listed, ...stuck.flatMap((path) => (listed.some((f) => f.path === path) ? [] : (known.current.get(path) ?? [])))];
+  const paths = files?.map((f) => f.path).join("\0");
 
   useEffect(() => {
     if (files) setSelected((prev) => (files.some((f) => f.path === prev) ? prev : (files[0]?.path ?? null)));
-  }, [files]);
+    // `files` is a new list on every render; `paths` changes with what is in it
+  }, [paths]);
 
   useEffect(() => {
     if (open) setSelected(open.path);
@@ -114,6 +124,7 @@ function Panel({
               onClick={() => setSelected(f.path)}
             >
               {f.path}
+              {stuck.includes(f.path) && <span className="viewer__unsaved"> not saved</span>}
             </button>
           ))}
         </div>
@@ -139,7 +150,9 @@ function Panel({
                 onClick={() => {
                   onFull(false);
                   setPopError(null);
-                  onPopOut(file.path).catch((e) => setPopError(message(e)));
+                  saveAll()
+                    .then(() => onPopOut(file.path))
+                    .catch((e) => setPopError(message(e)));
                 }}
               >
                 <svg {...ICON}>

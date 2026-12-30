@@ -1,4 +1,4 @@
-/* FLEETOR shell. Flat surfaces, no gradients or shadows; depth by tone and
+/* fleetor shell. Flat surfaces, no gradients or shadows; depth by tone and
    hairlines. Colour tokens are role names in tokens.css (D-300); values and
    the colour rules are D-310 and D-312. */
 
@@ -2804,8 +2804,7 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
    icons and labels, 41px for text; a 32px pitch; the foot under a hairline ---- */
 .sidebar { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--panel); user-select: none; }
 .side__top { height: 2.222rem; flex: none; display: flex; align-items: center; gap: 0.5rem; padding: 0 0.44rem 0 calc(var(--traffic-lights) + 0.9rem); border-bottom: 1px solid var(--border); }
-.rail__wordmark { flex: 1; font-size: 0.833rem; font-weight: 600; letter-spacing: -0.01em; color: var(--fg); white-space: nowrap; }
-.rail__wordmark em { font-style: normal; color: inherit; }
+.rail__wordmark { flex: 0 1 auto; min-width: 0; margin-right: auto; width: calc(82.5rem / 18); height: calc(17.5rem / 18); fill: var(--fg); }
 .side__body { flex: 1; min-height: 0; overflow-y: auto; padding: 0.44rem; display: flex; flex-direction: column; gap: 1px; }
 .side__row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 0.56rem; height: 1.778rem; padding: 0 0.44rem; border-radius: var(--radius-sm); color: var(--fg); font-size: var(--t-small); white-space: nowrap; cursor: pointer; }
 .side__row--on { background: var(--raised); }

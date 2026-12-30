@@ -110,7 +110,7 @@ pub struct RunRecord {
     /// unopenable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sessions: Option<String>,
-    /// fLeetor's clone this run's fleet lived in (D-362). `None` on a run from
+    /// fleetor's clone this run's fleet lived in (D-362). `None` on a run from
     /// before the clone, which does not reopen (D-447).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clone: Option<String>,
@@ -202,7 +202,7 @@ struct LiveMeta {
     /// unopenable and is why the History row says so (R8).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sessions: Option<String>,
-    /// fLeetor's clone of the target and this fleet's integration branch in it (D-362).
+    /// fleetor's clone of the target and this fleet's integration branch in it (D-362).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     clone: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

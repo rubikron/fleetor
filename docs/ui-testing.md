@@ -28,7 +28,7 @@ Take the states from the spec's State bar for the screen you changed, then add t
 
 And the spec's rules:
 - colour only from tokens;
-- the accent only on the main action, send, the active tab, the wordmark and progress;
+- the accent only on the main action, send, the active tab and progress;
 - needs-you always carries words;
 - no highlight bars or tinted washes;
 - controls in one row share a height;

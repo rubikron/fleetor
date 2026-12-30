@@ -26,7 +26,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc;
 
-const SLOTS: [u8; 3] = [1, 2, 3];
+const SLOTS: [fleetor_core::pane::Slot; 3] = [1, 2, 3];
 
 type Writes = Arc<Mutex<Vec<(PaneId, String)>>>;
 /// How many `AppCommand`s of any kind the app was asked to serve. A handoff must

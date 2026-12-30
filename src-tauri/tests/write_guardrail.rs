@@ -354,7 +354,7 @@ fn orch_gets_the_target_repo_and_a_worker_gets_only_its_own_worktree() {
     let orch = bench.pane(PaneSpec::orch(claude_code()));
     let worker = bench.pane(PaneSpec::worker(2, claude_code()));
     let project = bench.layout.project_dir(&bench.target);
-    assert!(orch.cwd.starts_with(&project), "orch works in fLeetor's clone (D-362)");
+    assert!(orch.cwd.starts_with(&project), "orch works in fleetor's clone (D-362)");
     assert_ne!(worker.cwd, orch.cwd, "and a worker got a checkout of its own");
 
     assert_eq!(orch.touch(&orch.cwd, "src-main.rs"), None, "orch works in its own checkout");
@@ -543,7 +543,7 @@ fn a_workers_file_reads_meet_the_home_fence() {
     );
 
     let why = read(&other.join("notes.md")).expect("another project is refused");
-    assert!(why.contains("FLEETOR read fence") && why.contains("[fence] allow"), "{why}");
+    assert!(why.contains("fleetor read fence") && why.contains("[fence] allow"), "{why}");
     assert!(read(&home.join(".netrc")).is_some(), "a credential");
     assert!(read(&pane.cwd.join("peek/notes.md")).is_some(), "a symlink out of the worktree");
     let grep = serde_json::json!({ "pattern": "x", "path": other.display().to_string() });

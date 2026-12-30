@@ -116,7 +116,7 @@ derivation out of the CC 2.1.224 binary and measures four arms of a real interac
 The escape hatch is `CLAUDE_SECURESTORAGE_CONFIG_DIR`, **defined and empty**, which selects
 the unsuffixed service name — the entry the operator's own `/login` already wrote. It moves
 the credential *lookup*, nothing else: `claude` performs the identical keychain read it
-performs today, and FLEETOR opens nothing of the operator's.
+performs today, and fleetor opens nothing of the operator's.
 
 *Decided by this session:* the directory is **persistent and per-pane**, not per-run, even
 though WP-12 said "a per-run `CLAUDE_CONFIG_DIR`". A per-run directory would re-onboard

@@ -1909,7 +1909,7 @@ mod tests {
         let mut labels = Vec::new();
         let mut next = 1;
         for (i, (k, n)) in confirmed.iter().enumerate() {
-            let pane = PaneId::Worker(i as u8 + 1);
+            let pane = PaneId::Worker(i as crate::pane::Slot + 1);
             labels.push((pane, "claude".to_string(), format!("m{i}")));
             for j in 0..*n {
                 chain.extend([opened(next), line(next, pane, 2, "r1", take())]);

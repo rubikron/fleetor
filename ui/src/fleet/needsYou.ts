@@ -59,19 +59,32 @@ export function paneItems(attention: AttentionMap): NeedsYouItem[] {
   }));
 }
 
-/// A seat's latest message to the operator, while the operator has not written to that seat since.
-export function promptItems(messages: MessageEvent[]): NeedsYouItem[] {
-  const asked = new Map<PaneId, MessageEvent>();
-  const answered = new Map<PaneId, number>();
-  for (const m of messages) {
+interface Note {
+  from: PaneId;
+  to: PaneId;
+  body: string;
+  seq: number;
+}
+
+/// Each seat's latest message to the operator that has no answer yet. The first reply to an
+/// answer asks nothing unless it holds a question mark; a message a pane refused answers nothing.
+export function openAsks<M extends Note>(messages: M[], refused: (m: M) => boolean): Map<PaneId, M> {
+  const asked = new Map<PaneId, M>();
+  const answered = new Set<PaneId>();
+  for (const m of [...messages].sort((a, b) => a.seq - b.seq)) {
     if (m.to === OPERATOR && m.from !== OPERATOR) {
-      const prev = asked.get(m.from);
-      if (!prev || m.seq > prev.seq) asked.set(m.from, m);
+      const thanks = answered.delete(m.from) && !m.body.includes("?");
+      if (!thanks) asked.set(m.from, m);
+    } else if (m.from === OPERATOR && !refused(m)) {
+      for (const pane of m.to === "all" ? [...asked.keys()] : [m.to]) if (asked.delete(pane)) answered.add(pane);
     }
-    if (m.from === OPERATOR) answered.set(m.to, Math.max(answered.get(m.to) ?? -1, m.seq));
   }
+  return asked;
+}
+
+export function promptItems(messages: MessageEvent[]): NeedsYouItem[] {
+  const asked = openAsks(messages, (m) => !m.accepted);
   return [...asked.values()]
-    .filter((m) => (answered.get(m.from) ?? -1) < m.seq)
     .sort((a, b) => b.seq - a.seq)
     .map((m) => ({
       key: `prompt:${m.seq}`,

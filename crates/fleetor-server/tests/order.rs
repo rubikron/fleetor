@@ -325,6 +325,7 @@ async fn a_pending_amendment_is_a_needs_you_item_until_superseded_or_decided() {
 
     act(&f, PaneId::Operator, intent(None, Some("Also tabs."))).await.unwrap();
     assert!(drained(&mut f._app).is_empty(), "the operator's own amendment waits on nobody");
+    act(&f, PaneId::Orch, OrderAction::Show).await.unwrap();
     act(&f, PaneId::Orch, amend(&[PaneId::Worker(3)], "more", "a4")).await.unwrap();
     drained(&mut f._app);
     act(&f, PaneId::Operator, OrderAction::Shelve).await.unwrap();
@@ -357,4 +358,161 @@ async fn a_reopened_log_gets_its_order_md_at_start() {
         .with_order(OrderPaths { file: empty.clone(), standing: None });
     assert!(!empty.exists(), "a run with no order writes no file");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn edit(view: &OrderView, from: &str, to: &str) -> OrderAction {
+    assert!(view.page.contains(from), "{from} is not in\n{}", view.page);
+    OrderAction::Edit { revision: view.revision, text: view.page.replacen(from, to, 1) }
+}
+
+async fn page(f: &Fixture) -> OrderView {
+    act(f, PaneId::Operator, OrderAction::Show).await.unwrap()
+}
+
+fn events(f: &Fixture) -> usize {
+    f.store.events_since(0).unwrap().len()
+}
+
+const CHECK: &str = "`cargo test paths_with_spaces`";
+
+#[tokio::test]
+async fn an_operator_edit_is_a_draft_and_an_intent_and_keeps_the_suggestion() {
+    let f = fixture();
+    ready(&f).await;
+    let before = page(&f).await;
+    let same = OrderAction::Edit { revision: before.revision, text: before.page.clone() };
+    assert_eq!(act(&f, PaneId::Operator, same).await.unwrap().revision, before.revision);
+    assert_eq!(events(&f), 2, "an untouched page records nothing");
+
+    let view = act(&f, PaneId::Operator, edit(&before, CHECK, "cargo test spaces")).await.unwrap();
+    assert_eq!((view.draft, view.body.check.as_deref()), (Some(2), Some("cargo test spaces")));
+    assert_eq!(view.body.suggested_end_state.as_deref(), Some("Paths with spaces open."));
+    assert!(view.page.contains("`cargo test spaces`"));
+    assert_eq!(events(&f), 3, "the intent did not change");
+
+    let next = edit(&view, "# Fix the space crash.", "# Fix it.");
+    let view = act(&f, PaneId::Operator, next).await.unwrap();
+    assert_eq!((view.draft, view.intent.purpose.as_deref()), (Some(2), Some("Fix it.")));
+
+    let both = view.page.replace("# Fix it.", "# Fix both.").replace("`cargo test spaces`", "t");
+    let both = OrderAction::Edit { revision: view.revision, text: both };
+    let view = act(&f, PaneId::Operator, both).await.unwrap();
+    assert_eq!((view.draft, view.intent.purpose.as_deref()), (Some(3), Some("Fix both.")));
+    assert_eq!(view.body.check.as_deref(), Some("t"));
+}
+
+#[tokio::test]
+async fn an_edit_may_leave_the_check_out_until_approval_and_clear_the_intent() {
+    let f = fixture();
+    ready(&f).await;
+    let before = page(&f).await;
+    let view = act(&f, PaneId::Operator, edit(&before, CHECK, "")).await.unwrap();
+    assert_eq!(view.body.check, None);
+    let approve = OrderAction::Approve { draft: view.draft };
+    assert!(act(&f, PaneId::Operator, approve).await.unwrap_err().contains("set the check"));
+    let gone = edit(&view, "# Fix the space crash.", "# ");
+    assert_eq!(act(&f, PaneId::Operator, gone).await.unwrap().intent.purpose, None);
+}
+
+#[tokio::test]
+async fn an_edit_is_refused_from_a_pane_when_stale_shelved_or_unreadable() {
+    let f = fixture();
+    ready(&f).await;
+    let before = page(&f).await;
+    for pane in [PaneId::Orch, PaneId::Worker(1)] {
+        let why = act(&f, pane, edit(&before, CHECK, "x")).await.unwrap_err();
+        assert!(why.contains("only the operator"), "{why}");
+        assert_eq!(act(&f, pane, OrderAction::Show).await.unwrap().page, "", "panes get no page");
+    }
+    let why = act(&f, PaneId::Operator, edit(&before, "## Blocks", "## Block")).await.unwrap_err();
+    assert!(why.starts_with("line ") && why.contains("`## Block`"), "{why}");
+    let split = edit(&before, "## Predicted result\n\n", "## Predicted result\n\n\\## Later");
+    let why = act(&f, PaneId::Operator, split).await.unwrap_err();
+    assert!(why.contains("Use `###`"), "{why}");
+
+    act(&f, PaneId::Orch, draft(SMALL)).await.unwrap();
+    let count = events(&f);
+    let why = act(&f, PaneId::Operator, edit(&before, CHECK, "x")).await.unwrap_err();
+    assert!(why.contains("changed since"), "{why}");
+    assert_eq!(events(&f), count, "a refusal records nothing");
+
+    act(&f, PaneId::Operator, OrderAction::Shelve).await.unwrap();
+    let shelved = page(&f).await;
+    let why = act(&f, PaneId::Operator, edit(&shelved, CHECK, "x")).await.unwrap_err();
+    assert!(why.contains("shelved"), "{why}");
+}
+
+#[tokio::test]
+async fn after_approval_an_edit_is_the_operators_amendment_accepted_at_once() {
+    let f = fixture();
+    approved(&f).await;
+    let before = page(&f).await;
+    let limits = edit(&before, "- Spend: ", "- Spend: $40");
+    let view = act(&f, PaneId::Operator, limits).await.unwrap();
+    assert_eq!((view.status, view.draft), (OrderStatus::Approved, Some(1)));
+    assert_eq!(view.body.limits.as_ref().and_then(|l| l.spend_usd), Some(40.0));
+    let a = &view.amendments[0];
+    assert_eq!((a.n, a.from.as_str(), a.status), (1, "operator", order::AmendmentStatus::Accepted));
+    assert_eq!(a.note, "The operator changed the limits.");
+    assert_eq!(a.intent, None);
+
+    let both = view.page.replace(CHECK, "`t`").replace("# Fix the space crash.", "# Fix it.");
+    let both = OrderAction::Edit { revision: view.revision, text: both };
+    let view = act(&f, PaneId::Operator, both).await.unwrap();
+    assert_eq!(view.amendments[1].note, "The operator changed the purpose and check.");
+    assert_eq!(view.intent.end_state.as_deref(), Some("Paths with spaces open."));
+
+    act(&f, PaneId::Orch, OrderAction::Show).await.unwrap();
+    act(&f, PaneId::Orch, amend(&[PaneId::Worker(2)], "why", "new")).await.unwrap();
+    let waiting = page(&f).await;
+    let why = act(&f, PaneId::Operator, edit(&waiting, "`t`", "x")).await.unwrap_err();
+    assert!(why.contains("amendment 3 first"), "{why}");
+}
+
+#[tokio::test]
+async fn orch_reads_the_operators_edit_before_it_writes_over_it() {
+    let f = fixture();
+    ready(&f).await;
+    act(&f, PaneId::Orch, draft(SMALL)).await.unwrap();
+    let before = page(&f).await;
+    act(&f, PaneId::Operator, edit(&before, CHECK, "mine")).await.unwrap();
+
+    act(&f, PaneId::Worker(1), OrderAction::Show).await.unwrap();
+    for _ in 0..2 {
+        let why = act(&f, PaneId::Orch, draft(SMALL)).await.unwrap_err();
+        assert!(why.contains("fleet order show") && why.contains("keep the operator's"), "{why}");
+    }
+    assert_eq!(page(&f).await.body.check.as_deref(), Some("mine"));
+    act(&f, PaneId::Orch, OrderAction::Show).await.unwrap();
+    act(&f, PaneId::Orch, draft(SMALL)).await.unwrap();
+    act(&f, PaneId::Orch, draft(SMALL)).await.unwrap();
+
+    act(&f, PaneId::Operator, OrderAction::Approve { draft: None }).await.unwrap();
+    act(&f, PaneId::Orch, amend(&[PaneId::Worker(2)], "why", "a")).await.unwrap();
+    act(&f, PaneId::Operator, OrderAction::Decide { n: 1, accept: true }).await.unwrap();
+    act(&f, PaneId::Orch, amend(&[PaneId::Worker(2)], "why", "b")).await.unwrap();
+    act(&f, PaneId::Operator, OrderAction::Decide { n: 2, accept: false }).await.unwrap();
+    let now = page(&f).await;
+    act(&f, PaneId::Operator, edit(&now, "`a`", "mine again")).await.unwrap();
+    let why = act(&f, PaneId::Orch, amend(&[PaneId::Worker(2)], "why", "c")).await.unwrap_err();
+    assert!(why.contains("fleet order show"), "{why}");
+    act(&f, PaneId::Orch, OrderAction::Show).await.unwrap();
+    act(&f, PaneId::Orch, amend(&[PaneId::Worker(2)], "why", "c")).await.unwrap();
+}
+
+/// What a page can hold, orch's file holds too: an operator's edit never breaks the
+/// draft orch sends back.
+#[tokio::test]
+async fn an_edited_order_reads_back_from_the_agents_file() {
+    let f = fixture();
+    ready(&f).await;
+    let before = page(&f).await;
+    let text = before
+        .page
+        .replace("## Situation\n\n", "## Situation\n\n# One\n\n- [x] a\n\n### Two\n+++")
+        .replace("## Blocks\n\n1. ", "## Blocks\n\n1. Rows\n   and more\n   - Kill: stop");
+    let edited = OrderAction::Edit { revision: before.revision, text };
+    let view = act(&f, PaneId::Operator, edited).await.unwrap();
+    assert_eq!(view.body.blocks[0].outcome, "Rows\nand more");
+    assert_eq!(order::parse_draft(&order::render(&view)).unwrap().body, view.body);
 }

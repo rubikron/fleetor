@@ -1,4 +1,4 @@
-<title>FLEETOR — Autonomy Designs</title>
+<title>fleetor — Autonomy Designs</title>
 <style>
 :root{
   --s0:#1a1917; --s1:#211f1c; --s2:#292723; --s3:#312e29;
@@ -322,7 +322,7 @@ td.num{font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:n
 <div class="shell">
 <nav class="rail" aria-label="Sections">
   <div class="brand">
-    <b>FLEETOR</b>
+    <b>fleetor</b>
     <span>Designs for an orchestration system that gets better at its job</span>
   </div>
   <div class="railgroup">Orientation</div>
@@ -368,7 +368,7 @@ td.num{font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:n
 <div class="wrap">
   <p class="eyebrow">Design philosophy</p>
   <h1>The harness gets dumber as the model gets smarter.</h1>
-  <p class="lede">Everything FLEETOR adds to make a Flash worker competent — the explaining, the scaffolding, the checking — is a tax on a better model. Those parts have a shelf life. The parts that <strong>record</strong> and the parts that <strong>gate</strong> do not: they get more valuable as capability rises, because a stronger model's blast radius grows faster than its trustworthiness does.</p>
+  <p class="lede">Everything fleetor adds to make a Flash worker competent — the explaining, the scaffolding, the checking — is a tax on a better model. Those parts have a shelf life. The parts that <strong>record</strong> and the parts that <strong>gate</strong> do not: they get more valuable as capability rises, because a stronger model's blast radius grows faster than its trustworthiness does.</p>
   <p class="lede"><strong>So put the intelligence in the observer, never in the path.</strong></p>
 
   <h2>Four principles, one per tenet</h2>
@@ -391,7 +391,7 @@ td.num{font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:n
 
   <h3>4 · The restart is the transaction</h3>
   <p class="kicker">from: goal → do → learn → reflect → optimize → repeat</p>
-  <p>Context freezes at <code>exec</code>. Treat that as a commit boundary rather than a limitation to route around, and FLEETOR gets for free the thing most agent-memory systems never obtain: <strong>attributable outcomes.</strong> Within an epoch the context is immutable, so what happened is caused by a specific, nameable version of the fleet's beliefs.</p>
+  <p>Context freezes at <code>exec</code>. Treat that as a commit boundary rather than a limitation to route around, and fleetor gets for free the thing most agent-memory systems never obtain: <strong>attributable outcomes.</strong> Within an epoch the context is immutable, so what happened is caused by a specific, nameable version of the fleet's beliefs.</p>
   <p>A continuously-mutating memory can never make that claim. It can only ever say things got better or worse while everything changed at once.</p>
 
   <div class="loop" role="img" aria-label="The epoch loop: spawn with known context, work, log records outcomes, reflect, propose a diff, human gate, next spawn.">
@@ -447,7 +447,7 @@ td.num{font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:n
   <p class="caption">Anything you want a running pane to know arrives through door 4 or waits for the next spawn. There is no fifth door.</p>
 
   <h2>Why that's an asset, not a limitation</h2>
-  <p>Most agent-memory systems mutate continuously, so they have no clean transaction point — you can never say <em>"this version of the beliefs produced this outcome."</em> FLEETOR gets that boundary for free. Within an epoch a pane's context is <em>provably</em> constant, which is the condition a controlled comparison needs and which almost no LLM system actually has.</p>
+  <p>Most agent-memory systems mutate continuously, so they have no clean transaction point — you can never say <em>"this version of the beliefs produced this outcome."</em> fleetor gets that boundary for free. Within an epoch a pane's context is <em>provably</em> constant, which is the condition a controlled comparison needs and which almost no LLM system actually has.</p>
   <p>Three designs here exploit it directly: <strong>Bake-Off</strong> turns it into an A/B trial, <strong>Carryover</strong> turns it into the system's only act of forgetting, and <strong>Shift Notes</strong> uses door 2 — completely unused for workers today — as the carrier.</p>
 
   <h2>The invariants every design had to survive</h2>
@@ -548,7 +548,7 @@ td.num{font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:n
   <p>There is no way today to answer <em>"did worker-3 do anything for the last forty minutes, or did it just coordinate?"</em> — and that question is the entire content of tenet 3.</p>
 
   <h2>Mechanism</h2>
-  <p><strong>This injects nothing into any pane.</strong> It is a read-only join over two sources FLEETOR already has and never looks at. That is deliberate and it is the main safety property.</p>
+  <p><strong>This injects nothing into any pane.</strong> It is a read-only join over two sources fleetor already has and never looks at. That is deliberate and it is the main safety property.</p>
   <div class="tablewrap"><table>
     <thead><tr><th>Column</th><th>Source</th><th>What it states</th></tr></thead>
     <tbody>
@@ -653,7 +653,7 @@ re-run: git checkout a3f9c2 &amp;&amp; pytest -q</code></pre>
 <div class="wrap">
   <p class="eyebrow">05 · Epistemics</p>
   <h1>Cheap Twin</h1>
-  <div class="claim"><p>Every non-obvious approach is accompanied by its obvious alternative — actually built and actually measured by the same command in a throwaway worktree — because FLEETOR is the rare system that can afford to run the road not taken.</p></div>
+  <div class="claim"><p>Every non-obvious approach is accompanied by its obvious alternative — actually built and actually measured by the same command in a throwaway worktree — because fleetor is the rare system that can afford to run the road not taken.</p></div>
   <div class="chiprow"><span class="chip gold">door 1 + 4</span><span class="chip">~150 LOC on Receipts</span><span class="chip coral">depends on 04</span></div>
   <div class="verdict kill"><b>Killed on review</b><p>The strawman-twin objection is conceded unfixable and deferred to a design that does not exist — so what ships is <strong>a mechanism that launders a motivated agent's choice of comparand into a number.</strong> That is worse than no number. It also runs <code>git worktree add</code> per invocation in a repo where worktree creation already has to prune around stale registrations, and its 20% threshold is a magic constant. <strong>The naming-only half survives as one sentence in the brief</strong> — and that is where most of the value was.</p></div>
 
@@ -715,7 +715,7 @@ same argv, same machine, two checkouts
   <div class="ledger">
     <div class="for"><h4>Why it reasons well</h4>
       <p>The echo is a <strong>capability proof</strong>, not a report. A pane cannot cite <code>#7f2a</code> without having received the bytes carrying it. That is the only evidence of reading that <em>can</em> exist in this architecture — nothing else crosses the pty in the other direction. So this isn't one option among several; it is the mechanism the physics permits, made explicit.</p>
-      <p>The independence computation is the genuinely new part. Independence of evidence is a <strong>graph property</strong>, and almost no multi-agent system can compute it because almost none has a complete, ordered, append-only record of every inter-agent utterance. FLEETOR does — and after this, it has the parentage too. "These three agree" and "these three descend from one seed" become <em>different rows in the same view</em>, which is precisely the operator's distinction between a justified claim and a confident one.</p></div>
+      <p>The independence computation is the genuinely new part. Independence of evidence is a <strong>graph property</strong>, and almost no multi-agent system can compute it because almost none has a complete, ordered, append-only record of every inter-agent utterance. fleetor does — and after this, it has the parentage too. "These three agree" and "these three descend from one seed" become <em>different rows in the same view</em>, which is precisely the operator's distinction between a justified claim and a confident one.</p></div>
     <div class="against"><h4>Strongest objection</h4>
       <p><strong>Flash will forget the callsign, and silence looks like failure.</strong> At 30% compliance the graph is mostly holes and the answer is <code>Unknown</code> almost always — honest, and useless.</p>
       <p>Partly answerable, and the answer is the best idea in the design: <strong><code>fleet reply</code> can attach the callsign automatically</strong>, since the hub already tracks <code>last_inbound_from</code> and could track <code>last_inbound_id</code> beside it. That makes the fleet's most-used verb echo <em>by construction, with zero model cooperation</em>. The floor becomes: <code>reply</code> always echoes; free-form <code>send</code> echoes when the model bothers.</p>
@@ -767,7 +767,7 @@ same argv, same machine, two checkouts
 <div class="wrap">
   <p class="eyebrow">08 · Context economy</p>
   <h1>Carryover</h1>
-  <div class="claim"><p>A pane's restart is the only forgetting FLEETOR will ever have — so make it a transaction: the pane writes what its successor should know, the operator edits it, and the next epoch starts clean carrying exactly that.</p></div>
+  <div class="claim"><p>A pane's restart is the only forgetting fleetor will ever have — so make it a transaction: the pane writes what its successor should know, the operator edits it, and the next epoch starts clean carrying exactly that.</p></div>
   <div class="chiprow"><span class="chip gold">door 1 + a local file</span><span class="chip">~250 LOC</span><span class="chip ok">seat-scoped</span><span class="chip coral">only design that removes</span></div>
 
   <h2>What goes wrong today</h2>
@@ -780,7 +780,7 @@ same argv, same machine, two checkouts
   <ul>
     <li><code>fleet carry "&lt;text&gt;"</code> touches no pty, crosses no socket, never enters the hub. It appends to a local file. <strong>Tier 1.4 is not merely respected — it is not implicated.</strong></li>
     <li>The file is plain markdown in <code>~/.fleetor</code>, so <code>rm -rf</code> undoes it and the operator can open it in their editor <em>before</em> hitting Restart. <strong>That editability is the review step, and it is free.</strong></li>
-    <li>A rolling window is the eviction policy: over the ceiling, <strong>oldest epochs drop first</strong> and a Warn names what was lost. This is the first and only place in FLEETOR where something is deliberately forgotten — and it forgets by age, the one policy that needs no judgment.</li>
+    <li>A rolling window is the eviction policy: over the ceiling, <strong>oldest epochs drop first</strong> and a Warn names what was lost. This is the first and only place in fleetor where something is deliberately forgotten — and it forgets by age, the one policy that needs no judgment.</li>
     <li>Restart shows a diff before it commits: <em>"worker-2 → epoch 4. brief unchanged · house.md changed · carryover 412 B (new)."</em></li>
   </ul>
 
@@ -816,7 +816,7 @@ same argv, same machine, two checkouts
   <ul>
     <li><code>fleet note "&lt;claim&gt;"</code> — <strong>an offer, not a send.</strong> It crosses the socket, the hub appends an event, and it <em>never touches a pty</em>. Nothing anywhere waits on it.</li>
     <li>The operator promotes or drops from a panel folded out of the log. Promotion appends a second event with the same id — the log stays append-only; state is a fold, never a mutation.</li>
-    <li>Promoted claims land in a file FLEETOR owns and materializes into every worker's config dir at next spawn. <strong>FLEETOR never writes the repo's own <code>CLAUDE.md</code></strong> — it offers a diff and a button; the operator commits.</li>
+    <li>Promoted claims land in a file fleetor owns and materializes into every worker's config dir at next spawn. <strong>fleetor never writes the repo's own <code>CLAUDE.md</code></strong> — it offers a diff and a button; the operator commits.</li>
     <li><code>fleet facts</code> — <strong>the pull.</strong> A worker wondering how to run tests runs this instead of broadcasting the question. It costs only the asking pane's tokens, at the moment it needs them. <em>This is the push→pull conversion, and it is the part that actually reduces traffic.</em></li>
   </ul>
 
@@ -846,7 +846,7 @@ same argv, same machine, two checkouts
   <h2>What goes wrong today</h2>
   <p>worker-1 and worker-3 are in separate worktrees. Both rewrite <code>src/parser.rs</code>. Nobody finds out until the operator merges two branches by hand, hours and several thousand tokens later.</p>
   <p>The only mitigation is <code>worker.md</code>'s closing line — <em>"tell orch when you are about to touch a file someone else is likely working in"</em> — which asks a Flash worker to know something it <strong>structurally cannot know</strong>: what is in another pane's worktree.</p>
-  <p>The isolation FLEETOR built is real. Its merge point is real. <strong>Nobody reads it.</strong></p>
+  <p>The isolation fleetor built is real. Its merge point is real. <strong>Nobody reads it.</strong></p>
 
   <h2>Mechanism</h2>
   <p>A reading, not a registration. Per pane: <code>git status --porcelain=v2</code> plus <code>git diff --name-only $(git merge-base HEAD trunk)..HEAD</code>. Union is that pane's divergent set. A path in two sets is a <em>touch</em> — a weak signal, since two workers can edit opposite ends of a file all day and merge fine.</p>
@@ -990,9 +990,9 @@ label    = strong · design, review, hard bugs</code></pre>
   <div class="chiprow"><span class="chip gold">no runtime door</span><span class="chip">~330 LOC</span><span class="chip ok">panes never see it</span><span class="chip coral">proposes, never applies</span></div>
 
   <h2>What goes wrong today</h2>
-  <p>Nothing in FLEETOR knows whether worker-2 is any good. The operator watches four terminals and forms an impression that does not survive the session, does not survive a restart, and cannot be compared across seats.</p>
+  <p>Nothing in fleetor knows whether worker-2 is any good. The operator watches four terminals and forms an impression that does not survive the session, does not survive a restart, and cannot be compared across seats.</p>
   <p>Worse, the two failure modes are indistinguishable from outside: a pane that produced nothing may have been given a nine-word instruction, or may be a model that cannot use a Bash CLI. <strong>Today those look identical — an empty terminal.</strong></p>
-  <p>And the loop never closes. Every restart is a free reconfiguration opportunity, and FLEETOR throws it away: it re-renders the same brief with the same model into the same seat, no matter what happened in the last three hours.</p>
+  <p>And the loop never closes. Every restart is a free reconfiguration opportunity, and fleetor throws it away: it re-renders the same brief with the same model into the same seat, no matter what happened in the last three hours.</p>
 
   <h2>Mechanism</h2>
   <p>The measurable set is deliberately narrow, and everything in it is <strong>a contract the brief states</strong>, not a judgment of quality:</p>
@@ -1051,7 +1051,7 @@ label    = strong · design, review, hard bugs</code></pre>
       <p>And it inverts the ratio in the right direction: <code>scaffold = none, fence = strict</code> for the strong seat; <code>scaffold = heavy, fence = open</code> for the cheap one. <strong>Brief text down, enforced container up, as capability rises.</strong> That inversion is the actual answer to "scale up <em>and</em> limit."</p></div>
     <div class="against"><h4>Strongest objection — and where it cannot be answered</h4>
       <p><em>The deny list is enforced by a permission system inside the process you are trying to bound.</em> Correct, and I will not dress it up. A pane with Bash can plausibly run <code>env -u</code>, re-exec with different flags, or write its own settings file unless denied.</p>
-      <p><strong>The deny layer is defense against accident and drift, not against an adversarial pane.</strong> Of the layers, only two survive an adversary: the private <code>HOME</code>, because you cannot read a path you cannot name, and the tripwire, because it is a different process looking at git. <strong>Neither is containment. FLEETOR has no containment story that survives a deliberately adversarial pane</strong> — building one means an OS-level sandbox (a <code>sandbox-exec</code> profile, or each worker under a separate uid). That is real, implementable, and substantially larger, and the honest thing is to name it as this design's ceiling rather than imply the deny list reaches it.</p>
+      <p><strong>The deny layer is defense against accident and drift, not against an adversarial pane.</strong> Of the layers, only two survive an adversary: the private <code>HOME</code>, because you cannot read a path you cannot name, and the tripwire, because it is a different process looking at git. <strong>Neither is containment. fleetor has no containment story that survives a deliberately adversarial pane</strong> — building one means an OS-level sandbox (a <code>sandbox-exec</code> profile, or each worker under a separate uid). That is real, implementable, and substantially larger, and the honest thing is to name it as this design's ceiling rather than imply the deny list reaches it.</p>
       <p>Second: the <code>HOME</code> override <em>will</em> break something — <code>gh</code>, <code>nvm</code>, <code>asdf</code>, a global gitignore. Mitigation is that <code>fence = open</code> reproduces today exactly, and the private home is seeded as breakage is found. The failure is loud, not silent, which is the right shape.</p></div>
   </div>
 
@@ -1125,7 +1125,7 @@ label    = strong · design, review, hard bugs</code></pre>
   <p>And Shakedown's own best finding points the same way: the confound is usually <em>the instruction</em> — "3 inbound, median 9 words, no file paths." Every design assumed the fix was on the worker's side. The evidence they cite says it is on the instruction's side.</p>
 
   <h3>3 · The end of the pipeline is undesigned</h3>
-  <p>Nothing in FLEETOR ever merges <code>fleet/worker-N</code>. There is no merge verb, no merge UI, no merge step in the README's own "Running it." Crosscut's entire value is predicting a merge <em>the product does not perform</em>; Double Entry's collision flag and the Posture Ladder's branch checks likewise.</p>
+  <p>Nothing in fleetor ever merges <code>fleet/worker-N</code>. There is no merge verb, no merge UI, no merge step in the README's own "Running it." Crosscut's entire value is predicting a merge <em>the product does not perform</em>; Double Entry's collision flag and the Posture Ladder's branch checks likewise.</p>
   <p>Compounding it: <code>worker_cwd</code> falls back to the shared target checkout, and the default target is a seeded testbed. <strong>So the degenerate path is the first-run path</strong> — and three designs would silently report one git index five times as five workers' independent output.</p>
 
   <h2>The kill list</h2>
@@ -1263,7 +1263,7 @@ label    = strong · design, review, hard bugs</code></pre>
 
   <div class="tomb"><h3><span class="x">✕</span>Knowledge committed into the target repo</h3>
     <p>A <code>.fleetor/lore.md</code> on a feature branch — review-by-PR for free, and workers pick it up as project memory from their cwd. Genuinely attractive.</p>
-    <p class="why">Tier 1.1: FLEETOR writes only application code. A knowledge file is not application code, it would appear in <code>git status</code>, and a worker with auto-approve could edit or delete it. Most decisively it makes the user's repo carry FLEETOR's state, breaking the <code>rm -rf ~/.fleetor</code> test the product's front page opens with. <strong>What survived is the good half: use git, just not <em>that</em> git.</strong></p></div>
+    <p class="why">Tier 1.1: fleetor writes only application code. A knowledge file is not application code, it would appear in <code>git status</code>, and a worker with auto-approve could edit or delete it. Most decisively it makes the user's repo carry fleetor's state, breaking the <code>rm -rf ~/.fleetor</code> test the product's front page opens with. <strong>What survived is the good half: use git, just not <em>that</em> git.</strong></p></div>
 
   <h2>Cause 5 — The physics said no</h2>
 

@@ -97,7 +97,7 @@ fn ensure_git(dir: &Path) {
             dir,
             &[
                 "-c",
-                "user.name=FLEETOR",
+                "user.name=fleetor",
                 "-c",
                 "user.email=fleetor@localhost",
                 "commit",

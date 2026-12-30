@@ -6,13 +6,13 @@ brief-cost: 0
 
 ## Outcome
 
-An operator downloads or builds one DMG, drags FLEETOR to Applications, launches it from Finder and reaches a running fleet through the start gate, with no repo checkout as the working directory and no terminal-launch PATH.
+An operator downloads or builds one DMG, drags fleetor to Applications, launches it from Finder and reaches a running fleet through the start gate, with no repo checkout as the working directory and no terminal-launch PATH.
 
 ## Performance criteria
 
 ### Technical
 
-- [x] `npm run package` builds `FLEETOR.app` with `Contents/MacOS/fleet`, passes `codesign --verify --deep --strict`, and prints the app path, the dmg path and its sha256.
+- [x] `npm run package` builds `fleetor.app` with `Contents/MacOS/fleet`, passes `codesign --verify --deep --strict`, and prints the app path, the dmg path and its sha256.
 - [x] `sh scripts/smoke-bundle.sh` passes against the built app (D-191).
 - [x] `fleet_bin_path_from` finds the exe-sibling `fleet` from `cwd=/` (unit test).
 - [x] Orch's PATH carries the login-shell PATH and the opencode, cargo and npm-global rungs; a worker's PATH carries only each harness binary's directory (unit tests, `placement_reads_nothing.rs` green).
@@ -32,7 +32,7 @@ An operator downloads or builds one DMG, drags FLEETOR to Applications, launches
 
 ## Current state (verified 2026-11-30)
 
-- Bundle config: `src-tauri/tauri.conf.json` (product `FLEETOR`, identifier `dev.fleetor.app`), `src-tauri/tauri.bundle.conf.json` (`externalBin`, ad-hoc `signingIdentity`), `scripts/package.sh`, `.github/workflows/package.yml` (manual, unchanged).
+- Bundle config: `src-tauri/tauri.conf.json` (product `fleetor`, identifier `dev.fleetor.app`), `src-tauri/tauri.bundle.conf.json` (`externalBin`, ad-hoc `signingIdentity`), `scripts/package.sh`, `.github/workflows/package.yml` (manual, unchanged).
 - Sidecar lookup: `placement/spawn.rs` `fleet_bin_path_from`; the exe-sibling rung is where Tauri puts the sidecar (measured).
 - PATH: `placement/spawn.rs` `augmented_path_from`, `worker_augmented_path_from`, `login_shell_path`; `placement/mod.rs` `Host::discover`, `orch_path`, `worker_path`.
 - Every prompt, the testbed seed and the guardrail script are `include_str!`-embedded, so the bundle needed no asset work.

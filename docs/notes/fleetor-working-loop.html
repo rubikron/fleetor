@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>body{margin:0}</style>
-<title>Fleetor Working Loop</title>
+<title>fleetor Working Loop</title>
 <style>
 /* Layout: one reading column; the loop is a four-lane grid that folds to a single list on a phone. */
 :root {
@@ -232,7 +232,7 @@ td:first-child { color: var(--fg); }
 .slices .demo { color: var(--fg); }
 .slices .demo b { font-family: var(--mono); font-size: var(--t-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--green); margin-right: 6px; }
 
-/* mockups: a Fleetor window, drawn from the page tokens */
+/* mockups: a fleetor window, drawn from the page tokens */
 .mock-wrap { overflow-x: auto; padding-bottom: 4px; }
 .mock { min-width: 820px; max-width: 64rem; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bg); font-size: 0.8125rem; box-shadow: 0 1px 0 var(--border-soft); }
 .mock-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: var(--t-label); color: var(--fg-mute); }
@@ -337,7 +337,7 @@ td:first-child { color: var(--fg); }
 <div class="page">
 
   <section class="head">
-    <p class="label">Fleetor · mode of operation</p>
+    <p class="label">fleetor · mode of operation</p>
     <h1>How orch and the workers get work done</h1>
     <p class="lede">They work like a small team with a lead. orch agrees the goal with the operator, cuts it into blocks, and hands each block to a worker by message. Workers build in parallel, prove their work with a receipt, and review each other. Almost every step is something a brief asks for. Code enforces only the edges.</p>
     <div class="legend">
@@ -939,7 +939,7 @@ test result: 6 passed; 1 failed</div></div>
       <div class="options">
         <div class="opt rec"><span class="rec-tag">Recommended</span><h4>A. A task store per target repository</h4><p>A separate append-only log under <code>~/.fleetor/</code>, folded into tasks exactly as today. Run databases keep the messages. Each entry records its run, so History can still show what a past run did.</p><p class="con">History has to read two stores.</p></div>
         <div class="opt"><h4>B. Carry open tasks into each new run</h4><p>At rotation, copy the open tasks' entries into the new run database. No new store.</p><p class="con">A task's history is split across runs and copied each time. Closed tasks vanish from the live view.</p></div>
-        <div class="opt"><h4>C. Files in the target repository</h4><p>One file per task, readable and diffable in git.</p><p class="con">Breaks Tier 1.1: Fleetor never writes to your repository outside feature branches.</p></div>
+        <div class="opt"><h4>C. Files in the target repository</h4><p>One file per task, readable and diffable in git.</p><p class="con">Breaks Tier 1.1: fleetor never writes to your repository outside feature branches.</p></div>
         <div class="opt"><h4>D. Real GitHub Issues</h4><p>Use GitHub itself through <code>gh</code>.</p><p class="con">Every pane needs GitHub credentials inside its fence, the target needs a GitHub remote, and nothing works offline or on test targets.</p></div>
       </div>
     </div>

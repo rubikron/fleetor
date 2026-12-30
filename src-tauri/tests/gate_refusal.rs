@@ -345,13 +345,13 @@ fn names_the_operators_plan(sentence: &str) -> bool {
     sentence.contains("runs your own {harness} login")
 }
 
-/// Whether a sentence refers to a key or provider of FLEETOR's own (D-118: none exists).
+/// Whether a sentence refers to a key or provider of fleetor's own (D-118: none exists).
 fn names_a_key_of_fleetors(sentence: &str) -> bool {
-    sentence.contains("FLEETOR's own provider") || sentence.contains("metered")
+    sentence.contains("fleetor's own provider") || sentence.contains("metered")
 }
 
 /// **Every cost sentence names the operator's login, and none names a key of
-/// FLEETOR's** (story 12, D-118).
+/// fleetor's** (story 12, D-118).
 #[test]
 fn every_cost_sentence_names_the_operators_login() {
     let backend = read(BACKEND);
@@ -370,12 +370,12 @@ fn every_cost_sentence_names_the_operators_login() {
     for sentence in [&orch, &worker] {
         assert!(
             !names_a_key_of_fleetors(sentence),
-            "a cost line refers to a key FLEETOR does not have:\n{sentence}",
+            "a cost line refers to a key fleetor does not have:\n{sentence}",
         );
     }
     assert!(
         worker.contains("no per-pane budget"),
-        "the worker line stops saying that FLEETOR caps nothing. No per-pane budget \
+        "the worker line stops saying that fleetor caps nothing. No per-pane budget \
          exists anywhere in this codebase, and four uncapped seats on one subscription is \
          the cost the operator is agreeing to:\n{worker}",
     );
@@ -660,12 +660,12 @@ fn the_checks_fire_on_a_source_that_violates_them() {
         "the interface-refusal scan does not read the list it is pointed at",
     );
 
-    // A cost line that claims a key of FLEETOR's.
+    // A cost line that claims a key of fleetor's.
     let keyed =
-        "format!(\"{harness} in the orchestrator seat runs FLEETOR's own provider and key.\")";
+        "format!(\"{harness} in the orchestrator seat runs fleetor's own provider and key.\")";
     assert!(
         names_a_key_of_fleetors(keyed) && !names_the_operators_own_login(keyed),
-        "the cost check would not notice a line claiming a key of FLEETOR's",
+        "the cost check would not notice a line claiming a key of fleetor's",
     );
     assert!(
         names_the_operators_own_login(&rust_fn(&backend, "fn orchestrator_cost("))

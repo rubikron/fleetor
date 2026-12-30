@@ -128,7 +128,7 @@ const PRESS_AFTER: u32 = 3;
 /// its cwd paints this in about three seconds, the wake's *second* `\r` answers it
 /// — `1. Yes, continue` is pre-selected — and the vendor then **persists**
 /// `trust_level = "trusted"` for that directory into the pane's own `config.toml`.
-/// So the failure was not merely a dismissed dialog: it was FLEETOR granting trust
+/// So the failure was not merely a dismissed dialog: it was fleetor granting trust
 /// on the operator's behalf, writing it to disk, and announcing a pane that looked
 /// perfectly healthy. That is a loud failure (a parked pane) converted into a
 /// silent one that also grants trust — strictly worse than the bug it hid.
@@ -534,7 +534,7 @@ impl PaneRegistry {
     /// answered `accepted: false`, which is a thing the sender can act on —
     /// unlike the green `accepted` a swallowed message gets today.
     ///
-    /// [`BringUp::AtOnce`] is every pane FLEETOR has ever run, and takes the same
+    /// [`BringUp::AtOnce`] is every pane fleetor has ever run, and takes the same
     /// path it always did.
     pub fn spawn(
         &self,
@@ -1129,7 +1129,7 @@ fn spawn_pump(
 /// every press and while every sleep is running, and the answer is an `Err` naming
 /// the directory. This is the same judgement #42 made for a pane that never
 /// settles, applied to a pane that would settle *for the wrong reason*: an
-/// unannounced pane with a loud error beats a healthy-looking one FLEETOR trusted a
+/// unannounced pane with a loud error beats a healthy-looking one fleetor trusted a
 /// directory to produce. Nothing is queued or retried; the pane is left running and
 /// still painting, so the dialog the error describes is on screen underneath it,
 /// and [`PaneRegistry::kill`] reaches it.
@@ -1221,7 +1221,7 @@ fn model_refusal(pane: PaneId, context: &BringUpContext) -> String {
         "{pane} stopped at codex's model switch screen and the bring-up refused to answer \
          it.\n\n  config: {file}\n\n\
          codex is retiring {model}, which this seat took from your own codex config. \
-         FLEETOR did not pick a model for you. The pane is still running on that screen and \
+         fleetor did not pick a model for you. The pane is still running on that screen and \
          was not announced. Run `codex` in your own terminal, choose a model there, then \
          restart this seat."
     )
@@ -1237,7 +1237,7 @@ fn model_in(file: &std::path::Path) -> Option<String> {
 }
 
 /// What the operator is told when a pane stops at codex's `Hooks need review`
-/// (D-452). FLEETOR's own hook never draws it: workers carry the bypass and the
+/// (D-452). fleetor's own hook never draws it: workers carry the bypass and the
 /// orchestrator gets no hook, so the hook is one the operator's config brought in.
 fn hooks_refusal(pane: PaneId, context: &BringUpContext) -> String {
     let file = context.config_dir.as_ref().map_or_else(
@@ -1249,7 +1249,7 @@ fn hooks_refusal(pane: PaneId, context: &BringUpContext) -> String {
          answer it.\n\n  config: {file}\n\n\
          The hooks it lists came from your own codex config, copied into the file above. \
          codex files hook trust per config file, so trust you gave them at home does not \
-         carry over. FLEETOR did not pick an answer for you. The pane is still running on \
+         carry over. fleetor did not pick an answer for you. The pane is still running on \
          that screen and was not announced. Remove those hooks from your codex config, then \
          restart it."
     )
@@ -1296,7 +1296,7 @@ fn gate_refusal(pane: PaneId, context: &BringUpContext) -> String {
          Checkpoint 14 seeds two keys — the canonicalized working directory and the main \
          repository it resolves to — so this dialog never appears (C34, C51). Neither \
          covers the directory above, so the seeding is what is wrong, not the pane. \
-         FLEETOR did not press the key that would have dismissed it: `1. Yes, continue` is \
+         fleetor did not press the key that would have dismissed it: `1. Yes, continue` is \
          pre-selected, so the wake would have trusted this directory on your behalf and the \
          vendor would have written that trust to disk (#47). The pane is still running and \
          still on the dialog, and it was **not** announced — nothing can be sent to it. \
@@ -1456,12 +1456,11 @@ mod tests {
         assert_eq!(exit_channel(PaneId::Orch), "pty://exit/orch");
         assert_eq!(exit_channel(PaneId::Worker(4)), "pty://exit/4");
 
-        let all: Vec<String> =
-            PaneId::roster(&(1..=fleetor_core::pane::SEAT_CEILING).collect::<Vec<_>>())
-                .into_iter()
-                .chain([PaneId::Operator])
-                .flat_map(|p| [out_channel(p), exit_channel(p)])
-                .collect();
+        let all: Vec<String> = PaneId::roster(&(1..=300).collect::<Vec<_>>())
+            .into_iter()
+            .chain([PaneId::Operator])
+            .flat_map(|p| [out_channel(p), exit_channel(p)])
+            .collect();
         let unique: std::collections::HashSet<&String> = all.iter().collect();
         assert_eq!(all.len(), unique.len(), "two panes share a channel: {all:?}");
     }

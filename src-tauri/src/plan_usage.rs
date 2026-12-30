@@ -24,8 +24,7 @@ pub struct PlanUsage {
 /// One reading per harness among the live seats, from the seat whose reading is freshest.
 pub fn read(gauges: &crate::context_gauge::GaugeSources) -> Vec<PlanUsage> {
     let mut out: Vec<PlanUsage> = Vec::new();
-    let slots: Vec<u8> = (1..=fleetor_core::pane::SEAT_CEILING).collect();
-    for pane in fleetor_core::pane::PaneId::roster(&slots) {
+    for pane in gauges.panes() {
         let Some(source) = gauges.source(pane) else { continue };
         let reading = match source.harness.spec().name {
             "codex" => crate::placement::codex::plan_usage(&source.config_dir),

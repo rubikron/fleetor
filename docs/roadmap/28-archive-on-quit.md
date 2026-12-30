@@ -6,7 +6,7 @@ brief-cost: 0
 
 ## Outcome
 
-Quitting FLEETOR leaves `~/.fleetor/runs/` true. Today a session is archived only when something *next* happens — the app opening again (D-085) or a fleet starting (D-058) — so between quitting and relaunching, the session you just finished is a live database under `_shell/`, not a run. That is invisible inside the app, where the row appears on launch either way, and it is wrong outside it: History's archives are written for agents to read with `cat` and `jq`, no app running (D-059), and those agents cannot see the session that ended last. After this package, quitting archives it. Launch keeps archiving too, because a crash never reaches a quit hook and D-058's promise — a crash never loses a run — must survive.
+Quitting fleetor leaves `~/.fleetor/runs/` true. Today a session is archived only when something *next* happens — the app opening again (D-085) or a fleet starting (D-058) — so between quitting and relaunching, the session you just finished is a live database under `_shell/`, not a run. That is invisible inside the app, where the row appears on launch either way, and it is wrong outside it: History's archives are written for agents to read with `cat` and `jq`, no app running (D-059), and those agents cannot see the session that ended last. After this package, quitting archives it. Launch keeps archiving too, because a crash never reaches a quit hook and D-058's promise — a crash never loses a run — must survive.
 
 ## Performance criteria
 
@@ -84,7 +84,7 @@ second call on the same quit (RunEvent::Exit after CloseRequested):
 
 ```
 Read docs/roadmap/28-archive-on-quit.md in full, then decisions.md D-058, D-059,
-D-085 and D-086. Build WP-28: quitting FLEETOR archives the session, and launch
+D-085 and D-086. Build WP-28: quitting fleetor archives the session, and launch
 keeps archiving as the crash net.
 
 The load-bearing part is order: kill the panes, drop the fleet (closing its

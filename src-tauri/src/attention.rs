@@ -295,7 +295,7 @@ mod tests {
         assert_eq!(state(&s), Some(AttentionState::RateLimited));
     }
 
-    fn entry(n: u8, state: AttentionState) -> PaneAttention {
+    fn entry(n: fleetor_core::pane::Slot, state: AttentionState) -> PaneAttention {
         PaneAttention { pane: PaneId::Worker(n), attention: Attention::of(state) }
     }
 

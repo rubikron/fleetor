@@ -212,7 +212,7 @@ def main():
         sys.exit("DEEPSEEK_API_KEY not found in env or any .env from the repo root upward")
 
     brief = (
-        "You are `worker-1` in a FLEETOR fleet spike. Answer arithmetic questions "
+        "You are `worker-1` in a fleetor fleet spike. Answer arithmetic questions "
         "as briefly as possible — a bare number, nothing else."
     )
     argv = ["claude", "--permission-mode", "auto", "--system-prompt", brief]

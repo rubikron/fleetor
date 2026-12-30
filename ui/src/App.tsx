@@ -32,6 +32,9 @@ import { useRuns } from "./fleet/useRuns";
 import { useContextGauge } from "./fleet/useContextGauge";
 import { useAttention } from "./fleet/useAttention";
 import { useZoom } from "./ui/useZoom";
+import { FleetView } from "./shell/fleet/FleetView";
+import { FleetMini } from "./shell/fleet/Mini";
+import { useFleetData } from "./fleet/view/useFleetData";
 import { usePaneJump } from "./ui/usePaneJump";
 import { useWindowState } from "./ui/useWindowState";
 import { useTheme } from "./ui/useTheme";
@@ -44,6 +47,8 @@ import { ShareIcon } from "./shell/Frame";
 import { CommandPalette, usePaletteKey } from "./shell/CommandPalette";
 import { paletteCommands } from "./shell/paletteCommands";
 import { DeclaredFiles } from "./viewer/DeclaredFiles";
+import { unsavedReason } from "./editor/pending";
+import { closeFiles, show } from "./viewer/fileDocs";
 import { WorktreeViewer } from "./viewer/WorktreeViewer";
 import { openDocWindow } from "./viewer/api";
 import { useDocs, useNewDoc, type OpenDoc } from "./viewer/useDocs";
@@ -220,10 +225,13 @@ export function App() {
   const openSheet = sheets.open;
   const closeSheets = sheets.close;
   const showTab = sheets.show;
+  // The Fleet tab (D-499): a seat, a launch and anything in the right panel leave it.
+  const [fleetTab, setFleetTab] = useState(false);
   // A seat is a tab (D-307): opening one shows it and keeps the document tabs open.
   const openSeat = useCallback(
     (pane: PaneId) => {
       setView("fleet");
+      setFleetTab(false);
       selectPane(pane);
       showTab(null);
       // A worker's tab brings its files forward; orch's brings the overview back (D-483).
@@ -236,6 +244,7 @@ export function App() {
   const draftForOrch = useCallback(
     (text: string, _pane?: PaneId, note?: string) => {
       setDraft(text, ORCH, note);
+      setFleetTab(false);
       setStripTab("feed");
       // Continue leaves a past run's view, which would restore the strip's last tab over this one.
       if (beforeReview.current) beforeReview.current = { ...beforeReview.current, strip: "feed" };
@@ -285,8 +294,12 @@ export function App() {
       resetLaunchStep();
       setLaunchError(null);
       setView("fleet");
+      setFleetTab(false);
       closeSheets();
       try {
+        // The running fleet is closed first, and its files with it.
+        const why = startedRef.current ? await unsavedReason() : null;
+        if (why) throw { reason: `Not started: ${why}.` };
         const placed = await launchFleet(source, () => {
           setStarted(false);
           setStopped(false);
@@ -363,6 +376,8 @@ export function App() {
     setStopping(true);
     setStopError(null);
     try {
+      const why = await unsavedReason();
+      if (why) throw new Error(why);
       setReviewAfter(runs.runs.find((r) => r.state === "archived")?.id ?? null);
       await stopFleet();
       setStopped(true);
@@ -398,7 +413,7 @@ export function App() {
     setRowFeedback(({ [key]: _old, ...rest }) => (f ? { ...rest, [key]: f } : rest));
   // A resolved row keeps its result until the operator's next action, so it is read, not flashed.
   const showResolved = (item: NeedsYouItem, text: string) => setResolvedRows([{ item, text }]);
-  const activity = useActivity(started && view === "fleet");
+  const activity = useActivity(started);
   const now = useNow();
   const taskRecords = useMemo(
     () => board.filter((r) => r.block.kind === "task" && r.status !== "dropped" && r.status !== "removed"),
@@ -433,6 +448,25 @@ export function App() {
         .catch((e) => feedRow(item.key, { bad: `${label} failed: ${reason(e)}` }));
     },
   };
+  const fleetBoot = useMemo(() => roster.filter((s) => !off.has(s)), [roster, off]);
+  const fleetData = useFleetData({
+    chain: fleet.chain,
+    lineage: fleet.taskStore?.lineage,
+    messages: fleet.messages,
+    marks: fleet.marks,
+    activity,
+    boot: fleetBoot,
+    panes: fleet.panes,
+    git,
+  });
+  const liveRead = useMemo(() => ({ attention: attention.map, statuses, suspended: fleet.suspended }), [attention.map, statuses, fleet.suspended]);
+  act.onAnswered = (item, answer) => showResolved(item, `Answered: ${answer}`);
+  const openFleet = () => {
+    setView("fleet");
+    setFleetTab(true);
+    showTab(null);
+  };
+
   const cards = {
     statuses,
     off,
@@ -446,7 +480,14 @@ export function App() {
     unreadPanes,
   };
 
-  const orderState = useOrder(stop);
+  const running = runs.runs.find((r) => r.state === "running");
+  const orderState = useOrder(stop, running?.id, () => {
+    setView("fleet");
+    showTab(null);
+    setFleetTab(false);
+    setPanelTab("order");
+    setFrame({ rpOff: false });
+  });
   const order = orderState.order;
   // The right panel is the order until it is approved, then the overview; a pending amendment brings it back (D-350).
   const showOrder =
@@ -475,16 +516,27 @@ export function App() {
       beforeReview.current = null;
     }
   }, [pastRun]);
-  const running = runs.runs.find((r) => r.state === "running");
   // A document the seat in view has just written opens beside its chat (D-493).
   const [openDoc, setOpenDoc] = useState<OpenDoc | null>(null);
-  const docsPane = started && !launching && view === "fleet" && !shownDoc && !stopAsk && !off.has(selectedPane) ? selectedPane : null;
+  const onFleetTab = fleetTab && view === "fleet" && started && !launching && !shownDoc;
+  const docsPane = started && !launching && view === "fleet" && !shownDoc && !stopAsk && !onFleetTab && !off.has(selectedPane) ? selectedPane : null;
   const docs = useDocs(docsPane);
   useNewDoc(running?.id, docsPane, docs.files, (doc) => {
     setOpenDoc(doc);
     setPanelTab("files");
     setFrame({ rpOff: false });
   });
+  const runId = running?.id;
+  useEffect(() => (runId === undefined ? undefined : closeFiles), [runId]);
+  // Closing the app stopped at a file that could not be saved (D-502).
+  useEffect(() => {
+    show.file = (pane, path) => {
+      openSeat(pane as PaneId);
+      setPanelTab("files");
+      setOpenDoc({ pane, path, nonce: Date.now() });
+      setFrame({ rpOff: false });
+    };
+  }, [openSeat, setFrame]);
   const popOutDoc = (path: string) => openDocWindow(selectedPane, path, themeControls.theme === "dark");
   const runTitle = (running && goalTitle(running.label, running.target)) || order?.intent.purpose || "Running fleet";
   // The Order tab comes forward until the order is approved, then the overview; a pending amendment brings it back (D-350).
@@ -493,6 +545,7 @@ export function App() {
   }, [showOrder]);
   const askStop = () => {
     setStopAsk(true);
+    setFleetTab(false);
     setPanelTab("overview");
     setFrame({ rpOff: false });
   };
@@ -559,15 +612,18 @@ export function App() {
     work: pastRun ? ended : started ? <GoalTiles board={board} git={git} hotSeats={hotSeats} onOpenTask={openTask} order={order} /> : noFleet("The goal's blocks show here"),
     order: pastRun ? (
       ended
-    ) : order ? (
+    ) : order && orderState.page ? (
       <OrderPanel
         order={order}
+        page={orderState.page}
         seatCount={1 + seats.length}
         busy={orderState.busy}
         error={orderState.error}
         onApprove={orderState.approve}
         onShelve={orderState.shelve}
-        onEditIntent={orderState.editIntent}
+        readOnly={!started}
+        onUseSuggestion={orderState.useSuggestion}
+        onSaveAmendment={orderState.saveAmendment}
         onAccept={orderState.accept}
         onReject={orderState.reject}
       />
@@ -661,7 +717,7 @@ export function App() {
   const launchShown = launching && view === "fleet";
   const fleetShown = view === "fleet" && started && !launching;
   // Suspend and resume a worker from its tab's top bar, the seat named (D-458, D-466); nothing is typed into a pane (D-110).
-  const shownWorker = fleetShown && !shownDoc && selectedPane !== ORCH && !off.has(selectedPane) ? selectedPane : null;
+  const shownWorker = fleetShown && !onFleetTab && !shownDoc && selectedPane !== ORCH && !off.has(selectedPane) ? selectedPane : null;
   const justResumed = fleet.resumed.filter((p) => attention.map[p]?.state !== "working");
   const seatControl =
     shownWorker && suspendAsk !== shownWorker ? (
@@ -721,7 +777,7 @@ export function App() {
       {/* One rule (D-307): the live run's bar on every tab while a fleet runs, except a
           past run's review (that run) and Home (the project); with no fleet, the project's. */}
       <CentreTop
-        title={started && !homeShown ? runTitle : (fleet.config?.target ?? "fLeetor")}
+        title={started && !homeShown ? runTitle : (fleet.config?.target ?? "fleetor")}
         id={started && !homeShown ? (running?.started_ms ? `run ${hhmm(running.started_ms)}` : undefined) : homeMeta(fleet.config?.target_path, runs.runs)}
         docSlot={docRun ? setDocSlot : undefined}
         lead={frame.state.sbOff && <PanelIcon side="left" onClick={() => frame.toggle("sbOff")} label="Show sidebar (⌘B)" />}
@@ -736,7 +792,7 @@ export function App() {
             )}
           </>
         }
-        trail={<PanelIcon side="right" onClick={() => frame.toggle("rpOff")} label={frame.state.rpOff ? "Show panel" : "Hide panel"} />}
+        trail={onFleetTab ? undefined : <PanelIcon side="right" onClick={() => frame.toggle("rpOff")} label={frame.state.rpOff ? "Show panel" : "Hide panel"} />}
       />
       <CentreTabs
         seats={
@@ -753,7 +809,8 @@ export function App() {
               }))
             : []
         }
-        selected={fleetShown ? selectedPane : null}
+        selected={fleetShown && !onFleetTab ? selectedPane : null}
+        fleet={fleetShown ? { on: onFleetTab, open: openFleet } : undefined}
         home={!fleetShown}
         onHome={() => onRail("home")}
         docs={sheets.docs}
@@ -767,6 +824,28 @@ export function App() {
       <div className="cbody">
         {shownDoc ? (
           <DocHeadSlot.Provider value={docSlot}>{renderDoc(shownDoc.entry)}</DocHeadSlot.Provider>
+        ) : onFleetTab ? (
+          <FleetView
+            data={fleetData}
+            live={liveRead}
+            needs={{
+              items: needs,
+              act,
+              feedback: rowFeedback,
+              resolved: resolvedRows,
+              onDismiss: () => setResolvedRows([]),
+              messages: fleet.messages,
+              order,
+              orderBusy: orderState.busy,
+              onApprove: orderState.approve,
+              onOpenOrder: () => {
+                setFleetTab(false);
+                setPanelTab("order");
+                setFrame({ rpOff: false });
+              },
+              onOpenIntegration: () => pushSheet({ kind: "view", view: "integration" }),
+            }}
+          />
         ) : fleetShown ? (
           <>
             {seatError && suspendAsk === null && shownWorker === selectedPane && (
@@ -845,10 +924,12 @@ export function App() {
               openReview: (run) => pushSheet({ kind: "review", run: run.id, label: run.label }),
               openSeat,
               panelTab: (t) => {
+                setFleetTab(false);
                 setPanelTab(t);
                 setFrame({ rpOff: false });
               },
               stripTab: (t) => {
+                setFleetTab(false);
                 setStripTab(t);
                 setFrame({ rpOff: false, rbFolded: false });
               },
@@ -862,6 +943,7 @@ export function App() {
         )}
         <Frame
           frame={frame}
+          noPanel={onFleetTab}
           sidebar={
             <Sidebar
               view={sheetView ?? view}
@@ -878,6 +960,7 @@ export function App() {
               project={fleet.config?.target}
               runs={runs.runs}
               liveTitle={runTitle}
+              mini={started ? <FleetMini data={fleetData} live={liveRead} onOpen={openFleet} /> : undefined}
               shownRun={docRun ?? undefined}
               taskCount={started ? taskRecords.length : 0}
               onOpenRun={continueLineage}

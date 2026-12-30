@@ -24,7 +24,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchGate, seatPicks, setSeats } from "../fleet/api";
 import {
   ORCH,
-  CEILING_SLOTS,
   canTakeASeat,
   paneSlot,
   workerPane,
@@ -38,13 +37,15 @@ import {
 
 const STORAGE_KEY = "fleetor:seat-pickers";
 
-/// The seats the gate offers a choice for, by the same names the roster uses.
+/// Whether the gate offers a choice for this name, which the roster also uses.
 ///
 /// **The two judges are absent and there is no key for them** (C15). A judge running
 /// the same harness as the judged is a variable this arc does not introduce, and the
-/// absence is structural on all three sides — this list, `FleetSeats` on the wire,
+/// absence is structural on all three sides — this check, `FleetSeats` on the wire,
 /// and `PaneSpec` in Rust, none of which has a field to hold one.
-export const PICKABLE_SEATS: readonly PaneId[] = [ORCH, ...CEILING_SLOTS.map(workerPane)];
+const isPickable = (name: string) => name === ORCH || paneSlot(name) !== null;
+
+const seatNames = (seats: FleetSeats): PaneId[] => [ORCH, ...seats.workers.map((_, at) => workerPane(at + 1))];
 
 /// What the operator last chose, per seat and per harness.
 ///
@@ -86,7 +87,8 @@ function readRemembered(target: string | null): Remembered {
     const { harness, model, workers } = parsed as Partial<Remembered>;
     const cleanHarness: Record<string, string> = {};
     const cleanModel: Record<string, Record<string, string | null>> = {};
-    for (const seat of PICKABLE_SEATS) {
+    for (const seat of new Set([...Object.keys(harness ?? {}), ...Object.keys(model ?? {})])) {
+      if (!isPickable(seat)) continue;
       const named = harness?.[seat];
       if (typeof named === "string" && named !== "") cleanHarness[seat] = named;
       const perHarness = model?.[seat];
@@ -104,7 +106,7 @@ function readRemembered(target: string | null): Remembered {
       }
       cleanModel[seat] = kept;
     }
-    const count = typeof workers === "number" && workers >= 1 && workers <= CEILING_SLOTS.length ? Math.floor(workers) : undefined;
+    const count = typeof workers === "number" && Number.isSafeInteger(workers) && workers >= 1 ? workers : undefined;
     return { harness: cleanHarness, model: cleanModel, workers: count };
   } catch {
     return NOTHING_REMEMBERED;
@@ -169,7 +171,7 @@ export interface SeatPickers {
   /// Whether the four workers are currently on the same harness and model. A
   /// collapsed row may only speak for them when they agree.
   workersAgree: boolean;
-  /// Run `count` workers, 1 to `SEAT_CEILING` (D-247).
+  /// Run `count` workers, 1 or more (D-498).
   setWorkerCount: (count: number) => void;
   /// The pre-fill per pane name, with its reason (D-248). Empty until it answers.
   picks: Record<string, SeatPick>;
@@ -259,11 +261,11 @@ export function useSeatPickers(target: string | null | undefined = null): SeatPi
   );
 
   const change = useCallback(
-    (seats: PaneId[], choose: (was: SeatChoice, seat: PaneId) => SeatChoice) => {
+    (seats: PaneId[] | "workers", choose: (was: SeatChoice, seat: PaneId) => SeatChoice) => {
       setGate((current) => {
         if (current === null) return current;
         let next = current.seats;
-        for (const seat of seats) {
+        for (const seat of seats === "workers" ? seatNames(next).slice(1) : seats) {
           // An `off` seat stays off: the gate does not offer it (D-222).
           const slot = paneSlot(seat);
           if (slot !== null && next.workers[slot - 1] == null) continue;
@@ -279,7 +281,7 @@ export function useSeatPickers(target: string | null | undefined = null): SeatPi
   );
 
   const onHarness = useCallback(
-    (seats: PaneId[], harness: string) => {
+    (seats: PaneId[] | "workers", harness: string) => {
       const remembered = readRemembered(target ?? null);
       change(seats, (was, seat) => {
         if (was.harness === harness) return was;
@@ -300,12 +302,12 @@ export function useSeatPickers(target: string | null | undefined = null): SeatPi
     [onHarness],
   );
   const chooseWorkersHarness = useCallback(
-    (harness: string) => onHarness([...CEILING_SLOTS.map(workerPane)], harness),
+    (harness: string) => onHarness("workers", harness),
     [onHarness],
   );
 
   const onModel = useCallback(
-    (seats: PaneId[], typed: string) => {
+    (seats: PaneId[] | "workers", typed: string) => {
       const trimmed = typed.trim();
       change(seats, (was) => ({
         harness: was.harness,
@@ -321,7 +323,7 @@ export function useSeatPickers(target: string | null | undefined = null): SeatPi
     onModel,
   ]);
   const chooseWorkersModel = useCallback(
-    (model: string) => onModel([...CEILING_SLOTS.map(workerPane)], model),
+    (model: string) => onModel("workers", model),
     [onModel],
   );
 
@@ -402,7 +404,7 @@ function restore(gate: GateState, remembered: Remembered): FleetSeats | null {
     seats = { ...seats, workers: Array.from({ length: remembered.workers }, (_, at) => seats.workers[at] ?? { ...template }) };
     changed = true;
   }
-  for (const seat of PICKABLE_SEATS) {
+  for (const seat of seatNames(seats)) {
     const harness = remembered.harness[seat];
     if (harness === undefined || !known.has(harness)) continue;
     const slot = paneSlot(seat);

@@ -288,9 +288,9 @@ SCENARIOS = {
 # The pane's brief. Tool use is forbidden by default so a scenario measures the
 # TUI's input handling and not the model's appetite for shell commands — except
 # in the `busy-*` runs, where a real tool call is the clock.
-BRIEF_NO_TOOLS = "You are a FLEETOR worker pane. Answer in one short line. Never use tools."
+BRIEF_NO_TOOLS = "You are a fleetor worker pane. Answer in one short line. Never use tools."
 BRIEF_TOOLS = (
-    "You are a FLEETOR worker pane. When asked to run a command, run it with Bash "
+    "You are a fleetor worker pane. When asked to run a command, run it with Bash "
     "exactly as given, and say nothing else."
 )
 

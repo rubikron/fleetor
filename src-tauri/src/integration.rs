@@ -17,7 +17,7 @@ pub struct Query<'a> {
     pub target: &'a Path,
     pub scratch: &'a Path,
     pub integration_branch: &'a str,
-    pub seats: Vec<(u8, String)>,
+    pub seats: Vec<(fleetor_core::pane::Slot, String)>,
     pub receipts: &'a [ReceiptRef],
     pub predict: bool,
 }
@@ -46,7 +46,7 @@ pub struct ReceiptFact {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct BranchRow {
-    pub slot: u8,
+    pub slot: fleetor_core::pane::Slot,
     pub branch: String,
     pub exists: bool,
     pub tip: Option<String>,
@@ -175,6 +175,9 @@ pub struct StageFact {
     pub known: bool,
     pub in_integration: Option<bool>,
     pub in_trunk: Option<bool>,
+    /// When the integration branch, and trunk, first held it, in epoch ms (D-499).
+    pub integration_at: Option<i64>,
+    pub trunk_at: Option<i64>,
 }
 
 /// Whether each receipt commit is an ancestor of the integration branch and of
@@ -184,7 +187,9 @@ pub fn stage_facts(target: &Path, integration_branch: &str, commits: &[String]) 
         return Vec::new();
     }
     let int_tip = branch_tip(target, integration_branch);
-    let trunk_tip = trunk(target).0.map(|t| t.tip);
+    let trunk_ref = trunk(target).0;
+    let trunk_name = trunk_ref.as_ref().map(|t| t.name.clone());
+    let trunk_tip = trunk_ref.map(|t| t.tip);
     commits
         .iter()
         .filter(|c| hex(c))
@@ -194,14 +199,46 @@ pub fn stage_facts(target: &Path, integration_branch: &str, commits: &[String]) 
                 (Some(f), Some(t)) => is_ancestor(target, f, t),
                 _ => None,
             };
+            let in_integration = reach(&int_tip);
+            let in_trunk = reach(&trunk_tip);
+            let arrived = |inside: Option<bool>, branch: Option<&str>| match (&full, branch) {
+                (Some(f), Some(b)) if inside == Some(true) => arrived_at(target, f, b),
+                _ => None,
+            };
             StageFact {
                 commit: commit.clone(),
                 known: full.is_some(),
-                in_integration: reach(&int_tip),
-                in_trunk: reach(&trunk_tip),
+                in_integration,
+                in_trunk,
+                integration_at: arrived(in_integration, Some(integration_branch)),
+                trunk_at: arrived(in_trunk, trunk_name.as_deref()),
             }
         })
         .collect()
+}
+
+/// The branch's first reflog entry that holds `commit`, else the commit's own date.
+/// A branch only moves forward here, so the entries bisect.
+fn arrived_at(target: &Path, commit: &str, branch: &str) -> Option<i64> {
+    let log = out(
+        target,
+        &["log", "-g", "--date=unix", "--format=%H %gd", &format!("refs/heads/{branch}")],
+    )
+    .unwrap_or_default();
+    let mut moves: Vec<(&str, i64)> = log
+        .lines()
+        .filter_map(|l| {
+            let (tip, at) = l.split_once(' ')?;
+            Some((tip, at.rsplit_once("@{")?.1.trim_end_matches('}').parse().ok()?))
+        })
+        .collect();
+    moves.reverse();
+    let first = moves.partition_point(|(tip, _)| is_ancestor(target, commit, tip) != Some(true));
+    let seconds = match moves.get(first) {
+        Some((_, at)) => *at,
+        None => out(target, &["show", "-s", "--format=%ct", commit])?.trim().parse().ok()?,
+    };
+    Some(seconds * 1000)
 }
 
 pub fn snapshot(q: &Query) -> IntegrationSnapshot {

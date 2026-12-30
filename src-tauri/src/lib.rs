@@ -1,4 +1,4 @@
-//! FLEETOR desktop shell. A thin Tauri host over the proven core: it embeds the
+//! fleetor desktop shell. A thin Tauri host over the proven core: it embeds the
 //! fleet server (store + live event bus + hub) and streams events to the React
 //! webview, and it owns the five ptys the fleet actually lives in.
 //!
@@ -50,6 +50,7 @@ pub mod seat_pick;
 pub mod standing_orders;
 pub mod testbed;
 pub mod timeline;
+pub mod unsaved;
 pub mod worktree_docs;
 
 use std::sync::Arc;
@@ -93,12 +94,12 @@ pub fn run() {
         Ok(Some(path)) => match launch_spec::apply_file(&path, &gate) {
             Ok(launch) => pending.set(launch),
             Err(why) => {
-                eprintln!("fLeetor --launch {}: {why}", path.display());
+                eprintln!("fleetor --launch {}: {why}", path.display());
                 std::process::exit(2);
             }
         },
         Err(why) => {
-            eprintln!("fLeetor: {why}");
+            eprintln!("fleetor: {why}");
             std::process::exit(2);
         }
     }
@@ -106,6 +107,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(FleetState::default())
+        .manage(unsaved::Unsaved::default())
         .manage(pending)
         // **The start gate's own state, managed for the app rather than for a
         // fleet** (WP-25 #36). The gate always describes the *next* fleet, so what
@@ -228,6 +230,8 @@ pub fn run() {
             fleet::fleet_order,
             fleet::worktree_docs,
             fleet::worktree_doc,
+            fleet::worktree_doc_save,
+            unsaved::window_unsaved,
             doc_window::doc_window_open,
             fleet::startup_tasks_get,
             fleet::startup_tasks_set,
@@ -253,8 +257,15 @@ pub fn run() {
             launch_spec::fleet_take_pending_launch,
         ])
         .on_window_event(|window, event| {
+            if let WindowEvent::Destroyed = event {
+                unsaved::window_gone(window);
+            }
             // Only the main window's close is the close of the application (D-494).
-            let WindowEvent::CloseRequested { .. } = event else { return };
+            let WindowEvent::CloseRequested { api, .. } = event else { return };
+            if unsaved::hold_close(window) {
+                api.prevent_close();
+                return;
+            }
             if window.label() == "main" {
                 doc_window::close_all(window.app_handle());
                 teardown_fleet(window);

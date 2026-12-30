@@ -15,7 +15,7 @@ the invariant arguments already had, and the split into packages. The packages t
 
 ## Outcome
 
-FLEETOR stops being a fleet that builds what it is told and becomes a fleet that gets
+fleetor stops being a fleet that builds what it is told and becomes a fleet that gets
 better at building. A fleet works a real mission against real code; an evaluator it
 cannot see reads everything it did and walks the orchestrator back through its own
 decisions; the proposals that survive that conversation become the platform's next
@@ -47,7 +47,7 @@ one of these has the word wrong, not the concept.
 | **the write guardrail** | Built as WP-17 (D-065): a `PreToolUse` hook per pane refusing writes outside that pane's own roots. This doc called it *the fence* below; that name was already WP-08's private `HOME` (D-052), so the built thing took a name of its own. Writes only — reads stay open, deliberately. |
 | **the veil** | The property that `orch` does not know the evaluator exists until the retro starts. |
 | **the done verb** | Built as **`fleet handoff`** (WP-13, D-064) — `orch` declaring the goal met. Spelled `handoff` because `fleet done` was already the worker's block receipt. |
-| **improve run** | A second fleet, pointed at FLEETOR's own source, implementing approved proposals. |
+| **improve run** | A second fleet, pointed at fleetor's own source, implementing approved proposals. |
 | **generation** | One promoted build of the platform. The boundary between generations is a relaunch. |
 
 ---
@@ -65,7 +65,7 @@ one of these has the word wrong, not the concept.
                           │  mission
                           ▼
  ┌──────────────────────────────────────────────────────────┐
- │  THE FLEET                   FLEETOR as it works today   │
+ │  THE FLEET                   fleetor as it works today   │
  │  ────────────────────────────────────────────────────    │
  │                                                          │
  │        orch ◄────────► worker-1  worker-2  worker-3  -4  │
@@ -123,7 +123,7 @@ one of these has the word wrong, not the concept.
                                       ┌───────────────────────┐
                                       │  IMPROVE RUN          │
                                       │  fleet points at      │
-                                      │  FLEETOR's own code   │
+                                      │  fleetor's own code   │
                                       └───────────┬───────────┘
                                                   │
                                                   ▼
@@ -154,14 +154,14 @@ Nothing reaches the platform without passing through the OPERATOR box — which 
 
 ## The chicken-and-egg problem: a fleet that edits its own source
 
-An improve run edits FLEETOR while FLEETOR is running. Five cases, four of which are
+An improve run edits fleetor while fleetor is running. Five cases, four of which are
 either free or already on the roadmap. **Case 2 is live today** — `npm run tauri dev`
 runs Vite, so HMR will hot-swap the running UI under an improve run.
 
 ```
  ┌──────────────────────────────────────────────────────────────────┐
  │  IMPROVE RUN                                                     │
- │  2nd fleet, own worktree, pointed at FLEETOR's own source        │
+ │  2nd fleet, own worktree, pointed at fleetor's own source        │
  └────────────────────────────────┬─────────────────────────────────┘
                                   │
                   ┌───────────────┴───────────────┐

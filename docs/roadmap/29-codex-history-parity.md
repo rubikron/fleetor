@@ -155,7 +155,7 @@ and landed.
    carry it in `resume_args`, matching Claude Code, and pin the agreement in conformance.
    A merge in `args_for` would put vendor knowledge on the generic path.
 2. **Is losing `--dangerously-bypass-hook-trust` on reopen a safety regression or a safety
-   improvement?** It is not obvious: the bypass exists because FLEETOR owns the hook table
+   improvement?** It is not obvious: the bypass exists because fleetor owns the hook table
    (codex.rs:1388), and without it a reopened pane's guardrail plausibly does not run —
    but "plausibly" is a read, not a measurement. **Recommended:** measure what a reopened
    codex pane does to a write it should refuse, before deciding. If the guardrail still
@@ -218,4 +218,4 @@ Landed in S8 (WP-46, PR #129), on `codex-cli 0.167.0`. That version moved under 
 - **Live (D-444):** a mixed Claude Code, codex and opencode fleet reopened. Every seat resumed its session and remembered, the archive had no `-wal`/`-shm`, and the codex guardrail refused a write after reopen.
 - **Also:** D-448 turns off the features 0.167.0 enables by default on workers.
 
-**A codex orch on 0.167.0 (D-452).** It stopped at `Hooks need review` (fLeetor's own hook, untrusted, no bypass on the operator's seat) and never reported idle. The operator's seat now gets no fLeetor hook, which never fired there, and a logged-in codex orch starts (measured). A pane that still meets the screen, from the operator's own hooks, is refused by name.
+**A codex orch on 0.167.0 (D-452).** It stopped at `Hooks need review` (fleetor's own hook, untrusted, no bypass on the operator's seat) and never reported idle. The operator's seat now gets no fleetor hook, which never fired there, and a logged-in codex orch starts (measured). A pane that still meets the screen, from the operator's own hooks, is refused by name.

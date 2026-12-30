@@ -64,7 +64,7 @@ Six slices on `s4/goal-first-start` (#123), then three follow-ups (#155–#157).
 
 - **D-360:** the goal is the operator's first message in orch's chat, not a field on the first screen; the app sends nothing at Start.
 - **D-361:** no scout mode. Workers write from Start in their own worktrees, so the scout spike and the approval switch were dropped.
-- **D-362:** every fleet lives in a fLeetor-owned clone under `projects/<slug>/repo`, per-fleet branches and worktrees; the operator's folder is untouched until landing. This delivered WP-31's per-session worktrees.
+- **D-362:** every fleet lives in a fleetor-owned clone under `projects/<slug>/repo`, per-fleet branches and worktrees; the operator's folder is untouched until landing. This delivered WP-31's per-session worktrees.
 
 What shipped:
 

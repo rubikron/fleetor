@@ -306,7 +306,7 @@ type Question = (PathBuf, Option<String>, (String, String));
 type FleetKey = (PathBuf, Option<String>);
 
 /// Which receipt commits are in the fleet's integration branch or trunk, and which in
-/// trunk. Trunk is read in the target, integration in fLeetor's clone of it (D-362),
+/// trunk. Trunk is read in the target, integration in fleetor's clone of it (D-362),
 /// which lives beside `runs_dir`. A commit git cannot place is in neither map.
 fn reach_of(runs_dir: &Path, questions: impl IntoIterator<Item = Question>) -> (Landed, Trunk) {
     let clones = runs_dir.parent().map(crate::placement::Layout::under);
@@ -1416,7 +1416,7 @@ mod tests {
         git(&repo, &["commit", "-am", "two"]);
         let stray = git(&repo, &["rev-parse", "HEAD"]);
         git(&repo, &["checkout", "main"]);
-        // Integration lives only in fLeetor's clone (D-362).
+        // Integration lives only in fleetor's clone (D-362).
         let clone = Layout::under(&root).clone_root(&repo);
         std::fs::create_dir_all(clone.parent().unwrap()).unwrap();
         git(&root, &["clone", "-q", repo.to_str().unwrap(), clone.to_str().unwrap()]);

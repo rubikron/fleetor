@@ -32,7 +32,7 @@ mkdir -p "$SHELL_DIR/worktrees" "$WHOME"
 mkdir -p "$TARGET/src"
 cd "$TARGET" || exit 1
 git init -q -b main .
-# The empty `[workspace]` table keeps this throwaway crate out of FLEETOR's own
+# The empty `[workspace]` table keeps this throwaway crate out of fleetor's own
 # workspace — without it cargo refuses to build anything here at all.
 printf '[package]\nname = "spikey"\nversion = "0.1.0"\nedition = "2021"\n\n[workspace]\n\n[dependencies]\nitoa = "1"\n' > Cargo.toml
 printf 'fn main() { println!("{}", itoa::Buffer::new().format(41)); }\n' > src/main.rs

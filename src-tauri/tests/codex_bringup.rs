@@ -198,7 +198,7 @@ fn a_pane_that_is_announced_at_once_is_addressable_and_the_registry_still_reaps_
     assert!(
         registry.write_paste(pane, "addressable").is_ok(),
         "a pane whose harness is ready at once must be writable the moment spawn returns \
-         — that is every pane FLEETOR has ever run, and #42 may not change it"
+         — that is every pane fleetor has ever run, and #42 may not change it"
     );
     assert!(registry.any_pane(), "a running pane is a pane");
     registry.kill_all();
@@ -325,7 +325,7 @@ fn a_pane_that_paints_the_trust_gate_is_refused_rather_than_answered() {
     let up = paint_and_bring_up(&root, "Do you trust the contents of this directory?");
     let refusal = up.outcome.clone().expect_err(
         "the wake settled a pane that was sitting on its trust dialog. `1. Yes, continue` is \
-         pre-selected, so the press that settled it answered the dialog — FLEETOR trusting a \
+         pre-selected, so the press that settled it answered the dialog — fleetor trusting a \
          directory on the operator's behalf, which the vendor then writes to disk (#47).",
     );
 
@@ -541,7 +541,7 @@ fn a_colour_query_is_answered_by_the_registry() {
 ///
 /// The vendor arm of the test above, with its control: the same pane, brought up
 /// by a registry nobody told the colours, paints no background at all — which is
-/// what a Fleetor pane looked like before this.
+/// what a fleetor pane looked like before this.
 #[test]
 fn codex_draws_its_composer_background_only_when_the_registry_answers() {
     let Some(vendor) = on_path(VENDOR_BIN) else {

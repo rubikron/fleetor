@@ -3,7 +3,6 @@
 .order { border-left: 0; font-size: calc(14rem / 18); }
 .order__head { align-items: baseline; gap: calc(8rem / 18); padding: calc(12rem / 18) calc(16rem / 18); }
 .order__meta { font-size: calc(11.5rem / 18); line-height: normal; margin-left: auto; }
-.order__title > span:not(.order__editing) { display: flex; flex-wrap: wrap; align-items: baseline; gap: calc(8rem / 18); }
 
 .order__scroll { padding-right: 0; }
 .order__sec, .order__note-line { padding: calc(12rem / 18) calc(16rem / 18); max-width: calc(736rem / 18); }
@@ -11,12 +10,14 @@
 .order__label { align-items: stretch; gap: 0; font-size: calc(12rem / 18); }
 .order .order__label .mark { font-size: calc(11rem / 18); margin-left: calc(6rem / 18); }
 
-.order__intent { border-radius: var(--radius); padding: calc(8rem / 18) calc(10rem / 18); }
-.order__intent--read { padding: 0; }
-.order__link { margin: 0; font-size: calc(12.5rem / 18); line-height: normal; }
-.order__suggest { align-items: center; gap: calc(10rem / 18); margin-top: calc(8rem / 18); font-size: calc(13rem / 18); }
-.order__suggest > span { margin-right: calc(10rem / 18); }
-.order__check { margin-top: calc(8rem / 18); }
+.order__about { font-size: calc(13rem / 18); }
+.order__suggest { align-items: center; gap: calc(10rem / 18); padding: calc(8rem / 18) calc(16rem / 18); font-size: calc(13rem / 18); }
+
+.order .md-editor .cm-editor .cm-content { max-width: calc(736rem / 18); padding: calc(12rem / 18) calc(16rem / 18) calc(16rem / 18); }
+.order .md-editor .cm-editor .md-h1 { font-size: calc(16rem / 18); }
+.order .md-editor .cm-editor .md-h2 { margin: 0 calc(-16rem / 18); padding: calc(12rem / 18) calc(16rem / 18) 0; font-size: calc(12rem / 18); }
+.order .md-editor .cm-editor .md-h2 + .md-gap { line-height: calc(6rem / 18); }
+.order .md-editor + .order__sec { border-top: 1px solid var(--border); border-bottom: 0; }
 .order code { font-size: calc(12.5rem / 18); line-height: normal; border-radius: calc(4rem / 18); padding: calc(1rem / 18) calc(5rem / 18); }
 
 .order__blocks { margin: calc(4rem / 18) 0 calc(8rem / 18); font-size: calc(13rem / 18); }

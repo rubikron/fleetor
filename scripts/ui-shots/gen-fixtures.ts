@@ -4,6 +4,7 @@
 export const NOW = Date.UTC(2026, 11, 1, 10, 30, 0);
 const ago = (min: number) => NOW - min * 60_000;
 
+import { fleetSets } from "./fleet-fixture";
 import { landStates, trace, withOrder } from "../../ui/src/dev/reviewFixtures";
 
 const TARGET = "/Users/demo/projects/ledgerline";
@@ -356,6 +357,8 @@ const gate = {
 const config = {
   target: "ledgerline",
   target_path: TARGET,
+  repo: "ready",
+  part: null,
   branch: "main",
   lead_model: "claude-opus-4-7",
   gate: "worker work lands on branches; nothing merges without you",
@@ -668,6 +671,7 @@ console.log(
   JSON.stringify(
     {
       now: NOW,
+      fleet: fleetSets(NOW),
       config,
       gate,
       runs,

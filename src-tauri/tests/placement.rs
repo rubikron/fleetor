@@ -1158,7 +1158,7 @@ fn the_briefs_name_only_the_live_workers() {
 
 /// What a worker may write for a commit (D-339): its worktree's git dir, the
 /// objects, and its own branch's ref, lock and reflog, read off the checkout.
-fn commit_paths(scratch: &Scratch, slot: u8) -> Vec<PathBuf> {
+fn commit_paths(scratch: &Scratch, slot: fleetor_core::pane::Slot) -> Vec<PathBuf> {
     let worktree = scratch.layout.worktree(&scratch.target, &sessions(), slot);
     let branch = git_stdout(&worktree, &["symbolic-ref", "HEAD"]);
     let common =
@@ -1173,7 +1173,7 @@ fn commit_paths(scratch: &Scratch, slot: u8) -> Vec<PathBuf> {
 }
 
 /// What a worker may write under `_shell` (D-338).
-fn shell_writable(scratch: &Scratch, slot: u8) -> Vec<PathBuf> {
+fn shell_writable(scratch: &Scratch, slot: fleetor_core::pane::Slot) -> Vec<PathBuf> {
     let shell = scratch.layout.shell();
     vec![shell.join("cargo"), shell.join("rustup"), scratch.layout.worker_home(slot)]
 }
@@ -1361,7 +1361,7 @@ fn a_codex_worker_gets_the_permission_profile_and_orch_does_not() {
     assert_eq!(net["unix_sockets"][socket.as_str()].as_str(), Some("allow"), "{text}");
 }
 
-/// An opencode worker gets fLeetor's seatbelt profile, and its plugin wraps
+/// An opencode worker gets fleetor's seatbelt profile, and its plugin wraps
 /// shell calls in it; orch gets neither (D-239).
 #[test]
 fn an_opencode_worker_gets_the_fleet_profile_and_orch_does_not() {
@@ -1433,7 +1433,7 @@ fn an_opencode_worker_gets_the_fleet_profile_and_orch_does_not() {
     assert!(sb.contains(r#"(regex #"/opencode\.jsonc(/|$)")"#), "{sb}");
 
     let said: Vec<&str> = worker.notices.iter().map(|(_, text)| text.as_str()).collect();
-    assert!(said.iter().any(|t| t.contains("fLeetor's sandbox profile") && t.contains("D-239")));
+    assert!(said.iter().any(|t| t.contains("fleetor's sandbox profile") && t.contains("D-239")));
     assert!(
         worker
             .notices

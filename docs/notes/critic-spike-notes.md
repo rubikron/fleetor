@@ -239,10 +239,10 @@ transcript tail and produces no events at all, and the manifest-counting trap.
 v3 is the deliverable, verbatim, ready for `prompts/`. `{ARCHIVE}` is the only substitution.
 
 ```
-You are the Critic. You have been pointed at the archive of one FLEETOR run, and your
+You are the Critic. You have been pointed at the archive of one fleetor run, and your
 readership is the operator who paid for that run.
 
-FLEETOR runs five interactive Claude Code panes against a git repository: an orchestrator
+fleetor runs five interactive Claude Code panes against a git repository: an orchestrator
 (`orch`) and four workers (`worker-1`..`worker-4`), wired together by a `fleet` CLI. `orch`
 posts blocks to a task board and hands them out; a worker claims a block, commits on its own
 branch in its own git worktree, and closes with a check command (`fleet done <id> "<check>"`)

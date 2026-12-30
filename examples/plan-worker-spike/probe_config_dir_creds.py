@@ -192,7 +192,7 @@ def scan(plain: str, markers):
 
 
 # ---------------------------------------------------------------------------
-# Arm setup. `seed_config_dir` and `seed_worker_home` mirror FLEETOR's own
+# Arm setup. `seed_config_dir` and `seed_worker_home` mirror fleetor's own
 # `spawn::` functions exactly, so an arm differs from a real pane only in the
 # one thing it is measuring.
 # ---------------------------------------------------------------------------
@@ -460,7 +460,7 @@ def main():
     p.add_argument("--rows", type=int, default=40)
     p.add_argument("--cols", type=int, default=120)
     p.add_argument("--copy-token", action="store_true",
-                   help="also run the arms that read and copy the login (D-225 forbids this in FLEETOR)")
+                   help="also run the arms that read and copy the login (D-225 forbids this in fleetor)")
     args = p.parse_args()
 
     wanted = ARMS if args.arm == "all" else [args.arm]

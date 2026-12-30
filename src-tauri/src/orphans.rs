@@ -140,7 +140,7 @@ pub(crate) fn started(_pid: i32) -> Option<u64> {
 /// of `expected_comm_suffixes`; anything else is left alone (D-337).
 ///
 /// **The names are a filter on recorded pids, never a search key.** Every pid
-/// reaching here came out of the registry FLEETOR wrote, so a name that matches
+/// reaching here came out of the registry fleetor wrote, so a name that matches
 /// nothing leaks a crashed pane rather than killing a live one, and the
 /// operator's own harness — whose pid was never recorded — is out of reach no
 /// matter what the registered harnesses are called.
@@ -438,7 +438,7 @@ mod tests {
     ///
     /// Two live processes, identical in every way the sweep can observe — same
     /// program, same `comm`, both matching the suffix it is confirming against.
-    /// One pid is in the registry FLEETOR wrote and one is not, and that alone
+    /// One pid is in the registry fleetor wrote and one is not, and that alone
     /// decides which of them is signalled. This is why the operator's own
     /// harness is never at risk: it is not a name the sweep declines to match,
     /// it is a pid the sweep never had. Cleanup more dangerous than the leak is
@@ -485,7 +485,7 @@ mod tests {
         assert!(recorded_exited, "the recorded pid was not reaped, so this test proves nothing");
         assert!(
             matches!(never_recorded.try_wait(), Ok(None)),
-            "the sweep signalled a process it matched by name rather than by a pid FLEETOR \
+            "the sweep signalled a process it matched by name rather than by a pid fleetor \
              recorded — this is the operator's own harness being killed"
         );
 
@@ -509,7 +509,7 @@ mod tests {
     /// the recorded one is signalled.** The survivor stands for the operator's
     /// own codex, which is safe not because the sweep declines to match its
     /// name — it matches perfectly, and the guard below asserts that it does —
-    /// but because its pid was never in the registry FLEETOR wrote. C29 named
+    /// but because its pid was never in the registry fleetor wrote. C29 named
     /// this property and left it asserted only against a stand-in suffix; this
     /// is it asserted for codex specifically, against codex's real answer.
     ///
@@ -569,12 +569,12 @@ mod tests {
         }
         assert!(
             recorded_exited,
-            "a crashed codex pane FLEETOR recorded was left running with no terminal — codex's \
+            "a crashed codex pane fleetor recorded was left running with no terminal — codex's \
              checkpoint 12 answer is not reaching the sweep"
         );
         assert!(
             matches!(operators_own.try_wait(), Ok(None)),
-            "the sweep signalled a codex process FLEETOR never recorded — this is the operator's \
+            "the sweep signalled a codex process fleetor never recorded — this is the operator's \
              own codex being killed by a cleanup more dangerous than the leak"
         );
 

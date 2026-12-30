@@ -234,7 +234,7 @@ def build_scratch():
         f'wire_api = "responses"\n'
         f'experimental_bearer_token = "sk-probe"\n'
     )
-    open(os.path.join(home, "brief.md"), "w").write("SENTINEL-MODELINSTR\nYou are a FLEETOR worker pane.")
+    open(os.path.join(home, "brief.md"), "w").write("SENTINEL-MODELINSTR\nYou are a fleetor worker pane.")
     open(os.path.join(wt, "AGENTS.md"), "w").write("SENTINEL-AGENTSMD\n")
     return home, wt
 

@@ -12,7 +12,7 @@ It is true, and it costs zero lines of code. This document is the transcript.
 
 ## Method
 
-A throwaway repo, built with plain git in a scratch directory — no FLEETOR
+A throwaway repo, built with plain git in a scratch directory — no fleetor
 binary, no tokens, no model. The worktrees are created with **exactly** the
 command `src-tauri/src/fleet.rs::ensure_worktree` runs:
 

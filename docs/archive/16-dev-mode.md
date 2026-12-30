@@ -13,7 +13,7 @@ brief-cost: 0 — this package touches nothing under `prompts/`, and that is a r
 
 ## Outcome
 
-FLEETOR gains a second posture. Everything the self-improvement arc adds — the
+fleetor gains a second posture. Everything the self-improvement arc adds — the
 evaluator that reads a run and coaches `orch` (WP-15), the deny-paths that stop a
 fleet editing the machinery judging it (WP-17) — exists inside a mode the
 operator switched on deliberately and can see at a glance for as long as it is

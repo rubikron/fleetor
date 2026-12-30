@@ -218,6 +218,8 @@ export function killPane(pane: PaneId): Promise<void> {
 export interface Activity {
   attention: { ts: number; pane: PaneId; word: string | null }[];
   messages: { seq: number; at: number; from: PaneId; to: PaneId }[];
+  /// When every other run-log entry was written (D-499).
+  stamps?: { seq: number; at: number }[];
 }
 
 /// The live run's attention changes and message times, for the activity lanes (D-382).

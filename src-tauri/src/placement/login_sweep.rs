@@ -1,4 +1,4 @@
-//! FLEETOR holds no copy of a login (D-225). Older builds planted one in every
+//! fleetor holds no copy of a login (D-225). Older builds planted one in every
 //! pane's config dir; launch removes any still there.
 
 use std::path::{Path, PathBuf};

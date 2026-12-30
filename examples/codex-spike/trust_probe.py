@@ -56,7 +56,7 @@ repository or holds a `.codex/`; the plain-nest arms carry one for that reason.
 into a real trust gate. Their readings are 0.153.4's, and `observe_woken` transcribes
 the wake as it was then.
 
-`arms_wake` is the probe #30 named and could not run: **this instrument with FLEETOR's own
+`arms_wake` is the probe #30 named and could not run: **this instrument with fleetor's own
 bring-up wake in front of it.** `pty::wake` presses `\r` until the pane stops painting and
 `1. Yes, continue` is the gate's pre-selected option, so the question is whether waking a
 pane answers a dialog nobody meant to answer. It does, and it is worse than that:

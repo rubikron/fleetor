@@ -1,4 +1,4 @@
-# Developing FLEETOR
+# Developing fleetor
 
 The dev loop, the zero-token run, the test tiers and the probes. **If you just want to
 run the app, the README's *Run it* section is the whole story** — this file is for
@@ -32,7 +32,7 @@ member, so it has its own `target/`:
 `FLEETOR_FLEET_BIN`, then next to the running executable, then `../target/<profile>/fleet`
 and `./target/<profile>/fleet` relative to the current directory. The sibling rung is what
 finds the CLI in the packaged app (§7); the last pair are dev fallbacks, so a bare
-`fLeetor` from `target/release` finds its CLI only from the repo root. Set
+`fleetor` from `target/release` finds its CLI only from the repo root. Set
 `FLEETOR_FLEET_BIN` if you need another.
 
 ## 2. A run that costs nothing
@@ -65,7 +65,7 @@ reaps the first instance's panes. Outside a repo, a real `claude` pane loads no 
 ```bash
 export FLEETOR_TEST_ROOT="$HOME/harness/.fleetor-roots/$(basename "$(git rev-parse --show-toplevel)")"   # no "test" in the path: panes see paths under it
 FLEETOR_PANE_CMD=$PWD/tests/fake-pane/fake-pane.sh \
-  src-tauri/target/debug/fLeetor --launch spec.json
+  src-tauri/target/debug/fleetor --launch spec.json
 ```
 
 `scripts/test-mode-demo.sh` does all of this in one command (Vite on 5199); add `--side` in
@@ -91,7 +91,7 @@ a second terminal for a second fleet at `<worktree-name>-side`.
 ```
 
   `target`, `orch` and `workers` are required, `model: null` is `default (your login)`,
-  there are 1 to 8 `workers` (D-247), and orch cannot be `off`. An optional
+  there is at least one of `workers` (D-498), and orch cannot be `off`. An optional
   `"limits": { "spend_usd": 25, "time_min": 240, "attempts": 3 }` sets the run's limits
   (D-363); `"time_min": 0` breaches at the first check, which is how to see a needs-you
   limit item without spend. An `off` worker is never spawned, checked by the gate
@@ -189,7 +189,7 @@ python3 examples/plan-worker-spike/probe_config_dir_creds.py --bin "$HOME/.local
 ```
 
 Point `--bin` at the real binary rather than the `claude` on your PATH: a wrapper shim in
-front of it is not what a FLEETOR pane resolves (C47).
+front of it is not what a fleetor pane resolves (C47).
 
 **Every probe redacts.** Credential material passes through one `redact` function that
 every print path goes through, and the pty transcripts are filtered before they land.
@@ -215,7 +215,7 @@ npm run package
 ```
 
 builds `fleet` in release, bundles it as the `externalBin` sidecar (`Contents/MacOS/fleet`),
-builds `fLeetor.app` signed ad hoc, then writes `release/fLeetor-<git sha>-arm64.dmg` with
+builds `fleetor.app` signed ad hoc, then writes `release/fleetor-<git sha>-arm64.dmg` with
 `hdiutil` (the Tauri dmg target drives Finder and fails headless, D-195) and prints the
 app path, the dmg path and its sha256. Apple Silicon only (D-190).
 
@@ -228,5 +228,5 @@ launches the built app in a Finder-like environment (`env -i`, `PATH=/usr/bin:/b
 spends nothing and cannot start a fleet (D-191).
 
 A downloaded ad-hoc app is quarantined: `xattr -dr com.apple.quarantine
-/Applications/fLeetor.app`. A locally built one is not. Signed and notarized releases are
+/Applications/fleetor.app`. A locally built one is not. Signed and notarized releases are
 a recipe, not a pipeline yet: see `docs/roadmap/37-install.md`.

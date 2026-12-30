@@ -1,4 +1,4 @@
-//! `fleet` — the whole agent-facing surface of a FLEETOR fleet (D-030).
+//! `fleet` — the whole agent-facing surface of a fleetor fleet (D-030).
 //!
 //! Nine verbs, one unix socket, no MCP server. A pane's `claude` runs this
 //! through its Bash tool; the hub writes the message straight into the target
@@ -41,7 +41,7 @@ const ENV_SOCKET: &str = "FLEET_SOCKET";
 const SELF_TARGET: &str = "self";
 
 #[derive(Parser)]
-#[command(name = "fleet", version, about = "Talk to the other terminals in your FLEETOR fleet")]
+#[command(name = "fleet", version, about = "Talk to the other terminals in your fleetor fleet")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -155,7 +155,7 @@ enum Command {
         #[command(subcommand)]
         action: OrderCmd,
     },
-    /// orch adds a worker seat mid-run, up to the ceiling (D-247).
+    /// orch adds a worker seat mid-run (D-247).
     Seat {
         #[command(subcommand)]
         action: SeatCmd,
@@ -272,7 +272,7 @@ enum TaskCmd {
         converges_on: Option<String>,
     },
     /// Claim a task: you become its owner, the files you expect to touch go on
-    /// the board, and your backbrief is broadcast to every other pane.
+    /// the board, and your backbrief goes to `orch`. Peers read it on the board.
     Take {
         /// The task's number — `14`, not `#14`.
         #[arg(value_name = "NUMBER")]
@@ -451,13 +451,8 @@ fn run() -> Result<ExitCode> {
     // A receipt is recorded on its task after the message has gone.
     let mut receipt = None;
     let after = match &cli.command {
-        Command::Task { action: TaskCmd::Take { task, approach, out, files } } => {
-            After::Backbrief(Backbrief {
-                task: task.clone().unwrap_or_default(),
-                files: split_paths(files.clone()),
-                approach: approach.clone().unwrap_or_default(),
-                out: out.clone(),
-            })
+        Command::Task { action: TaskCmd::Take { files, .. } } => {
+            After::Taken(split_paths(files.clone()))
         }
         Command::Task { action: TaskCmd::Overlap { task, files } } => After::Overlap(
             task.as_deref().map(|raw| number(raw, "overlap")).transpose()?,
@@ -565,17 +560,16 @@ fn run() -> Result<ExitCode> {
             }
         }
         match after {
-            After::Backbrief(brief) if matches!(result, OpResult::Recorded { .. }) => {
-                let task = number(&brief.task, "take")?;
-                let outcome = match client.call(Op::Task { action: TaskAction::Show { task } }).await? {
-                    OpResult::Board { tasks, .. } => {
-                        tasks.first().map(|r| r.block.outcome.clone()).unwrap_or_default()
-                    }
-                    _ => String::new(),
+            After::Taken(files) => {
+                let OpResult::Recorded { record_id } = &result else {
+                    return Ok(Shown::Result(result));
                 };
-                println!("taken {task} · backbrief to every other pane:");
-                let text = brief.text(task, &outcome);
-                anyhow::Ok(Shown::Result(client.call(Op::Broadcast { text }).await?))
+                // The claim stands whether or not the board can be read back.
+                let mut lines = vec![format!("recorded {record_id} — it is yours on the board")];
+                if let Ok(board) = client.call(Op::Task { action: TaskAction::List }).await {
+                    lines.extend(overlap_lines(board, me()?, None, &files).unwrap_or_default());
+                }
+                anyhow::Ok(Shown::Lines(Ok(lines)))
             }
             After::Overlap(task, files) => Ok(Shown::Lines(overlap_lines(result, me()?, task, &files))),
             After::Tags => Ok(Shown::Lines(tag_lines(result))),
@@ -626,7 +620,8 @@ fn run() -> Result<ExitCode> {
 /// What happens after the one op: report it, or follow it with more.
 enum After {
     Report,
-    Backbrief(Backbrief),
+    /// The files a claim declared: its answer says who else holds them.
+    Taken(Vec<String>),
     Overlap(Option<u64>, Vec<String>),
     Tags,
     Drafted,
@@ -643,24 +638,6 @@ fn worker(pane: &str) -> Result<PaneId> {
 enum Shown {
     Result(OpResult),
     Lines(std::result::Result<Vec<String>, String>),
-}
-
-struct Backbrief {
-    task: String,
-    files: Vec<String>,
-    approach: String,
-    out: Option<String>,
-}
-
-impl Backbrief {
-    fn text(&self, task: u64, outcome: &str) -> String {
-        let out = self.out.as_ref().map(|o| format!(" · not touching: {o}")).unwrap_or_default();
-        format!(
-            "[backbrief] {task} {outcome}\napproach: {}\nfiles: {}{out}",
-            self.approach.trim(),
-            self.files.join(", ")
-        )
-    }
 }
 
 /// `--files a,b --files c` → `a`, `b`, `c`.
@@ -1055,7 +1032,13 @@ fn summary(record: &TaskRecord, lineage: Option<&str>) -> String {
     };
     let converges =
         record.block.converges_on.map(|n| format!("  → converges on #{n}")).unwrap_or_default();
-    format!("#{n} [{}] {who} — {}{converges}{flagged}", record.status, record.block.outcome)
+    let files = match record.declared_files() {
+        files if record.status == TaskStatus::InProgress && !files.is_empty() => {
+            format!("  · files: {}", files.join(", "))
+        }
+        _ => String::new(),
+    };
+    format!("#{n} [{}] {who} — {}{files}{converges}{flagged}", record.status, record.block.outcome)
 }
 
 fn details(record: &TaskRecord) -> Vec<String> {
@@ -1187,7 +1170,7 @@ fn tree_order(tasks: &[TaskRecord]) -> Vec<(usize, usize)> {
 /// answer to.
 fn me() -> Result<PaneId> {
     let raw = std::env::var(ENV_PANE).ok().filter(|s| !s.trim().is_empty()).with_context(|| {
-        format!("{ENV_PANE} is not set — run this inside a FLEETOR pane, not a plain terminal")
+        format!("{ENV_PANE} is not set — run this inside a fleetor pane, not a plain terminal")
     })?;
     raw.parse::<PaneId>().map_err(|e| anyhow::anyhow!("{ENV_PANE}: {e}"))
 }
@@ -1886,20 +1869,6 @@ mod tests {
         assert!(action(&["fleet", "task", "review", "14", "--met"]).is_err(), "review is gone");
     }
 
-    #[test]
-    fn a_backbrief_carries_the_goal_approach_files_and_what_is_out() {
-        let brief = Backbrief {
-            task: "14".into(),
-            files: vec!["src/a.rs".into(), "tests/".into()],
-            approach: "extend the list rule ".into(),
-            out: Some("error.rs".into()),
-        };
-        assert_eq!(
-            brief.text(14, "trailing commas parse"),
-            "[backbrief] 14 trailing commas parse\napproach: extend the list rule\nfiles: src/a.rs, tests/ · not touching: error.rs"
-        );
-    }
-
     /// `--goal 11` is never read as opening a goal.
     #[test]
     fn goal_with_a_number_is_refused_and_points_at_parent() {
@@ -2141,6 +2110,22 @@ mod tests {
                 "  #2 [in-progress] worker-2 — nested groups parse at any depth",
                 "  #3 [planned] unowned — errors name the token",
             ]
+        );
+    }
+
+    /// The list alone says who is doing what, and where (D-501).
+    #[test]
+    fn an_open_claim_lists_its_files() {
+        let block = TaskBlock::new(Kind::Task, "lexer", &[], &[], None, None, None, None).unwrap();
+        let take =
+            ChainEntry::take(&["src/lexer/".into(), "tests/".into()], Some("one rule"), None);
+        let claimed = board(&[
+            ChainEntry::Opened { block }.into_event(2, PaneId::Orch, "run-1", "lin-1"),
+            take.into_event(2, PaneId::Worker(2), "run-1", "lin-1"),
+        ]);
+        assert_eq!(
+            board_lines(&claimed, None, false),
+            vec!["#2 [in-progress] worker-2 — lexer  · files: src/lexer, tests"]
         );
     }
 

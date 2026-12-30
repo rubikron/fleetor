@@ -10,6 +10,8 @@ import type { ContextGaugeMap } from "../fleet/useContextGauge";
 import { seatLabel } from "../lib/names";
 import { Tip } from "./Tip";
 import type { NeedsYouItem } from "../fleet/needsYou";
+import { isWorkerQuestion } from "../fleet/answers";
+import { QuestionAnswer } from "../components/QuestionAnswer";
 import {
   OPERATOR,
   type Attention,
@@ -35,18 +37,20 @@ export interface NeedsYouActions {
   onReply: (pane: PaneId) => void;
   onOpenTask: (number: number) => void;
   onResolve: (item: NeedsYouItem, choice: string) => void;
+  /// A typed answer went to the worker who asked (D-499).
+  onAnswered?: (item: NeedsYouItem, answer: string) => void;
 }
 
 /// The row's kind, in the prototype's words (D-483).
 const kindLabel = (item: NeedsYouItem): string =>
   item.kind === "prompt" || (item.kind === "pane" && (item.text === "waiting for permission" || item.text === "showing a dialog")) ? "ask" : item.kind;
 
-const titleOf = (item: NeedsYouItem) => (item.kind === "pane" ? `${item.seat} is ${item.text}` : item.text);
+export const titleOf = (item: NeedsYouItem) => (item.kind === "pane" ? `${item.seat} is ${item.text}` : item.text);
 
 /// A choice that stops or discards work reads as destructive.
 const destructive = (id: string) => /^(stop|kill|shelve|discard|delete)/.test(id);
 
-function itemActions(item: NeedsYouItem, act: NeedsYouActions, busy?: string): ReactNode {
+export function itemActions(item: NeedsYouItem, act: NeedsYouActions, busy?: string): ReactNode {
   const seat = item.seat;
   // The pressed button says it is working; CSS draws its ellipsis inside the button's own width.
   const working = (label: string) => busy === label || undefined;
@@ -205,6 +209,7 @@ export function NeedsYouStrip({ items, actions, notice, act, feedback = {}, reso
                 <span className="need__acts" aria-busy={f?.busy ? true : undefined}>
                   {f?.busy ? <fieldset className="need__hold" disabled>{itemActions(item, act, f.busy)}</fieldset> : itemActions(item, act)}
                 </span>
+                {isWorkerQuestion(item) && <QuestionAnswer item={item} onAnswered={(a) => act.onAnswered?.(item, a)} />}
               </li>
             );
           })}
@@ -363,7 +368,7 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, ga
           );
         })}
       </ul>
-      <p className="seats__note">orch adds and suspends seats as the work needs, up to 8. Each seat writes only in its own worktree and reaches only your allowed hosts.</p>
+      <p className="seats__note">orch adds and suspends seats as the work needs. Each seat writes only in its own worktree and reaches only your allowed hosts.</p>
     </section>
   );
 }

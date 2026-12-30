@@ -1,8 +1,10 @@
 import type { Amendment, OrderBody, OrderView } from "../order/types";
 
+type Sample = Omit<OrderView, "page" | "revision">;
+
 const at = (hours: number, minutes: number) => new Date(2026, 11, 23, hours, minutes).getTime();
 
-const drafting: OrderView = {
+const drafting: Sample = {
   status: "drafting",
   draft: 3,
   drafted_at: at(14, 2),
@@ -35,7 +37,7 @@ const drafting: OrderView = {
   amendments: [],
 };
 
-const small: OrderView = {
+const small: Sample = {
   status: "drafting",
   draft: 1,
   drafted_at: at(9, 41),
@@ -49,7 +51,7 @@ const small: OrderView = {
   amendments: [],
 };
 
-const approved: OrderView = {
+const approved: Sample = {
   ...drafting,
   status: "approved",
   approved: { draft: 3, at: at(14, 10) },
@@ -115,4 +117,4 @@ export const orderFixtures = {
     standing_orders: [],
     amendments: [],
   },
-} satisfies Record<string, OrderView>;
+} satisfies Record<string, Sample>;

@@ -5,7 +5,6 @@
 
 /* sidebar; the lights are native px, so the wordmark's gap is too */
 .side__top { height: calc(40rem / 18); gap: calc(10rem / 18); padding: 0 calc(12rem / 18) 0 calc(var(--traffic-lights) + 11.65px); }
-.rail__wordmark { font-size: calc(14rem / 18); font-weight: 650; }
 .side__body { padding: calc(8rem / 18); }
 .side__row { gap: calc(10rem / 18); height: calc(32rem / 18); padding: 0 calc(8rem / 18); border-radius: var(--radius); font-size: calc(14rem / 18); }
 .side__row--sub { padding-left: calc(14rem / 18); }
@@ -62,4 +61,3 @@
 .btab--on { border-bottom-color: color-mix(in srgb, var(--accent) 75%, transparent); }
 .btabs__who { font-size: calc(12.5rem / 18); }
 .side__row--mute, .side__none { color: var(--fg); }
-.rail__wordmark em { color: var(--accent); }

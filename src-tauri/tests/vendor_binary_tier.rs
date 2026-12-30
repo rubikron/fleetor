@@ -8,7 +8,7 @@
 //!
 //! It exists because the brief carrier and the socket lever are precisely the
 //! checkpoints that **fail by looking healthy**. An artifact assertion proves
-//! that FLEETOR wrote a config key; nothing it can observe proves the vendor
+//! that fleetor wrote a config key; nothing it can observe proves the vendor
 //! honoured it. Reading the literal request body off the wire proves it, and
 //! `examples/codex-spike/probe.py` already does exactly that — seven arms in one
 //! command, exit code equal to the number of failed arms, against a local
@@ -278,7 +278,7 @@ fn the_vendor_binary_tier_runs_the_probes_or_announces_their_absence() {
             "    typing-tuned-submits,".into(),
             "    clear-brief-before, clear-actually-cleared, clear-brief-survives,".into(),
             "    clear-brief-identical, clear-brief-survives-via-flag".into(),
-            "  The artifact tier still proves FLEETOR wrote its keys. It cannot prove".into(),
+            "  The artifact tier still proves fleetor wrote its keys. It cannot prove".into(),
             "  the vendor honoured them — that is what these arms are for.".into(),
             "  This machine is running a strictly weaker conformance suite (C13).".into(),
         ]);
@@ -352,7 +352,7 @@ fn gate_on(interpreter: &Path, root: &Path, probe_rel: &str, vendor: &Path) {
         out.status.code(),
         Some(0),
         "the vendor-binary tier is red: {arms} arms ran in {probe_rel} and it reports failures. \
-         A failing arm is either a regression in what FLEETOR writes or drift in the vendor \
+         A failing arm is either a regression in what fleetor writes or drift in the vendor \
          build — the probe says which. Re-record rather than patching around drift.\n{transcript}"
     );
 
@@ -466,7 +466,7 @@ fn the_probe_addresses_nothing_but_loopback() {
 /// **The seeded `CODEX_HOME` loads in the real binary, and the trap it defuses
 /// reproduces** (WP-25 phase 2, #26; C6).
 ///
-/// The in-crate tests in `placement::codex` assert what FLEETOR *wrote*. Nothing
+/// The in-crate tests in `placement::codex` assert what fleetor *wrote*. Nothing
 /// they can observe proves the vendor accepts it — which is the whole reason this
 /// tier exists, and it is doubly the reason here, because the failure being
 /// prevented is a pane that dies at spawn with a message about a file the operator
@@ -499,7 +499,7 @@ fn the_seeded_codex_home_loads_in_the_real_binary_and_the_trap_reproduces() {
             format!("SKIPPED: the codex config-seeding arm — `{VENDOR_BIN}` is not on PATH."),
             format!("  Recorded against {RECORDED_BUILD}. Nothing below was measured:"),
             "    seeded-config-loads, tilde-trap-reproduces (#26, C6)".into(),
-            "  The in-crate tests still prove what FLEETOR wrote. They cannot prove".into(),
+            "  The in-crate tests still prove what fleetor wrote. They cannot prove".into(),
             "  the vendor accepts it — that is what this arm is for.".into(),
         ]);
         return;
@@ -558,7 +558,7 @@ fn the_seeded_codex_home_loads_in_the_real_binary_and_the_trap_reproduces() {
     // Arm 2 — seeded. The same installation, through the harness.
     //
     // The brief is spelled out because #27 made an absent one a refusal rather
-    // than a quiet seed. Note that `model_instructions_file` is now a key FLEETOR
+    // than a quiet seed. Note that `model_instructions_file` is now a key fleetor
     // *owns*, so in the seeded arm its tilde is replaced outright rather than
     // relocated — arm 1, the verbatim copy, is where the trap still lives, and the
     // relocation itself is pinned in-crate by
@@ -681,11 +681,11 @@ fn as_json_text(raw: &str) -> String {
         .collect()
 }
 
-/// **Checkpoint 2, proven rather than asserted: the brief FLEETOR seeds actually
+/// **Checkpoint 2, proven rather than asserted: the brief fleetor seeds actually
 /// replaces the vendor's own system prompt** (#27, C3, C37).
 ///
 /// This is the arm the whole tier exists for. `placement::codex`'s in-crate tests
-/// prove FLEETOR wrote `model_instructions_file` and wrote a file for it to name;
+/// prove fleetor wrote `model_instructions_file` and wrote a file for it to name;
 /// **nothing they can observe proves the vendor honoured either**, and this is a
 /// checkpoint that fails by looking healthy — a pane that never got its brief
 /// still renders a prompt, still accepts a paste and still answers, having never
@@ -731,7 +731,7 @@ fn the_seeded_brief_replaces_the_vendor_prompt_on_the_wire() {
             format!("SKIPPED: the codex brief-carrier arm — `{VENDOR_BIN}` is not on PATH."),
             format!("  Recorded against {RECORDED_BUILD}. Nothing below was measured:"),
             "    seeded-brief-replaces-the-vendor-prompt (#27, C3)".into(),
-            "  The in-crate tests still prove FLEETOR wrote the carrier key and the file".into(),
+            "  The in-crate tests still prove fleetor wrote the carrier key and the file".into(),
             "  it names. They cannot prove the vendor honoured it, and a pane that never".into(),
             "  got its brief looks exactly like one that did.".into(),
         ]);
@@ -810,7 +810,7 @@ fn the_seeded_brief_replaces_the_vendor_prompt_on_the_wire() {
     let needle = as_json_text(brief.trim_end());
     let at = body.find(&needle).unwrap_or_else(|| {
         panic!(
-            "the brief FLEETOR seeded never reached the request. `model_instructions_file` is \
+            "the brief fleetor seeded never reached the request. `model_instructions_file` is \
              written and the file it names exists — the in-crate tests prove that — so either \
              the vendor stopped honouring the key or the seeder stopped pointing at the file. \
              Body was {} bytes.",
@@ -850,7 +850,7 @@ fn the_seeded_brief_replaces_the_vendor_prompt_on_the_wire() {
     );
     assert!(
         !control.contains(&needle),
-        "an un-seeded CODEX_HOME carried FLEETOR's brief, so the brief is arriving from \
+        "an un-seeded CODEX_HOME carried fleetor's brief, so the brief is arriving from \
          somewhere other than the seed and this arm is measuring the wrong thing."
     );
 
@@ -862,7 +862,7 @@ fn the_seeded_brief_replaces_the_vendor_prompt_on_the_wire() {
 /// C21).
 ///
 /// This is the arm the ticket exists for. Everything `placement::codex`'s own
-/// tests can see is what FLEETOR *wrote*; a checkpoint that fails by looking
+/// tests can see is what fleetor *wrote*; a checkpoint that fails by looking
 /// healthy needs the vendor's own answer, and `codex` gives two zero-token
 /// instruments that between them supply it:
 ///
@@ -909,7 +909,7 @@ fn the_sandbox_trio_fences_a_real_pane_and_the_fleet_socket_still_reaches_it() {
             "    fence-refuses-outside, fence-permits-inside, socket-reachable,".into(),
             "    socket-refused-without-the-lever, seeded-posture-resolves,".into(),
             "    four-features-off-on-a-worker, orchestrator-keeps-them (#28, C5, C7, C21)".into(),
-            "  The in-crate tests still prove what FLEETOR wrote. Only the real".into(),
+            "  The in-crate tests still prove what fleetor wrote. Only the real".into(),
             "  seatbelt can prove the vendor honoured it, and this checkpoint is".into(),
             "  precisely one that fails by looking healthy.".into(),
         ]);
@@ -936,7 +936,7 @@ fn the_sandbox_trio_fences_a_real_pane_and_the_fleet_socket_still_reaches_it() {
     let pane_tmp = cwd.join("tmp");
     fs::create_dir_all(&pane_tmp).expect("the pane's own TMPDIR");
 
-    // **A hostile operator configuration**, which is the case the two FLEETOR-owned
+    // **A hostile operator configuration**, which is the case the two fleetor-owned
     // keys exist for: someone who turned the sandbox off months ago for unrelated
     // reasons, and narrowed its network access. Inherited verbatim this is an
     // unfenced pane that cannot talk.
@@ -987,7 +987,7 @@ fn the_sandbox_trio_fences_a_real_pane_and_the_fleet_socket_still_reaches_it() {
     assert_ne!(
         outside.status.code(),
         Some(0),
-        "a codex pane wrote outside its worktree under the trio FLEETOR seeds.\n{}",
+        "a codex pane wrote outside its worktree under the trio fleetor seeds.\n{}",
         said(&outside),
     );
     assert!(
@@ -1104,7 +1104,7 @@ fn the_sandbox_trio_fences_a_real_pane_and_the_fleet_socket_still_reaches_it() {
 
     // Arm 5 — the vendor's own reading of the seeded document. `restricted` and
     // `Never` are what the operator's `danger-full-access` / `on-request` would
-    // *not* have produced, which is what makes this an assertion about FLEETOR's
+    // *not* have produced, which is what makes this an assertion about fleetor's
     // keys winning rather than about codex's defaults.
     let worker_report = report(&worker);
     let helpers = &worker_report["checks"]["sandbox.helpers"]["details"];
@@ -1287,10 +1287,10 @@ fn a_seeded_worker_commits_in_its_linked_worktree_and_the_rest_of_dot_git_stays_
     fs::remove_dir_all(&root).ok();
 }
 
-/// **The vendor resolves a worker to FLEETOR's provider, and the operator's own
+/// **The vendor resolves a worker to fleetor's provider, and the operator's own
 /// key cannot satisfy it** (WP-25 phase 2, #29; C2, C9, D-062).
 ///
-/// Everything `placement::codex`'s own tests can see is what FLEETOR *wrote*.
+/// Everything `placement::codex`'s own tests can see is what fleetor *wrote*.
 /// Checkpoint 5 is the checkpoint most able to fail while looking healthy — a pane
 /// carrying the wrong credential boots, reaches its prompt and answers — so the
 /// arm that matters is the vendor's own reading of the seeded document.
@@ -1321,7 +1321,7 @@ fn the_vendor_leaves_the_operators_seat_on_its_own_provider_and_accepts_the_seed
             format!("SKIPPED: the codex credential arm — `{VENDOR_BIN}` is not on PATH."),
             format!("  Recorded against {RECORDED_BUILD}. Nothing below was measured:"),
             "    orchestrator-keeps-its-own, the-seed-is-a-document-the-vendor-accepts".into(),
-            "  The in-crate tests still prove what FLEETOR wrote into the seed and".into(),
+            "  The in-crate tests still prove what fleetor wrote into the seed and".into(),
             "  that no credential of the operator's survives into a fenced pane.".into(),
             "  Only the vendor can say which provider it actually resolved (#29, C9).".into(),
         ]);
@@ -1701,7 +1701,7 @@ fn the_operators_own_seat_authenticates_and_a_fenced_seat_holds_nothing_of_the_o
 }
 
 /// **The write guardrail actually refuses a real codex tool call, in a pane
-/// FLEETOR seeded** (#46, C49; D-065, WP-17).
+/// fleetor seeded** (#46, C49; D-065, WP-17).
 ///
 /// This is the arm the whole of #31, #45 and #46 exists to make possible. Every
 /// piece of it except the model comes from production code:
@@ -1711,7 +1711,7 @@ fn the_operators_own_seat_authenticates_and_a_fenced_seat_holds_nothing_of_the_o
 ///    written by `Harness::install_guardrail`, from roots this test computes the
 ///    way `placement::guardrail_notices` does;
 ///  - the argv — **including the hook-trust bypass** — is whatever
-///    `Harness::command_args` composes for a seat FLEETOR drives. If that flag ever
+///    `Harness::command_args` composes for a seat fleetor drives. If that flag ever
 ///    stops being emitted, this arm goes red rather than the assertion being
 ///    edited.
 ///
@@ -1765,7 +1765,7 @@ fn a_fleet_seeded_codex_worker_is_refused_a_write_outside_its_worktree() {
             format!("  Recorded against {RECORDED_BUILD}. Nothing below was measured:"),
             "    the-guardrail-refuses-a-real-tool-call, and-files-the-journal-line,".into(),
             "    under-both-the-vendor-binary-and-the-PATH-codex (#46, C47, C49).".into(),
-            "  The in-crate tests still prove FLEETOR owns the pane's hooks table and".into(),
+            "  The in-crate tests still prove fleetor owns the pane's hooks table and".into(),
             "  emits the bypass. Only the vendor can say whether the hook then fires.".into(),
         ]);
         return;
@@ -2133,7 +2133,7 @@ fn the_gates_probe_reads_all_three_auth_shapes_the_vendor_reports() {
     assert_eq!(
         named.posture.filesystem.as_deref(),
         Some("restricted"),
-        "the containment the vendor *resolved*, not the keys FLEETOR wrote (C8): {:?}",
+        "the containment the vendor *resolved*, not the keys fleetor wrote (C8): {:?}",
         named.posture,
     );
     assert!(

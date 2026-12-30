@@ -2,7 +2,7 @@
 
 What to break before the first tester sees it (D-227). Built from a read of the code on master, 2026-12-05; nothing here has been run. Tick a box only after watching it happen.
 
-Run order: P0 first, on fLeetor's own repo. Everything after it assumes P0 held.
+Run order: P0 first, on fleetor's own repo. Everything after it assumes P0 held.
 
 ## P0 — the core loop, end to end (WP-09's unfinished half)
 

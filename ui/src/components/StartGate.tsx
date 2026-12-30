@@ -48,14 +48,14 @@ import { SetupHintLine } from "./SetupHintLine";
 import { harnessName } from "../lib/names";
 import { Menu, type MenuOption } from "../ui/Menu";
 
-/// **What FLEETOR is and is not deciding about a model** (M16).
+/// **What fleetor is and is not deciding about a model** (M16).
 ///
 /// Said on the card rather than in a doc comment because both halves mislead an
 /// operator who has not been told: the remembered choice goes stale the moment
 /// somebody uses the harness's own model command, and what it remembers is what was
 /// last *launched* rather than what a pane is *running*.
 const WHAT_A_REMEMBERED_MODEL_IS =
-  "FLEETOR picks the model a pane starts with and has no opinion after that — " +
+  "fleetor picks the model a pane starts with and has no opinion after that — " +
   "changing one mid-run is the harness's own command. So what is remembered here " +
   "is what was last launched, not what a pane is running.";
 
@@ -288,7 +288,7 @@ export function SeatRow({
           harness it is describing or which of the three not-usable shapes it is in.
 
           **There is no field to paste a credential into, here or anywhere.** Only
-          the vendor's own login writes where the vendor reads, so FLEETOR names the
+          the vendor's own login writes where the vendor reads, so fleetor names the
           command and the operator runs it. The `Re-check logins` button below asks
           every harness again, which is how a login done in another terminal lands
           without restarting the app. */}

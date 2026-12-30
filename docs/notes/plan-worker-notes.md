@@ -124,7 +124,7 @@ none of them is this ticket's to pick (Tier 1.7):
   entry — every credential every application on the machine has stored.
 - **Plant a credential file in the pane's config dir.** Claude Code will read a
   `.credentials.json` out of `CLAUDE_CONFIG_DIR` when the keychain is unavailable, so
-  this is the narrowest of the three. It also means FLEETOR copying the operator's
+  this is the narrowest of the three. It also means fleetor copying the operator's
   OAuth token out of the keychain and writing it to disk inside a fenced pane's
   directory — which is precisely what D-062 forbids and what #29's byte-scan test
   exists to catch. The scan would go red by design rather than by accident.
@@ -143,7 +143,7 @@ python3 examples/plan-worker-spike/probe.py --bin "$HOME/.local/bin/claude" --ar
 
 All arms are free. Point `--bin` at the real binary rather than the `claude` on PATH:
 this machine has a cmux wrapper shim in front of it (C47), and `worker_augmented_path_from`
-puts the fleet's rungs first, so the wrapper is not what a FLEETOR pane resolves.
+puts the fleet's rungs first, so the wrapper is not what a fleetor pane resolves.
 
 The keychain half needs no probe:
 

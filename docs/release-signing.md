@@ -1,4 +1,4 @@
-# Ship a signed and notarized fLeetor DMG
+# Ship a signed and notarized fleetor DMG
 
 Today `npm run package` signs ad-hoc (`signingIdentity` `"-"` in `src-tauri/tauri.bundle.conf.json`), so Gatekeeper blocks a downloaded DMG until the user removes the quarantine attribute by hand. After this checklist the app and the DMG are signed with your Developer ID and the DMG is notarized, so a downloaded copy opens normally. The build stays Apple Silicon only. You can ship with today's `scripts/package.sh` by running section 5 by hand; section 4 lists what a later PR automates.
 
@@ -10,7 +10,7 @@ Today `npm run package` signs ad-hoc (`signingIdentity` `"-"` in `src-tauri/taur
 gh workflow run package.yml --ref master
 ```
 
-The run uploads one artifact, `fleetor-dmg`: `fLeetor-<git sha>-arm64.dmg` and a `.sha256` file holding the value `npm run package` printed. The app ships inside the DMG; the workflow does not upload the `.app` directory, because an artifact zip drops its executable bits.
+The run uploads one artifact, `fleetor-dmg`: `fleetor-<git sha>-arm64.dmg` and a `.sha256` file holding the value `npm run package` printed. The app ships inside the DMG; the workflow does not upload the `.app` directory, because an artifact zip drops its executable bits.
 
 **If no runner picks the job up**, GitHub cancels it after about 15 minutes with "The job was not acquired by Runner of type hosted even after multiple attempts". Dispatch it again later, or build on any Apple Silicon Mac from a clean checkout of the same commit. `npm run package` builds the same app and DMG and prints its sha256 (D-334). The bytes differ between machines, so publish the sha256 of the DMG you ship. Hosted arm64 runners have left jobs unacquired before (D-268).
 
@@ -46,10 +46,10 @@ I recommend this over an App Store Connect API key because you sign on your own 
 
 | Item | Signed by | Hardened runtime | Secure timestamp |
 | --- | --- | --- | --- |
-| `fLeetor.app/Contents/MacOS/fleet` (sidecar) | Tauri | required | required |
-| `fLeetor.app/Contents/MacOS/fLeetor` | Tauri | required | required |
-| `fLeetor.app` | Tauri | required | required |
-| `fLeetor-<git sha>-arm64.dmg` | you | not applicable | required |
+| `fleetor.app/Contents/MacOS/fleet` (sidecar) | Tauri | required | required |
+| `fleetor.app/Contents/MacOS/fleetor` | Tauri | required | required |
+| `fleetor.app` | Tauri | required | required |
+| `fleetor-<git sha>-arm64.dmg` | you | not applicable | required |
 
 The app bundle holds no other executable and no `Frameworks` directory.
 
@@ -60,9 +60,9 @@ The hardened runtime is already on today: an ad-hoc build shows `flags=0x10002(a
 **Entitlements: none.** Do not add an entitlements file.
 
 - The app is not sandboxed, so it needs no sandbox entitlements to start `fleet`, the harnesses, `git` or `sandbox-exec`.
-- The login check runs Apple's `security` tool, which needs no entitlement on fLeetor (unverified under Developer ID).
-- The webview's JIT runs in Apple's own WebKit process, so fLeetor needs no `com.apple.security.cs.allow-jit` (unverified).
-- The sources show no camera, microphone or Apple events use by fLeetor itself. Programs run inside a pane are different: see open question 1.
+- The login check runs Apple's `security` tool, which needs no entitlement on fleetor (unverified under Developer ID).
+- The webview's JIT runs in Apple's own WebKit process, so fleetor needs no `com.apple.security.cs.allow-jit` (unverified).
+- The sources show no camera, microphone or Apple events use by fleetor itself. Programs run inside a pane are different: see open question 1.
 - Never add `com.apple.security.get-task-allow`. It fails notarization.
 
 ## 3. Before you build
@@ -103,8 +103,8 @@ Run from the repo root in one shell.
 ```bash
 export APPLE_SIGNING_IDENTITY="Developer ID Application: <NAME> (<TEAM_ID>)"
 npm run package
-app=src-tauri/target/release/bundle/macos/fLeetor.app
-dmg="release/fLeetor-$(git rev-parse --short HEAD)-arm64.dmg"
+app=src-tauri/target/release/bundle/macos/fleetor.app
+dmg="release/fleetor-$(git rev-parse --short HEAD)-arm64.dmg"
 ```
 
 - [ ] Check the signatures. Each of the two outputs must show `Authority=Developer ID Application`, `runtime` in `flags`, and a `Timestamp=` line. A `Signed Time=` line instead means there is no secure timestamp: stop.
@@ -146,11 +146,11 @@ shasum -a 256 "$dmg"
 
   Each `spctl` command should print `accepted` and `source=Notarized Developer ID` (unverified). Publish this `shasum` value, not the one `npm run package` printed before stapling.
 
-- [ ] Test on a second Mac, or a fresh user account, that never built fLeetor.
+- [ ] Test on a second Mac, or a fresh user account, that never built fleetor.
   1. Upload the DMG somewhere you control and download it with a browser, so it gets the quarantine attribute.
-  2. `xattr -p com.apple.quarantine ~/Downloads/fLeetor-<git sha>-arm64.dmg` prints a value.
-  3. Open the DMG, drag fLeetor to Applications, and launch it from Finder. macOS may ask you to confirm a download from the internet. It must not say the app is damaged or from an unidentified developer.
-  4. Run `spctl -a -vvv -t exec /Applications/fLeetor.app`.
+  2. `xattr -p com.apple.quarantine ~/Downloads/fleetor-<git sha>-arm64.dmg` prints a value.
+  3. Open the DMG, drag fleetor to Applications, and launch it from Finder. macOS may ask you to confirm a download from the internet. It must not say the app is damaged or from an unidentified developer.
+  4. Run `spctl -a -vvv -t exec /Applications/fleetor.app`.
   5. Log in to a harness, press Start, and check that the panes come up. This path has not been run from a Finder launch (D-191).
 
 Do not run `xattr -d` on the test machine. It hides the failure you are testing for.
@@ -169,7 +169,7 @@ Other messages are in Apple's [Resolving common notarization issues](https://dev
 
 ## Open questions
 
-1. Do programs run inside a pane need entitlements on fLeetor? macOS can attribute their permission requests to fLeetor. Under the hardened runtime, a pane that uses Apple events (`osascript`) or the microphone may be refused without `com.apple.security.automation.apple-events` or `com.apple.security.device.audio-input` and a matching usage string (unverified). Test both on the signed build. I recommend shipping with none until a test fails.
+1. Do programs run inside a pane need entitlements on fleetor? macOS can attribute their permission requests to fleetor. Under the hardened runtime, a pane that uses Apple events (`osascript`) or the microphone may be refused without `com.apple.security.automation.apple-events` or `com.apple.security.device.audio-input` and a matching usage string (unverified). Test both on the signed build. I recommend shipping with none until a test fails.
 2. Does `codesign` add a secure timestamp when Tauri omits `--timestamp`? Its man page says the default varies. The check in section 5 settles it on the first build.
 3. Is the dragged app accepted on an offline Mac? Only the DMG is stapled, following Apple's guidance to notarize the outermost container. If offline first launch matters, notarize and staple the app before building the DMG.
 4. Does a Developer ID build read the harness logins in the keychain without a prompt? Step 5 of the second-machine test answers it (unverified).

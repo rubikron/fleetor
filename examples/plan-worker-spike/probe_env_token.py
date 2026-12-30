@@ -60,7 +60,7 @@ Arms here:
                         object, NOT the whole keychain item: that item also holds
                         unrelated third-party MCP OAuth tokens (this machine has
                         two), and handing those to a fenced pane would leak
-                        credentials that have nothing to do with FLEETOR.
+                        credentials that have nothing to do with fleetor.
     http-401-or-400     the access token against `api.anthropic.com` with a
                         malformed body. Zero-token, and it separates "the pane
                         stopped complaining" from "the server accepts this",

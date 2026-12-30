@@ -284,7 +284,7 @@ pub(super) fn orch_command_with(
 #[allow(clippy::too_many_arguments)]
 pub(super) fn worker_command_with(
     harness: &'static dyn Harness,
-    slot: u8,
+    slot: fleetor_core::pane::Slot,
     cwd: &Path,
     home: &Path,
     config_dir: &Path,
@@ -705,7 +705,7 @@ pub(super) fn login_shell_path_from(shell: &str, timeout: std::time::Duration) -
 /// touching an existing file on every relaunch would only risk clobbering
 /// something a future breakage-catalogue entry seeded on purpose. Written once,
 /// left alone after that.
-pub(super) fn seed_worker_home(dir: &Path, slot: u8) -> Result<(), String> {
+pub(super) fn seed_worker_home(dir: &Path, slot: fleetor_core::pane::Slot) -> Result<(), String> {
     std::fs::create_dir_all(dir)
         .map_err(|e| format!("create worker home {}: {e}", dir.display()))?;
     let file = dir.join(".gitconfig");
@@ -746,7 +746,7 @@ pub(super) fn unlink_operator_keychains(home: &Path) -> Result<(), String> {
             std::fs::remove_file(&link).map_err(|e| format!("remove {}: {e}", link.display()))
         }
         Ok(_) => {
-            Err(format!("{} is not a link FLEETOR made; refusing to touch it", link.display()))
+            Err(format!("{} is not a link fleetor made; refusing to touch it", link.display()))
         }
         Err(_) => Ok(()),
     }
@@ -755,7 +755,7 @@ pub(super) fn unlink_operator_keychains(home: &Path) -> Result<(), String> {
 fn refuse_symlink(path: &Path) -> Result<(), String> {
     match std::fs::symlink_metadata(path) {
         Ok(m) if m.file_type().is_symlink() => {
-            Err(format!("{} is a link; a worker home must be FLEETOR's own", path.display()))
+            Err(format!("{} is a link; a worker home must be fleetor's own", path.display()))
         }
         _ => Ok(()),
     }
@@ -921,7 +921,7 @@ fn seed_fleet_rustup_home(dir: &Path, operator: &OperatorToolchain) -> Result<()
 /// somewhere else**.
 ///
 /// The deliberate difference from [`seed_worker_home`]'s write-once rule: there
-/// is no operator edit worth preserving in a symlink FLEETOR made, and a
+/// is no operator edit worth preserving in a symlink fleetor made, and a
 /// dangling `cargo` is a `command not found` whose cause — the operator moved
 /// their toolchain three weeks ago — is invisible from inside the pane.
 fn link(target: &Path, at: &Path) -> Result<(), String> {
@@ -1078,7 +1078,7 @@ mod tests {
 
     #[allow(clippy::too_many_arguments)]
     fn worker_command(
-        slot: u8,
+        slot: fleetor_core::pane::Slot,
         cwd: &Path,
         home: &Path,
         config_dir: &Path,
@@ -1969,7 +1969,7 @@ mod tests {
 
     /// The one deliberate difference from the write-once `.gitconfig` seed: a
     /// link the operator broke by moving their rustup is *replaced*. There is no
-    /// operator edit to preserve in a symlink FLEETOR made, and a dangling `cargo`
+    /// operator edit to preserve in a symlink fleetor made, and a dangling `cargo`
     /// is a `command not found` whose cause is invisible from inside the pane.
     #[test]
     fn a_toolchain_link_left_dangling_by_a_moved_rustup_is_replaced_rather_than_left_broken() {

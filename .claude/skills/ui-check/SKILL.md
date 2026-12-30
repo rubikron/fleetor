@@ -1,6 +1,6 @@
 ---
 name: ui-check
-description: Verify a fLeetor UI change against the spec before you push or ask for review. Use whenever a change touches ui/src (components, styles, tokens), the screenshot harness, or a screen in docs/notes/design/prototype.html, and before writing the PR description for one.
+description: Verify a fleetor UI change against the spec before you push or ask for review. Use whenever a change touches ui/src (components, styles, tokens), the screenshot harness, or a screen in docs/notes/design/prototype.html, and before writing the PR description for one.
 ---
 
 Follow `docs/ui-testing.md` (D-308). In short:
@@ -29,7 +29,7 @@ Follow `docs/ui-testing.md` (D-308). In short:
 
 Rules from the spec:
 - colour only from tokens;
-- the accent only on the main action, send, the active tab, the wordmark and progress;
+- the accent only on the main action, send, the active tab and progress;
 - needs-you always in words;
 - no highlight bars or washes;
 - one control height per row;

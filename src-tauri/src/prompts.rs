@@ -118,7 +118,7 @@ pub struct PaneContext {
     pub worker_seats: Vec<fleetor_core::brief::WorkerSeat>,
     /// The worker slots that are not `off`, so the briefs name only them (D-222).
     /// The default fleet's slots until `fleet.rs` sets it from the fleet's seats.
-    pub live_workers: Vec<u8>,
+    pub live_workers: Vec<fleetor_core::pane::Slot>,
     /// Announcements for the Activity feed, in the order they happened. Carried
     /// rather than emitted so this module stays testable without a store.
     pub notices: Vec<(NoticeLevel, String)>,

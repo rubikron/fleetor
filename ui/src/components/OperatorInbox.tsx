@@ -9,14 +9,24 @@
 // the human does not have one, and a word that promised otherwise would be the
 // same lie as a delivery model that says "delivered" (L3).
 
+import { promptItems } from "../fleet/needsYou";
+import { isWorkerQuestion } from "../fleet/answers";
 import { OPERATOR, type MessageEvent } from "../fleet/types";
+import { QuestionAnswer } from "./QuestionAnswer";
 
 interface OperatorInboxProps {
   /// Newest-first, already filtered to what was addressed to the operator.
   messages: MessageEvent[];
+  /// The whole record, to find what answered a worker's question (D-499).
+  all?: MessageEvent[];
 }
 
-export function OperatorInbox({ messages }: OperatorInboxProps) {
+/// The operator's first accepted message to the asker after `m`.
+const answerTo = (m: MessageEvent, all: MessageEvent[]) =>
+  [...all].sort((a, b) => a.seq - b.seq).find((a) => a.seq > m.seq && a.from === OPERATOR && a.to === m.from && a.accepted);
+
+export function OperatorInbox({ messages, all = messages }: OperatorInboxProps) {
+  const open = new Map(promptItems(all).filter(isWorkerQuestion).map((i) => [i.key, i]));
   return (
     <section className="inbox">
       <header className="inbox__head">
@@ -33,7 +43,10 @@ export function OperatorInbox({ messages }: OperatorInboxProps) {
         </p>
       ) : (
         <ul className="inbox__list">
-          {messages.map((m) => (
+          {messages.map((m) => {
+            const asked = open.get(`prompt:${m.seq}`);
+            const answer = m.from.startsWith("worker-") ? answerTo(m, all) : undefined;
+            return (
             <li className="inbox__item" key={m.id}>
               <span className="inbox__from">{m.from}</span>
               {/* The word is `recorded` and it is stated on every row, not
@@ -41,8 +54,11 @@ export function OperatorInbox({ messages }: OperatorInboxProps) {
                   pty took these bytes and none of them is `accepted`. */}
               <span className="inbox__outcome">recorded</span>
               <span className="inbox__body">{m.body}</span>
+              {asked && <QuestionAnswer item={asked} />}
+              {answer && <span className="inbox__answer">Answered: {answer.body}</span>}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </section>

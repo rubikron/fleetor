@@ -159,7 +159,7 @@ fn the_unavailable_reading_renders_the_word() {
 ///
 /// The failure this guards is not "the wrong number" but "any number at all": a
 /// `0%`, a `—` with a figure beside it, a percentage reconstructed from what
-/// FLEETOR sent. So the assertion is that the entire rendering — text *and* hover —
+/// fleetor sent. So the assertion is that the entire rendering — text *and* hover —
 /// carries no digit and no percent sign.
 #[test]
 fn an_unavailable_rail_carries_no_figure_at_all() {

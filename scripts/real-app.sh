@@ -8,7 +8,7 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 name=$(basename "$root")
 test_root="$HOME/harness/.fleetor-roots/$name-real"
-app="$root/src-tauri/target/debug/bundle/macos/fLeetor.app"
+app="$root/src-tauri/target/debug/bundle/macos/fleetor.app"
 pidfile="$test_root.pid"
 
 cmd=${1:-}; [ $# -gt 0 ] && shift
@@ -54,7 +54,7 @@ case $cmd in
   "workers": [{ "harness": "claude-code", "model": null }, { "harness": "codex", "model": null }, { "harness": "opencode", "model": null }] }
 JSON
     fi
-    set -- "$app/Contents/MacOS/fLeetor"
+    set -- "$app/Contents/MacOS/fleetor"
     [ -n "$spec" ] && set -- "$@" "--launch=$spec"
     FLEETOR_TEST_ROOT="$test_root" FLEETOR_PANE_CMD="$root/tests/fake-pane/scripted-pane.sh" \
       FLEETOR_PANE_SCRIPTS="$scripts" nohup "$@" >"$test_root.log" 2>&1 &

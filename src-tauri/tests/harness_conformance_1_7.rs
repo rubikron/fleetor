@@ -760,7 +760,7 @@ fn tree_of(dir: &Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
     found
 }
 
-/// A file FLEETOR wrote into a checkout must never reach the operator's `git status`.
+/// A file fleetor wrote into a checkout must never reach the operator's `git status`.
 fn assert_ignored_by_git(cwd: &Path, rel: &str, harness: &str) {
     let out = std::process::Command::new("git")
         .arg("-C")

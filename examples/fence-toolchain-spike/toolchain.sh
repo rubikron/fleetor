@@ -71,7 +71,7 @@ REAL_RUSTUP="$REAL_HOME/.cargo/bin/rustup"
 mkdir -p "$TARGET/src"
 cd "$TARGET" || exit 1
 git init -q -b main .
-# The empty `[workspace]` table keeps this throwaway crate out of FLEETOR's own
+# The empty `[workspace]` table keeps this throwaway crate out of fleetor's own
 # workspace. `itoa` is a real crates.io dependency, so a build has to reach the
 # registry — the part that writes into CARGO_HOME.
 printf '[package]\nname = "spikey"\nversion = "0.1.0"\nedition = "2021"\n\n[workspace]\n\n[dependencies]\nitoa = "1"\n' > Cargo.toml

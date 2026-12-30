@@ -7,7 +7,7 @@
 > 65 tool calls across 10 varied tickets, 10/10 acceptance gates, ~$0.006/ticket. Nothing has
 > re-measured Flash through an interactive TUI, which is an open Phase 6 item.
 
-# FLEETOR — Phase 0 Probe Report
+# fleetor — Phase 0 Probe Report
 
 Worker model: `deepseek-v4-flash` via `https://api.deepseek.com/anthropic` · Claude Code `2.1.220 (Claude Code)` · isolated `CLAUDE_CONFIG_DIR`.
 

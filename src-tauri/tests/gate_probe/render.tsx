@@ -62,7 +62,7 @@ const REFUSED: HarnessOffer = {
   /// vendor's own login is what fixes it. One command, no second step.
   guidance: {
     sentence:
-      "beta-cli keeps its credential in a place only its own login writes, and FLEETOR " +
+      "beta-cli keeps its credential in a place only its own login writes, and fleetor " +
       "writes no credential and asks you for none. In a terminal of your own, run:",
     command: "beta-cli login",
     then: null,
@@ -104,7 +104,7 @@ const PROVIDER_KEY: HarnessOffer = {
     sentence:
       "No login command will help here: this machine resolves delta-cli to the operator's " +
       "own, a provider of your own, and the key it names is not set. Set this in the " +
-      "environment FLEETOR is launched from:",
+      "environment fleetor is launched from:",
     command: null,
     then: null,
     variable: "OPERATORS_SHELL_KEY",

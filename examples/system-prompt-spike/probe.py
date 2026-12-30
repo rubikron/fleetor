@@ -3,7 +3,7 @@
 `--system-prompt` instead of `--append-system-prompt`.
 
 The sibling of `examples/tui-spawn-spike/spike.py`, which bisected the config
-seed. Same shape — spawn a real interactive `claude` in a pty the way FLEETOR
+seed. Same shape — spawn a real interactive `claude` in a pty the way fleetor
 does, log the raw bytes — with one addition that makes this question answerable
 without guessing and without spending a token:
 
@@ -420,7 +420,7 @@ def main():
     build_fixture(args.cwd, args.config_dir)
     seed_config_dir(args.config_dir, args.cwd)
 
-    brief = args.brief.read_text() if args.brief else "You are a FLEETOR pane. BRIEF_MARKER=frimble."
+    brief = args.brief.read_text() if args.brief else "You are a fleetor pane. BRIEF_MARKER=frimble."
 
     argv = ["claude"]
     if args.permission_mode:

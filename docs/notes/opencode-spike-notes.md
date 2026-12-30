@@ -12,7 +12,7 @@ Re-runnable, **zero tokens**: `python3 -I examples/opencode-spike/tui_probe.py <
 
 ## 2026-11-02 — zero-token findings
 
-1. **The default command refuses `--model` and `--agent`.** `Unrecognized flag: --agent in command opencode` / `--model`, exit 1. The CLI docs list both on the default command; on this build only `opencode mini` and `opencode run` take them. The seat's model and agent are therefore config: `model` and `default_agent` in `OPENCODE_CONFIG_CONTENT`. With that, the status line reads `Fleetor · auto` and `DeepSeek V4.1 Flash · OpenCode Go`.
+1. **The default command refuses `--model` and `--agent`.** `Unrecognized flag: --agent in command opencode` / `--model`, exit 1. The CLI docs list both on the default command; on this build only `opencode mini` and `opencode run` take them. The seat's model and agent are therefore config: `model` and `default_agent` in `OPENCODE_CONFIG_CONTENT`. With that, the status line reads `fleetor · auto` and `DeepSeek V4.1 Flash · OpenCode Go`.
 2. **Without `--standalone`, the seat's environment does not reach the config.** `opencode debug config` lists only the operator's global config when the seat's `OPENCODE_CONFIG_DIR` is set; with `--standalone` it lists the seat's directory. The background service owns configuration, so every pane runs `--standalone` (D-144).
 3. **`OPENCODE_CONFIG_DIR` replaces the global config directory, it does not layer on it.** The operator's `~/.config/opencode/opencode.json` (the `local-node` provider) drops out; setting `OPENCODE_CONFIG` to that file brings it back as a read source. The Go plan's 30 models are listed either way: the login is in the data directory's `opencode.db` (`credential`, `account` tables), not in `auth.json` and not in config.
 4. **No trust gate.** An unseeded pane in a fresh `git init` reaches its input box (`Ask anything…`) directly.
@@ -62,7 +62,7 @@ Every arm ran `opencode --standalone --auto` with the seat config of D-141–D-1
 ## 2026-11-04 — phase 4, the live round trip (`src-tauri/tests/opencode_round_trip.rs`, `opencode-go/beam-free`)
 
 1. **An opencode orch and an opencode worker complete a `fleet send` round trip** through the real hub, `fleet` binary and `PaneRegistry`, in a scratch layout: operator → orch → worker-1 → orch → operator, every pane-bound leg `accepted`. Passed twice; the second run took 23 s.
-2. **No approval prompt appeared without `--auto`** (D-149): both panes ran `fleet send` through `shell` unprompted, on the `Fleetor` agent.
+2. **No approval prompt appeared without `--auto`** (D-149): both panes ran `fleet send` through `shell` unprompted, on the `fleetor` agent.
 3. **Two Activity lines mislead on an opencode seat**, both shared code: orch's config-dir notice says its transcript is archived and to run `/login` (Claude Code's wording, already wrong for codex), and a worker's spawn line quotes a 200k window though its gauge is unavailable (D-148).
 
 ## 2026-11-05 — slice 2 measurements (plugin event stream; `examples/opencode-spike/sessions_probe.py`, zero tokens)

@@ -20,4 +20,8 @@ export interface OrderView {
   approved: { draft: number; at: number } | null;
   intent: { purpose: string | null; end_state: string | null };
   body: OrderBody; standing_orders: StandingOrder[]; amendments: Amendment[];
+  /// The log's number for the newest order event; an edit names the one it started from.
+  revision: number;
+  /// The whole order as Markdown, to read and edit (D-503).
+  page: string;
 }

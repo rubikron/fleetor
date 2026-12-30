@@ -203,7 +203,7 @@ pub enum Resume {
     /// directory.
     Supported,
     /// It cannot, and says so in a sentence History can show the operator. The
-    /// text names what is missing, not what FLEETOR wanted.
+    /// text names what is missing, not what fleetor wanted.
     NotSupported { why: &'static str },
 }
 
@@ -230,7 +230,7 @@ impl Resume {
 /// instruction that *did* need a subprocess would belong on
 /// [`Host`](super::Host) instead.
 ///
-/// **FLEETOR never runs it and never collects what it produces.** #49 measured
+/// **fleetor never runs it and never collects what it produces.** #49 measured
 /// where each vendor's credential actually lives —
 /// [`credential_home`](Self::credential_home) is that measurement, in the
 /// operator's words — and only the vendor's own login writes there. A field on
@@ -251,7 +251,7 @@ pub struct LoginInstruction {
     /// nobody can copy.
     pub then: Option<&'static str>,
     /// Where the vendor writes the credential that login produces, named for the
-    /// operator rather than as a path — the measured half of why FLEETOR does not
+    /// operator rather than as a path — the measured half of why fleetor does not
     /// collect one (#49, C9).
     pub credential_home: &'static str,
 }
@@ -398,7 +398,7 @@ pub struct Posture {
     pub bounded_by_guardrail: bool,
 }
 
-/// **One row of the posture tripwire: a key FLEETOR writes, and the word the vendor
+/// **One row of the posture tripwire: a key fleetor writes, and the word the vendor
 /// must be seen to have resolved from it** (WP-25 #37; C8).
 ///
 /// **Every `resolved` here is a measurement, never a guess.** They were read off
@@ -587,7 +587,7 @@ pub struct GuardrailInstall {
     /// config dir either way.
     pub settings_in_worktree: bool,
     /// Whether the operator's own seat gets the hook. codex's does not (D-452):
-    /// there it needs a trust record FLEETOR cannot write, and 0.167.0 stops at
+    /// there it needs a trust record fleetor cannot write, and 0.167.0 stops at
     /// `Hooks need review` for want of one.
     pub guards_the_operators_seat: bool,
 }
@@ -909,7 +909,7 @@ impl ProjectIdentityAndTrust {
 /// its trust record is keyed by, and — for a harness whose isolated directory is a
 /// snapshot of the operator's ([`ConfigAndCredentialIsolation::seeds_from_operator`])
 /// — where the operator's own installation is. #29 adds the fleet's endpoint and
-/// credential here when the FLEETOR provider lands; #30 adds whatever per-worktree
+/// credential here when the fleetor provider lands; #30 adds whatever per-worktree
 /// trust turns out to need. Each of those is a field here and no change at all in
 /// the four `place_*` arms.
 ///
@@ -924,7 +924,7 @@ impl ProjectIdentityAndTrust {
 /// is an owned path because it is *derived* from the cwd rather than handed in
 /// alongside it, and there is nowhere for a borrow of it to live.
 /// **Proof the operator has a login this harness can reach, and nothing else**
-/// (D-225, D-226). It carries no credential: FLEETOR never reads, copies or holds
+/// (D-225, D-226). It carries no credential: fleetor never reads, copies or holds
 /// one. Each pane reaches the operator's own store by link, so a refresh by any
 /// holder reaches every other.
 ///
@@ -973,7 +973,7 @@ impl WorktreeGit {
 #[derive(Debug, Clone)]
 pub struct Seed<'a> {
     /// **Whether this is the operator's own pane** — the field #28 added, and the
-    /// one that lets a harness narrow a pane FLEETOR drives without narrowing the
+    /// one that lets a harness narrow a pane fleetor drives without narrowing the
     /// pane the operator sits at.
     ///
     /// Codex is the first harness that needs it. Four of its 47 default-on
@@ -1088,7 +1088,7 @@ impl<'a> Seed<'a> {
     /// The same seed, for the one pane the operator sits at (#28, C21).
     ///
     /// Said affirmatively and in exactly one place, so the default stays the
-    /// narrow answer: a harness that fences what FLEETOR drives fences everything
+    /// narrow answer: a harness that fences what fleetor drives fences everything
     /// it was not explicitly told to leave alone.
     pub fn for_the_operator(self) -> Self {
         Self { operators_own_seat: true, ..self }
@@ -1318,7 +1318,7 @@ pub trait Harness: std::fmt::Debug + Send + Sync + 'static {
     /// A harness that seeds from the operator's own configuration
     /// ([`ConfigAndCredentialIsolation::seeds_from_operator`]) sometimes writes
     /// over a value the operator set on purpose — codex's sandbox mode and its
-    /// sandbox network access are both FLEETOR's on every pane, and both are
+    /// sandbox network access are both fleetor's on every pane, and both are
     /// ordinary keys an operator may already have an opinion about. This is the
     /// only place that can tell: the call site sees a directory, and only the
     /// seeder sees the document it replaced. Returned rather than emitted, which
@@ -1335,7 +1335,7 @@ pub trait Harness: std::fmt::Debug + Send + Sync + 'static {
     /// contents. `None` refuses the seat, naming the login command to run in the
     /// operator's own terminal: no pane is ever asked to log in.
     ///
-    /// Reached from `Host::discover` only, where FLEETOR still has the operator's
+    /// Reached from `Host::discover` only, where fleetor still has the operator's
     /// own `HOME`. A harness whose store is a system one ignores `operator_home`.
     fn read_operator_login(
         &self,
@@ -1377,7 +1377,7 @@ pub trait Harness: std::fmt::Debug + Send + Sync + 'static {
     /// Merge, never clobber — **on the operator's own seat** (C49). D-062
     /// explicitly invites them to populate `pane-config/orch/` themselves, and
     /// their own hooks living in this file is the obvious way to do it. On a seat
-    /// FLEETOR drives, a harness that cannot establish trust for a single hook may
+    /// fleetor drives, a harness that cannot establish trust for a single hook may
     /// instead **own the pane's whole hook table** and trust the result, which
     /// narrows what the pane may execute rather than widening it: see
     /// [`GuardrailPlacement::operators_own_seat`].
@@ -1456,7 +1456,7 @@ pub trait Harness: std::fmt::Debug + Send + Sync + 'static {
     ///
     /// **The one rule, and it is absolute (D-054, M22, C24).** What is returned is
     /// a figure *the vendor itself wrote to disk*. It is never derived from the
-    /// prompt FLEETOR assembled, never a chars/4 estimate, and never a running
+    /// prompt fleetor assembled, never a chars/4 estimate, and never a running
     /// total standing in for occupancy. A harness with no such record on disk
     /// answers `None` and the rail says unavailable — an absent gauge is strictly
     /// better than a number that looks right and is wrong.
@@ -1790,7 +1790,7 @@ pub struct HarnessReadiness {
     /// answer and not a failure: it means the gate offers no list and the operator
     /// types a name.
     pub models: Vec<ModelChoice>,
-    /// The containment the vendor *resolved*, which is not the keys FLEETOR wrote
+    /// The containment the vendor *resolved*, which is not the keys fleetor wrote
     /// (C8).
     pub posture: ResolvedPosture,
 }
@@ -1953,7 +1953,7 @@ pub struct ProviderKey {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LoginGuidance {
     /// The sentence that says which of the three shapes this is, and why the
-    /// operator rather than FLEETOR is the one who has to act.
+    /// operator rather than fleetor is the one who has to act.
     pub sentence: String,
     /// What to type, from [`LoginInstruction::command`]. `None` when no command
     /// helps.
@@ -2043,7 +2043,7 @@ impl AccountShape {
     }
 }
 
-/// The containment a harness *resolved*, as opposed to the keys FLEETOR wrote into
+/// The containment a harness *resolved*, as opposed to the keys fleetor wrote into
 /// its configuration (C8, checkpoint 3's `sandbox_keys`).
 ///
 /// **The distinction is the whole point.** Placement writes `sandbox_mode` and
@@ -2104,7 +2104,7 @@ impl ResolvedPosture {
     }
 }
 
-/// **One key the vendor did not resolve the way FLEETOR wrote it** (WP-25 #37).
+/// **One key the vendor did not resolve the way fleetor wrote it** (WP-25 #37).
 ///
 /// **A value rather than a formatted string**, so the gate's sentence and a test's
 /// assertion read the same fields. The one thing every field exists to serve is
@@ -2112,14 +2112,14 @@ impl ResolvedPosture {
 /// posture is wrong" is not something anyone can act on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PostureDisagreement {
-    /// The key that disagreed, as FLEETOR spells it in the configuration it
-    /// writes — or `schemaVersion` for the report's own stamp, which FLEETOR reads
+    /// The key that disagreed, as fleetor spells it in the configuration it
+    /// writes — or `schemaVersion` for the report's own stamp, which fleetor reads
     /// rather than writes.
     pub key: &'static str,
     /// The row of [`ResolvedPosture`] it decides, for the operator who has to find
     /// it in the vendor's own output.
     pub row: &'static str,
-    /// The value FLEETOR writes under that key. `None` for the schema stamp.
+    /// The value fleetor writes under that key. `None` for the schema stamp.
     pub wrote: Option<&'static str>,
     /// What this arc measured that value resolving to.
     pub expected: &'static str,
@@ -2137,7 +2137,7 @@ impl PostureDisagreement {
         };
         match self.wrote {
             Some(wrote) => format!(
-                "`{}` disagrees: FLEETOR writes it as `{wrote}`, this build measured that \
+                "`{}` disagrees: fleetor writes it as `{wrote}`, this build measured that \
                  resolving to `{}` in the `{}` row, and the vendor {found}. A pane would \
                  spawn under a containment nobody chose.",
                 self.key, self.expected, self.row,
@@ -2214,7 +2214,7 @@ impl HarnessReadiness {
                     "No login command will help here: this machine resolves {name} to {}, a \
                      provider of your own, and the key it names is not set. A named provider \
                      key has no ambient fallback, so nothing else is picked up instead. Set \
-                     this in the environment FLEETOR is launched from:",
+                     this in the environment fleetor is launched from:",
                     key.provider,
                 ),
                 command: None,
@@ -2224,7 +2224,7 @@ impl HarnessReadiness {
             LoginState::NoCredential { .. } => Some(LoginGuidance {
                 sentence: format!(
                     "{name} keeps its credential in {}, and only its own login puts one \
-                     there — FLEETOR writes no credential and asks you for none. In a \
+                     there — fleetor writes no credential and asks you for none. In a \
                      terminal of your own, run:",
                     login.credential_home,
                 ),
@@ -2246,12 +2246,12 @@ impl HarnessReadiness {
         }
     }
 
-    /// **Which of the keys FLEETOR writes the vendor did not resolve the way it was
+    /// **Which of the keys fleetor writes the vendor did not resolve the way it was
     /// written** — empty when they all agree (WP-25 #37; C8).
     ///
     /// **This is the posture tripwire, and it is the whole of it.** [`ResolvedPosture`]
     /// is what the vendor said it resolved; [`Posture::sandbox_keys`] and
-    /// [`Outbound::reachability_keys`] are what FLEETOR wrote; and
+    /// [`Outbound::reachability_keys`] are what fleetor wrote; and
     /// [`Posture::verified_as`] is the measured bridge between them. Every key with
     /// a row here is read back, and a disagreement stops the fleet at the gate
     /// through [`crate::fleet`]'s `StartVerdict` — before any pane spawns, which is
@@ -2309,7 +2309,7 @@ impl HarnessReadiness {
             .collect()
     }
 
-    /// The value FLEETOR writes under one containment key, read out of the spec
+    /// The value fleetor writes under one containment key, read out of the spec
     /// rather than respelled (C36's two lists, in the order the seeder reads them).
     ///
     /// `None` is impossible for any key `tests/gate_posture_tripwire.rs` allows, and
@@ -2402,7 +2402,7 @@ impl HarnessReadiness {
                 NoticeLevel::Info,
                 format!(
                     "{name} resolved its containment as {} — read back from the vendor, \
-                     not from the keys FLEETOR wrote.",
+                     not from the keys fleetor wrote.",
                     posture.iter().map(|(k, v)| format!("{k} {v}")).collect::<Vec<_>>().join(", "),
                 ),
             ));
@@ -2570,7 +2570,7 @@ mod tests {
             assert!(
                 !login.credential_home.trim().is_empty(),
                 "`{}` does not say where its credential lands. That sentence is the measured \
-                 reason FLEETOR asks for no token (#49), and without it the instruction is \
+                 reason fleetor asks for no token (#49), and without it the instruction is \
                  an order rather than an explanation.",
                 spec.name,
             );
@@ -2695,7 +2695,7 @@ mod tests {
     /// This is the acceptance criterion that is easiest to satisfy dishonestly: a
     /// caveat recorded in `decisions.md` and nowhere else is a caveat the operator
     /// never sees, and the failure it describes — a revoked key clearing the gate
-    /// and failing on turn one — looks like a FLEETOR bug from the outside. So the
+    /// and failing on turn one — looks like a fleetor bug from the outside. So the
     /// assertion is that the sentence is *on the feed*, that it says what the check
     /// did not prove, and that it does not appear on a machine with nothing to be
     /// wrong about.
@@ -2752,7 +2752,7 @@ mod tests {
             "the resolved containment, all three rows: {text}",
         );
         assert!(
-            text.contains("not from the keys FLEETOR wrote"),
+            text.contains("not from the keys fleetor wrote"),
             "and that it is a read-back rather than a restatement of the seed: {text}",
         );
     }

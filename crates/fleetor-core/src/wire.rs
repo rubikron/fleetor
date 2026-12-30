@@ -135,8 +135,8 @@ pub enum SeatAction {
     Resume { pane: PaneId },
 }
 
-/// What `fleet order` does. `Intent`, `Approve` and `Shelve` are the
-/// operator's alone (D-341); the hub refuses them from any pane.
+/// What `fleet order` does. `Edit`, `Intent`, `Decide`, `Approve` and `Shelve` are
+/// the operator's alone (D-341, D-503); the hub refuses them from any pane.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum OrderAction {
@@ -145,6 +145,11 @@ pub enum OrderAction {
         text: String,
     },
     Show,
+    /// The order's page as the operator typed it, from the page at `revision` (D-503).
+    Edit {
+        revision: i64,
+        text: String,
+    },
     Intent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         purpose: Option<String>,
@@ -197,8 +202,8 @@ pub enum TaskAction {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         kill: Option<String>,
     },
-    /// Claim a task with the files it expects to touch. The CLI broadcasts the
-    /// backbrief itself, after this is recorded (D-322).
+    /// Claim a task with the files it expects to touch. The hub tells orch, as it
+    /// does for every change a worker makes to the board (D-501).
     Take {
         task: u64,
         #[serde(default)]

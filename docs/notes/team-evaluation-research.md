@@ -1,6 +1,6 @@
 # Measuring a multi-agent coding team — research notes (2026-12-01)
 
-Desk research by a Sonnet subagent for the Scoreboard redesign. Several sources were search snippets only; those are marked provisional below. Nothing here was measured on FLEETOR data.
+Desk research by a Sonnet subagent for the Scoreboard redesign. Several sources were search snippets only; those are marked provisional below. Nothing here was measured on fleetor data.
 
 ## Metrics, ranked for the seat-choice decision
 
