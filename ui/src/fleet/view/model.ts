@@ -318,6 +318,7 @@ function momentsOf(p: Omit<Prepared, "moments">, boardAt: (t: number) => { board
   }
   for (const { t, event } of p.marks) {
     if (event.type === "seat-added") note("Teammates", t, end(`${event.requested_by} added ${event.pane}: ${lineOf(event.reason)}`));
+    if (event.type === "seat-moved") note("Teammates", t, end(`${event.by} moved ${event.pane} from ${event.from} to ${event.to}: ${lineOf(event.reason)}`));
     if (event.type === "handoff") note("Handoff", t, end(`${event.from} handed off: ${lineOf(event.built)}`));
     if ((event.type as string) === "order-amended" && (event as unknown as { from: PaneId }).from === ORCH)
       note("Your call", t, "orch asks you to accept a change to the order.");

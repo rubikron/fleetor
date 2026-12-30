@@ -114,6 +114,8 @@ function render(event: FleetEvent): Rendered {
       return { kind: "seat", tone: "neutral", text: `${event.by} suspended ${event.pane}: ${event.reason}`, rail: false };
     case "seat-resumed":
       return { kind: "seat", tone: "neutral", text: `${event.by} resumed ${event.pane}`, rail: false };
+    case "seat-moved":
+      return { kind: "seat", tone: "neutral", text: `${event.by} moved ${event.pane} from ${event.from} to ${event.to}: ${event.reason}`, rail: false };
     // Messages have their own view; `EventFeed` filters them out before it gets
     // here, so this arm exists only to keep the switch exhaustive.
     case "message":

@@ -79,6 +79,9 @@ pub struct HarnessOption {
 pub struct RunningSeat {
     pub pane: PaneId,
     pub run: SeatPick,
+    /// `None` when its harness reports no limit either way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_limit: Option<bool>,
 }
 
 /// `fleet seat options`: what a worker can run, and what the workers here run now.
@@ -110,6 +113,25 @@ impl SeatOptions {
             return Err(format!("{} is at its usage limit; pick another harness", pick.harness));
         }
         Ok(())
+    }
+
+    /// Can `pane` go on as `to` (D-508)? Only a worker at its limit moves. One whose
+    /// harness reports no limits is taken at orch's word.
+    pub fn can_move(&self, pane: PaneId, to: &SeatPick) -> Result<(), String> {
+        let now = self
+            .workers
+            .iter()
+            .find(|w| w.pane == pane)
+            .ok_or_else(|| format!("{pane} is not a seat in this fleet"))?;
+        if now.at_limit == Some(false) {
+            return Err(format!(
+                "{pane} is not at its usage limit, and only a worker at its limit moves"
+            ));
+        }
+        if now.run == *to {
+            return Err(format!("{pane} already runs {to}"));
+        }
+        self.can_start(to)
     }
 
     /// The workers an order starts: those listed past the ones already running, which
@@ -161,7 +183,10 @@ impl SeatOptions {
         }
         if !self.workers.is_empty() {
             out.push("running now".into());
-            out.extend(self.workers.iter().map(|w| format!("  {}  {}", w.pane, w.run)));
+            out.extend(self.workers.iter().map(|w| {
+                let limit = if w.at_limit == Some(true) { "  at its usage limit" } else { "" };
+                format!("  {}  {}{limit}", w.pane, w.run)
+            }));
         }
         out
     }
@@ -192,7 +217,11 @@ mod tests {
                 harness("codex", &["gpt-5"], true),
                 harness("opencode", &[], false),
             ],
-            workers: vec![RunningSeat { pane: PaneId::Worker(1), run: pick("claude-code/opus") }],
+            workers: vec![RunningSeat {
+                pane: PaneId::Worker(1),
+                run: pick("claude-code/opus"),
+                at_limit: None,
+            }],
         }
     }
 
@@ -219,6 +248,27 @@ mod tests {
             ("codex/gpt-5", "usage limit"),
         ] {
             assert!(options.can_start(&pick(seat)).unwrap_err().contains(why), "{seat}");
+        }
+    }
+
+    #[test]
+    fn only_a_worker_at_its_limit_moves_and_only_to_something_that_can_run() {
+        let mut options = options();
+        let one = PaneId::Worker(1);
+        let to = pick("opencode/kimi");
+        assert!(options.can_move(one, &to).is_ok(), "no reading: orch's word stands");
+        options.workers[0].at_limit = Some(false);
+        assert!(options.can_move(one, &to).unwrap_err().contains("not at its usage limit"));
+        options.workers[0].at_limit = Some(true);
+        assert!(options.can_move(one, &to).is_ok());
+        assert!(options.lines().join("\n").contains("claude-code/opus  at its usage limit"));
+        for (pane, to, why) in [
+            (one, "claude-code/opus", "already runs"),
+            (one, "codex/gpt-5", "usage limit"),
+            (one, "claude-code/gpt-5", "no model"),
+            (PaneId::Worker(9), "opencode/kimi", "not a seat"),
+        ] {
+            assert!(options.can_move(pane, &pick(to)).unwrap_err().contains(why), "{to}");
         }
     }
 

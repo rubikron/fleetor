@@ -1053,6 +1053,7 @@ fn place_worker(
     );
 
     let config_dir = layout.pane_config(&context.sessions, pane);
+    let rendered = crate::handover::after_brief(rendered, &config_dir);
     let seed = Seed::new(&config_dir, &cwd, host.operator_home.as_deref()).with_brief(&rendered);
     let seed = match login {
         Some(login) => seed.on_the_operators_plan(login),

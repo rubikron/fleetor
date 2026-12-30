@@ -421,6 +421,11 @@ export function seatOp(action: SeatAction): Promise<string> {
   return invoke<string>("fleet_seat", { action });
 }
 
+/// The handover a moved worker's session started from, as Markdown (D-508).
+export function fetchHandover(pane: PaneId): Promise<string> {
+  return invoke<string>("fleet_handover", { pane });
+}
+
 /// "Finish remaining tasks upon startup", as stored in `~/.fleetor/config.json`.
 export function getStartupTasks(): Promise<boolean> {
   return invoke<boolean>("startup_tasks_get");

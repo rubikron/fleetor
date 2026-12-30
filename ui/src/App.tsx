@@ -15,6 +15,7 @@ import { LaunchStepList, useLaunchStep } from "./components/LaunchSteps";
 import { useRunReview } from "./fleet/useRunReview";
 import { TaskBoard } from "./components/TaskBoard";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { Handover } from "./components/Handover";
 import { Homepage } from "./components/Homepage";
 import { NewFleet } from "./components/NewFleet";
 import { ReturningHome } from "./components/ReturningHome";
@@ -61,7 +62,7 @@ import { LimitsLine } from "./shell/LimitsLine";
 import { OrderPanel } from "./order/OrderPanel";
 import { useOrder } from "./order/useOrder";
 import { useNow } from "./components/TaskBoard";
-import { planItems, useNeedsYou, type NeedsYouItem } from "./fleet/needsYou";
+import { moveRequest, planItems, useNeedsYou, type NeedsYouItem } from "./fleet/needsYou";
 import { setDraft } from "./fleet/composerDraft";
 import { replayBoard } from "./fleet/board";
 import { stageSteps, useStageGit } from "./fleet/stages";
@@ -102,7 +103,7 @@ const SHEET_TITLE: Record<SheetView, string> = {
 };
 
 const entryLabel = (entry: SheetEntry): string =>
-  entry.kind === "view" ? SHEET_TITLE[entry.view] : entry.kind === "review" ? "Review" : "Share card";
+  entry.kind === "view" ? SHEET_TITLE[entry.view] : entry.kind === "review" ? "Review" : entry.kind === "share" ? "Share card" : "Handover";
 
 export function App() {
   // The canvas. Always Home at launch: no fleet is running yet.
@@ -334,7 +335,7 @@ export function App() {
   const returning = lastCard !== null;
   // Home with no fleet up shows the last goal's Landing and Feed, as a past run does (D-483).
   const homeRun = (!started && !activeDoc && runs.runs.find((r) => r.state === "archived")?.id) || null;
-  const reviewRun = activeDoc && activeDoc.kind !== "view" ? activeDoc.run : homeRun;
+  const reviewRun = activeDoc && "run" in activeDoc ? activeDoc.run : homeRun;
   const reviewData = useRunReview(reviewRun);
 
   // Once the listeners are up: a fleet that is already running is reattached
@@ -432,6 +433,15 @@ export function App() {
         .catch((e) => feedRow(key, { bad: `Restart failed: ${reason(e)}` }));
     },
     onReply: jumpToPane,
+    onReadHandover: (pane: PaneId) => pushSheet({ kind: "handover", pane }),
+    onAskMove: (item: NeedsYouItem) => {
+      feedRow(item.key, { busy: "Asking orch" });
+      sendAsOperator(ORCH, moveRequest(item.movable ?? []))
+        .then((sent) =>
+          feedRow(item.key, sent.outcome === "undelivered" ? { bad: `orch did not get it: ${sent.detail ?? "its terminal refused"}` } : { ok: "Sent to orch." }),
+        )
+        .catch((e) => feedRow(item.key, { bad: `Not sent: ${reason(e)}` }));
+    },
     onOpenTask: openTask,
     onResolve: (item: NeedsYouItem, choice: string) => {
       const label = item.choices.find((c) => c.id === choice)?.label ?? "Got it";
@@ -500,7 +510,7 @@ export function App() {
   }, [reviewAfter, stopped, lastArchived, openSheet]);
   const shownDoc = sheets.docs.find((d) => d.id === sheets.active);
   // A past run's review or card is shown: the panel and strip follow that run (D-307).
-  const docRun = shownDoc && shownDoc.entry.kind !== "view" ? shownDoc.entry.run : null;
+  const docRun = shownDoc && "run" in shownDoc.entry ? shownDoc.entry.run : null;
   const pastRun = docRun ?? homeRun;
   const pastFeed = useRunMessages(pastRun);
   // Entering a past run's review opens Landing and the strip's Feed; leaving restores both.
@@ -601,6 +611,7 @@ export function App() {
         lineage={fleet.taskStore?.lineage}
         gauges={gauges}
         suspensions={fleet.suspensions}
+        moves={fleet.moves}
         onOpenSeat={openSeat}
         onOpenTask={openTask}
       />
@@ -707,6 +718,10 @@ export function App() {
     ) : entry.kind === "share" ? (
       <Sheet title="Share card" meta={<span className="ctop__meta">{entry.label}</span>} backLabel={backLabel} onBack={sheets.pop}>
         <RunShareCard run={entry.run} />
+      </Sheet>
+    ) : entry.kind === "handover" ? (
+      <Sheet title="Handover" meta={<span className="ctop__meta">{entry.pane}</span>} backLabel={backLabel} onBack={sheets.pop}>
+        <Handover pane={entry.pane} />
       </Sheet>
     ) : (
       <Sheet title={SHEET_TITLE[entry.view]} backLabel={backLabel} onBack={sheets.pop}>
@@ -1007,6 +1022,7 @@ export function App() {
           started={started}
           seats={seats}
           suspended={fleet.suspended}
+          moves={fleet.moves}
           statuses={statuses}
           panes={fleet.panes}
           fontSize={zoom.terminalFontSize}

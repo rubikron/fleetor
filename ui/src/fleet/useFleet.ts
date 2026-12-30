@@ -107,6 +107,15 @@ export interface FleetView {
   suspensions: Partial<Record<PaneId, Suspension>>;
   /// Seats let back up this run; each acts on its next message (D-110).
   resumed: PaneId[];
+  /// Workers moved in this run (D-508): what each last ran, when, and how many times.
+  moves: Partial<Record<PaneId, Move>>;
+}
+
+export interface Move {
+  /// `harness/model`, as it was.
+  from: string;
+  at?: number;
+  count: number;
 }
 
 export interface Suspension {
@@ -137,6 +146,7 @@ export function useFleet(): FleetView {
   const [suspended, setSuspended] = useState<PaneId[]>([]);
   const [suspensions, setSuspensions] = useState<Partial<Record<PaneId, Suspension>>>({});
   const [resumed, setResumed] = useState<PaneId[]>([]);
+  const [moves, setMoves] = useState<Partial<Record<PaneId, Move>>>({});
   const [configNonce, setConfigNonce] = useState(0);
   const listenerReady = useRef(false);
   const [listening, setListening] = useState(false);
@@ -198,6 +208,7 @@ export function useFleet(): FleetView {
     setAdded([]);
     setSuspended([]);
     setSuspensions({});
+    setMoves({});
     setResumed([]);
     resetTasks();
     onVerdictPassed();
@@ -251,6 +262,10 @@ export function useFleet(): FleetView {
       setSuspended((s) => s.filter((p) => p !== event.pane));
       setSuspensions(({ [event.pane]: _gone, ...rest }) => rest);
       setResumed((r) => (r.includes(event.pane) ? r : [...r, event.pane]));
+    }
+    if (event.type === "seat-moved") {
+      const at = event.seq > bootSeq.current ? Date.now() : undefined;
+      setMoves((m) => ({ ...m, [event.pane]: { from: event.from, at, count: (m[event.pane]?.count ?? 0) + 1 } }));
     }
     if (event.type === "pane-state" && event.harness) {
       const { pane, harness, mark, model } = event;
@@ -375,5 +390,6 @@ export function useFleet(): FleetView {
     suspended,
     suspensions,
     resumed,
+    moves,
   };
 }

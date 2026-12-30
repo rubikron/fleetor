@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchNeedsYou, onNeedsYou } from "./api";
 import { needYou } from "../lib/attention";
-import { OPERATOR, type AttentionMap, type MessageEvent, type PaneId, type PaneIdentityMap } from "./types";
+import { OPERATOR, ORCH, type AttentionMap, type MessageEvent, type PaneId, type PaneIdentityMap } from "./types";
 import type { PlanUsage } from "./api";
 
 export interface Choice {
@@ -17,7 +17,8 @@ export type Link =
   | { to: "terminal"; seat: PaneId }
   | { to: "task"; number: number }
   | { to: "order"; section?: string }
-  | { to: "review" };
+  | { to: "review" }
+  | { to: "handover"; seat: PaneId };
 
 export interface NeedsYouItem {
   key: string;
@@ -32,6 +33,8 @@ export interface NeedsYouItem {
   source?: "derived" | "logged";
   /// Derived items only: the line under the text.
   detail?: string;
+  /// Workers at a usage limit that orch can move (D-508); none when orch is stopped by it too.
+  movable?: PaneId[];
 }
 
 const firstLine = (body: string) => {
@@ -56,7 +59,18 @@ export function paneItems(attention: AttentionMap): NeedsYouItem[] {
     link: { to: "terminal", seat: a.pane },
     raised_ms: 0,
     source: "derived",
+    movable: a.state === "rate-limited" && a.pane !== ORCH && attention[ORCH]?.state !== "rate-limited" ? [a.pane] : undefined,
   }));
+}
+
+/// The operator's words to orch when they press "Ask orch to move it" (D-508).
+export function moveRequest(workers: PaneId[]): string {
+  const [verb, them] = workers.length > 1 ? ["are", "each of them"] : ["is", "it"];
+  const names = workers.length > 1 ? `${workers.slice(0, -1).join(", ")} and ${workers[workers.length - 1]}` : workers[0];
+  return (
+    `${names} ${verb} at the usage limit. Pick what ${them} should run next from \`fleet seat options\`, ` +
+    `move ${them} with \`fleet seat move\`, and then message ${them} to carry on.`
+  );
 }
 
 interface Note {
@@ -119,6 +133,7 @@ export function planItems(usage: PlanUsage[], panes: PaneIdentityMap, seats: Pan
         choices: [],
         raised_ms: 0,
         source: "derived",
+        movable: panes[ORCH]?.harness === u.harness || affected.length === 0 ? undefined : affected,
       } satisfies NeedsYouItem;
     });
 }

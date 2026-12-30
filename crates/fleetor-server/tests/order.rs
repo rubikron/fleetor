@@ -531,6 +531,7 @@ fn fixture_with_app(limited: bool) -> (Fixture, Arc<std::sync::Mutex<Vec<String>
         workers: vec![RunningSeat {
             pane: PaneId::Worker(1),
             run: "claude-code/opus".parse().unwrap(),
+            at_limit: None,
         }],
     };
     let store = Arc::new(SqliteStore::open_in_memory().unwrap());

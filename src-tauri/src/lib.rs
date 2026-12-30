@@ -27,6 +27,7 @@ pub mod fleet;
 /// the delivery path can read (Tier 1.4; `tests/write_guardrail.rs` is the
 /// tripwire).
 pub mod guardrail;
+pub mod handover;
 pub mod integration;
 pub mod land;
 pub mod launch_spec;
@@ -227,6 +228,7 @@ pub fn run() {
             fleet::fleet_task_timeline,
             fleet::fleet_task,
             fleet::fleet_seat,
+            fleet::fleet_handover,
             fleet::fleet_order,
             fleet::worktree_docs,
             fleet::worktree_doc,

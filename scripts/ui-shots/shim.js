@@ -143,6 +143,12 @@ document.addEventListener("DOMContentLoaded", () => {
         for (const e of taskSet().events) emit("fleet://task", e);
         // `suspend=<seat>`: orch suspends that seat after launch (D-335).
         if (q.get("suspend")) emit("fleet://event", { seq: 9100, type: "seat-suspended", pane: q.get("suspend"), by: "orch", reason: "its block closed" });
+        // `move=<seat>`: orch moved that seat off codex at its limit (D-508).
+        if (q.get("move")) {
+          const pane = q.get("move");
+          emit("fleet://event", { seq: 9101, type: "seat-moved", pane, by: "orch", reason: "ChatGPT Pro is used up until 22:30", from: "codex/gpt-5", to: "claude-code/sonnet" });
+          emit("fleet://event", { seq: 9102, type: "pane-state", pane, from: "dead", to: "spawning", harness: "claude-code", mark: "CC", model: "sonnet" });
+        }
         if (q.get("grow")) {
           let seq = 9000;
           for (const [pane, harness, model] of [["worker-5", "claude", "claude-sonnet-4-6"], ["worker-6", "codex", "gpt-5.1-codex"]]) {
@@ -289,7 +295,9 @@ document.addEventListener("DOMContentLoaded", () => {
     // `needs=hang`: the first fetch never answers, so the panel shows loading (D-461).
     // `stopfirst=1`: the cap's first choice stops the block, so Enter must skip it (D-462).
     // `needs=fail`: the fetch is refused, so the panel shows the error row (D-461).
-    needs_you_open: () => q.get("needs") === "none" ? [] : q.get("needs") === "spec" ? (launched ? specNeeds() : []) : q.get("needs") === "fail" ? Promise.reject(new Error("the hub socket is closed")) : q.get("needs") === "hang" ? new Promise(() => {}) : (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: q.get("stopfirst") ? [{ id: "stop", label: "Stop block 3" }, { id: "raise-60", label: "Raise to $60" }] : [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: Date.now() - 180000 }] : []),
+    fleet_handover: () =>
+      "## You are taking over this seat\n\nAn earlier session worked here as worker-2 until it reached its usage limit. You are worker-2 now, in the same worktree, on the same branch, holding the same tasks. Its uncommitted files are where it left them. orch moved the seat: ChatGPT Pro is used up until 22:30\n\n### Tasks you hold\n\n#4 [in-progress] GET /invoices/:id/pdf returns a valid PDF\n- technical: cargo test -p invoices pdf\n- worker-2: took this up — files: src/pdf.rs — approach: render from the invoice view model\n\n### The worktree\n\nUncommitted files:\n M src/pdf.rs\n?? tests/pdf.rs\n\n### Its last messages\n\n- orch to worker-2: Keep the invoice number in the file name.\n\n### How its session ended\n\n- said: The renderer passes; the empty invoice case is left.\n- ran shell: cargo test -p invoices pdf (failed)\n",
+    needs_you_open: () => q.get("needs") === "moved" ? (launched ? [{ key: "moved:worker-2", kind: "trigger", seat: "worker-2", text: "orch moved worker-2 from codex · gpt-5 to claude-code · sonnet: ChatGPT Pro is used up until 22:30", ask: null, choices: [], link: { to: "handover", seat: "worker-2" }, raised_ms: Date.now() - 60000 }] : []) : q.get("needs") === "none" ? [] : q.get("needs") === "spec" ? (launched ? specNeeds() : []) : q.get("needs") === "fail" ? Promise.reject(new Error("the hub socket is closed")) : q.get("needs") === "hang" ? new Promise(() => {}) : (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: q.get("stopfirst") ? [{ id: "stop", label: "Stop block 3" }, { id: "raise-60", label: "Raise to $60" }] : [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: Date.now() - 180000 }] : []),
     // `resolve=fail|hang`: a row's action fails with the hub's reason, or stays busy (D-461).
     needs_you_resolve: () => {
       if (q.get("resolve") === "fail") throw new Error("the cap was already raised");

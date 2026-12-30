@@ -72,6 +72,16 @@ fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writ
                 AppCommand::ResumeSeat { ack, .. } => {
                     let _ = ack.send(Ok(()));
                 }
+                AppCommand::MoveSeat { to, handover, ack, .. } => {
+                    let _ = ack.send(match to.harness.as_str() {
+                        "cursor" => Err("cursor is not a harness logged in here".into()),
+                        _ => Ok("codex/gpt-5".parse().unwrap()),
+                    });
+                    noted.lock().unwrap().push(handover.render());
+                }
+                AppCommand::AtLimit { pane, ack } => {
+                    let _ = ack.send(pane == PaneId::Worker(2));
+                }
                 _ => {}
             }
         }
@@ -1030,4 +1040,64 @@ async fn a_suspended_seat_releases_its_claim_refuses_sends_and_resumes_silently(
     );
     let sent = orch.call(send("welcome back")).await.unwrap();
     assert!(matches!(sent, OpResult::Delivered { accepted: true, .. }), "{sent:?}");
+}
+
+/// D-508: a move keeps the claim, hands on the tasks and messages, types nothing, and is
+/// logged.
+#[tokio::test]
+async fn a_moved_seat_keeps_its_claim_and_its_next_session_gets_the_record() {
+    let fleet = start_hub().await;
+    let mut orch = pane(&fleet, PaneId::Orch).await;
+    let mut worker = pane(&fleet, PaneId::Worker(2)).await;
+    let mut other = pane(&fleet, PaneId::Worker(3)).await;
+    let goal = number(orch.call(open_goal("one grammar")).await.unwrap());
+    let task = number(orch.call(open_task("nested groups parse", Some(goal))).await.unwrap());
+    worker.call(take(task, &["src/parse.rs"])).await.unwrap();
+
+    let send = |text: &str| Op::Send { to: PaneId::Worker(2), text: text.into() };
+    orch.call(send("keep the old error text")).await.unwrap();
+    other.call(send("done with lex.rs")).await.unwrap();
+    for (n, at_limit) in [(2, true), (3, false)] {
+        let ask = Op::Seat { action: SeatAction::Limit { pane: PaneId::Worker(n) } };
+        assert_eq!(orch.call(ask).await.unwrap(), OpResult::SeatLimit { at_limit });
+    }
+    let writes = fleet.writes.lock().unwrap().len();
+
+    let go = |to: &str, reason: &str| Op::Seat {
+        action: SeatAction::Move {
+            pane: PaneId::Worker(2),
+            to: to.parse().unwrap(),
+            reason: reason.into(),
+        },
+    };
+    let why = refusal(other.call(go("claude-code/sonnet", "limit")).await.unwrap());
+    assert!(why.contains("only orch or the operator moves a seat"), "{why}");
+    let why = refusal(orch.call(go("claude-code/sonnet", " ")).await.unwrap());
+    assert!(why.contains("--reason"), "{why}");
+    let why = refusal(orch.call(go("cursor/x", "limit")).await.unwrap());
+    assert!(why.contains("not a harness"), "{why}");
+
+    let done = orch.call(go("claude-code/sonnet", "codex is used up")).await.unwrap();
+    assert_eq!(done, OpResult::Recorded { record_id: "worker-2".into() });
+    assert_eq!(fleet.writes.lock().unwrap().len(), writes, "a move types into nobody (D-110)");
+    let record = list(&mut orch).await.remove(1);
+    assert_eq!(record.status, TaskStatus::InProgress);
+    assert_eq!(record.owner.unwrap().pane, PaneId::Worker(2), "the claim stays");
+
+    let notes = fleet.notes.lock().unwrap().clone();
+    let [.., handover, item] = &notes[..] else { panic!("a handover, then an item: {notes:?}") };
+    assert_eq!(item, "moved:worker-2");
+    for say in ["nested groups parse", "src/parse.rs", "keep the old error text", "lex.rs"] {
+        assert!(handover.contains(say), "{say}\n{handover}");
+    }
+    let log = fleet.store.events_since(0).unwrap();
+    let moves: Vec<_> =
+        log.iter().filter(|(_, e)| matches!(e, FleetEvent::SeatMoved { .. })).collect();
+    let [(_, FleetEvent::SeatMoved { from, to, reason, .. })] = &moves[..] else {
+        panic!("one move is logged: {moves:?}")
+    };
+    assert_eq!(
+        (from.to_string(), to.to_string(), reason.as_str()),
+        ("codex/gpt-5".into(), "claude-code/sonnet".into(), "codex is used up")
+    );
 }

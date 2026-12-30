@@ -315,6 +315,7 @@ pub(super) fn worker_command_with(
         &cwd.display().to_string(),
         &ctx.branch_prefix,
     );
+    let brief = crate::handover::after_brief(brief, config_dir);
     let seat = Seat::new(&brief).with_permission_mode(&ctx.launch.worker_permission_mode);
     let seat = match model {
         Some(model) => seat.with_model(model),

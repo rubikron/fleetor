@@ -182,6 +182,22 @@ fn a_reached_plan_limit_names_its_seats_and_reset() {
     );
 }
 
+/// D-508: a limit offers the operator's request to orch, unless orch is stopped by it too.
+#[test]
+fn a_worker_at_its_limit_can_be_handed_to_orch_to_move() {
+    let Some(all) = rendered() else { return };
+    assert!(markup(&all, "plan_strip").contains(">Ask orch to move them<"));
+    assert!(markup(&all, "pane_strip").contains(">Ask orch to move it<"));
+    assert!(!markup(&all, "orch_limited").contains("Ask orch"), "orch cannot answer");
+    let one = all["move_words"][0].as_str().unwrap();
+    assert!(one.starts_with("worker-2 is at the usage limit") && one.contains("fleet seat move"));
+    assert!(all["move_words"][1].as_str().unwrap().starts_with("worker-2 and worker-6 are"));
+
+    let moved = markup(&all, "moved_strip");
+    assert!(moved.contains(">Read handover<") && moved.contains(">Got it<"), "{moved}");
+    assert!(markup(&all, "seats_moved").contains("moved from codex 10:52"));
+}
+
 #[test]
 fn a_suspended_seat_says_by_whom_and_when_with_the_reason_on_hover() {
     let Some(all) = rendered() else { return };

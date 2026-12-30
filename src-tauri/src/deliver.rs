@@ -51,7 +51,7 @@ use std::sync::Arc;
 use fleetor_core::event::{FleetEvent, NoticeLevel};
 use fleetor_core::pane::{PaneEntry, PaneId};
 use fleetor_core::seats::{SeatOptions, SeatPick};
-use fleetor_core::Store;
+use fleetor_core::{Handover, Store};
 use fleetor_server::{AddedSeat, AppCommand, DeliveryResult};
 use tokio::runtime::Runtime;
 use tokio::sync::{mpsc, oneshot};
@@ -138,6 +138,15 @@ pub trait SeatOps: Send + 'static {
     fn resume(&self, pane: PaneId) -> Result<(), String> {
         Err(format!("{pane} cannot be resumed in this fleet"))
     }
+    /// Go on with `pane` as `to`, starting from `handover`; answers what it ran before.
+    fn move_to(
+        &self,
+        pane: PaneId,
+        _to: SeatPick,
+        _handover: Handover,
+    ) -> Result<SeatPick, String> {
+        Err(format!("{pane} cannot be moved in this fleet"))
+    }
 }
 
 impl<F: Fn(Vec<SeatPick>) -> Result<Vec<AddedSeat>, String> + Send + 'static> SeatOps for F {
@@ -173,6 +182,11 @@ pub fn spawn_delivery(
                     let base = registry.roster();
                     let augmented: Vec<PaneEntry> = base
                         .into_iter()
+                        .map(|entry| PaneEntry {
+                            at_limit: crate::plan_usage::at_limit(&gauges, entry.pane)
+                                == Some(true),
+                            ..entry
+                        })
                         .map(|entry| augment_with_gauge(entry, &gauges, &store, &mut notified_80))
                         .collect();
                     let _ = ack.send(augmented);
@@ -190,6 +204,16 @@ pub fn spawn_delivery(
                 }
                 AppCommand::ResumeSeat { pane, ack } => {
                     let _ = ack.send(seat_ops.resume(pane));
+                }
+                AppCommand::MoveSeat { pane, to, handover, ack } => {
+                    let _ = ack.send(seat_ops.move_to(pane, to, *handover));
+                }
+                AppCommand::AtLimit { pane, ack } => {
+                    // Off this loop: it reads transcripts, and no delivery may wait on that.
+                    let gauges = gauges.clone();
+                    std::thread::spawn(move || {
+                        let _ = ack.send(crate::plan_usage::at_limit(&gauges, pane) == Some(true));
+                    });
                 }
                 AppCommand::Deliver { to, text, ack } => {
                     let outbox =

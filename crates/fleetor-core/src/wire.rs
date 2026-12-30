@@ -114,7 +114,7 @@ pub enum Op {
     Order { action: OrderAction },
     /// `fleet roster` — every pane and its state. → [`OpResult::Roster`].
     Roster,
-    /// `fleet seat add|suspend|resume` (D-247, D-335). → [`OpResult::Recorded`]
+    /// `fleet seat add|suspend|resume|move` (D-247, D-335, D-508). → [`OpResult::Recorded`]
     /// naming the pane; nothing is typed into it.
     Seat { action: SeatAction },
     /// The operator's pick on a needs-you item, as its button does (D-380). Operator
@@ -139,6 +139,10 @@ pub enum SeatAction {
     Suspend { pane: PaneId, reason: String },
     /// Restart a suspended worker on its session; nothing is typed into it (D-335).
     Resume { pane: PaneId },
+    /// Is this worker at its usage limit (D-508)? → [`OpResult::SeatLimit`].
+    Limit { pane: PaneId },
+    /// Go on with a worker at its usage limit as `to`, in the same seat (D-508).
+    Move { pane: PaneId, to: SeatPick, reason: String },
 }
 
 /// What `fleet order` does. `Edit`, `Intent`, `Decide`, `Approve` and `Shelve` are
@@ -358,6 +362,8 @@ pub enum OpResult {
     Roster { panes: Vec<PaneEntry> },
     /// The harnesses and models a worker can run, and what the workers run now.
     SeatOptions { options: SeatOptions },
+    /// Whether the worker asked about is at its usage limit, as far as its harness says.
+    SeatLimit { at_limit: bool },
     /// The order as it stands after the op.
     Order { order: Box<OrderView> },
     /// The op could not be served (unknown pane, nothing to reply to, no app).

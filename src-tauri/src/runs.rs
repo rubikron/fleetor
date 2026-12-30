@@ -671,6 +671,7 @@ pub fn stage(
         // Checkpoint 15's reader (R6): the run is over, so the id is settled.
         capture_session_ids(shell, sessions, &mut meta.panes);
         walk_transcripts(shell, sessions, &dir);
+        keep_handovers(shell, sessions, &dir);
     }
     meta.id = Some(id.clone());
     let mut notices = Vec::new();
@@ -933,6 +934,20 @@ fn walk_transcripts(shell: &Path, sessions: &SessionsId, dest: &Path) -> u32 {
     taken
 }
 
+/// Copy what each moved worker's next session was told (D-508), as `handovers/<seat>-<n>.md`.
+fn keep_handovers(shell: &Path, sessions: &SessionsId, dest: &Path) {
+    let into = dest.join("handovers");
+    let panes = std::fs::read_dir(crate::placement::pane_config_run(shell, sessions));
+    for pane in panes.into_iter().flatten().flatten() {
+        let seat = pane.file_name().to_string_lossy().into_owned();
+        for (n, from) in (1..).zip(crate::handover::all(&pane.path())) {
+            if private_dir_all(&into).is_ok() {
+                let _ = copy_regular(&from, &into.join(format!("{seat}-{n}.md")));
+            }
+        }
+    }
+}
+
 /// Fill each pane's [`PaneRecord::session_id`] by asking its own harness
 /// (WP-27, R6 — checkpoint 15's reader).
 ///
@@ -1087,6 +1102,7 @@ fn write_agent_view(
             "state.db": "the same log as SQLite — the source of truth events.json is generated from",
             "tasks.json": "the goals and tasks this run touched, each with its whole chain; absent on runs archived before tasks had their own store",
             "transcripts/": TRANSCRIPTS_ARE,
+            "handovers/": "what a worker moved at its usage limit was told, one file per move; absent when none moved",
             "panes": PANES_ARE,
         },
         "reading_this": READING_THIS,

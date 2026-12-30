@@ -207,6 +207,15 @@ pub enum FleetEvent {
     SeatSuspended { pane: PaneId, by: PaneId, reason: String },
     /// A suspended seat was let back up; it acts on its next message (D-335).
     SeatResumed { pane: PaneId, by: PaneId },
+    /// A worker at its usage limit went on as another harness or model, in the same
+    /// seat and worktree (D-508). Its new spawn follows as a `PaneState`.
+    SeatMoved {
+        pane: PaneId,
+        by: PaneId,
+        reason: String,
+        from: crate::seats::SeatPick,
+        to: crate::seats::SeatPick,
+    },
     /// Free-form operational note. The honest-failure channel: a target that
     /// could not be read, a `fleet` binary that is not there, a socket that would
     /// not bind. Everything that would otherwise leave the shell looking fine
@@ -242,6 +251,7 @@ impl FleetEvent {
             FleetEvent::SeatAdded { .. } => "seat-added",
             FleetEvent::SeatSuspended { .. } => "seat-suspended",
             FleetEvent::SeatResumed { .. } => "seat-resumed",
+            FleetEvent::SeatMoved { .. } => "seat-moved",
             FleetEvent::Notice { .. } => "notice",
         }
     }
@@ -262,6 +272,13 @@ mod tests {
                 reason: "its block closed".into(),
             },
             FleetEvent::SeatResumed { pane: PaneId::Worker(3), by: PaneId::Operator },
+            FleetEvent::SeatMoved {
+                pane: PaneId::Worker(3),
+                by: PaneId::Orch,
+                reason: "its plan is used up".into(),
+                from: "codex/gpt-5".parse().unwrap(),
+                to: "claude-code".parse().unwrap(),
+            },
             FleetEvent::SeatAdded {
                 pane: PaneId::Worker(5),
                 requested_by: PaneId::Orch,

@@ -7,6 +7,7 @@ import { paneWord, quietFor } from "../lib/attention";
 import type { TaskRecord } from "../fleet/board";
 import { declaredFiles, overlaps } from "../fleet/overlap";
 import type { ContextGaugeMap } from "../fleet/useContextGauge";
+import type { Move } from "../fleet/useFleet";
 import { seatLabel } from "../lib/names";
 import { Tip } from "./Tip";
 import type { NeedsYouItem } from "../fleet/needsYou";
@@ -37,6 +38,9 @@ export interface NeedsYouActions {
   onReply: (pane: PaneId) => void;
   onOpenTask: (number: number) => void;
   onResolve: (item: NeedsYouItem, choice: string) => void;
+  /// Sends orch the operator's request to move the item's workers (D-508).
+  onAskMove: (item: NeedsYouItem) => void;
+  onReadHandover: (pane: PaneId) => void;
   /// A typed answer went to the worker who asked (D-499).
   onAnswered?: (item: NeedsYouItem, answer: string) => void;
 }
@@ -54,6 +58,11 @@ export function itemActions(item: NeedsYouItem, act: NeedsYouActions, busy?: str
   const seat = item.seat;
   // The pressed button says it is working; CSS draws its ellipsis inside the button's own width.
   const working = (label: string) => busy === label || undefined;
+  const askMove = item.movable && (
+    <button type="button" className="btn" data-main data-busy={working("Asking orch")} onClick={() => act.onAskMove(item)}>
+      Ask orch to move {item.movable.length > 1 ? "them" : "it"}
+    </button>
+  );
   if (item.kind === "pane" && seat) {
     return (
       <>
@@ -65,6 +74,7 @@ export function itemActions(item: NeedsYouItem, act: NeedsYouActions, busy?: str
             {busy === "Restarting" ? "Restarting…" : "Restart"}
           </button>
         )}
+        {askMove}
       </>
     );
   }
@@ -78,9 +88,12 @@ export function itemActions(item: NeedsYouItem, act: NeedsYouActions, busy?: str
   const link = item.link;
   if (item.source === "derived") {
     return seat ? (
-      <button type="button" className="btn" onClick={() => act.onOpenSeat(seat)}>
-        Open terminal
-      </button>
+      <>
+        <button type="button" className="btn" onClick={() => act.onOpenSeat(seat)}>
+          Open terminal
+        </button>
+        {askMove}
+      </>
     ) : null;
   }
   return (
@@ -93,6 +106,11 @@ export function itemActions(item: NeedsYouItem, act: NeedsYouActions, busy?: str
       {link?.to === "terminal" && (
         <button type="button" className="btn" onClick={() => act.onOpenSeat(link.seat)}>
           Open terminal
+        </button>
+      )}
+      {link?.to === "handover" && (
+        <button type="button" className="btn" onClick={() => act.onReadHandover(link.seat)}>
+          Read handover
         </button>
       )}
       {item.choices.length === 0 ? (
@@ -251,6 +269,8 @@ interface SeatRowsProps {
   gauges?: ContextGaugeMap;
   /// Seats suspended now, with who did it (D-335).
   suspensions?: Partial<Record<PaneId, { by: PaneId; reason: string; at?: number }>>;
+  /// Workers moved at a usage limit, with what they ran before (D-508).
+  moves?: Partial<Record<PaneId, Move>>;
   onOpenSeat: (pane: PaneId) => void;
   onOpenTask: (number: number) => void;
 }
@@ -286,7 +306,13 @@ const clock = (ms: number) => {
 export const seatCount = (workers: number, suspended: number) =>
   `orch + ${workers - suspended} live${suspended ? ` · ${suspended} suspended` : ""}`;
 
-export function SeatRows({ seats, panes, statuses, attention, board, lineage, gauges, suspensions = {}, onOpenSeat, onOpenTask }: SeatRowsProps) {
+/// The harness a moved worker left, or the model when the harness stayed (D-508).
+const movedFrom = (was: string, now?: string) => {
+  const [harness, ...model] = was.split("/");
+  return harness === now && model.length > 0 ? model.join("/") : seatLabel(harness, undefined);
+};
+
+export function SeatRows({ seats, panes, statuses, attention, board, lineage, gauges, suspensions = {}, moves = {}, onOpenSeat, onOpenTask }: SeatRowsProps) {
   const overlapsOf = overlapTags(board, lineage);
   return (
     <section className="ov-section" aria-label="Seats">
@@ -302,6 +328,7 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, ga
           const meets = overlapsOf.get(seat) ?? [];
           const context = contextOf(gauges, seat);
           const off = suspensions[seat];
+          const moved = moves[seat];
           return (
             <li
               key={seat}
@@ -314,6 +341,12 @@ export function SeatRows({ seats, panes, statuses, attention, board, lineage, ga
               <span className="seat__col">
                 <span className="seat__name">{seat}</span>
                 {identity && <span className="seat__sub">{seatLabel(identity.harness, identity.model)}</span>}
+                {moved && (
+                  <span className="seat__sub" title={`It ran ${moved.from} until its usage limit.`}>
+                    moved from {movedFrom(moved.from, identity?.harness)}
+                    {moved.at ? ` ${clock(moved.at)}` : ""}
+                  </span>
+                )}
               </span>
               {off ? (
                 <span className="seat__col" title={off.reason}>

@@ -22,7 +22,7 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use fleetor_core::pane::{PaneEntry, PaneId};
 use fleetor_core::seats::SeatPick;
-use fleetor_core::task::{ChainEntry, Kind, TaskRecord, TaskStatus, TASK_STATUSES};
+use fleetor_core::task::{Kind, TaskRecord, TaskStatus, TASK_STATUSES};
 use fleetor_core::wire::{Hello, Op, OpResult, OrderAction, SeatAction, TaskAction};
 use fleetor_ipc::{Client, UnixTransport};
 use std::collections::HashSet;
@@ -243,6 +243,18 @@ enum SeatCmd {
         /// The worker, as `3` / `worker-3`.
         pane: String,
     },
+    /// Go on with a worker at its usage limit as another harness or model. It keeps its
+    /// worktree, branch and tasks, starts a new session, and waits for your message.
+    Move {
+        /// The worker, as `3` / `worker-3`.
+        pane: String,
+        /// What it runs next, like `codex/gpt-5`; `fleet seat options` lists them.
+        #[arg(long, value_name = "HARNESS/MODEL")]
+        to: SeatPick,
+        /// Why it goes on as this one.
+        #[arg(long, required = true)]
+        reason: String,
+    },
 }
 
 /// What `fleet task` does. Flat flags, never JSON.
@@ -457,6 +469,10 @@ fn run() -> Result<ExitCode> {
     // A receipt is recorded on its task after the message has gone.
     let mut receipt = None;
     let after = match &cli.command {
+        Command::Send { pane, .. } => match pane.parse::<PaneId>() {
+            Ok(to @ PaneId::Worker(_)) => After::Sent(to),
+            _ => After::Report,
+        },
         Command::Task { action: TaskCmd::Take { files, .. } } => {
             After::Taken(split_paths(files.clone()))
         }
@@ -468,6 +484,7 @@ fn run() -> Result<ExitCode> {
         Command::Order { action: OrderCmd::Draft { .. } } => After::Drafted,
         Command::Seat { action: SeatCmd::Suspend { .. } } => After::Suspended,
         Command::Seat { action: SeatCmd::Resume { .. } } => After::Resumed,
+        Command::Seat { action: SeatCmd::Move { .. } } => After::Moved,
         Command::Order { action: OrderCmd::Amend { .. } } => After::Amended,
         _ => After::Report,
     };
@@ -514,6 +531,9 @@ fn run() -> Result<ExitCode> {
         }
         Command::Seat { action: SeatCmd::Resume { pane } } => {
             Op::Seat { action: SeatAction::Resume { pane: worker(&pane)? } }
+        }
+        Command::Seat { action: SeatCmd::Move { pane, to, reason } } => {
+            Op::Seat { action: SeatAction::Move { pane: worker(&pane)?, to, reason } }
         }
         Command::Order { action: OrderCmd::Draft { path } } => {
             let text = std::fs::read_to_string(&path)
@@ -579,6 +599,16 @@ fn run() -> Result<ExitCode> {
                 }
                 anyhow::Ok(Shown::Lines(Ok(lines)))
             }
+            After::Sent(to) => {
+                let accepted = matches!(result, OpResult::Delivered { accepted: true, .. });
+                if accepted && me()? == PaneId::Orch {
+                    let asked = Op::Seat { action: SeatAction::Limit { pane: to } };
+                    if let Ok(OpResult::SeatLimit { at_limit: true }) = client.call(asked).await {
+                        eprintln!("fleet: {}", limit_note(to));
+                    }
+                }
+                Ok(Shown::Result(result))
+            }
             After::Overlap(task, files) => Ok(Shown::Lines(overlap_lines(result, me()?, task, &files))),
             After::Tags => Ok(Shown::Lines(tag_lines(result))),
             After::Drafted => Ok(match result {
@@ -607,6 +637,13 @@ fn run() -> Result<ExitCode> {
                 )])),
                 other => Shown::Result(other),
             }),
+            After::Moved => Ok(match result {
+                OpResult::Recorded { record_id } => Shown::Lines(Ok(vec![format!(
+                    "moved {record_id} — same worktree, branch and tasks, new session. It has a \
+                     handover and acts on your next message"
+                )])),
+                other => Shown::Result(other),
+            }),
             _ => Ok(Shown::Result(result)),
         }
     })?;
@@ -628,6 +665,8 @@ fn run() -> Result<ExitCode> {
 /// What happens after the one op: report it, or follow it with more.
 enum After {
     Report,
+    /// Orch hears when the worker it just messaged is at its usage limit.
+    Sent(PaneId),
     /// The files a claim declared: its answer says who else holds them.
     Taken(Vec<String>),
     Overlap(Option<u64>, Vec<String>),
@@ -636,6 +675,15 @@ enum After {
     Amended,
     Suspended,
     Resumed,
+    Moved,
+}
+
+fn limit_note(to: PaneId) -> String {
+    let slot = to.to_string().replace("worker-", "");
+    format!(
+        "{to} is at its usage limit and cannot work on this until it resets — `fleet seat move \
+         {slot} --to <harness/model> --reason \"<why>\"` lets it go on as something else"
+    )
 }
 
 /// A worker named as `3` or `worker-3`.
@@ -961,6 +1009,10 @@ fn report(result: OpResult, full: bool) -> bool {
             }
             true
         }
+        OpResult::SeatLimit { at_limit } => {
+            println!("{}", if at_limit { "at its usage limit" } else { "not at a usage limit" });
+            true
+        }
         OpResult::SeatOptions { options } => {
             options.lines().iter().for_each(|line| println!("{line}"));
             true
@@ -995,7 +1047,8 @@ fn roster_lines(panes: &[PaneEntry]) -> Vec<String> {
                 ),
                 None => "—".to_string(),
             };
-            format!("{:<10} {state:<10} {context}", entry.pane.to_string())
+            let limit = if entry.at_limit { "  at its usage limit" } else { "" };
+            format!("{:<10} {state:<10} {context}{limit}", entry.pane.to_string())
         })
         .collect()
 }
@@ -1014,7 +1067,7 @@ fn board_lines(tasks: &[TaskRecord], lineage: Option<&str>, full: bool) -> Vec<S
         let indent = "  ".repeat(depth);
         lines.push(format!("{indent}{}", summary(record, lineage)));
         if full {
-            lines.extend(details(record).into_iter().map(|line| format!("{indent}    {line}")));
+            lines.extend(record.details().into_iter().map(|line| format!("{indent}    {line}")));
         }
     }
     lines
@@ -1051,106 +1104,6 @@ fn summary(record: &TaskRecord, lineage: Option<&str>) -> String {
         _ => String::new(),
     };
     format!("#{n} [{}] {who} — {}{files}{converges}{flagged}", record.status, record.block.outcome)
-}
-
-fn details(record: &TaskRecord) -> Vec<String> {
-    let mut lines: Vec<String> =
-        record.block.technical.iter().map(|c| format!("technical: {c}")).collect();
-    lines.extend(record.block.vision.iter().map(|c| format!("vision: {c}")));
-    if let Some(kill) = &record.block.kill {
-        lines.push(format!("kill: {kill}"));
-    }
-    if !record.declared_files().is_empty() {
-        lines.push(format!("files: {}", record.declared_files().join(", ")));
-    }
-    if let Some(instructions) = &record.block.instructions {
-        lines.push(format!("instructions: {instructions}"));
-    }
-    lines.extend(record.chain.iter().map(|line| {
-        let with = |what: String, note: &Option<String>| match note {
-            Some(note) => format!("{what} — {note}"),
-            None => what,
-        };
-        let what = match &line.entry {
-            ChainEntry::Opened { .. } => "opened this".to_string(),
-            ChainEntry::TakenUp { note, files, approach, out } => {
-                let mut what = "took this up".to_string();
-                if !files.is_empty() {
-                    what.push_str(&format!(" — files: {}", files.join(", ")));
-                }
-                if let Some(approach) = approach {
-                    what.push_str(&format!(" — approach: {approach}"));
-                }
-                if let Some(out) = out {
-                    what.push_str(&format!(" — not touching: {out}"));
-                }
-                with(what, note)
-            }
-            ChainEntry::Status { status, note } => with(format!("marked it {status}"), note),
-            ChainEntry::Commented { text, tags } if tags.is_empty() => {
-                format!("commented — {text}")
-            }
-            ChainEntry::Commented { text, tags } => format!("[{}] {text}", tags.join(", ")),
-            ChainEntry::Edited { field, old, new } => format!(
-                "edited {} — was: {} — now: {}",
-                field.flag(),
-                old.join(" | "),
-                new.join(" | ")
-            ),
-            ChainEntry::ReviewerSet { old, new } => match old {
-                Some(old) => format!("named {new} reviewer — was {old}"),
-                None => format!("named {new} reviewer"),
-            },
-            ChainEntry::Reviewed { met, reason, requested } => with(
-                format!(
-                    "reviewed it{}: {}",
-                    if *requested { "" } else { " (unrequested)" },
-                    if *met { "met" } else { "not met" }
-                ),
-                reason,
-            ),
-            ChainEntry::Flagged { reason } => format!("flagged it as not worth doing — {reason}"),
-            ChainEntry::Removed { reason } => format!("removed it — {reason}"),
-            ChainEntry::Restored { reason } => with("restored it".to_string(), reason),
-            ChainEntry::Attached { old, new } => match old {
-                Some(old) => format!("moved it under #{new} — was under #{old}"),
-                None => format!("put it under #{new}"),
-            },
-            ChainEntry::Handoff { built, evidence, open, open_tasks } => format!(
-                "handed off — built: {built} — evidence: {}{}{}",
-                evidence.join(" | "),
-                if open.is_empty() {
-                    String::new()
-                } else {
-                    format!(" — open: {}", open.join(" | "))
-                },
-                if open_tasks.is_empty() {
-                    String::new()
-                } else {
-                    format!(
-                        " — tasks still open: {}",
-                        open_tasks.iter().map(|n| format!("#{n}")).collect::<Vec<_>>().join(" ")
-                    )
-                }
-            ),
-            ChainEntry::Receipt {
-                check, status, branch, commit, uncommitted, accepted, ..
-            } => format!(
-                "ran `{check}` — {status} — {} @ {}{}{}",
-                branch.as_deref().unwrap_or("no branch"),
-                commit.as_deref().unwrap_or("no commit"),
-                if *uncommitted { " + uncommitted changes" } else { "" },
-                if *accepted { "" } else { " — the receipt message was not delivered" }
-            ),
-            ChainEntry::Released { why, done, left, place, on_behalf_of, killed } => format!(
-                "released this{}{} — why: {why} — done: {done} — left: {left} — where: {place}",
-                on_behalf_of.map(|owner| format!(" on behalf of {owner}")).unwrap_or_default(),
-                if *killed { " (kill criterion tripped)" } else { "" }
-            ),
-        };
-        format!("{}: {what}", line.from)
-    }));
-    lines
 }
 
 /// `(index, depth)` in render order: each goal, then the tasks that name it.
@@ -1293,6 +1246,7 @@ fn broadcast_text(text: Vec<String>) -> Result<String> {
 mod tests {
     use super::*;
     use clap::CommandFactory;
+    use fleetor_core::task::ChainEntry;
 
     /// The briefs teach exactly these verbs. If a subcommand is renamed here and
     /// nowhere else, every pane in the fleet is taught a command that exits 2. The
@@ -1711,6 +1665,20 @@ mod tests {
         assert!(lines[0].contains("50%"), "{}", lines[0]);
     }
 
+    #[test]
+    fn a_move_names_a_worker_what_it_runs_next_and_why() {
+        let parse = |args: &[&str]| Cli::try_parse_from(args).map(|c| c.command);
+        let to = ["--to", "claude-code/sonnet"];
+        assert!(parse(&["fleet", "seat", "move", "2", to[0], to[1]]).is_err(), "no reason");
+        assert!(parse(&["fleet", "seat", "move", "2", "--reason", "limit"]).is_err(), "no --to");
+        let Ok(Command::Seat { action: SeatCmd::Move { pane, to, .. } }) =
+            parse(&["fleet", "seat", "move", "2", to[0], to[1], "--reason", "limit"])
+        else {
+            panic!("expected a move")
+        };
+        assert_eq!((pane.as_str(), to.to_string().as_str()), ("2", "claude-code/sonnet"));
+    }
+
     /// D-335: suspend needs a reason; both take the worker as `3` or `worker-3`.
     #[test]
     fn seat_suspend_needs_a_reason_and_resume_takes_a_worker() {
@@ -2089,7 +2057,8 @@ mod tests {
             "{}",
             summary(&flagged[2], None)
         );
-        assert!(details(&flagged[2])
+        assert!(flagged[2]
+            .details()
             .iter()
             .any(|l| l == "worker-3: flagged it as not worth doing — agreed"));
 

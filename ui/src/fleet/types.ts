@@ -499,6 +499,8 @@ export type FleetEvent =
   | { seq: number; type: "seat-suspended"; pane: PaneId; by: PaneId; reason: string }
   /// A suspended seat was let back up; it acts on its next message (D-335).
   | { seq: number; type: "seat-resumed"; pane: PaneId; by: PaneId }
+  /// A worker at its usage limit went on as something else, `harness/model` (D-508).
+  | { seq: number; type: "seat-moved"; pane: PaneId; by: PaneId; reason: string; from: string; to: string }
   | { seq: number; type: "notice"; level: NoticeLevel; text: string };
 
 /// **What a pane was actually placed as**, folded out of its spawn event (#50,

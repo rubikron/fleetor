@@ -380,4 +380,5 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-505](D-505.md) | launch | amended by D-506 | the product is spelled "fleetor", lowercase even at the start of a sentence, as on the website's wordmark (supersedes D-500's spelling) |
 | [D-506](D-506.md) | launch | alive | the app's wordmark is drawn in square blocks, as on the website, with no accent |
 | [D-507](D-507.md) | launch | alive | orch picks each worker's harness and model: the first set is approved with the order, workers added mid-run (in batches) need no approval, and a new fleet starts with one worker |
-| [D-508](D-508.md) | launch | alive | orch moves a worker at its usage limit to another harness or model in place, keeping its worktree, branch and tasks, with a handover fleetor writes |
+| [D-508](D-508.md) | launch | amended by D-509 | orch moves a worker at its usage limit to another harness or model in place, keeping its worktree, branch and tasks, with a handover fleetor writes |
+| [D-509](D-509.md) | launch | alive | the usage-limit move as built: the handover rides in the new brief, the `fleet` command tells orch of a limit, and a harness that reports none is moved on orch's word |

@@ -259,11 +259,14 @@ pub struct PaneEntry {
     /// frontend already renders a missing field as nothing (`building.md` §4.3).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<ContextGauge>,
+    /// Its harness says a usage limit is reached (D-508).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub at_limit: bool,
 }
 
 impl PaneEntry {
     pub fn new(pane: PaneId, state: PaneState) -> Self {
-        Self { pane, state, context: None }
+        Self { pane, state, context: None, at_limit: false }
     }
 
     /// Attach a sampled gauge. A separate builder rather than a `new` arg,

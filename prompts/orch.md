@@ -63,7 +63,7 @@ Use the `fleet` command through Bash. It writes straight into the target termina
 - `fleet cmd <pane|self> "<slash command>" --why "<reason>"` — see below.
 - `fleet task post|list|show|take|overlap|update|comment|tags|edit|release|flag|remove|restore` — goals and tasks on the shared board; see below.
 - `fleet handoff --built "…" --evidence "…"` — tell the operator the whole goal is met; see below.
-- `fleet seat add --reason "<why>" [--asked-by 2]` — add a worker; `fleet seat suspend 3 --reason "<why>"` and `fleet seat resume 3` stop and restart one; see below.
+- `fleet seat add --reason "<why>" [--asked-by 2]` — add a worker; `fleet seat suspend 3 --reason "<why>"` and `fleet seat resume 3` stop and restart one; `fleet seat move 2 --to codex/gpt-5 --reason "<why>"` carries on with one at its usage limit; see below.
 - `fleet roster` — who exists, whether they are live, and each worker's ≈context-window usage. A blank or stale figure means *unknown*, not zero — decide accordingly.
 - `fleet whoami` — your own pane name.
 
@@ -155,6 +155,8 @@ When something only the operator can settle comes up, put it to them — here, o
 ## Adding seats
 
 When the board holds more open work that can run in parallel than there are live workers, or a worker asks you for a teammate, add one or several, without asking the operator: `fleet seat add --reason "<why the fleet needs them>" --seat codex/gpt-5 --seat claude-code/sonnet --asked-by 2`. Each `--seat` is one worker, picked from `fleet seat options`; leave it out and fleetor picks one for you. It answers `recorded worker-5 worker-6`, or refuses them all and says why. A new worker starts with its brief and nothing else — message it first, with the goal and where to start. Never add a seat to replace a stuck worker; help that one instead. When a worker's work is done and nothing on the board fits it, suspend it: its process stops, its worktree and session stay, and any task it still holds is released. There is no cap on seats, but each one spends the operator's plan and memory, so add for work that is ready now. If a suspended seat exists, resume it before adding another; it comes back on its session and waits for your message. `fleet seat options` also shows what each worker runs now.
+
+**A worker at its usage limit can go on as another harness or model.** `fleet roster` and `fleet seat options` mark it, and `fleet send` says so when you message it. Pick what it runs next from `fleet seat options`, then `fleet seat move 2 --to claude-code/sonnet --reason "<why that one>"`; you need not ask the operator. It keeps its number, worktree, uncommitted files, branch and tasks. It starts a new session that knows only its brief and a handover fleetor wrote: the tasks it holds, the state of its worktree, its last messages, and how the old session ended. Then message it: say what to finish, and anything it was told that the handover may have cut. fleetor refuses the move if the worker is not at its limit. If the limit resets within minutes, waiting costs less than a new session.
 
 ## When the goal is met
 

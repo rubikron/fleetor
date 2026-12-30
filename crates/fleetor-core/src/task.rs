@@ -400,6 +400,120 @@ impl TaskRecord {
         )
     }
 
+    /// The block's criteria and its whole chain, one line each.
+    pub fn details(&self) -> Vec<String> {
+        let record = self;
+        let mut lines: Vec<String> =
+            record.block.technical.iter().map(|c| format!("technical: {c}")).collect();
+        lines.extend(record.block.vision.iter().map(|c| format!("vision: {c}")));
+        if let Some(kill) = &record.block.kill {
+            lines.push(format!("kill: {kill}"));
+        }
+        if !record.declared_files().is_empty() {
+            lines.push(format!("files: {}", record.declared_files().join(", ")));
+        }
+        if let Some(instructions) = &record.block.instructions {
+            lines.push(format!("instructions: {instructions}"));
+        }
+        lines.extend(record.chain.iter().map(|line| {
+            let with = |what: String, note: &Option<String>| match note {
+                Some(note) => format!("{what} — {note}"),
+                None => what,
+            };
+            let what = match &line.entry {
+                ChainEntry::Opened { .. } => "opened this".to_string(),
+                ChainEntry::TakenUp { note, files, approach, out } => {
+                    let mut what = "took this up".to_string();
+                    if !files.is_empty() {
+                        what.push_str(&format!(" — files: {}", files.join(", ")));
+                    }
+                    if let Some(approach) = approach {
+                        what.push_str(&format!(" — approach: {approach}"));
+                    }
+                    if let Some(out) = out {
+                        what.push_str(&format!(" — not touching: {out}"));
+                    }
+                    with(what, note)
+                }
+                ChainEntry::Status { status, note } => with(format!("marked it {status}"), note),
+                ChainEntry::Commented { text, tags } if tags.is_empty() => {
+                    format!("commented — {text}")
+                }
+                ChainEntry::Commented { text, tags } => format!("[{}] {text}", tags.join(", ")),
+                ChainEntry::Edited { field, old, new } => format!(
+                    "edited {} — was: {} — now: {}",
+                    field.flag(),
+                    old.join(" | "),
+                    new.join(" | ")
+                ),
+                ChainEntry::ReviewerSet { old, new } => match old {
+                    Some(old) => format!("named {new} reviewer — was {old}"),
+                    None => format!("named {new} reviewer"),
+                },
+                ChainEntry::Reviewed { met, reason, requested } => with(
+                    format!(
+                        "reviewed it{}: {}",
+                        if *requested { "" } else { " (unrequested)" },
+                        if *met { "met" } else { "not met" }
+                    ),
+                    reason,
+                ),
+                ChainEntry::Flagged { reason } => {
+                    format!("flagged it as not worth doing — {reason}")
+                }
+                ChainEntry::Removed { reason } => format!("removed it — {reason}"),
+                ChainEntry::Restored { reason } => with("restored it".to_string(), reason),
+                ChainEntry::Attached { old, new } => match old {
+                    Some(old) => format!("moved it under #{new} — was under #{old}"),
+                    None => format!("put it under #{new}"),
+                },
+                ChainEntry::Handoff { built, evidence, open, open_tasks } => format!(
+                    "handed off — built: {built} — evidence: {}{}{}",
+                    evidence.join(" | "),
+                    if open.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" — open: {}", open.join(" | "))
+                    },
+                    if open_tasks.is_empty() {
+                        String::new()
+                    } else {
+                        format!(
+                            " — tasks still open: {}",
+                            open_tasks
+                                .iter()
+                                .map(|n| format!("#{n}"))
+                                .collect::<Vec<_>>()
+                                .join(" ")
+                        )
+                    }
+                ),
+                ChainEntry::Receipt {
+                    check,
+                    status,
+                    branch,
+                    commit,
+                    uncommitted,
+                    accepted,
+                    ..
+                } => format!(
+                    "ran `{check}` — {status} — {} @ {}{}{}",
+                    branch.as_deref().unwrap_or("no branch"),
+                    commit.as_deref().unwrap_or("no commit"),
+                    if *uncommitted { " + uncommitted changes" } else { "" },
+                    if *accepted { "" } else { " — the receipt message was not delivered" }
+                ),
+                ChainEntry::Released { why, done, left, place, on_behalf_of, killed } => format!(
+                    "released this{}{} — why: {why} — done: {done} — left: {left} — where: {place}",
+                    on_behalf_of.map(|owner| format!(" on behalf of {owner}")).unwrap_or_default(),
+                    if *killed { " (kill criterion tripped)" } else { "" }
+                ),
+            };
+            format!("{}: {what}", line.from)
+        }));
+        lines
+    }
+
     /// The files the current owner's latest claim declared.
     pub fn declared_files(&self) -> &[String] {
         let Some(owner) = &self.owner else { return &[] };

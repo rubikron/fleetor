@@ -10,6 +10,7 @@ import {
   type PaneStatus,
 } from "../fleet/types";
 import type { ContextGaugeMap } from "../fleet/useContextGauge";
+import type { Move } from "../fleet/useFleet";
 import type { Theme } from "../ui/useTheme";
 
 const ORCH_SCROLLBACK = 10000;
@@ -26,6 +27,8 @@ interface FleetPanesProps {
   seats: PaneId[];
   /// Suspended seats (D-335): mounted, never spawned; a resume spawns them.
   suspended: PaneId[];
+  /// A move starts a new session in the seat, so its terminal starts over (D-508).
+  moves: Partial<Record<PaneId, Move>>;
   statuses: Record<PaneId, PaneStatus>;
   panes: PaneIdentityMap;
   fontSize: number;
@@ -38,7 +41,7 @@ interface FleetPanesProps {
 }
 
 export function FleetPanes(props: FleetPanesProps) {
-  const { started, seats, suspended, statuses, panes, fontSize, theme, onStatus, onRestart, onRegisterFocus, gauges, attention } =
+  const { started, seats, suspended, moves, statuses, panes, fontSize, theme, onStatus, onRestart, onRegisterFocus, gauges, attention } =
     props;
   return (
     <PaneHost
@@ -46,6 +49,7 @@ export function FleetPanes(props: FleetPanesProps) {
         pane,
         element: (
           <TerminalPane
+            key={moves[pane]?.count ?? 0}
             pane={pane}
             label={label}
             scrollback={scrollback}

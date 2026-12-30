@@ -5,6 +5,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import type { PaneId } from "../fleet/types";
 
 /// The rail's views that open as document tabs.
 export type SheetView = "feed" | "tasks" | "integration" | "history" | "scoreboard" | "settings";
@@ -13,7 +14,8 @@ export type SheetView = "feed" | "tasks" | "integration" | "history" | "scoreboa
 export type SheetEntry =
   | { kind: "view"; view: SheetView }
   | { kind: "review"; run: string; label: string }
-  | { kind: "share"; run: string; label: string };
+  | { kind: "share"; run: string; label: string }
+  | { kind: "handover"; pane: PaneId };
 
 export interface DocTab {
   id: number;

@@ -112,13 +112,38 @@ pub struct TranscriptSource {
 /// not yet spawned, or the orchestrator, never recorded here at all —
 /// samples as absent, never a placeholder.
 #[derive(Default)]
-pub struct GaugeSources(Mutex<HashMap<PaneId, (TranscriptSource, std::time::SystemTime)>>);
+pub struct GaugeSources(
+    Mutex<HashMap<PaneId, (TranscriptSource, std::time::SystemTime)>>,
+    /// What moved seats ran before (D-508): spent and limited, no longer live.
+    Mutex<Vec<TranscriptSource>>,
+);
 
 impl GaugeSources {
     pub fn record(&self, pane: PaneId, source: TranscriptSource) {
         if let Ok(mut map) = self.0.lock() {
             map.insert(pane, (source, std::time::SystemTime::now()));
         }
+    }
+
+    /// `pane` moves to something else: its old session stops being the pane's own.
+    pub fn retire(&self, pane: PaneId) {
+        let old = self.0.lock().ok().and_then(|mut map| map.remove(&pane));
+        if let (Some((source, _)), Ok(mut past)) = (old, self.1.lock()) {
+            past.push(source);
+        }
+    }
+
+    /// Every live pane's source, then what moved seats ran before, each directory once.
+    pub fn with_past(&self) -> Vec<TranscriptSource> {
+        let mut out: Vec<TranscriptSource> =
+            self.panes().into_iter().filter_map(|pane| self.source(pane)).collect();
+        for old in self.1.lock().map(|past| past.clone()).unwrap_or_default() {
+            let name = |s: &TranscriptSource| s.harness.spec().name;
+            if !out.iter().any(|s| s.config_dir == old.config_dir && name(s) == name(&old)) {
+                out.push(old);
+            }
+        }
+        out
     }
 
     /// Every recorded pane, orch first, then workers by number.

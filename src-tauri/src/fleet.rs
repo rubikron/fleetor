@@ -229,8 +229,16 @@ impl FleetSeats {
             .map(|(slot, seat)| fleetor_core::seats::RunningSeat {
                 pane: PaneId::Worker(slot),
                 run: SeatPick { harness: seat.harness.clone(), model: seat.model.clone() },
+                at_limit: None,
             })
             .collect()
+    }
+
+    /// Worker `slot` runs `to` from its next spawn on; answers what it ran before.
+    fn rerun(&mut self, slot: Slot, to: SeatPick) -> Option<SeatPick> {
+        let seat = self.workers.get_mut(slot as usize - 1)?.as_mut()?;
+        let was = std::mem::replace(seat, SeatChoice { harness: to.harness, model: to.model });
+        Some(SeatPick { harness: was.harness, model: was.model })
     }
 
     /// Append one worker seat (D-247). Slots are never reused. `pick` gets the live
@@ -1101,6 +1109,8 @@ struct Fleet {
     seats: Arc<Mutex<FleetSeats>>,
     /// Seats whose process orch or the operator stopped (D-335); `spawn_pane` refuses them.
     suspended: Arc<Mutex<HashSet<PaneId>>>,
+    /// Seats moved in this run (D-508): they start fresh, never on a recorded session.
+    moved: Arc<Mutex<HashSet<PaneId>>>,
     /// The id this run is archived under and its lineage's seat directory, which
     /// differ on a reopen. Neither is shared with any other run or lineage.
     /// Held for the task store (D-099, Coordination D).
@@ -1659,6 +1669,7 @@ fn build(
     let seats = Arc::new(Mutex::new(plan.seats));
     // A reopen's log is its parent's, so seats it ended with suspended stay so (D-335).
     let suspended = Arc::new(Mutex::new(suspended_in(store.as_ref(), &running(&seats))));
+    let moved: Arc<Mutex<HashSet<PaneId>>> = Arc::default();
     let rows = gate.rows.lock().map(|r| r.clone()).unwrap_or_default();
     let (worktrees, branches) = (layout.clone(), (target.clone(), sessions.clone()));
     deliver::spawn_delivery(
@@ -1673,6 +1684,7 @@ fn build(
             gauges: gauges.clone(),
             seats: seats.clone(),
             suspended: suspended.clone(),
+            moved: moved.clone(),
             registry: registry.clone(),
             place: Box::new(move |slot| {
                 let (target, sessions) = &branches;
@@ -1736,6 +1748,7 @@ fn build(
         store,
         tasks,
         suspended,
+        moved,
         shutdown,
         config,
         target: Target::new(target),
@@ -1787,6 +1800,7 @@ struct RunningSeats<A> {
     gauges: Arc<GaugeSources>,
     seats: Arc<Mutex<FleetSeats>>,
     suspended: Arc<Mutex<HashSet<PaneId>>>,
+    moved: Arc<Mutex<HashSet<PaneId>>>,
     registry: Arc<PaneRegistry>,
     /// Where a worker's work sits, `<branch> @ <commit>`.
     place: Box<dyn Fn(Slot) -> String + Send>,
@@ -1807,7 +1821,11 @@ impl<A: Fn(Option<SeatPick>) -> AddedSeat + Send + 'static> deliver::SeatOps for
         let reached = |harness: &str| usage.iter().any(|u| u.reached && u.harness == harness);
         let mut harnesses = self.offered.clone();
         harnesses.iter_mut().for_each(|h| h.at_limit = reached(&h.harness));
-        SeatOptions { harnesses, workers: running(&self.seats).running_workers() }
+        let mut workers = running(&self.seats).running_workers();
+        for w in &mut workers {
+            w.at_limit = crate::plan_usage::at_limit(&self.gauges, w.pane);
+        }
+        SeatOptions { harnesses, workers }
     }
 
     fn suspend(&self, pane: PaneId) -> Result<String, String> {
@@ -1830,6 +1848,30 @@ impl<A: Fn(Option<SeatPick>) -> AddedSeat + Send + 'static> deliver::SeatOps for
             return Err(format!("{pane} is not suspended"));
         }
         Ok(())
+    }
+
+    /// The handover is kept before anything stops, so a move that cannot write one
+    /// leaves the worker as it was.
+    fn move_to(
+        &self,
+        pane: PaneId,
+        to: SeatPick,
+        handover: fleetor_core::Handover,
+    ) -> Result<SeatPick, String> {
+        let PaneId::Worker(slot) = pane else {
+            return Err(format!("{pane} is not a worker seat"));
+        };
+        self.options().can_move(pane, &to)?;
+        let source =
+            self.gauges.source(pane).ok_or_else(|| format!("{pane} has not started yet"))?;
+        crate::handover::write(handover, &source)?;
+        let was = running(&self.seats)
+            .rerun(slot, to)
+            .ok_or_else(|| format!("{pane} is not a seat in this fleet"))?;
+        self.moved.lock().unwrap_or_else(|e| e.into_inner()).insert(pane);
+        let _ = self.registry.kill(pane);
+        self.gauges.retire(pane);
+        Ok(was)
     }
 }
 
@@ -1938,7 +1980,7 @@ pub(crate) fn spawn_pane(
     if registry.is_up(pane)? {
         return Ok(());
     }
-    let (target, layout, store, context, gauges, seats) = {
+    let (target, layout, store, mut context, gauges, seats, moved) = {
         let guard = fleet.0.lock().map_err(|e| e.to_string())?;
         let f = guard.as_ref().ok_or("fleet not bootstrapped")?;
         if f.suspended.lock().unwrap_or_else(|e| e.into_inner()).contains(&pane) {
@@ -1946,6 +1988,7 @@ pub(crate) fn spawn_pane(
             return Err(format!("{pane} is suspended — `fleet seat resume {slot}` brings it back"));
         }
         let seats = running(&f.seats).clone();
+        let moved = f.moved.lock().unwrap_or_else(|e| e.into_inner()).contains(&pane);
         (
             f.target.get(),
             f.layout.clone(),
@@ -1953,8 +1996,12 @@ pub(crate) fn spawn_pane(
             f.context.clone(),
             f.gauges.clone(),
             seats,
+            moved,
         )
     };
+    if moved {
+        context.resume.remove(&pane.to_string());
+    }
 
     // The seam. The layout comes off `Fleet`, resolved once at bootstrap; the host
     // is discovered *here*, at every spawn, and is deliberately not held beside it
@@ -2144,9 +2191,8 @@ fn limit_reading(w: &LimitWatch) -> crate::limits::Reading {
     let elapsed_min = ((fleetor_core::time::now_ms() - w.started_ms).max(0) / 60_000) as u64;
     let spent_usd = w
         .gauges
-        .panes()
+        .with_past()
         .into_iter()
-        .filter_map(|pane| w.gauges.source(pane))
         .filter_map(|s| {
             s.harness.read_spend(&s.config_dir.join(s.harness.spec().transcript.subdir)).ok()
         })
@@ -3822,6 +3868,15 @@ pub fn pane_chat(
     .map(Answer::Page)
 }
 
+/// The handover a moved worker's session started from (D-508).
+#[tauri::command]
+pub fn fleet_handover(state: State<'_, FleetState>, pane: PaneId) -> Result<String, String> {
+    let guard = state.0.lock().map_err(|e| e.to_string())?;
+    let fleet = guard.as_ref().ok_or("no fleet is running")?;
+    crate::handover::latest(&fleet.layout.pane_config(&fleet.sessions, pane))
+        .ok_or_else(|| format!("{pane} has no handover"))
+}
+
 /// Tear down, **then** archive. A function of its own so the order is something a
 /// test holds rather than two lines that happen to be in sequence: `archive::freeze`
 /// cannot take a database out of WAL mode while another connection has it open, and
@@ -4529,6 +4584,7 @@ mod tests {
             gauges: Arc::default(),
             seats: Arc::new(Mutex::new(picked)),
             suspended: Arc::new(Mutex::new(HashSet::new())),
+            moved: Arc::default(),
             registry: Arc::new(PaneRegistry::new(Arc::new(|_, _| {}), path)),
             place: Box::new(|slot| format!("fleet/x/worker-{slot} @ c0ffee1")),
         };
@@ -4541,6 +4597,79 @@ mod tests {
         assert!(ops.resume(PaneId::Worker(1)).unwrap_err().contains("not suspended"));
         ops.resume(PaneId::Worker(2)).unwrap();
         assert!(ops.suspended.lock().unwrap().is_empty());
+    }
+
+    /// D-508: the handover is kept first, then the seat runs the new pick in the same
+    /// place, off its old session; the old one still counts as spent and limited.
+    #[test]
+    fn a_move_keeps_the_handover_and_the_old_session_behind_it() {
+        use crate::deliver::SeatOps;
+        let root = std::env::temp_dir().join(format!("fleetor-move-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let offered = |harness: &str, model: &str| fleetor_core::seats::HarnessOption {
+            harness: harness.into(),
+            models: vec![model.into()],
+            at_limit: false,
+            record: Vec::new(),
+        };
+        let gauges = Arc::new(GaugeSources::default());
+        let ops = RunningSeats {
+            add: |_| unreachable!("no seat is added"),
+            offered: vec![offered("claude-code", "sonnet"), offered("codex", "gpt-5")],
+            gauges: gauges.clone(),
+            seats: Arc::new(Mutex::new(three_workers())),
+            suspended: Arc::default(),
+            moved: Arc::default(),
+            registry: Arc::new(PaneRegistry::new(Arc::new(|_, _| {}), root.join("pids"))),
+            place: Box::new(|_| String::new()),
+        };
+        let two = PaneId::Worker(2);
+        let handover = || fleetor_core::Handover {
+            pane: two,
+            by: PaneId::Orch,
+            reason: "its plan is used up".into(),
+            tasks: Vec::new(),
+            messages: Vec::new(),
+            tree: String::new(),
+            session: Vec::new(),
+        };
+        let to = |run: &str| run.parse::<SeatPick>().unwrap();
+        let why = ops.move_to(two, to("codex/gpt-5"), handover()).unwrap_err();
+        assert!(why.contains("has not started"), "{why}");
+
+        gauges.record(
+            two,
+            crate::context_gauge::TranscriptSource {
+                harness: harness::claude_code(),
+                config_dir: root.clone(),
+                cwd: root.clone(),
+                window_tokens: None,
+            },
+        );
+        let status = |used: u32| {
+            let resets = fleetor_core::time::now_ms() / 1000 + 3600;
+            format!(
+                r#"{{"rate_limits":{{"five_hour":{{"used_percentage":{used},"resets_at":{resets}}}}}}}"#
+            )
+        };
+        std::fs::write(root.join("fleetor-statusline.json"), status(40)).unwrap();
+        let why = ops.move_to(two, to("codex/gpt-5"), handover()).unwrap_err();
+        assert!(why.contains("not at its usage limit"), "{why}");
+        assert!(crate::handover::latest(&root).is_none(), "a refused move writes nothing");
+
+        std::fs::write(root.join("fleetor-statusline.json"), status(100)).unwrap();
+        let why = ops.move_to(two, to("claude-code/sonnet"), handover()).unwrap_err();
+        assert!(why.contains("claude-code is at its usage limit"), "{why}");
+        let was = ops.move_to(two, to("codex/gpt-5"), handover()).unwrap();
+        assert_eq!(was.harness, "claude-code");
+        assert!(crate::handover::latest(&root).unwrap().contains("You are worker-2 now"));
+        assert_eq!(ops.seats.lock().unwrap().workers[1], codex_on("gpt-5"));
+        assert!(ops.moved.lock().unwrap().contains(&two), "no recorded session is resumed");
+        assert!(gauges.source(two).is_none(), "the old session is not the seat's own");
+        assert_eq!(gauges.with_past().len(), 1, "its spend still counts");
+        assert!(ops.options().harnesses[0].at_limit, "its limit still shows");
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     /// D-507: orch's picks are taken as named, and one that cannot run adds nobody.
@@ -4561,6 +4690,7 @@ mod tests {
             gauges: Arc::default(),
             seats: seats.clone(),
             suspended: Arc::default(),
+            moved: Arc::default(),
             registry: Arc::new(PaneRegistry::new(Arc::new(|_, _| {}), path)),
             place: Box::new(|_| String::new()),
         };

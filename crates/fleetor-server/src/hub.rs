@@ -33,6 +33,7 @@ use anyhow::{Context, Result};
 use fleetor_core::command::Command;
 use fleetor_core::event::FleetEvent;
 use fleetor_core::handoff::Handoff;
+use fleetor_core::handover::{Handover, Said};
 use fleetor_core::message::Message;
 use fleetor_core::needs_you::{self, Choice, Item, Link};
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState};
@@ -76,6 +77,17 @@ pub enum AppCommand {
     SuspendSeat { pane: PaneId, ack: oneshot::Sender<Result<String, String>> },
     /// Let a suspended seat spawn again; the pane comes up when the UI mounts it.
     ResumeSeat { pane: PaneId, ack: oneshot::Sender<Result<(), String>> },
+    /// Go on with a worker at its limit as `to` (D-508): the app finishes and keeps the
+    /// handover, stops the old process, and the pane comes up when the UI mounts it.
+    /// Answers with what the seat ran before.
+    MoveSeat {
+        pane: PaneId,
+        to: SeatPick,
+        handover: Box<Handover>,
+        ack: oneshot::Sender<Result<SeatPick, String>>,
+    },
+    /// Is this worker at a usage limit, as far as its harness says?
+    AtLimit { pane: PaneId, ack: oneshot::Sender<bool> },
     /// Raise a needs-you item from a verb handler (D-380); the app logs it.
     RaiseNeedsYou { item: fleetor_core::needs_you::Item },
     /// The condition behind an open item went away without the operator.
@@ -320,6 +332,10 @@ impl Hub {
                 self.suspend_seat(from, pane, reason).await
             }
             Op::Seat { action: SeatAction::Resume { pane } } => self.resume_seat(from, pane).await,
+            Op::Seat { action: SeatAction::Limit { pane } } => self.seat_limit(pane).await,
+            Op::Seat { action: SeatAction::Move { pane, to, reason } } => {
+                self.move_seat(from, pane, to, reason).await
+            }
         }
     }
 
@@ -486,6 +502,76 @@ impl Hub {
             Ok(Err(why)) => error(why),
             Err(_) => error(APP_DROPPED.to_string()),
         }
+    }
+
+    /// `fleet seat move`: orch's or the operator's (D-508). The seat keeps its claims.
+    /// Nothing is typed into the new session, so it acts only on the next message (D-110).
+    async fn move_seat(
+        &self,
+        from: PaneId,
+        pane: PaneId,
+        to: SeatPick,
+        reason: String,
+    ) -> OpResult {
+        let error = |message: String| OpResult::Error { message };
+        if let Err(why) = seat_changer(from, pane, "moves") {
+            return error(why);
+        }
+        let reason = reason.trim().to_string();
+        if reason.is_empty() {
+            return error(format!("a move needs --reason \"<why {pane} goes on as {to}>\""));
+        }
+        if self.suspended().contains(&pane) {
+            let slot = pane.to_string().replace("worker-", "");
+            return error(format!("{pane} is suspended — `fleet seat resume {slot}` first"));
+        }
+        let handover = Box::new(Handover {
+            pane,
+            by: from,
+            reason: reason.clone(),
+            tasks: self.tasks.as_ref().map(|side| side.held(pane)).unwrap_or_default(),
+            messages: self.said(pane),
+            tree: String::new(),
+            session: Vec::new(),
+        });
+        let (ack, rx) = oneshot::channel();
+        let command = AppCommand::MoveSeat { pane, to: to.clone(), handover, ack };
+        if self.app.send(command).is_err() {
+            return error(APP_GONE.to_string());
+        }
+        let was = match rx.await {
+            Ok(Ok(was)) => was,
+            Ok(Err(why)) => return error(why),
+            Err(_) => return error(APP_DROPPED.to_string()),
+        };
+        if from == PaneId::Orch {
+            let item = moved_item(pane, &was, &to, &reason);
+            let _ = self.app.send(AppCommand::RaiseNeedsYou { item });
+        }
+        self.emit(FleetEvent::SeatMoved { pane, by: from, reason, from: was, to });
+        OpResult::Recorded { record_id: pane.to_string() }
+    }
+
+    /// Every message `pane` sent or was sent in this run, oldest first.
+    fn said(&self, pane: PaneId) -> Vec<Said> {
+        let log = self.store.events_since(0).unwrap_or_default();
+        log.into_iter()
+            .filter_map(|(_, event)| match event {
+                FleetEvent::Message { from, to, body, accepted: true, .. }
+                    if from == pane || to == pane =>
+                {
+                    Some(Said { from, to, body })
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Asked by `fleet send` after a message went out (D-508), never by the message path.
+    async fn seat_limit(&self, pane: PaneId) -> OpResult {
+        let (ack, rx) = oneshot::channel();
+        let sent = self.app.send(AppCommand::AtLimit { pane, ack }).is_ok();
+        OpResult::SeatLimit { at_limit: sent && rx.await.unwrap_or(false) }
     }
 
     fn suspended(&self) -> std::sync::MutexGuard<'_, HashSet<PaneId>> {
@@ -1075,13 +1161,7 @@ impl TaskSide {
     /// A release that cannot be written is left for orch to see on the board.
     fn release_claims(&self, from: PaneId, pane: PaneId, why: &str, place: &str) {
         let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
-        let Ok(board) = self.board() else { return };
-        let held = board.iter().filter(|r| {
-            r.block.kind != Kind::Goal
-                && matches!(r.status, TaskStatus::Planned | TaskStatus::InProgress)
-                && r.owned_by(pane, &self.ctx.lineage)
-        });
-        for record in held {
+        for record in self.held(pane) {
             let done = "see the chain and the branch at --where";
             let left = "the task's outcome, from where the branch stops";
             let place = record.receipt_place().unwrap_or_else(|| place.to_string());
@@ -1090,6 +1170,17 @@ impl TaskSide {
                 let _ = self.append(record.number, from, entry);
             }
         }
+    }
+
+    /// The open tasks `pane` holds.
+    fn held(&self, pane: PaneId) -> Vec<TaskRecord> {
+        let mut board = self.board().unwrap_or_default();
+        board.retain(|r| {
+            r.block.kind != Kind::Goal
+                && matches!(r.status, TaskStatus::Planned | TaskStatus::InProgress)
+                && r.owned_by(pane, &self.ctx.lineage)
+        });
+        board
     }
 
     fn board(&self) -> Result<Vec<TaskRecord>, String> {
@@ -1221,6 +1312,23 @@ fn seat_item(added: &[AddedSeat], asked_by: Option<PaneId>, reason: &str) -> Ite
         ask: None,
         choices: Vec::new(),
         link: Some(Link::Terminal { seat: first }),
+        raised_ms: 0,
+    }
+}
+
+fn moved_item(pane: PaneId, was: &SeatPick, to: &SeatPick, reason: &str) -> Item {
+    let name = |run: &SeatPick| match &run.model {
+        Some(model) => format!("{} · {model}", run.harness),
+        None => run.harness.clone(),
+    };
+    Item {
+        key: format!("moved:{pane}"),
+        kind: needs_you::Kind::Trigger,
+        seat: Some(pane),
+        text: format!("orch moved {pane} from {} to {}: {reason}", name(was), name(to)),
+        ask: None,
+        choices: Vec::new(),
+        link: Some(Link::Handover { seat: pane }),
         raised_ms: 0,
     }
 }
