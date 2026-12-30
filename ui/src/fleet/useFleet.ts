@@ -74,7 +74,7 @@ export interface FleetView {
   commands: CommandEvent[];
   /// Legacy run-log task events; only a reopened pre-D-100 run has any.
   tasks: TaskEvent[];
-  /// Seat, order and handoff events, unbounded: the Fleet view replays them (D-499).
+  /// Seat, order, ask and handoff events, unbounded: the Fleet view replays them (D-499).
   marks: FleetEvent[];
   /// Every chain entry in the task store being shown, oldest first.
   chain: ChainEvent[];
@@ -107,6 +107,15 @@ export interface FleetView {
   suspensions: Partial<Record<PaneId, Suspension>>;
   /// Seats let back up this run; each acts on its next message (D-110).
   resumed: PaneId[];
+  /// Workers moved in this run (D-508): what each last ran, when, and how many times.
+  moves: Partial<Record<PaneId, Move>>;
+}
+
+export interface Move {
+  /// `harness/model`, as it was.
+  from: string;
+  at?: number;
+  count: number;
 }
 
 export interface Suspension {
@@ -121,7 +130,7 @@ function asFailure(e: unknown): LaunchFailure {
 }
 
 const MAX_FEED = 300;
-const isMark = (e: FleetEvent) => e.type.startsWith("seat-") || e.type === "handoff" || (e.type as string).startsWith("order-");
+const isMark = (e: FleetEvent) => e.type.startsWith("seat-") || e.type.startsWith("ask-") || e.type === "handoff" || (e.type as string).startsWith("order-");
 
 export function useFleet(): FleetView {
   const [ready, setReady] = useState(false);
@@ -137,6 +146,7 @@ export function useFleet(): FleetView {
   const [suspended, setSuspended] = useState<PaneId[]>([]);
   const [suspensions, setSuspensions] = useState<Partial<Record<PaneId, Suspension>>>({});
   const [resumed, setResumed] = useState<PaneId[]>([]);
+  const [moves, setMoves] = useState<Partial<Record<PaneId, Move>>>({});
   const [configNonce, setConfigNonce] = useState(0);
   const listenerReady = useRef(false);
   const [listening, setListening] = useState(false);
@@ -198,6 +208,7 @@ export function useFleet(): FleetView {
     setAdded([]);
     setSuspended([]);
     setSuspensions({});
+    setMoves({});
     setResumed([]);
     resetTasks();
     onVerdictPassed();
@@ -232,7 +243,8 @@ export function useFleet(): FleetView {
 
   const take = useCallback((event: FleetEvent) => {
     lastRunSeq.current = Math.max(lastRunSeq.current, event.seq);
-    setFeed((f) => [event, ...f].slice(0, MAX_FEED));
+    // Plan usage changes with every turn and has its own readout.
+    if (event.type !== "plan-usage") setFeed((f) => [event, ...f].slice(0, MAX_FEED));
     if (isMessage(event)) setMessages((m) => [event, ...m]);
     if (isMark(event)) setMarks((m) => [...m, event]);
     if (isCommand(event)) setCommands((c) => [event, ...c]);
@@ -251,6 +263,10 @@ export function useFleet(): FleetView {
       setSuspended((s) => s.filter((p) => p !== event.pane));
       setSuspensions(({ [event.pane]: _gone, ...rest }) => rest);
       setResumed((r) => (r.includes(event.pane) ? r : [...r, event.pane]));
+    }
+    if (event.type === "seat-moved") {
+      const at = event.seq > bootSeq.current ? Date.now() : undefined;
+      setMoves((m) => ({ ...m, [event.pane]: { from: event.from, at, count: (m[event.pane]?.count ?? 0) + 1 } }));
     }
     if (event.type === "pane-state" && event.harness) {
       const { pane, harness, mark, model } = event;
@@ -375,5 +391,6 @@ export function useFleet(): FleetView {
     suspended,
     suspensions,
     resumed,
+    moves,
   };
 }

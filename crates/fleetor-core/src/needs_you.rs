@@ -38,6 +38,10 @@ pub enum Link {
         section: Option<String>,
     },
     Review,
+    /// The handover a moved worker started from (D-508).
+    Handover {
+        seat: PaneId,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

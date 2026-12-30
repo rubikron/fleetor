@@ -10,7 +10,7 @@
 // same lie as a delivery model that says "delivered" (L3).
 
 import { promptItems } from "../fleet/needsYou";
-import { isWorkerQuestion } from "../fleet/answers";
+import { isQuestion } from "../fleet/answers";
 import { OPERATOR, type MessageEvent } from "../fleet/types";
 import { QuestionAnswer } from "./QuestionAnswer";
 
@@ -26,7 +26,7 @@ const answerTo = (m: MessageEvent, all: MessageEvent[]) =>
   [...all].sort((a, b) => a.seq - b.seq).find((a) => a.seq > m.seq && a.from === OPERATOR && a.to === m.from && a.accepted);
 
 export function OperatorInbox({ messages, all = messages }: OperatorInboxProps) {
-  const open = new Map(promptItems(all).filter(isWorkerQuestion).map((i) => [i.key, i]));
+  const open = new Map(promptItems(all).filter(isQuestion).map((i) => [i.key, i]));
   return (
     <section className="inbox">
       <header className="inbox__head">

@@ -179,12 +179,6 @@
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-.order__limits {
-  margin-top: var(--space-2);
-  font-family: var(--mono);
-  font-size: 0.6667rem;
-  color: var(--fg-mute);
-}
 .order__nowrap {
   white-space: nowrap;
 }

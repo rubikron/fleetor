@@ -318,7 +318,7 @@ fn workers_are_set(current: &OrderView, next: &OrderBody) -> Result<(), String> 
         .into())
 }
 
-/// "The operator changed the purpose, blocks and limits."
+/// "The operator changed the purpose, blocks and check."
 fn change_note(
     now: &OrderBody,
     next: Option<&OrderBody>,
@@ -336,7 +336,6 @@ fn change_note(
         ("blocks", now.blocks != next.blocks),
         ("workers", now.workers != next.workers),
         ("predicted result", now.predicted != next.predicted),
-        ("limits", now.limits != next.limits),
         ("list of what needs you", now.triggers != next.triggers),
     ]
     .into_iter()

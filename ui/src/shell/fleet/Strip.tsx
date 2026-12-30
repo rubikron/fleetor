@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { QuestionAnswer } from "../../components/QuestionAnswer";
-import { isWorkerQuestion } from "../../fleet/answers";
+import { isQuestion } from "../../fleet/answers";
 import type { NeedsYouItem } from "../../fleet/needsYou";
 import type { MessageEvent } from "../../fleet/types";
 import type { ViewState } from "../../fleet/view/model";
@@ -31,7 +31,7 @@ const wordsOf = (item: NeedsYouItem, messages: MessageEvent[]) => {
 
 function needing(needs: NeedsProps, at: number, step: () => void): ReactNode {
   const { items, act, feedback, resolved, order } = needs;
-  const answered = resolved.find((r) => isWorkerQuestion(r.item) && !items.some((i) => i.key === r.item.key));
+  const answered = resolved.find((r) => isQuestion(r.item) && !items.some((i) => i.key === r.item.key));
   if (answered)
     return (
       <>
@@ -91,7 +91,7 @@ function needing(needs: NeedsProps, at: number, step: () => void): ReactNode {
           </button>
         )}
       </div>
-      {isWorkerQuestion(item) && <QuestionAnswer item={item} onAnswered={(a) => act.onAnswered?.(item, a)} />}
+      {isQuestion(item) && <QuestionAnswer item={item} onAnswered={(a) => act.onAnswered?.(item, a)} />}
     </>
   );
 }

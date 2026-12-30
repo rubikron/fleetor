@@ -72,6 +72,23 @@ fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writ
                 AppCommand::ResumeSeat { ack, .. } => {
                     let _ = ack.send(Ok(()));
                 }
+                AppCommand::MoveSeat { to, handover, ack, .. } => {
+                    let _ = ack.send(match to.harness.as_str() {
+                        "cursor" => Err("cursor is not a harness logged in here".into()),
+                        _ => Ok("codex/gpt-5".parse().unwrap()),
+                    });
+                    noted.lock().unwrap().push(handover.render());
+                }
+                AppCommand::Merge { pane, message, ack } => {
+                    noted.lock().unwrap().push(format!("merge {pane}: {message}"));
+                    let _ = ack.send(match pane {
+                        PaneId::Worker(3) => Err("fleet/x/worker-3 conflicts in a.rs".into()),
+                        _ => Ok("c0ffee1".into()),
+                    });
+                }
+                AppCommand::AtLimit { pane, ack } => {
+                    let _ = ack.send(pane == PaneId::Worker(2));
+                }
                 _ => {}
             }
         }
@@ -669,10 +686,10 @@ async fn a_release_hands_the_task_on_with_all_four_fields() {
     assert_eq!(fleet.asks.load(Ordering::Relaxed), 3, "orch hears the worker's three, not its own");
 }
 
-/// A release that trips the kill criterion raises `kill:<task>` once written; a
-/// refused one raises nothing, and taking the task up again withdraws it (D-330).
+/// A release that trips the kill criterion is orch's to re-plan: it hears so on its board
+/// line, and nothing asks the operator (D-515).
 #[tokio::test]
-async fn a_tripped_kill_criterion_needs_the_operator_until_the_task_is_taken_again() {
+async fn a_tripped_kill_criterion_goes_to_orch_and_not_to_the_operator() {
     let fleet = start_hub().await;
     let mut orch = pane(&fleet, PaneId::Orch).await;
     let mut worker = pane(&fleet, PaneId::Worker(2)).await;
@@ -687,19 +704,12 @@ async fn a_tripped_kill_criterion_needs_the_operator_until_the_task_is_taken_aga
         op
     };
 
-    refusal(worker.call(killed(None)).await.unwrap());
-    worker.call(release(task, "the parser", Some("fleet/worker-2 @ a1b2c3d"), None)).await.unwrap();
-    worker.call(set(task, TaskStatus::InProgress)).await.unwrap();
-    assert!(fleet.notes.lock().unwrap().is_empty(), "a refused or ordinary release raises nothing");
-
     worker.call(killed(Some("fleet/worker-2 @ a1b2c3d"))).await.unwrap();
-    worker.call(set(task, TaskStatus::InProgress)).await.unwrap();
-    let key = format!("kill:{task}");
-    assert_eq!(*fleet.notes.lock().unwrap(), vec![key.clone(), format!("-{key}")]);
-    assert!(
-        fleet.writes.lock().unwrap().iter().all(|(to, _)| *to == PaneId::Orch),
-        "a board change types into orch and nobody else (D-501)"
-    );
+    let writes = fleet.writes.lock().unwrap().clone();
+    let (to, line) = writes.last().expect("a line for the release");
+    assert_eq!(*to, PaneId::Orch);
+    assert!(line.contains("its kill criterion tripped"), "{line}");
+    assert!(fleet.notes.lock().unwrap().is_empty(), "nothing is raised for the operator");
 }
 
 fn receipt(task: u64, commit: &str) -> Op {
@@ -1030,4 +1040,101 @@ async fn a_suspended_seat_releases_its_claim_refuses_sends_and_resumes_silently(
     );
     let sent = orch.call(send("welcome back")).await.unwrap();
     assert!(matches!(sent, OpResult::Delivered { accepted: true, .. }), "{sent:?}");
+}
+
+/// D-508: a move keeps the claim, hands on the tasks and messages, types nothing, and is
+/// logged.
+#[tokio::test]
+async fn a_moved_seat_keeps_its_claim_and_its_next_session_gets_the_record() {
+    let fleet = start_hub().await;
+    let mut orch = pane(&fleet, PaneId::Orch).await;
+    let mut worker = pane(&fleet, PaneId::Worker(2)).await;
+    let mut other = pane(&fleet, PaneId::Worker(3)).await;
+    let goal = number(orch.call(open_goal("one grammar")).await.unwrap());
+    let task = number(orch.call(open_task("nested groups parse", Some(goal))).await.unwrap());
+    worker.call(take(task, &["src/parse.rs"])).await.unwrap();
+
+    let send = |text: &str| Op::Send { to: PaneId::Worker(2), text: text.into() };
+    orch.call(send("keep the old error text")).await.unwrap();
+    other.call(send("done with lex.rs")).await.unwrap();
+    for (n, at_limit) in [(2, true), (3, false)] {
+        let ask = Op::Seat { action: SeatAction::Limit { pane: PaneId::Worker(n) } };
+        assert_eq!(orch.call(ask).await.unwrap(), OpResult::SeatLimit { at_limit });
+    }
+    let writes = fleet.writes.lock().unwrap().len();
+
+    let go = |to: &str, reason: &str| Op::Seat {
+        action: SeatAction::Move {
+            pane: PaneId::Worker(2),
+            to: to.parse().unwrap(),
+            reason: reason.into(),
+        },
+    };
+    let why = refusal(other.call(go("claude-code/sonnet", "limit")).await.unwrap());
+    assert!(why.contains("only orch or the operator moves a seat"), "{why}");
+    let why = refusal(orch.call(go("claude-code/sonnet", " ")).await.unwrap());
+    assert!(why.contains("--reason"), "{why}");
+    let why = refusal(orch.call(go("cursor/x", "limit")).await.unwrap());
+    assert!(why.contains("not a harness"), "{why}");
+
+    let done = orch.call(go("claude-code/sonnet", "codex is used up")).await.unwrap();
+    assert_eq!(done, OpResult::Recorded { record_id: "worker-2".into() });
+    assert_eq!(fleet.writes.lock().unwrap().len(), writes, "a move types into nobody (D-110)");
+    let record = list(&mut orch).await.remove(1);
+    assert_eq!(record.status, TaskStatus::InProgress);
+    assert_eq!(record.owner.unwrap().pane, PaneId::Worker(2), "the claim stays");
+
+    let notes = fleet.notes.lock().unwrap().clone();
+    let [.., handover, item] = &notes[..] else { panic!("a handover, then an item: {notes:?}") };
+    assert_eq!(item, "moved:worker-2");
+    for say in ["nested groups parse", "src/parse.rs", "keep the old error text", "lex.rs"] {
+        assert!(handover.contains(say), "{say}\n{handover}");
+    }
+    let log = fleet.store.events_since(0).unwrap();
+    let moves: Vec<_> =
+        log.iter().filter(|(_, e)| matches!(e, FleetEvent::SeatMoved { .. })).collect();
+    let [(_, FleetEvent::SeatMoved { from, to, reason, .. })] = &moves[..] else {
+        panic!("one move is logged: {moves:?}")
+    };
+    assert_eq!(
+        (from.to_string(), to.to_string(), reason.as_str()),
+        ("codex/gpt-5".into(), "claude-code/sonnet".into(), "codex is used up")
+    );
+}
+
+/// `fleet merge` (D-512): a worker merges its own branch, orch the holder's; the task's
+/// chain and orch hear of it, and a refusal changes nothing.
+#[tokio::test]
+async fn a_worker_merges_its_own_work_and_orch_the_holders() {
+    let fleet = start_hub().await;
+    let mut orch = pane(&fleet, PaneId::Orch).await;
+    let mut two = pane(&fleet, PaneId::Worker(2)).await;
+    let mut three = pane(&fleet, PaneId::Worker(3)).await;
+    let task = number(orch.call(open_task("nested groups parse", None)).await.unwrap());
+
+    let why = refusal(orch.call(Op::Merge { task }).await.unwrap());
+    assert!(why.contains("no worker has taken"), "{why}");
+    let why = refusal(two.call(Op::Merge { task: 99 }).await.unwrap());
+    assert!(why.contains("no task 99"), "{why}");
+
+    two.call(take(task, &["src/parse.rs"])).await.unwrap();
+    fleet.writes.lock().unwrap().clear();
+    let merged = OpResult::Recorded { record_id: "c0ffee1".into() };
+    assert_eq!(two.call(Op::Merge { task }).await.unwrap(), merged);
+    let told = fleet.writes.lock().unwrap().clone();
+    let [(PaneId::Orch, line)] = &told[..] else { panic!("one line, to orch: {told:?}") };
+    assert!(line.contains("worker-2") && line.contains("nested groups parse as c0ffee1"), "{line}");
+
+    assert_eq!(orch.call(Op::Merge { task }).await.unwrap(), merged);
+    assert_eq!(fleet.writes.lock().unwrap().len(), 1, "orch is not told of its own merge");
+    let merges = fleet.notes.lock().unwrap().clone();
+    assert!(merges.iter().all(|m| m.starts_with("merge worker-2: task ")), "{merges:?}");
+    let chain = list(&mut orch).await.remove(0).chain;
+    let tagged =
+        |l: &&fleetor_core::task::ChainLine| format!("{:?}", l.entry).contains("integrated");
+    assert_eq!(chain.iter().filter(tagged).count(), 2);
+
+    let why = refusal(three.call(Op::Merge { task }).await.unwrap());
+    assert!(why.contains("conflicts in a.rs"), "{why}");
+    assert_eq!(fleet.writes.lock().unwrap().len(), 1, "a refused merge tells nobody");
 }

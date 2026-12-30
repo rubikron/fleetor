@@ -1,9 +1,9 @@
-// A typed answer to a worker's question (D-499): one draft per question, kept while
+// A typed answer to orch's ask (D-516) or a worker's question (D-499): one draft per question, kept while
 // views switch and events arrive, and sent only when the operator sends it (D-110).
 
 import { useSyncExternalStore } from "react";
-import { resolveNeedsYou, sendAsOperator } from "./api";
-import type { NeedsYouItem } from "./needsYou";
+import { answerAsk, resolveNeedsYou, sendAsOperator } from "./api";
+import { askNumber, type NeedsYouItem } from "./needsYou";
 
 export interface Answering {
   text: string;
@@ -34,19 +34,30 @@ export function useAnswering(key: string): Answering {
   );
 }
 
-/// A question a worker put to the operator, the only item a sentence can answer.
-export const isWorkerQuestion = (item: NeedsYouItem): boolean =>
-  !!item.seat?.startsWith("worker-") && (item.kind === "prompt" || item.key.startsWith("assumption:"));
+/// A question put to the operator, the only item a sentence can answer.
+export const isQuestion = (item: NeedsYouItem): boolean =>
+  askNumber(item) !== null || !!item.seat?.startsWith("worker-") && (item.kind === "prompt" || item.key.startsWith("assumption:"));
 
 /// A seat's next question keeps what was being typed to it.
-export const draftKey = (item: NeedsYouItem): string => (item.kind === "prompt" ? `seat:${item.seat}` : item.key);
+export const draftKey = (item: NeedsYouItem): string => (item.kind === "prompt" && askNumber(item) === null ? `seat:${item.seat}` : item.key);
 
-/// Send the typed words to the worker who asked; `true` once they are on their way.
+/// Send the typed words to the seat that asked; `true` once they are on their way.
 export async function sendAnswer(item: NeedsYouItem): Promise<string | null> {
   const key = draftKey(item);
   const { text, busy } = answerDraft(key);
   if (!text.trim() || busy || !item.seat) return null;
   put(key, { busy: true, error: null });
+  const ask = askNumber(item);
+  if (ask !== null) {
+    try {
+      await answerAsk(ask, text);
+    } catch (e) {
+      put(key, { busy: false, error: `Not sent: ${String(e)}` });
+      return null;
+    }
+    put(key, { text: "", busy: false });
+    return text;
+  }
   try {
     const sent = await sendAsOperator(item.seat, text);
     if (sent.outcome !== "accepted") {

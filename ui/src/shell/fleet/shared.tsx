@@ -25,19 +25,28 @@ export const talking = (st: ViewState, unit: number) => {
   return m && st.t - m.t <= 3 * unit ? m : null;
 };
 
-export function Said({ st, msg, cls, unit, quiet, empty, onPick }: {
+export function Said({ st, msg, cls, unit, quiet, empty, flip, onPick }: {
   st: ViewState;
   msg: ViewMsg | undefined;
   cls: string;
   unit: number;
   quiet?: boolean;
   empty: string;
+  /// Where it sits, for a message that fades in over the last one.
+  flip?: string;
   onPick: ViewProps["onPick"];
 }) {
-  if (!msg) return <p className={`fl-said ${cls} none`}>{empty}</p>;
+  const mark = flip && `${flip}-${msg?.id ?? "none"}`;
+  if (!msg)
+    return (
+      <p className={`fl-said ${cls} none`} data-flip={mark}>
+        {empty}
+      </p>
+    );
   return (
     <button
       type="button"
+      data-flip={mark}
       className={`fl-said ${cls}${st.t - msg.t <= 6 * unit ? "" : " old"}${quiet ? " fl-quiet" : ""}`}
       onClick={() => onPick("thread", msg.thread)}
     >

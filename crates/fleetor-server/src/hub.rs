@@ -28,13 +28,15 @@
 //! anywhere* — which is the one word `accepted` must never be stretched to
 //! cover (Tier 1.5).
 
+use crate::ask::AskSide;
 use crate::order::{OrderPaths, OrderSide};
 use anyhow::{Context, Result};
 use fleetor_core::command::Command;
 use fleetor_core::event::FleetEvent;
 use fleetor_core::handoff::Handoff;
+use fleetor_core::handover::{Handover, Said};
 use fleetor_core::message::Message;
-use fleetor_core::needs_you::{self, Choice, Item, Link};
+use fleetor_core::needs_you::{self, Item, Link};
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState};
 use fleetor_core::seats::{SeatOptions, SeatPick};
 use fleetor_core::task::{self, ChainEntry, Kind, TaskBlock, TaskRecord, TaskStatus};
@@ -76,6 +78,20 @@ pub enum AppCommand {
     SuspendSeat { pane: PaneId, ack: oneshot::Sender<Result<String, String>> },
     /// Let a suspended seat spawn again; the pane comes up when the UI mounts it.
     ResumeSeat { pane: PaneId, ack: oneshot::Sender<Result<(), String>> },
+    /// Go on with a worker at its limit as `to` (D-508): the app finishes and keeps the
+    /// handover, stops the old process, and the pane comes up when the UI mounts it.
+    /// Answers with what the seat ran before.
+    MoveSeat {
+        pane: PaneId,
+        to: SeatPick,
+        handover: Box<Handover>,
+        ack: oneshot::Sender<Result<SeatPick, String>>,
+    },
+    /// Merge `pane`'s branch into the fleet's integration branch (D-512). Answers with the
+    /// new commit, or why nothing changed.
+    Merge { pane: PaneId, message: String, ack: oneshot::Sender<Result<String, String>> },
+    /// Is this worker at a usage limit, as far as its harness says?
+    AtLimit { pane: PaneId, ack: oneshot::Sender<bool> },
     /// Raise a needs-you item from a verb handler (D-380); the app logs it.
     RaiseNeedsYou { item: fleetor_core::needs_you::Item },
     /// The condition behind an open item went away without the operator.
@@ -111,6 +127,12 @@ impl DeliveryResult {
     }
 }
 
+/// Workers settle questions in the fleet; only orch asks the operator (D-515).
+pub(crate) const ASK_THE_FLEET: &str =
+    "workers don't ask the operator. Ask the peer who knows with \
+     `fleet send <pane>`, or `fleet send orch` when it is about the goal; orch takes it to the \
+     operator if it puts the order at stake";
+
 /// Each of these becomes a sentence on the sending model's stderr, so each says
 /// what to do about it rather than only what went wrong.
 const APP_GONE: &str = "the fleet app is not accepting commands — its window may have closed";
@@ -138,11 +160,12 @@ impl HubState {
 /// The routing hub. Cheap to clone (everything shared behind `Arc`).
 pub struct Hub {
     state: Arc<HubState>,
-    store: Arc<dyn Store>,
+    pub(crate) store: Arc<dyn Store>,
     app: mpsc::UnboundedSender<AppCommand>,
     tasks: Option<TaskSide>,
     peers: OnceLock<PeerCheck>,
     order: OrderSide,
+    pub(crate) asks: AskSide,
 }
 
 /// Which pane a connecting process belongs to, by what the kernel says about it.
@@ -185,6 +208,7 @@ impl Hub {
             tasks: None,
             peers: OnceLock::new(),
             order: OrderSide::default(),
+            asks: AskSide::default(),
         })
     }
 
@@ -202,6 +226,7 @@ impl Hub {
             tasks: Some(TaskSide { store: tasks, ctx, write: Mutex::new(()) }),
             peers: OnceLock::new(),
             order: OrderSide::default(),
+            asks: AskSide::default(),
         })
     }
 
@@ -307,6 +332,8 @@ impl Hub {
                 self.handoff(from, built, evidence, open, goal)
             }
             Op::Order { action } => self.order(from, action).await,
+            Op::Ask { action } => self.ask(from, action).await,
+            Op::Merge { task } => self.merge(from, task).await,
             Op::Roster => self.roster().await,
             Op::Resolve { key, choice } => self.resolve(from, key, choice).await,
             Op::Seat { action: SeatAction::Add { seats, reason, asked_by } } => {
@@ -320,6 +347,10 @@ impl Hub {
                 self.suspend_seat(from, pane, reason).await
             }
             Op::Seat { action: SeatAction::Resume { pane } } => self.resume_seat(from, pane).await,
+            Op::Seat { action: SeatAction::Limit { pane } } => self.seat_limit(pane).await,
+            Op::Seat { action: SeatAction::Move { pane, to, reason } } => {
+                self.move_seat(from, pane, to, reason).await
+            }
         }
     }
 
@@ -488,6 +519,115 @@ impl Hub {
         }
     }
 
+    /// `fleet seat move`: orch's or the operator's (D-508). The seat keeps its claims.
+    /// Nothing is typed into the new session, so it acts only on the next message (D-110).
+    async fn move_seat(
+        &self,
+        from: PaneId,
+        pane: PaneId,
+        to: SeatPick,
+        reason: String,
+    ) -> OpResult {
+        let error = |message: String| OpResult::Error { message };
+        if let Err(why) = seat_changer(from, pane, "moves") {
+            return error(why);
+        }
+        let reason = reason.trim().to_string();
+        if reason.is_empty() {
+            return error(format!("a move needs --reason \"<why {pane} goes on as {to}>\""));
+        }
+        if self.suspended().contains(&pane) {
+            let slot = pane.to_string().replace("worker-", "");
+            return error(format!("{pane} is suspended — `fleet seat resume {slot}` first"));
+        }
+        let handover = Box::new(Handover {
+            pane,
+            by: from,
+            reason: reason.clone(),
+            tasks: self.tasks.as_ref().map(|side| side.held(pane)).unwrap_or_default(),
+            messages: self.said(pane),
+            tree: String::new(),
+            session: Vec::new(),
+        });
+        let (ack, rx) = oneshot::channel();
+        let command = AppCommand::MoveSeat { pane, to: to.clone(), handover, ack };
+        if self.app.send(command).is_err() {
+            return error(APP_GONE.to_string());
+        }
+        let was = match rx.await {
+            Ok(Ok(was)) => was,
+            Ok(Err(why)) => return error(why),
+            Err(_) => return error(APP_DROPPED.to_string()),
+        };
+        if from == PaneId::Orch {
+            let item = moved_item(pane, &was, &to, &reason);
+            let _ = self.app.send(AppCommand::RaiseNeedsYou { item });
+        }
+        self.emit(FleetEvent::SeatMoved { pane, by: from, reason, from: was, to });
+        OpResult::Recorded { record_id: pane.to_string() }
+    }
+
+    /// `fleet merge` (D-512): anyone's finished work reaches the fleet without waiting for
+    /// orch, which hears of each merge a worker makes.
+    async fn merge(&self, from: PaneId, task: u64) -> OpResult {
+        let error = |message: String| OpResult::Error { message };
+        let Some(record) = self.tasks.as_ref().and_then(|side| side.record(task)) else {
+            return error(format!("there is no task {task} on the board"));
+        };
+        let pane = match (from, &record.owner) {
+            (PaneId::Worker(_), _) => from,
+            (_, Some(owner)) if matches!(owner.pane, PaneId::Worker(_)) => owner.pane,
+            _ => return error(format!("no worker has taken {task} up, so it has no branch")),
+        };
+        let what = record.block.outcome.trim();
+        let (ack, rx) = oneshot::channel();
+        let message = format!("task {task}: {what}\n\n{pane}, merged by {from}");
+        if self.app.send(AppCommand::Merge { pane, message, ack }).is_err() {
+            return error(APP_GONE.to_string());
+        }
+        let commit = match rx.await {
+            Ok(Ok(commit)) => commit,
+            Ok(Err(why)) => return error(why),
+            Err(_) => return error(APP_DROPPED.to_string()),
+        };
+        let text = format!("merged {pane} as {commit}");
+        let tags = vec!["integrated".to_string()];
+        self.task(from, TaskAction::Comment { task, text, tags });
+        if from != PaneId::Orch {
+            self.tell_orch(from, format!("[board] merged {task} {what} as {commit}")).await;
+        }
+        OpResult::Recorded { record_id: commit }
+    }
+
+    pub(crate) fn known_task(&self, task: u64) -> Result<(), String> {
+        match self.tasks.as_ref().and_then(|side| side.record(task)) {
+            Some(_) => Ok(()),
+            None => Err(format!("there is no task {task} on the board")),
+        }
+    }
+
+    /// Every message `pane` sent or was sent in this run, oldest first.
+    fn said(&self, pane: PaneId) -> Vec<Said> {
+        let log = self.store.events_since(0).unwrap_or_default();
+        log.into_iter()
+            .filter_map(|(_, event)| match event {
+                FleetEvent::Message { from, to, body, accepted: true, .. }
+                    if from == pane || to == pane =>
+                {
+                    Some(Said { from, to, body })
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Asked by `fleet send` after a message went out (D-508), never by the message path.
+    async fn seat_limit(&self, pane: PaneId) -> OpResult {
+        let (ack, rx) = oneshot::channel();
+        let sent = self.app.send(AppCommand::AtLimit { pane, ack }).is_ok();
+        OpResult::SeatLimit { at_limit: sent && rx.await.unwrap_or(false) }
+    }
+
     fn suspended(&self) -> std::sync::MutexGuard<'_, HashSet<PaneId>> {
         self.state.suspended.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -583,25 +723,27 @@ impl Hub {
         };
         let record = record_id.parse().ok().and_then(|n| self.tasks.as_ref()?.record(n));
         if let Some(text) = record.and_then(|record| board_update(&action, &record)) {
-            let msg = Message::direct(from, PaneId::Orch, text);
-            let outcome = self.ask_app(PaneId::Orch, msg.framed()).await;
-            self.emit(msg.into_event(outcome.accepted, outcome.detail));
+            self.tell_orch(from, text).await;
         }
         result
+    }
+
+    /// One line to orch that nobody typed: a worker's board change (D-501), or a plan limit
+    /// (D-513). Logged like a message, never a reply target. Answers whether it arrived.
+    pub async fn tell_orch(&self, from: PaneId, text: String) -> bool {
+        let msg = Message::direct(from, PaneId::Orch, text);
+        let outcome = self.ask_app(PaneId::Orch, msg.framed()).await;
+        let accepted = outcome.accepted;
+        self.emit(msg.into_event(accepted, outcome.detail));
+        accepted
     }
 
     fn task(&self, from: PaneId, action: TaskAction) -> OpResult {
         let Some(side) = &self.tasks else {
             return OpResult::Error { message: NO_TASK_STORE.to_string() };
         };
-        let notice = side.notice(from, &action);
         match side.serve(from, action) {
-            Ok(result) => {
-                if let Some(command) = notice {
-                    let _ = self.app.send(command);
-                }
-                result
-            }
+            Ok(result) => result,
             Err(message) => OpResult::Error { message },
         }
     }
@@ -675,6 +817,10 @@ impl Hub {
         if from == to {
             return OpResult::Error { message: format!("{from} cannot message itself") };
         }
+        if to == PaneId::Operator && matches!(from, PaneId::Worker(_)) && !self.owes_operator(from)
+        {
+            return OpResult::Error { message: self.refuse_ask(from, text) };
+        }
         self.deliver(Message::direct(from, to, text)).await
     }
 
@@ -682,6 +828,22 @@ impl Hub {
     ///
     /// Targets come from the **app's** roster, not from config: a fan-out should
     /// reach the panes that exist, not the panes someone once declared.
+    /// Whether the operator wrote to `pane` itself and has had no answer yet.
+    fn owes_operator(&self, pane: PaneId) -> bool {
+        let log = self.store.events_since(0).unwrap_or_default();
+        log.iter()
+            .rev()
+            .find_map(|(_, event)| match event {
+                FleetEvent::Message { from, to, group: None, .. } => match (*from, *to) {
+                    (PaneId::Operator, to) if to == pane => Some(true),
+                    (from, PaneId::Operator) if from == pane => Some(false),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .unwrap_or(false)
+    }
+
     async fn broadcast(&self, from: PaneId, text: String) -> OpResult {
         let targets: Vec<PaneId> = match self.app_roster().await {
             Ok(panes) => {
@@ -782,7 +944,7 @@ impl Hub {
     /// byte-for-byte what it was for pane↔pane traffic, and
     /// `crates/fleetor-server/tests/pane_messaging.rs` pins that a pane→pane
     /// send is unchanged in the presence of the new name.
-    async fn deliver(&self, msg: Message) -> OpResult {
+    pub(crate) async fn deliver(&self, msg: Message) -> OpResult {
         if !msg.to.has_pty() {
             return self.record(msg);
         }
@@ -899,7 +1061,7 @@ impl Hub {
     /// the message itself has already been delivered or refused, and failing the
     /// caller's send over a logging problem would make it resend something that
     /// already arrived.
-    fn emit(&self, event: FleetEvent) {
+    pub(crate) fn emit(&self, event: FleetEvent) {
         if let Err(e) = self.store.append_event(&event) {
             eprintln!("hub: could not append {}: {e}", event.kind());
         }
@@ -907,28 +1069,6 @@ impl Hub {
 }
 
 impl TaskSide {
-    /// The needs-you change `action` makes once written (D-330): a release whose
-    /// kill criterion tripped raises `kill:<task>`; taking that task up again
-    /// withdraws it.
-    fn notice(&self, from: PaneId, action: &TaskAction) -> Option<AppCommand> {
-        let task = match action {
-            TaskAction::Release { task, why, killed: true, .. } => {
-                return Some(AppCommand::RaiseNeedsYou { item: kill_item(from, *task, why) });
-            }
-            TaskAction::Take { task, .. } => *task,
-            TaskAction::Update { task, status: TaskStatus::InProgress, .. } => *task,
-            _ => return None,
-        };
-        let board = self.board().ok()?;
-        let killed =
-            find(&board, task).ok()?.chain.iter().rev().find_map(|line| match &line.entry {
-                ChainEntry::Released { killed, .. } => Some(*killed),
-                ChainEntry::TakenUp { .. } => Some(false),
-                _ => None,
-            })?;
-        killed.then(|| AppCommand::WithdrawNeedsYou { key: format!("kill:{task}") })
-    }
-
     fn serve(&self, from: PaneId, action: TaskAction) -> Result<OpResult, String> {
         match action {
             TaskAction::Post {
@@ -1075,13 +1215,7 @@ impl TaskSide {
     /// A release that cannot be written is left for orch to see on the board.
     fn release_claims(&self, from: PaneId, pane: PaneId, why: &str, place: &str) {
         let _writing = self.write.lock().unwrap_or_else(|e| e.into_inner());
-        let Ok(board) = self.board() else { return };
-        let held = board.iter().filter(|r| {
-            r.block.kind != Kind::Goal
-                && matches!(r.status, TaskStatus::Planned | TaskStatus::InProgress)
-                && r.owned_by(pane, &self.ctx.lineage)
-        });
-        for record in held {
+        for record in self.held(pane) {
             let done = "see the chain and the branch at --where";
             let left = "the task's outcome, from where the branch stops";
             let place = record.receipt_place().unwrap_or_else(|| place.to_string());
@@ -1090,6 +1224,17 @@ impl TaskSide {
                 let _ = self.append(record.number, from, entry);
             }
         }
+    }
+
+    /// The open tasks `pane` holds.
+    fn held(&self, pane: PaneId) -> Vec<TaskRecord> {
+        let mut board = self.board().unwrap_or_default();
+        board.retain(|r| {
+            r.block.kind != Kind::Goal
+                && matches!(r.status, TaskStatus::Planned | TaskStatus::InProgress)
+                && r.owned_by(pane, &self.ctx.lineage)
+        });
+        board
     }
 
     fn board(&self) -> Result<Vec<TaskRecord>, String> {
@@ -1161,29 +1306,6 @@ fn board_update(action: &TaskAction, record: &TaskRecord) -> Option<String> {
     Some(format!("[board] {text}"))
 }
 
-fn kill_item(from: PaneId, task: u64, why: &str) -> Item {
-    let why = why.trim();
-    Item {
-        key: format!("kill:{task}"),
-        kind: needs_you::Kind::Trigger,
-        seat: Some(from),
-        text: format!("{from} dropped task {task}: its kill criterion tripped — {why}"),
-        ask: None,
-        choices: vec![
-            Choice {
-                id: "replan".into(),
-                label: "Ask orch to re-plan".into(),
-                draft: Some(format!(
-                    "Task {task} hit its kill criterion ({why}). How do we re-plan it?"
-                )),
-            },
-            Choice { id: "ok".into(), label: "Got it".into(), draft: None },
-        ],
-        link: Some(Link::Task { number: task }),
-        raised_ms: 0,
-    }
-}
-
 /// Who may suspend or resume `pane`: orch or the operator, and only a worker seat.
 fn seat_changer(from: PaneId, pane: PaneId, verb: &str) -> Result<(), String> {
     if !matches!(from, PaneId::Orch | PaneId::Operator) {
@@ -1221,6 +1343,23 @@ fn seat_item(added: &[AddedSeat], asked_by: Option<PaneId>, reason: &str) -> Ite
         ask: None,
         choices: Vec::new(),
         link: Some(Link::Terminal { seat: first }),
+        raised_ms: 0,
+    }
+}
+
+fn moved_item(pane: PaneId, was: &SeatPick, to: &SeatPick, reason: &str) -> Item {
+    let name = |run: &SeatPick| match &run.model {
+        Some(model) => format!("{} · {model}", run.harness),
+        None => run.harness.clone(),
+    };
+    Item {
+        key: format!("moved:{pane}"),
+        kind: needs_you::Kind::Trigger,
+        seat: Some(pane),
+        text: format!("orch moved {pane} from {} to {}: {reason}", name(was), name(to)),
+        ask: None,
+        choices: Vec::new(),
+        link: Some(Link::Handover { seat: pane }),
         raised_ms: 0,
     }
 }

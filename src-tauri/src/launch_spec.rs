@@ -15,8 +15,6 @@ use crate::fleet::{self, FleetSeats, GateHold, SeatChoice};
 pub struct LaunchSpec {
     pub target: String,
     pub seats: FleetSeats,
-    /// The run's limits (D-363); the first screen's defaults when absent.
-    pub limits: Option<crate::limits::Limits>,
 }
 
 /// What the UI launches at boot: a fresh fleet, or a reopen of an archived run
@@ -58,9 +56,6 @@ pub fn apply_file(path: &Path, gate: &GateHold) -> Result<Pending, String> {
     }
     let spec = parse(&text)?;
     fleet::set_seats(gate, spec.seats)?;
-    if let Some(limits) = spec.limits {
-        fleet::set_gate_limits(gate, limits)?;
-    }
     gate.mark_from_spec();
     fleet::set_target(gate, &spec.target).map_err(|e| format!("`target`: {e}"))?;
     Ok(Pending::Fresh)
@@ -83,7 +78,7 @@ fn reopen_id(text: &str) -> Result<Option<String>, String> {
 pub fn parse(text: &str) -> Result<LaunchSpec, String> {
     let value: Value = serde_json::from_str(text).map_err(|e| format!("not valid JSON: {e}"))?;
     let top = value.as_object().ok_or("the spec must be a JSON object")?;
-    only_keys(top, &["target", "orch", "workers", "limits"], "the spec")?;
+    only_keys(top, &["target", "orch", "workers"], "the spec")?;
 
     let target = match field(top, "target", "the spec")? {
         Value::String(s) if !s.trim().is_empty() => s.clone(),
@@ -103,14 +98,7 @@ pub fn parse(text: &str) -> Result<LaunchSpec, String> {
             other => seat(other, &format!("`workers[{at}]`")).map(Some),
         })
         .collect::<Result<Vec<_>, String>>()?;
-    let limits = match top.get("limits") {
-        None => None,
-        Some(value) => Some(
-            serde_json::from_value::<crate::limits::Limits>(value.clone())
-                .map_err(|e| format!("`limits`: {e}"))?,
-        ),
-    };
-    Ok(LaunchSpec { target, seats: FleetSeats { orch, workers }, limits })
+    Ok(LaunchSpec { target, seats: FleetSeats { orch, workers } })
 }
 
 fn seat(value: &Value, what: &str) -> Result<SeatChoice, String> {
@@ -191,17 +179,6 @@ mod tests {
     }
 
     #[test]
-    fn a_spec_may_set_the_runs_limits() {
-        assert_eq!(validated(GOOD).unwrap().limits, None);
-        let text = GOOD.replace(
-            "\"target\":",
-            "\"limits\": { \"spend_usd\": null, \"time_min\": 0, \"attempts\": 3 },\n        \"target\":",
-        );
-        let limits = validated(&text).unwrap().limits.expect("limits");
-        assert_eq!((limits.spend_usd, limits.time_min, limits.attempts), (None, Some(0), Some(3)));
-    }
-
-    #[test]
     fn a_malformed_spec_names_what_is_wrong() {
         let cases = [
             (GOOD.replace("\"codex\"", "\"vim\""), "`vim` is not a harness"),
@@ -226,9 +203,9 @@ mod tests {
             (
                 GOOD.replace(
                     "\"target\":",
-                    "\"limits\": { \"spend_usd\": \"a lot\" },\n        \"target\":",
+                    "\"limits\": { \"attempts\": 3 },\n        \"target\":",
                 ),
-                "`limits`",
+                "unknown field `limits`",
             ),
             ("{".into(), "not valid JSON"),
         ];

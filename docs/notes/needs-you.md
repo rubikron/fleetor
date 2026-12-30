@@ -8,7 +8,7 @@ A needs-you item is something waiting on the operator. The overview's needs-you 
 interface NeedsYouItem {
   key: string;                 // stable identity: raising the same key again updates the open item
   kind: "trigger" | "limit" | "pane" | "prompt";
-  seat: PaneId | null;         // the seat it concerns; null when fleet-wide (a spend limit)
+  seat: PaneId | null;         // the seat it concerns; null when fleet-wide (a plan limit)
   text: string;                // one line: what happened
   ask: string | null;          // the decision asked, when it is not obvious from the choices
   choices: Choice[];           // empty means one implicit "Got it"
@@ -19,7 +19,7 @@ interface NeedsYouItem {
 
 interface Choice {
   id: string;                  // what the producer receives on resolve
-  label: string;               // button text, e.g. "Raise to $60"
+  label: string;               // button text, e.g. "Allow 3 more"
   draft?: string;              // pre-filled into the orch composer when picked; never sent by the app
 }
 
@@ -37,10 +37,10 @@ The Rust struct mirrors this with serde (`snake_case`, `kind` and `link.to` as t
 | kind | producer | key | source |
 |---|---|---|---|
 | `pane` | S5, from `fleet_attention` | `pane:<seat>` | derived: open while the seat is rate-limited, waiting for permission (D-453), errored or exited |
-| `prompt` | S5, from the message log | `prompt:<seq>` | derived: a seat wrote to the operator and the operator has not written to that seat since |
+| `prompt` | the run's log | `ask:<n>` | derived: orch's numbered ask (D-516), open until the operator answers or dismisses it or orch closes it |
+| `prompt` | S5, from the message log | `prompt:<seq>` | derived: a worker's follow-up question to the operator, with no answer since. Orch's messages raise nothing |
 | `trigger` | S3 | `amend:<n>`, `assumption:<id>` | logged |
-| `trigger` | S2 | `kill:<task>`, `seat:<pane>` | logged |
-| `limit` | S4 | `limit:spend`, `limit:time`, `limit:attempts:<block>` | logged |
+| `trigger` | S2 | `seat:<pane>` | logged |
 | `limit` | S5, from `fleet_plan_usage` | `plan:<harness>` | derived: open while the harness reports its plan limit reached (D-385) |
 
 A new producer picks a key prefix not in this table and adds a row in its PR.
@@ -53,7 +53,7 @@ Logged items live in `needs-you.jsonl` beside `attention.jsonl` in the live run'
 
 ```json
 {"event":"raised","at":1735000000000,"item":{...NeedsYouItem}}
-{"event":"resolved","at":1735000000500,"key":"limit:spend","choice":"raise-60","note":null}
+{"event":"resolved","at":1735000000500,"key":"amend:2","choice":"accept","note":null}
 {"event":"withdrawn","at":1735000000900,"key":"amend:3"}
 ```
 
@@ -63,7 +63,7 @@ Logged items live in `needs-you.jsonl` beside `attention.jsonl` in the live run'
 
 The item type is `fleetor_core::needs_you::Item`, shared by both sides.
 
-App side (`src-tauri/src/needs_you.rs`), for producers in the shell such as S4's limits:
+App side (`src-tauri/src/needs_you.rs`), for producers in the shell:
 
 ```rust
 needs_you::raise(item: Item) -> Result<(), String>
@@ -71,10 +71,10 @@ needs_you::withdraw(key: &str) -> Result<(), String>
 needs_you::on_resolved(prefix: &'static str, handler: fn(&Resolution))
 ```
 
-Hub side (`fleetor-server`), for producers inside a verb handler such as S2's `kill:` and S3's `amend:`: send `AppCommand::RaiseNeedsYou { item }` or `AppCommand::WithdrawNeedsYou { key }`; the app answers by calling `raise` or `withdraw`. The hub crate cannot call the app crate, which is why this goes through `AppCommand` like `Deliver` does.
+Hub side (`fleetor-server`), for producers inside a verb handler such as S3's `amend:`: send `AppCommand::RaiseNeedsYou { item }` or `AppCommand::WithdrawNeedsYou { key }`; the app answers by calling `raise` or `withdraw`. The hub crate cannot call the app crate, which is why this goes through `AppCommand` like `Deliver` does.
 
 - `raise` writes the line, then emits the `needs-you` event (the log records outcomes, Tier 1.6). Raising an open key replaces its text and choices without a second item.
-- `on_resolved` registers a handler for a key prefix (`"limit:"`). The handler applies the effect: S4 raises the cap, S3 accepts the amendment. Register at startup. A prefix with no handler is acknowledge-only.
+- `on_resolved` registers a handler for a key prefix (`"amend:"`). The handler applies the effect: S3 accepts the amendment. Register at startup. A prefix with no handler is acknowledge-only.
 - Agents have no verb that raises an item directly; items come from conditions a producer detects.
 
 ### Operator side
@@ -85,7 +85,7 @@ Hub side (`fleetor-server`), for producers inside a verb handler such as S2's `k
 
 ## Derived items
 
-Derived items are computed in the UI and never written: `pane` items come from the attention poll, `prompt` items from the message log. They clear when their condition does. Their actions are fixed: `pane` offers Open terminal (and Restart when exited); `prompt` offers Reply, which targets the composer at that seat.
+Derived items are computed in the UI and never written: `pane` items come from the attention poll, `prompt` items from the run's asks and messages. They clear when their condition does. Their actions are fixed: `pane` offers Open terminal (and Restart when exited); `prompt` offers Reply, which targets the composer at that seat; an ask offers its options and a field, which answer by number through `fleet_ask`.
 
 ## Rendering
 

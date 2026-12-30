@@ -354,8 +354,6 @@ del { color: var(--fg-mute); }
 .board .bad { color: var(--error); }
 .board tr.ny td:first-child { box-shadow: inset 2px 0 0 var(--needs-you); padding-left: 12px; }
 .board tr.pend td { color: var(--fg-mute); }
-.limitline { font: 11.5px var(--mono); color: var(--fg-mute); white-space: nowrap; }
-.limitline b { color: var(--fg); font-weight: 500; }
 .spine .p { font-weight: 600; font-size: 13.5px; padding: 2px 8px 2px; }
 .spine .e { font-size: 12.5px; color: var(--fg-dim); margin: 0 8px 6px; }
 .spine .b { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; padding: 6px 8px; border-top: 1px solid var(--border); font-size: 13px; }
@@ -451,7 +449,6 @@ del { color: var(--fg-mute); }
 .wboard .bad { color: var(--error); }
 .wboard td.mono { white-space: nowrap; font-size: 12px; }
 .tabs { overflow-x: auto; scrollbar-width: none; }
-.right .top .limitline { margin-left: 8px; }
 /* neutral dark shades; a muted accent used sparingly */
 :root {
   --canvas: #151110; --panel: #1b1917; --raised: #272523; --field: #201e1c; --chip: #262221; --bubble: #282423;
@@ -608,7 +605,6 @@ function composer(seat, opts = {}) {
 
 const head = (title, meta, right = '') => `<div class="top"><span class="title">${title}</span><span class="mono mute" style="font-size:12px">${meta}</span><span class="grow"></span>${right}<button class="ghost" data-act="rp" title="Hide panel">${I.panel}</button></div>`;
 const GOAL = 'CSV export for reports';
-const LIMITS = '<span class="limitline">spend <b>$11.40</b>/$25 · time <b>50 m</b>/4 h · attempts <b>1</b>/3</span>';
 
 function centre(s, st) {
   if (s === 'first') return head('', '') + `<div class="tabs"></div><div class="empty"><div><p>No fleet yet.</p></div></div>`;
@@ -738,8 +734,7 @@ function centre(s, st) {
 
 function rightTop(s, st) {
   const status = s === 'first' ? '<span class="mute">Not started</span>' : (s === 'home' && st !== 'running') || s === 'review' ? '<span class="mute">Ended</span>' : s === 'idea' ? (st === 'amend' ? '<span class="ny">1 needs you</span>' : `<span class="dim">${{ mine: 'Building', shelved: 'Shelved' }[st] || 'Drafting the order'}</span>`) : `<span class="ny">${st === 'permission' ? 3 : 2} need you</span>`;
-  const lim = ['run', 'seat', 'idea'].includes(s) ? LIMITS : '';
-  return status + '<span class="grow"></span>' + lim;
+  return status + '<span class="grow"></span>';
 }
 
 const TABS = (ny) => [['Overview', ny, 'ny'], ['Work'], ['Order'], ['Files'], ['Landing']];
@@ -761,7 +756,6 @@ function orderPage(st) {
     <h4>Approach</h4><p>Build the CSV in the browser from the rows ReportTable already holds${st === 'both' ? `, in chunks${cur}` : st === 'mine' ? `, one sheet per report${cur}` : ''}.</p>
     <h4>${st === 'unread' ? `## Block${cur}` : 'Blocks'}</h4><ol><li>ReportTable exposes its visible rows<ul><li>Check: <code>cargo test limit</code></li></ul></li><li>Export CSV downloads the visible rows<ul><li>Check: <code>npm test -- reports/export</code></li><li>Kill: still failing after two attempts</li></ul></li></ol>
     <h4>Predicted result</h4><p>Two blocks land in about an hour.</p>
-    <h4>Limits</h4><ul><li>Spend: $25</li><li>Time: 240 min</li><li>Attempts: 3 per block</li></ul>
     <h4>What needs you</h4><ul><li>${empty('When to stop and ask you')}</li></ul>
   </div>`;
 }
@@ -794,7 +788,7 @@ function amendPanel() {
     <div class="pbody"><div class="amend"><div class="h"><b>Amendment 1 · needs you</b> <span class="mute">from orch</span><span class="mono mute" style="float:right">worker-1</span></div><div style="margin:4px 0 8px">An empty table crashes the export; add a block for it.</div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn">Reject</button><button class="btn light">Accept</button></div></div>
       <div class="os"><div class="olbl">Approach <span class="ins" style="margin-left:6px">A1</span></div><del>Build the CSV in the browser.</del> Build the CSV in the browser; an empty table exports a header row, not an error.</div>
       <div class="os"><div class="olbl">Blocks <span class="ins" style="margin-left:6px">A1</span></div><table class="md"><tr><th>Outcome</th><th>Check</th></tr><tr><td>ReportTable exposes its visible rows</td><td><code>cargo test limit</code></td></tr><tr><td>Export CSV downloads the visible rows<span class="s">kill: still failing after two attempts</span></td><td><code>npm test -- reports/export</code></td></tr><tr><td>An empty table exports a header row <span class="ins">new</span></td><td><code>npm test -- empty-table</code></td></tr></table></div>
-      <div class="os small">Unchanged: intent, check, situation, predicted result and limits.</div>
+      <div class="os small">Unchanged: intent, check, situation and predicted result.</div>
     </div>`;
 }
 
@@ -936,8 +930,6 @@ function modal(s, st) {
         <div class="seatpick"><span class="mono">worker-3</span><span class="sel">${I.hoc}opencode · deepseek-v3.2 ${I.chev}</span><span class="small">offline at launch</span></div></div>
       <div><div class="lbl">Network for workers</div><div class="small" style="color:var(--fg-dim)">Package registries and each harness's API (13 hosts), plus docs.rs.</div>
         <div style="display:flex;gap:8px;margin-top:8px"><span class="field mute" style="max-width:240px">host, e.g. localhost:5432</span><button class="btn">${I.plus}Add host</button></div></div>
-      <div><div class="lbl">Limits for this run</div><div class="lim"><span>spend $</span><span class="field">25</span><span>time h</span><span class="field mute">none</span><span>failed attempts per task</span><span class="field">3</span></div>
-        <div class="small" style="margin-top:6px">A breach pauses every pane at its next tool call and asks you.</div></div>
       <div><button class="btn">Re-check logins</button></div></div>` : ''}
     ${st === 'ready' || adv ? '<div class="awedge" style="margin-top:16px">This folder has 2 uncommitted changes. The fleet starts from your last commit <code>a1b2c3d</code>; your edits stay here.</div>' : ''}
     ${st === 'part' ? `<div class="awedge" style="margin-top:16px"><code>apps/web</code> is part of the ledgerline repository, so the fleet works on all of it.</div>` : ''}

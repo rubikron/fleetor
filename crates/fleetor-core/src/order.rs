@@ -27,8 +27,6 @@ pub struct OrderBody {
     pub workers: Vec<PlannedSeat>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub predicted: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub limits: Option<Limits>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub triggers: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -59,17 +57,6 @@ pub struct Block {
     pub check: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kill: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Limits {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub spend_usd: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub time_min: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub attempts: Option<u32>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -196,7 +183,6 @@ struct Header {
     blocks: Vec<Block>,
     #[serde(default)]
     workers: Vec<PlannedSeat>,
-    limits: Option<Limits>,
     // `fleet order show` prints these, so a round-tripped draft may carry them.
     #[serde(default, rename = "standing_orders")]
     _standing_orders: IgnoredAny,
@@ -251,11 +237,6 @@ pub fn parse_draft(text: &str) -> Result<ParsedDraft, String> {
     let check = clean(header.check).ok_or(NO_CHECK)?;
     let [situation, approach, predicted] = sections(&lines[close + 1..])?;
 
-    let limits = header.limits.filter(|l| *l != Limits::default());
-    if limits.as_ref().and_then(|l| l.spend_usd).is_some_and(|v| !v.is_finite()) {
-        return Err("limits.spend_usd must be a finite number".to_string());
-    }
-
     let body = OrderBody {
         check: Some(check),
         situation,
@@ -287,7 +268,6 @@ pub fn parse_draft(text: &str) -> Result<ParsedDraft, String> {
             .map(|w| PlannedSeat { why: w.why.and_then(|w| one_line(&w)), ..w })
             .collect(),
         predicted,
-        limits,
         triggers: header.triggers.into_iter().filter_map(required).collect(),
         suggested_end_state: header.suggest.and_then(|s| clean(s.end_state)),
     };
@@ -469,18 +449,6 @@ pub fn render(view: &OrderView) -> String {
         field(&mut out, "run", Some(&w.run.to_string()));
         field(&mut out, "why", w.why.as_deref());
     }
-    if let Some(limits) = &body.limits {
-        out.push_str("\n[limits]\n");
-        if let Some(v) = limits.spend_usd {
-            out.push_str(&format!("spend_usd = {v:?}\n"));
-        }
-        if let Some(v) = limits.time_min {
-            out.push_str(&format!("time_min = {v}\n"));
-        }
-        if let Some(v) = limits.attempts {
-            out.push_str(&format!("attempts = {v}\n"));
-        }
-    }
     for s in &view.standing_orders {
         out.push_str("\n[[standing_orders]]\n");
         field(&mut out, "text", Some(&s.text));
@@ -547,10 +515,6 @@ outcome = "Export CSV downloads the visible rows."
 check   = "npm test -- reports/export"
 kill    = "Still failing after two attempts: stop and report."
 
-[limits]
-spend_usd = 15
-time_min  = 90
-attempts  = 3
 +++
 
 ## Situation
@@ -633,10 +597,6 @@ two attempts.
         assert!(body.assumptions[1].check.is_none());
         assert_eq!(body.blocks.len(), 2);
         assert!(body.blocks[1].kill.is_some());
-        assert_eq!(
-            body.limits,
-            Some(Limits { spend_usd: Some(15.0), time_min: Some(90), attempts: Some(3) })
-        );
         assert!(body.situation.unwrap().starts_with("Scouts found"));
         assert!(body.approach.unwrap().contains("- Considered:"));
         assert!(body.predicted.unwrap().ends_with("two attempts."));
@@ -646,11 +606,19 @@ two attempts.
     fn blank_values_are_dropped() {
         let body = parse_draft(
             "\n\n+++\ncheck = \"x\"\ntriggers = [\" \"]\n[[blocks]]\noutcome = \"\"\n\
-             [limits]\n+++\n## situation\n\n",
+             +++\n## situation\n\n",
         )
         .unwrap()
         .body;
         assert_eq!(body, OrderBody { check: Some("x".into()), ..OrderBody::default() });
+    }
+
+    #[test]
+    fn an_order_logged_with_limits_still_reads() {
+        let logged = r#"{"check":"x","limits":{"spend_usd":25.0,"time_min":90,"attempts":3}}"#;
+        let body = serde_json::from_str::<OrderBody>(logged).unwrap();
+        assert_eq!(body, OrderBody { check: Some("x".into()), ..OrderBody::default() });
+        assert!(err("+++\ncheck = \"x\"\n[limits]\nattempts = 5\n+++\n").contains("limits"));
     }
 
     #[test]
@@ -706,7 +674,6 @@ two attempts.
         view.intent.end_state = None;
         view.body.suggested_end_state = Some("done".into());
         view.body.options = vec![ApproachOption { text: "client".into(), chosen: true }];
-        view.body.limits = Some(Limits { spend_usd: Some(2.5), ..Limits::default() });
         view.standing_orders =
             vec![StandingOrder { text: "s".into(), check: None, from_run: Some("r1".into()) }];
         view.amendments = vec![Amendment {

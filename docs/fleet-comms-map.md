@@ -123,7 +123,7 @@ There is no `tasks` table. The board is `task::board(events_since(0))` — the s
 The human is a `PaneId` like any other name (`"operator"`), and exactly one thing is true of them that is not true of a pane: **there is no pty.** Every asymmetry falls out of that one fact via `PaneId::has_pty()`, not out of a flag.
 
 ```
-worker-2 ──▶ fleet send operator ──▶ hub ──▶ Store::append_event ──▶ (bus) ──▶ inbox
+orch     ──▶ fleet send operator ──▶ hub ──▶ Store::append_event ──▶ (bus) ──▶ inbox
                                        └──▶ "recorded msg-…"  (exit 0)
 
 operator ──▶ composer ──▶ Hub::handle ──▶ (the path in §1, unmodified) ──▶ pty
@@ -131,6 +131,8 @@ operator ──▶ composer ──▶ Hub::handle ──▶ (the path in §1, un
 ```
 
 **Inbound is the only new arm on the message path.** `Hub::deliver` opens with `if !msg.to.has_pty() { return self.record(msg) }`; everything below it — framing, ack, ordering, reply target, log entry — is what it was for pane↔pane traffic. `Hub::record` is not `async` and never touches `self.app`, the same signature-level tell `Hub::task` carries.
+
+**Only orch asks** (D-515). `Hub::send` refuses a worker's message to the operator before the path starts, unless the operator's last direct message to that worker is still unanswered. Either way the refusal is logged as `ask-refused`; `fleet ask` is refused the same way (§3g).
 
 **Outbound is not a new arm at all.** The UI's composer calls `Hub::handle(PaneId::Operator, op)` in-process — the identical function `serve_conn` calls after reading a `Hello`, with only the socket missing — so the operator's `send`/`broadcast`/`reply` are the fleet's own three verbs rather than a fourth thing.
 
@@ -153,6 +155,8 @@ What the operator is not: spawnable (`spawn_pane` refuses by name), killable, a 
 ## 3c′. `fleet seat add` — a seat, not a message (WP-40, D-247)
 
 `fleet seat add --reason "…"` is orch's alone; the hub refuses anyone else before the app hears of it. Each `--seat harness/model` is one worker (D-507). The hub sends `AppCommand::AddSeats`; the app checks every pick against what this machine can run, then appends the next slots to the running fleet's seats (no cap, D-498), or refuses them all. Only then does the hub log one `seat-added` per worker, raise one needs-you item for the batch, `seat:<first pane>` (D-330), and answer `recorded worker-5 worker-6` — `recorded`, because no terminal was written to. With no `--seat`, the app picks one with D-248's `pick_seat` over what the gate read at launch, so the add never reads the Scoreboard on the delivery loop (D-331). The pane's pty starts when the UI mounts it, through `spawn_pane` like every other seat, so it gets its brief and nothing else until orch messages it (D-110). Nothing on the message path reads a seat event back.
+
+`fleet seat move 2 --to harness/model --reason "…"` is orch's and the operator's (D-508, D-509). The hub collects the worker's open tasks and its messages and sends `AppCommand::MoveSeat`. The app refuses unless the worker is at its usage limit and the target can run. It adds what git and the old transcript say, writes `handover-<n>.md` in the seat's config dir, and only then stops the process. The hub logs `seat-moved` and, for orch's move, raises `moved:<pane>`. The UI remounts the pane, `spawn_pane` starts the new session with the handover in its brief, and it waits for a message (D-110). Whether a worker is at its limit is asked by the `fleet` command after orch's send, as an op of its own, never by the send.
 
 ## 3d. `fleet done` — the receipt (WP-06, D-321)
 
@@ -185,6 +189,16 @@ orch ──▶ fleet handoff ──▶ hub ──▶ Store::append_event ──�
 What it is deliberately not: a message to `operator` (a declaration rendered in the message record would put words in `orch`'s mouth — it said nothing to anybody), an inbox entry, or a state anything can query. There is no mission object, no open/closed, nothing to correlate. A handoff is a claim in a log, appearing on the Activity feed and in the archived run's `events.json`.
 
 ---
+
+## 3f. `fleet merge` — a worker's commits into the integration branch (D-512)
+
+`fleet merge <task-id>` sends `Op::Merge`. The hub picks the branch: the sender's own for a worker, the task owner's for orch. The app merges it (`src-tauri/src/merge.rs`) on a thread of its own, one merge at a time, and answers with the new commit. A conflict is undone and answered with the files, so the worker resolves it in its own worktree. The hub then puts an `integrated` comment on the task and sends orch one `[board]` line. No worker writes outside its worktree.
+
+## 3g. `fleet ask` — orch's numbered questions (D-516)
+
+`fleet ask` sends `Op::Ask`. `crates/fleetor-server/src/ask.rs` takes the next number, one past the highest any ask or pop-up in the run's log has, and appends `ask-opened`. Nothing is typed. The operator's answer comes in as a command (`fleet_ask`), goes to orch on the path in §1 as `Responded to ask #12: …`, and is logged as `ask-answered` with whether orch's pane took it. `fleet ask done` appends `ask-done`. State is a fold of those rows (`crates/fleetor-core/src/ask.rs`); nothing else stores it.
+
+`src-tauri/src/pop_ups.rs` takes its numbers from the same series for the dialogs seats show. It only looks; `tests/attention_observes_only.rs` holds it to that.
 
 ## 4. The registry — five ptys
 

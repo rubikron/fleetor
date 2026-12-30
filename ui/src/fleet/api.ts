@@ -32,7 +32,6 @@ import {
   type TaskSnapshot,
   type TimelineExtra,
   type SeatPick,
-  type Limits,
 } from "./types";
 
 const FLEET_EVENT = "fleet://event";
@@ -88,11 +87,6 @@ export function gateHosts(hosts?: string[]): Promise<string[]> {
 /// How many package-registry hosts every worker may reach by default (D-233).
 export function workerHosts(): Promise<number> {
   return invoke<number>("fleet_worker_hosts");
-}
-
-/// Read, or with `limits` replace, the next fleet's limits (D-259).
-export function gateLimits(limits?: Limits): Promise<Limits> {
-  return invoke<Limits>("fleet_gate_limits", { limits: limits ?? null });
 }
 
 /// The D-248 pre-fill, keyed by pane name.
@@ -247,6 +241,11 @@ export function fetchNeedsYou(): Promise<NeedsYouItem[]> {
 /// The operator's pick on a logged item; the producer applies it.
 export function resolveNeedsYou(key: string, choice: string, note?: string): Promise<void> {
   return invoke("needs_you_resolve", { key, choice, note: note ?? null });
+}
+
+/// The operator's answer to orch's numbered ask (D-516). Rejects when orch's terminal refused it.
+export function answerAsk(n: number, text: string): Promise<void> {
+  return invoke("fleet_ask", { action: { action: "answer", n, text } });
 }
 
 /// The full open list after every change.
@@ -419,6 +418,11 @@ export function taskOp(action: TaskAction): Promise<string> {
 export type SeatAction = { action: "suspend"; pane: PaneId; reason: string } | { action: "resume"; pane: PaneId };
 export function seatOp(action: SeatAction): Promise<string> {
   return invoke<string>("fleet_seat", { action });
+}
+
+/// The handover a moved worker's session started from, as Markdown (D-508).
+export function fetchHandover(pane: PaneId): Promise<string> {
+  return invoke<string>("fleet_handover", { pane });
 }
 
 /// "Finish remaining tasks upon startup", as stored in `~/.fleetor/config.json`.

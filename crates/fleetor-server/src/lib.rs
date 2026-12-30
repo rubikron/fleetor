@@ -12,6 +12,7 @@
 //!
 //! [`Store`]: fleetor_core::Store
 
+mod ask;
 pub mod bus;
 pub mod hub;
 pub mod order;

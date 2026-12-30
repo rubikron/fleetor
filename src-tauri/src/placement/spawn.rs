@@ -315,6 +315,7 @@ pub(super) fn worker_command_with(
         &cwd.display().to_string(),
         &ctx.branch_prefix,
     );
+    let brief = crate::handover::after_brief(brief, config_dir);
     let seat = Seat::new(&brief).with_permission_mode(&ctx.launch.worker_permission_mode);
     let seat = match model {
         Some(model) => seat.with_model(model),
@@ -1335,6 +1336,20 @@ mod tests {
             &ctx,
         );
         assert_eq!(worker.get_env("DISABLE_AUTOUPDATER").unwrap(), "1");
+    }
+
+    /// The session survey is a dialog, and a dialog cuts its pane off from the fleet (D-511).
+    #[test]
+    fn no_claude_code_seat_shows_the_session_survey() {
+        let socket = PathBuf::from("/tmp/s.sock");
+        let ctx = PaneContext::baked();
+        let orch = orch_command(Path::new("/tmp"), &socket, Path::new("/tmp/orch-cfg"), &ctx);
+        let (cwd, home, config) = ("/tmp", "/tmp/private-home", "/tmp/cfg");
+        let [cwd, home, config] = [cwd, home, config].map(Path::new);
+        let worker = worker_command(1, cwd, home, config, &socket, None, &ctx);
+        for seat in [orch, worker] {
+            assert_eq!(seat.get_env("CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY").unwrap(), "1");
+        }
     }
 
     /// The other half of the fix, in the same commit as the private HOME: a

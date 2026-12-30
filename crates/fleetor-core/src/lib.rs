@@ -18,10 +18,12 @@
 //! is that nothing reads it back to decide anything. Its module doc carries the
 //! tripwire list.
 
+pub mod ask;
 pub mod brief;
 pub mod command;
 pub mod event;
 pub mod handoff;
+pub mod handover;
 pub mod ids;
 pub mod legacy_task;
 pub mod message;
@@ -29,6 +31,7 @@ pub mod needs_you;
 pub mod order;
 pub mod order_page;
 pub mod pane;
+pub mod plan;
 pub mod review;
 pub mod scoreboard;
 pub mod seats;
@@ -42,6 +45,7 @@ pub use brief::{orch_brief, worker_brief, VERBS};
 pub use command::{Command, ALLOWED_COMMANDS};
 pub use event::{FleetEvent, NoticeLevel};
 pub use handoff::Handoff;
+pub use handover::Handover;
 pub use message::{frame_broadcast_for_pane, frame_for_pane, Message};
 pub use pane::{ContextGauge, PaneEntry, PaneId, PaneState, ParsePaneIdError, Slot, WORKER_SLOTS};
 pub use seats::{PlannedSeat, SeatOptions, SeatPick};

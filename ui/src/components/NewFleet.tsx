@@ -2,7 +2,7 @@
 // The goal is the operator's first message to orch after Start, never a field here (D-360).
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { fetchNextConfig, gateHosts, gateLimits, newTarget, pickTarget, workerHosts } from "../fleet/api";
+import { fetchNextConfig, gateHosts, newTarget, pickTarget, workerHosts } from "../fleet/api";
 import {
   DEFAULT_YOUR_LOGIN,
   ORCH,
@@ -10,7 +10,6 @@ import {
   workerPane,
   type FleetConfig,
   type GateState,
-  type Limits,
   type SeatChoice,
   type SeatPick,
   type SetupsView,
@@ -212,41 +211,12 @@ function Network({
   );
 }
 
-/// The run's limits (D-259): blank is no limit; time shows in hours, stored in minutes.
-function LimitFields({ limits, onSave }: { limits: Limits | null; onSave: (l: Limits) => void }) {
-  if (!limits) return null;
-  const num = (v: string) => (v.trim() === "" || Number.isNaN(Number(v)) ? null : Number(v));
-  const field = (label: string, value: number | null, mode: "decimal" | "numeric", save: (v: number | null) => void) => (
-    <label>
-      {label}
-      <input className="nf__field nf__num mono" inputMode={mode} placeholder="none" defaultValue={value ?? ""} onBlur={(e) => save(num(e.target.value))} />
-    </label>
-  );
-  return (
-    <div className="nf__sect">
-      <div className="nf__lbl">Limits for this run</div>
-      <div className="nf__row nf__lim">
-        {field("spend $", limits.spend_usd, "decimal", (v) => onSave({ ...limits, spend_usd: v }))}
-        {field("time h", limits.time_min === null ? null : limits.time_min / 60, "decimal", (v) =>
-          onSave({ ...limits, time_min: v === null ? null : Math.round(v * 60) }),
-        )}
-        {field("failed attempts per task", limits.attempts, "numeric", (v) =>
-          onSave({ ...limits, attempts: v === null ? null : Math.round(v) }),
-        )}
-      </div>
-      <p className="nf__small">A breach pauses every pane at its next tool call and asks you.</p>
-    </div>
-  );
-}
-
 export interface NewFleetDialogProps {
   config: FleetConfig | null;
   gate: GateState | null;
   pickers: SeatPickers;
   setups: SetupsView | null;
   network: { hosts: string[]; error: string | null; push: (h: string[]) => void };
-  limits: Limits | null;
-  onLimits: (l: Limits) => void;
   /// The running fleet's worker count; Start stops that fleet first (D-099). Null with none.
   running?: number | null;
   /// How many registry hosts workers reach by default (D-233).
@@ -274,8 +244,6 @@ export function NewFleetDialog({
   pickers,
   setups,
   network,
-  limits,
-  onLimits,
   registries = null,
   running = null,
   folderError,
@@ -513,7 +481,6 @@ export function NewFleetDialog({
             </div>
           </div>
           <Network registries={registries} hosts={network.hosts} error={network.error} onChange={network.push} />
-          <LimitFields limits={limits} onSave={onLimits} />
           <div className="nf__sect">
             <button className="nf__btn" onClick={pickers.recheck} disabled={pickers.rechecking}>
               {pickers.rechecking ? "Re-checking…" : "Re-check logins"}
@@ -643,11 +610,10 @@ interface NewFleetProps {
   onScoreboard?: (key: SetupKey) => void;
 }
 
-/// The dialog with its state: the next fleet's folder, seats, network and limits.
+/// The dialog with its state: the next fleet's folder, seats and network.
 export function NewFleet({ running = null, onOpenScoreboard, launching, launchError, onStart, onClose, onTargetChanged, onScoreboard }: NewFleetProps) {
   const [config, setConfig] = useState<FleetConfig | null>(null);
   const [folderError, setFolderError] = useState<string | null>(null);
-  const [limits, setLimits] = useState<Limits | null>(null);
   const [registries, setRegistries] = useState<number | null>(null);
   // The pre-fill and the remembered overrides are per folder (D-248).
   const pickers = useSeatPickers(config ? config.target_path : folderError ? null : undefined);
@@ -664,14 +630,8 @@ export function NewFleet({ running = null, onOpenScoreboard, launching, launchEr
   }, []);
   useEffect(loadConfig, [loadConfig]);
   useEffect(() => {
-    void gateLimits().then(setLimits).catch(() => {});
     void workerHosts().then(setRegistries).catch(() => {});
   }, []);
-  const saveLimits = (next: Limits) => {
-    setLimits(next);
-    void gateLimits(next).then(setLimits).catch(() => {});
-  };
-
   const adopt = (pick: () => Promise<string | null>) => async () => {
     try {
       if (await pick()) {
@@ -690,8 +650,6 @@ export function NewFleet({ running = null, onOpenScoreboard, launching, launchEr
       pickers={pickers}
       setups={setups}
       network={network}
-      limits={limits}
-      onLimits={saveLimits}
       registries={registries}
       running={running}
       onOpenScoreboard={onOpenScoreboard}

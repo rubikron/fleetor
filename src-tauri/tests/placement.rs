@@ -1117,7 +1117,7 @@ fn orchs_brief_names_the_integration_worktree_under_its_layout() {
     let brief = &argv[argv.iter().position(|a| a == "--system-prompt").expect("briefed") + 1];
     let expected = bench.layout.integration_worktree(&bench.target, &bench.context.sessions);
     assert!(expected.starts_with(bench.layout.root()));
-    assert!(brief.contains(&format!("I={}\n", expected.display())), "{brief}");
+    assert!(brief.contains(&format!("`{}`", expected.display())), "{brief}");
     let _ = std::fs::remove_dir_all(&bench.root);
 }
 
@@ -1805,4 +1805,50 @@ fn an_opencode_workers_file_reads_meet_the_home_fence() {
     assert!(refused("grep", serde_json::json!({ "pattern": "x", "path": other })));
     assert!(refused("list", serde_json::json!({ "path": other })));
     assert!(!refused("grep", serde_json::json!({ "pattern": "x" })), "no path: the worktree");
+}
+
+/// D-508: a seat with a handover starts every harness with its brief and then the
+/// handover, wherever that harness reads its brief from.
+#[test]
+fn a_moved_workers_handover_reaches_each_harness_after_its_brief() {
+    for name in ["claude-code", "codex", "opencode"] {
+        let harness = placement::harness::by_name(name).unwrap();
+        let scratch = Scratch::new(&format!("handover-{name}"));
+        init_repo(&scratch.target);
+        let seat = scratch.layout.pane_config(&sessions(), PaneId::Worker(2));
+        std::fs::create_dir_all(&seat).unwrap();
+        std::fs::write(seat.join("handover-1.md"), "HANDOVER-MARK").unwrap();
+        let host = Host {
+            fleet_bin: Some(scratch.root.join("bin").join("fleet")),
+            operator_logins: vec![(harness.spec().name, placement::OperatorLogin::new())],
+            operator_home: Some(scratch.root.join("home")),
+            ..Host::bare()
+        };
+        std::fs::create_dir_all(scratch.root.join("home")).unwrap();
+        let placed = placement::place(
+            PaneSpec::worker(2, harness),
+            &scratch.layout,
+            &host,
+            &scratch.target,
+            &PaneContext::baked(),
+        )
+        .unwrap_or_else(|e| panic!("{name}: {e}"));
+
+        let mut read: Vec<String> =
+            placed.command.get_argv().iter().map(|a| a.to_string_lossy().into_owned()).collect();
+        for file in std::fs::read_dir(&seat).unwrap().flatten() {
+            if file.file_name() != "handover-1.md" {
+                read.extend(std::fs::read_to_string(file.path()));
+            }
+        }
+        let brief = read
+            .iter()
+            .find(|text| text.contains("HANDOVER-MARK"))
+            .unwrap_or_else(|| panic!("{name} was not given the handover"));
+        let (own, _) = brief.split_once("HANDOVER-MARK").unwrap();
+        assert!(own.contains("You are `worker-2`"), "{name}: its own brief comes first");
+        // What the run keeps is what the seat was handed (D-516).
+        let kept = &placed.instructions;
+        assert!(kept.contains("You are `worker-2`") && kept.contains("HANDOVER-MARK"), "{name}");
+    }
 }

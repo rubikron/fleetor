@@ -1951,6 +1951,8 @@ button.homepage__run:disabled { cursor: default; }
 .composer__input {
   flex: 1 1 12rem;
   min-width: 0;
+  resize: none;
+  font-family: inherit;
 }
 .composer__input::placeholder { color: var(--fg-mute); }
 /* a composer shows focus as an ink border on its own box, never a ring */
@@ -2843,10 +2845,6 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 .ctop__doc > .ctop__id { flex: 0 20 auto; min-width: 0; }
 .ctop .btn { height: var(--control-h); background: transparent; border: 1px solid var(--border-control); color: var(--fg); }
 
-/* the status row's limits, right-aligned in mono */
-.limitline { font-size: var(--t-label); color: var(--fg-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.limitline b { color: var(--fg); font-weight: 500; }
-
 /* ---- S1's re-review of the frame (D-307) ---- */
 /* The first seat tab is pinned outside the scroller; the rest snap whole, with a fade at the strip's end. */
 .ctabs { padding: 0; }
@@ -3247,8 +3245,6 @@ textarea.rv-input { height: auto; padding: 0.3333rem 0.5556rem; line-height: 1.4
 /* the route keeps the head's gap inside its wrapper; the strip lays it out itself */
 .msg__route { display: inline-flex; align-items: center; gap: 0.4375rem; }
 .bbody .msg__route { display: block; }
-/* The limits line is words in sans, its figures tabular. */
-.limitline { font-family: var(--sans); font-variant-numeric: tabular-nums; }
 /* Suspend drops its seat's name where the bar is tight; the tab on screen still names it. */
 .ctop { container-type: inline-size; }
 .ctop .btn:has(> .ctop__seat) { gap: 0.28em; } /* a word space, not the icon gap */

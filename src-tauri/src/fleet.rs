@@ -36,7 +36,7 @@ use fleetor_core::event::{FleetEvent, NoticeLevel};
 use fleetor_core::order::OrderView;
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState, Slot, DEFAULT_WORKERS};
 use fleetor_core::seats::{SeatOptions, SeatPick};
-use fleetor_core::wire::{Op, OpResult, OrderAction, SeatAction, TaskAction};
+use fleetor_core::wire::{AskAction, Op, OpResult, OrderAction, SeatAction, TaskAction};
 use fleetor_core::Store;
 use fleetor_db::SqliteStore;
 use fleetor_ipc::UnixTransport;
@@ -229,8 +229,16 @@ impl FleetSeats {
             .map(|(slot, seat)| fleetor_core::seats::RunningSeat {
                 pane: PaneId::Worker(slot),
                 run: SeatPick { harness: seat.harness.clone(), model: seat.model.clone() },
+                at_limit: None,
             })
             .collect()
+    }
+
+    /// Worker `slot` runs `to` from its next spawn on; answers what it ran before.
+    fn rerun(&mut self, slot: Slot, to: SeatPick) -> Option<SeatPick> {
+        let seat = self.workers.get_mut(slot as usize - 1)?.as_mut()?;
+        let was = std::mem::replace(seat, SeatChoice { harness: to.harness, model: to.model });
+        Some(SeatPick { harness: was.harness, model: was.model })
     }
 
     /// Append one worker seat (D-247). Slots are never reused. `pick` gets the live
@@ -816,8 +824,6 @@ pub struct GateHold {
     /// The Scoreboard rows that pre-fill read, so `fleet seat add` picks from the
     /// same evidence without reading the Scoreboard on the delivery loop (D-331).
     rows: Mutex<Vec<fleetor_core::scoreboard::SetupRow>>,
-    /// The next fleet's limits (D-259).
-    limits: Mutex<crate::limits::Limits>,
     /// Hosts the operator added for the next fleet's workers, beside D-233's (D-263).
     hosts: Mutex<Vec<String>>,
 }
@@ -1101,6 +1107,8 @@ struct Fleet {
     seats: Arc<Mutex<FleetSeats>>,
     /// Seats whose process orch or the operator stopped (D-335); `spawn_pane` refuses them.
     suspended: Arc<Mutex<HashSet<PaneId>>>,
+    /// Seats moved in this run (D-508): they start fresh, never on a recorded session.
+    moved: Arc<Mutex<HashSet<PaneId>>>,
     /// The id this run is archived under and its lineage's seat directory, which
     /// differ on a reopen. Neither is shared with any other run or lineage.
     /// Held for the task store (D-099, Coordination D).
@@ -1116,8 +1124,6 @@ struct Fleet {
     /// Where each worker's own transcript lives, recorded at spawn — the WP-04
     /// live gauge's source of truth. Empty until a worker has actually spawned.
     gauges: Arc<GaugeSources>,
-    /// The run's limits (D-259): the gate's for a fresh launch, then the approved order's.
-    limits: Arc<Mutex<crate::limits::Limits>>,
     /// A clone of the sender [`Hub`] was built with. `fleet_roster` sends
     /// [`AppCommand::Roster`] into it directly — the identical op the CLI's
     /// `fleet roster` reaches over the socket — so the UI's poll and the CLI
@@ -1148,6 +1154,7 @@ struct Fleet {
     hub: Arc<Hub>,
     /// Records the panes' attention changes until the fleet's panes are torn down.
     recorder: Option<crate::attention_record::Recorder>,
+    pop_ups: Option<crate::pop_ups::Watcher>,
 }
 
 /// Managed Tauri state: at most one embedded fleet.
@@ -1491,12 +1498,12 @@ fn verdict(
 fn teardown(slot: &mut Option<Fleet>, registry: &Arc<PaneRegistry>) {
     if let Some(fleet) = slot.as_mut() {
         drop(fleet.recorder.take());
+        drop(fleet.pop_ups.take());
     }
     crate::needs_you::open(None);
     if let Ok(mut slot) = ORDER_HUB.lock() {
         *slot = None;
     }
-    crate::limits::set_live(None);
     crate::pty::kill_all(registry);
     if let Some(fleet) = slot.take() {
         fleet.shutdown.notify_one();
@@ -1659,8 +1666,10 @@ fn build(
     let seats = Arc::new(Mutex::new(plan.seats));
     // A reopen's log is its parent's, so seats it ended with suspended stay so (D-335).
     let suspended = Arc::new(Mutex::new(suspended_in(store.as_ref(), &running(&seats))));
+    let moved: Arc<Mutex<HashSet<PaneId>>> = Arc::default();
     let rows = gate.rows.lock().map(|r| r.clone()).unwrap_or_default();
     let (worktrees, branches) = (layout.clone(), (target.clone(), sessions.clone()));
+    let (checkouts, merging) = (worktrees.clone(), branches.clone());
     deliver::spawn_delivery(
         &rt,
         registry.clone(),
@@ -1673,6 +1682,7 @@ fn build(
             gauges: gauges.clone(),
             seats: seats.clone(),
             suspended: suspended.clone(),
+            moved: moved.clone(),
             registry: registry.clone(),
             place: Box::new(move |slot| {
                 let (target, sessions) = &branches;
@@ -1680,6 +1690,15 @@ fn build(
                 match git_tip(&worktrees.worktree(target, sessions, slot)) {
                     Some(tip) => format!("{branch} @ {tip}"),
                     None => branch,
+                }
+            }),
+            work: Box::new(move |slot| {
+                let (target, sessions) = &merging;
+                crate::merge::Work {
+                    integration: checkouts.integration_worktree(target, sessions),
+                    into: placement::integration_branch(target, sessions),
+                    worktree: checkouts.worktree(target, sessions, slot),
+                    branch: placement::worker_branch(target, sessions, slot),
                 }
             }),
         },
@@ -1708,25 +1727,9 @@ fn build(
 
     // The write guardrail's own feed (WP-17), started with the run and emptied by it.
     spawn_guardrail_feed(&rt, store.clone(), &dir);
+    spawn_plan_notes(&rt, hub.clone(), store.clone(), gauges.clone(), suspended.clone());
 
     crate::needs_you::open(Some(dir.join(crate::needs_you::FILE)));
-    crate::limits::clear(&dir);
-    let limits = Arc::new(Mutex::new(gate.limits.lock().map(|l| *l).unwrap_or_default()));
-    let live = Arc::new(crate::limits::Live::new(limits.clone()));
-    crate::limits::set_live(Some(live.clone()));
-    spawn_limits(
-        &rt,
-        LimitWatch {
-            store: store.clone(),
-            tasks: tasks.clone(),
-            gauges: gauges.clone(),
-            live,
-            shell: dir.clone(),
-            run: run_id.clone(),
-            started_ms,
-        },
-    );
-
     if let Ok(mut slot) = ORDER_HUB.lock() {
         *slot = Some((hub.clone(), rt.handle().clone()));
     }
@@ -1736,6 +1739,7 @@ fn build(
         store,
         tasks,
         suspended,
+        moved,
         shutdown,
         config,
         target: Target::new(target),
@@ -1749,8 +1753,12 @@ fn build(
             gauges.clone(),
             std::time::Duration::from_millis(crate::attention_record::ATTENTION_SAMPLE_MS),
         )),
+        pop_ups: Some(crate::pop_ups::Watcher::start(
+            hub.clone(),
+            registry.clone(),
+            gauges.clone(),
+        )),
         gauges,
-        limits,
         app: app_tx,
         layout,
         hub,
@@ -1787,9 +1795,12 @@ struct RunningSeats<A> {
     gauges: Arc<GaugeSources>,
     seats: Arc<Mutex<FleetSeats>>,
     suspended: Arc<Mutex<HashSet<PaneId>>>,
+    moved: Arc<Mutex<HashSet<PaneId>>>,
     registry: Arc<PaneRegistry>,
     /// Where a worker's work sits, `<branch> @ <commit>`.
     place: Box<dyn Fn(Slot) -> String + Send>,
+    /// Where a worker's commits merge from and to.
+    work: Box<dyn Fn(Slot) -> crate::merge::Work + Send>,
 }
 
 impl<A: Fn(Option<SeatPick>) -> AddedSeat + Send + 'static> deliver::SeatOps for RunningSeats<A> {
@@ -1802,12 +1813,23 @@ impl<A: Fn(Option<SeatPick>) -> AddedSeat + Send + 'static> deliver::SeatOps for
         Ok(picks.into_iter().map(|pick| (self.add)(Some(pick))).collect())
     }
 
+    fn work(&self, pane: PaneId) -> Result<crate::merge::Work, String> {
+        match pane {
+            PaneId::Worker(slot) => Ok((self.work)(slot)),
+            _ => Err(format!("{pane} is not a worker, so it has no branch to merge")),
+        }
+    }
+
     fn options(&self) -> SeatOptions {
         let usage = crate::plan_usage::read(&self.gauges);
         let reached = |harness: &str| usage.iter().any(|u| u.reached && u.harness == harness);
         let mut harnesses = self.offered.clone();
         harnesses.iter_mut().for_each(|h| h.at_limit = reached(&h.harness));
-        SeatOptions { harnesses, workers: running(&self.seats).running_workers() }
+        let mut workers = running(&self.seats).running_workers();
+        for w in &mut workers {
+            w.at_limit = crate::plan_usage::at_limit(&self.gauges, w.pane);
+        }
+        SeatOptions { harnesses, workers }
     }
 
     fn suspend(&self, pane: PaneId) -> Result<String, String> {
@@ -1830,6 +1852,30 @@ impl<A: Fn(Option<SeatPick>) -> AddedSeat + Send + 'static> deliver::SeatOps for
             return Err(format!("{pane} is not suspended"));
         }
         Ok(())
+    }
+
+    /// The handover is kept before anything stops, so a move that cannot write one
+    /// leaves the worker as it was.
+    fn move_to(
+        &self,
+        pane: PaneId,
+        to: SeatPick,
+        handover: fleetor_core::Handover,
+    ) -> Result<SeatPick, String> {
+        let PaneId::Worker(slot) = pane else {
+            return Err(format!("{pane} is not a worker seat"));
+        };
+        self.options().can_move(pane, &to)?;
+        let source =
+            self.gauges.source(pane).ok_or_else(|| format!("{pane} has not started yet"))?;
+        crate::handover::write(handover, &source)?;
+        let was = running(&self.seats)
+            .rerun(slot, to)
+            .ok_or_else(|| format!("{pane} is not a seat in this fleet"))?;
+        self.moved.lock().unwrap_or_else(|e| e.into_inner()).insert(pane);
+        let _ = self.registry.kill(pane);
+        self.gauges.retire(pane);
+        Ok(was)
     }
 }
 
@@ -1938,7 +1984,7 @@ pub(crate) fn spawn_pane(
     if registry.is_up(pane)? {
         return Ok(());
     }
-    let (target, layout, store, context, gauges, seats) = {
+    let (target, layout, store, mut context, gauges, seats, moved) = {
         let guard = fleet.0.lock().map_err(|e| e.to_string())?;
         let f = guard.as_ref().ok_or("fleet not bootstrapped")?;
         if f.suspended.lock().unwrap_or_else(|e| e.into_inner()).contains(&pane) {
@@ -1946,6 +1992,7 @@ pub(crate) fn spawn_pane(
             return Err(format!("{pane} is suspended — `fleet seat resume {slot}` brings it back"));
         }
         let seats = running(&f.seats).clone();
+        let moved = f.moved.lock().unwrap_or_else(|e| e.into_inner()).contains(&pane);
         (
             f.target.get(),
             f.layout.clone(),
@@ -1953,8 +2000,12 @@ pub(crate) fn spawn_pane(
             f.context.clone(),
             f.gauges.clone(),
             seats,
+            moved,
         )
     };
+    if moved {
+        context.resume.remove(&pane.to_string());
+    }
 
     // The seam. The layout comes off `Fleet`, resolved once at bootstrap; the host
     // is discovered *here*, at every spawn, and is deliberately not held beside it
@@ -2031,6 +2082,13 @@ pub(crate) fn spawn_pane(
     // the spawn path, several filesystem writes deep already, and a `fleet send`
     // reads none of it.
     runs::record_pane(&layout.shell(), &pane.to_string(), placed.harness, placed.model.as_deref());
+    let runs = [Some(placed.harness.name), placed.model.as_deref()];
+    let runs = runs.into_iter().flatten().collect::<Vec<_>>().join("/");
+    let shell = layout.shell();
+    if let Err(e) = runs::keep_instructions(&shell, &pane.to_string(), &runs, &placed.instructions)
+    {
+        note(&store, NoticeLevel::Warn, &format!("{pane}'s starting instructions: {e}"));
+    }
     if let Err(e) = store.append_event(&FleetEvent::PaneState {
         pane,
         // A pane with no pty is `Dead` to every reader in the fleet — the roster
@@ -2061,126 +2119,6 @@ pub(crate) fn spawn_pane(
 /// A task of its own on the fleet's runtime, deliberately not a hook into
 /// anything the message path touches (Tier 1.4): a refusal is at most a second
 /// late reaching the feed, and no delivery ever waits on one.
-struct LimitWatch {
-    store: Arc<dyn Store>,
-    tasks: Option<Arc<dyn Store>>,
-    gauges: Arc<GaugeSources>,
-    live: Arc<crate::limits::Live>,
-    shell: PathBuf,
-    run: String,
-    started_ms: i64,
-}
-
-/// Seconds between limit checks: a breach halts panes at their next tool call after it.
-const LIMIT_TICK_SECS: u64 = 30;
-
-/// Check the run's limits every tick, or at once after the operator answers one: halts
-/// follow the breaches, and a new breach becomes a needs-you item (D-366).
-fn spawn_limits(rt: &Runtime, w: LimitWatch) {
-    rt.spawn(async move {
-        let mut check = LimitCheck::default();
-        let mut tick = tokio::time::interval(std::time::Duration::from_secs(LIMIT_TICK_SECS));
-        loop {
-            tokio::select! {
-                _ = tick.tick() => {}
-                _ = w.live.wake.notified() => {}
-            }
-            check.run(&w, &|item| crate::needs_you::raise(item), &|key| {
-                let _ = crate::needs_you::withdraw(key);
-            });
-        }
-    });
-}
-
-/// What one limit check remembers for the next.
-#[derive(Default)]
-struct LimitCheck {
-    /// Keys with an item raised and still breached.
-    raised: std::collections::HashSet<String>,
-    /// The order change last applied (D-367).
-    order_mark: Option<String>,
-}
-
-type RaiseItem<'a> = &'a dyn Fn(crate::needs_you::Item) -> Result<(), String>;
-
-impl LimitCheck {
-    /// One check: apply a newly approved or amended order, sync the halts to the
-    /// breaches, raise an item for each new breach and withdraw the ones that cleared.
-    fn run(&mut self, w: &LimitWatch, raise: RaiseItem<'_>, withdraw: &dyn Fn(&str)) {
-        if let Ok(events) = w.store.events_since(0) {
-            let view = fleetor_core::order::fold(events.iter().map(|(_, e)| e));
-            if let Some((mark, order)) =
-                crate::limits::order_update(&view, self.order_mark.as_deref())
-            {
-                if let Ok(mut l) = w.live.limits.lock() {
-                    *l = crate::limits::with_order(*l, &order);
-                }
-                self.order_mark = Some(mark);
-            }
-        }
-        let Ok(limits) = w.live.limits.lock().map(|l| *l) else { return };
-        let found = crate::limits::breaches(&limits, &limit_reading(w));
-        if let Err(e) = crate::limits::sync_halts(&w.shell, &found) {
-            note(&w.store, NoticeLevel::Error, &format!("limit: could not halt: {e}"));
-        }
-        let mut now = std::collections::HashSet::new();
-        for b in found {
-            if !self.raised.contains(&b.key) {
-                if let Err(e) = raise(crate::limits::item(&b, &limits)) {
-                    note(&w.store, NoticeLevel::Warn, &format!("limit: {} ({e})", b.text));
-                    continue;
-                }
-            }
-            now.insert(b.key);
-        }
-        for gone in self.raised.difference(&now) {
-            withdraw(gone);
-        }
-        self.raised = now;
-    }
-}
-
-fn limit_reading(w: &LimitWatch) -> crate::limits::Reading {
-    let elapsed_min = ((fleetor_core::time::now_ms() - w.started_ms).max(0) / 60_000) as u64;
-    let spent_usd = w
-        .gauges
-        .panes()
-        .into_iter()
-        .filter_map(|pane| w.gauges.source(pane))
-        .filter_map(|s| {
-            s.harness.read_spend(&s.config_dir.join(s.harness.spec().transcript.subdir)).ok()
-        })
-        .flat_map(|ledger| ledger.sessions.into_iter().filter_map(|s| s.usd))
-        .sum();
-    let failed = w
-        .tasks
-        .as_ref()
-        .and_then(|t| t.events_since(0).ok())
-        .map(|events| {
-            let records = fleetor_core::task::board(events.iter().map(|(_, e)| e));
-            crate::limits::failed_attempts(&records, &w.run)
-        })
-        .unwrap_or_default();
-    let total_failed = failed.clone();
-    let failed = w.live.net_failed(failed);
-    crate::limits::Reading { spent_usd, elapsed_min, failed, total_failed }
-}
-
-/// Replace the live run's limits and check them again at once.
-#[tauri::command]
-pub fn fleet_set_limits(
-    state: State<'_, FleetState>,
-    limits: crate::limits::Limits,
-) -> Result<(), String> {
-    let guard = state.0.lock().map_err(|e| e.to_string())?;
-    let fleet = guard.as_ref().ok_or("no fleet is running")?;
-    *fleet.limits.lock().map_err(|e| e.to_string())? = limits;
-    if let Some(live) = crate::limits::live() {
-        live.wake.notify_one();
-    }
-    Ok(())
-}
-
 /// How many package-registry hosts every worker may reach by default (D-233), for New fleet.
 #[tauri::command]
 pub fn fleet_worker_hosts() -> usize {
@@ -2210,17 +2148,50 @@ pub fn fleet_gate_hosts(
     Ok(held.clone())
 }
 
-/// The next fleet's limits, set on the first screen (D-259).
-#[tauri::command]
-pub fn fleet_gate_limits(
-    gate: State<'_, Arc<GateHold>>,
-    limits: Option<crate::limits::Limits>,
-) -> Result<crate::limits::Limits, String> {
-    let mut held = gate.limits.lock().map_err(|e| e.to_string())?;
-    if let Some(l) = limits {
-        *held = l;
-    }
-    Ok(*held)
+/// Seconds between looks at the live seats' plan limits.
+const PLAN_TICK_SECS: u64 = 30;
+
+/// Tell orch when a worker's plan runs out and when it resets (D-513).
+fn spawn_plan_notes(
+    rt: &Runtime,
+    hub: Arc<Hub>,
+    store: Arc<dyn Store>,
+    gauges: Arc<GaugeSources>,
+    suspended: Arc<Mutex<HashSet<PaneId>>>,
+) {
+    use crate::plan_notes::{Notes, Reading};
+    rt.spawn(async move {
+        let mut notes = Notes::default();
+        let mut logged = Vec::new();
+        let mut tick = tokio::time::interval(std::time::Duration::from_secs(PLAN_TICK_SECS));
+        loop {
+            tick.tick().await;
+            let off = suspended.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let gauges = gauges.clone();
+            let read = tokio::task::spawn_blocking(move || {
+                let live = gauges.panes().into_iter().filter(|pane| !off.contains(pane));
+                let seats = live.map(|pane| Reading {
+                    pane,
+                    at_limit: crate::plan_usage::at_limit(&gauges, pane) == Some(true),
+                    resets_at_ms: crate::plan_usage::resets_at(&gauges, pane),
+                });
+                (seats.collect::<Vec<_>>(), crate::plan_usage::read(&gauges))
+            });
+            let Ok((seats, usage)) = read.await else { continue };
+            for reading in crate::plan_usage::changed(&mut logged, usage) {
+                if let Err(e) = store.append_event(&FleetEvent::PlanUsage(reading)) {
+                    eprintln!("fleet: could not append plan usage: {e}");
+                }
+            }
+            let now_ms = fleetor_core::time::now_ms();
+            while let Some(note) = notes.next(&seats, now_ms) {
+                if !hub.tell_orch(note.pane(), note.text(now_ms)).await {
+                    break;
+                }
+                notes.told(&note);
+            }
+        }
+    });
 }
 
 fn spawn_guardrail_feed(rt: &Runtime, store: Arc<dyn Store>, shell: &Path) {
@@ -2444,6 +2415,20 @@ pub fn fleet_order(state: State<'_, FleetState>, action: OrderAction) -> Result<
     }
 }
 
+/// The operator answers, dismisses or closes a numbered ask (D-516). Rejects with why
+/// orch's pane refused the words; the ask is then as it was.
+#[tauri::command]
+pub fn fleet_ask(state: State<'_, FleetState>, action: AskAction) -> Result<(), String> {
+    match as_operator(&state, Op::Ask { action }, "start a fleet to answer its asks")? {
+        OpResult::Recorded { .. } | OpResult::Delivered { accepted: true, .. } => Ok(()),
+        OpResult::Delivered { detail, .. } => {
+            Err(detail.unwrap_or_else(|| "orch's terminal refused it".into()))
+        }
+        OpResult::Error { message } => Err(message),
+        other => Err(format!("the hub answered an ask with something else: {other:?}")),
+    }
+}
+
 /// A pane's HTML and Markdown files for the worktree viewer (D-264).
 #[tauri::command(async)]
 pub fn worktree_docs(
@@ -2489,8 +2474,8 @@ fn pane_root(state: &State<'_, FleetState>, pane: &str) -> Result<PathBuf, Strin
     }
 }
 
-/// One store-only op as the operator: the one call site the D-110 guard counts
-/// for board and order acts, neither of which reaches a terminal.
+/// One op as the operator: the one call site the D-110 guard counts for board, order and
+/// ask acts. Only an answer or a dismissal reaches a terminal: the operator's words to orch.
 fn as_operator(state: &State<'_, FleetState>, op: Op, idle: &str) -> Result<OpResult, String> {
     let (hub, handle) = {
         let guard = state.0.lock().map_err(|e| e.to_string())?;
@@ -3143,15 +3128,6 @@ pub fn fleet_set_target(path: String, gate: State<'_, Arc<GateHold>>) -> Result<
 
 /// What [`fleet_set_target`] checks and records. A launch spec's target goes
 /// through it too (D-221).
-/// The next fleet's limits, from a launch spec (D-221).
-pub(crate) fn set_gate_limits(
-    gate: &GateHold,
-    limits: crate::limits::Limits,
-) -> Result<(), String> {
-    *gate.limits.lock().map_err(|e| e.to_string())? = limits;
-    Ok(())
-}
-
 pub(crate) fn set_target(gate: &GateHold, path: &str) -> Result<PathBuf, String> {
     let trimmed = path.trim();
     if trimmed.is_empty() {
@@ -3822,6 +3798,15 @@ pub fn pane_chat(
     .map(Answer::Page)
 }
 
+/// The handover a moved worker's session started from (D-508).
+#[tauri::command]
+pub fn fleet_handover(state: State<'_, FleetState>, pane: PaneId) -> Result<String, String> {
+    let guard = state.0.lock().map_err(|e| e.to_string())?;
+    let fleet = guard.as_ref().ok_or("no fleet is running")?;
+    crate::handover::latest(&fleet.layout.pane_config(&fleet.sessions, pane))
+        .ok_or_else(|| format!("{pane} has no handover"))
+}
+
 /// Tear down, **then** archive. A function of its own so the order is something a
 /// test holds rather than two lines that happen to be in sequence: `archive::freeze`
 /// cannot take a database out of WAL mode while another connection has it open, and
@@ -3905,89 +3890,6 @@ mod tests {
     use fleetor_core::pane::PaneId;
     use fleetor_core::wire::{Hello, Op, OpResult};
 
-    /// One limit check as the watcher runs it (D-366, D-367): a breach raises an item
-    /// and halts, a raise lifts only its own reason, a keep holds, and an approved
-    /// order's limits apply over the run's.
-    #[test]
-    fn a_limit_check_raises_halts_lifts_and_follows_the_order() {
-        use crate::limits::Limits;
-        let shell = std::env::temp_dir().join(format!("fl-limit-check-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&shell);
-        let limits = Arc::new(Mutex::new(Limits {
-            spend_usd: Some(0.0),
-            time_min: Some(0),
-            attempts: None,
-        }));
-        let live = Arc::new(crate::limits::Live::new(limits.clone()));
-        let store: Arc<dyn Store> = Arc::new(SqliteStore::open_in_memory().unwrap());
-        let w = LimitWatch {
-            store: store.clone(),
-            tasks: None,
-            gauges: Arc::default(),
-            live: live.clone(),
-            shell: shell.clone(),
-            run: "r".into(),
-            started_ms: fleetor_core::time::now_ms(),
-        };
-        let raised = Mutex::new(Vec::<String>::new());
-        let withdrawn = Mutex::new(Vec::<String>::new());
-        let mut check = LimitCheck::default();
-        let mut run = || {
-            check.run(
-                &w,
-                &|item| {
-                    raised.lock().unwrap().push(item.key);
-                    Ok(())
-                },
-                &|key| withdrawn.lock().unwrap().push(key.to_string()),
-            )
-        };
-        let halt = crate::guardrail::halt_dir(&shell).join("all");
-        let pick = |key: &str, choice: &str| {
-            live.apply(&crate::needs_you::Resolution {
-                key: key.into(),
-                choice: choice.into(),
-                note: None,
-            })
-        };
-
-        run();
-        assert_eq!(*raised.lock().unwrap(), ["limit:spend", "limit:time"]);
-        let reason = std::fs::read_to_string(&halt).unwrap();
-        assert!(reason.contains("Spend") && reason.contains("0 min"), "{reason}");
-
-        pick("limit:time", "raise-60");
-        run();
-        assert_eq!(
-            std::fs::read_to_string(&halt).unwrap(),
-            "Spend reached $0.00 of the $0.00 limit."
-        );
-        assert_eq!(*withdrawn.lock().unwrap(), ["limit:time"]);
-
-        pick("limit:spend", "keep");
-        run();
-        assert!(halt.exists(), "a kept pause holds");
-        assert_eq!(raised.lock().unwrap().len(), 2, "and is not asked again");
-
-        let draft = "+++\ncheck = \"cargo test\"\n\n[limits]\nspend_usd = 5\n+++\n\n\
-                     ## Situation\ns\n\n## Approach\na\n\n## Predicted result\np\n";
-        let body = fleetor_core::order::parse_draft(draft).unwrap().body;
-        store
-            .append_event(&FleetEvent::OrderDrafted { draft: 1, from: PaneId::Orch, at: 1, body })
-            .unwrap();
-        store
-            .append_event(&FleetEvent::OrderApproved { draft: 1, from: PaneId::Operator, at: 2 })
-            .unwrap();
-        run();
-        let now = *limits.lock().unwrap();
-        assert_eq!(
-            (now.spend_usd, now.time_min),
-            (Some(5.0), Some(60)),
-            "the order's over the run's"
-        );
-        assert!(!halt.exists(), "the order's higher cap lifts the halt");
-        let _ = std::fs::remove_dir_all(&shell);
-    }
     use fleetor_ipc::Client;
     use std::time::Duration;
 
@@ -4529,8 +4431,10 @@ mod tests {
             gauges: Arc::default(),
             seats: Arc::new(Mutex::new(picked)),
             suspended: Arc::new(Mutex::new(HashSet::new())),
+            moved: Arc::default(),
             registry: Arc::new(PaneRegistry::new(Arc::new(|_, _| {}), path)),
             place: Box::new(|slot| format!("fleet/x/worker-{slot} @ c0ffee1")),
+            work: Box::new(|_| unreachable!("nothing merges")),
         };
         assert_eq!(ops.suspend(PaneId::Worker(2)).unwrap(), "fleet/x/worker-2 @ c0ffee1");
         assert!(ops.suspended.lock().unwrap().contains(&PaneId::Worker(2)));
@@ -4541,6 +4445,80 @@ mod tests {
         assert!(ops.resume(PaneId::Worker(1)).unwrap_err().contains("not suspended"));
         ops.resume(PaneId::Worker(2)).unwrap();
         assert!(ops.suspended.lock().unwrap().is_empty());
+    }
+
+    /// D-508: the handover is kept first, then the seat runs the new pick in the same
+    /// place, off its old session; the old one still counts as spent and limited.
+    #[test]
+    fn a_move_keeps_the_handover_and_the_old_session_behind_it() {
+        use crate::deliver::SeatOps;
+        let root = std::env::temp_dir().join(format!("fleetor-move-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let offered = |harness: &str, model: &str| fleetor_core::seats::HarnessOption {
+            harness: harness.into(),
+            models: vec![model.into()],
+            at_limit: false,
+            record: Vec::new(),
+        };
+        let gauges = Arc::new(GaugeSources::default());
+        let ops = RunningSeats {
+            add: |_| unreachable!("no seat is added"),
+            offered: vec![offered("claude-code", "sonnet"), offered("codex", "gpt-5")],
+            gauges: gauges.clone(),
+            seats: Arc::new(Mutex::new(three_workers())),
+            suspended: Arc::default(),
+            moved: Arc::default(),
+            registry: Arc::new(PaneRegistry::new(Arc::new(|_, _| {}), root.join("pids"))),
+            place: Box::new(|_| String::new()),
+            work: Box::new(|_| unreachable!("nothing merges")),
+        };
+        let two = PaneId::Worker(2);
+        let handover = || fleetor_core::Handover {
+            pane: two,
+            by: PaneId::Orch,
+            reason: "its plan is used up".into(),
+            tasks: Vec::new(),
+            messages: Vec::new(),
+            tree: String::new(),
+            session: Vec::new(),
+        };
+        let to = |run: &str| run.parse::<SeatPick>().unwrap();
+        let why = ops.move_to(two, to("codex/gpt-5"), handover()).unwrap_err();
+        assert!(why.contains("has not started"), "{why}");
+
+        gauges.record(
+            two,
+            crate::context_gauge::TranscriptSource {
+                harness: harness::claude_code(),
+                config_dir: root.clone(),
+                cwd: root.clone(),
+                window_tokens: None,
+            },
+        );
+        let status = |used: u32| {
+            let resets = fleetor_core::time::now_ms() / 1000 + 3600;
+            format!(
+                r#"{{"rate_limits":{{"five_hour":{{"used_percentage":{used},"resets_at":{resets}}}}}}}"#
+            )
+        };
+        std::fs::write(root.join("fleetor-statusline.json"), status(40)).unwrap();
+        let why = ops.move_to(two, to("codex/gpt-5"), handover()).unwrap_err();
+        assert!(why.contains("not at its usage limit"), "{why}");
+        assert!(crate::handover::latest(&root).is_none(), "a refused move writes nothing");
+
+        std::fs::write(root.join("fleetor-statusline.json"), status(100)).unwrap();
+        let why = ops.move_to(two, to("claude-code/sonnet"), handover()).unwrap_err();
+        assert!(why.contains("claude-code is at its usage limit"), "{why}");
+        let was = ops.move_to(two, to("codex/gpt-5"), handover()).unwrap();
+        assert_eq!(was.harness, "claude-code");
+        assert!(crate::handover::latest(&root).unwrap().contains("You are worker-2 now"));
+        assert_eq!(ops.seats.lock().unwrap().workers[1], codex_on("gpt-5"));
+        assert!(ops.moved.lock().unwrap().contains(&two), "no recorded session is resumed");
+        assert!(gauges.source(two).is_none(), "the old session is not the seat's own");
+        assert_eq!(gauges.with_past().len(), 1, "its spend still counts");
+        assert!(ops.options().harnesses[0].at_limit, "its limit still shows");
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     /// D-507: orch's picks are taken as named, and one that cannot run adds nobody.
@@ -4561,8 +4539,10 @@ mod tests {
             gauges: Arc::default(),
             seats: seats.clone(),
             suspended: Arc::default(),
+            moved: Arc::default(),
             registry: Arc::new(PaneRegistry::new(Arc::new(|_, _| {}), path)),
             place: Box::new(|_| String::new()),
+            work: Box::new(|_| unreachable!("nothing merges")),
         };
         let picks = |names: &[&str]| names.iter().map(|n| n.parse().unwrap()).collect::<Vec<_>>();
         assert!(ops.add(picks(&["codex/gpt-5", "codex/gpt-9"])).unwrap_err().contains("gpt-9"));
@@ -4940,6 +4920,69 @@ mod tests {
 
         std::fs::write(&config, r#"{"startup_tasks":"true"}"#).unwrap();
         assert!(!startup_tasks_at(&config), "only a JSON true is on");
+    }
+
+    /// D-516: an ask and a real pane's dialog count in one series, the archive reads
+    /// without the app, and a reopen carries the series on.
+    #[test]
+    fn asks_and_pop_ups_share_numbers_that_a_reopen_carries_on() {
+        let bench = Bench::new("ask-numbers");
+        let ask = || {
+            let slot = bench.state.0.lock().unwrap();
+            let fleet = slot.as_ref().expect("a live fleet");
+            let action = AskAction::Open {
+                question: "keep the old invoices?".into(),
+                order: "every invoice exports".into(),
+                holds: vec![],
+                options: vec![],
+                recommend: None,
+            };
+            match fleet.rt.block_on(fleet.hub.handle(PaneId::Orch, Op::Ask { action })) {
+                OpResult::Recorded { record_id } => record_id,
+                other => panic!("{other:?}"),
+            }
+        };
+        bench.fresh();
+        bench.bring_up_orch("sonnet");
+        let (first, _) = bench.ids();
+        assert_eq!(ask(), "ask #1");
+
+        let mut cmd = portable_pty::CommandBuilder::new("sh");
+        cmd.args(["-c", "echo SECRET Do you want to proceed?; echo No, and tell Claude; sleep 30"]);
+        let spec = harness::claude_code().spec();
+        bench.registry.spawn(PaneId::Worker(1), cmd, spec, 24, 80).expect("a pty");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let opened = || {
+            let slot = bench.state.0.lock().unwrap();
+            let log = slot.as_ref().unwrap().store.events_since(0).unwrap();
+            log.into_iter().find_map(|(_, e)| match e {
+                FleetEvent::PopUpOpened { n, pane, harness, dialog, .. } => {
+                    Some((n, pane, harness, dialog))
+                }
+                _ => None,
+            })
+        };
+        while opened().is_none() {
+            assert!(std::time::Instant::now() < deadline, "the dialog was never logged");
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let want = (2, PaneId::Worker(1), "claude-code".to_string(), "permission".to_string());
+        assert_eq!(opened(), Some(want));
+
+        bench.fresh();
+        let archived = run_dir_of(&bench, &first);
+        let events = std::fs::read_to_string(archived.join("events.json")).unwrap();
+        for kind in ["ask-opened", "pop-up-opened", "pop-up-closed"] {
+            assert!(events.contains(kind), "{kind} is not in the archive");
+        }
+        assert!(!events.contains("SECRET"), "the screen's text is never logged");
+
+        bench.reopen(&first).expect("the first run reopens");
+        assert_eq!(ask(), "ask #3");
+    }
+
+    fn run_dir_of(bench: &Bench, id: &str) -> PathBuf {
+        bench.archives().into_iter().find(|d| d.ends_with(id)).expect("the run is archived")
     }
 
     /// **Continue keeps the approved order** (D-441, R1): the reopened log carries

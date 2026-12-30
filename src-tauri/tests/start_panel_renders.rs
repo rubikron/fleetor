@@ -114,7 +114,7 @@ fn start_is_disabled_while_starting_on_a_folder_error_and_with_no_folder() {
 }
 
 #[test]
-fn advanced_holds_seats_network_limits_and_relogin() {
+fn advanced_holds_seats_network_and_relogin() {
     let Some(all) = rendered() else { return };
     let m = markup(&all, "advanced");
     assert!(m.contains("aria-expanded=\"true\""), "{m}");
@@ -122,11 +122,7 @@ fn advanced_holds_seats_network_limits_and_relogin() {
     assert!(m.contains("Package registries and each harness"), "{m}");
     assert!(m.contains("docs.rs"), "{m}");
     assert!(!m.contains("chip"), "network is a sentence, no chips:\n{m}");
-    assert!(m.contains("failed attempts per task"), "{m}");
-    assert!(
-        m.contains("time h<input class=\"nf__field nf__num mono\" inputMode=\"decimal\" placeholder=\"none\" value=\"\"/>"),
-        "no time limit by default (D-492):\n{m}"
-    );
+    assert!(!m.contains("imit"), "a run has no limits (D-510):\n{m}");
     assert!(m.contains("Re-check logins"), "{m}");
 }
 

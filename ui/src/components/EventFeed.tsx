@@ -114,6 +114,36 @@ function render(event: FleetEvent): Rendered {
       return { kind: "seat", tone: "neutral", text: `${event.by} suspended ${event.pane}: ${event.reason}`, rail: false };
     case "seat-resumed":
       return { kind: "seat", tone: "neutral", text: `${event.by} resumed ${event.pane}`, rail: false };
+    case "seat-moved":
+      return { kind: "seat", tone: "neutral", text: `${event.by} moved ${event.pane} from ${event.from} to ${event.to}: ${event.reason}`, rail: false };
+    case "ask-opened":
+      return { kind: "ask", tone: "accent", text: `orch asks you #${event.n}: ${event.question}`, rail: false };
+    case "ask-answered":
+      return event.accepted
+        ? { kind: "ask", tone: "neutral", text: `you answered ask #${event.n}: ${event.answer}`, rail: false }
+        : { kind: "ask", tone: "red", text: `your answer to ask #${event.n} did not reach orch (${event.detail ?? "refused"})`, rail: true };
+    case "ask-done":
+      return { kind: "ask", tone: "neutral", text: `${event.by} closed ask #${event.n}${event.settled ? `: ${event.settled}` : ""}`, rail: false };
+    case "ask-dismissed":
+      return { kind: "ask", tone: "neutral", text: `you dismissed ask #${event.n}`, rail: false };
+    case "ask-refused":
+      return { kind: "ask", tone: "neutral", text: `${event.from} tried to ask you and was sent to the fleet: ${event.text}`, rail: false };
+    case "pop-up-opened":
+      return {
+        kind: "pop-up",
+        tone: "gold",
+        text: `${event.pane} shows pop-up #${event.n}: ${event.dialog}${event.subject ? ` · ${event.subject}` : ""}`,
+        rail: false,
+      };
+    case "pop-up-closed":
+      return { kind: "pop-up", tone: "neutral", text: `${event.pane}'s pop-up #${event.n} closed`, rail: false };
+    case "plan-usage":
+      return {
+        kind: "plan",
+        tone: event.reached ? "gold" : "neutral",
+        text: `${event.plan ?? event.harness}: ${event.windows.map((w) => `${w.label} ${Math.round(w.used_percent)}%`).join(", ")}`,
+        rail: false,
+      };
     // Messages have their own view; `EventFeed` filters them out before it gets
     // here, so this arm exists only to keep the switch exhaustive.
     case "message":

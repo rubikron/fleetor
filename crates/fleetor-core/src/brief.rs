@@ -39,13 +39,15 @@ use crate::pane::PaneId;
 
 /// Every `fleet` verb, in the order the briefs introduce them. The Phase-3 CLI
 /// asserts its clap subcommands match this list exactly.
-pub const VERBS: [&str; 11] = [
+pub const VERBS: [&str; 13] = [
     "send",
     "broadcast",
     "reply",
     "cmd",
+    "ask",
     "task",
     "done",
+    "merge",
     "handoff",
     "order",
     "seat",
@@ -390,8 +392,10 @@ mod tests {
             "broadcast",
             "reply",
             "cmd",
+            "ask",
             "task",
             "done",
+            "merge",
             "handoff",
             "order",
             "seat",
@@ -636,26 +640,17 @@ mod tests {
         assert!(brief.contains("Improve yourself and the team around you"), "the ME→WE line");
     }
 
-    /// The third attitude's escape route, now that WP-07 has given it one: a
-    /// peer for what a peer knows, `orch` for the plan, and the human for what
-    /// only the human can settle — **addressed directly**, not relayed. The
-    /// relay sentence this replaces ("ask `orch` to put it to the operator")
-    /// must not survive alongside it: two routes to the same person is how a
-    /// question ends up asked twice or not at all.
+    /// Workers settle questions inside the fleet, and orch asks the operator only when the
+    /// order is at stake (D-515).
     #[test]
     fn a_confused_worker_is_told_exactly_who_to_ask() {
         let brief = worker_brief(PaneId::Worker(3), &roster(), CWD, BRANCH);
         assert!(brief.contains("Ask a peer by name"));
-        assert!(brief.contains(r#"`fleet send operator "<question>"`"#), "the direct address");
-        assert!(
-            !brief.contains("ask `orch` to put it to the operator"),
-            "the relay was replaced, not kept beside its replacement",
-        );
-        assert!(
-            brief.contains("nothing waits"),
-            "asking must not read as blocking — nothing in the code blocks, and a \
-             worker that stops working while it waits has cost the fleet a pane",
-        );
+        assert!(brief.contains("**Settle questions inside the fleet.**"));
+        assert!(!brief.contains("fleet send operator"), "the hub refuses it");
+        let orch = orch_brief(&roster(), CWD, BRANCH);
+        assert!(orch.contains("the fleet settles its own questions"));
+        assert!(orch.contains("only when the answer could change what the order says"));
     }
 
     // --- the operator as a participant (WP-07) ----------------------------------
@@ -689,22 +684,19 @@ mod tests {
                 brief.contains("the human has no terminal"),
                 "and why it is a different word — otherwise it reads as a failure",
             );
-            assert!(brief.contains("fleet send operator"), "the pane can actually address them");
         }
     }
 
-    /// What orch is told: the human is in-band now, and a worker asking them
-    /// something is sanctioned. Without this an orchestrator reading a
-    /// worker↔operator exchange in its own input has every reason to treat it
-    /// as a worker going around it — and to say so to the worker.
+    /// What orch is told: the human is in-band, any pane may answer them, and only orch
+    /// asks (D-515).
     #[test]
-    fn the_orch_brief_says_the_operator_speaks_in_band_and_workers_may_ask_them() {
+    fn the_orch_brief_says_the_operator_speaks_in_band_and_only_orch_asks() {
         let brief = orch_brief(&roster(), CWD, BRANCH);
         assert!(brief.contains("[fleet · operator]"));
         assert!(brief.contains("They reach any pane directly"));
         assert!(
-            brief.contains("that is sanctioned, not a worker going around you"),
-            "the permission has to be explicit or the orchestrator will police it",
+            brief.contains("No worker asks them anything"),
+            "the rule has to be explicit, or a worker's question gets relayed as asked",
         );
     }
 
@@ -760,7 +752,7 @@ mod tests {
     fn a_rewritten_template_keeps_the_clauses_it_cannot_afford_to_lose() {
         let rewritten = "# hi {me} in {cwd} on {branch}\n\nyour peers: {peers}, under \
              {branch_prefix}. use fleet send / fleet broadcast / \
-             fleet reply / fleet cmd / fleet task / fleet done / fleet handoff / fleet order / \
+             fleet reply / fleet cmd / fleet ask / fleet task / fleet done / fleet merge / fleet handoff / fleet order / \
              fleet seat / fleet roster / fleet whoami.\n\n{delivery_contract}\n\n{broadcast_rule}\n\n{scaffolding}\n";
         validate_worker(rewritten).expect("a template with every placeholder is usable");
 
@@ -825,7 +817,7 @@ mod tests {
         let missing_whoami =
             "# {me} in {cwd} on {branch} under {branch_prefix}\n\npeers: {peers}. \
              fleet send / fleet broadcast / \
-             fleet reply / fleet cmd / fleet task / fleet done / fleet handoff / fleet order / \
+             fleet reply / fleet cmd / fleet ask / fleet task / fleet done / fleet merge / fleet handoff / fleet order / \
              fleet seat / fleet roster.\n\n\
              {delivery_contract}\n\n{broadcast_rule}\n\n{scaffolding}\n";
         let why = validate_worker(missing_whoami).expect_err("must not be usable");
@@ -1126,8 +1118,8 @@ mod tests {
         let brief = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
         // Built from `BRANCH`, so this cannot drift from the branch a worktree is on (R25).
         let peer = format!("{BRANCH}/worker-3");
-        assert!(brief.contains(&format!("git diff HEAD...{peer}")), "the three-dot form");
-        assert!(brief.contains("Ask a peer to look, as an ordinary message"), "D-253");
+        assert!(brief.contains(&format!("git diff {BRANCH}/integration...{peer}")), "three dots");
+        assert!(brief.contains("**Check each other's work.**") && brief.contains("It is advice"));
         assert!(brief.contains("Never `cd` into a peer's worktree"), "Tier 1.7");
     }
 
@@ -1139,22 +1131,24 @@ mod tests {
             assert!(!brief.contains(gone), "`{gone}` survived");
         }
         assert!(brief.contains("nobody hands it out"));
-        assert!(brief.contains("--tag integrate") && brief.contains("ready to integrate"));
+        assert!(
+            brief.contains("`fleet merge 14`") && brief.contains("Nobody has to say yes first")
+        );
+        assert!(brief.contains(&format!("git merge {BRANCH}/integration")), "conflicts, D-512");
     }
 
     /// Tier 1.1, in the one place the fleet now has a reason to reach for trunk.
     /// Pinned as a literal for the same reason the vision clause is: "merge the
     /// reviewed branch" softened by one word becomes a fleet that merges to main.
     #[test]
-    fn the_orch_brief_merges_to_integration_and_never_to_trunk() {
+    fn the_orch_brief_keeps_merges_on_integration_and_never_on_trunk() {
         let brief = orch_brief(&roster(), CWD, BRANCH);
-        assert!(brief.contains("**Never into trunk.**"));
+        assert!(brief.contains("**Never merge into trunk.**"));
         assert!(
             brief.contains("Trunk is the operator's, and they land integration themselves"),
             "the rule needs whose it is, or it reads as a temporary restriction",
         );
-        assert!(brief.contains("When a worker asks you to integrate"), "orch merges on request");
-        assert!(brief.contains("--tag integrated"));
+        assert!(brief.contains("**Workers merge their own finished work**"), "D-512");
         assert!(!brief.contains("git worktree add"), "launch creates the integration worktree");
     }
 
@@ -1164,7 +1158,7 @@ mod tests {
     fn the_integration_worktree_is_rendered_from_the_layout() {
         let brief =
             render_orch_at(DEFAULT_ORCH, &roster(), &[], CWD, INTEGRATION, BRANCH, Startup::Ask);
-        assert!(brief.contains(&format!("I={INTEGRATION}\n")), "{brief}");
+        assert!(brief.contains(&format!("`{INTEGRATION}`")), "{brief}");
         assert!(!brief.contains("~/.fleetor"));
         assert!(!brief.contains("{integration}"));
         let without = DEFAULT_ORCH.replace("{integration}", "/somewhere");
@@ -1274,6 +1268,10 @@ mod tests {
         assert!(orch.contains("message it first"), "D-110: the new seat waits");
         assert!(orch.contains("fleet seat suspend 3 --reason"), "D-335");
         assert!(orch.contains("resume it before adding another"), "D-335");
+        assert!(
+            orch.contains("fleet seat move 2 --to") && orch.contains("Then message it"),
+            "D-508"
+        );
         let worker = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
         assert!(worker.contains("`fleet seat add` is `orch`'s, never yours"));
         assert!(worker.contains("what you need help with and why"));
@@ -1285,7 +1283,7 @@ mod tests {
         let orch = orch_brief(&roster(), CWD, BRANCH);
         assert!(orch.contains("Propose the split in one pass and let the fleet iterate"));
         assert!(orch.contains("Which part of the end state does this serve"));
-        assert!(orch.contains("run the order's check in your integration worktree"));
+        assert!(orch.contains("run the order's check there as parts come together"));
         let worker = worker_brief(PaneId::Worker(2), &roster(), CWD, BRANCH);
         assert!(worker.contains("a first split, not a finished plan"));
         assert!(worker.contains("which part of the end state it serves"));

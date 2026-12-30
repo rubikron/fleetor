@@ -103,7 +103,6 @@ document.addEventListener("DOMContentLoaded", () => {
     fleet_next_config: () =>
       nf === "nofolder" ? { ...fx.config, target: "", target_path: "", branch: "", head: null } : nf === "part" ? { ...fx.config, part: "apps/web", dirty: 0, head: "a1b2c3d" } : nf === "norepo" || nf === "nocommit" ? { ...fx.config, head: null, dirty: 0, repo: nf === "norepo" ? "none" : "empty" } : nf ? { ...fx.config, dirty: 2, head: "a1b2c3d" } : fx.config,
     fleet_gate: () => gate(),
-    fleet_gate_limits: () => ({ spend_usd: 25, time_min: null, attempts: 3 }),
     fleet_set_seats: (a) => (a && a.seats ? { ...gate(), seats: a.seats } : gate()),
     fleet_pick_target: () => {
       if (nf === "folderr") throw "That folder isn’t a git repository.";
@@ -143,6 +142,12 @@ document.addEventListener("DOMContentLoaded", () => {
         for (const e of taskSet().events) emit("fleet://task", e);
         // `suspend=<seat>`: orch suspends that seat after launch (D-335).
         if (q.get("suspend")) emit("fleet://event", { seq: 9100, type: "seat-suspended", pane: q.get("suspend"), by: "orch", reason: "its block closed" });
+        // `move=<seat>`: orch moved that seat off codex at its limit (D-508).
+        if (q.get("move")) {
+          const pane = q.get("move");
+          emit("fleet://event", { seq: 9101, type: "seat-moved", pane, by: "orch", reason: "ChatGPT Pro is used up until 22:30", from: "codex/gpt-5", to: "claude-code/sonnet" });
+          emit("fleet://event", { seq: 9102, type: "pane-state", pane, from: "dead", to: "spawning", harness: "claude-code", mark: "CC", model: "sonnet" });
+        }
         if (q.get("grow")) {
           let seq = 9000;
           for (const [pane, harness, model] of [["worker-5", "claude", "claude-sonnet-4-6"], ["worker-6", "codex", "gpt-5.1-codex"]]) {
@@ -210,7 +215,10 @@ document.addEventListener("DOMContentLoaded", () => {
       return null;
     },
     pty_colors: () => null,
-    pty_write: () => null,
+    pty_write: (a) => {
+      (window.__calls ||= []).push(["pty", a.pane, a.data]);
+      return null;
+    },
     pty_resize: () => null,
     pty_kill: () => null,
     // `stopfail=1`: Stop fails with the backend's reason (D-461).
@@ -231,7 +239,7 @@ document.addEventListener("DOMContentLoaded", () => {
             { outcome: "ReportTable exposes its visible rows", check: "cargo test limit" },
             { outcome: "Export CSV downloads the visible rows", check: "npm test -- reports/export", kill: "still failing after two attempts" },
           ],
-          predicted: "Two blocks land in about an hour.", limits: { spend_usd: 25, time_min: 240, attempts: 3 },
+          predicted: "Two blocks land in about an hour.",
         };
         const base = { status: "drafting", draft: 2, drafted_at: Date.now() - 3600000, approved: null, intent, body, standing_orders: [], amendments: [] };
         if (os === "empty") return { ...base, status: "none", draft: null, intent: { purpose: null, end_state: null }, body: {} };
@@ -264,7 +272,7 @@ document.addEventListener("DOMContentLoaded", () => {
         draft: 3, drafted_at: Date.now() - 3600000,
         approved: approved ? { draft: 3, at: Date.now() - 3000000 } : null,
         intent: { purpose: "Invoices export as PDFs, and webhook deliveries never get lost.", end_state: "An invoice can be exported as a PDF from the API and the invoice page; failed webhooks retry, then land in a dead-letter table." },
-        body: { situation: "Exports are CSV only; webhooks are fire-and-forget.", blocks, predicted: "Four of five blocks land in about 90 minutes.", triggers: ["Any assumption that fails its check"], limits: { spend_usd: 25, time_min: 240, attempts: 3 } },
+        body: { situation: "Exports are CSV only; webhooks are fire-and-forget.", blocks, predicted: "Four of five blocks land in about 90 minutes.", triggers: ["Any assumption that fails its check"] },
         standing_orders: [], amendments: [],
       };
     },
@@ -289,7 +297,9 @@ document.addEventListener("DOMContentLoaded", () => {
     // `needs=hang`: the first fetch never answers, so the panel shows loading (D-461).
     // `stopfirst=1`: the cap's first choice stops the block, so Enter must skip it (D-462).
     // `needs=fail`: the fetch is refused, so the panel shows the error row (D-461).
-    needs_you_open: () => q.get("needs") === "none" ? [] : q.get("needs") === "spec" ? (launched ? specNeeds() : []) : q.get("needs") === "fail" ? Promise.reject(new Error("the hub socket is closed")) : q.get("needs") === "hang" ? new Promise(() => {}) : (launched ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: "Block 3 stopped at its boundary.", choices: q.get("stopfirst") ? [{ id: "stop", label: "Stop block 3" }, { id: "raise-60", label: "Raise to $60" }] : [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: Date.now() - 180000 }] : []),
+    fleet_handover: () =>
+      "## You are taking over this seat\n\nAn earlier session worked here as worker-2 until it reached its usage limit. You are worker-2 now, in the same worktree, on the same branch, holding the same tasks. Its uncommitted files are where it left them. orch moved the seat: ChatGPT Pro is used up until 22:30\n\n### Tasks you hold\n\n#4 [in-progress] GET /invoices/:id/pdf returns a valid PDF\n- technical: cargo test -p invoices pdf\n- worker-2: took this up — files: src/pdf.rs — approach: render from the invoice view model\n\n### The worktree\n\nUncommitted files:\n M src/pdf.rs\n?? tests/pdf.rs\n\n### Its last messages\n\n- orch to worker-2: Keep the invoice number in the file name.\n\n### How its session ended\n\n- said: The renderer passes; the empty invoice case is left.\n- ran shell: cargo test -p invoices pdf (failed)\n",
+    needs_you_open: () => q.get("needs") === "moved" ? (launched ? [{ key: "moved:worker-2", kind: "trigger", seat: "worker-2", text: "orch moved worker-2 from codex · gpt-5 to claude-code · sonnet: ChatGPT Pro is used up until 22:30", ask: null, choices: [], link: { to: "handover", seat: "worker-2" }, raised_ms: Date.now() - 60000 }] : []) : q.get("needs") === "none" ? [] : q.get("needs") === "spec" ? (launched ? specNeeds() : []) : q.get("needs") === "fail" ? Promise.reject(new Error("the hub socket is closed")) : q.get("needs") === "hang" ? new Promise(() => {}) : (launched ? [{ key: "limit:attempts:7", kind: "limit", seat: "worker-2", text: "worker-2's check on task #7 failed 3 times, the limit is 3.", ask: "worker-2 is paused at its next tool call; messages still go.", choices: q.get("stopfirst") ? [{ id: "keep", label: "Keep paused" }, { id: "allow", label: "Allow 3 more" }] : [{ id: "allow", label: "Allow 3 more" }, { id: "keep", label: "Keep paused" }], link: null, raised_ms: Date.now() - 180000 }] : []),
     // `resolve=fail|hang`: a row's action fails with the hub's reason, or stays busy (D-461).
     needs_you_resolve: () => {
       if (q.get("resolve") === "fail") throw new Error("the cap was already raised");
@@ -346,7 +356,6 @@ document.addEventListener("DOMContentLoaded", () => {
   // The order's page (D-503). The format is `crates/fleetor-core/src/order_page.rs`; this
   // writes it for the sample orders only.
   const pageOf = ({ intent, body }) => {
-    const l = body.limits || {};
     const check = (c, pad) => (c ? "\n" + pad + "- Check: `" + c + "`" : "");
     const part = (name, text) => "\n\n## " + name + "\n\n" + text;
     return "# " + (intent.purpose || "") + part("Done when", intent.end_state || "") + part("Check", body.check ? "`" + body.check + "`" : "") + part("Situation", body.situation || "")
@@ -355,7 +364,6 @@ document.addEventListener("DOMContentLoaded", () => {
       + part("Blocks", (body.blocks || []).map((b, i) => i + 1 + ". " + b.outcome + check(b.check, "   ") + (b.kill ? "\n   - Kill: " + b.kill : "")).join("\n") || "1. ")
       + part("Workers", (body.workers || []).map((w, i) => i + 1 + ". " + w.run + (w.why ? "\n   - Why: " + w.why : "")).join("\n") || "1. ")
       + part("Predicted result", body.predicted || "")
-      + part("Limits", "- Spend: " + (l.spend_usd ? "$" + l.spend_usd : "") + "\n- Time: " + (l.time_min ? l.time_min + " min" : "") + "\n- Attempts: " + (l.attempts ? l.attempts + " per block" : ""))
       + part("What needs you", (body.triggers || []).map((t) => "- " + t).join("\n") || "- ") + "\n";
   };
   // `editfail=<why>`: the hub refuses the operator's page. `orchdraft=1`: orch drafts
@@ -398,6 +406,15 @@ document.addEventListener("DOMContentLoaded", () => {
     let order = q.get("order") === "draft"
       ? { status: "drafting", draft: 1, drafted_at: fx.now, approved: null, intent: { purpose: "Guest checkout", end_state: "A shopper buys without an account." }, body: { check: "npm run test:checkout", blocks: [] }, standing_orders: [], amendments: [] }
       : { status: "approved", draft: 1, drafted_at: run.start, approved: { draft: 1, at: run.start }, intent: { purpose: run.title, end_state: run.title }, body: { blocks: [] }, standing_orders: [], amendments: [] };
+    // `order=later`: no order until the page calls `window.__draftOrder()`, as orch's first draft does.
+    if (q.get("order") === "later") {
+      const later = { ...order, status: "drafting", approved: null };
+      order = { ...order, status: "none", draft: null, drafted_at: null, approved: null, intent: {} };
+      window.__draftOrder = () => {
+        order = { ...later, drafted_at: fx.now };
+        emit("fleet://event", { seq: ++seq, type: "order-drafted" });
+      };
+    }
     Object.assign(answers, {
       fleet_config: () => ({ ...fx.config, target: run.project, target_path: path }),
       runs_list: () => (launched ? [{ ...fx.runs.find((r) => r.state === "running"), label: run.title, target: path, started_ms: run.start }] : fx.runs.filter((r) => r.state !== "running")),
@@ -414,8 +431,7 @@ document.addEventListener("DOMContentLoaded", () => {
       fleet_stage_git: (a) => run.stageGit.filter((f) => (a.commits || []).includes(f.commit) && f.integration_at <= fx.now),
       fleet_attention: () => Object.entries(last).map(([pane, state]) => ({ pane, state: q.get("permission") === pane ? "permission" : state })),
       fleet_plan_usage: () => [],
-      needs_you_open: () => (q.get("limit") ? [{ key: "limit:spend", kind: "limit", seat: null, text: "Spend reached $40.00 of $40.00", ask: null, choices: [{ id: "raise-60", label: "Raise to $60" }, { id: "stop", label: "Stop block 3" }], link: null, raised_ms: fx.now }]
-        : q.get("choices") ? [{ key: "assumption:1", kind: "trigger", seat: "worker-2", text: "Assumption broke: the CSV library isn't in the bundle", ask: "from worker-2 · allow adding papaparse?", choices: [{ id: "allow", label: "Allow" }, { id: "reply", label: "Reply" }], link: null, raised_ms: fx.now }]
+      needs_you_open: () => (q.get("choices") ? [{ key: "assumption:1", kind: "trigger", seat: "worker-2", text: "Assumption broke: the CSV library isn't in the bundle", ask: "from worker-2 · allow adding papaparse?", choices: [{ id: "allow", label: "Allow" }, { id: "reply", label: "Reply" }], link: null, raised_ms: fx.now }]
         : []),
       needs_you_resolve: (a) => {
         window.__calls.push(["resolve", a.key, a.choice, a.note]);

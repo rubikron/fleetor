@@ -33,6 +33,9 @@ const ALLOWED: &[(&str, &[(&str, usize)])] = &[
         &[("crates/fleetor-server/src/hub.rs", 1), ("src-tauri/src/deliver.rs", 1)],
     ),
     (".handle(PaneId::", &[("src-tauri/src/fleet.rs", 2)]),
+    // hub.rs: a worker's board change and merge (D-501, D-512). fleet.rs: a plan limit
+    // reached or reset, the one thing the app says by itself (D-513).
+    (".tell_orch(", &[("crates/fleetor-server/src/hub.rs", 2), ("src-tauri/src/fleet.rs", 1)]),
 ];
 
 fn repo_root() -> PathBuf {

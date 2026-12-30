@@ -3,12 +3,12 @@
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { NeedsYouStrip, SeatRows, type NeedsYouActions } from "../../../ui/src/shell/Overview";
-import { mergeNeedsYou, paneItems, planItems, promptItems, type NeedsYouItem } from "../../../ui/src/fleet/needsYou";
+import { askItems, mergeNeedsYou, moveRequest, paneItems, planItems, promptItems, type NeedsYouItem } from "../../../ui/src/fleet/needsYou";
 import type { TaskRecord } from "../../../ui/src/fleet/board";
-import type { Attention, AttentionMap, MessageEvent } from "../../../ui/src/fleet/types";
+import type { Attention, AttentionMap, FleetEvent, MessageEvent } from "../../../ui/src/fleet/types";
 
 const noop = () => {};
-const act: NeedsYouActions = { onOpenSeat: noop, onRestart: noop, onReply: noop, onOpenTask: noop, onResolve: noop };
+const act: NeedsYouActions = { onOpenSeat: noop, onRestart: noop, onReply: noop, onOpenTask: noop, onResolve: noop, onAskMove: noop, onReadHandover: noop };
 const at = (pane: string, rest: Omit<Attention, "pane">): Attention => ({ pane, ...rest });
 const msg = (seq: number, from: string, to: string, body: string): MessageEvent => ({
   seq,
@@ -36,8 +36,16 @@ const MESSAGES: MessageEvent[] = [
   msg(3, "worker-1", "worker-3", "config.rs is mine"),
   msg(4, "worker-3", "operator", "answered already?"),
   msg(5, "operator", "worker-3", "yes"),
-  msg(6, "orch", "operator", "Keep the v1 API as a shim, or break it?\nThe order says no breaking changes."),
-  msg(7, "worker-1", "operator", "not a partner"),
+  msg(6, "orch", "operator", "The parser is merged."),
+  msg(7, "worker-1", "operator", "not a partner\nA second line."),
+];
+const ask = (n: number, question: string, options: string[]) => ({ seq: n, type: "ask-opened", n, at: n, question, order: "no breaking changes", options }) as const;
+const ASKS: FleetEvent[] = [
+  ask(12, "Keep the v1 API as a shim, or break it?", ["Keep the shim"]),
+  ask(13, "Which licence?", []),
+  ask(14, "Ship Windows?", []),
+  { seq: 15, type: "ask-answered", n: 13, at: 15, answer: "MIT", accepted: false },
+  { seq: 16, type: "ask-answered", n: 14, at: 16, answer: "Yes", accepted: true },
 ];
 
 const LIMIT: NeedsYouItem = {
@@ -55,7 +63,7 @@ const LIMIT: NeedsYouItem = {
 };
 const KILL: NeedsYouItem = { key: "kill:7", kind: "trigger", seat: "worker-1", text: "#7 hit its kill criterion", choices: [], raised_ms: 1 };
 
-const items = mergeNeedsYou([KILL, LIMIT], promptItems(MESSAGES), paneItems(ATTENTION));
+const items = mergeNeedsYou([KILL, LIMIT], [...askItems(ASKS), ...promptItems(MESSAGES)], paneItems(ATTENTION));
 const seats = Object.keys(ATTENTION);
 
 const claim = (number: number, owner: string, files: string[]): TaskRecord => ({
@@ -75,6 +83,9 @@ const PLANS = planItems(
   { "worker-2": { harness: "codex" }, "worker-6": { harness: "codex" }, "worker-1": { harness: "claude" } },
   seats,
 );
+const MOVED: NeedsYouItem = { key: "moved:worker-2", kind: "trigger", seat: "worker-2", text: "orch moved worker-2 from codex · gpt-5 to claude-code · sonnet: limit", choices: [], link: { to: "handover", seat: "worker-2" }, raised_ms: 1 };
+const reached = [{ harness: "codex", plan: null, windows: [], reached: true }];
+const onCodex = { orch: { harness: "codex" }, "worker-2": { harness: "codex" } };
 
 console.log(
   JSON.stringify(
@@ -93,6 +104,24 @@ console.log(
       ),
       plans: PLANS.map((i) => ({ key: i.key, text: i.text, detail: i.detail, seat: i.seat })),
       plan_strip: renderToStaticMarkup(<NeedsYouStrip items={PLANS} act={act} />),
+      pane_strip: renderToStaticMarkup(<NeedsYouStrip items={paneItems({ "worker-2": ATTENTION["worker-2"] })} act={act} />),
+      moved_strip: renderToStaticMarkup(<NeedsYouStrip items={[MOVED]} act={act} />),
+      orch_limited: renderToStaticMarkup(<NeedsYouStrip items={planItems(reached, onCodex, ["worker-2"])} act={act} />),
+      move_words: [moveRequest(["worker-2"]), moveRequest(["worker-2", "worker-6"])],
+      seats_moved: renderToStaticMarkup(
+        <SeatRows
+          seats={["worker-2"]}
+          panes={{ "worker-2": { harness: "claude-code", model: "sonnet" } }}
+          statuses={{ "worker-2": "live" }}
+          attention={{}}
+          board={[]}
+          lineage="l"
+          gauges={{}}
+          moves={{ "worker-2": { from: "codex/gpt-5", at: new Date(2026, 11, 23, 10, 52).getTime(), count: 1 } }}
+          onOpenSeat={() => {}}
+          onOpenTask={() => {}}
+        />,
+      ),
       overlap_seats: renderToStaticMarkup(
         <SeatRows
           seats={seats}

@@ -1,5 +1,5 @@
-// The field under a worker's question (D-499): the operator's own words, sent as a
-// message to the worker who asked.
+// The field under a question (D-499, D-516): the operator's own words, sent to the seat
+// that asked.
 
 import { draftKey, sendAnswer, setAnswerText, useAnswering } from "../fleet/answers";
 import type { NeedsYouItem } from "../fleet/needsYou";

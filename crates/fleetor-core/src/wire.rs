@@ -112,9 +112,16 @@ pub enum Op {
     /// `fleet order …` and the operator's order acts (WP-42). Reaches the run
     /// log and never a terminal. → [`OpResult::Order`].
     Order { action: OrderAction },
+    /// `fleet ask …` and the operator's acts on an ask (D-516). → [`OpResult::Recorded`]
+    /// naming the ask; an answer or a dismissal is typed to orch: [`OpResult::Delivered`].
+    Ask { action: AskAction },
+    /// `fleet merge 14` (D-512): the app merges the sender's branch, or for orch the
+    /// task owner's, into the fleet's integration branch. → [`OpResult::Recorded`] naming
+    /// the commit.
+    Merge { task: u64 },
     /// `fleet roster` — every pane and its state. → [`OpResult::Roster`].
     Roster,
-    /// `fleet seat add|suspend|resume` (D-247, D-335). → [`OpResult::Recorded`]
+    /// `fleet seat add|suspend|resume|move` (D-247, D-335, D-508). → [`OpResult::Recorded`]
     /// naming the pane; nothing is typed into it.
     Seat { action: SeatAction },
     /// The operator's pick on a needs-you item, as its button does (D-380). Operator
@@ -139,6 +146,40 @@ pub enum SeatAction {
     Suspend { pane: PaneId, reason: String },
     /// Restart a suspended worker on its session; nothing is typed into it (D-335).
     Resume { pane: PaneId },
+    /// Is this worker at its usage limit (D-508)? → [`OpResult::SeatLimit`].
+    Limit { pane: PaneId },
+    /// Go on with a worker at its usage limit as `to`, in the same seat (D-508).
+    Move { pane: PaneId, to: SeatPick, reason: String },
+}
+
+/// What can happen to an ask. `Open` is orch's, `Answer` and `Dismiss` the operator's,
+/// `Done` either's.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum AskAction {
+    Open {
+        question: String,
+        /// The line of the order it touches.
+        order: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        holds: Vec<u64>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        options: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        recommend: Option<String>,
+    },
+    Answer {
+        n: u64,
+        text: String,
+    },
+    Done {
+        n: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        settled: Option<String>,
+    },
+    Dismiss {
+        n: u64,
+    },
 }
 
 /// What `fleet order` does. `Edit`, `Intent`, `Decide`, `Approve` and `Shelve` are
@@ -358,6 +399,8 @@ pub enum OpResult {
     Roster { panes: Vec<PaneEntry> },
     /// The harnesses and models a worker can run, and what the workers run now.
     SeatOptions { options: SeatOptions },
+    /// Whether the worker asked about is at its usage limit, as far as its harness says.
+    SeatLimit { at_limit: bool },
     /// The order as it stands after the op.
     Order { order: Box<OrderView> },
     /// The op could not be served (unknown pane, nothing to reply to, no app).

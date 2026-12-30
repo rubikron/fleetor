@@ -8,7 +8,6 @@ const code = (text?: string) => (text ? `\`${text}\`` : "");
 const bullets = (list: string[] | undefined, empty: string) => (list?.length ? list.join("\n") : empty);
 
 export function pageOf({ intent, body }: Pick<OrderView, "intent" | "body">): string {
-  const limits = body.limits ?? {};
   const sections = {
     "Done when": intent.end_state ?? "",
     Check: code(body.check),
@@ -20,13 +19,12 @@ export function pageOf({ intent, body }: Pick<OrderView, "intent" | "body">): st
       "1. ",
     ),
     "Predicted result": body.predicted ?? "",
-    Limits: `- Spend: ${limits.spend_usd != null ? `$${limits.spend_usd}` : ""}\n- Time: ${limits.time_min != null ? `${limits.time_min} min` : ""}\n- Attempts: ${limits.attempts != null ? `${limits.attempts} per block` : ""}`,
     "What needs you": bullets(body.triggers?.map((t) => `- ${t}`), "- "),
   };
   return `# ${intent.purpose ?? ""}${Object.entries(sections).map(([name, text]) => `\n\n## ${name}\n\n${text}`).join("")}\n`;
 }
 
-const NAMES = ["Done when", "Check", "Situation", "Assumptions", "Approach", "Blocks", "Predicted result", "Limits", "What needs you"];
+const NAMES = ["Done when", "Check", "Situation", "Assumptions", "Approach", "Blocks", "Predicted result", "What needs you"];
 
 type Act = { action: string; revision?: number; text?: string; end_state?: string; n?: number; accept?: boolean };
 

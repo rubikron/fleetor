@@ -25,7 +25,6 @@
 .order__blocks th { font-size: calc(12rem / 18); }
 .order__kill { margin-top: calc(2rem / 18); font: calc(11.5rem / 18) var(--mono); }
 .order .mark { font-size: calc(11rem / 18); line-height: normal; margin-left: calc(3.5rem / 18); }
-.order__limits { margin-top: calc(4rem / 18); font-size: calc(12rem / 18); }
 
 .order__empty { padding: calc(20rem / 18); }
 .order__empty svg { width: calc(40rem / 18); height: calc(40rem / 18); margin-bottom: calc(5rem / 18); }

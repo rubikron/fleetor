@@ -15,6 +15,7 @@ import { LaunchStepList, useLaunchStep } from "./components/LaunchSteps";
 import { useRunReview } from "./fleet/useRunReview";
 import { TaskBoard } from "./components/TaskBoard";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { Handover } from "./components/Handover";
 import { Homepage } from "./components/Homepage";
 import { NewFleet } from "./components/NewFleet";
 import { ReturningHome } from "./components/ReturningHome";
@@ -57,17 +58,17 @@ import { NeedsYouStrip, type RowFeedback, SeatRows, WorkLine, type NeedsYouActio
 import { ActivityLanes, GoalTiles, goalTiles, tileState, useActivity } from "./shell/Pictures";
 import { UsageRow, totalsLine, usePlanUsage } from "./shell/usage";
 import { useRunMessages } from "./fleet/runFeed";
-import { LimitsLine } from "./shell/LimitsLine";
 import { OrderPanel } from "./order/OrderPanel";
 import { useOrder } from "./order/useOrder";
 import { useNow } from "./components/TaskBoard";
-import { planItems, useNeedsYou, type NeedsYouItem } from "./fleet/needsYou";
+import { askNumber, moveRequest, planItems, useNeedsYou, type NeedsYouItem } from "./fleet/needsYou";
 import { setDraft } from "./fleet/composerDraft";
 import { replayBoard } from "./fleet/board";
 import { stageSteps, useStageGit } from "./fleet/stages";
 import { DocHeadSlot, Sheet, SheetsProvider, useEscapeToPop, useSheetStack, type DocTab, type SheetEntry, type SheetView } from "./shell/sheets";
 import {
   killPane,
+  answerAsk,
   resolveNeedsYou,
   seatOp,
   sendAsOperator,
@@ -102,7 +103,7 @@ const SHEET_TITLE: Record<SheetView, string> = {
 };
 
 const entryLabel = (entry: SheetEntry): string =>
-  entry.kind === "view" ? SHEET_TITLE[entry.view] : entry.kind === "review" ? "Review" : "Share card";
+  entry.kind === "view" ? SHEET_TITLE[entry.view] : entry.kind === "review" ? "Review" : entry.kind === "share" ? "Share card" : "Handover";
 
 export function App() {
   // The canvas. Always Home at launch: no fleet is running yet.
@@ -334,7 +335,7 @@ export function App() {
   const returning = lastCard !== null;
   // Home with no fleet up shows the last goal's Landing and Feed, as a past run does (D-483).
   const homeRun = (!started && !activeDoc && runs.runs.find((r) => r.state === "archived")?.id) || null;
-  const reviewRun = activeDoc && activeDoc.kind !== "view" ? activeDoc.run : homeRun;
+  const reviewRun = activeDoc && "run" in activeDoc ? activeDoc.run : homeRun;
   const reviewData = useRunReview(reviewRun);
 
   // Once the listeners are up: a fleet that is already running is reattached
@@ -405,7 +406,7 @@ export function App() {
   const git = useStageGit(board, undefined, started && view === "fleet");
   const usage = usePlanUsage(started);
   const plans = useMemo(() => planItems(usage, fleet.panes, seats), [usage, fleet.panes, seats]);
-  const { items: needs, loaded: needsLoaded, error: needsError } = useNeedsYou(fleet.ready && started, attention.map, fleet.messages, plans);
+  const { items: needs, loaded: needsLoaded, error: needsError } = useNeedsYou(fleet.ready && started, attention.map, fleet.messages, fleet.marks, plans);
   // Each row's action state, and rows just resolved with their result (D-461).
   const [rowFeedback, setRowFeedback] = useState<Record<string, RowFeedback>>({});
   const [resolvedRows, setResolvedRows] = useState<{ item: NeedsYouItem; text: string }[]>([]);
@@ -432,13 +433,23 @@ export function App() {
         .catch((e) => feedRow(key, { bad: `Restart failed: ${reason(e)}` }));
     },
     onReply: jumpToPane,
+    onReadHandover: (pane: PaneId) => pushSheet({ kind: "handover", pane }),
+    onAskMove: (item: NeedsYouItem) => {
+      feedRow(item.key, { busy: "Asking orch" });
+      sendAsOperator(ORCH, moveRequest(item.movable ?? []))
+        .then((sent) =>
+          feedRow(item.key, sent.outcome === "undelivered" ? { bad: `orch did not get it: ${sent.detail ?? "its terminal refused"}` } : { ok: "Sent to orch." }),
+        )
+        .catch((e) => feedRow(item.key, { bad: `Not sent: ${reason(e)}` }));
+    },
     onOpenTask: openTask,
     onResolve: (item: NeedsYouItem, choice: string) => {
       const label = item.choices.find((c) => c.id === choice)?.label ?? "Got it";
       setResolvedRows([]);
       feedRow(item.key, { busy: label });
       // The hub answers with nothing but success or its refusal: the line says so.
-      resolveNeedsYou(item.key, choice)
+      const ask = askNumber(item);
+      (ask === null ? resolveNeedsYou(item.key, choice) : answerAsk(ask, choice))
         .then(() => {
           feedRow(item.key, undefined);
           showResolved(item, `${label} · recorded`);
@@ -481,13 +492,14 @@ export function App() {
   };
 
   const running = runs.runs.find((r) => r.state === "running");
-  const orderState = useOrder(stop, running?.id, () => {
+  const revealOrder = () => {
     setView("fleet");
     showTab(null);
     setFleetTab(false);
     setPanelTab("order");
     setFrame({ rpOff: false });
-  });
+  };
+  const orderState = useOrder(stop, running?.id, revealOrder);
   const order = orderState.order;
   // The right panel is the order until it is approved, then the overview; a pending amendment brings it back (D-350).
   const showOrder =
@@ -500,7 +512,7 @@ export function App() {
   }, [reviewAfter, stopped, lastArchived, openSheet]);
   const shownDoc = sheets.docs.find((d) => d.id === sheets.active);
   // A past run's review or card is shown: the panel and strip follow that run (D-307).
-  const docRun = shownDoc && shownDoc.entry.kind !== "view" ? shownDoc.entry.run : null;
+  const docRun = shownDoc && "run" in shownDoc.entry ? shownDoc.entry.run : null;
   const pastRun = docRun ?? homeRun;
   const pastFeed = useRunMessages(pastRun);
   // Entering a past run's review opens Landing and the strip's Feed; leaving restores both.
@@ -521,9 +533,17 @@ export function App() {
   const onFleetTab = fleetTab && view === "fleet" && started && !launching && !shownDoc;
   const docsPane = started && !launching && view === "fleet" && !shownDoc && !stopAsk && !onFleetTab && !off.has(selectedPane) ? selectedPane : null;
   const docs = useDocs(docsPane);
+  // The order waits on the operator: its first draft, or a change orch proposes.
+  const orderWaits =
+    !started || order === null
+      ? null
+      : order.status === "drafting" && order.draft !== null
+        ? "draft"
+        : (order.amendments.find((a) => a.status === "pending")?.n ?? null);
   useNewDoc(running?.id, docsPane, docs.files, (doc) => {
     setOpenDoc(doc);
-    setPanelTab("files");
+    // orch writes its draft to a file first; that file must not cover the order.
+    if (orderWaits === null) setPanelTab("files");
     setFrame({ rpOff: false });
   });
   const runId = running?.id;
@@ -543,6 +563,18 @@ export function App() {
   useEffect(() => {
     setPanelTab((t) => (showOrder ? "order" : t === "order" ? "overview" : t));
   }, [showOrder]);
+  // Each time it starts waiting, the order opens wherever the operator is, once (D-517).
+  // Text half typed in another field keeps its place: only the panel turns to the order.
+  useEffect(() => {
+    if (orderWaits === null || pastRun) return;
+    const field = document.activeElement;
+    const typing = (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) && !field.closest(".xterm") && field.value !== "";
+    if (!typing) revealOrder();
+    else {
+      setPanelTab("order");
+      setFrame({ rpOff: false });
+    }
+  }, [orderWaits, pastRun]);
   const askStop = () => {
     setStopAsk(true);
     setFleetTab(false);
@@ -601,6 +633,7 @@ export function App() {
         lineage={fleet.taskStore?.lineage}
         gauges={gauges}
         suspensions={fleet.suspensions}
+        moves={fleet.moves}
         onOpenSeat={openSeat}
         onOpenTask={openTask}
       />
@@ -707,6 +740,10 @@ export function App() {
     ) : entry.kind === "share" ? (
       <Sheet title="Share card" meta={<span className="ctop__meta">{entry.label}</span>} backLabel={backLabel} onBack={sheets.pop}>
         <RunShareCard run={entry.run} />
+      </Sheet>
+    ) : entry.kind === "handover" ? (
+      <Sheet title="Handover" meta={<span className="ctop__meta">{entry.pane}</span>} backLabel={backLabel} onBack={sheets.pop}>
+        <Handover pane={entry.pane} />
       </Sheet>
     ) : (
       <Sheet title={SHEET_TITLE[entry.view]} backLabel={backLabel} onBack={sheets.pop}>
@@ -980,7 +1017,6 @@ export function App() {
                   <span className="rtop__calm">{!started ? "Not started" : !needsLoaded ? "Checking…" : needsError ? "Couldn’t check" : "Nothing waiting on you"}</span>
                 )
               }
-              limits={started && !pastRun ? <LimitsLine limits={order?.body.limits} startedMs={running?.started_ms} now={now} /> : undefined}
               tab={panelTab}
               onTab={setPanelTab}
               counts={pastRun ? {} : { overview: { n: needs.length, hot: true } }}
@@ -1007,6 +1043,7 @@ export function App() {
           started={started}
           seats={seats}
           suspended={fleet.suspended}
+          moves={fleet.moves}
           statuses={statuses}
           panes={fleet.panes}
           fontSize={zoom.terminalFontSize}

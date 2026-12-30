@@ -359,6 +359,14 @@ const DIALOG_FEATURE: &str = "features.default_mode_request_user_input";
 /// ends in Enter; pinned on every seat (D-485).
 const UPDATE_CHECK: &str = "check_for_update_on_startup";
 
+/// Near its plan limit codex offers a cheaper model in a dialog, and a dialog refuses
+/// every message to its pane; off on every seat (D-511).
+const MODEL_NUDGE_OFF: [&str; 2] = ["notice", "hide_rate_limit_model_nudge"];
+
+const MODEL_NUDGE_WHY: &str =
+    "the offer of a cheaper model near the plan limit is a dialog, and a dialog cuts this pane \
+     off from the fleet (D-511)";
+
 const UPDATE_WHY: &str =
     "the update prompt runs an installer on Enter, and the fleet types into this pane (D-485)";
 
@@ -1297,6 +1305,7 @@ fn seed_into(
     let path: Vec<&str> = DIALOG_FEATURE.split('.').collect();
     set_owned(&mut doc, &path, Value::from(false), &seat, DIALOG_WHY, &mut notices);
     set_owned(&mut doc, &[UPDATE_CHECK], Value::from(false), &seat, UPDATE_WHY, &mut notices);
+    set_owned(&mut doc, &MODEL_NUDGE_OFF, Value::from(true), &seat, MODEL_NUDGE_WHY, &mut notices);
     if !seed.operators_own_seat {
         set_owned(
             &mut doc,
@@ -4224,6 +4233,18 @@ writable_roots = [{:?}, {:?}]
         machine.seed_for_the_operator("orch").expect("seed");
         for seat in ["worker-1", "orch"] {
             assert_eq!(machine.seeded(seat)[UPDATE_CHECK].as_bool(), Some(false), "{seat}");
+        }
+    }
+
+    #[test]
+    fn no_seat_is_offered_a_cheaper_model_near_its_plan_limit() {
+        let machine = Machine::new("model-nudge");
+        machine.operator_file(CONFIG_FILE, "[notice]\nhide_rate_limit_model_nudge = false\n");
+        machine.seed("worker-1").expect("seed");
+        machine.seed_for_the_operator("orch").expect("seed");
+        let [table, key] = MODEL_NUDGE_OFF;
+        for seat in ["worker-1", "orch"] {
+            assert_eq!(machine.seeded(seat)[table][key].as_bool(), Some(true), "{seat}");
         }
     }
 

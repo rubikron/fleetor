@@ -718,9 +718,9 @@ async fn a_broadcast_alone_gives_its_recipients_nobody_to_reply_to() {
 #[tokio::test]
 async fn a_message_to_the_operator_is_recorded_and_no_pty_is_written_to() {
     let (transport, store, writes) = start_hub(all_live()).await;
-    let mut w2 = pane(&transport, PaneId::Worker(2)).await;
+    let mut orch = pane(&transport, PaneId::Orch).await;
 
-    let result = w2
+    let result = orch
         .call(Op::Send {
             to: PaneId::Operator,
             text: "the block says \"one grammar\" — did you mean the tokenizer too?".into(),
@@ -737,7 +737,7 @@ async fn a_message_to_the_operator_is_recorded_and_no_pty_is_written_to() {
     let logged = messages(&store);
     assert_eq!(logged.len(), 1);
     let (from, to, body, group, accepted, detail) = as_message(&logged[0]);
-    assert_eq!((from, to), (PaneId::Worker(2), PaneId::Operator));
+    assert_eq!((from, to), (PaneId::Orch, PaneId::Operator));
     assert!(body.contains("one grammar"), "the question is in the record: {body}");
     assert_eq!(group, None);
     assert!(!accepted, "`accepted` means bytes reached a live pty, and none did");
@@ -800,33 +800,52 @@ async fn an_operator_broadcast_wears_the_all_framing_the_reply_rule_binds_to() {
     }
 }
 
-/// `fleet reply` in both directions across the human. A worker's question makes
-/// the operator's reply resolve back to that worker; the reply then makes the
-/// operator the worker's own reply target. Nothing about `last_inbound_from`
-/// is special-cased — it is keyed by name, and the human has one.
+/// `fleet reply` in both directions across the human. Orch's question makes the
+/// operator's reply resolve back to it, and the reply makes the operator orch's own
+/// reply target.
 #[tokio::test]
 async fn reply_resolves_in_both_directions_across_the_operator() {
     let (transport, _store, writes) = start_hub(all_live()).await;
-    let mut w3 = pane(&transport, PaneId::Worker(3)).await;
+    let mut orch = pane(&transport, PaneId::Orch).await;
     let mut operator = pane(&transport, PaneId::Operator).await;
 
-    w3.call(Op::Send { to: PaneId::Operator, text: "which schema?".into() }).await.unwrap();
-
+    orch.call(Op::Send { to: PaneId::Operator, text: "which schema?".into() }).await.unwrap();
     let answered = operator.call(Op::Reply { text: "the v2 one".into() }).await.unwrap();
     assert!(matches!(answered, OpResult::Delivered { accepted: true, .. }), "got {answered:?}");
     assert_eq!(
         writes.lock().unwrap().clone(),
-        vec![(PaneId::Worker(3), "[fleet · operator] the v2 one".to_string())],
-        "the answer went back to the worker that asked, with no target typed",
+        vec![(PaneId::Orch, "[fleet · operator] the v2 one".to_string())],
     );
+    let back = orch.call(Op::Reply { text: "v2 it is".into() }).await.unwrap();
+    assert!(matches!(back, OpResult::Recorded { .. }), "{back:?}");
+    assert_eq!(writes.lock().unwrap().len(), 1, "a reply to a human reaches no terminal");
+}
 
-    // ...and now the worker can answer the human without naming them either.
-    let back = w3.call(Op::Reply { text: "v2 it is".into() }).await.unwrap();
-    assert!(
-        matches!(back, OpResult::Recorded { .. }),
-        "a reply to the human is recorded like any other message to them: {back:?}",
-    );
-    assert_eq!(writes.lock().unwrap().len(), 1, "the reply to a human reaches no terminal");
+/// Only orch asks the operator (D-515). A worker may answer a message the operator sent
+/// it, by either verb, and no more than that.
+#[tokio::test]
+async fn a_worker_answers_the_operator_but_never_asks() {
+    let (transport, store, _writes) = start_hub(all_live()).await;
+    let mut w3 = pane(&transport, PaneId::Worker(3)).await;
+    let mut operator = pane(&transport, PaneId::Operator).await;
+    let ask = || Op::Send { to: PaneId::Operator, text: "which schema?".into() };
+
+    let refused = |result: OpResult| {
+        let OpResult::Error { message } = result else { panic!("must be refused: {result:?}") };
+        assert!(message.contains("fleet send orch"), "it says who to ask instead: {message}");
+    };
+    refused(w3.call(ask()).await.unwrap());
+    assert!(messages(&store).is_empty(), "a refused ask is not a message");
+    operator.call(Op::Broadcast { text: "nice work".into() }).await.unwrap();
+    refused(w3.call(ask()).await.unwrap());
+
+    let to_three = || Op::Send { to: PaneId::Worker(3), text: "how is it going?".into() };
+    operator.call(to_three()).await.unwrap();
+    assert!(matches!(w3.call(ask()).await.unwrap(), OpResult::Recorded { .. }), "an answer");
+    refused(w3.call(ask()).await.unwrap());
+    operator.call(to_three()).await.unwrap();
+    let reply = w3.call(Op::Reply { text: "nearly there".into() }).await.unwrap();
+    assert!(matches!(reply, OpResult::Recorded { .. }), "{reply:?}");
 }
 
 /// The self-send guard needed no operator case and must not have grown one: a

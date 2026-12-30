@@ -38,8 +38,6 @@ const PULSE = "M2 8h3l1.5-4 3 8L11 8h3";
 interface RightPanelProps {
   /// The status row's left: "N need you", or the run's state.
   status: ReactNode;
-  /// The status row's right: limits headroom.
-  limits?: ReactNode;
   tab: PanelTabId;
   onTab: (tab: PanelTabId) => void;
   /// A count after a tab's label; `hot` counts read in coral.
@@ -74,14 +72,13 @@ function useScrollAnchor() {
   return { ref, onScroll: remember };
 }
 
-export function RightPanel({ status, limits, tab, onTab, counts = {}, bodies }: RightPanelProps) {
+export function RightPanel({ status, tab, onTab, counts = {}, bodies }: RightPanelProps) {
   const anchor = useScrollAnchor();
   return (
     <>
       <header className="rtop" data-tauri-drag-region="deep">
         <span className="rtop__status">{status}</span>
         <span className="rtop__grow" />
-        {limits}
       </header>
       <div className="ptabs" role="tablist" aria-label="Panel">
         {PANEL_TABS.map((t) => {

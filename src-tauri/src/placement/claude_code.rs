@@ -137,8 +137,7 @@ pub const CLAUDE_CODE_SPEC: HarnessSpec = HarnessSpec {
         // `HOME` wrote 2.1.267 (200 MB) into it within 90 seconds and printed
         // "Update installed · Restart to update"; with this set, nothing. The
         // vendor's own sandbox runner sets the same variable for the same reason.
-        // The session survey takes a lone digit typed into the pane (D-485).
-        fenced_env: &[("DISABLE_AUTOUPDATER", "1"), ("CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY", "1")],
+        fenced_env: &[("DISABLE_AUTOUPDATER", "1")],
         seeds_from_operator: false,
     },
 
@@ -448,7 +447,7 @@ impl Harness for ClaudeCode {
     /// [`Seat::model`] is read here and produces nothing: `model_flag` is `None`,
     /// and a flag this harness does not have is a flag it must not be given.
     fn pane_env(&self, _seat: &Seat<'_>) -> Vec<(String, String)> {
-        Vec::new()
+        vec![(NO_SURVEY.into(), "1".into())]
     }
 
     fn command_args(&self, seat: &Seat<'_>) -> Vec<String> {
@@ -592,22 +591,6 @@ fn install_json_settings(
             "hooks": [{ "type": "command", "command": command }],
         }));
     }
-    // Every other tool reaches the script only while a run limit halts this pane (D-259).
-    if let Some(shell) = at.journal.parent() {
-        let dir = guardrail::halt_dir(shell);
-        let flag = |name: &str| guardrail::quote(&dir.join(name).to_string_lossy());
-        pre.push(serde_json::json!({
-            "matcher": "*",
-            "hooks": [{
-                "type": "command",
-                "command": format!(
-                    "[ -f {} ] || [ -f {} ] || exit 0; {command}",
-                    flag("all"),
-                    flag(&at.pane.to_string()),
-                ),
-            }],
-        }));
-    }
     extra(object);
 
     let text = serde_json::to_string_pretty(&root).map_err(|e| format!("encode settings: {e}"))?;
@@ -718,6 +701,10 @@ fn plan_usage_in(text: &str) -> Option<crate::plan_usage::PlanUsage> {
     let reached = windows.iter().any(|w| w.used_percent >= 100.0);
     Some(PlanUsage { harness: "claude-code".into(), plan: None, windows, reached })
 }
+
+/// The session survey is a dialog, and a dialog refuses every message to its pane
+/// (D-485); off on every seat, orch included (D-511).
+const NO_SURVEY: &str = "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY";
 
 /// The hook flag refusing a Bash call's `allowed_domains`: in auto mode only the
 /// classifier would approve it, widening the sandbox's allowlist (D-233).

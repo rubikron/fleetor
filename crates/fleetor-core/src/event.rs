@@ -157,6 +157,65 @@ pub enum FleetEvent {
     },
     /// The operator's Accept or Reject of a pending amendment.
     OrderAmendmentDecided { n: u64, from: PaneId, at: i64, accepted: bool },
+    /// Orch asked the operator something (D-516). `n` is from the one series asks and
+    /// pop-ups share, and an ask keeps it for good.
+    AskOpened {
+        n: u64,
+        at: i64,
+        question: String,
+        /// The line of the order it touches.
+        order: String,
+        /// The tasks waiting on it.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        holds: Vec<u64>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        options: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        recommend: Option<String>,
+    },
+    /// The operator answered ask `n`. `accepted: false`: orch's pane refused the
+    /// message, `detail` says why, and the ask is as it was.
+    AskAnswered {
+        n: u64,
+        at: i64,
+        answer: String,
+        accepted: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        detail: Option<String>,
+    },
+    /// Ask `n` is settled: orch wrote what was settled, or the operator marked it done.
+    AskDone {
+        n: u64,
+        at: i64,
+        by: PaneId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        settled: Option<String>,
+    },
+    /// The operator chose not to answer ask `n`: the order stands.
+    AskDismissed { n: u64, at: i64 },
+    /// A worker tried to ask the operator and was told to ask the fleet (D-515).
+    AskRefused { from: PaneId, at: i64, text: String },
+    /// A harness dialog or permission request opened on a seat's screen (D-516). Never
+    /// the screen's text or a keystroke: only the dialog's known name and what it asks for.
+    PopUpOpened {
+        n: u64,
+        at: i64,
+        pane: PaneId,
+        harness: String,
+        dialog: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        subject: Option<String>,
+    },
+    /// Pop-up `n` left the screen. `subject` only when it became known after opening.
+    PopUpClosed {
+        n: u64,
+        at: i64,
+        pane: PaneId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        subject: Option<String>,
+    },
+    /// A harness's plan usage, whenever its reading changes (D-516).
+    PlanUsage(crate::plan::PlanUsage),
     /// A pane moved through its lifecycle (spawning → live → dead).
     ///
     /// **`harness` and `model` are carried on the spawn** (WP-25, M24). A run's
@@ -207,6 +266,15 @@ pub enum FleetEvent {
     SeatSuspended { pane: PaneId, by: PaneId, reason: String },
     /// A suspended seat was let back up; it acts on its next message (D-335).
     SeatResumed { pane: PaneId, by: PaneId },
+    /// A worker at its usage limit went on as another harness or model, in the same
+    /// seat and worktree (D-508). Its new spawn follows as a `PaneState`.
+    SeatMoved {
+        pane: PaneId,
+        by: PaneId,
+        reason: String,
+        from: crate::seats::SeatPick,
+        to: crate::seats::SeatPick,
+    },
     /// Free-form operational note. The honest-failure channel: a target that
     /// could not be read, a `fleet` binary that is not there, a socket that would
     /// not bind. Everything that would otherwise leave the shell looking fine
@@ -238,10 +306,19 @@ impl FleetEvent {
             FleetEvent::OrderShelved { .. } => "order-shelved",
             FleetEvent::OrderAmended { .. } => "order-amended",
             FleetEvent::OrderAmendmentDecided { .. } => "order-amendment-decided",
+            FleetEvent::AskOpened { .. } => "ask-opened",
+            FleetEvent::AskAnswered { .. } => "ask-answered",
+            FleetEvent::AskDone { .. } => "ask-done",
+            FleetEvent::AskDismissed { .. } => "ask-dismissed",
+            FleetEvent::AskRefused { .. } => "ask-refused",
+            FleetEvent::PopUpOpened { .. } => "pop-up-opened",
+            FleetEvent::PopUpClosed { .. } => "pop-up-closed",
+            FleetEvent::PlanUsage(_) => "plan-usage",
             FleetEvent::PaneState { .. } => "pane-state",
             FleetEvent::SeatAdded { .. } => "seat-added",
             FleetEvent::SeatSuspended { .. } => "seat-suspended",
             FleetEvent::SeatResumed { .. } => "seat-resumed",
+            FleetEvent::SeatMoved { .. } => "seat-moved",
             FleetEvent::Notice { .. } => "notice",
         }
     }
@@ -262,6 +339,13 @@ mod tests {
                 reason: "its block closed".into(),
             },
             FleetEvent::SeatResumed { pane: PaneId::Worker(3), by: PaneId::Operator },
+            FleetEvent::SeatMoved {
+                pane: PaneId::Worker(3),
+                by: PaneId::Orch,
+                reason: "its plan is used up".into(),
+                from: "codex/gpt-5".parse().unwrap(),
+                to: "claude-code".parse().unwrap(),
+            },
             FleetEvent::SeatAdded {
                 pane: PaneId::Worker(5),
                 requested_by: PaneId::Orch,
@@ -339,6 +423,44 @@ mod tests {
                 at: 6,
                 accepted: true,
             },
+            FleetEvent::AskOpened {
+                n: 1,
+                at: 7,
+                question: "keep the old invoices?".into(),
+                order: "every invoice exports".into(),
+                holds: vec![9],
+                options: vec!["leave them out".into()],
+                recommend: Some("leave them out".into()),
+            },
+            FleetEvent::AskAnswered {
+                n: 1,
+                at: 8,
+                answer: "leave them out".into(),
+                accepted: true,
+                detail: None,
+            },
+            FleetEvent::AskDone { n: 1, at: 9, by: PaneId::Orch, settled: Some("out".into()) },
+            FleetEvent::AskDismissed { n: 1, at: 9 },
+            FleetEvent::AskRefused { from: PaneId::Worker(2), at: 9, text: "which one?".into() },
+            FleetEvent::PopUpOpened {
+                n: 2,
+                at: 10,
+                pane: PaneId::Worker(2),
+                harness: "claude-code".into(),
+                dialog: "permission".into(),
+                subject: Some("Bash · git push".into()),
+            },
+            FleetEvent::PopUpClosed { n: 2, at: 11, pane: PaneId::Worker(2), subject: None },
+            FleetEvent::PlanUsage(crate::plan::PlanUsage {
+                harness: "codex".into(),
+                plan: Some("pro".into()),
+                windows: vec![crate::plan::PlanWindow {
+                    label: "5 h".into(),
+                    used_percent: 42.0,
+                    resets_at_ms: Some(12),
+                }],
+                reached: false,
+            }),
             FleetEvent::PaneState {
                 pane: PaneId::Worker(2),
                 from: PaneState::Spawning,
