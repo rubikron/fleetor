@@ -302,8 +302,8 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-363](D-363.md) | WP-43 | amended by D-492 | run limits default to $25, 4 h, 3 failed attempts per task; a breach halts panes at their next tool call (every tool but `fleet`) and asks the operator |
 | [D-364](D-364.md) | WP-43 | alive | every Claude Code pane saves its status-line input so plan usage can be read; an operator's own status line is never replaced |
 | [D-365](D-365.md) | WP-43 | alive | no browser tool for workers at launch: headless Chrome does not start inside any harness sandbox, so only the host allow-list ships (amends D-263) |
-| [D-366](D-366.md) | WP-43 | alive | a limit breach is a needs-you item: raise the limit or keep the pause; halts follow the breaches at every check |
-| [D-367](D-367.md) | WP-43 | alive | the approved order's limits replace the first screen's where the order names one; a limit the order leaves out keeps its value |
+| [D-366](D-366.md) | WP-43 | superseded by D-510 | a limit breach is a needs-you item: raise the limit or keep the pause; halts follow the breaches at every check |
+| [D-367](D-367.md) | WP-43 | superseded by D-510 | the approved order's limits replace the first screen's where the order names one; a limit the order leaves out keeps its value |
 | [D-368](D-368.md) | WP-43 | alive | launch keeps opencode workers offline and loopback binding off on every harness; a local filtering proxy waits until after launch |
 | [D-369](D-369.md) | WP-43 | alive | hidden `fleet resolve` and `fleet order decide` let a scripted operator answer needs-you items and amendments in debug builds |
 | [D-380](D-380.md) | WP-44 | alive | a needs-you item has one shape: derived for pane states and prompts, logged in needs-you.jsonl for triggers and limits; producers declare choices and a draft for orch is never sent by the app |

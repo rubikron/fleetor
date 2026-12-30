@@ -164,7 +164,7 @@ enum Command {
     /// Who exists and whether they are live.
     Roster,
     /// Operator only, debug builds (D-369): answer a needs-you item, as its button
-    /// does: `fleet resolve limit:spend raise-40`.
+    /// does: `fleet resolve amend:2 accept`.
     #[command(hide = true)]
     Resolve { key: String, choice: String },
     /// Your own pane name.
@@ -1275,10 +1275,10 @@ mod tests {
             "fleet", "order", "decide", "--n", "2", "--accept", "--reject"
         ])
         .is_err());
-        let cli = Cli::try_parse_from(["fleet", "resolve", "limit:spend", "raise-40"]).unwrap();
+        let cli = Cli::try_parse_from(["fleet", "resolve", "amend:2", "accept"]).unwrap();
         assert!(matches!(
             cli.command,
-            Command::Resolve { ref key, ref choice } if key == "limit:spend" && choice == "raise-40"
+            Command::Resolve { ref key, ref choice } if key == "amend:2" && choice == "accept"
         ));
         assert!(!Cli::command().render_help().to_string().contains("resolve"), "hidden");
         let cli = Cli::try_parse_from(["fleet", "order", "approve", "--draft", "3"]).unwrap();

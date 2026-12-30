@@ -1,4 +1,4 @@
-import type { Limits, OrderBody } from "./types";
+import type { OrderBody } from "./types";
 
 export interface Row<T> {
   item: T;
@@ -56,7 +56,6 @@ export function diffList<T>(
   return rows;
 }
 
-const limitsKey = (l?: Limits) => JSON.stringify([l?.spend_usd ?? null, l?.time_min ?? null, l?.attempts ?? null]);
 const listKey = (list?: unknown[]) => JSON.stringify(list ?? []);
 
 export function diffBodies(current: OrderBody, proposed: OrderBody) {
@@ -70,7 +69,6 @@ export function diffBodies(current: OrderBody, proposed: OrderBody) {
       approachProse: (current.approach ?? "") !== (proposed.approach ?? ""),
       blocks: listKey(current.blocks) !== listKey(proposed.blocks),
       predicted: (current.predicted ?? "") !== (proposed.predicted ?? ""),
-      limits: limitsKey(current.limits) !== limitsKey(proposed.limits),
       triggers: listKey(current.triggers) !== listKey(proposed.triggers),
     },
     assumptions: diffList(current.assumptions ?? [], proposed.assumptions ?? [], (a) => a.text, (a) => a.check ?? ""),

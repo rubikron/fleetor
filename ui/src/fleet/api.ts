@@ -32,7 +32,6 @@ import {
   type TaskSnapshot,
   type TimelineExtra,
   type SeatPick,
-  type Limits,
 } from "./types";
 
 const FLEET_EVENT = "fleet://event";
@@ -88,11 +87,6 @@ export function gateHosts(hosts?: string[]): Promise<string[]> {
 /// How many package-registry hosts every worker may reach by default (D-233).
 export function workerHosts(): Promise<number> {
   return invoke<number>("fleet_worker_hosts");
-}
-
-/// Read, or with `limits` replace, the next fleet's limits (D-259).
-export function gateLimits(limits?: Limits): Promise<Limits> {
-  return invoke<Limits>("fleet_gate_limits", { limits: limits ?? null });
 }
 
 /// The D-248 pre-fill, keyed by pane name.

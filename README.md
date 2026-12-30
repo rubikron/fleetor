@@ -24,8 +24,8 @@ Those are all eleven verbs. A message is typed straight into the target terminal
 
 ## A run, start to finish
 
-1. **Start.** Choose a folder. The first screen shows the fleet in one line: orch, one worker, and the harness and model each one runs. Click "change" to set the seats, the number of workers, extra network hosts and the run's limits (by default $25 and 3 failed attempts per task, with no time limit). Start clones the folder into `~/.fleetor/projects/<repo>/`. Every branch and worktree the fleet makes lives in that clone, and your folder is not touched until you land (D-362). Nothing is sent at Start: no agent acts until you message orch (D-110, D-360).
-2. **The order.** Tell orch the goal in its chat. Orch drafts a one-page order beside the conversation, with your intent (purpose and end state), a check, and, for larger work, assumptions, blocks, limits, and the workers it wants, each with a harness, a model and a reason (D-507). You approve it once; the workers start and every seat is told. Later changes come as numbered amendments that you accept or reject (D-340–D-348).
+1. **Start.** Choose a folder. The first screen shows the fleet in one line: orch, one worker, and the harness and model each one runs. Click "change" to set the seats, the number of workers, extra network hosts and how many times a task's check may fail before its worker pauses and you are asked (3 by default). Start clones the folder into `~/.fleetor/projects/<repo>/`. Every branch and worktree the fleet makes lives in that clone, and your folder is not touched until you land (D-362). Nothing is sent at Start: no agent acts until you message orch (D-110, D-360).
+2. **The order.** Tell orch the goal in its chat. Orch drafts a one-page order beside the conversation, with your intent (purpose and end state), a check, and, for larger work, assumptions, blocks and the workers it wants, each with a harness, a model and a reason (D-507). You approve it once; the workers start and every seat is told. Later changes come as numbered amendments that you accept or reject (D-340–D-348).
 3. **The work.** Orch posts goals and tasks on a shared board and assigns nobody. A worker claims a task with `fleet task take`, which puts a backbrief on the board: the files it will touch and its approach. Orch gets a line for every change a worker makes to the board; the other workers read it when they need to (D-501). The board shows who is doing what and decides nothing (D-320–D-328). Orch can add workers mid-run with `fleet seat add`, several at once, on the harness and model it picks, with no cap (D-247, D-498, D-507). When a worker reaches its usage limit, orch can carry on with it as another harness or model, in the same worktree and with the same tasks (D-508).
 4. **Receipts, not review.** No worker reviews another's work. `fleet done` runs the task's check in the worker's own worktree and records the exit code, the branch and commit, and the end of the output. A failing check still makes a receipt. When a worker has code to land, it asks orch, who merges it into the fleet's integration branch, never your trunk (D-253, D-326).
 5. **The running screen.** Needs-you lists what only you can settle: a limit reached, a kill criterion tripped, an amendment waiting, a seat added, a prompt in a pane. Next to it are activity lanes, goal tiles and one row per seat. Open any seat as Chat, read live from the harness's own transcript, or as Terminal, the real TUI (D-380–D-385). A limit breach pauses the panes at their next tool call until you raise the limit or keep the pause.
@@ -125,8 +125,8 @@ pane; questions to you arrive as messages (D-333).
 
 **What leaves your machine.** fleetor has no telemetry and uploads nothing itself. Each pane
 is the vendor's own CLI, which sends your code and prompts to that vendor and spends your
-plan. The first screen says how many seats will spend it before you click, and the run's
-limits pause the fleet when it reaches them.
+plan. The first screen says how many seats will spend it before you click. fleetor sets
+no limits of its own (D-510); your plan's are the only ones.
 
 ### 5. Reporting a bug
 

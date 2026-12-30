@@ -5,7 +5,7 @@ import { MarkdownEditor } from "../editor/MarkdownEditor";
 import { diffBodies, type Row } from "./diff";
 import { hints } from "./hints";
 import { Prose } from "./Prose";
-import type { Amendment, Limits, OrderView, StandingOrder } from "./types";
+import type { Amendment, OrderView, StandingOrder } from "./types";
 import { missingToApprove } from "./useOrder";
 import "./order.css";
 
@@ -196,31 +196,8 @@ function AmendmentDiff({ order, amendment }: { order: OrderView; amendment: Amen
     );
   }
 
-  const limitsOf = (l: Limits = {}) =>
-    [
-      l.spend_usd != null && `$${l.spend_usd}`,
-      l.time_min != null && `${l.time_min} min`,
-      l.attempts != null && `${l.attempts} attempts per block`,
-    ].filter((v): v is string => Boolean(v));
-  const newLimits = limitsOf(shown.limits);
-  const limits = newLimits.length ? newLimits : limitsOf(body.limits);
-
-  if (body.predicted || shown.predicted || limits.length) {
-    add(
-      "Predicted result · Limits",
-      "predicted result and limits",
-      <>
-        <div>{prose(body.predicted, shown.predicted)}</div>
-        {limits.length > 0 && (
-          <div className={newLimits.length ? "order__limits" : "order__limits del"}>
-            {limits.map((v, i) => (
-              <span key={v}>{i > 0 && " · "}<span className="order__nowrap">{v}</span></span>
-            ))}
-          </div>
-        )}
-      </>,
-      diff.changed.predicted || diff.changed.limits,
-    );
+  if (body.predicted || shown.predicted) {
+    add("Predicted result", "predicted result", <div>{prose(body.predicted, shown.predicted)}</div>, diff.changed.predicted);
   }
 
   if (diff.triggers.length || order.standing_orders.length) {

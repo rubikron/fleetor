@@ -91,10 +91,7 @@ a second terminal for a second fleet at `<worktree-name>-side`.
 ```
 
   `target`, `orch` and `workers` are required, `model: null` is `default (your login)`,
-  there is at least one of `workers` (D-498), and orch cannot be `off`. An optional
-  `"limits": { "spend_usd": 25, "time_min": 240, "attempts": 3 }` sets the run's limits
-  (D-363); `"time_min": 0` breaches at the first check, which is how to see a needs-you
-  limit item without spend. An `off` worker is never spawned, checked by the gate
+  there is at least one of `workers` (D-498), and orch cannot be `off`. An `off` worker is never spawned, checked by the gate
   or named in a brief, and a `fleet send` to it is `not delivered` (D-222).
 - A debug binary built with `cargo build` loads the Vite dev server. Don't use 5173; build with
   `TAURI_CONFIG='{"build":{"devUrl":"http://localhost:5199"}}' cargo build` and run
@@ -102,7 +99,7 @@ a second terminal for a second fleet at `<worktree-name>-side`.
 - `FLEET_SOCKET` for driving it is `$FLEETOR_TEST_ROOT/_shell/fleet.sock`.
   As the operator (`FLEETOR_PANE=operator`, debug builds only), `fleet order approve`,
   `fleet order decide --n N --accept` and `fleet resolve <key> <choice>` stand in for the
-  panel's buttons, e.g. `fleet resolve limit:time raise-60` (D-346, D-369).
+  panel's buttons, e.g. `fleet resolve amend:2 accept` (D-346, D-369).
 
 ## 3. Tests
 

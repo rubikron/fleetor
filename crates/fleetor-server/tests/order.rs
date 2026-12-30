@@ -447,16 +447,17 @@ async fn after_approval_an_edit_is_the_operators_amendment_accepted_at_once() {
     let f = fixture();
     approved(&f).await;
     let before = page(&f).await;
-    let limits = edit(&before, "- Spend: ", "- Spend: $40");
-    let view = act(&f, PaneId::Operator, limits).await.unwrap();
+    let check = edit(&before, CHECK, "`cargo test -q`");
+    let view = act(&f, PaneId::Operator, check).await.unwrap();
     assert_eq!((view.status, view.draft), (OrderStatus::Approved, Some(1)));
-    assert_eq!(view.body.limits.as_ref().and_then(|l| l.spend_usd), Some(40.0));
+    assert_eq!(view.body.check.as_deref(), Some("cargo test -q"));
     let a = &view.amendments[0];
     assert_eq!((a.n, a.from.as_str(), a.status), (1, "operator", order::AmendmentStatus::Accepted));
-    assert_eq!(a.note, "The operator changed the limits.");
+    assert_eq!(a.note, "The operator changed the check.");
     assert_eq!(a.intent, None);
 
-    let both = view.page.replace(CHECK, "`t`").replace("# Fix the space crash.", "# Fix it.");
+    let both =
+        view.page.replace("`cargo test -q`", "`t`").replace("# Fix the space crash.", "# Fix it.");
     let both = OrderAction::Edit { revision: view.revision, text: both };
     let view = act(&f, PaneId::Operator, both).await.unwrap();
     assert_eq!(view.amendments[1].note, "The operator changed the purpose and check.");

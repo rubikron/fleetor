@@ -26,7 +26,6 @@ Approve needs `purpose`, `end_state` and `check` (the three-line order). A draft
 | `blocks[]` | `{ outcome, check?, kill? }`, mirrors `fleet task post`; owner lives on the board (D-259) | orch | S6 |
 | `workers[]` | `{ run, why? }`, `run` as `codex/gpt-5`; workers already running come first (D-507) | orch | Approve starts the rest |
 | `predicted` | prose: what is true if the approach is right (D-259) | orch | S6 |
-| `limits` | `{ spend_usd?, time_min?, attempts? }` | orch proposes, approval accepts | S4 enforces |
 | `triggers[]` | prose: what needs the operator | orch | S5 needs-you |
 | `standing_orders[]` | `{ text, check? }`, from the project's store | app (S6) | all |
 | `amendments[]` | `{ n, seats[], note, status }` | hub numbers, orch writes note | S5, S6 |
@@ -78,12 +77,6 @@ Build the CSV in the browser.
 
 ## Predicted result
 
-## Limits
-
-- Spend: $25
-- Time: 90 min
-- Attempts: 3 per block
-
 ## What needs you
 
 - An assumption's check fails.
@@ -93,7 +86,6 @@ Build the CSV in the browser.
 - **It is exact.** Reading a written page gives back every field, character for character. A line of a value that would read as structure (`- x`, `Check: x`, `## x`) carries one backslash on the page and loses it when read.
 - **A check is code:** a code span, or a fenced block when it has several lines. Typed without backticks it reads the same.
 - **Options** are the task lines that end the approach; ticked means chosen.
-- **Limits** take `$25` or `$1,500`, `90 min` or `2 h`, and `3 per block`. A blank one is not set, and after approval keeps its value (D-367).
 - **Not on the page:** orch's suggested end state, shown above it with Use this, and the standing orders, shown below it. An edit leaves both alone.
 - **`OrderView.page` and `.revision`** carry the page and the log's number for the newest order event. `Edit { revision, text }` names the one it started from.
 - **orch reads before it writes:** see D-503.

@@ -38,7 +38,7 @@ Use the `fleet` command through Bash:
 The board lists the work; nobody hands it out. `fleet task list --open` shows it and `fleet task show 14` prints one task with its whole chain. Type numbers bare — `14`, never `#14`, which the shell reads as a comment.
 
 <!-- section:order -->
-The operator approves an **order** for this run: its purpose, end state, check, blocks and limits. Read it with `fleet order show` before you take up work, and again whenever you are told it changed. When the approval message arrives, build to that order.
+The operator approves an **order** for this run: its purpose, end state, check and blocks. Read it with `fleet order show` before you take up work, and again whenever you are told it changed. When the approval message arrives, build to that order.
 
 <!-- /section:order -->
 The tasks `orch` posts are a first split, not a finished plan. Once you have read the code you know more than it did, so reshape the split as you learn: post a task under the goal with `fleet task post --parent 11 --outcome "<what it enables>"` (11 is the goal), or drop one that no longer fits with `fleet task update 14 --status dropped --note "<why>"`. If someone holds that task, message them first.

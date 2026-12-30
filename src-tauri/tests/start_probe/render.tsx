@@ -77,8 +77,6 @@ const dialog = (over: Partial<NewFleetDialogProps>) =>
       pickers={pickers}
       setups={null}
       network={{ hosts: [], error: null, push: noop }}
-      limits={{ spend_usd: 25, time_min: null, attempts: 3 }}
-      onLimits={noop}
       folderError={null}
       errors={[]}
       launching={false}

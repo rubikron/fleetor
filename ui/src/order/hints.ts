@@ -15,7 +15,6 @@ const SECTIONS: Record<string, string> = {
   "predicted result": "What you will see if the approach is right",
   "what needs you": "When to stop and ask you",
 };
-const LIMIT = "no limit set";
 
 class Hint extends WidgetType {
   constructor(readonly text: string) {
@@ -58,10 +57,6 @@ function draw(state: EditorState): DecorationSet {
   heads.forEach(({ n, name }, i) => {
     const end = heads[i + 1]?.n ?? doc.lines + 1;
     const lines = Array.from({ length: end - n - 1 }, (_, k) => n + 1 + k);
-    if (name === "limits") {
-      for (const l of lines) if (/^\s*[-*+]?\s*\w+:\s*$/.test(doc.line(l).text)) hint(l, LIMIT);
-      return;
-    }
     if (!SECTIONS[name] || lines.length === 0 || !lines.every((l) => EMPTY.test(doc.line(l).text))) return;
     hint(lines.find((l) => doc.line(l).text.trim()) ?? lines[Math.min(1, lines.length - 1)], SECTIONS[name]);
   });

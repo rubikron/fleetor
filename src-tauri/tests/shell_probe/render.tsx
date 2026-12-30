@@ -16,7 +16,6 @@ import type { FleetEvent, Reattach } from "../../../ui/src/fleet/types";
 import type { RunRecord } from "../../../ui/src/fleet/types";
 import { liveSeats } from "../../../ui/src/fleet/seats";
 import { UsageRow, totalsLine } from "../../../ui/src/shell/usage";
-import { LimitsLine } from "../../../ui/src/shell/LimitsLine";
 
 const run = (id: string, label: string, rest: Partial<RunRecord> = {}): RunRecord => ({
   id,
@@ -128,9 +127,6 @@ console.log(
         usage: USAGE.map((u) => <UsageRow key={u.harness} u={u as never} />),
         totals: totalsLine(3, 2, 5, Date.UTC(2026, 11, 24, 12, 0), Date.UTC(2026, 11, 24, 12, 50)),
       }),
-      limits: renderToStaticMarkup(
-        <LimitsLine limits={{ spend_usd: 25, time_min: 240, attempts: 3 }} startedMs={Date.UTC(2026, 11, 24, 12, 0)} now={Date.UTC(2026, 11, 24, 12, 50)} />,
-      ),
       rail_needs: renderToStaticMarkup(
         <Sidebar
           view="fleet"

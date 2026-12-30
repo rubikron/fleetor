@@ -153,21 +153,6 @@ fn a_shown_past_run_is_the_selected_row_and_an_untitled_live_run_takes_its_goal(
 }
 
 #[test]
-fn the_status_row_names_each_limit_against_its_cap() {
-    let Some(all) = rendered() else { return };
-    let limits = markup(&all, "limits");
-    assert!(limits.contains("class=\"limitline\""), "{limits}");
-    assert!(
-        limits.contains("spend <!-- -->≤ <!-- -->$25") || limits.contains("spend ≤ $25"),
-        "{limits}"
-    );
-    assert!(
-        limits.contains("<b>50 m</b>/<!-- -->4 h") || limits.contains("<b>50 m</b>/4 h"),
-        "{limits}"
-    );
-}
-
-#[test]
 fn seats_are_named_as_the_prototype_names_them() {
     let Some(all) = rendered() else { return };
     assert_eq!(
@@ -524,7 +509,6 @@ fn the_feed_keeps_one_edge_and_a_narrow_panel_wraps_a_rows_buttons() {
         ".events-view > .composer { padding-inline: 1.3125rem; background: none; }",
         ".msg { background: var(--row); }",
         ".composer__send:disabled { background: var(--raised); color: var(--fg-mute); border-color: transparent; opacity: 1; }",
-        ".limitline { font-family: var(--sans); font-variant-numeric: tabular-nums; }",
         "@container (max-width: 36rem) { .ctop__seat { display: none; } }",
         ".overview { container-type: inline-size; }",
         ".need__acts { grid-column: 2;",

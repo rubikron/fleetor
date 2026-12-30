@@ -31,7 +31,6 @@ pub mod handover;
 pub mod integration;
 pub mod land;
 pub mod launch_spec;
-pub mod limits;
 pub mod lineage;
 pub mod needs_you;
 mod orphans;
@@ -158,7 +157,6 @@ pub fn run() {
             needs_you::set_emitter(Box::new(move |open| {
                 let _ = handle.emit("fleet://needs-you", open);
             }));
-            needs_you::on_resolved("limit:", limits::on_resolved);
             // Built here rather than by the runtime, so a test root gets a webview data
             // store of its own and two instances never share `localStorage` (D-220,
             // docs/notes/test-mode-notes.md).
@@ -211,8 +209,6 @@ pub fn run() {
             fleet::fleet_new_target,
             fleet::fleet_seat_picks,
             fleet::fleet_plan_usage,
-            fleet::fleet_set_limits,
-            fleet::fleet_gate_limits,
             fleet::fleet_gate_hosts,
             fleet::fleet_worker_hosts,
             fleet::fleet_set_target,

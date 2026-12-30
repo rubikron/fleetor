@@ -30,7 +30,6 @@ const drafting: Sample = {
       },
     ],
     predicted: "Two small commits, no backend change, export test green within two attempts.",
-    limits: { spend_usd: 15, time_min: 90, attempts: 3 },
     triggers: ["An assumption's check fails.", "Export turns out to need a server endpoint."],
   },
   standing_orders: [{ text: "Run npm run lint before every fleet done.", from_run: "last" }],

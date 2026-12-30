@@ -193,7 +193,6 @@ export function GoalTiles({ board, git, hotSeats, onOpenTask, order }: GoalTiles
     return { ...t, ...receiptsOf(t.task), merged: lit("integration") || lit("trunk"), landed: lit("trunk") };
   });
   const count = (is: (r: (typeof rows)[number]) => boolean) => rows.filter(is).length;
-  const attempts = fromOrder ? order?.body.limits?.attempts : undefined;
   const check = fromOrder ? order?.body.check : undefined;
   if (rows.length === 0) return <p className="pbody__note">No tasks yet.</p>;
   return (
@@ -238,11 +237,7 @@ export function GoalTiles({ board, git, hotSeats, onOpenTask, order }: GoalTiles
                     {last.status}
                     {last.accepted
                       ? last.commit && <span className="wboard__sub">{last.commit.slice(0, 7)}</span>
-                      : attempts !== undefined && (
-                          <span className="wboard__sub">
-                            attempt {r.failed} of {attempts}
-                          </span>
-                        )}
+                      : r.failed > 1 && <span className="wboard__sub">failed {r.failed} times</span>}
                   </td>
                 ) : (
                   <None />

@@ -58,7 +58,6 @@ import { NeedsYouStrip, type RowFeedback, SeatRows, WorkLine, type NeedsYouActio
 import { ActivityLanes, GoalTiles, goalTiles, tileState, useActivity } from "./shell/Pictures";
 import { UsageRow, totalsLine, usePlanUsage } from "./shell/usage";
 import { useRunMessages } from "./fleet/runFeed";
-import { LimitsLine } from "./shell/LimitsLine";
 import { OrderPanel } from "./order/OrderPanel";
 import { useOrder } from "./order/useOrder";
 import { useNow } from "./components/TaskBoard";
@@ -995,7 +994,6 @@ export function App() {
                   <span className="rtop__calm">{!started ? "Not started" : !needsLoaded ? "Checking…" : needsError ? "Couldn’t check" : "Nothing waiting on you"}</span>
                 )
               }
-              limits={started && !pastRun ? <LimitsLine limits={order?.body.limits} startedMs={running?.started_ms} now={now} /> : undefined}
               tab={panelTab}
               onTab={setPanelTab}
               counts={pastRun ? {} : { overview: { n: needs.length, hot: true } }}

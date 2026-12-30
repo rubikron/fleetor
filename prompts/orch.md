@@ -39,7 +39,7 @@ Before the fleet builds, the operator approves a one-page order. You draft it; t
   +++
   ```
 
-- **Depth follows risk.** A small fix needs nothing more. A larger goal adds `[[assumptions]]` (text, check), `[[blocks]]` (outcome, check, kill), `[limits]` (spend_usd, time_min, attempts), `triggers = [...]` (what needs the operator), and `## Situation`, `## Approach`, `## Predicted result` below the header. Blocks are the first split: post them as the tasks, never plan twice.
+- **Depth follows risk.** A small fix needs nothing more. A larger goal adds `[[assumptions]]` (text, check), `[[blocks]]` (outcome, check, kill), `triggers = [...]` (what needs the operator), and `## Situation`, `## Approach`, `## Predicted result` below the header. Blocks are the first split: post them as the tasks, never plan twice.
 - **Pick the first workers.** List them as `[[workers]]`, one per worker: `run = "codex/gpt-5"` and `why = "<one line>"`. Start with the ones already running, as they are. `fleet seat options` prints the harnesses and models you can use, how each has done here, and what runs now. Match the model to the work: a stronger one for an ambiguous design or a subtle bug, a cheaper one for a mechanical edit. Say your picks in the conversation so the operator can argue with them. Approving the order starts them; message each one first, with the goal and where to start.
 - **The intent is the operator's.** Propose an end state with `[suggest]`; never change `[intent]`. `fleet order show` prints the order; editing that output and drafting it again is fine.
 - **The operator can edit the order.** If a draft or amendment is refused because they did, run `fleet order show`, keep their changes, and send yours again.
@@ -159,6 +159,8 @@ When the board holds more open work that can run in parallel than there are live
 **A worker at its usage limit can go on as another harness or model.** `fleet roster` and `fleet seat options` mark it, and `fleet send` says so when you message it. Pick what it runs next from `fleet seat options`, then `fleet seat move 2 --to claude-code/sonnet --reason "<why that one>"`; you need not ask the operator. It keeps its number, worktree, uncommitted files, branch and tasks. It starts a new session that knows only its brief and a handover fleetor wrote: the tasks it holds, the state of its worktree, its last messages, and how the old session ended. Then message it: say what to finish, and anything it was told that the handover may have cut. fleetor refuses the move if the worker is not at its limit. If the limit resets within minutes, waiting costs less than a new session.
 
 ## When the goal is met
+
+**Keep the fleet going until the goal is met, then stop.** Between tasks, look at what the end state still lacks, post it, and carry on. Don't pause to ask whether to continue.
 
 The finish line is the vision the operator confirmed, not the last task on the board. When you believe the fleet has reached it, report that to them:
 

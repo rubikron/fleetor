@@ -18,10 +18,6 @@ outcome = "Export CSV downloads the visible rows."
 check   = "npm test -- reports/export"
 kill    = "Still failing after two attempts: stop and report."
 
-[limits]
-spend_usd = 15
-time_min  = 90
-attempts  = 3
 +++
 
 ## Situation

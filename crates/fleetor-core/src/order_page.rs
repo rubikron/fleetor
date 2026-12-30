@@ -5,10 +5,10 @@
 //! [`parse_page`] undoes [`to_page`] exactly. A value line that would read as
 //! structure gets one backslash on the way out and loses one on the way in.
 
-use crate::order::{one_line, ApproachOption, Assumption, Block, IntentFields, Limits, OrderBody};
+use crate::order::{one_line, ApproachOption, Assumption, Block, IntentFields, OrderBody};
 use crate::seats::PlannedSeat;
 
-const SECTIONS: [&str; 10] = [
+const SECTIONS: [&str; 9] = [
     "Done when",
     "Check",
     "Situation",
@@ -17,7 +17,6 @@ const SECTIONS: [&str; 10] = [
     "Blocks",
     "Workers",
     "Predicted result",
-    "Limits",
     "What needs you",
 ];
 
@@ -73,7 +72,6 @@ pub fn to_page(intent: &IntentFields, body: &OrderBody) -> String {
         ),
         workers(&body.workers),
         prose(&body.predicted),
-        limits(body.limits.as_ref()),
         list(body.triggers.iter().map(|t| ("- ".into(), t, &None, &None)), "- "),
     ];
     for (name, content) in SECTIONS.iter().zip(contents) {
@@ -154,18 +152,6 @@ fn workers(workers: &[PlannedSeat]) -> String {
         format!("{marker}{}{why}", w.run)
     };
     workers.iter().enumerate().map(row).collect::<Vec<_>>().join("\n")
-}
-
-fn limits(limits: Option<&Limits>) -> String {
-    let limits = limits.cloned().unwrap_or_default();
-    let line =
-        |name: &str, value: Option<String>| format!("- {name}: {}", value.unwrap_or_default());
-    [
-        line("Spend", limits.spend_usd.map(|v| format!("${v}"))),
-        line("Time", limits.time_min.map(|v| format!("{v} min"))),
-        line("Attempts", limits.attempts.map(|v| format!("{v} per block"))),
-    ]
-    .join("\n")
 }
 
 /// A list item's text: each line escaped, the ones after the first under `pad`.
@@ -268,8 +254,8 @@ pub fn parse_page(text: &str) -> Result<Page, PageError> {
             }
         }
     }
-    let [end_state, check, situation, assumptions, approach, blocks, workers, predicted, limits, triggers] =
-        <[Lines; 10]>::try_from(sections).expect("one entry per section");
+    let [end_state, check, situation, assumptions, approach, blocks, workers, predicted, triggers] =
+        <[Lines; 9]>::try_from(sections).expect("one entry per section");
 
     let (approach, options) = read_approach(approach)?;
     let intent = IntentFields { purpose: join(&title), end_state: join(&end_state) };
@@ -288,7 +274,6 @@ pub fn parse_page(text: &str) -> Result<Page, PageError> {
             .collect(),
         workers: read_workers(&workers)?,
         predicted: join(&predicted),
-        limits: read_limits(&limits)?,
         triggers: read_items(&triggers, &TRIGGERS)?.into_iter().map(|i| i.text).collect(),
         suggested_end_state: None,
     };
@@ -612,87 +597,9 @@ fn read_workers(lines: &Lines) -> Result<Vec<PlannedSeat>, PageError> {
     Ok(out)
 }
 
-fn read_limits(lines: &Lines) -> Result<Option<Limits>, PageError> {
-    const ALLOWED: &str =
-        "Limits takes three lines: `- Spend: $25`, `- Time: 90 min` and `- Attempts: 3 per block`";
-    let mut limits = Limits::default();
-    let mut seen = [false; 3];
-    for &(n, raw) in lines {
-        let t = raw.trim();
-        if t.is_empty() {
-            continue;
-        }
-        let rest = marker(t).map_or(t, |(_, rest)| rest).trim();
-        if rest.is_empty() {
-            continue;
-        }
-        let Some((name, value)) = rest.split_once(':') else { return err(n, ALLOWED) };
-        let value = value.trim();
-        let Some(at) =
-            ["spend", "time", "attempts"].iter().position(|k| name.trim().eq_ignore_ascii_case(k))
-        else {
-            return err(n, ALLOWED);
-        };
-        if std::mem::replace(&mut seen[at], true) {
-            return err(n, format!("{} is set twice", name.trim()));
-        }
-        if value.is_empty() {
-            continue;
-        }
-        let (number, unit) = split_unit(value);
-        match at {
-            0 => match dollars(value) {
-                Some(v) => limits.spend_usd = Some(v),
-                None => return err(n, "Spend is an amount in dollars, like `$25`"),
-            },
-            1 => {
-                let per = match unit {
-                    "" | "m" | "min" | "mins" | "minute" | "minutes" => Some(1),
-                    "h" | "hour" | "hours" => Some(60),
-                    _ => None,
-                };
-                let minutes =
-                    number.parse::<u64>().ok().zip(per).and_then(|(v, p)| v.checked_mul(p));
-                if minutes.is_none() {
-                    return err(n, "Time is whole minutes or hours, like `90 min` or `2 h`");
-                }
-                limits.time_min = minutes;
-            }
-            _ => match (number.parse::<u32>(), unit) {
-                (Ok(v), "" | "per block" | "attempts" | "attempts per block") => {
-                    limits.attempts = Some(v)
-                }
-                _ => return err(n, "Attempts is a whole number, like `3 per block`"),
-            },
-        }
-    }
-    Ok((limits != Limits::default()).then_some(limits))
-}
-
 fn split_unit(value: &str) -> (&str, &str) {
     let digits = value.len() - value.trim_start_matches(|c: char| c.is_ascii_digit()).len();
     (&value[..digits], value[digits..].trim())
-}
-
-/// `$1,500.50`: a comma only groups thousands, so `1,5` is refused, not read as 15.
-fn dollars(value: &str) -> Option<f64> {
-    let value = value.strip_prefix('$').unwrap_or(value).trim();
-    let (sign, value) = match value.strip_prefix('-') {
-        Some(rest) => (-1.0, rest),
-        None => (1.0, value),
-    };
-    let (whole, cents) = value.split_once('.').unwrap_or((value, "0"));
-    let mut groups = whole.split(',');
-    let first = groups.next()?;
-    let grouped = whole.contains(',');
-    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    if !digits(first) || !digits(cents) || (grouped && first.len() > 3) {
-        return None;
-    }
-    if !groups.all(|g| g.len() == 3 && digits(g)) {
-        return None;
-    }
-    format!("{}.{cents}", whole.replace(',', "")).parse::<f64>().ok().map(|v| sign * v)
 }
 
 // --- lines --------------------------------------------------------------------
@@ -861,11 +768,6 @@ mod tests {
                     PlannedSeat { run: "claude-code".parse().unwrap(), why: None },
                 ],
                 predicted: s("Two commits."),
-                limits: Some(Limits {
-                    spend_usd: Some(12.5),
-                    time_min: Some(90),
-                    attempts: Some(3),
-                }),
                 triggers: vec!["An assumption fails.".into()],
                 suggested_end_state: None,
             },
@@ -931,12 +833,6 @@ Build it in the browser.
 
 Two commits.
 
-## Limits
-
-- Spend: $12.5
-- Time: 90 min
-- Attempts: 3 per block
-
 ## What needs you
 
 - An assumption fails.
@@ -956,7 +852,6 @@ Two commits.
             assert!(text.contains(&format!("\n## {name}\n")), "{text}");
         }
         assert!(text.contains("## Assumptions\n\n- \n\n"), "{text}");
-        assert!(text.contains("- Spend: \n- Time: \n- Attempts: \n"), "{text}");
         assert_eq!(parse_page(&text).unwrap(), Page::default());
     }
 
@@ -990,7 +885,7 @@ Two commits.
             "one\ntwo",
             "one\n\n\ntwo",
             "one\n  \n    deep\n\ttab",
-            "one\n- [ ] two\n## Limits\n  - Check: x\n3. y",
+            "one\n- [ ] two\n## Blocks\n  - Check: x\n3. y",
             "one\n\nCheck: under\n\n# end",
             "a ``b`` c`",
             "`",
@@ -1030,7 +925,6 @@ Two commits.
                     why: one_line(text),
                 }],
                 predicted: s(text),
-                limits: None,
                 triggers: vec![text.into(), text.into()],
                 suggested_end_state: None,
             };
@@ -1047,10 +941,10 @@ Two commits.
         }
 
         fn text(&mut self) -> String {
-            const BITS: [&str; 40] = [
+            const BITS: [&str; 39] = [
                 "#", "##", " ", " ", "-", "*", "+", "1", "23", ".", ")", "[", "]", "[ ]", "[x]",
                 "x", "Check", "Kill", "check", ":", "`", "``", "```", "~~~", "\n", "\n", "\n",
-                "\\", "\\", "\t", ">", "=", "_", "word", "Blocks", "Limits", "é", "$", "\r", "",
+                "\\", "\\", "\t", ">", "=", "_", "word", "Blocks", "é", "$", "\r", "",
             ];
             let n = 1 + self.roll(12);
             (0..n).map(|_| BITS[self.roll(BITS.len())]).collect()
@@ -1077,11 +971,6 @@ Two commits.
         }
 
         fn page(&mut self) -> Page {
-            let limits = Limits {
-                spend_usd: (self.roll(2) == 0).then(|| self.roll(100_000) as f64 / 64.0),
-                time_min: (self.roll(2) == 0).then(|| self.roll(9999) as u64),
-                attempts: (self.roll(2) == 0).then(|| self.roll(99) as u32),
-            };
             Page {
                 intent: IntentFields { purpose: self.some(), end_state: self.some() },
                 body: OrderBody {
@@ -1101,7 +990,6 @@ Two commits.
                         why: one_line(&d.text()),
                     }),
                     predicted: self.some(),
-                    limits: (limits != Limits::default()).then_some(limits),
                     triggers: self.many(Self::must),
                     suggested_end_state: None,
                 },
@@ -1159,7 +1047,7 @@ Two commits.
         assert!(e.contains("Use `###` inside one"), "{e}");
         let e = refused("## Blocks\n", "");
         assert!(e.contains("`## Blocks` heading is missing"), "{e}");
-        let e = refused("## Limits", "## Check");
+        let e = refused("## Predicted result", "## Check");
         assert!(e.contains("appears twice"), "{e}");
         let e = refused("   - Kill: two", "   - Kil: two");
         assert!(e.starts_with("line 41:") && e.contains("`- Kill:`"), "{e}");
@@ -1177,12 +1065,6 @@ Two commits.
         assert!(e.contains("`- [ ] the option`"), "{e}");
         let e = refused("- An assumption fails.", "An assumption fails.");
         assert!(e.contains("`- what needs you`"), "{e}");
-        let e = refused("$12.5", "a lot");
-        assert!(e.starts_with("line 55:") && e.contains("`$25`"), "{e}");
-        assert!(refused("$12.5", "$1,5").contains("dollars"));
-        assert!(refused("90 min", "soon").contains("`2 h`"));
-        assert!(refused("- Time", "- Tokens").contains("three lines"));
-        assert!(refused("3 per block", "3.5").contains("whole number"));
         assert!(refused("1. codex/gpt-5", "1. codex, gpt-5").contains("like `codex/gpt-5`"));
         assert!(refused("2. claude-code", "claude-code").contains("write each worker as"));
         assert!(refused("1. codex/gpt-5\n", "").contains("write each worker as"));
@@ -1193,10 +1075,7 @@ Two commits.
         let typed = FULL
             .replacen("`npm test -- reports/export`", "npm test -- reports/export", 1)
             .replacen("   - Check: `npm test`", "  check: npm test", 1)
-            .replacen("2. Export", "- Export", 1)
-            .replacen("$12.5", "1,250 ", 1)
-            .replacen("90 min", "2 h", 1)
-            .replacen("- Attempts: 3 per block", "Attempts: 3", 1);
+            .replacen("2. Export", "- Export", 1);
         let page = parse_page(&typed).unwrap();
         assert_eq!(page.body.check, full().body.check);
         assert_eq!(page.body.blocks, full().body.blocks);
@@ -1204,10 +1083,6 @@ Two commits.
             let emptied = FULL.replacen("`npm test -- reports/export`", left, 1);
             assert_eq!(parse_page(&emptied).unwrap().body.check, None);
         }
-        assert_eq!(
-            page.body.limits,
-            Some(Limits { spend_usd: Some(1250.0), time_min: Some(120), attempts: Some(3) })
-        );
     }
 
     #[test]

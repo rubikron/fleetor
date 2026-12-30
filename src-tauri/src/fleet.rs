@@ -824,8 +824,6 @@ pub struct GateHold {
     /// The Scoreboard rows that pre-fill read, so `fleet seat add` picks from the
     /// same evidence without reading the Scoreboard on the delivery loop (D-331).
     rows: Mutex<Vec<fleetor_core::scoreboard::SetupRow>>,
-    /// The next fleet's limits (D-259).
-    limits: Mutex<crate::limits::Limits>,
     /// Hosts the operator added for the next fleet's workers, beside D-233's (D-263).
     hosts: Mutex<Vec<String>>,
 }
@@ -1126,8 +1124,6 @@ struct Fleet {
     /// Where each worker's own transcript lives, recorded at spawn — the WP-04
     /// live gauge's source of truth. Empty until a worker has actually spawned.
     gauges: Arc<GaugeSources>,
-    /// The run's limits (D-259): the gate's for a fresh launch, then the approved order's.
-    limits: Arc<Mutex<crate::limits::Limits>>,
     /// A clone of the sender [`Hub`] was built with. `fleet_roster` sends
     /// [`AppCommand::Roster`] into it directly — the identical op the CLI's
     /// `fleet roster` reaches over the socket — so the UI's poll and the CLI
@@ -1506,7 +1502,6 @@ fn teardown(slot: &mut Option<Fleet>, registry: &Arc<PaneRegistry>) {
     if let Ok(mut slot) = ORDER_HUB.lock() {
         *slot = None;
     }
-    crate::limits::set_live(None);
     crate::pty::kill_all(registry);
     if let Some(fleet) = slot.take() {
         fleet.shutdown.notify_one();
@@ -1722,23 +1717,6 @@ fn build(
     spawn_guardrail_feed(&rt, store.clone(), &dir);
 
     crate::needs_you::open(Some(dir.join(crate::needs_you::FILE)));
-    crate::limits::clear(&dir);
-    let limits = Arc::new(Mutex::new(gate.limits.lock().map(|l| *l).unwrap_or_default()));
-    let live = Arc::new(crate::limits::Live::new(limits.clone()));
-    crate::limits::set_live(Some(live.clone()));
-    spawn_limits(
-        &rt,
-        LimitWatch {
-            store: store.clone(),
-            tasks: tasks.clone(),
-            gauges: gauges.clone(),
-            live,
-            shell: dir.clone(),
-            run: run_id.clone(),
-            started_ms,
-        },
-    );
-
     if let Ok(mut slot) = ORDER_HUB.lock() {
         *slot = Some((hub.clone(), rt.handle().clone()));
     }
@@ -1763,7 +1741,6 @@ fn build(
             std::time::Duration::from_millis(crate::attention_record::ATTENTION_SAMPLE_MS),
         )),
         gauges,
-        limits,
         app: app_tx,
         layout,
         hub,
@@ -2108,125 +2085,6 @@ pub(crate) fn spawn_pane(
 /// A task of its own on the fleet's runtime, deliberately not a hook into
 /// anything the message path touches (Tier 1.4): a refusal is at most a second
 /// late reaching the feed, and no delivery ever waits on one.
-struct LimitWatch {
-    store: Arc<dyn Store>,
-    tasks: Option<Arc<dyn Store>>,
-    gauges: Arc<GaugeSources>,
-    live: Arc<crate::limits::Live>,
-    shell: PathBuf,
-    run: String,
-    started_ms: i64,
-}
-
-/// Seconds between limit checks: a breach halts panes at their next tool call after it.
-const LIMIT_TICK_SECS: u64 = 30;
-
-/// Check the run's limits every tick, or at once after the operator answers one: halts
-/// follow the breaches, and a new breach becomes a needs-you item (D-366).
-fn spawn_limits(rt: &Runtime, w: LimitWatch) {
-    rt.spawn(async move {
-        let mut check = LimitCheck::default();
-        let mut tick = tokio::time::interval(std::time::Duration::from_secs(LIMIT_TICK_SECS));
-        loop {
-            tokio::select! {
-                _ = tick.tick() => {}
-                _ = w.live.wake.notified() => {}
-            }
-            check.run(&w, &|item| crate::needs_you::raise(item), &|key| {
-                let _ = crate::needs_you::withdraw(key);
-            });
-        }
-    });
-}
-
-/// What one limit check remembers for the next.
-#[derive(Default)]
-struct LimitCheck {
-    /// Keys with an item raised and still breached.
-    raised: std::collections::HashSet<String>,
-    /// The order change last applied (D-367).
-    order_mark: Option<String>,
-}
-
-type RaiseItem<'a> = &'a dyn Fn(crate::needs_you::Item) -> Result<(), String>;
-
-impl LimitCheck {
-    /// One check: apply a newly approved or amended order, sync the halts to the
-    /// breaches, raise an item for each new breach and withdraw the ones that cleared.
-    fn run(&mut self, w: &LimitWatch, raise: RaiseItem<'_>, withdraw: &dyn Fn(&str)) {
-        if let Ok(events) = w.store.events_since(0) {
-            let view = fleetor_core::order::fold(events.iter().map(|(_, e)| e));
-            if let Some((mark, order)) =
-                crate::limits::order_update(&view, self.order_mark.as_deref())
-            {
-                if let Ok(mut l) = w.live.limits.lock() {
-                    *l = crate::limits::with_order(*l, &order);
-                }
-                self.order_mark = Some(mark);
-            }
-        }
-        let Ok(limits) = w.live.limits.lock().map(|l| *l) else { return };
-        let found = crate::limits::breaches(&limits, &limit_reading(w));
-        if let Err(e) = crate::limits::sync_halts(&w.shell, &found) {
-            note(&w.store, NoticeLevel::Error, &format!("limit: could not halt: {e}"));
-        }
-        let mut now = std::collections::HashSet::new();
-        for b in found {
-            if !self.raised.contains(&b.key) {
-                if let Err(e) = raise(crate::limits::item(&b, &limits)) {
-                    note(&w.store, NoticeLevel::Warn, &format!("limit: {} ({e})", b.text));
-                    continue;
-                }
-            }
-            now.insert(b.key);
-        }
-        for gone in self.raised.difference(&now) {
-            withdraw(gone);
-        }
-        self.raised = now;
-    }
-}
-
-fn limit_reading(w: &LimitWatch) -> crate::limits::Reading {
-    let elapsed_min = ((fleetor_core::time::now_ms() - w.started_ms).max(0) / 60_000) as u64;
-    let spent_usd = w
-        .gauges
-        .with_past()
-        .into_iter()
-        .filter_map(|s| {
-            s.harness.read_spend(&s.config_dir.join(s.harness.spec().transcript.subdir)).ok()
-        })
-        .flat_map(|ledger| ledger.sessions.into_iter().filter_map(|s| s.usd))
-        .sum();
-    let failed = w
-        .tasks
-        .as_ref()
-        .and_then(|t| t.events_since(0).ok())
-        .map(|events| {
-            let records = fleetor_core::task::board(events.iter().map(|(_, e)| e));
-            crate::limits::failed_attempts(&records, &w.run)
-        })
-        .unwrap_or_default();
-    let total_failed = failed.clone();
-    let failed = w.live.net_failed(failed);
-    crate::limits::Reading { spent_usd, elapsed_min, failed, total_failed }
-}
-
-/// Replace the live run's limits and check them again at once.
-#[tauri::command]
-pub fn fleet_set_limits(
-    state: State<'_, FleetState>,
-    limits: crate::limits::Limits,
-) -> Result<(), String> {
-    let guard = state.0.lock().map_err(|e| e.to_string())?;
-    let fleet = guard.as_ref().ok_or("no fleet is running")?;
-    *fleet.limits.lock().map_err(|e| e.to_string())? = limits;
-    if let Some(live) = crate::limits::live() {
-        live.wake.notify_one();
-    }
-    Ok(())
-}
-
 /// How many package-registry hosts every worker may reach by default (D-233), for New fleet.
 #[tauri::command]
 pub fn fleet_worker_hosts() -> usize {
@@ -2256,17 +2114,50 @@ pub fn fleet_gate_hosts(
     Ok(held.clone())
 }
 
-/// The next fleet's limits, set on the first screen (D-259).
-#[tauri::command]
-pub fn fleet_gate_limits(
-    gate: State<'_, Arc<GateHold>>,
-    limits: Option<crate::limits::Limits>,
-) -> Result<crate::limits::Limits, String> {
-    let mut held = gate.limits.lock().map_err(|e| e.to_string())?;
-    if let Some(l) = limits {
-        *held = l;
-    }
-    Ok(*held)
+/// Seconds between looks at the live seats' plan limits.
+const PLAN_TICK_SECS: u64 = 30;
+
+/// Tell orch when a worker's plan runs out and when it resets (D-513).
+fn spawn_plan_notes(
+    rt: &Runtime,
+    hub: Arc<Hub>,
+    store: Arc<dyn Store>,
+    gauges: Arc<GaugeSources>,
+    suspended: Arc<Mutex<HashSet<PaneId>>>,
+) {
+    use crate::plan_notes::{Notes, Reading};
+    rt.spawn(async move {
+        let mut notes = Notes::default();
+        let mut logged = Vec::new();
+        let mut tick = tokio::time::interval(std::time::Duration::from_secs(PLAN_TICK_SECS));
+        loop {
+            tick.tick().await;
+            let off = suspended.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let gauges = gauges.clone();
+            let read = tokio::task::spawn_blocking(move || {
+                let live = gauges.panes().into_iter().filter(|pane| !off.contains(pane));
+                let seats = live.map(|pane| Reading {
+                    pane,
+                    at_limit: crate::plan_usage::at_limit(&gauges, pane) == Some(true),
+                    resets_at_ms: crate::plan_usage::resets_at(&gauges, pane),
+                });
+                (seats.collect::<Vec<_>>(), crate::plan_usage::read(&gauges))
+            });
+            let Ok((seats, usage)) = read.await else { continue };
+            for reading in crate::plan_usage::changed(&mut logged, usage) {
+                if let Err(e) = store.append_event(&FleetEvent::PlanUsage(reading)) {
+                    eprintln!("fleet: could not append plan usage: {e}");
+                }
+            }
+            let now_ms = fleetor_core::time::now_ms();
+            while let Some(note) = notes.next(&seats, now_ms) {
+                if !hub.tell_orch(note.pane(), note.text(now_ms)).await {
+                    break;
+                }
+                notes.told(&note);
+            }
+        }
+    });
 }
 
 fn spawn_guardrail_feed(rt: &Runtime, store: Arc<dyn Store>, shell: &Path) {
@@ -3189,15 +3080,6 @@ pub fn fleet_set_target(path: String, gate: State<'_, Arc<GateHold>>) -> Result<
 
 /// What [`fleet_set_target`] checks and records. A launch spec's target goes
 /// through it too (D-221).
-/// The next fleet's limits, from a launch spec (D-221).
-pub(crate) fn set_gate_limits(
-    gate: &GateHold,
-    limits: crate::limits::Limits,
-) -> Result<(), String> {
-    *gate.limits.lock().map_err(|e| e.to_string())? = limits;
-    Ok(())
-}
-
 pub(crate) fn set_target(gate: &GateHold, path: &str) -> Result<PathBuf, String> {
     let trimmed = path.trim();
     if trimmed.is_empty() {
@@ -3960,89 +3842,6 @@ mod tests {
     use fleetor_core::pane::PaneId;
     use fleetor_core::wire::{Hello, Op, OpResult};
 
-    /// One limit check as the watcher runs it (D-366, D-367): a breach raises an item
-    /// and halts, a raise lifts only its own reason, a keep holds, and an approved
-    /// order's limits apply over the run's.
-    #[test]
-    fn a_limit_check_raises_halts_lifts_and_follows_the_order() {
-        use crate::limits::Limits;
-        let shell = std::env::temp_dir().join(format!("fl-limit-check-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&shell);
-        let limits = Arc::new(Mutex::new(Limits {
-            spend_usd: Some(0.0),
-            time_min: Some(0),
-            attempts: None,
-        }));
-        let live = Arc::new(crate::limits::Live::new(limits.clone()));
-        let store: Arc<dyn Store> = Arc::new(SqliteStore::open_in_memory().unwrap());
-        let w = LimitWatch {
-            store: store.clone(),
-            tasks: None,
-            gauges: Arc::default(),
-            live: live.clone(),
-            shell: shell.clone(),
-            run: "r".into(),
-            started_ms: fleetor_core::time::now_ms(),
-        };
-        let raised = Mutex::new(Vec::<String>::new());
-        let withdrawn = Mutex::new(Vec::<String>::new());
-        let mut check = LimitCheck::default();
-        let mut run = || {
-            check.run(
-                &w,
-                &|item| {
-                    raised.lock().unwrap().push(item.key);
-                    Ok(())
-                },
-                &|key| withdrawn.lock().unwrap().push(key.to_string()),
-            )
-        };
-        let halt = crate::guardrail::halt_dir(&shell).join("all");
-        let pick = |key: &str, choice: &str| {
-            live.apply(&crate::needs_you::Resolution {
-                key: key.into(),
-                choice: choice.into(),
-                note: None,
-            })
-        };
-
-        run();
-        assert_eq!(*raised.lock().unwrap(), ["limit:spend", "limit:time"]);
-        let reason = std::fs::read_to_string(&halt).unwrap();
-        assert!(reason.contains("Spend") && reason.contains("0 min"), "{reason}");
-
-        pick("limit:time", "raise-60");
-        run();
-        assert_eq!(
-            std::fs::read_to_string(&halt).unwrap(),
-            "Spend reached $0.00 of the $0.00 limit."
-        );
-        assert_eq!(*withdrawn.lock().unwrap(), ["limit:time"]);
-
-        pick("limit:spend", "keep");
-        run();
-        assert!(halt.exists(), "a kept pause holds");
-        assert_eq!(raised.lock().unwrap().len(), 2, "and is not asked again");
-
-        let draft = "+++\ncheck = \"cargo test\"\n\n[limits]\nspend_usd = 5\n+++\n\n\
-                     ## Situation\ns\n\n## Approach\na\n\n## Predicted result\np\n";
-        let body = fleetor_core::order::parse_draft(draft).unwrap().body;
-        store
-            .append_event(&FleetEvent::OrderDrafted { draft: 1, from: PaneId::Orch, at: 1, body })
-            .unwrap();
-        store
-            .append_event(&FleetEvent::OrderApproved { draft: 1, from: PaneId::Operator, at: 2 })
-            .unwrap();
-        run();
-        let now = *limits.lock().unwrap();
-        assert_eq!(
-            (now.spend_usd, now.time_min),
-            (Some(5.0), Some(60)),
-            "the order's over the run's"
-        );
-        assert!(!halt.exists(), "the order's higher cap lifts the halt");
-        let _ = std::fs::remove_dir_all(&shell);
-    }
     use fleetor_ipc::Client;
     use std::time::Duration;
 

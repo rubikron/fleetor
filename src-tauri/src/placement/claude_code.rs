@@ -592,22 +592,6 @@ fn install_json_settings(
             "hooks": [{ "type": "command", "command": command }],
         }));
     }
-    // Every other tool reaches the script only while a run limit halts this pane (D-259).
-    if let Some(shell) = at.journal.parent() {
-        let dir = guardrail::halt_dir(shell);
-        let flag = |name: &str| guardrail::quote(&dir.join(name).to_string_lossy());
-        pre.push(serde_json::json!({
-            "matcher": "*",
-            "hooks": [{
-                "type": "command",
-                "command": format!(
-                    "[ -f {} ] || [ -f {} ] || exit 0; {command}",
-                    flag("all"),
-                    flag(&at.pane.to_string()),
-                ),
-            }],
-        }));
-    }
     extra(object);
 
     let text = serde_json::to_string_pretty(&root).map_err(|e| format!("encode settings: {e}"))?;
