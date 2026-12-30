@@ -11,6 +11,7 @@ const SECTIONS: Record<string, string> = {
   assumptions: "Something taken as true",
   approach: "How it will be done. A line starting - [ ] is an option",
   blocks: "An outcome to deliver",
+  workers: "What one worker runs, like codex/gpt-5",
   "predicted result": "What you will see if the approach is right",
   "what needs you": "When to stop and ask you",
 };

@@ -36,8 +36,11 @@ use fleetor_core::handoff::Handoff;
 use fleetor_core::message::Message;
 use fleetor_core::needs_you::{self, Choice, Item, Link};
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState};
+use fleetor_core::seats::{SeatOptions, SeatPick};
 use fleetor_core::task::{self, ChainEntry, Kind, TaskBlock, TaskRecord, TaskStatus};
-use fleetor_core::wire::{Hello, Op, OpResult, Request, Response, SeatAction, TaskAction};
+use fleetor_core::wire::{
+    Hello, Op, OpResult, OrderAction, Request, Response, SeatAction, TaskAction,
+};
 use fleetor_core::{ids, Store};
 use fleetor_ipc::{Conn, Transport};
 use std::collections::{HashMap, HashSet};
@@ -63,9 +66,11 @@ pub enum AppCommand {
     Command { to: PaneId, command: String, ack: oneshot::Sender<DeliveryResult> },
     /// Every pane the app currently holds, with its state.
     Roster { ack: oneshot::Sender<Vec<PaneEntry>> },
-    /// Append a worker seat to the running fleet (D-247). The app picks the slot,
-    /// harness and model; the pane spawns when the UI mounts it, like any seat.
-    AddSeat { reason: String, ack: oneshot::Sender<Result<AddedSeat, String>> },
+    /// Append one worker per pick to the running fleet, all or none (D-507); with no
+    /// picks the app chooses one. Panes spawn when the UI mounts them, like any seat.
+    AddSeats { picks: Vec<SeatPick>, ack: oneshot::Sender<Result<Vec<AddedSeat>, String>> },
+    /// What a worker can run here, and what the workers run now.
+    SeatOptions { ack: oneshot::Sender<SeatOptions> },
     /// Stop a live worker seat's process and keep the seat (D-335). Answers with
     /// where its work sits, `<branch> @ <commit>`, for the claims it releases.
     SuspendSeat { pane: PaneId, ack: oneshot::Sender<Result<String, String>> },
@@ -301,12 +306,16 @@ impl Hub {
             Op::Handoff { built, evidence, open, goal } => {
                 self.handoff(from, built, evidence, open, goal)
             }
-            Op::Order { action } => self.order.serve(self.store.as_ref(), &self.app, from, action),
+            Op::Order { action } => self.order(from, action).await,
             Op::Roster => self.roster().await,
             Op::Resolve { key, choice } => self.resolve(from, key, choice).await,
-            Op::Seat { action: SeatAction::Add { reason, asked_by } } => {
-                self.add_seat(from, reason, asked_by).await
+            Op::Seat { action: SeatAction::Add { seats, reason, asked_by } } => {
+                self.add_seats(from, seats, reason, asked_by).await
             }
+            Op::Seat { action: SeatAction::Options } => match self.seat_options().await {
+                Ok(options) => OpResult::SeatOptions { options },
+                Err(message) => OpResult::Error { message },
+            },
             Op::Seat { action: SeatAction::Suspend { pane, reason } } => {
                 self.suspend_seat(from, pane, reason).await
             }
@@ -333,8 +342,67 @@ impl Hub {
         }
     }
 
-    /// `fleet seat add`: orch's alone. Logged after the app holds the seat.
-    async fn add_seat(&self, from: PaneId, reason: String, asked_by: Option<PaneId>) -> OpResult {
+    /// The order's acts. Approve also starts the workers it lists (D-507).
+    async fn order(&self, from: PaneId, action: OrderAction) -> OpResult {
+        let options = match self.order.names_workers(self.store.as_ref(), &action) {
+            true => self.seat_options().await,
+            false => Err(String::new()),
+        };
+        let approving = matches!(action, OrderAction::Approve { .. });
+        let result =
+            self.order.serve(self.store.as_ref(), &self.app, from, action, options.as_ref().ok());
+        let (true, OpResult::Order { order }, Ok(options)) = (approving, &result, options) else {
+            return result;
+        };
+        let new = options.to_start(&order.body.workers, false).unwrap_or_default();
+        if new.is_empty() {
+            return result;
+        }
+        match self.start_seats(new.iter().map(|w| w.run.clone()).collect()).await {
+            Ok(added) => {
+                for (seat, planned) in added.into_iter().zip(new) {
+                    let why = planned.why.clone().unwrap_or_else(|| "listed in the order".into());
+                    self.log_seat(from, None, why, seat);
+                }
+                result
+            }
+            Err(why) => OpResult::Error {
+                message: format!("the order is approved, but its workers did not start: {why}"),
+            },
+        }
+    }
+
+    async fn seat_options(&self) -> Result<SeatOptions, String> {
+        let (ack, rx) = oneshot::channel();
+        self.app.send(AppCommand::SeatOptions { ack }).map_err(|_| APP_GONE.to_string())?;
+        rx.await.map_err(|_| APP_DROPPED.to_string())
+    }
+
+    async fn start_seats(&self, picks: Vec<SeatPick>) -> Result<Vec<AddedSeat>, String> {
+        let (ack, rx) = oneshot::channel();
+        self.app.send(AppCommand::AddSeats { picks, ack }).map_err(|_| APP_GONE.to_string())?;
+        rx.await.map_err(|_| APP_DROPPED.to_string())?
+    }
+
+    fn log_seat(&self, by: PaneId, asked_by: Option<PaneId>, reason: String, seat: AddedSeat) {
+        self.emit(FleetEvent::SeatAdded {
+            pane: seat.pane,
+            requested_by: by,
+            asked_by,
+            reason,
+            harness: seat.harness,
+            model: seat.model,
+        });
+    }
+
+    /// `fleet seat add`: orch's alone. Logged after the app holds the seats.
+    async fn add_seats(
+        &self,
+        from: PaneId,
+        picks: Vec<SeatPick>,
+        reason: String,
+        asked_by: Option<PaneId>,
+    ) -> OpResult {
         let error = |message: String| OpResult::Error { message };
         if from != PaneId::Orch {
             return error(format!(
@@ -349,27 +417,18 @@ impl Hub {
         if asked_by.is_some_and(|p| !matches!(p, PaneId::Worker(_))) {
             return error("--asked-by names the worker who asked, like `--asked-by 2`".into());
         }
-        let (ack, rx) = oneshot::channel();
-        if self.app.send(AppCommand::AddSeat { reason: reason.clone(), ack }).is_err() {
-            return error(APP_GONE.to_string());
+        let added = match self.start_seats(picks).await {
+            Ok(added) if !added.is_empty() => added,
+            Ok(_) => return error("the app added no worker".into()),
+            Err(why) => return error(why),
+        };
+        let item = seat_item(&added, asked_by, &reason);
+        let panes: Vec<String> = added.iter().map(|s| s.pane.to_string()).collect();
+        for seat in added {
+            self.log_seat(from, asked_by, reason.clone(), seat);
         }
-        match rx.await {
-            Ok(Ok(seat)) => {
-                let item = seat_item(&seat, asked_by, &reason);
-                self.emit(FleetEvent::SeatAdded {
-                    pane: seat.pane,
-                    requested_by: from,
-                    asked_by,
-                    reason,
-                    harness: seat.harness,
-                    model: seat.model,
-                });
-                let _ = self.app.send(AppCommand::RaiseNeedsYou { item });
-                OpResult::Recorded { record_id: seat.pane.to_string() }
-            }
-            Ok(Err(why)) => error(why),
-            Err(_) => error(APP_DROPPED.to_string()),
-        }
+        let _ = self.app.send(AppCommand::RaiseNeedsYou { item });
+        OpResult::Recorded { record_id: panes.join(" ") }
     }
 
     /// `fleet seat suspend`: orch's or the operator's (D-335). The app stops the
@@ -1139,17 +1198,29 @@ fn seat_changer(from: PaneId, pane: PaneId, verb: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn seat_item(seat: &AddedSeat, asked_by: Option<PaneId>, reason: &str) -> Item {
-    let model = seat.model.as_deref().map(|m| format!(" · {m}")).unwrap_or_default();
+/// One item for the whole batch, keyed by its first worker.
+fn seat_item(added: &[AddedSeat], asked_by: Option<PaneId>, reason: &str) -> Item {
+    let names: Vec<String> = added
+        .iter()
+        .map(|s| {
+            let model = s.model.as_deref().map(|m| format!(" · {m}")).unwrap_or_default();
+            format!("{} ({}{model})", s.pane, s.harness)
+        })
+        .collect();
+    let names = match names.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => names.concat(),
+    };
     let asked = asked_by.map(|p| format!(", asked by {p}")).unwrap_or_default();
+    let first = added[0].pane;
     Item {
-        key: format!("seat:{}", seat.pane),
+        key: format!("seat:{first}"),
         kind: needs_you::Kind::Trigger,
-        seat: Some(seat.pane),
-        text: format!("orch added {} ({}{model}){asked}: {reason}", seat.pane, seat.harness),
+        seat: Some(first),
+        text: format!("orch added {names}{asked}: {reason}"),
         ask: None,
         choices: Vec::new(),
-        link: Some(Link::Terminal { seat: seat.pane }),
+        link: Some(Link::Terminal { seat: first }),
         raised_ms: 0,
     }
 }

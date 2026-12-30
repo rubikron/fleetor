@@ -21,6 +21,7 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use fleetor_core::pane::{PaneEntry, PaneId};
+use fleetor_core::seats::SeatPick;
 use fleetor_core::task::{ChainEntry, Kind, TaskRecord, TaskStatus, TASK_STATUSES};
 use fleetor_core::wire::{Hello, Op, OpResult, OrderAction, SeatAction, TaskAction};
 use fleetor_ipc::{Client, UnixTransport};
@@ -215,8 +216,11 @@ enum OrderCmd {
 
 #[derive(Subcommand)]
 enum SeatCmd {
-    /// Add a worker. It gets its brief and waits for your message.
+    /// Add workers. Each gets its brief and waits for your message.
     Add {
+        /// What one worker runs, as `codex/gpt-5`. Repeat it to add several.
+        #[arg(long = "seat", value_name = "HARNESS/MODEL")]
+        seats: Vec<SeatPick>,
         /// Why the fleet needs another worker.
         #[arg(long, required = true)]
         reason: String,
@@ -224,6 +228,8 @@ enum SeatCmd {
         #[arg(long = "asked-by", value_name = "PANE")]
         asked_by: Option<String>,
     },
+    /// List the harnesses and models a worker can run here.
+    Options,
     /// Stop a worker's process and keep its seat; its open tasks are released.
     Suspend {
         /// The worker, as `3` / `worker-3`.
@@ -493,14 +499,16 @@ fn run() -> Result<ExitCode> {
             };
             Op::Handoff { built, evidence, open, goal }
         }
-        Command::Seat { action: SeatCmd::Add { reason, asked_by } } => Op::Seat {
+        Command::Seat { action: SeatCmd::Add { seats, reason, asked_by } } => Op::Seat {
             action: SeatAction::Add {
+                seats,
                 reason,
                 asked_by: asked_by
                     .map(|p| p.parse::<PaneId>().map_err(|e| anyhow::anyhow!("{e}")))
                     .transpose()?,
             },
         },
+        Command::Seat { action: SeatCmd::Options } => Op::Seat { action: SeatAction::Options },
         Command::Seat { action: SeatCmd::Suspend { pane, reason } } => {
             Op::Seat { action: SeatAction::Suspend { pane: worker(&pane)?, reason } }
         }
@@ -951,6 +959,10 @@ fn report(result: OpResult, full: bool) -> bool {
             for line in board_lines(&tasks, lineage.as_deref(), full) {
                 println!("{line}");
             }
+            true
+        }
+        OpResult::SeatOptions { options } => {
+            options.lines().iter().for_each(|line| println!("{line}"));
             true
         }
         OpResult::Order { order } => {

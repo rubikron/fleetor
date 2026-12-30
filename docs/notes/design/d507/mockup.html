@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Orch picks the seats (D-507, D-508)</title>
+<style>
+:root { --canvas:#151110; --panel:#1b1917; --raised:#272523; --chip:#262221; --border:#2c2826; --border-control:#434140; --fg:#eae8e6; --fg-dim:#a5a09c; --fg-mute:#95908c; --accent:#c98564; --on-accent:#1a120d; --needs-you:#d27c5a; --sans:system-ui,-apple-system,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,monospace; }
+[data-theme="light"] { --canvas:#fbf9f6; --panel:#f4f1ec; --raised:#e9e4dd; --chip:#ebe6df; --border:#e3ddd5; --border-control:#c8c0b6; --fg:#221d19; --fg-dim:#5c554e; --fg-mute:#6a625b; --accent:#9f5f39; --on-accent:#fff; --needs-you:#a34a2c; }
+* { box-sizing:border-box; }
+body { margin:0; padding:28px 32px 48px; background:var(--canvas); color:var(--fg); font:14px/1.5 var(--sans); }
+header { display:flex; align-items:baseline; gap:16px; max-width:1160px; margin:0 auto 24px; }
+h1 { font-size:18px; margin:0; } header p { margin:0; color:var(--fg-dim); flex:1; }
+.grid { display:grid; grid-template-columns:560px 560px; gap:32px 40px; justify-content:center; }
+figure { margin:0; } figcaption { margin:0 0 8px; } figcaption b { font-weight:600; } figcaption span { display:block; color:var(--fg-dim); font-size:13px; min-height:40px; }
+.panel { background:var(--panel); border:1px solid var(--border); border-radius:10px; overflow:hidden; min-height:520px; display:flex; flex-direction:column; }
+.tabs { height:40px; display:flex; align-items:center; gap:4px; padding:0 10px; border-bottom:1px solid var(--border); font-size:13px; color:var(--fg-dim); }
+.tabs span { height:26px; display:inline-flex; align-items:center; gap:6px; padding:0 10px; border-radius:6px; } .tabs .on { background:var(--raised); color:var(--fg); } .tabs i { font:12px var(--mono); color:var(--needs-you); }
+.head { display:flex; justify-content:space-between; padding:12px 16px; border-bottom:1px solid var(--border); color:var(--fg-dim); font-size:13px; } .head span:last-child { font:11.5px var(--mono); }
+.h1 { padding:12px 16px; font-size:16px; font-weight:600; border-bottom:1px solid var(--border); }
+.sec { padding:12px 16px; border-bottom:1px solid var(--border); } .lbl { font-size:12px; color:var(--fg-dim); margin-bottom:4px; }
+ol { margin:0; padding-left:20px; }
+.pick { display:grid; grid-template-columns:76px 1fr; gap:2px 10px; padding:6px 0; } .pick .why { grid-column:2; color:var(--fg-dim); font-size:13px; }
+.foot { margin-top:auto; border-top:1px solid var(--border); display:flex; align-items:center; gap:8px; padding:10px 16px; } .foot .note { margin-left:auto; font-size:12.5px; color:var(--fg-dim); }
+.btn { height:28px; padding:0 10px; border:1px solid var(--border-control); border-radius:6px; background:none; color:var(--fg); font:13px var(--sans); white-space:nowrap; } .btn.p { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:500; }
+.ov { padding:14px 16px 6px; } .t { font-size:13px; font-weight:600; margin-bottom:6px; } .t span { font:11.5px var(--mono); color:var(--fg-mute); margin-left:8px; }
+.row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; padding:9px 0; border-top:1px solid var(--border); font-size:13px; }
+.row .k { font:11px var(--mono); color:var(--needs-you); margin-right:6px; } .row .w { display:block; font-size:12px; color:var(--fg-dim); } .acts { display:flex; gap:6px; }
+.seat { display:grid; grid-template-columns:minmax(0,1fr) 92px minmax(0,1.2fr); gap:10px; padding:9px 0; border-top:1px solid var(--border); font-size:13px; align-items:center; } .seat small { display:block; font:11.5px var(--mono); color:var(--fg-mute); } .hot { color:var(--needs-you); }
+@media (max-width:1220px) { .grid { grid-template-columns:560px; } }
+</style>
+</head>
+<body>
+<header><h1>Orch picks the seats</h1><p>The right panel in four moments. Sample data.</p><button class="btn" onclick="const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark'">Switch theme</button></header>
+<div class="grid">
+
+<figure><figcaption><b>1. Orch proposes the first workers</b><span>In the order, edited in place like any other line. Approve starts them.</span></figcaption>
+<div class="panel"><div class="tabs"><span>Overview</span><span>Work</span><span class="on">Order</span><span>Files</span><span>Landing</span></div>
+<div class="head"><span>Click anywhere to edit</span><span>draft · rev 3</span></div>
+<div class="h1">Invoices export as PDFs, and webhook deliveries never get lost.</div>
+<div class="sec"><div class="lbl">Blocks</div><ol><li>GET /invoices/:id/pdf returns a valid PDF</li><li>Invoice page has an Export PDF button</li><li>Retries follow a backoff schedule capped at 6 hours</li></ol></div>
+<div class="sec"><div class="lbl">Workers</div>
+<div class="pick"><span>worker-1</span><span>Claude Code, opus</span><span class="why">Retry and dead-letter design is the ambiguous part.</span></div>
+<div class="pick"><span>worker-2</span><span>codex, gpt-5</span><span class="why">PDF rendering; codex leads your Scoreboard on API work.</span></div>
+<div class="pick"><span>worker-3</span><span>Claude Code, sonnet</span><span class="why">The export button is a small, well-defined change.</span></div></div>
+<div class="foot"><button class="btn p">Approve and build</button><button class="btn">Shelve</button><span class="note">Starts 2 more workers.</span></div></div></figure>
+
+<figure><figcaption><b>2. Orch adds several workers mid-run</b><span>They start without asking. One row reports the batch, and Got it clears it.</span></figcaption>
+<div class="panel"><div class="tabs"><span class="on">Overview <i>1</i></span><span>Work</span><span>Order</span><span>Files</span><span>Landing</span></div>
+<div class="ov"><div class="t">Needs you<span>1</span></div>
+<div class="row"><div><span class="k">seats</span>orch added worker-4 and worker-5<span class="w">Two blocks are ready and nobody is free to take them.</span></div><div class="acts"><button class="btn">Got it</button></div></div></div>
+<div class="ov"><div class="t">Seats<span>orch + 5 live</span></div>
+<div class="seat"><span>worker-1<small>Claude Code · opus</small></span><span>working</span><span>Retries follow a backoff schedule</span></div>
+<div class="seat"><span>worker-2<small>codex · gpt-5</small></span><span>working</span><span>GET /invoices/:id/pdf</span></div>
+<div class="seat"><span>worker-3<small>Claude Code · sonnet</small></span><span>working</span><span>Export PDF button</span></div>
+<div class="seat"><span>worker-4<small>codex · gpt-5</small></span><span>working</span><span>Dead letters can be replayed</span></div>
+<div class="seat"><span>worker-5<small>opencode · kimi</small></span><span>idle</span><span style="color:var(--fg-mute)">Waiting for orch's message</span></div></div></div></figure>
+
+<figure><figcaption><b>3. A worker hits its usage limit</b><span>Orch moves it when it next checks. If orch is idle, one click sends your message asking it to.</span></figcaption>
+<div class="panel"><div class="tabs"><span class="on">Overview <i>1</i></span><span>Work</span><span>Order</span><span>Files</span><span>Landing</span></div>
+<div class="ov"><div class="t">Needs you<span>1</span></div>
+<div class="row"><div><span class="k">limit</span>ChatGPT Pro is at its usage limit<span class="w">Stops worker-2 partway through GET /invoices/:id/pdf. Resets at 11:30.</span></div><div class="acts"><button class="btn">Open terminal</button><button class="btn p">Ask orch to move it</button></div></div></div>
+<div class="ov"><div class="t">Seats<span>orch + 3 live</span></div>
+<div class="seat"><span>worker-1<small>Claude Code · opus</small></span><span>working</span><span>Retries follow a backoff schedule</span></div>
+<div class="seat"><span>worker-2<small>codex · gpt-5</small></span><span class="hot">rate-limited</span><span>GET /invoices/:id/pdf<small>3 files uncommitted</small></span></div>
+<div class="seat"><span>worker-3<small>Claude Code · sonnet</small></span><span>working</span><span>Export PDF button</span></div></div></div></figure>
+
+<figure><figcaption><b>4. Orch has moved it</b><span>Same worker, files, branch and task. The new session starts from a handover, not the old conversation.</span></figcaption>
+<div class="panel"><div class="tabs"><span class="on">Overview <i>1</i></span><span>Work</span><span>Order</span><span>Files</span><span>Landing</span></div>
+<div class="ov"><div class="t">Needs you<span>1</span></div>
+<div class="row"><div><span class="k">seats</span>orch moved worker-2 from codex to Claude Code, sonnet<span class="w">ChatGPT Pro was at its limit. The task and 3 uncommitted files came with it.</span></div><div class="acts"><button class="btn">Read handover</button><button class="btn">Got it</button></div></div></div>
+<div class="ov"><div class="t">Seats<span>orch + 3 live</span></div>
+<div class="seat"><span>worker-1<small>Claude Code · opus</small></span><span>working</span><span>Retries follow a backoff schedule</span></div>
+<div class="seat"><span>worker-2<small>Claude Code · sonnet</small></span><span>working</span><span>GET /invoices/:id/pdf<small>moved from codex 10:52</small></span></div>
+<div class="seat"><span>worker-3<small>Claude Code · sonnet</small></span><span>working</span><span>Export PDF button</span></div></div></div></figure>
+</div>
+</body>
+</html>

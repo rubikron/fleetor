@@ -584,7 +584,7 @@ export function NewFleetDialog({
         </div>
         {!blocked && (
           <div className="nf__foot">
-            <span className="nf__small">{footLine(workers || 3, running)}</span>
+            <span className="nf__small">{footLine(workers || 1, running)}</span>
             <button className="nf__start" onClick={() => onStart(name)} disabled={!ready} aria-busy={launching}>
               {launching ? (
                 "Starting…"

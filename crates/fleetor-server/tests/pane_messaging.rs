@@ -67,12 +67,22 @@ fn spawn_app(roster: Vec<PaneEntry>) -> (mpsc::UnboundedSender<AppCommand>, Writ
                 AppCommand::Roster { ack } => {
                     let _ = ack.send(roster.clone());
                 }
-                AppCommand::AddSeat { ack, .. } => {
-                    let _ = ack.send(Ok(fleetor_server::AddedSeat {
-                        pane: PaneId::Worker(5),
-                        harness: "codex".into(),
-                        model: None,
-                    }));
+                AppCommand::AddSeats { mut picks, ack } => {
+                    if picks.is_empty() {
+                        picks.push("codex".parse().unwrap());
+                    }
+                    let refused = picks.iter().find(|p| p.harness == "cursor");
+                    let _ = ack.send(match refused {
+                        Some(p) => Err(format!("{} is not a harness logged in here", p.harness)),
+                        None => Ok((5..)
+                            .zip(picks)
+                            .map(|(slot, p)| fleetor_server::AddedSeat {
+                                pane: PaneId::Worker(slot),
+                                harness: p.harness,
+                                model: p.model,
+                            })
+                            .collect()),
+                    });
                 }
                 AppCommand::RaiseNeedsYou { item } => {
                     raised.lock().unwrap().push(item);
@@ -914,7 +924,13 @@ async fn only_the_operator_resolves_a_needs_you_item() {
 }
 
 fn seat_add(reason: &str, asked_by: Option<PaneId>) -> Op {
-    Op::Seat { action: fleetor_core::wire::SeatAction::Add { reason: reason.into(), asked_by } }
+    Op::Seat {
+        action: fleetor_core::wire::SeatAction::Add {
+            seats: vec![],
+            reason: reason.into(),
+            asked_by,
+        },
+    }
 }
 
 /// D-247: only orch adds a seat, it needs a reason, and the log says who asked
@@ -966,4 +982,44 @@ async fn only_orch_adds_a_seat_and_the_log_says_who_asked_and_why() {
         raised[0].link,
         Some(fleetor_core::needs_you::Link::Terminal { seat: PaneId::Worker(5) })
     );
+}
+
+/// D-507: orch names what each worker runs; a batch is one answer and one item, and a
+/// pick the app refuses adds nobody.
+#[tokio::test]
+async fn orch_adds_a_batch_of_workers_on_the_seats_it_names() {
+    let (transport, store, writes, raised) = start_hub_raising(all_live()).await;
+    let mut orch = pane(&transport, PaneId::Orch).await;
+    let add = |seats: &[&str]| Op::Seat {
+        action: fleetor_core::wire::SeatAction::Add {
+            seats: seats.iter().map(|s| s.parse().unwrap()).collect(),
+            reason: "two blocks are ready".into(),
+            asked_by: None,
+        },
+    };
+    let OpResult::Error { message } = orch.call(add(&["codex", "cursor/x"])).await.unwrap() else {
+        panic!("a refused pick must refuse the batch")
+    };
+    assert!(message.contains("cursor"), "{message}");
+
+    let added = orch.call(add(&["codex/gpt-5", "claude-code/sonnet"])).await.unwrap();
+    assert_eq!(added, OpResult::Recorded { record_id: "worker-5 worker-6".into() });
+    let models: Vec<_> = store
+        .events_since(0)
+        .unwrap()
+        .into_iter()
+        .filter_map(|(_, e)| match e {
+            FleetEvent::SeatAdded { model, .. } => model,
+            _ => None,
+        })
+        .collect();
+    assert_eq!(models, ["gpt-5", "sonnet"], "the refused batch logged nobody");
+    let raised = raised.lock().unwrap();
+    assert_eq!(raised.len(), 1);
+    assert_eq!(
+        raised[0].text,
+        "orch added worker-5 (codex · gpt-5) and worker-6 (claude-code · sonnet): two blocks are \
+         ready"
+    );
+    assert!(writes.lock().unwrap().is_empty(), "adding workers types into nobody (D-110)");
 }

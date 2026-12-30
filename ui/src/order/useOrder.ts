@@ -121,7 +121,8 @@ export function useOrder(stop: () => Promise<void>, run?: string, reveal?: () =>
       const { draft } = now;
       if (!(await send({ action: "approve", draft }))) return;
       try {
-        await sendAsOperator("all", `Order approved (draft ${draft}). Build to it: \`fleet order show\`.`);
+        const workers = now.body.workers?.length ? " orch: the workers it lists are starting; message each new one." : "";
+        await sendAsOperator("all", `Order approved (draft ${draft}). Build to it: \`fleet order show\`.${workers}`);
       } catch (e) {
         setError(`Approved, but the message to the seats failed: ${message(e)}`);
       }

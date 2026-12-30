@@ -516,3 +516,99 @@ async fn an_edited_order_reads_back_from_the_agents_file() {
     assert_eq!(view.body.blocks[0].outcome, "Rows\nand more");
     assert_eq!(order::parse_draft(&order::render(&view)).unwrap().body, view.body);
 }
+
+/// An app whose worker-1 runs claude-code/opus; codex is at its limit when `limited`.
+fn fixture_with_app(limited: bool) -> (Fixture, Arc<std::sync::Mutex<Vec<String>>>) {
+    use fleetor_core::seats::{HarnessOption, RunningSeat, SeatOptions};
+    let harness = |name: &str, model: &str, at_limit| HarnessOption {
+        harness: name.into(),
+        models: vec![model.into()],
+        at_limit,
+        record: vec![],
+    };
+    let options = SeatOptions {
+        harnesses: vec![harness("claude-code", "opus", false), harness("codex", "gpt-5", limited)],
+        workers: vec![RunningSeat {
+            pane: PaneId::Worker(1),
+            run: "claude-code/opus".parse().unwrap(),
+        }],
+    };
+    let store = Arc::new(SqliteStore::open_in_memory().unwrap());
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let started = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = started.clone();
+    tokio::spawn(async move {
+        while let Some(command) = rx.recv().await {
+            match command {
+                AppCommand::SeatOptions { ack } => drop(ack.send(options.clone())),
+                AppCommand::AddSeats { picks, ack } => {
+                    seen.lock().unwrap().extend(picks.iter().map(ToString::to_string));
+                    let added = (2..).zip(picks).map(|(slot, p)| fleetor_server::AddedSeat {
+                        pane: PaneId::Worker(slot),
+                        harness: p.harness,
+                        model: p.model,
+                    });
+                    let _ = ack.send(Ok(added.collect()));
+                }
+                AppCommand::RaiseNeedsYou { item } => panic!("approval asks nothing: {item:?}"),
+                _ => {}
+            }
+        }
+    });
+    let (_, unused) = mpsc::unbounded_channel();
+    (Fixture { hub: Hub::new(store.clone(), tx), store, _app: unused }, started)
+}
+
+fn with_workers(runs: &[&str]) -> OrderAction {
+    let workers: String =
+        runs.iter().map(|r| format!("\n[[workers]]\nrun = \"{r}\"\nwhy = \"fits\"\n")).collect();
+    draft(&format!("+++\ncheck = \"cargo test\"\n{workers}+++\n"))
+}
+
+/// D-507: Approve starts the listed workers that are not running yet, and says who and why.
+#[tokio::test]
+async fn approving_starts_the_workers_the_order_adds() {
+    let (f, started) = fixture_with_app(false);
+    ready(&f).await;
+    act(&f, PaneId::Orch, with_workers(&["claude-code/opus", "codex/gpt-5"])).await.unwrap();
+    assert!(started.lock().unwrap().is_empty(), "a draft starts nobody");
+    act(&f, PaneId::Operator, OrderAction::Approve { draft: None }).await.unwrap();
+    assert_eq!(*started.lock().unwrap(), ["codex/gpt-5"]);
+    let added = f.store.events_since(0).unwrap().into_iter().find_map(|(_, e)| match e {
+        FleetEvent::SeatAdded { pane, requested_by, reason, .. } => {
+            Some((pane, requested_by, reason))
+        }
+        _ => None,
+    });
+    assert_eq!(added, Some((PaneId::Worker(2), PaneId::Operator, "fits".into())));
+
+    let more = with_workers(&["claude-code/opus", "codex/gpt-5", "codex/gpt-5"]);
+    let OrderAction::Draft { text } = more else { unreachable!() };
+    let amend = OrderAction::Amend { seats: vec![PaneId::Orch], note: "more".into(), text };
+    let why = act(&f, PaneId::Orch, amend).await.unwrap_err();
+    assert!(why.contains("fleet seat add"), "{why}");
+}
+
+#[tokio::test]
+async fn an_order_lists_only_workers_that_can_run_here() {
+    let (f, started) = fixture_with_app(true);
+    ready(&f).await;
+    for (runs, says) in [
+        (&["codex/gpt-5"][..], "worker-1 already runs claude-code/opus"),
+        (&["claude-code/opus", "claude-code/gpt-9"], "no model `gpt-9`"),
+        (&["claude-code/opus", "codex/gpt-5"], "usage limit"),
+    ] {
+        let why = act(&f, PaneId::Orch, with_workers(runs)).await.unwrap_err();
+        assert!(why.contains(says), "{why}");
+    }
+    // The operator may type a harness that is at its limit; Approve is what refuses it.
+    let page = act(&f, PaneId::Operator, OrderAction::Show).await.unwrap();
+    let edited =
+        edit(&page, "## Workers\n\n1. ", "## Workers\n\n1. claude-code/opus\n2. codex/gpt-5");
+    act(&f, PaneId::Operator, edited).await.unwrap();
+    let why = act(&f, PaneId::Operator, OrderAction::Approve { draft: None }).await.unwrap_err();
+    assert!(why.contains("usage limit"), "{why}");
+    let view = act(&f, PaneId::Operator, OrderAction::Show).await.unwrap();
+    assert_eq!(view.status, OrderStatus::Drafting, "a refused approval approves nothing");
+    assert!(started.lock().unwrap().is_empty());
+}

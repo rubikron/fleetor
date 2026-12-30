@@ -219,7 +219,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return null;
     },
     fleet_order: () => {
-      // `orderstate=empty|drafting|amend`: the prototype's Order states, in its words.
+      // `orderstate=empty|drafting|workers|amend`: the prototype's Order states, in its words.
       const os = q.get("orderstate");
       if (os) {
         const intent = { purpose: "CSV export for every report", end_state: "every report table has Export CSV, which downloads exactly the rows on screen." };
@@ -236,6 +236,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const base = { status: "drafting", draft: 2, drafted_at: Date.now() - 3600000, approved: null, intent, body, standing_orders: [], amendments: [] };
         if (os === "empty") return { ...base, status: "none", draft: null, intent: { purpose: null, end_state: null }, body: {} };
         if (os === "drafting") return { ...base, intent: { purpose: null, end_state: null }, body: { ...body, suggested_end_state: "Export CSV downloads exactly the rows on screen" } };
+        if (os === "workers") {
+          return { ...base, body: { ...body, workers: [
+            { run: "claude-code/sonnet" }, { run: "codex/gpt-5.1-codex" }, { run: "opencode/deepseek-v3.2" }, { run: "opencode/beam-free" },
+            { run: "claude-code/opus", why: "Large exports are the ambiguous part." },
+            { run: "codex/gpt-5.1-codex", why: "The button is a small, well-defined change." },
+          ] } };
+        }
         if (os === "amend") {
           const was = { ...body, approach: "Build the CSV in the browser." };
           const next = { ...was, approach: "Build the CSV in the browser; an empty table exports a header row, not an error.", blocks: [...body.blocks, { outcome: "An empty table exports a header row", check: "npm test -- empty-table" }] };
@@ -346,6 +353,7 @@ document.addEventListener("DOMContentLoaded", () => {
       + part("Assumptions", (body.assumptions || []).map((a) => "- " + a.text + check(a.check, "  ")).join("\n") || "- ")
       + part("Approach", body.approach || "")
       + part("Blocks", (body.blocks || []).map((b, i) => i + 1 + ". " + b.outcome + check(b.check, "   ") + (b.kill ? "\n   - Kill: " + b.kill : "")).join("\n") || "1. ")
+      + part("Workers", (body.workers || []).map((w, i) => i + 1 + ". " + w.run + (w.why ? "\n   - Why: " + w.why : "")).join("\n") || "1. ")
       + part("Predicted result", body.predicted || "")
       + part("Limits", "- Spend: " + (l.spend_usd ? "$" + l.spend_usd : "") + "\n- Time: " + (l.time_min ? l.time_min + " min" : "") + "\n- Attempts: " + (l.attempts ? l.attempts + " per block" : ""))
       + part("What needs you", (body.triggers || []).map((t) => "- " + t).join("\n") || "- ") + "\n";
