@@ -108,7 +108,7 @@ fn an_opencode_orch_and_worker_complete_a_round_trip() {
         rx,
         store.clone(),
         Arc::new(GaugeSources::default()),
-        || Err(String::new()),
+        |_| Err(String::new()),
     );
 
     let sock = layout.socket();

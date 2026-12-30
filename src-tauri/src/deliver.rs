@@ -50,6 +50,7 @@ use std::sync::Arc;
 
 use fleetor_core::event::{FleetEvent, NoticeLevel};
 use fleetor_core::pane::{PaneEntry, PaneId};
+use fleetor_core::seats::{SeatOptions, SeatPick};
 use fleetor_core::Store;
 use fleetor_server::{AddedSeat, AppCommand, DeliveryResult};
 use tokio::runtime::Runtime;
@@ -125,7 +126,11 @@ struct Run {
 /// What the app does with a running fleet's seats (D-247, D-335). A bare
 /// closure answers `add` and refuses the rest.
 pub trait SeatOps: Send + 'static {
-    fn add(&self) -> Result<AddedSeat, String>;
+    /// One worker per pick, all or none; with no picks, one the app chooses (D-507).
+    fn add(&self, picks: Vec<SeatPick>) -> Result<Vec<AddedSeat>, String>;
+    fn options(&self) -> SeatOptions {
+        SeatOptions::default()
+    }
     /// Stop `pane`'s process; answers where its work sits, `<branch> @ <commit>`.
     fn suspend(&self, pane: PaneId) -> Result<String, String> {
         Err(format!("{pane} cannot be suspended in this fleet"))
@@ -135,9 +140,9 @@ pub trait SeatOps: Send + 'static {
     }
 }
 
-impl<F: Fn() -> Result<AddedSeat, String> + Send + 'static> SeatOps for F {
-    fn add(&self) -> Result<AddedSeat, String> {
-        self()
+impl<F: Fn(Vec<SeatPick>) -> Result<Vec<AddedSeat>, String> + Send + 'static> SeatOps for F {
+    fn add(&self, picks: Vec<SeatPick>) -> Result<Vec<AddedSeat>, String> {
+        self(picks)
     }
 }
 
@@ -172,9 +177,12 @@ pub fn spawn_delivery(
                         .collect();
                     let _ = ack.send(augmented);
                 }
-                // Appends a seat and types nothing (D-110).
-                AppCommand::AddSeat { ack, .. } => {
-                    let _ = ack.send(seat_ops.add());
+                // Appends seats and types nothing (D-110).
+                AppCommand::AddSeats { picks, ack } => {
+                    let _ = ack.send(seat_ops.add(picks));
+                }
+                AppCommand::SeatOptions { ack } => {
+                    let _ = ack.send(seat_ops.options());
                 }
                 // Stops the process only; the seat, its worktree and session stay (D-335).
                 AppCommand::SuspendSeat { pane, ack } => {
@@ -383,7 +391,7 @@ mod tests {
         Arc::new(GaugeSources::default())
     }
 
-    fn no_seats() -> Result<AddedSeat, String> {
+    fn no_seats(_: Vec<SeatPick>) -> Result<Vec<AddedSeat>, String> {
         Err("no fleet".into())
     }
 

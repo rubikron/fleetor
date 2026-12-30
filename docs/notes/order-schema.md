@@ -24,6 +24,7 @@ Approve needs `purpose`, `end_state` and `check` (the three-line order). A draft
 | `assumptions[]` | `{ text, check? }` | orch | S5 (an assumption that broke raises needs-you) |
 | `approach` | prose, plus optional `options[]` `{ text, chosen }` | orch | — |
 | `blocks[]` | `{ outcome, check?, kill? }`, mirrors `fleet task post`; owner lives on the board (D-259) | orch | S6 |
+| `workers[]` | `{ run, why? }`, `run` as `codex/gpt-5`; workers already running come first (D-507) | orch | Approve starts the rest |
 | `predicted` | prose: what is true if the approach is right (D-259) | orch | S6 |
 | `limits` | `{ spend_usd?, time_min?, attempts? }` | orch proposes, approval accepts | S4 enforces |
 | `triggers[]` | prose: what needs the operator | orch | S5 needs-you |
@@ -68,6 +69,12 @@ Build the CSV in the browser.
 1. ReportTable exposes its visible rows.
    - Check: `npm test -- ReportTable`
    - Kill: two failed attempts
+
+## Workers
+
+1. claude-code/opus
+2. codex/gpt-5
+   - Why: the CSV writer is well-defined work
 
 ## Predicted result
 

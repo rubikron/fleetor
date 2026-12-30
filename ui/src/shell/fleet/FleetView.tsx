@@ -15,13 +15,13 @@ import { Strip, type NeedsProps } from "./Strip";
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/// What outlives a switch to another tab and back.
-const kept: { select: Select; at: number | null; whole: boolean; run: number } = { select: null, at: null, whole: false, run: 0 };
+/// What outlives a switch to another tab and back. The time does not: the tab always opens at Live.
+const kept: { select: Select; whole: boolean; run: number } = { select: null, whole: false, run: 0 };
 
 export function FleetView({ data, live, needs }: { data: Prepared; live: LiveRead; needs: NeedsProps }) {
-  if (kept.run !== data.start) Object.assign(kept, { select: null, at: null, run: data.start });
+  if (kept.run !== data.start) Object.assign(kept, { select: null, run: data.start });
   const draft = useDraftView();
-  const [at, setAt] = useState<number | null>(kept.at);
+  const [at, setAt] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [select, setSelect] = useState<Select>(kept.select);
   const [whole, setWhole] = useState(kept.whole);
@@ -37,7 +37,7 @@ export function FleetView({ data, live, needs }: { data: Prepared; live: LiveRea
   const t = at === null ? end : Math.min(end, Math.max(data.start, at));
   const isLive = at === null;
   const unit = isLive ? 1000 : 1000 * rate;
-  Object.assign(kept, { select, at, whole });
+  Object.assign(kept, { select, whole });
 
   const st = useMemo(() => stateAt(data, t, isLive ? live : null, 4500 * rate), [data, t, isLive, live, rate]);
 

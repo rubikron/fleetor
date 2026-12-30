@@ -17,6 +17,7 @@
 
 use crate::order::OrderView;
 use crate::pane::{PaneEntry, PaneId};
+use crate::seats::{SeatOptions, SeatPick};
 use crate::task::{TaskRecord, TaskStatus};
 use serde::{Deserialize, Serialize};
 
@@ -124,11 +125,16 @@ pub enum Op {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum SeatAction {
+    /// One worker per entry in `seats`, all or none (D-507). Empty: the app picks one.
     Add {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        seats: Vec<SeatPick>,
         reason: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         asked_by: Option<PaneId>,
     },
+    /// What a worker can run here. → [`OpResult::SeatOptions`].
+    Options,
     /// Stop a worker's process and keep its seat (D-335). Orch or the operator.
     Suspend { pane: PaneId, reason: String },
     /// Restart a suspended worker on its session; nothing is typed into it (D-335).
@@ -350,6 +356,8 @@ pub enum OpResult {
     },
     /// Every pane and its state (`Roster`).
     Roster { panes: Vec<PaneEntry> },
+    /// The harnesses and models a worker can run, and what the workers run now.
+    SeatOptions { options: SeatOptions },
     /// The order as it stands after the op.
     Order { order: Box<OrderView> },
     /// The op could not be served (unknown pane, nothing to reply to, no app).

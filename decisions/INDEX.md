@@ -132,7 +132,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-123](D-123.md) | meta | alive | orch's brief names each worker's harness and model for assigning by difficulty and intent; workers still aren't told (M25) |
 | [D-124](D-124.md) | meta | alive | CI on macOS: fmt, clippy -D warnings, both suites, frontend build; guards G1–G4 follow |
 | [D-125](D-125.md) | meta | alive | the gauge divides by the window Claude Code runs: 1M with no model, 200k for an unrecognised slug |
-| [D-126](D-126.md) | meta | amended by D-488 | every seat's model is settled at launch, and Claude Code drops a slug it does not recognise |
+| [D-126](D-126.md) | meta | amended by D-488, D-508 | every seat's model is settled at launch, and Claude Code drops a slug it does not recognise |
 | [D-127](D-127.md) | WP-30 | alive | the probe's facts are `MachineFacts { home, path }`; codex's probe still inherits `CODEX_HOME` |
 | [D-128](D-128.md) | WP-24 | superseded by D-238 | a cursor worker runs on the operator's own HOME and central login; it gets no private HOME |
 | [D-129](D-129.md) | WP-24 | superseded by D-238 | a cursor worker is contained by the write guardrail as Claude Code's PreToolUse hook in the worktree; every shell command is allowlisted |
@@ -225,7 +225,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-245](D-245.md) | #97 | alive | the env scrub is a deterrent, not a boundary (`ps -E` reads other processes' env); it also withholds `PGPASSWORD`, `MYSQL_PWD`, `OP_SESSION_*`, `BW_SESSION`, npm `authToken`, `*_PAT` and `DATABASE_URL` |
 | [D-246](D-246.md) | #93 | alive | codex seeding writes into a private staging dir and renames it into place, so a swapped config dir cannot redirect it |
 | [D-247](D-247.md) | WP-40 | amended by D-329, D-498 | a fleet starts with orch and three workers; orch adds seats mid-run up to a ceiling, and a worker asks orch for a teammate (amends D-099) |
-| [D-248](D-248.md) | WP-40 | amended by D-329 | orch fills the seats from the operator's available plans, picking by Scoreboard evidence; the operator can override (amends D-126) |
+| [D-248](D-248.md) | WP-40 | amended by D-329, D-507 | orch fills the seats from the operator's available plans, picking by Scoreboard evidence; the operator can override (amends D-126) |
 | [D-249](D-249.md) | release | alive | launch is a public website and a public download; it happens when every launch goal is met, and the goal list is kept outside the repo |
 | [D-250](D-250.md) | launch | amended by D-360, D-361 | the first screen is goal-first: a folder, "what are you taking on?", and Start, which launches orch and the workers in read-only scout mode |
 | [D-251](D-251.md) | launch | amended by D-503 | ideation ends in a one-page order: the operator writes the intent, orch drafts the rest beside the conversation, and one approval switches the workers to building |
@@ -274,9 +274,9 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-326](D-326.md) | WP-41 | alive | workers never merge: a worker asks orch to integrate, and orch merges its branch into the fleet's integration worktree |
 | [D-327](D-327.md) | WP-41 | alive | the briefs carry `<!-- section:NAME -->` markers for order, limits and diagrams; render drops the marker lines |
 | [D-328](D-328.md) | WP-41 | alive | the stage strip is claimed › receipt › integration › trunk in ink; Integration states drop review; a task page never ticks criteria |
-| [D-329](D-329.md) | WP-40 | amended by D-331, D-498 | `fleet seat add` is orch's tenth verb; the app appends slot len+1 up to the ceiling; an added seat copies the last live worker until `pick_seat` lands |
+| [D-329](D-329.md) | WP-40 | amended by D-331, D-498, D-507 | `fleet seat add` is orch's tenth verb; the app appends slot len+1 up to the ceiling; an added seat copies the last live worker until `pick_seat` lands |
 | [D-330](D-330.md) | WP-41 | alive | a release whose kill criterion tripped raises needs-you `kill:<task>`, withdrawn when the task is taken again; an added seat raises `seat:<pane>` (amends D-047) |
-| [D-331](D-331.md) | WP-40 | alive | `fleet seat add` picks with D-248's `pick_seat` over what the gate read at launch; the copy of the last worker is the fallback only |
+| [D-331](D-331.md) | WP-40 | amended by D-507 | `fleet seat add` picks with D-248's `pick_seat` over what the gate read at launch; the copy of the last worker is the fallback only |
 | [D-332](D-332.md) | WP-40 | alive | the Tasks owner chips are anyone, unowned, orch, each worker that owns a task here, and operator |
 | [D-333](D-333.md) | WP-41 | alive | every seat has its harness's in-pane question dialog off (CC `--disallowedTools AskUserQuestion`, opencode `permission.question` deny, codex `default_mode_request_user_input` false); questions go through `fleet send operator` |
 | [D-334](D-334.md) | L1 | alive | `package.yml` builds the ad-hoc DMG on `macos-26` arm64 and uploads it with its sha256; a stuck runner falls back to `npm run package` locally; `signed` is a stub that names missing Apple secrets |
@@ -284,7 +284,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-337](D-337.md) | launch | alive | the orphan sweep reaps only a pid whose recorded start time matches and which leads its own session; a bare pid is never acted on |
 | [D-338](D-338.md) | launch | alive | a worker writes under `_shell` only the fleet's cargo and rustup homes and its own HOME, by command or file tool |
 | [D-339](D-339.md) | launch | alive | a worker's git writes are its worktree's git dir, the objects, and its own branch's ref, lock and reflog; the clone never packs refs |
-| [D-335](D-335.md) | WP-40 | alive | orch or the operator suspends a seat with `fleet seat suspend` and `resume`: the process stops, worktree, slot and session stay, open claims release; resume restarts on its session and acts only on the next message |
+| [D-335](D-335.md) | WP-40 | amended by D-508 | orch or the operator suspends a seat with `fleet seat suspend` and `resume`: the process stops, worktree, slot and session stay, open claims release; resume restarts on its session and acts only on the next message |
 | [D-340](D-340.md) | WP-42 | alive | the order's record is the run's event log; order.md is regenerated from it and written as Markdown with a typed TOML header |
 | [D-341](D-341.md) | WP-42 | amended by D-346, D-503 | `fleet order` has three subcommands: draft replaces the whole draft, amend proposes a numbered amendment naming seats, show prints the order; no agent can approve |
 | [D-342](D-342.md) | WP-42 | amended by D-503 | an amendment waits for the operator's Accept or Reject; only an accepted amendment changes the order's body and limits |
@@ -311,7 +311,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-382](D-382.md) | WP-44 | alive | the overview reads top to bottom: needs-you, activity lanes, block tiles, seat rows; the stage strip, receipt chips and Integration states are ink everywhere |
 | [D-383](D-383.md) | WP-44 | amended by D-453; superseded by D-484 | the chat view tails each harness's live transcript in Rust and polls it while open; Chat is a pane's default view; a quiet turn offers Terminal and never claims a wait |
 | [D-384](D-384.md) | WP-44 | amended by D-307 | drill-ins and rail views open full view over the whole workspace, with ← and Esc to go back; no overlay, slide or sliver of orch; confirmations are inline |
-| [D-385](D-385.md) | WP-44 | alive | a reached plan limit is a derived needs-you item, plan:<harness>, naming the seats it stops and when it resets; it clears itself when the reading does |
+| [D-385](D-385.md) | WP-44 | amended by D-508 | a reached plan limit is a derived needs-you item, plan:<harness>, naming the seats it stops and when it resets; it clears itself when the reading does |
 | [D-400](D-400.md) | launch | alive | Tier 1.1 amended: only the operator's Land action writes trunk |
 | [D-401](D-401.md) | launch | alive | Land fetches the fleet's integration tip by sha and merges --no-ff in the operator's folder, refusing on any doubt |
 | [D-402](D-402.md) | launch | alive | Land is offered only on the newest run of a fleet and lists every commit it merges |
@@ -370,7 +370,7 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-495](D-495.md) | launch | alive | the Scoreboard opens with the current run's tokens, by seat and summed over every harness |
 | [D-496](D-496.md) | launch | alive | a worker that disagrees with orch or finds a better way says so at any point; the approach is its call within the order, and an unsettled disagreement goes to the operator |
 | [D-497](D-497.md) | launch | alive | orch proposes a short first split and then holds the operator's intent; workers go deep, reshape the split under the goal and say which part of the end state they serve |
-| [D-498](D-498.md) | launch | alive | a fleet has no cap on worker seats; a worker's number is 16 bytes, so numbers never run out (amends D-247, D-329) |
+| [D-498](D-498.md) | launch | amended by D-507 | a fleet has no cap on worker seats; a worker's number is 16 bytes, so numbers never run out (amends D-247, D-329) |
 | [D-499](D-499.md) | launch | alive | a running fleet has a Fleet tab, a Map and a Timeline of who works on which part read from the record, and a worker's question takes a typed answer |
 | [D-500](D-500.md) | launch | amended by D-505 | the product is spelled "Fleetor"; the wordmark's capital carries the accent, and the app file, binary and disk image take the name (supersedes D-303's spelling) |
 | [D-501](D-501.md) | launch | alive | a claim is no longer broadcast: the board is the one place to see who is doing what, orch gets a line for each change a worker makes, and workers read it when they need to (amends D-047, D-252, D-322) |
@@ -379,3 +379,5 @@ Note: D-005 is referenced elsewhere in this file (e.g. D-009, D-011) but has no 
 | [D-504](D-504.md) | launch | alive | a fleet starts in any ordinary folder: fleetor makes the repository or the first commit it needs, and New fleet says so first |
 | [D-505](D-505.md) | launch | amended by D-506 | the product is spelled "fleetor", lowercase even at the start of a sentence, as on the website's wordmark (supersedes D-500's spelling) |
 | [D-506](D-506.md) | launch | alive | the app's wordmark is drawn in square blocks, as on the website, with no accent |
+| [D-507](D-507.md) | launch | alive | orch picks each worker's harness and model: the first set is approved with the order, workers added mid-run (in batches) need no approval, and a new fleet starts with one worker |
+| [D-508](D-508.md) | launch | alive | orch moves a worker at its usage limit to another harness or model in place, keeping its worktree, branch and tasks, with a handover fleetor writes |

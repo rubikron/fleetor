@@ -1269,6 +1269,7 @@ mod tests {
     fn orch_adds_seats_and_a_worker_only_asks_for_a_teammate() {
         let orch = orch_brief(&roster(), CWD, BRANCH);
         assert!(orch.contains("fleet seat add --reason"));
+        assert!(orch.contains("--seat codex/gpt-5") && orch.contains("[[workers]]"), "D-507");
         assert!(orch.contains("Never add a seat to replace a stuck worker"));
         assert!(orch.contains("message it first"), "D-110: the new seat waits");
         assert!(orch.contains("fleet seat suspend 3 --reason"), "D-335");

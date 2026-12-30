@@ -9,6 +9,7 @@ use fleetor_core::order::{
 };
 use fleetor_core::order_page;
 use fleetor_core::pane::PaneId;
+use fleetor_core::seats::SeatOptions;
 use fleetor_core::standing_orders;
 use fleetor_core::time::now_ms;
 use fleetor_core::wire::{OpResult, OrderAction};
@@ -48,9 +49,10 @@ impl OrderSide {
         app: &mpsc::UnboundedSender<AppCommand>,
         from: PaneId,
         action: OrderAction,
+        options: Option<&SeatOptions>,
     ) -> OpResult {
         let mut orch_read = self.write.lock().unwrap_or_else(|e| e.into_inner());
-        match self.act(store, app, from, action, &mut orch_read) {
+        match self.act(store, app, from, action, options, &mut orch_read) {
             Ok(order) => OpResult::Order { order: Box::new(order) },
             Err(message) => OpResult::Error { message },
         }
@@ -62,6 +64,7 @@ impl OrderSide {
         app: &mpsc::UnboundedSender<AppCommand>,
         from: PaneId,
         action: OrderAction,
+        options: Option<&SeatOptions>,
         orch_read: &mut i64,
     ) -> Result<OrderView, String> {
         let Log { view: current, operator_wrote } = self.log(store)?;
@@ -80,6 +83,9 @@ impl OrderSide {
             }
             OrderAction::Edit { revision, text } => {
                 let events = edit(&current, from, revision, &text)?;
+                if let Some(FleetEvent::OrderDrafted { body, .. }) = events.first() {
+                    workers_fit(body, options, false)?;
+                }
                 for (i, event) in events.iter().enumerate() {
                     append(store, event).map_err(|e| match i {
                         0 => e,
@@ -94,7 +100,13 @@ impl OrderSide {
                 }
                 return Ok(paged(view, from));
             }
-            OrderAction::Draft { text } => draft(&current, from, &text)?,
+            OrderAction::Draft { text } => {
+                let event = draft(&current, from, &text)?;
+                if let FleetEvent::OrderDrafted { body, .. } = &event {
+                    workers_fit(body, options, true)?;
+                }
+                event
+            }
             OrderAction::Intent { purpose, end_state } => {
                 operator_only(from, "edits the intent")?;
                 match current.status {
@@ -128,7 +140,11 @@ impl OrderSide {
                 }
                 FleetEvent::OrderAmendmentDecided { n, from, at: now_ms(), accepted: accept }
             }
-            OrderAction::Approve { draft } => approve(&current, from, draft)?,
+            OrderAction::Approve { draft } => {
+                let event = approve(&current, from, draft)?;
+                workers_fit(&current.body, options, true)?;
+                event
+            }
             OrderAction::Shelve => {
                 operator_only(from, "shelves the goal")?;
                 if current.status == OrderStatus::Shelved {
@@ -144,6 +160,19 @@ impl OrderSide {
         }
         self.write_file(&view);
         Ok(paged(view, from))
+    }
+
+    /// Does this act record or start workers? Only then is the app asked what can run.
+    pub(crate) fn names_workers(&self, store: &dyn Store, action: &OrderAction) -> bool {
+        let listed = |body: OrderBody| !body.workers.is_empty();
+        match action {
+            OrderAction::Draft { text } => order::parse_draft(text).is_ok_and(|d| listed(d.body)),
+            OrderAction::Edit { text, .. } => {
+                order_page::parse_page(text).is_ok_and(|p| listed(p.body))
+            }
+            OrderAction::Approve { .. } => self.log(store).is_ok_and(|log| listed(log.view.body)),
+            _ => false,
+        }
     }
 
     /// A reopened run's log already holds its order (D-441): write `order.md` at
@@ -241,6 +270,9 @@ fn edit(
     }
     let at = now_ms();
     if current.status == OrderStatus::Approved {
+        if let Some(body) = &body {
+            workers_are_set(current, body)?;
+        }
         let note =
             change_note(&current.body, body.as_ref(), purpose.is_some(), end_state.is_some());
         return Ok(vec![FleetEvent::OrderAmended {
@@ -263,6 +295,29 @@ fn edit(
     Ok(drafted.into_iter().chain(intent).collect())
 }
 
+/// Every worker the order lists can run here (D-507).
+fn workers_fit(
+    body: &OrderBody,
+    options: Option<&SeatOptions>,
+    starting: bool,
+) -> Result<(), String> {
+    if body.workers.is_empty() {
+        return Ok(());
+    }
+    let options = options.ok_or("the order's workers could not be checked; try again")?;
+    options.to_start(&body.workers, starting).map(|_| ())
+}
+
+/// The order's workers start once, at Approve.
+fn workers_are_set(current: &OrderView, next: &OrderBody) -> Result<(), String> {
+    if next.workers == current.body.workers {
+        return Ok(());
+    }
+    Err("the order's workers were started when it was approved; orch adds more with \
+         `fleet seat add`"
+        .into())
+}
+
 /// "The operator changed the purpose, blocks and limits."
 fn change_note(
     now: &OrderBody,
@@ -279,6 +334,7 @@ fn change_note(
         ("assumptions", now.assumptions != next.assumptions),
         ("approach", now.approach != next.approach || now.options != next.options),
         ("blocks", now.blocks != next.blocks),
+        ("workers", now.workers != next.workers),
         ("predicted result", now.predicted != next.predicted),
         ("limits", now.limits != next.limits),
         ("list of what needs you", now.triggers != next.triggers),
@@ -404,6 +460,7 @@ fn amend(
     if let Some(claimed) = &parsed.intent {
         refuse_intent_change(&current.intent, claimed)?;
     }
+    workers_are_set(current, &parsed.body)?;
     if parsed.body == current.body {
         return Err("the amendment changes nothing in the order".into());
     }

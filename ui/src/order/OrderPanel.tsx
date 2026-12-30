@@ -285,6 +285,8 @@ export function OrderPanel({
     : typed.error !== null ? "Fix the order to approve."
     : typed.dirty ? null
     : missing;
+  // The order lists the workers already running first; Approve starts the rest (D-507).
+  const starts = Math.max(0, (body.workers?.length ?? 0) - (seatCount - 1));
   const approvable = status === "drafting" && !locked && !confirming && !busy && blocked === null;
   const changed =
     status === "approved" ? "The order changed while you were typing." : "orch sent a new draft while you were typing.";
@@ -400,7 +402,7 @@ export function OrderPanel({
               <button type="button" className="btn" disabled={busy} onClick={() => setConfirming(true)}>
                 Shelve
               </button>
-              <span className="order__note">{blocked ?? "Orch drafts; you approve."}</span>
+              <span className="order__note">{blocked ?? (starts ? `Starts ${starts} more worker${starts === 1 ? "" : "s"}.` : "Orch drafts; you approve.")}</span>
             </>
           )}
         </footer>

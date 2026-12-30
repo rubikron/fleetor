@@ -21,8 +21,8 @@ pub type Slot = u128;
 /// fleet's slots are its seat list.
 pub const WORKER_SLOTS: [Slot; 4] = [1, 2, 3, 4];
 
-/// Workers a fresh fleet starts with (D-247).
-pub const DEFAULT_WORKERS: Slot = 3;
+/// Workers a fresh fleet starts with (D-507).
+pub const DEFAULT_WORKERS: Slot = 1;
 
 /// One name the fleet's record can carry. `Orch` is the operator's own
 /// orchestrator TUI; `Worker(n)` is worker pane `n`; `Operator` is the human,

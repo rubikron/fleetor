@@ -35,6 +35,7 @@ use fleetor_core::brief::Startup;
 use fleetor_core::event::{FleetEvent, NoticeLevel};
 use fleetor_core::order::OrderView;
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState, Slot, DEFAULT_WORKERS};
+use fleetor_core::seats::{SeatOptions, SeatPick};
 use fleetor_core::wire::{Op, OpResult, OrderAction, SeatAction, TaskAction};
 use fleetor_core::Store;
 use fleetor_db::SqliteStore;
@@ -220,6 +221,16 @@ impl FleetSeats {
             };
         }
         self
+    }
+
+    /// Every live worker, as orch names what it runs (D-507).
+    fn running_workers(&self) -> Vec<fleetor_core::seats::RunningSeat> {
+        self.live()
+            .map(|(slot, seat)| fleetor_core::seats::RunningSeat {
+                pane: PaneId::Worker(slot),
+                run: SeatPick { harness: seat.harness.clone(), model: seat.model.clone() },
+            })
+            .collect()
     }
 
     /// Append one worker seat (D-247). Slots are never reused. `pick` gets the live
@@ -848,6 +859,35 @@ impl GateHold {
             .map(|r| crate::seat_pick::Available {
                 name: r.harness.name.to_string(),
                 orchestrator: r.harness.takes_the_operators_seat(),
+            })
+            .collect()
+    }
+
+    /// The same harnesses with the models each accepts and its Scoreboard record (D-507).
+    fn offered(
+        &self,
+        rows: &[fleetor_core::scoreboard::SetupRow],
+    ) -> Vec<fleetor_core::seats::HarnessOption> {
+        let (readings, _) = self.harnesses.read();
+        let record = |harness: &str| {
+            rows.iter()
+                .filter(|r| r.role == fleetor_core::scoreboard::Role::Worker)
+                .filter(|r| r.harness.as_deref() == Some(harness))
+                .map(|r| fleetor_core::seats::ModelRecord {
+                    model: r.model.clone(),
+                    accepted: r.confirmed.k,
+                    tasks: r.confirmed.n,
+                })
+                .collect()
+        };
+        readings
+            .iter()
+            .filter(|r| r.login.can_take_a_seat())
+            .map(|r| fleetor_core::seats::HarnessOption {
+                harness: r.harness.name.to_string(),
+                models: r.models.iter().map(|m| m.slug.clone()).collect(),
+                at_limit: false,
+                record: record(r.harness.name),
             })
             .collect()
     }
@@ -1619,6 +1659,7 @@ fn build(
     let seats = Arc::new(Mutex::new(plan.seats));
     // A reopen's log is its parent's, so seats it ended with suspended stay so (D-335).
     let suspended = Arc::new(Mutex::new(suspended_in(store.as_ref(), &running(&seats))));
+    let rows = gate.rows.lock().map(|r| r.clone()).unwrap_or_default();
     let (worktrees, branches) = (layout.clone(), (target.clone(), sessions.clone()));
     deliver::spawn_delivery(
         &rt,
@@ -1627,11 +1668,9 @@ fn build(
         store.clone(),
         gauges.clone(),
         RunningSeats {
-            add: seat_adder(
-                seats.clone(),
-                gate.available(),
-                gate.rows.lock().map(|r| r.clone()).unwrap_or_default(),
-            ),
+            add: seat_adder(seats.clone(), gate.available(), rows.clone()),
+            offered: gate.offered(&rows),
+            gauges: gauges.clone(),
             seats: seats.clone(),
             suspended: suspended.clone(),
             registry: registry.clone(),
@@ -1718,28 +1757,34 @@ fn build(
     })
 }
 
-/// What [`AppCommand::AddSeat`] does: append to the running fleet's seats, picked
-/// by D-248 from what the gate read at launch (D-331). The pane spawns through
+/// Append one seat to the running fleet: orch's pick (D-507), or else D-248's from
+/// what the gate read at launch (D-331). The pane spawns through
 /// [`spawn_pane`] like any other.
 fn seat_adder(
     seats: Arc<Mutex<FleetSeats>>,
     available: Vec<crate::seat_pick::Available>,
     rows: Vec<fleetor_core::scoreboard::SetupRow>,
-) -> impl Fn() -> Result<AddedSeat, String> + Send + 'static {
-    move || {
+) -> impl Fn(Option<SeatPick>) -> AddedSeat + Send + 'static {
+    move |asked| {
         let pick = |spread| {
+            if let Some(SeatPick { harness, model }) = asked {
+                return Some(SeatChoice { harness, model });
+            }
             let role = fleetor_core::scoreboard::Role::Worker;
             crate::seat_pick::pick_seat(role, &available, &rows, spread)
                 .map(|p| SeatChoice { harness: p.harness, model: p.model })
         };
         let (slot, choice) = running(&seats).add_seat(pick);
-        Ok(AddedSeat { pane: PaneId::Worker(slot), harness: choice.harness, model: choice.model })
+        AddedSeat { pane: PaneId::Worker(slot), harness: choice.harness, model: choice.model }
     }
 }
 
 /// What the app does with the running fleet's seats (D-247, D-335).
 struct RunningSeats<A> {
     add: A,
+    /// What the gate could seat at launch (D-331); only the limits are read again.
+    offered: Vec<fleetor_core::seats::HarnessOption>,
+    gauges: Arc<GaugeSources>,
     seats: Arc<Mutex<FleetSeats>>,
     suspended: Arc<Mutex<HashSet<PaneId>>>,
     registry: Arc<PaneRegistry>,
@@ -1747,9 +1792,22 @@ struct RunningSeats<A> {
     place: Box<dyn Fn(Slot) -> String + Send>,
 }
 
-impl<A: Fn() -> Result<AddedSeat, String> + Send + 'static> deliver::SeatOps for RunningSeats<A> {
-    fn add(&self) -> Result<AddedSeat, String> {
-        (self.add)()
+impl<A: Fn(Option<SeatPick>) -> AddedSeat + Send + 'static> deliver::SeatOps for RunningSeats<A> {
+    fn add(&self, picks: Vec<SeatPick>) -> Result<Vec<AddedSeat>, String> {
+        if picks.is_empty() {
+            return Ok(vec![(self.add)(None)]);
+        }
+        let options = self.options();
+        picks.iter().try_for_each(|pick| options.can_start(pick))?;
+        Ok(picks.into_iter().map(|pick| (self.add)(Some(pick))).collect())
+    }
+
+    fn options(&self) -> SeatOptions {
+        let usage = crate::plan_usage::read(&self.gauges);
+        let reached = |harness: &str| usage.iter().any(|u| u.reached && u.harness == harness);
+        let mut harnesses = self.offered.clone();
+        harnesses.iter_mut().for_each(|h| h.at_limit = reached(&h.harness));
+        SeatOptions { harnesses, workers: running(&self.seats).running_workers() }
     }
 
     fn suspend(&self, pane: PaneId) -> Result<String, String> {
@@ -4089,7 +4147,7 @@ mod tests {
             app_rx,
             store.clone(),
             Arc::new(GaugeSources::default()),
-            || Err(String::new()),
+            |_| Err(String::new()),
         );
         let (_hub, shutdown) =
             spawn_hub(&rt, store.clone(), None, app_tx, sock.clone(), registry, None);
@@ -4420,9 +4478,15 @@ mod tests {
         Some(SeatChoice { harness: "codex".into(), model: Some(model.into()) })
     }
 
+    fn three_workers() -> FleetSeats {
+        let mut seats = FleetSeats::unpicked();
+        seats.workers = vec![seats.workers[0].clone(); 3];
+        seats
+    }
+
     #[test]
     fn an_added_seat_takes_the_next_slot_and_copies_the_last_live_worker_without_a_pick() {
-        let mut seats = FleetSeats::unpicked();
+        let mut seats = three_workers();
         seats.workers[2] = codex_on("m3");
         let (slot, choice) = seats.add_seat(|_| None);
         assert_eq!((slot, Some(choice)), (4, codex_on("m3")));
@@ -4439,13 +4503,13 @@ mod tests {
 
     #[test]
     fn an_added_seat_takes_the_pick_spread_by_the_live_workers() {
-        let mut seats = FleetSeats::unpicked();
+        let mut seats = three_workers();
         let available = vec![
             crate::seat_pick::Available { name: "claude-code".into(), orchestrator: true },
             crate::seat_pick::Available { name: "codex".into(), orchestrator: false },
         ];
         let adder = seat_adder(Arc::new(Mutex::new(seats.clone())), available, Vec::new());
-        let added = adder().expect("a seat");
+        let added = adder(None);
         assert_eq!((added.pane, added.harness.as_str()), (PaneId::Worker(4), "codex"));
         let (_, choice) = seats.add_seat(|spread| codex_on(&format!("m{spread}")));
         assert_eq!(Some(choice), codex_on("m3"), "the pick sees three live workers");
@@ -4455,12 +4519,14 @@ mod tests {
     #[test]
     fn a_live_worker_is_suspended_once_and_resumed_only_after() {
         use crate::deliver::SeatOps;
-        let mut picked = FleetSeats::unpicked();
+        let mut picked = three_workers();
         picked.workers[2] = None;
         let path =
             std::env::temp_dir().join(format!("fleetor-suspend-{}.pids", std::process::id()));
         let ops = RunningSeats {
-            add: || Err("unused".to_string()),
+            add: |_| unreachable!("no seat is added"),
+            offered: Vec::new(),
+            gauges: Arc::default(),
             seats: Arc::new(Mutex::new(picked)),
             suspended: Arc::new(Mutex::new(HashSet::new())),
             registry: Arc::new(PaneRegistry::new(Arc::new(|_, _| {}), path)),
@@ -4475,6 +4541,37 @@ mod tests {
         assert!(ops.resume(PaneId::Worker(1)).unwrap_err().contains("not suspended"));
         ops.resume(PaneId::Worker(2)).unwrap();
         assert!(ops.suspended.lock().unwrap().is_empty());
+    }
+
+    /// D-507: orch's picks are taken as named, and one that cannot run adds nobody.
+    #[test]
+    fn a_batch_starts_whole_on_what_orch_named_or_not_at_all() {
+        use crate::deliver::SeatOps;
+        let seats = Arc::new(Mutex::new(FleetSeats::unpicked()));
+        let path = std::env::temp_dir().join(format!("fleetor-batch-{}.pids", std::process::id()));
+        let offered = |harness: &str, model: &str| fleetor_core::seats::HarnessOption {
+            harness: harness.into(),
+            models: vec![model.into()],
+            at_limit: false,
+            record: Vec::new(),
+        };
+        let ops = RunningSeats {
+            add: seat_adder(seats.clone(), Vec::new(), Vec::new()),
+            offered: vec![offered("claude-code", "sonnet"), offered("codex", "gpt-5")],
+            gauges: Arc::default(),
+            seats: seats.clone(),
+            suspended: Arc::default(),
+            registry: Arc::new(PaneRegistry::new(Arc::new(|_, _| {}), path)),
+            place: Box::new(|_| String::new()),
+        };
+        let picks = |names: &[&str]| names.iter().map(|n| n.parse().unwrap()).collect::<Vec<_>>();
+        assert!(ops.add(picks(&["codex/gpt-5", "codex/gpt-9"])).unwrap_err().contains("gpt-9"));
+        assert_eq!(seats.lock().unwrap().workers.len(), 1);
+
+        let added = ops.add(picks(&["codex/gpt-5", "claude-code/sonnet"])).unwrap();
+        assert_eq!(added[1].pane, PaneId::Worker(3));
+        let runs: Vec<_> = ops.options().workers.iter().map(|w| w.run.to_string()).collect();
+        assert_eq!(runs, ["claude-code", "codex/gpt-5", "claude-code/sonnet"]);
     }
 
     #[test]
@@ -4528,8 +4625,8 @@ mod tests {
         let slot = bench.state.0.lock().unwrap();
         let fleet = slot.as_ref().expect("a live fleet");
         let (ack, rx) = oneshot::channel();
-        fleet.app.send(AppCommand::AddSeat { reason: "more".into(), ack }).unwrap();
-        let added = rx.blocking_recv().expect("answered").expect("a seat");
+        fleet.app.send(AppCommand::AddSeats { picks: vec![], ack }).unwrap();
+        let added = rx.blocking_recv().expect("answered").expect("a seat").remove(0);
         assert_eq!(added.pane, PaneId::Worker(4));
         assert_eq!(added.harness, "claude-code");
         assert_eq!(added.model, None, "D-248's pick with no evidence, not worker-3's model");

@@ -40,6 +40,7 @@ Before the fleet builds, the operator approves a one-page order. You draft it; t
   ```
 
 - **Depth follows risk.** A small fix needs nothing more. A larger goal adds `[[assumptions]]` (text, check), `[[blocks]]` (outcome, check, kill), `[limits]` (spend_usd, time_min, attempts), `triggers = [...]` (what needs the operator), and `## Situation`, `## Approach`, `## Predicted result` below the header. Blocks are the first split: post them as the tasks, never plan twice.
+- **Pick the first workers.** List them as `[[workers]]`, one per worker: `run = "codex/gpt-5"` and `why = "<one line>"`. Start with the ones already running, as they are. `fleet seat options` prints the harnesses and models you can use, how each has done here, and what runs now. Match the model to the work: a stronger one for an ambiguous design or a subtle bug, a cheaper one for a mechanical edit. Say your picks in the conversation so the operator can argue with them. Approving the order starts them; message each one first, with the goal and where to start.
 - **The intent is the operator's.** Propose an end state with `[suggest]`; never change `[intent]`. `fleet order show` prints the order; editing that output and drafting it again is fine.
 - **The operator can edit the order.** If a draft or amendment is refused because they did, run `fleet order show`, keep their changes, and send yours again.
 - When the operator approves, every seat is told. From then on, build to the approved order.
@@ -151,9 +152,9 @@ Each worker above is named with the harness and model it runs. Weigh a task's di
 
 When something only the operator can settle comes up, put it to them — here, or with `fleet send operator` so it is on the record for everyone.
 
-## Adding a seat
+## Adding seats
 
-When the board holds more open work that can run in parallel than there are live workers, or a worker asks you for a teammate, add one: `fleet seat add --reason "<why the fleet needs it>" --asked-by 2`. It answers `recorded worker-5` and the new worker starts with its brief and nothing else — message it first, with the goal and where to start. Never add a seat to replace a stuck worker; help that one instead. When a worker's work is done and nothing on the board fits it, suspend it: its process stops, its worktree and session stay, and any task it still holds is released. There is no cap on seats, but each one spends the operator's plan and memory, so add for work that is ready now. If a suspended seat exists, resume it before adding another; it comes back on its session and waits for your message. `fleet roster` shows every seat with its harness and model.
+When the board holds more open work that can run in parallel than there are live workers, or a worker asks you for a teammate, add one or several, without asking the operator: `fleet seat add --reason "<why the fleet needs them>" --seat codex/gpt-5 --seat claude-code/sonnet --asked-by 2`. Each `--seat` is one worker, picked from `fleet seat options`; leave it out and fleetor picks one for you. It answers `recorded worker-5 worker-6`, or refuses them all and says why. A new worker starts with its brief and nothing else — message it first, with the goal and where to start. Never add a seat to replace a stuck worker; help that one instead. When a worker's work is done and nothing on the board fits it, suspend it: its process stops, its worktree and session stay, and any task it still holds is released. There is no cap on seats, but each one spends the operator's plan and memory, so add for work that is ready now. If a suspended seat exists, resume it before adding another; it comes back on its session and waits for your message. `fleet seat options` also shows what each worker runs now.
 
 ## When the goal is met
 

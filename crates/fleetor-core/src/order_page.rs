@@ -5,15 +5,17 @@
 //! [`parse_page`] undoes [`to_page`] exactly. A value line that would read as
 //! structure gets one backslash on the way out and loses one on the way in.
 
-use crate::order::{ApproachOption, Assumption, Block, IntentFields, Limits, OrderBody};
+use crate::order::{one_line, ApproachOption, Assumption, Block, IntentFields, Limits, OrderBody};
+use crate::seats::PlannedSeat;
 
-const SECTIONS: [&str; 9] = [
+const SECTIONS: [&str; 10] = [
     "Done when",
     "Check",
     "Situation",
     "Assumptions",
     "Approach",
     "Blocks",
+    "Workers",
     "Predicted result",
     "Limits",
     "What needs you",
@@ -69,6 +71,7 @@ pub fn to_page(intent: &IntentFields, body: &OrderBody) -> String {
                 .map(|(i, b)| (format!("{}. ", i + 1), &b.outcome, &b.check, &b.kill)),
             "1. ",
         ),
+        workers(&body.workers),
         prose(&body.predicted),
         limits(body.limits.as_ref()),
         list(body.triggers.iter().map(|t| ("- ".into(), t, &None, &None)), "- "),
@@ -140,6 +143,19 @@ fn approach(body: &OrderBody) -> String {
     out
 }
 
+fn workers(workers: &[PlannedSeat]) -> String {
+    if workers.is_empty() {
+        return "1. ".into();
+    }
+    let row = |(i, w): (usize, &PlannedSeat)| {
+        let marker = format!("{}. ", i + 1);
+        let pad = " ".repeat(marker.len());
+        let why = w.why.as_ref().map(|why| format!("\n{pad}- Why: {why}")).unwrap_or_default();
+        format!("{marker}{}{why}", w.run)
+    };
+    workers.iter().enumerate().map(row).collect::<Vec<_>>().join("\n")
+}
+
 fn limits(limits: Option<&Limits>) -> String {
     let limits = limits.cloned().unwrap_or_default();
     let line =
@@ -202,7 +218,7 @@ fn code(text: &str, indent: usize) -> String {
 type Lines<'a> = Vec<(usize, &'a str)>;
 
 pub fn parse_page(text: &str) -> Result<Page, PageError> {
-    let mut found: [Option<Lines>; 9] = Default::default();
+    let mut found: [Option<Lines>; 10] = Default::default();
     let mut title: Option<Lines> = None;
     let mut current: Option<usize> = None;
     let mut last = 1;
@@ -252,8 +268,8 @@ pub fn parse_page(text: &str) -> Result<Page, PageError> {
             }
         }
     }
-    let [end_state, check, situation, assumptions, approach, blocks, predicted, limits, triggers] =
-        <[Lines; 9]>::try_from(sections).expect("one entry per section");
+    let [end_state, check, situation, assumptions, approach, blocks, workers, predicted, limits, triggers] =
+        <[Lines; 10]>::try_from(sections).expect("one entry per section");
 
     let (approach, options) = read_approach(approach)?;
     let intent = IntentFields { purpose: join(&title), end_state: join(&end_state) };
@@ -270,6 +286,7 @@ pub fn parse_page(text: &str) -> Result<Page, PageError> {
             .into_iter()
             .map(|i| Block { outcome: i.text, check: i.check, kill: i.kill })
             .collect(),
+        workers: read_workers(&workers)?,
         predicted: join(&predicted),
         limits: read_limits(&limits)?,
         triggers: read_items(&triggers, &TRIGGERS)?.into_iter().map(|i| i.text).collect(),
@@ -568,6 +585,33 @@ fn read_check(lines: Vec<String>, plain: impl Fn(&str) -> String) -> Option<Stri
     trimmed(&all.into_iter().map(plain).collect::<Vec<_>>().join("\n"))
 }
 
+fn read_workers(lines: &Lines) -> Result<Vec<PlannedSeat>, PageError> {
+    const LINE: &str = "write each worker as `1. codex/gpt-5`, with `- Why: …` under it";
+    let mut out: Vec<PlannedSeat> = Vec::new();
+    for &(n, raw) in lines {
+        let t = raw.trim();
+        let marked = marker(t);
+        let rest = marked.map_or(t, |(_, rest)| rest).trim();
+        if rest.is_empty() {
+            continue;
+        }
+        if let Some(why) = named(rest, "Why") {
+            match out.last_mut() {
+                Some(worker) if worker.why.is_none() => worker.why = one_line(why),
+                Some(_) => return err(n, "this worker already has a Why"),
+                None => return err(n, LINE),
+            }
+            continue;
+        }
+        if marked.is_none() {
+            return err(n, LINE);
+        }
+        let run = rest.parse().map_err(|message| PageError { line: n, message })?;
+        out.push(PlannedSeat { run, why: None });
+    }
+    Ok(out)
+}
+
 fn read_limits(lines: &Lines) -> Result<Option<Limits>, PageError> {
     const ALLOWED: &str =
         "Limits takes three lines: `- Spend: $25`, `- Time: 90 min` and `- Attempts: 3 per block`";
@@ -687,11 +731,14 @@ fn marker(t: &str) -> Option<(usize, &str)> {
 
 /// `Check: value` or `Kill: value`.
 fn label(t: &str) -> Option<(&'static str, &str)> {
-    ["Check", "Kill"].into_iter().find_map(|name| {
-        let head = t.get(..name.len())?;
-        let rest = t[name.len()..].strip_prefix(':')?;
-        head.eq_ignore_ascii_case(name).then_some((name, rest))
-    })
+    ["Check", "Kill"].into_iter().find_map(|name| Some((name, named(t, name)?)))
+}
+
+/// The value in `name: value`.
+fn named<'a>(t: &'a str, name: &str) -> Option<&'a str> {
+    let head = t.get(..name.len())?;
+    let rest = t[name.len()..].strip_prefix(':')?;
+    head.eq_ignore_ascii_case(name).then_some(rest)
 }
 
 /// A code fence's character and length.
@@ -809,6 +856,10 @@ mod tests {
                         kill: s("two failed attempts"),
                     },
                 ],
+                workers: vec![
+                    PlannedSeat { run: "codex/gpt-5".parse().unwrap(), why: s("API work.") },
+                    PlannedSeat { run: "claude-code".parse().unwrap(), why: None },
+                ],
                 predicted: s("Two commits."),
                 limits: Some(Limits {
                     spend_usd: Some(12.5),
@@ -869,6 +920,12 @@ Build it in the browser.
      cargo test
      ```
    - Kill: two failed attempts
+
+## Workers
+
+1. codex/gpt-5
+   - Why: API work.
+2. claude-code
 
 ## Predicted result
 
@@ -968,6 +1025,10 @@ Two commits.
                     Block { outcome: text.into(), check: None, kill: s(text) },
                     Block { outcome: text.into(), check: None, kill: None },
                 ],
+                workers: vec![PlannedSeat {
+                    run: "opencode/zen/kimi:free".parse().unwrap(),
+                    why: one_line(text),
+                }],
                 predicted: s(text),
                 limits: None,
                 triggers: vec![text.into(), text.into()],
@@ -1034,6 +1095,10 @@ Two commits.
                         outcome: d.must(),
                         check: d.some(),
                         kill: d.some(),
+                    }),
+                    workers: self.many(|d| PlannedSeat {
+                        run: "codex/gpt-5".parse().unwrap(),
+                        why: one_line(&d.text()),
                     }),
                     predicted: self.some(),
                     limits: (limits != Limits::default()).then_some(limits),
@@ -1113,11 +1178,14 @@ Two commits.
         let e = refused("- An assumption fails.", "An assumption fails.");
         assert!(e.contains("`- what needs you`"), "{e}");
         let e = refused("$12.5", "a lot");
-        assert!(e.starts_with("line 49:") && e.contains("`$25`"), "{e}");
+        assert!(e.starts_with("line 55:") && e.contains("`$25`"), "{e}");
         assert!(refused("$12.5", "$1,5").contains("dollars"));
         assert!(refused("90 min", "soon").contains("`2 h`"));
         assert!(refused("- Time", "- Tokens").contains("three lines"));
         assert!(refused("3 per block", "3.5").contains("whole number"));
+        assert!(refused("1. codex/gpt-5", "1. codex, gpt-5").contains("like `codex/gpt-5`"));
+        assert!(refused("2. claude-code", "claude-code").contains("write each worker as"));
+        assert!(refused("1. codex/gpt-5\n", "").contains("write each worker as"));
     }
 
     #[test]
@@ -1148,7 +1216,7 @@ Two commits.
         let page = parse_page(&typed).unwrap();
         assert_eq!(page.body.predicted.as_deref(), Some("Two commits.\n## Later"));
         let e = fits_order_file(&typed, &page.body).unwrap_err();
-        assert_eq!((e.line, e.message.contains("`###`")), (46, true));
+        assert_eq!((e.line, e.message.contains("`###`")), (52, true));
         assert!(fits_order_file(FULL, &full().body).is_ok());
     }
 }

@@ -4,6 +4,7 @@
 
 use crate::event::FleetEvent;
 use crate::pane::PaneId;
+use crate::seats::PlannedSeat;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +22,9 @@ pub struct OrderBody {
     pub options: Vec<ApproachOption>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub blocks: Vec<Block>,
+    /// The first workers, in slot order (D-507). Approve starts those not yet running.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub workers: Vec<PlannedSeat>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub predicted: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -190,6 +194,8 @@ struct Header {
     options: Vec<ApproachOption>,
     #[serde(default)]
     blocks: Vec<Block>,
+    #[serde(default)]
+    workers: Vec<PlannedSeat>,
     limits: Option<Limits>,
     // `fleet order show` prints these, so a round-tripped draft may carry them.
     #[serde(default, rename = "standing_orders")]
@@ -216,6 +222,11 @@ fn clean(s: Option<String>) -> Option<String> {
     let s = s?;
     let trimmed = s.trim();
     (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
+/// The page keeps a worker's reason on one line.
+pub(crate) fn one_line(s: &str) -> Option<String> {
+    clean(Some(s.split_whitespace().collect::<Vec<_>>().join(" ")))
 }
 
 fn required(s: String) -> Option<String> {
@@ -269,6 +280,11 @@ pub fn parse_draft(text: &str) -> Result<ParsedDraft, String> {
                     kill: clean(b.kill),
                 })
             })
+            .collect(),
+        workers: header
+            .workers
+            .into_iter()
+            .map(|w| PlannedSeat { why: w.why.and_then(|w| one_line(&w)), ..w })
             .collect(),
         predicted,
         limits,
@@ -447,6 +463,11 @@ pub fn render(view: &OrderView) -> String {
         field(&mut out, "outcome", Some(&b.outcome));
         field(&mut out, "check", b.check.as_deref());
         field(&mut out, "kill", b.kill.as_deref());
+    }
+    for w in &body.workers {
+        out.push_str("\n[[workers]]\n");
+        field(&mut out, "run", Some(&w.run.to_string()));
+        field(&mut out, "why", w.why.as_deref());
     }
     if let Some(limits) = &body.limits {
         out.push_str("\n[limits]\n");
