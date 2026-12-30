@@ -686,10 +686,10 @@ async fn a_release_hands_the_task_on_with_all_four_fields() {
     assert_eq!(fleet.asks.load(Ordering::Relaxed), 3, "orch hears the worker's three, not its own");
 }
 
-/// A release that trips the kill criterion raises `kill:<task>` once written; a
-/// refused one raises nothing, and taking the task up again withdraws it (D-330).
+/// A release that trips the kill criterion is orch's to re-plan: it hears so on its board
+/// line, and nothing asks the operator (D-515).
 #[tokio::test]
-async fn a_tripped_kill_criterion_needs_the_operator_until_the_task_is_taken_again() {
+async fn a_tripped_kill_criterion_goes_to_orch_and_not_to_the_operator() {
     let fleet = start_hub().await;
     let mut orch = pane(&fleet, PaneId::Orch).await;
     let mut worker = pane(&fleet, PaneId::Worker(2)).await;
@@ -704,19 +704,12 @@ async fn a_tripped_kill_criterion_needs_the_operator_until_the_task_is_taken_aga
         op
     };
 
-    refusal(worker.call(killed(None)).await.unwrap());
-    worker.call(release(task, "the parser", Some("fleet/worker-2 @ a1b2c3d"), None)).await.unwrap();
-    worker.call(set(task, TaskStatus::InProgress)).await.unwrap();
-    assert!(fleet.notes.lock().unwrap().is_empty(), "a refused or ordinary release raises nothing");
-
     worker.call(killed(Some("fleet/worker-2 @ a1b2c3d"))).await.unwrap();
-    worker.call(set(task, TaskStatus::InProgress)).await.unwrap();
-    let key = format!("kill:{task}");
-    assert_eq!(*fleet.notes.lock().unwrap(), vec![key.clone(), format!("-{key}")]);
-    assert!(
-        fleet.writes.lock().unwrap().iter().all(|(to, _)| *to == PaneId::Orch),
-        "a board change types into orch and nobody else (D-501)"
-    );
+    let writes = fleet.writes.lock().unwrap().clone();
+    let (to, line) = writes.last().expect("a line for the release");
+    assert_eq!(*to, PaneId::Orch);
+    assert!(line.contains("its kill criterion tripped"), "{line}");
+    assert!(fleet.notes.lock().unwrap().is_empty(), "nothing is raised for the operator");
 }
 
 fn receipt(task: u64, commit: &str) -> Op {

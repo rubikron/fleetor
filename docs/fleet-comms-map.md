@@ -123,7 +123,7 @@ There is no `tasks` table. The board is `task::board(events_since(0))` — the s
 The human is a `PaneId` like any other name (`"operator"`), and exactly one thing is true of them that is not true of a pane: **there is no pty.** Every asymmetry falls out of that one fact via `PaneId::has_pty()`, not out of a flag.
 
 ```
-worker-2 ──▶ fleet send operator ──▶ hub ──▶ Store::append_event ──▶ (bus) ──▶ inbox
+orch     ──▶ fleet send operator ──▶ hub ──▶ Store::append_event ──▶ (bus) ──▶ inbox
                                        └──▶ "recorded msg-…"  (exit 0)
 
 operator ──▶ composer ──▶ Hub::handle ──▶ (the path in §1, unmodified) ──▶ pty
@@ -131,6 +131,8 @@ operator ──▶ composer ──▶ Hub::handle ──▶ (the path in §1, un
 ```
 
 **Inbound is the only new arm on the message path.** `Hub::deliver` opens with `if !msg.to.has_pty() { return self.record(msg) }`; everything below it — framing, ack, ordering, reply target, log entry — is what it was for pane↔pane traffic. `Hub::record` is not `async` and never touches `self.app`, the same signature-level tell `Hub::task` carries.
+
+**Only orch asks** (D-515). `Hub::send` refuses a worker's message to the operator before the path starts, unless the operator's last direct message to that worker is still unanswered. Either way the refusal is logged as `ask-refused`; `fleet ask` is refused the same way (§3g).
 
 **Outbound is not a new arm at all.** The UI's composer calls `Hub::handle(PaneId::Operator, op)` in-process — the identical function `serve_conn` calls after reading a `Hello`, with only the socket missing — so the operator's `send`/`broadcast`/`reply` are the fleet's own three verbs rather than a fourth thing.
 

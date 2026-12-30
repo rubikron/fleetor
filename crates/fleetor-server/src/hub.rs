@@ -35,7 +35,7 @@ use fleetor_core::event::FleetEvent;
 use fleetor_core::handoff::Handoff;
 use fleetor_core::handover::{Handover, Said};
 use fleetor_core::message::Message;
-use fleetor_core::needs_you::{self, Choice, Item, Link};
+use fleetor_core::needs_you::{self, Item, Link};
 use fleetor_core::pane::{PaneEntry, PaneId, PaneState};
 use fleetor_core::seats::{SeatOptions, SeatPick};
 use fleetor_core::task::{self, ChainEntry, Kind, TaskBlock, TaskRecord, TaskStatus};
@@ -125,6 +125,12 @@ impl DeliveryResult {
         Self { accepted: false, detail: Some(detail.into()) }
     }
 }
+
+/// Workers settle questions in the fleet; only orch asks the operator (D-515).
+pub(crate) const ASK_THE_FLEET: &str =
+    "workers don't ask the operator. Ask the peer who knows with \
+     `fleet send <pane>`, or `fleet send orch` when it is about the goal; orch takes it to the \
+     operator if it puts the order at stake";
 
 /// Each of these becomes a sentence on the sending model's stderr, so each says
 /// what to do about it rather than only what went wrong.
@@ -731,14 +737,8 @@ impl Hub {
         let Some(side) = &self.tasks else {
             return OpResult::Error { message: NO_TASK_STORE.to_string() };
         };
-        let notice = side.notice(from, &action);
         match side.serve(from, action) {
-            Ok(result) => {
-                if let Some(command) = notice {
-                    let _ = self.app.send(command);
-                }
-                result
-            }
+            Ok(result) => result,
             Err(message) => OpResult::Error { message },
         }
     }
@@ -812,6 +812,10 @@ impl Hub {
         if from == to {
             return OpResult::Error { message: format!("{from} cannot message itself") };
         }
+        if to == PaneId::Operator && matches!(from, PaneId::Worker(_)) && !self.owes_operator(from)
+        {
+            return OpResult::Error { message: self.refuse_ask(from, text) };
+        }
         self.deliver(Message::direct(from, to, text)).await
     }
 
@@ -819,6 +823,22 @@ impl Hub {
     ///
     /// Targets come from the **app's** roster, not from config: a fan-out should
     /// reach the panes that exist, not the panes someone once declared.
+    /// Whether the operator wrote to `pane` itself and has had no answer yet.
+    fn owes_operator(&self, pane: PaneId) -> bool {
+        let log = self.store.events_since(0).unwrap_or_default();
+        log.iter()
+            .rev()
+            .find_map(|(_, event)| match event {
+                FleetEvent::Message { from, to, group: None, .. } => match (*from, *to) {
+                    (PaneId::Operator, to) if to == pane => Some(true),
+                    (from, PaneId::Operator) if from == pane => Some(false),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .unwrap_or(false)
+    }
+
     async fn broadcast(&self, from: PaneId, text: String) -> OpResult {
         let targets: Vec<PaneId> = match self.app_roster().await {
             Ok(panes) => {
@@ -1044,28 +1064,6 @@ impl Hub {
 }
 
 impl TaskSide {
-    /// The needs-you change `action` makes once written (D-330): a release whose
-    /// kill criterion tripped raises `kill:<task>`; taking that task up again
-    /// withdraws it.
-    fn notice(&self, from: PaneId, action: &TaskAction) -> Option<AppCommand> {
-        let task = match action {
-            TaskAction::Release { task, why, killed: true, .. } => {
-                return Some(AppCommand::RaiseNeedsYou { item: kill_item(from, *task, why) });
-            }
-            TaskAction::Take { task, .. } => *task,
-            TaskAction::Update { task, status: TaskStatus::InProgress, .. } => *task,
-            _ => return None,
-        };
-        let board = self.board().ok()?;
-        let killed =
-            find(&board, task).ok()?.chain.iter().rev().find_map(|line| match &line.entry {
-                ChainEntry::Released { killed, .. } => Some(*killed),
-                ChainEntry::TakenUp { .. } => Some(false),
-                _ => None,
-            })?;
-        killed.then(|| AppCommand::WithdrawNeedsYou { key: format!("kill:{task}") })
-    }
-
     fn serve(&self, from: PaneId, action: TaskAction) -> Result<OpResult, String> {
         match action {
             TaskAction::Post {
@@ -1301,29 +1299,6 @@ fn board_update(action: &TaskAction, record: &TaskRecord) -> Option<String> {
         | TaskAction::List => return None,
     };
     Some(format!("[board] {text}"))
-}
-
-fn kill_item(from: PaneId, task: u64, why: &str) -> Item {
-    let why = why.trim();
-    Item {
-        key: format!("kill:{task}"),
-        kind: needs_you::Kind::Trigger,
-        seat: Some(from),
-        text: format!("{from} dropped task {task}: its kill criterion tripped — {why}"),
-        ask: None,
-        choices: vec![
-            Choice {
-                id: "replan".into(),
-                label: "Ask orch to re-plan".into(),
-                draft: Some(format!(
-                    "Task {task} hit its kill criterion ({why}). How do we re-plan it?"
-                )),
-            },
-            Choice { id: "ok".into(), label: "Got it".into(), draft: None },
-        ],
-        link: Some(Link::Task { number: task }),
-        raised_ms: 0,
-    }
 }
 
 /// Who may suspend or resume `pane`: orch or the operator, and only a worker seat.

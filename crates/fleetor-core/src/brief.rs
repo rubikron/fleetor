@@ -638,26 +638,17 @@ mod tests {
         assert!(brief.contains("Improve yourself and the team around you"), "the ME→WE line");
     }
 
-    /// The third attitude's escape route, now that WP-07 has given it one: a
-    /// peer for what a peer knows, `orch` for the plan, and the human for what
-    /// only the human can settle — **addressed directly**, not relayed. The
-    /// relay sentence this replaces ("ask `orch` to put it to the operator")
-    /// must not survive alongside it: two routes to the same person is how a
-    /// question ends up asked twice or not at all.
+    /// Workers settle questions inside the fleet, and orch asks the operator only when the
+    /// order is at stake (D-515).
     #[test]
     fn a_confused_worker_is_told_exactly_who_to_ask() {
         let brief = worker_brief(PaneId::Worker(3), &roster(), CWD, BRANCH);
         assert!(brief.contains("Ask a peer by name"));
-        assert!(brief.contains(r#"`fleet send operator "<question>"`"#), "the direct address");
-        assert!(
-            !brief.contains("ask `orch` to put it to the operator"),
-            "the relay was replaced, not kept beside its replacement",
-        );
-        assert!(
-            brief.contains("nothing waits"),
-            "asking must not read as blocking — nothing in the code blocks, and a \
-             worker that stops working while it waits has cost the fleet a pane",
-        );
+        assert!(brief.contains("**Settle questions inside the fleet.**"));
+        assert!(!brief.contains("fleet send operator"), "the hub refuses it");
+        let orch = orch_brief(&roster(), CWD, BRANCH);
+        assert!(orch.contains("the fleet settles its own questions"));
+        assert!(orch.contains("only when the answer could change what the order says"));
     }
 
     // --- the operator as a participant (WP-07) ----------------------------------
@@ -691,22 +682,19 @@ mod tests {
                 brief.contains("the human has no terminal"),
                 "and why it is a different word — otherwise it reads as a failure",
             );
-            assert!(brief.contains("fleet send operator"), "the pane can actually address them");
         }
     }
 
-    /// What orch is told: the human is in-band now, and a worker asking them
-    /// something is sanctioned. Without this an orchestrator reading a
-    /// worker↔operator exchange in its own input has every reason to treat it
-    /// as a worker going around it — and to say so to the worker.
+    /// What orch is told: the human is in-band, any pane may answer them, and only orch
+    /// asks (D-515).
     #[test]
-    fn the_orch_brief_says_the_operator_speaks_in_band_and_workers_may_ask_them() {
+    fn the_orch_brief_says_the_operator_speaks_in_band_and_only_orch_asks() {
         let brief = orch_brief(&roster(), CWD, BRANCH);
         assert!(brief.contains("[fleet · operator]"));
         assert!(brief.contains("They reach any pane directly"));
         assert!(
-            brief.contains("that is sanctioned, not a worker going around you"),
-            "the permission has to be explicit or the orchestrator will police it",
+            brief.contains("No worker asks them anything"),
+            "the rule has to be explicit, or a worker's question gets relayed as asked",
         );
     }
 

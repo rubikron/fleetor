@@ -39,8 +39,7 @@ The Rust struct mirrors this with serde (`snake_case`, `kind` and `link.to` as t
 | `pane` | S5, from `fleet_attention` | `pane:<seat>` | derived: open while the seat is rate-limited, waiting for permission (D-453), errored or exited |
 | `prompt` | S5, from the message log | `prompt:<seq>` | derived: a seat wrote to the operator and the operator has not written to that seat since |
 | `trigger` | S3 | `amend:<n>`, `assumption:<id>` | logged |
-| `trigger` | S2 | `kill:<task>`, `seat:<pane>` | logged |
-| `limit` | S4 | `limit:spend`, `limit:time`, `limit:attempts:<block>` | logged |
+| `trigger` | S2 | `seat:<pane>` | logged |
 | `limit` | S5, from `fleet_plan_usage` | `plan:<harness>` | derived: open while the harness reports its plan limit reached (D-385) |
 
 A new producer picks a key prefix not in this table and adds a row in its PR.
@@ -71,7 +70,7 @@ needs_you::withdraw(key: &str) -> Result<(), String>
 needs_you::on_resolved(prefix: &'static str, handler: fn(&Resolution))
 ```
 
-Hub side (`fleetor-server`), for producers inside a verb handler such as S2's `kill:` and S3's `amend:`: send `AppCommand::RaiseNeedsYou { item }` or `AppCommand::WithdrawNeedsYou { key }`; the app answers by calling `raise` or `withdraw`. The hub crate cannot call the app crate, which is why this goes through `AppCommand` like `Deliver` does.
+Hub side (`fleetor-server`), for producers inside a verb handler such as S3's `amend:`: send `AppCommand::RaiseNeedsYou { item }` or `AppCommand::WithdrawNeedsYou { key }`; the app answers by calling `raise` or `withdraw`. The hub crate cannot call the app crate, which is why this goes through `AppCommand` like `Deliver` does.
 
 - `raise` writes the line, then emits the `needs-you` event (the log records outcomes, Tier 1.6). Raising an open key replaces its text and choices without a second item.
 - `on_resolved` registers a handler for a key prefix (`"amend:"`). The handler applies the effect: S3 accepts the amendment. Register at startup. A prefix with no handler is acknowledge-only.
